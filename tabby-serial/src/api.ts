@@ -1,7 +1,6 @@
 import stripAnsi from 'strip-ansi'
-import { Backend, BackendStream, LogService, NotificationsService } from 'tabby-core'
+import { Backend, BackendStream, Injector, LogService, NotificationsService } from 'tabby-core'
 import { Subject, Observable, Subscription } from 'rxjs'
-import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
 
@@ -46,7 +45,6 @@ export class SerialSession extends BaseSession {
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
     private streamProcessor: TerminalStreamProcessor
-    private zone: NgZone
     private notifications: NotificationsService
     private serialService: SerialService
     private backend: Backend
@@ -57,7 +55,6 @@ export class SerialSession extends BaseSession {
         this.serialService = injector.get(SerialService)
         this.backend = injector.get(Backend)
 
-        this.zone = injector.get(NgZone)
         this.notifications = injector.get(NotificationsService)
 
         this.streamProcessor = new TerminalStreamProcessor(profile.options)
@@ -171,17 +168,15 @@ export class SerialSession extends BaseSession {
         }))
 
         this.serialSubscriptions.push(serial.events$.subscribe(event => {
-            this.zone.run(() => {
-                if (event.event === 'error') {
-                    this.notifications.error(event.data?.message ?? 'Serial port error')
+            if (event.event === 'error') {
+                this.notifications.error(event.data?.message ?? 'Serial port error')
+                this.destroy()
+            } else if (event.event === 'closed' || event.event === 'eof') {
+                this.emitServiceMessage('Port closed')
+                if (this.open) {
                     this.destroy()
-                } else if (event.event === 'closed' || event.event === 'eof') {
-                    this.emitServiceMessage('Port closed')
-                    if (this.open) {
-                        this.destroy()
-                    }
                 }
-            })
+            }
         }))
     }
 

@@ -1,0 +1,306 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flush } from 'solid-js'
+import { CommandService, LocaleService, ModalHost, ModalService, NotificationsService, PlatformService } from 'tabby-core'
+import { Mounted, keydown, mount, settle } from '../../../tabby-core/src/ui/test-utils'
+import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
+import { PasswordStorageService } from '../services/passwordStorage.service'
+import { PortForwardType, type ForwardedPortConfig } from '../api'
+import { HostKeyPromptModal } from './hostKeyPromptModal.component'
+import { SFTPCreateDirectoryModal } from './sftpCreateDirectoryModal.component'
+import { SFTPDeleteModal } from './sftpDeleteModal.component'
+import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
+import { KeyboardInteractiveAuthPanel, parsePromptText } from './keyboardInteractiveAuthPanel.component'
+import { SFTPPanelComponent, modeString } from './sftpPanel.component'
+import { SFTPPanel } from './sftpPanelHost'
+import { KeyboardInteractivePrompt } from '../session/ssh'
+import type { SFTPFile } from '../session/sftp'
+
+let mounted: Mounted | null = null
+afterEach(() => {
+    mounted?.dispose()
+    mounted = null
+    document.body.innerHTML = ''
+})
+
+function typeInto (input: HTMLInputElement, value: string) {
+    input.value = value
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    flush()
+}
+
+describe('HostKeyPromptModal', () => {
+    async function open (known: { digest: string } | null) {
+        const store = vi.fn(async () => undefined)
+        mounted = mount(() => <ModalHost />, [
+            { provide: SSHKnownHostsService, useValue: { getFor: () => known && { host: 'h', port: 22, type: 'ssh-ed25519', ...known }, store } },
+        ])
+        const ref = mounted.injector.get(ModalService).open(HostKeyPromptModal, {
+            selector: { host: 'h', port: 22, type: 'ssh-ed25519' },
+            digest: 'NEWDIGEST',
+        })
+        await settle(10)
+        return { ref, store }
+    }
+
+    it('shows an unknown key and remembers it', async () => {
+        const { ref, store } = await open(null)
+        expect(document.querySelector('.alert-danger')).toBeNull()
+        expect(document.querySelector('.current-digest')!.textContent).toBe('NEWDIGEST')
+        document.querySelector<HTMLButtonElement>('.modal-footer .btn-primary')!.click()
+        await expect(ref.result).resolves.toBe(true)
+        expect(store).toHaveBeenCalledWith({ host: 'h', port: 22, type: 'ssh-ed25519' }, 'NEWDIGEST')
+    })
+
+    it('warns about a changed key and can disconnect', async () => {
+        const { ref, store } = await open({ digest: 'OLDDIGEST' })
+        expect(document.querySelector('.alert-danger')).not.toBeNull()
+        expect(document.querySelector('.known-digest')!.textContent).toBe('OLDDIGEST')
+        const buttons = document.querySelectorAll<HTMLButtonElement>('.modal-footer button')
+        expect(buttons[0].classList.contains('btn-danger')).toBe(true)
+        buttons[2].click()
+        await expect(ref.result).resolves.toBe(false)
+        expect(store).not.toHaveBeenCalled()
+    })
+
+    it('accepts once without saving', async () => {
+        const { ref, store } = await open({ digest: 'OLDDIGEST' })
+        document.querySelectorAll<HTMLButtonElement>('.modal-footer button')[1].click()
+        await expect(ref.result).resolves.toBe(true)
+        expect(store).not.toHaveBeenCalled()
+    })
+})
+
+describe('SFTP modals', () => {
+    it('create directory resolves with the name on Enter', async () => {
+        mounted = mount(() => <ModalHost />)
+        const ref = mounted.injector.get(ModalService).open(SFTPCreateDirectoryModal)
+        await settle(10)
+        const input = document.querySelector<HTMLInputElement>('.modal input')!
+        typeInto(input, 'newdir')
+        input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+        await expect(ref.result).resolves.toBe('newdir')
+    })
+
+    it('delete walks a tree depth-first and closes', async () => {
+        mounted = mount(() => <ModalHost />)
+        const file = (fullPath: string, isDirectory = false) => ({ fullPath, isDirectory, name: fullPath.split('/').pop() }) as SFTPFile
+        const tree: Record<string, SFTPFile[]> = {
+            '/d': [file('/d/a'), file('/d/sub', true)],
+            '/d/sub': [file('/d/sub/b')],
+        }
+        const calls: string[] = []
+        const sftp = {
+            readdir: async (p: string) => tree[p],
+            rmdir: async (p: string) => { calls.push(`rmdir ${p}`) },
+            unlink: async (p: string) => { calls.push(`unlink ${p}`) },
+        }
+        const ref = mounted.injector.get(ModalService).open(SFTPDeleteModal, { sftp: sftp as any, item: file('/d', true) })
+        await ref.result
+        expect(calls).toEqual(['unlink /d/a', 'unlink /d/sub/b', 'rmdir /d/sub', 'rmdir /d'])
+    })
+})
+
+describe('SSHPortForwardingConfig', () => {
+    it('lists forwards, adds and removes', async () => {
+        const added: ForwardedPortConfig[] = []
+        const removed: ForwardedPortConfig[] = []
+        const model: ForwardedPortConfig[] = [
+            { type: PortForwardType.Local, host: '127.0.0.1', port: 8080, targetAddress: 'db', targetPort: 5432, description: 'database' },
+            { type: PortForwardType.Dynamic, host: '127.0.0.1', port: 1080, targetAddress: '', targetPort: 0, description: '' },
+        ]
+        mounted = mount(() => <SSHPortForwardingConfig model={model} onForwardAdded={fw => added.push(fw)} onForwardRemoved={fw => removed.push(fw)} />)
+        const items = mounted.container.querySelectorAll('.list-group-item')
+        expect(items.length).toBe(2)
+        expect(items[0].textContent).toContain('db:5432')
+        expect(items[0].textContent).toContain('database')
+        expect(items[1].textContent).toContain('SOCKS proxy')
+
+        const remote = mounted.container.querySelector<HTMLInputElement>('#newForwardTypeRemote')!
+        remote.click()
+        flush()
+        const inputs = mounted.container.querySelectorAll<HTMLInputElement>('.input-group input')
+        typeInto(inputs[1], '2222')
+        typeInto(inputs[3], '22')
+        mounted.container.querySelector<HTMLButtonElement>('.btn-primary')!.click()
+        flush()
+        expect(added).toEqual([{ type: PortForwardType.Remote, host: '127.0.0.1', port: 2222, targetAddress: '127.0.0.1', targetPort: 22, description: '' }])
+        // the form is reset
+        expect(mounted.container.querySelector<HTMLInputElement>('#newForwardTypeLocal')!.checked).toBe(true)
+
+        // dynamic forwards have no target fields
+        mounted.container.querySelector<HTMLInputElement>('#newForwardTypeDynamic')!.click()
+        flush()
+        expect(mounted.container.querySelectorAll('.input-group')[0].querySelectorAll('input').length).toBe(2)
+
+        mounted.container.querySelector<HTMLButtonElement>('.list-group-item button')!.click()
+        flush()
+        expect(removed).toEqual([model[0]])
+        // the removed forward is put back in the form for editing
+        expect(mounted.container.querySelector<HTMLInputElement>('#newForwardTypeLocal')!.checked).toBe(true)
+        expect(mounted.container.querySelectorAll<HTMLInputElement>('.input-group input')[2].value).toBe('db')
+    })
+})
+
+describe('KeyboardInteractiveAuthPanel', () => {
+    it('splits links out of prompt text', () => {
+        expect(parsePromptText('Go to https://example.com/device, then enter the code.')).toEqual([
+            { text: 'Go to ' },
+            { text: 'https://example.com/device', url: 'https://example.com/device' },
+            { text: ',' },
+            { text: ' then enter the code.' },
+        ])
+        expect(parsePromptText('Password:')).toEqual([{ text: 'Password:' }])
+    })
+
+    it('steps through prompts, prefills the saved password and responds', async () => {
+        const prompt = new KeyboardInteractivePrompt('2FA', '', [
+            { prompt: 'Password: ', echo: false },
+            { prompt: 'Code from https://otp.example.com: ', echo: true },
+        ])
+        const savePassword = vi.fn()
+        const openExternal = vi.fn()
+        const done = vi.fn()
+        mounted = mount(() => <KeyboardInteractiveAuthPanel profile={{ options: {} } as any} prompt={prompt} onDone={done} />, [
+            { provide: PasswordStorageService, useValue: { loadPassword: async () => 'saved', savePassword } },
+            { provide: PlatformService, useValue: { openExternal } },
+        ])
+        await settle()
+        const input = mounted.container.querySelector<HTMLInputElement>('input.form-control')!
+        expect(input.type).toBe('password')
+        expect(input.value).toBe('saved')
+        expect(prompt.responses[0]).toBe('saved')
+
+        mounted.container.querySelector<HTMLInputElement>('input[type=checkbox]')!.click()
+        flush()
+        mounted.container.querySelector<HTMLButtonElement>('.btn-primary')!.click()
+        flush()
+        expect(savePassword).toHaveBeenCalledWith(expect.anything(), 'saved')
+        expect(input.type).toBe('text')
+        mounted.container.querySelector<HTMLAnchorElement>('.prompt-text a')!.click()
+        expect(openExternal).toHaveBeenCalledWith('https://otp.example.com')
+
+        typeInto(input, '123456')
+        expect(mounted.container.querySelector('.btn-primary')!.textContent).toBe('Finish')
+        input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+        await expect(prompt.promise).resolves.toEqual(['saved', '123456'])
+        expect(done).toHaveBeenCalled()
+    })
+})
+
+describe('SFTPPanel', () => {
+    function entry (name: string, extra: Partial<SFTPFile> = {}): SFTPFile {
+        return {
+            name, fullPath: `/home/u/${name}`, isDirectory: false, isSymlink: false,
+            mode: 0o100644, size: 2048, modified: new Date(0), ...extra,
+        }
+    }
+
+    function setup (listing: Record<string, SFTPFile[]>) {
+        const sftp = {
+            readdir: vi.fn(async (p: string) => {
+                if (!(p in listing)) {
+                    throw new Error(`No such file: ${p}`)
+                }
+                return [...listing[p]]
+            }),
+            mkdir: vi.fn(async () => undefined),
+            download: vi.fn(async () => undefined),
+            upload: vi.fn(async () => undefined),
+        }
+        const session = { openSFTP: async () => sftp }
+        const platform = {
+            startDownload: vi.fn(async (name: string) => ({ name })),
+            startUpload: vi.fn(async () => []),
+            popupContextMenu: vi.fn(),
+            openExternal: vi.fn(),
+        }
+        const notifications = { error: vi.fn(), notice: vi.fn(), info: vi.fn() }
+        const commands = { buildContextMenu: vi.fn(async () => [{ label: 'Delete' }]) }
+        return { sftp, session, platform, notifications, commands }
+    }
+
+    it('lists a directory, navigates, downloads and shows the context menu', async () => {
+        const env = setup({
+            '/home/u': [entry('b.txt'), entry('docs', { isDirectory: true, mode: 0o40755 }), entry('a.png')],
+            '/home/u/docs': [entry('readme.md')],
+        })
+        const paths: string[] = []
+        const closed = vi.fn()
+        mounted = mount(() => <SFTPPanel session={env.session as any} path='/home/u' onPathChange={p => paths.push(p)} onClosed={closed} />, [
+            { provide: PlatformService, useValue: env.platform },
+            { provide: NotificationsService, useValue: env.notifications },
+            { provide: CommandService, useValue: env.commands },
+            { provide: LocaleService, useValue: { getLocale: () => 'en-US' } },
+        ])
+        await settle()
+        const names = () => [...mounted!.container.querySelectorAll('.sftp-item .name')].map(x => x.textContent)
+        // directories first, then by name
+        expect(names()).toEqual(['docs', 'a.png', 'b.txt'])
+        expect([...mounted.container.querySelectorAll('.breadcrumb-item')].map(x => x.textContent)).toEqual(['SFTP', 'home', 'u'])
+        expect(mounted.container.querySelector('.sftp-item .mode')!.textContent).toBe('  drwxr-xr-x')
+        expect(mounted.container.querySelectorAll('.sftp-item')[1].querySelector('.size')!.textContent).toBe('2.05 kB')
+        expect(mounted.container.querySelector('.sftp-item i')!.className).toContain('fa-folder')
+
+        mounted.container.querySelectorAll<HTMLElement>('.sftp-item')[2].click()
+        await settle()
+        expect(env.platform.startDownload).toHaveBeenCalledWith('b.txt', 0o100644, 2048)
+        expect(env.sftp.download).toHaveBeenCalledWith('/home/u/b.txt', { name: 'b.txt' })
+
+        mounted.container.querySelectorAll<HTMLElement>('.sftp-item')[1].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+        await settle()
+        expect(env.commands.buildContextMenu).toHaveBeenCalledWith([{ sftpItem: expect.objectContaining({ name: 'a.png' }), sftpPanel: expect.any(SFTPPanelComponent) }], 'sftp-item-menu')
+        expect(env.platform.popupContextMenu).toHaveBeenCalled()
+
+        mounted.container.querySelectorAll<HTMLElement>('.sftp-item')[0].click()
+        await settle()
+        expect(names()).toEqual(['readme.md'])
+        expect(paths).toEqual(['/home/u', '/home/u/docs'])
+
+        mounted.container.querySelector<HTMLElement>('.sftp-go-up')!.click()
+        await settle()
+        expect(names()).toEqual(['docs', 'a.png', 'b.txt'])
+
+        mounted.container.querySelector<HTMLButtonElement>('.sftp-close')!.click()
+        expect(closed).toHaveBeenCalled()
+    })
+
+    it('filters, and falls back to the previous directory on errors', async () => {
+        const env = setup({ '/': [entry('alpha'), entry('beta'), entry('gamma')] })
+        mounted = mount(() => <SFTPPanel session={env.session as any} path='/' />, [
+            { provide: PlatformService, useValue: env.platform },
+            { provide: NotificationsService, useValue: env.notifications },
+            { provide: CommandService, useValue: env.commands },
+            { provide: LocaleService, useValue: { getLocale: () => 'en-US' } },
+        ])
+        await settle()
+        const names = () => [...mounted!.container.querySelectorAll('.sftp-item .name')].map(x => x.textContent)
+        const filterButton = [...mounted.container.querySelectorAll<HTMLButtonElement>('.header button')].find(b => b.textContent === 'Filter')!
+        filterButton.click()
+        await settle()
+        typeInto(mounted.container.querySelector<HTMLInputElement>('.filter-bar input')!, 'ET')
+        expect(names()).toEqual(['beta'])
+        typeInto(mounted.container.querySelector<HTMLInputElement>('.filter-bar input')!, 'zzz')
+        expect(mounted.container.querySelector('.alert-info.text-center')).not.toBeNull()
+        keydown(mounted.container.querySelector<HTMLInputElement>('.filter-bar input')!, 'Escape')
+        flush()
+        expect(mounted.container.querySelector('.filter-bar')).toBeNull()
+        expect(names()).toEqual(['alpha', 'beta', 'gamma'])
+
+        // edit the path by double click, go somewhere unreadable, land back
+        mounted.container.querySelector<HTMLElement>('.breadcrumb')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        flush()
+        const pathInput = mounted.container.querySelector<HTMLInputElement>('.header input')!
+        expect(pathInput.value).toBe('/')
+        pathInput.value = '/nope'
+        pathInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+        await settle()
+        await settle()
+        expect(env.notifications.error).toHaveBeenCalledWith('No such file: /nope')
+        expect(names()).toEqual(['alpha', 'beta', 'gamma'])
+    })
+
+    it('formats modes like ls', () => {
+        expect(modeString(0o100755)).toBe('   rwxr-xr-x')
+        expect(modeString(0o104755)).toBe('S  rwxr-xr-x')
+    })
+})

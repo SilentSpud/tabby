@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { _ } from 'tabby-core'
 import colors from 'ansi-colors'
 import { Component, Injector } from '@angular/core'
 import { Platform, SelectorService } from 'tabby-core'

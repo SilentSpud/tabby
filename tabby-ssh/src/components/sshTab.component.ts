@@ -1,5 +1,5 @@
 import * as russh from '../russh'
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { _ } from 'tabby-core'
 import colors from 'ansi-colors'
 import { Component, Injector, HostListener } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'

@@ -1,5 +1,4 @@
-import { Injectable, InjectFlags, Injector } from '@angular/core'
-import { NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
+import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
 import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
@@ -64,7 +63,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
     }
 
     async getBuiltinProfiles (): Promise<PartialProfile<SSHProfile>[]> {
-        const importers = this.injector.get<SSHProfileImporter[]>(SSHProfileImporter as any, [], InjectFlags.Optional)
+        const importers = this.injector.getAll(SSHProfileImporter)
         let imported: PartialProfile<SSHProfile>[] = []
         for (const importer of importers) {
             try {

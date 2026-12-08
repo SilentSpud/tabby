@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Backend, VaultService } from 'tabby-core'
 import { SSHProfile } from '../api'
 
