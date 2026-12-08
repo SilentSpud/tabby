@@ -57,13 +57,15 @@ pub(crate) enum Msg {
     Finish(Option<StreamEvent>),
 }
 
+type OnFinished = Box<dyn FnOnce(u32) + Send>;
+
 pub(crate) struct Shared {
     pub(crate) id: u32,
     pub(crate) flow: FlowControl,
     pub(crate) sink: Mutex<Arc<dyn StreamSink>>,
     pub(crate) tx: mpsc::UnboundedSender<Msg>,
     pub(crate) finished: AtomicBool,
-    pub(crate) on_finished: Mutex<Option<Box<dyn FnOnce(u32) + Send>>>,
+    pub(crate) on_finished: Mutex<Option<OnFinished>>,
 }
 
 /// Handle a backend uses to emit output and events. Cheap to clone; all clones feed the same
@@ -173,7 +175,7 @@ impl StreamOutput {
         self.shared.flow.reset();
     }
 
-    pub(crate) fn set_on_finished(&self, f: Box<dyn FnOnce(u32) + Send>) {
+    pub(crate) fn set_on_finished(&self, f: OnFinished) {
         *self.shared.on_finished.lock() = Some(f);
     }
 }

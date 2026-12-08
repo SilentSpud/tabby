@@ -1,0 +1,427 @@
+//! Tauri commands of tabby-system (CONTRACTS 2.2: config, keychain, system, fs, process).
+
+use crate::config::ConfigState;
+use crate::fs::{DirEntry, FileStat};
+use crate::registry::{Hive, RegValue};
+use crate::shells::Shell;
+use crate::{fonts, fs, info, keychain, process, shells};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use tabby_stream::{ChannelSink, Error, Result, StreamEvent, StreamRegistry};
+use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, State, Webview};
+
+/// Event sent to the other windows after one of them saved the config
+/// (`host:config-change` in Electron). Payload: the config text.
+pub const CONFIG_CHANGE_EVENT: &str = "host:config-change";
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| Error::other(e.to_string()))?
+}
+
+// --- config ----------------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn config_path(config: State<'_, ConfigState>) -> String {
+    config.paths().config_path.to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+pub fn config_dir(config: State<'_, ConfigState>) -> String {
+    config.paths().config_dir.to_string_lossy().into_owned()
+}
+
+/// The raw YAML, `""` if there is no config yet.
+#[tauri::command]
+pub fn config_read(config: State<'_, ConfigState>) -> Result<String> {
+    config.read_raw()
+}
+
+/// Save the config atomically (plus `config.yaml.backup`) and send `host:config-change` with
+/// the new text to every other window.
+#[tauri::command]
+pub fn config_write<R: Runtime>(
+    content: String,
+    webview: Webview<R>,
+    config: State<'_, ConfigState>,
+) -> Result<()> {
+    config.write_raw(&content)?;
+    let sender = webview.label().to_string();
+    webview
+        .app_handle()
+        .emit_filter(CONFIG_CHANGE_EVENT, content, |target| match target {
+            EventTarget::WebviewWindow { label }
+            | EventTarget::Webview { label }
+            | EventTarget::Window { label } => *label != sender,
+            _ => false,
+        })?;
+    Ok(())
+}
+
+// --- keychain --------------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn keychain_get(service: String, account: String) -> Result<Option<String>> {
+    blocking(move || keychain::get_password(&service, &account)).await
+}
+
+#[tauri::command]
+pub async fn keychain_set(service: String, account: String, password: String) -> Result<()> {
+    blocking(move || keychain::set_password(&service, &account, &password)).await
+}
+
+/// `true` if an entry was deleted.
+#[tauri::command]
+pub async fn keychain_delete(service: String, account: String) -> Result<bool> {
+    blocking(move || keychain::delete_password(&service, &account)).await
+}
+
+// --- system ----------------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn os_info() -> info::OsInfo {
+    info::os_info()
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+    pub portable: bool,
+    pub config_dir: String,
+    pub config_path: String,
+    pub user_data_dir: String,
+    pub user_plugins_dir: String,
+    /// The app executable (Electron's `app.getPath('exe')`).
+    pub executable: String,
+    pub platform: String,
+    pub arch: String,
+    /// Development build (`TABBY_DEV` or a debug build).
+    pub dev: bool,
+}
+
+#[tauri::command]
+pub fn app_info<R: Runtime>(app: AppHandle<R>, config: State<'_, ConfigState>) -> AppInfo {
+    let paths = config.paths();
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    AppInfo {
+        name: app.package_info().name.clone(),
+        version: app.package_info().version.to_string(),
+        portable: paths.portable,
+        config_dir: s(&paths.config_dir),
+        config_path: s(&paths.config_path),
+        user_data_dir: s(&paths.user_data_dir),
+        user_plugins_dir: s(&paths.user_plugins_dir),
+        executable: std::env::current_exe().map(|p| s(&p)).unwrap_or_default(),
+        platform: info::node_platform().into(),
+        arch: info::node_arch().into(),
+        dev: cfg!(debug_assertions) || std::env::var_os("TABBY_DEV").is_some_and(|v| !v.is_empty()),
+    }
+}
+
+#[tauri::command]
+pub fn env_vars() -> BTreeMap<String, String> {
+    info::env_vars()
+}
+
+/// Font family names, monospace first.
+#[tauri::command]
+pub async fn fonts_list() -> Result<Vec<String>> {
+    blocking(fonts::list).await
+}
+
+/// `{ family, monospace }[]`, monospace first.
+#[tauri::command]
+pub async fn fonts_list_detailed() -> Result<Vec<fonts::FontFamily>> {
+    blocking(fonts::list_detailed).await
+}
+
+/// Installed shells (see [`crate::shells`]). `identification` overrides
+/// `terminal.identification` from the config.
+#[tauri::command]
+pub async fn shells_detect(
+    identification: Option<String>,
+    config: State<'_, ConfigState>,
+) -> Result<Vec<Shell>> {
+    let identification = identification.or_else(|| config.get_str("terminal.identification"));
+    blocking(move || Ok(shells::detect(identification))).await
+}
+
+// --- fs --------------------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn fs_stat(path: PathBuf, lstat: Option<bool>) -> Result<FileStat> {
+    blocking(move || fs::stat(&path, lstat.unwrap_or(false))).await
+}
+
+#[tauri::command]
+pub async fn fs_read_dir(path: PathBuf) -> Result<Vec<DirEntry>> {
+    blocking(move || fs::read_dir(&path)).await
+}
+
+/// File contents as raw bytes (`ArrayBuffer` in JS).
+#[tauri::command]
+pub async fn fs_read_file(path: PathBuf) -> Result<Response> {
+    blocking(move || fs::read_file(&path).map(Response::new)).await
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FileData {
+    Bytes(Vec<u8>),
+    Text(String),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WriteFileJson {
+    path: PathBuf,
+    data: FileData,
+    #[serde(default)]
+    append: bool,
+    mode: Option<u32>,
+}
+
+/// Write a file. Either a raw body (`Uint8Array`) with headers `x-path` (URI-encoded) and
+/// optionally `x-append: 1` / `x-mode: <octal>`, or JSON
+/// `{ path, data: number[] | string, append?, mode? }`.
+#[tauri::command]
+pub async fn fs_write_file(request: Request<'_>) -> Result<()> {
+    let (path, data, append, mode) = match request.body() {
+        InvokeBody::Raw(bytes) => {
+            let header = |name: &str| {
+                request
+                    .headers()
+                    .get(name)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string)
+            };
+            let path = header("x-path").ok_or_else(|| Error::invalid_argument("missing x-path header"))?;
+            let mode = match header("x-mode") {
+                Some(m) => Some(
+                    u32::from_str_radix(&m, 8).map_err(|e| Error::invalid_argument(e.to_string()))?,
+                ),
+                None => None,
+            };
+            (
+                PathBuf::from(fs::percent_decode(&path)?),
+                bytes.clone(),
+                header("x-append").is_some_and(|v| v == "1" || v == "true"),
+                mode,
+            )
+        }
+        InvokeBody::Json(v) => {
+            let w: WriteFileJson = serde_json::from_value(v.clone())?;
+            let data = match w.data {
+                FileData::Bytes(b) => b,
+                FileData::Text(t) => t.into_bytes(),
+            };
+            (w.path, data, w.append, w.mode)
+        }
+    };
+    blocking(move || fs::write_file(&path, &data, append, mode)).await
+}
+
+#[tauri::command]
+pub async fn fs_mkdir(path: PathBuf, recursive: Option<bool>) -> Result<()> {
+    blocking(move || fs::mkdir(&path, recursive.unwrap_or(true))).await
+}
+
+#[tauri::command]
+pub async fn fs_remove(path: PathBuf, recursive: Option<bool>) -> Result<()> {
+    blocking(move || fs::remove(&path, recursive.unwrap_or(false))).await
+}
+
+#[tauri::command]
+pub async fn fs_exists(path: PathBuf) -> bool {
+    fs::exists(&path)
+}
+
+#[tauri::command]
+pub async fn fs_rename(from: PathBuf, to: PathBuf) -> Result<()> {
+    blocking(move || fs::rename(&from, &to)).await
+}
+
+#[tauri::command]
+pub async fn fs_realpath(path: PathBuf) -> Result<String> {
+    blocking(move || fs::realpath(&path)).await
+}
+
+#[tauri::command]
+pub fn temp_dir() -> String {
+    std::env::temp_dir().to_string_lossy().into_owned()
+}
+
+// --- process ---------------------------------------------------------------------------------
+
+/// Start a process detached from Tabby (external editor). Returns its pid.
+#[tauri::command]
+pub async fn process_spawn_detached(
+    command: String,
+    args: Option<Vec<String>>,
+    cwd: Option<String>,
+    env: Option<HashMap<String, String>>,
+) -> Result<u32> {
+    blocking(move || {
+        process::spawn_detached(&command, &args.unwrap_or_default(), cwd.as_deref(), env.as_ref())
+    })
+    .await
+}
+
+/// Open a file, folder or URL with the OS default handler.
+#[tauri::command]
+pub async fn open_path(path: String) -> Result<()> {
+    blocking(move || process::open_path(&path)).await
+}
+
+fn uac_helper<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let resource_dir = app.path().resource_dir().ok();
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
+    process::uac_helper_candidates(resource_dir.as_deref(), exe_dir.as_deref())
+        .into_iter()
+        .find(|p| p.is_file())
+}
+
+/// Whether elevated tabs are possible (Windows 10 1809+ with the helper installed).
+#[tauri::command]
+pub fn uac_available<R: Runtime>(app: AppHandle<R>) -> bool {
+    cfg!(windows)
+        && info::windows_build().is_some_and(|b| b >= process::WIN_BUILD_CONPTY_SUPPORTED)
+        && uac_helper(&app).is_some()
+}
+
+/// Like `pty_spawn`, but runs the command elevated through the UAC helper (Windows only).
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn uac_spawn<R: Runtime>(
+    app: AppHandle<R>,
+    command: String,
+    args: Option<Vec<String>>,
+    cwd: Option<String>,
+    env: Option<HashMap<String, String>>,
+    cols: Option<u16>,
+    rows: Option<u16>,
+    on_data: Channel<InvokeResponseBody>,
+    on_event: Channel<StreamEvent>,
+    registry: State<'_, StreamRegistry>,
+) -> Result<tabby_pty::Spawned> {
+    if !cfg!(windows) {
+        return Err(Error::unsupported("elevated tabs are only available on Windows"));
+    }
+    let helper = uac_helper(&app).ok_or_else(|| Error::unsupported("the UAC helper (UAC.exe) is missing"))?;
+    let (command, args) = process::uac_wrap(&helper, &command, &args.unwrap_or_default());
+    let options = tabby_pty::SpawnOptions {
+        command,
+        args,
+        cwd,
+        env,
+        cols,
+        rows,
+    };
+    let registry = registry.inner().clone();
+    let sink = ChannelSink::new(on_data, on_event).boxed();
+    blocking(move || {
+        let (id, stream) = tabby_pty::spawn(&registry, sink, options)?;
+        Ok(tabby_pty::Spawned {
+            id,
+            pid: stream.pid(),
+        })
+    })
+    .await
+}
+
+// --- registry (Windows) ----------------------------------------------------------------------
+
+#[cfg(windows)]
+fn reader() -> Box<dyn crate::registry::RegistryReader> {
+    crate::registry::system_registry()
+}
+
+#[cfg(not(windows))]
+fn unsupported<T>() -> Result<T> {
+    Err(Error::unsupported("the registry only exists on Windows"))
+}
+
+#[tauri::command]
+pub fn registry_get_value(hive: Hive, path: String, name: String) -> Result<Option<RegValue>> {
+    #[cfg(windows)]
+    return Ok(reader().value(hive, &path, &name));
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path, name);
+        unsupported()
+    }
+}
+
+/// All values of a key as `{ name: { type, value } }`, `null` if the key doesn't exist.
+#[tauri::command]
+pub fn registry_get_key(hive: Hive, path: String) -> Result<Option<BTreeMap<String, RegValue>>> {
+    #[cfg(windows)]
+    return Ok(reader().values(hive, &path).map(|v| v.into_iter().collect()));
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path);
+        unsupported()
+    }
+}
+
+#[tauri::command]
+pub fn registry_list_subkeys(hive: Hive, path: String) -> Result<Vec<String>> {
+    #[cfg(windows)]
+    return Ok(reader().subkeys(hive, &path));
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path);
+        unsupported()
+    }
+}
+
+#[tauri::command]
+pub fn registry_create_key(hive: Hive, path: String) -> Result<()> {
+    #[cfg(windows)]
+    return crate::registry::win::create_key(hive, &path).map_err(Into::into);
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path);
+        unsupported()
+    }
+}
+
+#[tauri::command]
+pub fn registry_delete_key(hive: Hive, path: String) -> Result<()> {
+    #[cfg(windows)]
+    return crate::registry::win::delete_key(hive, &path).map_err(Into::into);
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path);
+        unsupported()
+    }
+}
+
+#[tauri::command]
+pub fn registry_set_value(hive: Hive, path: String, name: String, value: RegValue) -> Result<()> {
+    #[cfg(windows)]
+    return crate::registry::win::set_value(hive, &path, &name, &value).map_err(Into::into);
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path, name, value);
+        unsupported()
+    }
+}
+
+#[tauri::command]
+pub fn registry_delete_value(hive: Hive, path: String, name: String) -> Result<()> {
+    #[cfg(windows)]
+    return crate::registry::win::delete_value(hive, &path, &name).map_err(Into::into);
+    #[cfg(not(windows))]
+    {
+        let _ = (hive, path, name);
+        unsupported()
+    }
+}
