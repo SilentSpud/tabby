@@ -1,6 +1,6 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { AppService, BaseTabComponent, HotkeyDescription, HotkeyProvider, HotkeysService, SplitTabComponent } from 'tabby-core'
-import { BaseTerminalTabComponent } from 'tabby-terminal'
+import { BaseTerminalTabComponent } from './host'
 
 /** Id of the hotkey, shared between the provider, the defaults and the handler. */
 export const INSERT_NEWLINE_HOTKEY = 'sidebar-plus-insert-newline'

@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Subject } from 'rxjs'
 import { ConfigService } from 'tabby-core'
+import { ReactiveController } from './reactive'
 
 /** Where the SFTP view is rendered. */
 export type SftpPlacement = 'sidebar' | 'right'
@@ -23,7 +24,7 @@ export type SftpPlacement = 'sidebar' | 'right'
  * the Angular zone, so a change detection pass follows on its own.
  */
 @Injectable({ providedIn: 'root' })
-export class SidebarPlusSftpViewService {
+export class SidebarPlusSftpViewService extends ReactiveController {
     /** Whether the right-hand dock is showing. Meaningless in the sidebar placement. */
     dockOpen = false
 
@@ -35,7 +36,9 @@ export class SidebarPlusSftpViewService {
      */
     readonly unfreezeRequested = new Subject<void>()
 
-    constructor (private config: ConfigService) { }
+    constructor (private config: ConfigService) {
+        super()
+    }
 
     /**
      * `sidebar` unless the configuration explicitly asks for `right`. A

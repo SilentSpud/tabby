@@ -11,7 +11,7 @@
 // top of the footer, the same rule the layout enforces for the content region.
 $sidebar-footer-height: 26px;
 
-sidebar-plus-tree {
+.sidebar-plus-tree-host {
     // A column of two flow members — the content region and the footer. The
     // footer used to be absolute over a padding-bottom reserve, which was a
     // *geometric* convention: any overflow (short window, capped lists) slid
@@ -27,7 +27,7 @@ sidebar-plus-tree {
 // The toggle hotkey's hidden state (SidebarPlusVisibilityService). Needed
 // because the browser's own `[hidden] { display: none }` is a user-agent rule,
 // which any author rule wins over — the `display: flex` just above included.
-sidebar-plus-tree[hidden] {
+.sidebar-plus-tree-host[hidden] {
     display: none;
 }
 
@@ -37,7 +37,7 @@ sidebar-plus-tree[hidden] {
 // tree, drag region included: the strip stands in for the title bar this
 // frame does not have, and the window has to stay movable from it.
 // `--tabs-height` is set by Tabby on <app-root>, which this sidebar sits in.
-sidebar-plus-tree.sidebar-plus-mac-inset {
+.sidebar-plus-tree-host.sidebar-plus-mac-inset {
     padding-top: var(--tabs-height);
 
     &::before {
@@ -61,13 +61,13 @@ sidebar-plus-tree.sidebar-plus-mac-inset {
 // .group-context-menu) are `position: fixed`, which changes their containing
 // block but never reparents them; only CDK's drag preview/placeholder are
 // moved out to <body>, and those contain no input.
-sidebar-plus-tree input {
+.sidebar-plus-tree-host input {
     border: 1px solid var(--theme-secondary);
 }
 
 // Scoped to the plugin's tag for the same reason as the input rule above:
 // this file is global CSS, and `.view-mode-bar` is generic enough to collide.
-sidebar-plus-tree .view-mode-bar {
+.sidebar-plus-tree-host .view-mode-bar {
     gap: .25rem;
     margin-bottom: .35rem;
 
@@ -103,7 +103,7 @@ sidebar-plus-tree .view-mode-bar {
 // The row styles are deliberately restated here rather than shared with
 // `.tree-item`: that block is nested inside `.sidebar-plus-tree`, and this
 // section sits *above* it as a sibling, so none of it would apply.
-sidebar-plus-tree .active-sessions {
+.sidebar-plus-tree-host .active-sessions {
     // Like .active-tunnels below: an item of the sidebar's flex column would
     // otherwise default to `flex-shrink: 1` and be squeezed by the SFTP panel
     // (`flex-grow-1`) sitting right under it — the box shrinks, its rows don't,
@@ -234,7 +234,7 @@ sidebar-plus-tree .active-sessions {
             width: 20px;
         }
 
-        profile-icon {
+        .profile-icon {
             width: 15px;
             height: 15px;
         }
@@ -279,7 +279,7 @@ sidebar-plus-tree .active-sessions {
 // `flex: 0 0 auto` as at the top, because a shrinkable block would be squeezed
 // in proportion to the SFTP panel's content height. The 25% cap is what keeps
 // it from eating a short window, and the list scrolls inside it.
-sidebar-plus-tree.sidebar-plus-sessions-bottom .active-sessions {
+.sidebar-plus-tree-host.sidebar-plus-sessions-bottom .active-sessions {
     order: 2;
     display: flex;
     flex-direction: column;
@@ -304,7 +304,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .active-sessions {
 // is where the sessions sit in this mode: it covered them and the footer. Here
 // it joins the column instead, just above the sessions (`order: 1`), and the
 // tree, a scroll container, gives up the room it takes.
-sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
+.sidebar-plus-tree-host.sidebar-plus-sessions-bottom .selection-bar {
     position: relative;
     order: 1;
     left: auto;
@@ -349,7 +349,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
         // 15px used elsewhere in this file (tree rows, drag previews): those
         // sit in a taller row, this one must add zero height to a tab whose
         // whole box is .15rem padding + .75rem text.
-        profile-icon {
+        .profile-icon {
             width: 12px;
             height: 12px;
             flex-shrink: 0;
@@ -409,7 +409,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
     // Same reasoning as .workspace-tab profile-icon above: sized to this
     // row's own .75rem text/.15rem padding rather than the 15px used by the
     // tree rows and context menus elsewhere in this file.
-    profile-icon {
+    .profile-icon {
         width: 12px;
         height: 12px;
         flex: 0 0 auto;
@@ -654,7 +654,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
         }
     }
 
-    profile-icon {
+    .profile-icon {
         width: 15px;
         height: 15px;
     }
@@ -762,7 +762,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
         }
     }
 
-    .cdk-drop-list-dragging .tree-item:not(.cdk-drag-placeholder) {
+    .cdk-drop-list-dragging .tree-item:not(.dnd-placeholder) {
         transition: transform 200ms cubic-bezier(0, 0, .2, 1);
     }
 }
@@ -779,6 +779,10 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
 // ours can otherwise reach (the `*cdkDragPreview` content sits *inside* it).
 // Set on all three draggables in the template.
 .sidebar-plus-drag-preview {
+    // tabby-core's dnd sizes the preview like the dragged element, which for a
+    // folder is its whole subtree: the custom previews take their own size.
+    width: auto !important;
+    height: auto !important;
     box-sizing: border-box;
     border-radius: .3rem;
     box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
@@ -800,7 +804,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
     padding: .25rem .5rem;
     font-size: .8rem;
 
-    profile-icon {
+    .profile-icon {
         width: 15px;
         height: 15px;
     }
@@ -824,7 +828,7 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
     background-color: var(--theme-bg-more-2);
     opacity: .9;
 
-    profile-icon {
+    .profile-icon {
         width: 15px;
         height: 15px;
     }
@@ -839,8 +843,8 @@ sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
 //
 // That matters because Tabby's own tab bar is a CDK drop list too: left
 // global, the `!important` collapse below applied to a tab being reordered.
-sidebar-plus-tree {
-    .cdk-drag-placeholder {
+.sidebar-plus-tree-host {
+    .dnd-placeholder {
         // Zero height rather than `display: none`: CDK animates the preview onto
         // the placeholder's box when the drag ends, and a display:none placeholder
         // has no box at all — the drop event then never fires. Collapsing it
@@ -868,7 +872,7 @@ sidebar-plus-tree {
 // `.grabber` is a class Tabby's native sidebar uses as well, and this file is
 // global CSS — qualified by the tag so the resize handle drawn here cannot
 // restyle a handle elsewhere in the app.
-sidebar-plus-tree .grabber {
+.sidebar-plus-tree-host .grabber {
     position: absolute;
     z-index: 10;
     width: 6px;
@@ -912,7 +916,7 @@ sidebar-plus-tree .grabber {
         font-size: .85rem;
         overflow: hidden;
 
-        profile-icon {
+        .profile-icon {
             width: 15px;
             height: 15px;
             flex: 0 0 auto;
@@ -935,7 +939,7 @@ sidebar-plus-tree .grabber {
         // The icon-tile menu shows the icon being pinned instead of a generic
         // star — sized like the .fa glyphs the other menu items use, so the
         // labels stay aligned whichever kind of item is rendered.
-        profile-icon {
+        .profile-icon {
             flex: 0 0 auto;
             width: 15px;
             height: 15px;
@@ -1072,7 +1076,7 @@ sidebar-plus-tree .grabber {
 // builtin-plugins, which is how `.grabber` was found to collide in the first
 // place. See the note above `.sidebar-plus-drag-preview` for the two rules that
 // cannot be scoped at all.
-sidebar-plus-tree .active-tunnels {
+.sidebar-plus-tree-host .active-tunnels {
     flex: 0 0 auto;
     margin-bottom: .35rem;
 
@@ -1174,7 +1178,7 @@ sidebar-plus-tree .active-tunnels {
 // Reuses .active-sessions-header/-count like .active-tunnels above, for the
 // same "one family" reason — scoped to the plugin's tag, same rationale as
 // the two blocks above it.
-sidebar-plus-tree .recent-profiles {
+.sidebar-plus-tree-host .recent-profiles {
     flex: 0 0 auto;
     margin-bottom: .35rem;
 
@@ -1197,7 +1201,7 @@ sidebar-plus-tree .recent-profiles {
             width: 20px;
         }
 
-        profile-icon {
+        .profile-icon {
             width: 15px;
             height: 15px;
         }
@@ -1281,7 +1285,7 @@ sidebar-plus-tree .recent-profiles {
             }
         }
 
-        profile-icon {
+        .profile-icon {
             width: 15px;
             height: 15px;
         }
@@ -1324,7 +1328,7 @@ sidebar-plus-tree .recent-profiles {
                 background-color: var(--theme-secondary);
             }
 
-            profile-icon {
+            .profile-icon {
                 width: 15px;
                 height: 15px;
             }
@@ -1340,13 +1344,13 @@ $footer-height: $sidebar-footer-height;
 // the footer leaves, and clips what it cannot fit — rows can no longer slide
 // under the footer, they stop existing above it. min-height: 0 is what lets
 // a flex child actually shrink below its content size.
-sidebar-plus-tree > .sidebar-plus-content {
+.sidebar-plus-tree-host > .sidebar-plus-content {
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
 }
 
-sidebar-plus-tree .sidebar-plus-footer {
+.sidebar-plus-tree-host .sidebar-plus-footer {
     flex: 0 0 auto;
     height: $footer-height;
     display: flex;
@@ -1420,7 +1424,7 @@ sidebar-plus-tree .sidebar-plus-footer {
 // Row heights stop being uniform: the active sessions' 7rem cap then shows
 // fewer than four rows, and scrolls for the rest. The nest zone of a folder
 // drag is computed from the row's own rect (lower half), so it follows.
-sidebar-plus-tree.sidebar-plus-wrap-names .item-name {
+.sidebar-plus-tree-host.sidebar-plus-wrap-names .item-name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1431,7 +1435,7 @@ sidebar-plus-tree.sidebar-plus-wrap-names .item-name {
 
 // No line limit (#18, `wrapNamesUnlimited`): the whole name, however many
 // lines it takes. Same wrapping rules as above, only the clamp goes.
-sidebar-plus-tree.sidebar-plus-wrap-names.sidebar-plus-wrap-unlimited .item-name {
+.sidebar-plus-tree-host.sidebar-plus-wrap-names.sidebar-plus-wrap-unlimited .item-name {
     display: block;
     -webkit-line-clamp: none;
     overflow: visible;
@@ -1452,7 +1456,7 @@ sidebar-plus-tree.sidebar-plus-wrap-names.sidebar-plus-wrap-unlimited .item-name
 // pinned line-height only sets the height of each wrapped line.
 $compact-indent-step: 14px;
 
-sidebar-plus-tree.sidebar-plus-compact-rows .sidebar-plus-tree {
+.sidebar-plus-tree-host.sidebar-plus-compact-rows .sidebar-plus-tree {
     .tree-item {
         min-height: 26px;
         padding-top: 2px;

@@ -1,21 +1,22 @@
 /**
  * Starts a native OS drag of local files that already exist on disk.
  *
- * Under Tauri this is the backend's `drag_out_start({paths})` command
- * (CONTRACTS 2.2, `dragout` group), reached through the IPC bridge the webview
- * exposes. Under Electron it falls back to `webContents.startDrag()` through
- * `@electron/remote`, when the renderer can reach it.
+ * Under Tauri this is `crates/tabby-dragout`'s command,
+ * the app command `drag_out_start({paths, icon?, mode?})`, which resolves
+ * with `{result: 'dropped'|'cancelled'}` once the drag is over. It is reached
+ * through the webview's IPC bridge rather than tabby-tauri's `dragOutStart()`
+ * shim so that this package does not depend on a platform package; the
+ * command name and payload are the same.
  *
- * TODO(migration): the Electron fallback goes away with Electron (Wave 3).
- * `drag_out_start` is not part of the `Backend` interface yet; once it is, call
- * it through `Backend` instead of the raw IPC bridge.
+ * TODO(migration): move to `Backend` once drag-out is part of it.
  */
 
-/**
- * A 32×32 sheet-of-paper PNG, inlined as a data URL. Electron's `startDrag()`
- * demands an icon and `nativeImage.createEmpty()` throws on Windows.
- */
+/** A 32×32 sheet-of-paper PNG, the drag image. */
 const DRAG_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAASUlEQVR4nO3SMQoAIAwEwfz/kRZ2vkJbEe1kI7IHKe+YIhHm1ZTa+s0TgAFOXRSw6+OAdSMFMO9ggPQnFCBAgAABAgQI+AdgqAwQ3EkaXaJWzQAAAABJRU5ErkJggg=='
+
+export const DRAG_OUT_COMMAND = 'drag_out_start'
+
+export type NativeDragOutResult = 'dropped'|'cancelled'
 
 type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
 
@@ -24,39 +25,21 @@ function tauriInvoke (): TauriInvoke|null {
     return typeof internals?.invoke === 'function' ? internals.invoke.bind(internals) : null
 }
 
-/** `@electron/remote`, reached through the renderer's global loader when it exists */
-function electronRemote (): any|null {
-    try {
-        const load = (window as any).require
-        return typeof load === 'function' ? load('@electron/remote') ?? null : null
-    } catch {
-        return null
-    }
-}
-
-/** Whether this host can start a native drag at all */
+/** Whether this host can start a native drag at all (not in a plain browser). */
 export function canStartNativeDragOut (): boolean {
-    return !!tauriInvoke() || !!electronRemote()
+    return !!tauriInvoke()
 }
 
 /**
- * Hands `paths` to the OS as a drag. Resolves once the drag has been started
- * (Tauri) or handed to the window (Electron); rejects when neither is available
- * or the host refused.
+ * Hands `paths` to the OS as a drag. Always a copy: the files are local
+ * copies of remote entries. Resolves when the drag ends, with whether it was
+ * dropped; rejects when no backend can drag or the backend refused.
  */
-export async function startNativeDragOut (paths: string[]): Promise<void> {
+export async function startNativeDragOut (paths: string[]): Promise<NativeDragOutResult> {
     const invoke = tauriInvoke()
-    if (invoke) {
-        await invoke('drag_out_start', { paths })
-        return
-    }
-    const remote = electronRemote()
-    if (!remote) {
+    if (!invoke) {
         throw new Error('Native drag-out is not available on this host')
     }
-    remote.getCurrentWindow().webContents.startDrag({
-        file: paths[0],
-        files: paths,
-        icon: remote.nativeImage.createFromDataURL(DRAG_ICON_DATA_URL),
-    })
+    const reply = await invoke(DRAG_OUT_COMMAND, { paths, icon: DRAG_ICON_DATA_URL, mode: 'copy' }) as { result?: NativeDragOutResult }|null
+    return reply?.result ?? 'dropped'
 }

@@ -2,7 +2,7 @@ import { Backend, FileDownload, FileTransfer, FileUpload, PlatformService } from
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SidebarPlusTransfersService, TransferContext } from './transfersRegistry.service'
-import { SFTPPanelComponent } from 'tabby-ssh'
+import { SftpPanelBase as SFTPPanelComponent } from './sftpPanelBase'
 import { LocalFileDownload, LocalFileUpload } from './sftpLocalTransfer'
 import { readRemoteEntry, resolveRemoteSymlink } from './remoteEntry'
 

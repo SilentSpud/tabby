@@ -141,6 +141,9 @@ async function main () {
         import('./connectionsProbe').then(probe => probe.runConnectionsProbe(result.injector)).catch(error => {
             console.error('Connections probe failed:', error)
         })
+        import('./sidebarProbe').then(probe => probe.runSidebarProbe(result.injector)).catch(error => {
+            console.error('Sidebar probe failed:', error)
+        })
         import('./terminalProbe').then(probe => probe.runTerminalProbe(result.injector)).catch(error => {
             console.error('Terminal probe failed:', error)
         })

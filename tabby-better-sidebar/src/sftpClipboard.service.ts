@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core'
-import { SFTPPanelComponent } from 'tabby-ssh'
+import { Injectable } from 'tabby-core'
+import { SftpPanelBase as SFTPPanelComponent } from './sftpPanelBase'
 
 /** The live SFTP transport, borrowed from the one member that publicly exposes its type. */
 type SftpSession = SFTPPanelComponent['sftp']

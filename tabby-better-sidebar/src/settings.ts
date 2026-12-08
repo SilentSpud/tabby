@@ -1,8 +1,8 @@
-import { Injectable, Injector } from '@angular/core'
-import { SettingsTabProvider } from 'tabby-settings'
+import { Injectable, Injector } from 'tabby-core'
+import { SettingsTabProvider } from './host'
 
-import { SidebarPlusHostPanelComponent } from './components/hostPanel.component'
-import { SidebarPlusSettingsTabComponent } from './components/settingsTab.component'
+import { SidebarPlusHostPanel } from './components/hostPanel.component'
+import { SidebarPlusSettingsTab } from './components/settingsTab.component'
 import { BetterPanelElection, electBetterPanelHost, UNIFIED_TAB_ID, UNIFIED_TAB_TITLE } from './betterPanel'
 
 /** @hidden */
@@ -41,8 +41,8 @@ export class SidebarPlusSettingsTabProvider extends SettingsTabProvider {
 
     /**
      * `null` when another plugin hosts the shared tab. That is the official
-     * withdrawal mechanism: the constructor of SettingsTabComponent (bundle of
-     * tabby-settings) filters providers with `!!x.getComponentType()`. Not done
+     * withdrawal mechanism: tabby-settings' settings tab filters providers
+     * with `!!x.getComponentType()`. Not done
      * with a conditional useFactory returning null instead — the multi-provider
      * list would then hold a null entry, and SettingsHotkeyProvider iterates ALL
      * providers without that filter, reading `provider.id`/`provider.title`,
@@ -55,6 +55,6 @@ export class SidebarPlusSettingsTabProvider extends SettingsTabProvider {
         if (!this.election.isHost) {
             return null
         }
-        return this.election.unified ? SidebarPlusHostPanelComponent : SidebarPlusSettingsTabComponent
+        return this.election.unified ? SidebarPlusHostPanel : SidebarPlusSettingsTab
     }
 }

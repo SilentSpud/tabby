@@ -37,7 +37,8 @@
       "tabby-ssh": ["../tabby-ssh/src/index.ts"],
       "tabby-telnet": ["../tabby-telnet/src/index.ts"],
       "tabby-serial": ["../tabby-serial/src/index.ts"],
-      "tabby-auto-sudo-password": ["../tabby-auto-sudo-password/src/index.ts"]
+      "tabby-auto-sudo-password": ["../tabby-auto-sudo-password/src/index.ts"],
+      "tabby-better-sidebar": ["../tabby-better-sidebar/src/index.ts"]
     }
   },
   "include": [

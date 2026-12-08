@@ -1,5 +1,5 @@
 import { AppService, BaseTabComponent, SplitTabComponent } from 'tabby-core'
-import { SSHTabComponent } from 'tabby-ssh'
+import { SSHTabComponent } from './host'
 import { noteIdentityMismatch } from './hostCompat'
 
 /**

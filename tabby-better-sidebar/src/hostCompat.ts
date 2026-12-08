@@ -1,5 +1,5 @@
-import { SSHTabComponent, SFTPPanelComponent, SFTPSession } from 'tabby-ssh'
-import { EditProfileModalComponent, SettingsTabComponent } from 'tabby-settings'
+import { APP_ROOT_SLOT, AppChromeService } from 'tabby-core'
+import { SSHTabComponent, SFTPSession } from './host'
 import { TranslatableMessage } from './i18nMessage'
 import { checkProfileModalInputs } from './profileModal'
 
@@ -8,8 +8,8 @@ import { checkProfileModalInputs } from './profileModal'
  *
  * The plugin reaches into Tabby well past its public API — it subclasses
  * `SFTPPanelComponent`, narrows tabs with `instanceof SSHTabComponent`, opens
- * `EditProfileModalComponent` (which the typings do not export), and inserts
- * its own root node into a container found by CSS selector. None of that is
+ * `EditProfileModalComponent` (which the typings do not export), and renders
+ * itself through the app root's slots. None of that is
  * contractual, and a Tabby update can take any of it away.
  *
  * The point of this file is *not* to make the plugin survive that — it cannot.
@@ -50,9 +50,10 @@ export const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'mount-container',
         feature: { message: 'the sidebar itself' },
-        // The one host *DOM* dependency left after the profile edit route moved
-        // to the API. `SidebarPlusMountService` inserts its root node here.
-        check: () => !!document.querySelector('.window.h-100.d-flex'),
+        // The app root's slots (APP_ROOT_SLOT) and chrome service, which
+        // the sidebar and the SFTP dock are rendered through. Was a DOM
+        // selector for the app root's `.window` row before the Solid port.
+        check: () => !!APP_ROOT_SLOT &&isClass(AppChromeService),
         fatal: true,
     },
     {
@@ -63,21 +64,14 @@ export const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'sftp-panel',
         feature: { message: 'the SFTP panel' },
-        check: () => isClass(SFTPPanelComponent) && isClass(SFTPSession),
+        // The browser itself is this package's own code since the Solid port
+        // (sftpPanelBase.ts); what it needs from tabby-ssh is the session.
+        check: () => isClass(SFTPSession),
     },
     {
         id: 'edit-profile-modal',
         feature: { message: 'profile creation and editing' },
-        // The class being there is not enough, and this was the one red point
-        // left after the 2026-08-03 pass: the two inputs the plugin assigns are
-        // declared in an augmentation that lies to TypeScript by construction
-        // (piège #17), so a rename in Tabby compiles clean here and opens an
-        // empty modal there. `checkProfileModalInputs()` asks Angular what the
-        // component really declares — and answers `unknown` rather than guess
-        // when it cannot tell, which is why only a settled `missing` fails.
-        check: () => isClass(EditProfileModalComponent)
-            && isClass(SettingsTabComponent)
-            && checkProfileModalInputs() !== 'missing',
+        check: () => checkProfileModalInputs() !== 'missing',
     },
 ]
 

@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-telnet$/, replacement: path.join(repoRoot, 'tabby-telnet/src/index.ts') },
             { find: /^tabby-serial$/, replacement: path.join(repoRoot, 'tabby-serial/src/index.ts') },
             { find: /^tabby-auto-sudo-password$/, replacement: path.join(repoRoot, 'tabby-auto-sudo-password/src/index.ts') },
+            { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'tabby-better-sidebar/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

@@ -1,8 +1,9 @@
-import { NgZone } from '@angular/core'
+import type { ChangeZone } from './zone'
 import { Backend, hostPath } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
-import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
+import { SFTPFile } from './host'
+import { SftpPanelBase as SFTPPanelComponent } from './sftpPanelBase'
 import { Opener, SidebarPlusEditorService } from './editorLauncher.service'
 import { readRemoteEntry } from './remoteEntry'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
@@ -89,7 +90,7 @@ export class SftpRemoteEditor {
         private transfers: SftpTransfers,
         private temp: SidebarPlusTempFilesService,
         private confirm: ConfirmFn,
-        private zone: NgZone,
+        private zone: ChangeZone,
         private i18n: SidebarPlusI18nService,
     ) { }
 

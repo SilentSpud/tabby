@@ -1,25 +1,12 @@
-import './sftpPanel.component.scss'
-import { merge, Subscription, timer } from 'rxjs'
-import {
-    Component,
-    ComponentRef,
-    ElementRef,
-    EnvironmentInjector,
-    EventEmitter,
-    Input,
-    OnDestroy,
-    OnInit,
-    Output,
-    ViewChild,
-    createComponent,
-} from '@angular/core'
-import { AppService, BaseTabComponent, ConfigService, SplitTabComponent } from 'tabby-core'
-import { SSHTabComponent } from 'tabby-ssh'
+import { merge, Subject, Subscription, timer } from 'rxjs'
+import { AppService, BaseTabComponent, ConfigService, Injectable, SplitTabComponent } from 'tabby-core'
+import { SSHTabComponent } from '../host'
 import { getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../tabs'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSftpPanelCacheService } from '../sftpPanelCache.service'
-import { SidebarPlusSftpBrowserComponent } from './sftpBrowser.component'
+import type { SftpPanelRef } from './sftpBrowser.view'
+import { ReactiveController } from '../reactive'
 import { sessionKeyOf } from '../transfersRegistry.service'
 
 /**
@@ -45,13 +32,10 @@ const SESSION_LOSS_GRACE_MS = 3000
  * is destroyed the moment its condition flips, which is exactly what must not
  * happen here.
  */
-@Component({
-    selector: 'sidebar-plus-sftp',
-    template: require('./sftpPanel.component.pug'),
-})
-export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
+@Injectable()
+export class SidebarPlusSftpComponent extends ReactiveController {
     /** Emitted when the hosted panel's own close button is pressed — the sidebar switches back to the profile tree. */
-    @Output() closed = new EventEmitter<void>()
+    readonly closed = new Subject<void>()
 
     /**
      * Whether the sidebar is currently showing this view.
@@ -63,7 +47,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
      * without this flag it would happily open a channel on every SSH tab the
      * user focuses, for a view they are not looking at.
      */
-    @Input() set active (value: boolean) {
+    set active (value: boolean) {
         if (this.isActive === value) {
             return
         }
@@ -115,7 +99,8 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         return this.boundTab === null
     }
 
-    @ViewChild('panelContainer', { static: true }) panelContainer!: ElementRef<HTMLElement>
+    /** Where the browsers are attached, set by SidebarPlusSftpView before ngOnInit(). */
+    panelContainer!: { nativeElement: HTMLElement }
 
     /**
      * One panel per SSH tab, kept alive across tab switches instead of being
@@ -131,7 +116,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
      * panels survive a change of host (sidebar or right-hand dock). See that
      * service for why.
      */
-    private get panels (): Map<SSHTabComponent, ComponentRef<SidebarPlusSftpBrowserComponent>> {
+    private get panels (): Map<SSHTabComponent, SftpPanelRef> {
         return this.cache.panels
     }
 
@@ -185,12 +170,18 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
 
     constructor (
         private app: AppService,
-        private environmentInjector: EnvironmentInjector,
         private config: ConfigService,
         private notices: SidebarPlusNoticesService,
         private i18n: SidebarPlusI18nService,
         private cache: SidebarPlusSftpPanelCacheService,
-    ) { }
+    ) {
+        super()
+    }
+
+    /** Whether the view is showing this host (the `active` input). */
+    get isShowing (): boolean {
+        return this.isActive
+    }
 
     ngOnInit (): void {
         this.viewInitialized = true
@@ -202,7 +193,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         this.subscription.add(
             this.cache.panelClosed.subscribe(ref => {
                 if (this.isActive && this.boundTab && this.panels.get(this.boundTab) === ref) {
-                    this.closed.emit()
+                    this.closed.next()
                 }
             }),
         )
@@ -363,7 +354,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
             // `closed` synchronously calls setSftpMode(false) on the sidebar
             // mid-CD, flipping `sftpMode` under bindings Angular has already
             // checked and raising NG0100.
-            setTimeout(() => this.closed.emit())
+            setTimeout(() => this.closed.next())
             return
         }
         this.sessionLostSince = null
@@ -393,7 +384,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         ) {
             this.notices.notice(this.i18n.t('No more active SSH session — back to Profiles view'))
             // Deferred for the same NG0100 reason as the session-lost emit above.
-            setTimeout(() => this.closed.emit())
+            setTimeout(() => this.closed.next())
             return
         }
         this.suppressAutoReturnOnce = false
@@ -572,9 +563,7 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
             ref = undefined
         }
         if (!ref) {
-            ref = createComponent(SidebarPlusSftpBrowserComponent, {
-                environmentInjector: this.environmentInjector,
-            })
+            ref = this.cache.create(() => null)
             // Both inputs must be set before the view is attached: attachView()
             // is what triggers the first change detection pass, and that is
             // where ngOnInit() reads `session` to open the SFTP channel.
@@ -619,13 +608,13 @@ export class SidebarPlusSftpComponent implements OnInit, OnDestroy {
         this.cache.detach(ref, this.panelContainer.nativeElement)
     }
 
-    private rememberPath (tab: SSHTabComponent, ref: ComponentRef<SidebarPlusSftpBrowserComponent>): void {
+    private rememberPath (tab: SSHTabComponent, ref: SftpPanelRef): void {
         if (ref.instance.path) {
             this.lastPaths.set(tab, ref.instance.path)
         }
     }
 
-    private destroyPanel (ref: ComponentRef<SidebarPlusSftpBrowserComponent>): void {
+    private destroyPanel (ref: SftpPanelRef): void {
         this.cache.destroyPanel(ref)
     }
 }

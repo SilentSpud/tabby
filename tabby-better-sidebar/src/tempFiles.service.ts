@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Backend, bytesToHex, hostPath, randomBytes } from 'tabby-core'
 
 /** Name of the directory under the system temp directory that holds everything this plugin writes. */

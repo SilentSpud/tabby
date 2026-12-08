@@ -1,33 +1,14 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { DragDropModule } from '@angular/cdk/drag-drop'
-import TabbyCoreModule, { ConfigProvider, HotkeyProvider } from 'tabby-core'
-import { SettingsTabProvider } from 'tabby-settings'
+import corePlugin, { APP_ROOT_SLOT, ConfigProvider, definePlugin, HotkeyProvider } from 'tabby-core'
 
-import { SidebarPlusTreeComponent } from './components/sidebarTree.component'
-import { SidebarPlusSftpComponent } from './components/sftpPanel.component'
-import { SidebarPlusSftpBrowserComponent } from './components/sftpBrowser.component'
-import { ConfirmModalComponent } from './components/confirmModal.component'
-import { SftpConflictModalComponent } from './components/sftpConflictModal.component'
-import { SnippetsModalComponent } from './components/snippetsModal.component'
-import { NoteModalComponent } from './components/noteModal.component'
-import { TagsModalComponent } from './components/tagsModal.component'
-import { PasteGroupModalComponent } from './components/pasteGroupModal.component'
-import { FolderTransferModalComponent } from './components/folderTransferModal.component'
-import { TunnelsModalComponent } from './components/tunnelsModal.component'
-import { IconPickerModalComponent } from './components/iconPickerModal.component'
-import { SidebarPlusHostPanelComponent } from './components/hostPanel.component'
-import { SidebarPlusSettingsTabComponent } from './components/settingsTab.component'
-import { SidebarPlusTransfersComponent } from './components/transfers.component'
-import { SidebarPlusSftpDockComponent } from './components/sftpDock.component'
+import { SidebarPlusSettingsTab } from './components/settingsTab.component'
 import { SidebarPlusConfigProvider } from './configProvider'
 import { SidebarPlusSettingsTabProvider } from './settings'
-import { SidebarPlusMountService } from './mount.service'
+import { SFTP_DOCK_SLOT, SIDEBAR_SLOT, SidebarPlusMountService } from './mount.service'
 import { SidebarPlusHotkeyProvider, SidebarPlusHotkeyService } from './hotkeys'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
 import { SidebarPlusI18nService } from './i18n'
 import { BetterPanelContribution, SIDEBAR_PANEL_TOKEN } from './betterPanel'
+import { SettingsTabProvider } from './host'
 
 /**
  * This plugin's entry in the shared "Better Tabby" settings tab (see
@@ -38,60 +19,35 @@ const SIDEBAR_PANEL_CONTRIBUTION: BetterPanelContribution = {
     id: 'sidebar',
     title: 'Better Sidebar',
     hostWeight: 10,
-    componentType: SidebarPlusSettingsTabComponent,
+    componentType: SidebarPlusSettingsTab,
 }
 
-@NgModule({
-    imports: [
-        CommonModule,
-        FormsModule,
-        DragDropModule,
-        TabbyCoreModule,
-    ],
+/**
+ * The built-in sidebar (was `SidebarPlusModule`). Its tab classes and
+ * sessions come from tabby-ssh, tabby-terminal and tabby-settings through
+ * `./host`; list those plugins before this one in the built-ins.
+ */
+export default definePlugin({
+    id: 'tabby-better-sidebar',
+    imports: [corePlugin],
     providers: [
         { provide: ConfigProvider, useClass: SidebarPlusConfigProvider, multi: true },
         { provide: SettingsTabProvider, useClass: SidebarPlusSettingsTabProvider, multi: true },
         { provide: HotkeyProvider, useClass: SidebarPlusHotkeyProvider, multi: true },
         { provide: SIDEBAR_PANEL_TOKEN, useValue: SIDEBAR_PANEL_CONTRIBUTION },
+        { provide: APP_ROOT_SLOT, useValue: SIDEBAR_SLOT, multi: true },
+        { provide: APP_ROOT_SLOT, useValue: SFTP_DOCK_SLOT, multi: true },
     ],
-    declarations: [
-        SidebarPlusTreeComponent,
-        SidebarPlusSftpComponent,
-        SidebarPlusSftpBrowserComponent,
-        ConfirmModalComponent,
-        SftpConflictModalComponent,
-        SnippetsModalComponent,
-        NoteModalComponent,
-        TagsModalComponent,
-        PasteGroupModalComponent,
-        FolderTransferModalComponent,
-        TunnelsModalComponent,
-        IconPickerModalComponent,
-        SidebarPlusHostPanelComponent,
-        SidebarPlusSettingsTabComponent,
-        SidebarPlusTransfersComponent,
-        SidebarPlusSftpDockComponent,
-    ],
+    bootstrap (injector) {
+        // Instantiated for their constructors' work: translations, the hotkey
+        // stream, purging what earlier runs left in the temp directory, and
+        // deciding what the app root slots show once the app is ready.
+        injector.get(SidebarPlusI18nService).install()
+        injector.get(SidebarPlusHotkeyService)
+        injector.get(SidebarPlusTempFilesService)
+        injector.get(SidebarPlusMountService)
+    },
 })
-export default class SidebarPlusModule {
-    // These services are injected only to be instantiated: Angular never
-    // constructs a `providedIn: 'root'` service nobody asks for, and each one
-    // does its work from its constructor — mounting the sidebar, subscribing to
-    // the hotkey stream, purging what earlier runs left in the temp directory.
-    //
-    // The last one is why this list matters: it was reached only through the
-    // SFTP panel at first, so its startup purge ran when the panel was opened,
-    // which is exactly never for a session that leaves stale copies behind.
-    constructor (
-        mount: SidebarPlusMountService,
-        hotkeys: SidebarPlusHotkeyService,
-        temp: SidebarPlusTempFilesService,
-        i18n: SidebarPlusI18nService,
-    ) {
-        void mount
-        void hotkeys
-        void temp
-        // Subscription only — nothing that can block Tabby's startup path.
-        i18n.install()
-    }
-}
+
+export { SidebarTreeView } from './components/sidebarTree.view'
+export { SidebarPlusTreeComponent } from './components/sidebarTree.component'

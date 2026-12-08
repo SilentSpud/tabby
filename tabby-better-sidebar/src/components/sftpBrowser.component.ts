@@ -1,9 +1,8 @@
 import './sftpBrowser.component.scss'
 import { filesize } from 'filesize'
-import { AfterViewChecked, Component, ElementRef, HostListener, NgZone, OnDestroy, ViewChild } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { Backend, CommandService, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, NotificationsService, PlatformService, PromptModalComponent, hostInfo, hostPath, posixPath as posix } from 'tabby-core'
-import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
+import { Backend, CommandService, Injectable, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, ModalService, NotificationsService, PlatformService, PromptModal, hostInfo, hostPath, posixPath as posix } from 'tabby-core'
+import { SFTPFile } from '../host'
+import { SftpPanelBase } from '../sftpPanelBase'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
 import { EmptyFileUpload } from '../sftpLocalTransfer'
 import { DirectoryWeight, SftpDragOut } from '../sftpDragOut'
@@ -23,8 +22,12 @@ import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import { SidebarPlusVisibilityService } from '../visibility.service'
 import { SidebarPlusSftpViewService } from '../sftpView.service'
 import { clampInViewport } from '../viewport'
-import { ConfirmModalComponent } from './confirmModal.component'
-import { SftpConflictModalComponent } from './sftpConflictModal.component'
+import { ConfirmModal } from './confirmModal.component'
+import { SftpConflictModal } from './sftpConflictModal.component'
+import { changeZone } from '../zone'
+
+/** What `@ViewChild` used to hand over: the view sets these with `{ nativeElement }`. */
+interface ElementRef<T extends HTMLElement> { nativeElement: T }
 
 /**
  * One rendered row, computed once instead of on every change detection pass.
@@ -169,16 +172,20 @@ export interface SftpColumn {
  * grid with fixed column tracks, so a directory simply leaves its size track
  * empty and everything stays aligned at any width.
  */
-@Component({
-    selector: 'sidebar-plus-sftp-browser',
-    template: require('./sftpBrowser.component.pug'),
-    // Focusable by script, never by Tab, and only with the clipboard option
-    // on, so that a click in the panel moves the keyboard into it (see
-    // `onPanelMousedown`). Option off, no tabindex, so a click leaves the
-    // focus exactly where it was before this feature existed.
-    host: { '[attr.tabindex]': "clipboardEnabled ? '-1' : null" },
-})
-export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implements OnDestroy, AfterViewChecked {
+@Injectable()
+export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
+    /**
+     * The panel's host element (`sidebar-plus-sftp-browser`), created with
+     * the controller so that the constructor can already listen on it (was
+     * the injected `ElementRef`). SidebarPlusSftpBrowserView renders into it.
+     * It is focusable by script, never by Tab, and only with the clipboard
+     * option on (`tabindex`, set by the view), so that a click in the panel
+     * moves the keyboard into it (see `onPanelMousedown`).
+     */
+    readonly element: HTMLElement = document.createElement('sidebar-plus-sftp-browser')
+
+    private zone = changeZone(() => this.$changed())
+
     /**
      * Everything `SFTPFile` can actually answer — it carries only name,
      * fullPath, isDirectory, isSymlink, mode, size and modified, so there is
@@ -365,9 +372,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         private config: ConfigService,
         private locale: LocaleService,
         private notify: NotificationsService,
-        private ngbModalService: NgbModal,
-        private elementRef: ElementRef<HTMLElement>,
-        private zone: NgZone,
+        private modalService: ModalService,
         private editors: SidebarPlusEditorService,
         platform: PlatformService,
         private temp: SidebarPlusTempFilesService,
@@ -379,12 +384,12 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         private sftpView: SidebarPlusSftpViewService,
         commands: CommandService,
     ) {
-        super(ngbModalService, notify, platform, commands)
+        super(modalService, notify, platform, commands)
         const transfers = new SftpTransfers(backend, platform, notices, registry, i18n)
         this.fileTransfers = transfers
         this.platformSvc = platform
-        this.editor = new SftpRemoteEditor(backend, notices, editors, transfers, temp, (message, confirmLabel) => this.ask(message, confirmLabel), zone, i18n)
-        this.dragOut = new SftpDragOut(backend, notices, zone, transfers, temp, i18n)
+        this.editor = new SftpRemoteEditor(backend, notices, editors, transfers, temp, (message, confirmLabel) => this.ask(message, confirmLabel), this.zone, i18n)
+        this.dragOut = new SftpDragOut(backend, notices, this.zone, transfers, temp, i18n)
         // Read now and on every config change, since the settings tab can
         // switch the option on or off while this panel is open.
         this.syncClipboardOption()
@@ -677,7 +682,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * the event, so checking the target explicitly is the only thing that
      * keeps clicking a menu item from dismissing the menu first (piège #15).
      */
-    @HostListener('document:click', ['$event'])
     onDocumentClick (event: MouseEvent): void {
         if (!this.backgroundMenuOpen && !this.displayMenuOpen && !this.favoritesMenuOpen) {
             return
@@ -822,9 +826,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     async createFileFromMenu (): Promise<void> {
         this.backgroundMenuOpen = false
-        const modal = this.ngbModalService.open(PromptModalComponent)
-        modal.componentInstance.prompt = this.i18n.t('New file name')
-        const result = await modal.result.catch(() => null)
+        const result = await this.modalService.open(PromptModal, { prompt: this.i18n.t('New file name') }).result.catch(() => null) as { value?: string }|null
         const name = result?.value?.trim()
         if (!name) {
             return
@@ -1288,11 +1290,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * a large tree — and a reflex `Entrée` must never be the destructive answer.
      */
     private async ask (message: string, confirmLabel: string): Promise<boolean> {
-        const modal = this.ngbModalService.open(ConfirmModalComponent)
-        modal.componentInstance.message = message
-        modal.componentInstance.confirmLabel = confirmLabel
-        modal.componentInstance.defaultButton = 'cancel'
-        return await modal.result.catch(() => false)
+        return await this.modalService.open(ConfirmModal, { message, confirmLabel, defaultButton: 'cancel' }).result.catch(() => false) as boolean
     }
 
     ////// WHERE A DROP LANDS — SHARED BY BOTH KINDS //////
@@ -2029,10 +2027,10 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * happily, which is exactly why it is worth blocking here.
      */
     private async renameEntry (item: SFTPFile): Promise<void> {
-        const modal = this.ngbModalService.open(PromptModalComponent)
-        modal.componentInstance.prompt = this.i18n.t('New name for "{name}"', { name: item.name })
-        modal.componentInstance.value = item.name
-        const result = await modal.result.catch(() => null)
+        const result = await this.modalService.open(PromptModal, {
+            prompt: this.i18n.t('New name for "{name}"', { name: item.name }),
+            value: item.name,
+        }).result.catch(() => null) as { value?: string }|null
         const name = result?.value?.trim()
         if (!name || name === item.name) {
             return
@@ -2073,7 +2071,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
     }
 
     /** `Suppr` on the selection — a single entry takes the same confirm-then-delete path as the context menu's "Supprimer", several take the bulk one further down. */
-    @HostListener('document:keydown', ['$event'])
     onDocumentKeydown (event: KeyboardEvent): void {
         if (event.key !== 'Delete' || event.repeat || this.selection.size === 0 || this.deleteInFlight) {
             return
@@ -2083,7 +2080,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         // `.remove()` on the root node rather than merely hiding it (only the
         // currently focused tab's browser is ever attached to `document`), so
         // `offsetParent` is reliably null on every other cached instance.
-        if (!this.elementRef.nativeElement.offsetParent) {
+        if (!this.element.offsetParent) {
             return
         }
         const target = event.target as HTMLElement
@@ -2145,7 +2142,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         this.clipboardKeysAttached = true
         this.zone.runOutsideAngular(() => {
             document.addEventListener('keydown', this.onClipboardKeydown, true)
-            this.elementRef.nativeElement.addEventListener('mousedown', this.onPanelMousedown)
+            this.element.addEventListener('mousedown', this.onPanelMousedown)
         })
     }
 
@@ -2155,7 +2152,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         }
         this.clipboardKeysAttached = false
         document.removeEventListener('keydown', this.onClipboardKeydown, true)
-        this.elementRef.nativeElement.removeEventListener('mousedown', this.onPanelMousedown)
+        this.element.removeEventListener('mousedown', this.onPanelMousedown)
     }
 
     /**
@@ -2169,7 +2166,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         if (!target || target.closest('input, textarea, select, button, a[href], [contenteditable]')) {
             return
         }
-        this.elementRef.nativeElement.focus({ preventScroll: true })
+        this.element.focus({ preventScroll: true })
     }
 
     /**
@@ -2182,7 +2179,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * (fields, Shift, buttons) is `routePanelKey()`, tested on its own.
      */
     private onClipboardKeydown = (event: KeyboardEvent): void => {
-        const host = this.elementRef.nativeElement
+        const host = this.element
         const target = event.target as HTMLElement|null
         // `offsetParent` is null on every cached panel of another SSH tab, as
         // `detachPanel()` takes its root node out of the document. Checked
@@ -2341,12 +2338,12 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
 
     /** The collision dialog. Null when it was dismissed, which the caller reads as Skip. */
     private async askConflict (question: ConflictQuestion, destination: string): Promise<ConflictAnswer|null> {
-        const modal = this.ngbModalService.open(SftpConflictModalComponent)
-        modal.componentInstance.name = question.name
-        modal.componentInstance.destination = destination
-        modal.componentInstance.canOverwrite = question.canOverwrite
-        modal.componentInstance.many = question.moreToCome
-        return await modal.result.catch(() => null)
+        return await this.modalService.open(SftpConflictModal, {
+            name: question.name,
+            destination,
+            canOverwrite: question.canOverwrite,
+            many: question.moreToCome,
+        }).result.catch(() => null) as ConflictAnswer|null
     }
 
     /**
@@ -2682,17 +2679,17 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
     }
 
     private async runDeleteConfirmation (item: SFTPFile): Promise<void> {
-        const modal = this.ngbModalService.open(ConfirmModalComponent)
-        modal.componentInstance.message = item.isDirectory
-            ? this.i18n.t('Delete folder "{name}" and everything in it?', { name: item.name })
-            : this.i18n.t('Confirm deletion of "{name}"?', { name: item.name })
-        modal.componentInstance.confirmLabel = this.i18n.t('Delete')
         // Which button `Entrée` hits, from the settings tab. Applied to both
         // triggers, not just the `Suppr` key that prompted the request: the
         // same modal answering the same question differently depending on how
         // it was opened would be a trap, not a feature.
-        modal.componentInstance.defaultButton = this.config.store.sidebarPlus?.sftpDeleteDefaultButton ?? 'cancel'
-        const confirmed = await modal.result.catch(() => false)
+        const confirmed = await this.modalService.open(ConfirmModal, {
+            message: item.isDirectory
+                ? this.i18n.t('Delete folder "{name}" and everything in it?', { name: item.name })
+                : this.i18n.t('Confirm deletion of "{name}"?', { name: item.name }),
+            confirmLabel: this.i18n.t('Delete'),
+            defaultButton: this.config.store.sidebarPlus?.sftpDeleteDefaultButton ?? 'cancel',
+        }).result.catch(() => false)
         if (!confirmed) {
             return
         }
@@ -2730,11 +2727,11 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
     }
 
     private async runBulkDeleteConfirmation (items: SFTPFile[]): Promise<void> {
-        const modal = this.ngbModalService.open(ConfirmModalComponent)
-        modal.componentInstance.message = this.i18n.t('Delete {count} items? This action is irreversible.', { count: items.length })
-        modal.componentInstance.confirmLabel = this.i18n.t('Delete')
-        modal.componentInstance.defaultButton = this.config.store.sidebarPlus?.sftpDeleteDefaultButton ?? 'cancel'
-        const confirmed = await modal.result.catch(() => false)
+        const confirmed = await this.modalService.open(ConfirmModal, {
+            message: this.i18n.t('Delete {count} items? This action is irreversible.', { count: items.length }),
+            confirmLabel: this.i18n.t('Delete'),
+            defaultButton: this.config.store.sidebarPlus?.sftpDeleteDefaultButton ?? 'cancel',
+        }).result.catch(() => false)
         if (!confirmed) {
             return
         }
@@ -3064,7 +3061,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * exists, torn down the moment it does not. `filterInput` never needed
      * this because it is only ever read on demand, never reacted to.
      */
-    @ViewChild('loadMoreSentinel') set loadMoreSentinelRef (ref: ElementRef<HTMLElement>|undefined) {
+    set loadMoreSentinelRef (ref: ElementRef<HTMLElement>|undefined) {
         this.teardownLoadMoreObserver()
         if (!ref) {
             return
@@ -3072,7 +3069,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         // `.sftp-body` is the element with `overflow-y: auto` — the actual
         // scrolling ancestor. The component's own host merely flexes to fill
         // the sidebar and never scrolls itself.
-        const root = this.elementRef.nativeElement.querySelector<HTMLElement>('.sftp-body')
+        const root = this.element.querySelector<HTMLElement>('.sftp-body')
         this.loadMoreObserver = new IntersectionObserver(entries => {
             if (!entries.some(entry => entry.isIntersecting)) {
                 return

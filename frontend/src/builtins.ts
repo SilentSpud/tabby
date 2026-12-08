@@ -11,6 +11,7 @@ import sshPlugin from 'tabby-ssh'
 import telnetPlugin from 'tabby-telnet'
 import serialPlugin from 'tabby-serial'
 import autoSudoPasswordPlugin from 'tabby-auto-sudo-password'
+import betterSidebarPlugin from 'tabby-better-sidebar'
 
 /**
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
@@ -35,7 +36,7 @@ export const frontendPlugin = definePlugin({
  *
  * Ported packages add their `definePlugin()` default export after core, e.g.
  * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
- * listed: tabby-better-sidebar. tabby-tauri's `tauriIntegrationsPlugin` comes in
+ * listed: none. tabby-tauri's `tauriIntegrationsPlugin` comes in
  * through `platformExtras`.
  *
  * The order matters only for non-multi providers (the last one wins) and
@@ -57,6 +58,7 @@ export function builtinPlugins (platform: PluginDefinition, platformExtras: Plug
         telnetPlugin,
         serialPlugin,
         autoSudoPasswordPlugin,
+        betterSidebarPlugin,
         ...platformExtras,
     ]
 }

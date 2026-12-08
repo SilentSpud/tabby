@@ -69,7 +69,9 @@ interface Booted {
 let booted: Booted | null = null
 
 async function boot (configYaml = 'enableWelcomeTab: false\n', extra: PluginDefinition['providers'] = []): Promise<Booted> {
-    localStorage.setItem(CONFIG_STORAGE_KEY, configYaml)
+    // The built-in sidebar (tabby-better-sidebar) is off here: these tests
+    // check the app root's own chrome and slots
+    localStorage.setItem(CONFIG_STORAGE_KEY, configYaml + 'sidebarPlus:\n  enabled: false\n')
     const { injector } = await bootstrapPlugins([...builtinPlugins(browserPlatformPlugin), testPlugin(extra)], {
         providers: [{ provide: BOOTSTRAP_DATA, useValue: bootstrapData() }],
     })
