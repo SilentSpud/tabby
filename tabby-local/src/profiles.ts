@@ -1,16 +1,15 @@
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { _, Injectable, Inject, Optional } from 'tabby-core'
 import deepClone from 'clone-deep'
-import { Injectable, Inject } from '@angular/core'
 import { ProfileProvider, NewTabParameters, ConfigService, SplitTabComponent, AppService, PartialProfile } from 'tabby-core'
 import { TerminalTabComponent } from './components/terminalTab.component'
-import { LocalProfileSettingsComponent } from './components/localProfileSettings.component'
+import { LocalProfileSettings } from './components/localProfileSettings.component'
 import { ShellProvider, Shell, SessionOptions, LocalProfile } from './api'
 
 @Injectable({ providedIn: 'root' })
 export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     id = 'local'
     name = _('Local terminal')
-    settingsComponent = LocalProfileSettingsComponent
+    settingsComponent = LocalProfileSettings
     configDefaults = {
         options: {
             restoreFromPTYID: null,
@@ -33,7 +32,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     constructor (
         private app: AppService,
         private config: ConfigService,
-        @Inject(ShellProvider) private shellProviders: ShellProvider[],
+        @Optional() @Inject(ShellProvider) private shellProviders: ShellProvider[]|null,
     ) {
         super()
     }
@@ -74,7 +73,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     }
 
     async getShells (): Promise<Shell[]> {
-        const shellLists = await Promise.all(this.config.enabledServices(this.shellProviders).map(x => x.provide()))
+        const shellLists = await Promise.all(this.config.enabledServices(this.shellProviders ?? []).map(x => x.provide()))
         return shellLists.reduce((a, b) => a.concat(b), [])
     }
 

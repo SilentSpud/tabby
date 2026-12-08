@@ -1,10 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Inject, Injectable, Optional } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import slugify from 'slugify'
-import { v4 as uuidv4 } from 'uuid'
 
-import { CommandProvider, Command, CommandLocation, TranslateService, CommandContext, PromptModalComponent, PartialProfile, Profile, ConfigService, NotificationsService, SplitTabComponent, HostAppService, Platform } from 'tabby-core'
+import { Inject, Injectable, Optional, ModalService, CommandProvider, Command, CommandLocation, TranslateService, CommandContext, PromptModal, PromptModalProps, PromptResult, PartialProfile, Profile, ConfigService, NotificationsService, SplitTabComponent, HostAppService, Platform } from 'tabby-core'
 
 import { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
@@ -16,7 +13,7 @@ import { MultifocusService } from './services/multifocus.service'
 export class TerminalCommandProvider extends CommandProvider {
     constructor (
         private config: ConfigService,
-        private ngbModal: NgbModal,
+        private modals: ModalService,
         private notifications: NotificationsService,
         private translate: TranslateService,
         private multifocus: MultifocusService,
@@ -100,9 +97,10 @@ export class TerminalCommandProvider extends CommandProvider {
                 label: this.translate.instant('Save as profile'),
                 locations: [CommandLocation.TabBodyMenu, CommandLocation.TabHeaderMenu],
                 run: async () => {
-                    const modal = this.ngbModal.open(PromptModalComponent)
-                    modal.componentInstance.prompt = this.translate.instant('New profile name')
-                    modal.componentInstance.value = tab.profile.name
+                    const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
+                        prompt: this.translate.instant('New profile name'),
+                        value: tab.profile.name,
+                    })
                     const name = (await modal.result.catch(() => null))?.value
                     if (!name) {
                         return
@@ -121,7 +119,7 @@ export class TerminalCommandProvider extends CommandProvider {
                         options,
                     }
 
-                    profile.id = `${profile.type}:custom:${slugify(name)}:${uuidv4()}`
+                    profile.id = `${profile.type}:custom:${slugify(name)}:${crypto.randomUUID()}`
                     profile.group = tab.profile.group
                     profile.icon = tab.profile.icon
                     profile.color = tab.profile.color

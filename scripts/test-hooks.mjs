@@ -22,6 +22,10 @@ export class SubscriptionContainer {
     subscribe (observable, handler) { this.subscriptions.push(observable.subscribe(handler)) }
     cancelAll () { for (const s of this.subscriptions) s.unsubscribe(); this.subscriptions = [] }
 }
+export class Version {
+    track () {}
+    bump () {}
+}
 export const Platform = { Linux: 'Linux', macOS: 'macOS', Windows: 'Windows', Web: 'Web' }
 `
 

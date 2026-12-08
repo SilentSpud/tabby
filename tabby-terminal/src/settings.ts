@@ -1,10 +1,9 @@
-import { Injectable } from '@angular/core'
 import { SettingsTabProvider } from 'tabby-settings'
+import { Injectable, TranslateService, type ViewComponent } from 'tabby-core'
 
-import { AppearanceSettingsTabComponent } from './components/appearanceSettingsTab.component'
-import { TerminalSettingsTabComponent } from './components/terminalSettingsTab.component'
-import { ColorSchemeSettingsTabComponent } from './components/colorSchemeSettingsTab.component'
-import { TranslateService } from 'tabby-core'
+import { AppearanceSettingsTab } from './components/appearanceSettingsTab.component'
+import { TerminalSettingsTab } from './components/terminalSettingsTab.component'
+import { ColorSchemeSettingsTab } from './components/colorSchemeSettingsTab.component'
 
 /** @hidden */
 @Injectable()
@@ -16,8 +15,8 @@ export class AppearanceSettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return AppearanceSettingsTabComponent
+    getComponentType (): ViewComponent {
+        return AppearanceSettingsTab
     }
 }
 
@@ -30,8 +29,8 @@ export class ColorSchemeSettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return ColorSchemeSettingsTabComponent
+    getComponentType (): ViewComponent {
+        return ColorSchemeSettingsTab
     }
 }
 
@@ -45,7 +44,7 @@ export class TerminalSettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return TerminalSettingsTabComponent
+    getComponentType (): ViewComponent {
+        return TerminalSettingsTab
     }
 }

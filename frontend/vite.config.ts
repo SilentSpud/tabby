@@ -32,6 +32,11 @@ export default defineConfig({
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
             { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
+            { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
+            { find: /^tabby-ssh$/, replacement: path.join(repoRoot, 'tabby-ssh/src/index.ts') },
+            { find: /^tabby-telnet$/, replacement: path.join(repoRoot, 'tabby-telnet/src/index.ts') },
+            { find: /^tabby-serial$/, replacement: path.join(repoRoot, 'tabby-serial/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

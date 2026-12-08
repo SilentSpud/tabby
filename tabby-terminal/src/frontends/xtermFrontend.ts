@@ -1,8 +1,7 @@
 import deepEqual from 'deep-equal'
 import { BehaviorSubject, filter, firstValueFrom, fromEvent, takeUntil } from 'rxjs'
-import { Injector } from '@angular/core'
 import {
-    ConfigService, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
+    ConfigService, Injector, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
     binaryStringToBytes, stringToBytes, hostInfo,
@@ -614,7 +613,7 @@ export class XTermFrontend extends Frontend {
                 active instanceof HTMLElement
                 && active !== this.xterm.textarea
                 && active.matches('input, textarea, select')
-                && ((tabHost?.contains(active) ?? false) || active.closest('ngb-modal-window') !== null)
+                && ((tabHost?.contains(active) ?? false) || active.closest('.modal') !== null)
             ) {
                 return
             }
@@ -730,7 +729,10 @@ export class XTermFrontend extends Frontend {
     configure (profile: BaseTerminalProfile): void {
         const config = this.configService.store
 
-        setImmediate(() => {
+        setTimeout(() => {
+            if (this.disposed) {
+                return
+            }
             if (this.xterm.cols && this.xterm.rows && this.xtermCore.charMeasure) {
                 if (this.xtermCore.charMeasure) {
                     this.xtermCore.charMeasure.measure(this.xtermCore.options)
