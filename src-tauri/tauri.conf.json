@@ -7,12 +7,12 @@
     "frontendDist": "../frontend/dist",
     "devUrl": "http://localhost:1420",
     "beforeDevCommand": {
-      "script": "npx vite --port 1420 --strictPort",
-      "cwd": "../frontend"
+      "script": "npm run dev:frontend",
+      "cwd": ".."
     },
     "beforeBuildCommand": {
-      "script": "npx vite build",
-      "cwd": "../frontend"
+      "script": "npm run build:frontend",
+      "cwd": ".."
     }
   },
   "app": {
