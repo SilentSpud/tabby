@@ -239,11 +239,8 @@ async fn output_backpressure_follows_acks() {
 
     // Without acks the producer stops a little past MAX_UNACKED.
     let mut received = 0usize;
-    loop {
-        match tokio::time::timeout(Duration::from_millis(1500), s.data.recv()).await {
-            Ok(Some(d)) => received += d.len(),
-            _ => break,
-        }
+    while let Ok(Some(d)) = tokio::time::timeout(Duration::from_millis(1500), s.data.recv()).await {
+        received += d.len();
     }
     assert!(received >= tabby_ssh::stream::MAX_UNACKED, "{received}");
     assert!(

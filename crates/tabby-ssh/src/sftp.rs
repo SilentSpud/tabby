@@ -127,9 +127,9 @@ pub async fn chmod(s: &SftpSession, path: &str, mode: u32) -> Result<()> {
 
 /// Creates `link_path` pointing at `target`.
 pub async fn symlink(s: &SftpSession, target: &str, link_path: &str) -> Result<()> {
-    // OpenSSH's server swaps the SSH_FXP_SYMLINK arguments relative to the draft
-    // (it reads targetpath first); russh-sftp sends (path, target) in draft order,
-    // so the arguments are swapped here. Checked by the integration test.
+    // OpenSSH's server reads SSH_FXP_SYMLINK arguments in the reverse of the draft
+    // order; russh-sftp's `symlink(path, target)` already matches what OpenSSH
+    // expects for `target`, `link_path` (verified by tests/sftp.rs).
     Ok(s.symlink(target, link_path).await?)
 }
 
