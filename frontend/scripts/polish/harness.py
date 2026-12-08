@@ -184,8 +184,24 @@ class App:
             self.display.xdo('windowfocus', '--sync', self.wid, check=False)
             time.sleep(0.2)
 
+    def calibrate(self):
+        """Screen position of the webview's (0, 0), measured with a real pointer move"""
+        self.js("h.state.lastMove = null; if (!h.state.moveListener) { h.state.moveListener = true;"
+                " window.addEventListener('mousemove', e => { h.state.lastMove = [e.clientX, e.clientY] }, true) } return 1")
+        wx, wy = self.display.origin(self.wid)
+        for dx in (0, 7):
+            self.display.xdo('mousemove', wx + 200 + dx, wy + 200 + dx)
+            time.sleep(0.2)
+        move = self.js('return h.state.lastMove')
+        if not move:
+            raise RuntimeError('no mousemove reached the webview')
+        self.origin = (wx + 207 - move[0], wy + 207 - move[1])
+        return self.origin
+
     def client_to_screen(self, x, y):
-        ox, oy = self.display.origin(self.wid)
+        if not getattr(self, 'origin', None):
+            self.calibrate()
+        ox, oy = self.origin
         return ox + x, oy + y
 
     def quit(self, timeout=15):

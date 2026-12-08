@@ -67,6 +67,8 @@ function DropdownToggle (props: DropdownToggleProps): JSX.Element {
 export interface DropdownMenuProps extends JSX.HTMLAttributes<HTMLDivElement> {
     /** Keep the menu inside the toggle's parent instead of a portal on `<body>` */
     inline?: boolean
+    /** Kobalte's focus-outside handler; `preventDefault()` keeps the menu open when focus moves away */
+    onFocusOutside?: (event: Event) => void
 }
 
 function Menu (props: DropdownMenuProps): JSX.Element {
