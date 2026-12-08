@@ -28,7 +28,7 @@ cat > frontend/dist/index.html <<'EOF'
 window.addEventListener('error', e => {
     const ipc = window.__TAURI_INTERNALS__
     ipc.invoke('env_vars').then(env => ipc.invoke('fs_write_file', new TextEncoder().encode(JSON.stringify({ ok: false, error: String(e.message) })), {
-        headers: { 'x-fs-path': encodeURIComponent(env.TABBY_E2E_OUT) },
+        headers: { 'x-path': encodeURIComponent(env.TABBY_E2E_OUT) },
     }))
 })
 </script>

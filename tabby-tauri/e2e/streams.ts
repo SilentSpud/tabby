@@ -101,12 +101,12 @@ async function main (): Promise<void> {
         }
     }
     const report = enc.encode(JSON.stringify({ ok: checks.every(c => c.ok), checks }, null, 2))
-    await ipc.invoke('fs_write_file', report, { headers: { 'x-fs-path': encodeURIComponent(env.TABBY_E2E_OUT) } })
+    await ipc.invoke('fs_write_file', report, { headers: { 'x-path': encodeURIComponent(env.TABBY_E2E_OUT) } })
 }
 
 main().catch(async error => {
     console.error('e2e failed', error)
     const env = await ipc.invoke<Record<string, string>>('env_vars', { refresh: false })
     const report = enc.encode(JSON.stringify({ ok: false, error: String(error?.stack ?? error) }))
-    await ipc.invoke('fs_write_file', report, { headers: { 'x-fs-path': encodeURIComponent(env.TABBY_E2E_OUT) } })
+    await ipc.invoke('fs_write_file', report, { headers: { 'x-path': encodeURIComponent(env.TABBY_E2E_OUT) } })
 })

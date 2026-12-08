@@ -15,9 +15,9 @@ import { StreamClient, StreamClosedError, StreamEventMessage } from './streamCli
 
 export { STREAM_ID_HEADER } from './streamClient'
 /** Headers for raw-body `fs_write_file` calls */
-export const FS_PATH_HEADER = 'x-fs-path'
-export const FS_APPEND_HEADER = 'x-fs-append'
-export const FS_MODE_HEADER = 'x-fs-mode'
+export const FS_PATH_HEADER = 'x-path'
+export const FS_APPEND_HEADER = 'x-append'
+export const FS_MODE_HEADER = 'x-mode'
 
 /** Converts what a raw Channel/command delivers (ArrayBuffer, or JSON number[] as a fallback) to bytes */
 export function toUint8Array (data: unknown): Uint8Array {
@@ -499,7 +499,7 @@ class TauriFsAPI implements FsAPI {
             headers[FS_APPEND_HEADER] = '1'
         }
         if (options?.mode !== undefined) {
-            headers[FS_MODE_HEADER] = String(options.mode)
+            headers[FS_MODE_HEADER] = options.mode.toString(8)
         }
         await call(this.ipc, 'fs_write_file', typeof data === 'string' ? stringToBytes(data) : toUint8Array(data), { headers })
     }
