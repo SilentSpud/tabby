@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { invoke, Channel } from '@tauri-apps/api/core'
 
+// eslint-disable-next-line @typescript-eslint/no-type-alias
 export type InvokeArgs = Record<string, unknown> | Uint8Array | ArrayBuffer
 
 export interface ChannelLike<T> {
@@ -9,8 +10,8 @@ export interface ChannelLike<T> {
 
 /** `invoke` + `Channel`, swappable so the shims can be tested without a webview. */
 export interface Transport {
-    invoke<T> (cmd: string, args?: InvokeArgs, headers?: Record<string, string>): Promise<T>
-    channel<T> (onmessage: (message: T) => void): ChannelLike<T>
+    invoke: <T>(cmd: string, args?: InvokeArgs, headers?: Record<string, string>) => Promise<T>
+    channel: <T>(onmessage: (message: T) => void) => ChannelLike<T>
 }
 
 export const tauriTransport: Transport = {
@@ -25,8 +26,8 @@ export const tauriTransport: Transport = {
 
 let current: Transport = tauriTransport
 
-export function setTransport (transport: Transport | null): void {
-    current = transport ?? tauriTransport
+export function setTransport (next: Transport | null): void {
+    current = next ?? tauriTransport
 }
 
 export function transport (): Transport {
@@ -64,6 +65,7 @@ export function toError (error: unknown): Error {
 /** Output bytes as a `Uint8Array`, or a `Buffer` view while the Buffer polyfill is around. */
 export function wrapBytes (data: ArrayBuffer | Uint8Array | number[]): Uint8Array {
     const bytes = data instanceof Uint8Array ? data : Array.isArray(data) ? Uint8Array.from(data) : new Uint8Array(data)
+    // eslint-disable-next-line no-undef
     const B = (globalThis as any).Buffer
     return B ? B.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : bytes
 }

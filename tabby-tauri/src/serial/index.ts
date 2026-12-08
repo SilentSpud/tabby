@@ -67,7 +67,7 @@ export class SerialPort extends EventEmitter {
     open (callback?: (error?: Error | null) => void): void {
         if (this.isOpen || this.opening) {
             const error = new Error('Port is already open')
-            callback ? callback(error) : this.emit('error', error)
+            this.fail(error, callback)
             return
         }
         this.opening = true
@@ -108,26 +108,51 @@ export class SerialPort extends EventEmitter {
             handle.fail()
             this.opening = false
             const error = toError(e)
-            callback ? callback(error) : this.emit('error', error)
+            this.fail(error, callback)
         })
     }
 
     write (data: string | Uint8Array, callback?: (error?: Error | null) => void): boolean {
         if (!this.handle || this.closed) {
             const error = new Error('Port is not open')
-            queueMicrotask(() => callback ? callback(error) : this.emit('error', error))
+            queueMicrotask(() => this.fail(error, callback))
             return false
         }
         this.handle.write(toBytes(data)).then(() => callback?.(null), error => {
-            callback ? callback(error) : this.emit('error', error)
+            this.fail(error, callback)
         })
         return true
+    }
+
+    private fail (error: Error, callback?: (error?: Error | null) => void): void {
+        if (callback) {
+            callback(error)
+        } else {
+            this.emit('error', error)
+        }
+    }
+
+    /** Changes settings of the open port; only `baudRate`, as in Node `serialport`. */
+    update (options: { baudRate: number }, callback?: (error?: Error | null) => void): void {
+        const id = this.handle?.id
+        if (id === null || id === undefined || this.closed) {
+            const error = new Error('Port is not open')
+            queueMicrotask(() => this.fail(error, callback))
+            return
+        }
+        transport().invoke(command(SERIAL_PLUGIN, 'serial_update'), { id, baudRate: options.baudRate }).then(() => {
+            (this as { baudRate: number }).baudRate = options.baudRate
+            callback?.(null)
+        }, e => {
+            const error = toError(e)
+            this.fail(error, callback)
+        })
     }
 
     close (callback?: (error?: Error | null) => void): void {
         if (!this.handle || this.closed) {
             const error = new Error('Port is not open')
-            queueMicrotask(() => callback ? callback(error) : this.emit('error', error))
+            queueMicrotask(() => this.fail(error, callback))
             return
         }
         if (callback) {

@@ -103,6 +103,8 @@ export class MockBackend implements Transport {
                 return this.serialPorts as T
             case 'plugin:tabby-serial|serial_open':
                 return this.serialOpen(a) as Promise<T>
+            case 'plugin:tabby-serial|serial_update':
+                return (this.streams.has(a.id) ? undefined : rejectWith('notFound', 'no open serial port')) as T
             default:
                 return rejectWith('unknown', `unexpected command ${cmd}`)
         }

@@ -44,8 +44,15 @@ test('open, write, receive, close', async () => {
     await new Promise(r => setTimeout(r, 20))
     assert.equal(String.fromCharCode(...received), 'AT\r\n')
 
+    await new Promise<void>((resolve, reject) => port.update({ baudRate: 9600 }, e => e ? reject(e) : resolve()))
+    assert.equal(port.baudRate, 9600)
+    const update = backend.calls.find(c => c.cmd === 'plugin:tabby-serial|serial_update')!
+    assert.equal(update.args.baudRate, 9600)
+
     await new Promise<void>((resolve, reject) => port.close(e => e ? reject(e) : resolve()))
     assert.equal(port.isOpen, false)
+    const updateError = await new Promise<Error | null | undefined>(resolve => port.update({ baudRate: 1200 }, resolve))
+    assert.ok(updateError)
 })
 
 test('data before the first listener is kept', async () => {

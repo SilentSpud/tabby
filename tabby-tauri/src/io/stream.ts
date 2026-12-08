@@ -9,10 +9,10 @@ export interface StreamEventMessage {
 }
 
 export interface StreamCallbacks {
-    data (bytes: Uint8Array): void
-    end (): void
-    error (error: Error): void
-    closed (): void
+    data: (bytes: Uint8Array) => void
+    end: () => void
+    error: (error: Error) => void
+    closed: () => void
 }
 
 /**
@@ -111,7 +111,7 @@ export class StreamHandle {
         if (this.id === null) {
             return Promise.resolve()
         }
-        return transport().invoke<void>(command(STREAM_PLUGIN, 'stream_resize'), { id: this.id, cols, rows })
+        return transport().invoke<undefined>(command(STREAM_PLUGIN, 'stream_resize'), { id: this.id, cols, rows })
     }
 
     /** Acknowledges consumed output (credit-based backpressure). */

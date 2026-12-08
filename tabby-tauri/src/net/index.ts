@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/unified-signatures, @typescript-eslint/init-declarations -- Node `net` overloads */
 /**
  * A Node `net`-like API over `crates/tabby-net`, covering what Tabby uses:
  * telnet (`tabby-telnet/src/session.ts`), SSH forwards, X11 and the forward bridge
@@ -81,7 +82,7 @@ export class Socket extends EventEmitter {
     }
 
     get pending (): boolean {
-        return !this.handle || this.handle.id === null
+        return (this.handle?.id ?? null) === null
     }
 
     get readyState (): string {
@@ -206,7 +207,7 @@ export class Socket extends EventEmitter {
             callback = encoding
             encoding = undefined
         }
-        if (data !== undefined && data !== null) {
+        if (data !== undefined) {
             this.write(data, encoding as string | undefined)
         }
         if (this.writableEnded || this.destroyed || !this.handle) {
