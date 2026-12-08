@@ -33,7 +33,7 @@ Each workstream records its decisions, deviations from the contracts and anythin
 | ui-settings | tabby-settings, plugin manager |
 | ui-connections | tabby-ssh, tabby-telnet, tabby-serial, tabby-local UIs |
 | ui-sidebar | tabby-better-sidebar |
-| ui-misc | linkifier, auto-sudo-password, community color schemes, tabby-web, tabby-web-demo |
+| ui-misc | linkifier, auto-sudo-password, community color schemes, tabby-web, tabby-web-demo | merged |
 
 ## Wave 3: integration
 
@@ -50,3 +50,4 @@ Windows/macOS/Linux; CI; full test pass; docs.
 - 2026-12-08: core-api merged (tabby-core/tabby-tauri on new DI, reactive config, CONTRACTS 3.6, real Tauri boot proof). Wave 2b launched: ui-core, ui-terminal, ui-settings, ui-connections, ui-sidebar, ui-misc, in parallel with stream-unify.
 - 2026-12-08: stream-unify (`migration/ws-stream-unify`): tabby-stream is the only stream registry (`position` on every event, `stream_end`, `io::spawn_io`); tabby-io-stream deleted; net/serial/ssh/plugins/dragout are unprefixed app commands; `ssh_stream_*` removed; one TS stream client (`tabby-tauri/src/streamClient.ts`). Fixed TauriBackend `fs_write_file` headers (`x-path`/`x-append`/`x-mode`). Real-app xvfb e2e (`tabby-tauri/e2e/run.sh`) passes. Still missing app commands: `window_set_opacity`, `window_set_traffic_light_position`, `app_set_dock_menu`, `app_set_jump_list`. See notes/stream-unify.md.
 - 2026-12-08: stream-unify merged (single tabby-stream registry with `position` ordering and `stream_end`; net/serial/ssh/plugins/dragout as unprefixed app commands; one TS stream client; real-app e2e `tabby-tauri/e2e/run.sh`). ui-core merged (real AppRoot, title bar, window buttons, tab headers, full split view, selector, start page; tabby-core free of Angular; `APP_ROOT_SLOT` for sidebar/docks). Open app-shell gaps: `window_set_opacity`, `window_set_traffic_light_position`, `app_set_dock_menu`, `app_set_jump_list`; os/process/cli/global-shortcut plugin permissions; relaunch; CLI args; tabby-plugins `invalidArgs` error kind.
+- 2026-12-08: ui-misc merged (linkifier, community color schemes via Vite glob, auto-sudo ported but registered only once tabby-ssh lands, tabby-web on Solid with `vite build --mode web` → `frontend/dist-web`, i18n extraction fixed for `.tsx`; unit tests fully green). Note: each package needs `yarn install --ignore-scripts` for frontend tests (e.g. `@xterm/addon-web-links`). Wave 3: delete `web/`, webpack configs; decide on tabby-web-demo.
