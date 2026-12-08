@@ -18,7 +18,6 @@ export function isWindowsBuild (build: number): boolean {
     return b !== undefined && b >= build
 }
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 export function getCSSFontFamily (config: any): string {
     let fonts: string[] = config.terminal.font.split(',').map(x => x.trim().replaceAll('"', ''))
     if (config.terminal.fallbackFont) {

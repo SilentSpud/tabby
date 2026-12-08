@@ -147,7 +147,6 @@ export class BrowserPlatformService extends PlatformService {
     }
 
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {
-        // eslint-disable-next-line no-alert
         const ok = options.buttons.length < 2 || window.confirm(`${options.message}\n\n${options.detail ?? ''}`)
         return { response: ok ? 0 : options.cancelId ?? 1 }
     }

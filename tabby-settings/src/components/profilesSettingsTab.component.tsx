@@ -224,7 +224,6 @@ export function ProfilesSettingsTab (): JSX.Element {
             return false
         }
         for (const k in model) {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete model[k]
         }
         Object.assign(model, result)
@@ -322,7 +321,7 @@ export function ProfilesSettingsTab (): JSX.Element {
         return <div
             class={['collapse-item d-flex align-items-center p-1 ps-4', { 'list-group-item-action': !profile.isBuiltin }]}
             data-profile-id={profile.id}
-            onClick={() => { if (!profile.isBuiltin) editProfile(profile) }}
+            onClick={() => { if (!profile.isBuiltin) { editProfile(profile) } }}
         >
             <ProfileIcon class='ms-1' icon={profile.icon} color={profile.color} />
             <span class='ms-3 no-wrap'>{profile.name}</span>

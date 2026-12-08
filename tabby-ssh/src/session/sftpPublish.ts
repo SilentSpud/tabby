@@ -41,14 +41,14 @@ export async function publishUpload (
             fs.stat(tempPath).catch(() => null),
         ])
         if (!existing || existing.isDirectory || !temp) {
-            throw new Error(`Could not publish upload to ${path}. Check ${tempPath} for the uploaded file. ${e}`)
+            throw new Error(`Could not publish upload to ${path}. Check ${tempPath} for the uploaded file. ${e}`, { cause: e })
         }
     }
 
     try {
         await fs.rename(path, backupPath)
     } catch (e) {
-        throw new Error(`Could not move ${path} aside, so it was not replaced. Check ${tempPath} for the upload (and ${backupPath} if ${path} is gone). ${e}`)
+        throw new Error(`Could not move ${path} aside, so it was not replaced. Check ${tempPath} for the upload (and ${backupPath} if ${path} is gone). ${e}`, { cause: e })
     }
     try {
         await fs.rename(tempPath, path)
@@ -62,11 +62,11 @@ export async function publishUpload (
             try {
                 await fs.rename(backupPath, path)
             } catch (restoreError) {
-                throw new Error(`Could not replace or restore ${path}. Check ${backupPath} for the original and ${tempPath} for the upload. ${e}; ${restoreError}`)
+                throw new Error(`Could not replace or restore ${path}. Check ${backupPath} for the original and ${tempPath} for the upload. ${e}; ${restoreError}`, { cause: restoreError })
             }
-            throw new Error(`Could not replace ${path}. The original was restored. Check ${tempPath} for the upload. ${e}`)
+            throw new Error(`Could not replace ${path}. The original was restored. Check ${tempPath} for the upload. ${e}`, { cause: e })
         }
-        throw new Error(`Could not confirm replacement of ${path}. Check ${backupPath} for the original and ${tempPath} for the upload. ${e}`)
+        throw new Error(`Could not confirm replacement of ${path}. Check ${backupPath} for the original and ${tempPath} for the upload. ${e}`, { cause: e })
     }
     await fs.unlink(backupPath).catch(e => warn('Could not remove upload backup', backupPath, e))
 }

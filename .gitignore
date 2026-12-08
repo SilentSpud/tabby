@@ -1,5 +1,3 @@
-app/node_modules
-app/assets/webpack
 
 node_modules
 
@@ -20,7 +18,6 @@ coverage
 .nyc_output
 npm-debug.log
 
-builtin-plugins
 package-lock.json
 yarn-error.log
 
@@ -29,9 +26,7 @@ docs/api
 *.code-workspace
 .idea/
 
-.electron-symbols
 sentry.properties
-sentry-symbols.js
 
 *.psd
 
@@ -40,13 +35,12 @@ crowdin.yml
 
 /target
 
-# built from tabby-uac/ by CI; see .github/workflows/build.yml
+# built from tabby-uac/ (previously by the Electron CI job; see docs/migration/notes/w3-cleanup.md)
 extras/UAC.exe
 
 # Rust / Tauri
-/target
 src-tauri/gen/schemas
 
-frontend/node_modules
 frontend/dist
 frontend/dist-web
+frontend/dist-demo

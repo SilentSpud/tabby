@@ -1,7 +1,6 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, SplitTabComponent, TranslateService, AppService } from 'tabby-core'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { Subscription } from 'rxjs'
-import { SplitTabComponent, TranslateService, AppService } from 'tabby-core'
 
 @Injectable({ providedIn: 'root' })
 export class MultifocusService {
@@ -94,7 +93,6 @@ export class MultifocusService {
             return
         }
         const tabs = currentTab.getAllTabs().filter(t => t instanceof BaseTerminalTabComponent)
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         this.start(pane, tabs as any)
     }
 }

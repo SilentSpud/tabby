@@ -4,7 +4,7 @@ import {
     AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
     LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService,
     ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, Injectable,
-    Injector, Version, stringToBytes, bytesEqual,
+    Injector, Version, stringToBytes, bytesEqual, bytesToString,
 } from 'tabby-core'
 import bellSound from '../bell.ogg?url'
 
@@ -431,8 +431,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     /**
-     * Called by the view once its DOM is in the document (replaces the
-     * `setImmediate()` in the Angular `ngOnInit`): attaches the frontend to
+     * Called by the view once its DOM is in the document: attaches the frontend to
      * `content` now if the tab has focus, else on its first focus.
      * @hidden
      */
@@ -468,7 +467,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
 
         this.input$.subscribe(data => {
-            this.recentInputs += data
+            this.recentInputs += bytesToString(data)
             this.recentInputs = this.recentInputs.substring(this.recentInputs.length - 32)
         })
     }

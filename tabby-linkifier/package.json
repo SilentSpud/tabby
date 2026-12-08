@@ -5,19 +5,13 @@
   "keywords": [
     "tabby-builtin-plugin"
   ],
-  "main": "dist/index.js",
-  "typings": "typings/index.d.ts",
-  "scripts": {
-    "build": "webpack --progress --color --display-modules",
-    "watch": "webpack --progress --color --watch"
-  },
-  "files": [
-    "dist",
-    "typings"
-  ],
   "author": "Tabby Developers",
   "license": "MIT",
-  "devDependencies": {
+  "types": "typings/index.d.ts",
+  "files": [
+    "typings"
+  ],
+  "dependencies": {
     "@xterm/addon-web-links": "^0.12.0"
   }
 }

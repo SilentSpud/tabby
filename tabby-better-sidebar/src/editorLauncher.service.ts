@@ -1,5 +1,4 @@
-import { Inject, Injectable, Optional } from 'tabby-core'
-import { Backend, ConfigService, FileProvider, NotificationsService, hostInfo } from 'tabby-core'
+import { Inject, Injectable, Optional, Backend, ConfigService, FileProvider, NotificationsService, hostInfo } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 
 /**

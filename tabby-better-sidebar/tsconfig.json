@@ -1,9 +1,31 @@
 {
-  "extends": "../tsconfig.json",
-  "exclude": ["node_modules", "dist", "typings", "scripts", "src/**/*.tsx", "src/**/*.test.ts"],
+  "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": "src",
-    "module": "es2020",
-    "resolveJsonModule": true
-  }
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "declarationDir": "typings",
+    "tsBuildInfoFile": "../node_modules/.cache/typings/tabby-better-sidebar.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
+  ],
+  "references": [
+    {
+      "path": "../tabby-core"
+    },
+    {
+      "path": "../tabby-settings"
+    },
+    {
+      "path": "../tabby-ssh"
+    },
+    {
+      "path": "../tabby-terminal"
+    }
+  ]
 }

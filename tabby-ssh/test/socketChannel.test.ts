@@ -6,6 +6,9 @@ import { setImmediate, setTimeout } from 'node:timers/promises'
 import { Subject } from 'rxjs'
 import { bridgeSocketToChannel } from '../src/session/socketChannel.ts'
 
+/** A Node socket stands in for the tabby-tauri `net` shim socket, whose API it mirrors */
+const shimSocket = (socket: Socket) => socket as unknown as Parameters<typeof bridgeSocketToChannel>[1]
+
 function channel () {
     return { data$: new Subject<Uint8Array>(), eof$: new Subject<void>(), closed$: new Subject<void>(),
         write: async (_data: Uint8Array) => undefined, eof: async () => undefined, close: async () => undefined }
@@ -64,7 +67,7 @@ test('serializes asynchronous writes and sends EOF after the final write', { tim
     let eof: () => void = () => undefined
     const ended = new Promise<void>(resolve => { eof = resolve })
     remote.eof = async () => { eofBytes = Buffer.concat(received).length; eof() }
-    bridgeSocketToChannel(remote, pair.socket, { error: (...args) => errors.push(args) }, 'test', owner)
+    bridgeSocketToChannel(remote, shimSocket(pair.socket), { error: (...args) => errors.push(args) }, 'test', owner)
     try {
         pair.client.write('first')
         await firstWrite
@@ -86,7 +89,7 @@ test('flushes buffered channel output before destroying a closed connection', { 
     const pair = await connected(), remote = channel(), owner = new Subject<void>()
     t.after(async () => { owner.next(); await pair.close() })
     const errors: unknown[] = [], received: Buffer[] = []
-    bridgeSocketToChannel(remote, pair.socket, { error: (...args) => errors.push(args) }, 'test', owner)
+    bridgeSocketToChannel(remote, shimSocket(pair.socket), { error: (...args) => errors.push(args) }, 'test', owner)
     pair.client.on('data', data => received.push(data))
     pair.client.pause()
     const ended = once(pair.client, 'end')
@@ -112,7 +115,7 @@ test('handles an asynchronous write failure and releases channel observers', { t
     t.after(async () => { owner.next(); await pair.close() })
     const errors: unknown[] = []
     remote.write = async () => { throw new Error('native write failed') }
-    bridgeSocketToChannel(remote, pair.socket, { error: (...args) => errors.push(args) }, 'test', owner)
+    bridgeSocketToChannel(remote, shimSocket(pair.socket), { error: (...args) => errors.push(args) }, 'test', owner)
     try {
         const closed = once(pair.socket, 'close')
         pair.client.write('data')
@@ -136,7 +139,7 @@ test('ignores late data after EOF and cancels pending writes on session teardown
     remote.write = async () => { writing(); await blocked }
     remote.close = async () => { closeCalls++ }
     remote.eof = async () => { eofCalls++ }
-    bridgeSocketToChannel(remote, pair.socket, { error: (...args) => errors.push(args) }, 'test', owner)
+    bridgeSocketToChannel(remote, shimSocket(pair.socket), { error: (...args) => errors.push(args) }, 'test', owner)
     try {
         pair.client.write('data')
         await pendingWrite

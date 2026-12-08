@@ -1,3 +1,4 @@
+/* eslint-disable solid/no-innerhtml -- command icons are SVG markup supplied by command providers (plugin code) */
 import { createSignal, For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'

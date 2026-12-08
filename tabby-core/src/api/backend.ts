@@ -1,7 +1,7 @@
 /**
  * Native backend API (see docs/migration/CONTRACTS.md, sections 2 and 3.1).
  *
- * Everything outside the platform adapters (`tabby-tauri`, `tabby-electron`, `tabby-web`) talks to
+ * Everything outside the platform adapters (`tabby-tauri`, `tabby-web`) talks to
  * the operating system only through this interface. The Tauri implementation maps every method
  * onto a `#[tauri::command]` of the same group; the command names are given next to each method.
  */
@@ -406,7 +406,7 @@ export interface PluginsAPI {
 
 /**
  * The native backend. Provided by the platform adapter plugin
- * (`tabby-tauri`, `tabby-electron`, `tabby-web`).
+ * (`tabby-tauri`, `tabby-web`).
  */
 export abstract class Backend {
     abstract streams: StreamsAPI

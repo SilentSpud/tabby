@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-type-alias */
 import { hostInfo } from '../hostInfo'
 
 export const metaKeyName = {
@@ -53,7 +52,6 @@ export function getKeyName (event: KeyEventData): KeyName {
         return 'Wheel'
     }
 
-    // eslint-disable-next-line @typescript-eslint/init-declarations
     let key: string
     if (event.key === 'Control') {
         key = 'Ctrl'

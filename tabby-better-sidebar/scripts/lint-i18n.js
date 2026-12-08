@@ -110,7 +110,6 @@ function loadTable (lang) {
     // default x`) : on isole le littéral d'objet qui suit la déclaration.
     const start = raw.search(/const \w+: Record<string, string> = \{|export default \{/)
     const body = sliceLiteral(raw, raw.indexOf('{', start), '{', '}')
-    // eslint-disable-next-line no-eval
     return eval('(' + body + ')')
 }
 

@@ -12,7 +12,6 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
     sessionOptions: SessionOptions // Deprecated
     session: Session|null = null
 
-    // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
         injector: Injector,
         @Optional() @Inject(UACService) private uac: UACService|null,

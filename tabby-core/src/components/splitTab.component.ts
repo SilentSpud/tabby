@@ -698,7 +698,7 @@ export class SplitTabComponent extends BaseTabComponent {
     }
 
     /** @hidden */
-    onTabDropped (tab: BaseTabComponent, zone: SplitDropZoneInfo) { // eslint-disable-line @typescript-eslint/explicit-module-boundary-types
+    onTabDropped (tab: BaseTabComponent, zone: SplitDropZoneInfo) {
         if (tab === this) {
             return
         }

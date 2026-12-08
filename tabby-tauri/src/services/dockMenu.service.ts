@@ -1,7 +1,6 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, ConfigService, HostAppService, Platform, ProfilesService, TranslateService, PartialProfile, Profile } from 'tabby-core'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { ConfigService, HostAppService, Platform, ProfilesService, TranslateService, PartialProfile, Profile } from 'tabby-core'
 
 /** Emitted by the app shell when a dock menu item is clicked: `{ id: string }` */
 export const DOCK_MENU_CLICK_EVENT = 'dock-menu-click'

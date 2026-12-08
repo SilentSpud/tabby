@@ -39,7 +39,7 @@ export interface SvgSanitizeResult {
  * ALLOWED_TAGS/ALLOWED_ATTR then restrict DOMPurify's already-broad SVG
  * profile down to plain icon shapes only.
  */
-export function sanitizeSvgIcon(raw: string): SvgSanitizeResult {
+export function sanitizeSvgIcon (raw: string): SvgSanitizeResult {
     const text = raw.trim()
     if (!text) {
         return { ok: false, error: { message: 'The SVG is empty.' } }

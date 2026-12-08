@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/ban-types */
+/* eslint-disable @typescript-eslint/no-unsafe-function-type */
 import { getOwnParamTypes } from './reflect'
 import { ProviderToken, Type, resolveForwardRef, stringifyToken } from './token'
 

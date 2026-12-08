@@ -1,6 +1,5 @@
 import './tunnelsModal.component.scss'
-import { createSignal, For, Show } from 'solid-js'
-import { createStore, snapshot } from 'solid-js'
+import { createSignal, For, Show, createStore, snapshot } from 'solid-js'
 import { ConfigService, NotificationsService, PartialProfile, Profile, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { ForwardedPortConfig, PortForwardType } from '../host'
 import { formatTunnel } from '../tunnels'

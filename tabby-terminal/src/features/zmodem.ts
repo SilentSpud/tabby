@@ -1,11 +1,10 @@
 import colors from 'ansi-colors'
 import * as ZModem from 'zmodem.js'
 import { Observable, filter, first } from 'rxjs'
-import { Injector, inject, Injectable, runInInjectionContext } from 'tabby-core'
+import { Injector, inject, Injectable, runInInjectionContext, LogService, Logger, PlatformService, FileUpload, TranslateService, stringToBytes } from 'tabby-core'
 import { TerminalDecorator } from '../api/decorator'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SessionMiddleware } from '../api/middleware'
-import { LogService, Logger, PlatformService, FileUpload, TranslateService, stringToBytes } from 'tabby-core'
 
 const SPACER = '            '
 
@@ -248,7 +247,6 @@ class ZModemMiddleware extends SessionMiddleware {
 
             await writeQueue
 
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
             if (canceled) {
                 transfer.cancel()
                 this.showMessage(colors.bgRed.black(' Canceled ') + ' ' + details.name)
@@ -283,7 +281,6 @@ class ZModemMiddleware extends SessionMiddleware {
 
             while (true) {
                 const chunk = await transfer.read()
-                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
                 if (canceled || !chunk.length) {
                     break
                 }
@@ -292,7 +289,6 @@ class ZModemMiddleware extends SessionMiddleware {
                 this.showMessage(colors.bgYellow.black(' ' + Math.round(100 * transfer.getCompletedBytes() / offer.size).toString().padStart(3, ' ') + '% ') + offer.name, true)
             }
 
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
             if (canceled) {
                 transfer.cancel()
             } else {
@@ -301,7 +297,6 @@ class ZModemMiddleware extends SessionMiddleware {
 
             await xfer.end()
 
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
             if (canceled) {
                 this.showMessage(colors.bgRed.black(' Canceled ') + ' ' + offer.name)
             } else {

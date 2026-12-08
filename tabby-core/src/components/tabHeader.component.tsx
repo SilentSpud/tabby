@@ -1,3 +1,4 @@
+/* eslint-disable solid/no-innerhtml -- only bundled SVG icons (`?raw` imports) are inserted as HTML */
 import { createSignal, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { auditTime } from 'rxjs'

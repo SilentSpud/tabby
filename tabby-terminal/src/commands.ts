@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import slugify from 'slugify'
 
 import { Inject, Injectable, Optional, ModalService, CommandProvider, Command, CommandLocation, TranslateService, CommandContext, PromptModal, PromptModalProps, PromptResult, PartialProfile, Profile, ConfigService, NotificationsService, SplitTabComponent, HostAppService, Platform } from 'tabby-core'

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import plusIcon from './icons/plus.svg?raw'
 
 import { Inject, Injectable, Optional, CommandProvider, Command, CommandLocation, TranslateService, CommandContext, ProfilesService, HostAppService } from 'tabby-core'
@@ -60,7 +59,6 @@ export class LocalCommandProvider extends CommandProvider {
                 label: profile.name,
                 fullLabel: this.translate.instant('New terminal with profile: {profile}', { profile: profile.name }),
                 locations: [CommandLocation.TabBodyMenu, CommandLocation.TabHeaderMenu],
-                // eslint-disable-next-line @typescript-eslint/no-loop-func
                 run: async () => {
                     let workingDirectory = profile.options.cwd
                     if (!workingDirectory && context.tab instanceof TerminalTabComponent) {

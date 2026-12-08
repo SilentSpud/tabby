@@ -75,6 +75,7 @@ test('withdraws the offer when new output makes it stale', async () => {
     assert.match(terminal, /Press Enter/)
     instance.feedFromSession(Buffer.from('\r\nsudo: timed out reading password\r\n$ '))
     // the hint is erased with backspaces before the new output is shown
+    // eslint-disable-next-line no-control-regex -- matches the backspaces that erase the hint
     assert.match(terminal, /Press Enter[^\r]*\x08+ +\x08+\r\nsudo: timed out/)
     instance.feedFromTerminal(Buffer.from([13]))
     assert.equal(sent, '\r')

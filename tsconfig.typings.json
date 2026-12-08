@@ -1,0 +1,48 @@
+{
+  "//": "Builds the published typings of every tabby-* package (`tsc -b`, into <package>/typings) for third-party plugin authors.",
+  "files": [],
+  "references": [
+    {
+      "path": "./tabby-auto-sudo-password"
+    },
+    {
+      "path": "./tabby-better-sidebar"
+    },
+    {
+      "path": "./tabby-community-color-schemes"
+    },
+    {
+      "path": "./tabby-core"
+    },
+    {
+      "path": "./tabby-linkifier"
+    },
+    {
+      "path": "./tabby-local"
+    },
+    {
+      "path": "./tabby-plugin-manager"
+    },
+    {
+      "path": "./tabby-serial"
+    },
+    {
+      "path": "./tabby-settings"
+    },
+    {
+      "path": "./tabby-ssh"
+    },
+    {
+      "path": "./tabby-tauri"
+    },
+    {
+      "path": "./tabby-telnet"
+    },
+    {
+      "path": "./tabby-terminal"
+    },
+    {
+      "path": "./tabby-web"
+    }
+  ]
+}

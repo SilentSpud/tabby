@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Backend, WIN_BUILD_CONPTY_SUPPORTED, hostPath, isWindowsBuild } from 'tabby-core'
+import { Injectable, Backend, WIN_BUILD_CONPTY_SUPPORTED, hostPath, isWindowsBuild } from 'tabby-core'
 import { SessionOptions, UACService } from 'tabby-local'
 import { TauriBackend } from '../backend'
 import { tauriHost } from '../host'

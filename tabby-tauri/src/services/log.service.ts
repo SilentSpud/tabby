@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Backend, ConsoleLogger, Logger, hostPath } from 'tabby-core'
+import { Injectable, Backend, ConsoleLogger, Logger, hostPath } from 'tabby-core'
 import { tauriHost } from '../host'
 
 const MAX_LOG_SIZE = 5 * 1024 * 1024

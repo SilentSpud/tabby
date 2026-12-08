@@ -2,7 +2,6 @@ import { Injectable, Injector } from 'tabby-core'
 import { BaseTerminalProfile, BaseTerminalTabComponent } from 'tabby-terminal'
 import { Session } from '../session'
 
-// eslint-disable-next-line @typescript-eslint/no-type-alias
 type DemoProfile = BaseTerminalProfile
 
 /**
@@ -14,7 +13,6 @@ export class DemoTerminalTabComponent extends BaseTerminalTabComponent<DemoProfi
     static hostTag = 'demoTerminalTab'
     session: Session|null = null
 
-    // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
         injector: Injector,
     ) {

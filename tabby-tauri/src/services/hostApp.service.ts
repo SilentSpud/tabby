@@ -1,9 +1,8 @@
-import { Injectable, Injector, Inject, Optional } from 'tabby-core'
+import { Injectable, Injector, Inject, Optional, HostAppService, Platform, CLIHandler, CLIEvent, Backend, BOOTSTRAP_DATA, hostInfo } from 'tabby-core'
+import type { BootstrapData } from 'tabby-core'
 import { listen, emit } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { ReplaySubject, Observable } from 'rxjs'
-import { HostAppService, Platform, CLIHandler, CLIEvent, Backend, BOOTSTRAP_DATA, hostInfo } from 'tabby-core'
-import type { BootstrapData } from 'tabby-core'
 import { CLIArgv, normalizeCLIEvent, RawCLIEvent } from '../cli'
 import { TauriHostWindow } from './hostWindow.service'
 
