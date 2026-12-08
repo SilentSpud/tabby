@@ -6,8 +6,9 @@ import {
     useActiveModal, useService, useTranslate,
     type ConfigProxy, type FullyDefined, type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     type ProfileProvider, type ProfileSettingsProps,
+    ProfileIcon,
 } from 'tabby-core'
-import { ProfileIcon, searchIcons } from './profileIcon'
+import { searchIcons } from './icons'
 import { FormLine } from './settingsForm'
 import './editProfileModal.component.scss'
 

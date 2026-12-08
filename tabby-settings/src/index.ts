@@ -53,5 +53,4 @@ export { showProfileEditModal } from './components/profilesSettingsTab.component
 export { MultiHotkeyInput } from './components/multiHotkeyInput.component'
 export { HotkeyInputModal } from './components/hotkeyInputModal.component'
 export { SetVaultPassphraseModal } from './components/setVaultPassphraseModal.component'
-export { ProfileIcon } from './components/profileIcon'
 export { FormLine, RadioButtons, createConfigSaver } from './components/settingsForm'

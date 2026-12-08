@@ -3,8 +3,9 @@ import type { JSX } from '@solidjs/web'
 import {
     PlatformService, ProfilesService, TranslateService, Typeahead, Version, autofocus, useActiveModal, useService, useTranslate,
     type PartialProfileGroup, type Profile, type ProfileGroup, type ProfileProvider,
+    ProfileIcon,
 } from 'tabby-core'
-import { ProfileIcon, searchIcons } from './profileIcon'
+import { searchIcons } from './icons'
 import { colorName, searchColors } from './editProfileModal.component'
 
 export interface EditProfileGroupModalProps<G extends ProfileGroup> {
@@ -99,7 +100,7 @@ export function EditProfileGroupModal<G extends ProfileGroup> (props: EditProfil
             <h3 class='m-0'>{group().name}</h3>
         </div>
 
-        <div class='modal-body'>
+        <div class='modal-body edit-profile-modal'>
             <div class='row'>
                 <div class='col-12 col-lg-4'>
                     <div class='mb-3'>
