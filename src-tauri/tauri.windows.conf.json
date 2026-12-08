@@ -1,11 +1,16 @@
 {
   "bundle": {
+    "targets": ["nsis"],
     "resources": {
-      "../extras/clink/": "extras/clink/"
+      "../extras/clink/": "extras/clink/",
+      "../extras/UAC.exe": "extras/UAC.exe"
     },
     "windows": {
+      "digestAlgorithm": "sha256",
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "both",
+        "installerIcon": "../build/windows/icon.ico",
+        "installerHooks": "../build/windows/installer-hooks.nsh"
       }
     }
   }

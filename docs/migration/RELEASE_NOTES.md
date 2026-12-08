@@ -1,0 +1,105 @@
+# Tabby on Tauri: release notes (draft)
+
+_Draft for the first release built with Tauri and SolidJS. Collected from the workstream notes in
+`docs/migration/notes/`. Version number, dates and download links are filled in at release time._
+
+## What changed
+
+Tabby no longer ships its own copy of Chromium and Node.js. The app is now built with
+[Tauri 2](https://tauri.app): the native side (terminals, SSH, SFTP, serial, telnet, config,
+keychain, plugin installation) is written in Rust, and the interface runs in the web view your
+operating system already has: WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux.
+The interface itself was rewritten from Angular to SolidJS.
+
+What you should notice:
+
+- **Much smaller downloads and installs** (the Linux .deb is about 25 MB, down from about 100 MB), and
+  less memory use.
+- **Faster startup.**
+- **Same settings, same place.** Tabby keeps reading and writing `config.yaml` in the folder it
+  always used, so your profiles, hotkeys, color schemes and vault carry over without an import:
+  - Windows: `%APPDATA%\tabby`
+  - macOS: `~/Library/Application Support/tabby`
+  - Linux: `~/.config/tabby` (or `$XDG_CONFIG_HOME/tabby`)
+  - Portable mode (Windows): the `data` folder next to the executable
+  - `TABBY_CONFIG_DIRECTORY` still overrides the config folder.
+- **Saved passwords stay where they were.** Passwords in the system keychain (Windows Credential
+  Manager, macOS Keychain, Secret Service on Linux) are read under the same names as before.
+- **Same app identity.** The app keeps the identifier `org.tabby`, so Windows taskbar pins and jump
+  lists, macOS notifications and keychain permissions keep working after the update.
+
+## Updating from an Electron version
+
+- **Windows:** the built-in updater installs the new version over the old one, in the same folder.
+  Shortcuts, the taskbar pin, the Explorer "Open Tabby here" entries and your settings are kept.
+  The old entry disappears from "Apps & features"; the new one is called "Tabby".
+  - If you installed Tabby "for all users", the new installer asks for administrator rights.
+  - Administrators now see a UAC prompt when they install or update, even for a per-user install.
+- **macOS:** the built-in updater replaces `Tabby.app`. Keychain entries stay accessible because the
+  app is signed by the same developer.
+- **Linux, Debian/Ubuntu and RPM packages:** update through the packagecloud repository as usual.
+  The package is still called `tabby`. The program now lives in `/usr/bin/tabby` (it was
+  `/opt/Tabby`).
+- **Linux AppImage:** download the new AppImage.
+- **Portable (Windows):** unpack the new zip and move your `data` folder next to `tabby.exe`.
+
+## New requirements
+
+- **Windows:** Windows 10 or later with the Microsoft Edge WebView2 Runtime. It comes with Windows
+  11 and current Windows 10; the installer downloads it if it is missing. The portable build needs it
+  installed already.
+- **macOS:** macOS 10.15 or later.
+- **Linux:** WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), for example Ubuntu 22.04 / Debian 12 or later.
+  32-bit ARM (armv7) builds are no longer provided.
+
+## Things that work differently
+
+- **Plugins.** Plugins written for the Angular-based Tabby do not load any more; Tabby skips them
+  and lists them as incompatible. Plugin authors need to publish a new version (ES module with a
+  `definePlugin()` default export, see HACKING.md). Themes that are plain CSS keep working, but
+  class names in the interface changed in places.
+- **Message boxes** show at most three buttons.
+- **Docking to a screen** (`appearance.dockScreen`) now remembers the screen by its name; you may
+  need to choose the screen again once.
+- **Window size and position** are remembered in a new place and are reset once after the update.
+- **Web view data is new.** Things Tabby kept in the browser storage of the Electron app start
+  empty once: recently used profiles, the restored tabs from your last session, collapsed groups in
+  the profile list and the sidebar layout. Your profiles and settings themselves are in
+  `config.yaml` and are not affected.
+- **Linux:** the tray icon needs `libayatana-appindicator3-1` (recommended by the package).
+- **Linux:** `hacks.disableGPU` now turns off WebKit's compositing mode.
+- **Windows:** `electronFlags` in the config are passed to WebView2 as browser arguments.
+- **Command line:** to pass options to the program you start with `tabby run`, put them after `--`
+  (`tabby run -- htop -d`).
+- **SFTP in the sidebar:** dragging a file out of the panel copies it; the same drag can no longer
+  also move it within the panel.
+- **Logs:** the web view's log is `log.txt` in the config folder and starts over above 5 MiB instead
+  of rotating; native logs are in `logs/`.
+
+## Removed
+
+- macOS Touch Bar support.
+- The colour of the Windows title bar buttons no longer follows the theme.
+- The error dialog shown when Tabby fails to start: the error is written to the log
+  (`main-process-errors.log` in the config folder) instead.
+- Hyper colour scheme import.
+- Editor picker features in the sidebar that needed output from a program.
+- Pasting files from the system clipboard into the SFTP panel.
+- 1.5 stop bits and mark/space parity for serial ports.
+
+## Leftovers you can delete
+
+The Electron app kept browser data next to your config. After updating you can remove these
+folders from the config folder listed above; Tabby does not use them any more: `Cache`,
+`Code Cache`, `GPUCache`, `DawnCache`, `Local Storage`, `Session Storage`, `IndexedDB`,
+`blob_storage`, `Network`, `Crashpad`, `Preferences`, `window-state.json`.
+
+The new version keeps its own web view data and window positions in folders named `org.tabby`:
+
+| | Web view data | Window positions |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\org.tabby` | `%APPDATA%\org.tabby` |
+| macOS | `~/Library/WebKit/org.tabby`, `~/Library/Caches/org.tabby` | `~/Library/Application Support/org.tabby` |
+| Linux | `~/.local/share/org.tabby` | `~/.config/org.tabby` |
+
+In portable mode the web view data goes to `data/webview` instead.

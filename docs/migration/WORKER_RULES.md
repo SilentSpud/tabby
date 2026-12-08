@@ -20,8 +20,9 @@ running **at the same time on the same machine**. Read `PLAN.md`, `CONTRACTS.md`
 - Ubuntu 26.04, 16 cores, Rust 1.98, Node 26. Tauri system libraries are installed
   (`libwebkit2gtk-4.1-dev` etc.). `sudo apt-get install -y ...` works without a password if you need
   more system packages; prefer project-local tooling otherwise.
-- Install JS dependencies with `npx yarn@1.22.22 install --ignore-scripts` (root, `app`, and each
-  package you build). Native Node modules are not needed.
+- Install JS dependencies with `bun install` at the repository root (one workspace covers every
+  package; `bun.lock` is the lockfile — never add a yarn or npm lockfile). Run scripts with
+  `bun run <script>`. Native Node modules are not needed.
 - Other agents build at the same time: use random free ports in tests, keep temp files under your
   worktree or `mktemp -d`, and don't kill processes you didn't start. Use
   `cargo build -j 6` / `CARGO_BUILD_JOBS=6` to share the CPU.

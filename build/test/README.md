@@ -1,4 +1,4 @@
-This fixture runs the production `customUnInstall` macro in a real NSIS
+This fixture runs the production `NSIS_HOOK_POSTUNINSTALL` hook (`build/windows/installer-hooks.nsh`) in a real NSIS
 uninstaller without packaging all of Tabby.
 
 Compile from this directory:

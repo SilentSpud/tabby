@@ -56,6 +56,15 @@ fn fatal(title: &str, message: &str) -> ! {
 
 /// Entry point.
 pub fn run() {
+    // Must match `identifier` in tauri.conf.json, which the NSIS installer writes into Tabby's
+    // shortcuts. Dev builds keep the default so they don't join the installed app's taskbar pin.
+    #[cfg(windows)]
+    if !cfg!(debug_assertions) {
+        if let Err(e) = platform::windows::set_app_user_model_id("org.tabby") {
+            eprintln!("could not set the AppUserModelID: {e}");
+        }
+    }
+
     let paths = AppPaths::resolve();
     let _ = paths.ensure_dirs();
     let _sentry = errors::install(paths.error_log_path());

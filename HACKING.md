@@ -8,33 +8,58 @@ config, keychain, plugin store) is Rust (`src-tauri/`, `crates/`); the UI is Typ
 
 Requirements:
 
-- [Node.js](https://nodejs.org/en/download/) 22 or newer
-- Rust (stable) and the [Tauri system dependencies](https://tauri.app/start/prerequisites/) of your
-  OS (on Debian/Ubuntu: `libwebkit2gtk-4.1-dev build-essential libssl-dev libayatana-appindicator3-dev librsvg2-dev`)
+- [Bun](https://bun.sh) 1.3 or newer (package manager and script runner)
+- [Node.js](https://nodejs.org/en/download/) 22 or newer (runs the `node --test` unit tests and build scripts)
+- Rust (stable, via [rustup](https://rustup.rs)) and the [Tauri system dependencies](https://tauri.app/start/prerequisites/) of your OS:
+  - **Debian/Ubuntu:** `sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libfontconfig1-dev libsecret-1-dev libssl-dev xdg-utils`
+    (plus `xvfb dbus` to run the headless checks below)
+  - **Fedora:** `sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel dbus-devel fontconfig-devel libsecret-devel openssl-devel`
+  - **macOS:** Xcode Command Line Tools (`xcode-select --install`)
+  - **Windows:** Visual Studio 2022 (or Build Tools) with "Desktop development with C++" and the
+    Windows SDK; WebView2 Runtime (preinstalled on Windows 11). For elevated tabs build the UAC helper
+    once: `msbuild tabby-uac\UAC.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0`
+    and copy the resulting `UAC.exe` to `extras\UAC.exe` (a debug build finds it there; release
+    bundles require it).
 
-Install the JavaScript dependencies once, at the repository root (a Yarn 1 workspace covering
+Install the JavaScript dependencies once, at the repository root (a Bun workspace covering
 `frontend/` and every `tabby-*` package):
 
 ```
-npx yarn@1.22.22 install
+bun install
 ```
 
 _⚠️Note: If you forked this repository, you may need to pull down the tags from this repository. `git pull --tags upstream master`_
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server on port 1420 plus the app (`tauri dev`) |
-| `npm run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
-| `npm run bundle` | Frontend build plus installers/packages (`tauri build`) |
-| `npm run build:web` | The Tabby Web flavour into `frontend/dist-web` |
-| `npm run build:demo` | The tabby.sh website demo into `frontend/dist-demo` |
-| `npm run typecheck` | `tsc` over the frontend, all packages and the Node tests |
-| `npm run lint` | ESLint (TypeScript + Solid rules) |
-| `npm test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
-| `npm run i18n:extract` | Regenerates `locale/app.pot` |
-| `npm run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
+| `bun run dev` | Vite dev server on port 1420 plus the app (`tauri dev`) |
+| `bun run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
+| `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
+| `bun run build:web` | The Tabby Web flavour into `frontend/dist-web` |
+| `bun run build:demo` | The tabby.sh website demo into `frontend/dist-demo` |
+| `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
+| `bun run lint` | ESLint (TypeScript + Solid rules) |
+| `bun run test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
+| `bun run i18n:extract` | Regenerates `locale/app.pot` |
+| `bun run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
 
-`npm run tauri -- <args>` runs the Tauri CLI directly, e.g. `npm run tauri -- build --debug --bundles deb`.
+`bun run tauri <args>` runs the Tauri CLI directly, e.g. `bun run tauri build --debug --bundles deb`.
+
+# Packaging
+
+`bun run bundle` (`tauri build`) writes the bundles of the current OS to `target/release/bundle/`:
+`.deb`, `.rpm` and AppImage on Linux, `.app` and `.dmg` on macOS, the NSIS installer on Windows.
+`bun run tauri build --bundles deb` builds just one kind. Bundle settings are in
+`src-tauri/tauri.conf.json` and its per-OS overlays `tauri.{linux,macos,windows}.conf.json`; the
+icons, Linux desktop file, macOS entitlements/Info.plist and NSIS installer hooks are in `build/`.
+
+- **Version:** one source of truth, `[workspace.package] version` in `Cargo.toml`
+  (`node scripts/version.mjs [--check|--set X|--from-git]`). CI sets it from `git describe --tags`.
+- **Check a Linux bundle:** `scripts/probe-bundle.sh target/release/bundle/deb/*.deb` (or the
+  AppImage) runs it headless with an empty home directory and checks the boot probe.
+- **Signing and updates** are switched on in CI by secrets; see
+  `docs/migration/notes/w3-packaging.md` for the list. Locally, `scripts/tauri-ci-config.mjs`
+  reads the same variables.
 
 # Project layout
 ```
@@ -113,8 +138,18 @@ UI is written as Solid 2 components; see `docs/migration/SOLID_PORTING.md` for t
 (views for tabs, modals, dropdowns, i18n). The published `tabby-*` packages contain type
 declarations only: add them as dev dependencies to compile against the app's API.
 `scripts/typings-check/plugin.tsx` is a minimal example that is compiled against them on every
-`npm run build:typings`.
+`bun run build:typings`.
 
 See `tabby-core/src/api/index.ts`, `tabby-settings/src/api.ts`, `tabby-local/src/api.ts` and `tabby-terminal/src/api/` for the available extension points.
+
+Declare the Solid version you built against as a peer dependency, e.g.
+`"peerDependencies": { "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" }`: Tabby refuses to load a
+plugin whose range for `solid-js` or `@solidjs/web` excludes the version it ships. Plugins without a
+`definePlugin()` default export (the Angular-era format) are skipped. `solid-js/store` does not exist
+in Solid 2 and is not provided.
+
+Third-party modules are loaded through an import map (es-module-shims in shim mode) that is only set
+up when third-party plugins are installed. `terminus-*` imports are mapped to the `tabby-*` packages.
+If a third-party plugin breaks startup, Tabby restarts with built-in plugins only (safe mode).
 
 Publish your plugin on NPM with a `tabby-plugin` keyword to make it appear in the Plugin Manager.

@@ -1,7 +1,7 @@
-diff --git a/node_modules/zmodem.js/src/zsession.js b/node_modules/zmodem.js/src/zsession.js
+diff --git a/src/zsession.js b/src/zsession.js
 index 5f0b8f9..3f88b68 100644
---- a/node_modules/zmodem.js/src/zsession.js
-+++ b/node_modules/zmodem.js/src/zsession.js
+--- a/src/zsession.js
++++ b/src/zsession.js
 @@ -572,7 +572,15 @@ Zmodem.Session.Receive = class ZmodemReceiveSession extends Zmodem.Session {
              else {
                  parsed = this._parse_and_consume_header();

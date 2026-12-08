@@ -1,43 +1,480 @@
 name: Package-Build
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: 24
+  # Packages the Tauri build needs on Ubuntu (WebKitGTK 4.1, tray, SVG icons, keychain, fonts)
+  LINUX_BUILD_DEPS: >-
+    libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+    libfontconfig1-dev libsecret-1-dev libssl-dev build-essential file xdg-utils
+
 jobs:
-  # The Electron packaging jobs (macOS-Build, Linux-Build, Windows-Build, incl. the
-  # tabby-uac UAC.exe build and signing) were removed with Electron; Tauri bundling
-  # gets its own jobs. See docs/migration/notes/w3-cleanup.md.
   Lint:
     runs-on: ubuntu-24.04
-
     steps:
     - name: Checkout
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
 
-    - name: Installing Node
+    - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
-        node-version: 24
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.12
 
     - name: Install deps
-      run: npx yarn@1.22.22 install --frozen-lockfile
+      run: bun install --frozen-lockfile
+
+    - name: Version
+      run: node scripts/version.mjs --check
 
     - name: Typecheck
-      run: npm run typecheck
+      run: bun run typecheck
 
     - name: Lint
-      run: npm run lint
+      run: bun run lint
 
     - name: Frontend tests
-      run: npm run test:frontend
-
-    - name: Test SSH TERM
-      run: npm run test:ssh-term
+      run: bun run test:frontend
 
     - name: Unit tests
-      run: npm run test:unit
+      run: bun run test:unit
+
+    - name: Test SSH TERM
+      run: bun run test:ssh-term
+
+    - name: Packaging script tests
+      run: node --test scripts/test/*.test.mjs
 
     - name: Build typings
-      run: npm run build:typings
+      run: bun run build:typings
 
     - name: Build frontend
-      run: npm run build:frontend && npm run build:web
+      run: bun run build:frontend && bun run build:web
+
+  Rust:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Install system libraries
+      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }}
+
+    - name: Install Rust
+      run: |
+        rustup toolchain install stable --profile minimal --component clippy
+        rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
+
+    - name: Cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: rust-${{ runner.os }}-
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.12
+
+    - name: Install deps
+      run: bun install --frozen-lockfile
+
+    # tauri::generate_context! embeds frontend/dist
+    - name: Build frontend
+      run: bun run build:frontend
+
+    - name: Clippy
+      run: cargo clippy --workspace --all-targets -- -D warnings
+
+    - name: Tests
+      run: cargo test --workspace
+
+    - name: Platform modules (macOS, Windows)
+      run: scripts/check-platform-modules.sh
+
+    - name: Commands and permissions
+      run: bun run check:commands
+
+  Linux:
+    name: Linux (${{ matrix.arch }})
+    needs: [Lint, Rust]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Install system libraries
+      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }} xvfb dbus
+
+    - name: Install Rust
+      run: rustup toolchain install stable --profile minimal
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.12
+
+    - name: Install deps
+      run: bun install --frozen-lockfile
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
+      env:
+        REV: ${{ github.run_number }}
+
+    - name: Build packages
+      run: bun run tauri build --bundles deb,rpm,appimage --config "$(node scripts/tauri-ci-config.mjs)"
+
+    - name: Collect packages
+      run: node scripts/collect-artifacts.mjs --arch ${{ matrix.arch }} --out dist
+
+    - name: Boot probe (.deb)
+      run: scripts/probe-bundle.sh dist/*.deb
+
+    - name: Boot probe (AppImage)
+      run: scripts/probe-bundle.sh dist/*.AppImage
+
+    - name: Upload packages to packagecloud.io
+      uses: TykTechnologies/packagecloud-action@7add92bc6a06914be404cf7fa00a6ccb302e6ac5 # main
+      if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+      env:
+        PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
+      with:
+        repo: 'eugeny/tabby'
+        dir: 'dist'
+        rpmvers: 'el/9 el/8 ol/6 ol/7'
+        debvers: 'ubuntu/bionic ubuntu/focal ubuntu/hirsute ubuntu/impish ubuntu/jammy ubuntu/kinetic ubuntu/noble ubuntu/oracular debian/jessie debian/stretch debian/buster debian/bullseye debian/bookworm debian/trixie debian/forky debian/duke debian/sid'
+
+    - uses: actions/upload-artifact@v4
+      name: Upload AppImage
+      with:
+        name: Linux AppImage (${{ matrix.arch }})
+        path: dist/*.AppImage*
+
+    - uses: actions/upload-artifact@v4
+      name: Upload DEB
+      with:
+        name: Linux DEB (${{ matrix.arch }})
+        path: dist/*.deb
+
+    - uses: actions/upload-artifact@v4
+      name: Upload RPM
+      with:
+        name: Linux RPM (${{ matrix.arch }})
+        path: dist/*.rpm
+
+  macOS:
+    name: macOS (${{ matrix.arch }})
+    needs: [Lint, Rust]
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            rust_triple: x86_64-apple-darwin
+          - arch: arm64
+            rust_triple: aarch64-apple-darwin
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+      # Signing and notarization: the Electron workflow's secrets under the names the Tauri
+      # CLI reads. Only on protected branches and tags, like before.
+      SIGN: ${{ github.event_name == 'push' && (github.ref_protected || startsWith(github.ref, 'refs/tags')) }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Install Rust
+      run: |
+        rustup toolchain install stable --profile minimal
+        rustup target add ${{ matrix.rust_triple }}
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.12
+
+    - name: Install deps
+      run: bun install --frozen-lockfile
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
+      env:
+        REV: ${{ github.run_number }}
+
+    - name: Build and sign packages
+      if: env.SIGN == 'true'
+      run: bun run tauri build --target ${{ matrix.rust_triple }} --config "$(node scripts/tauri-ci-config.mjs)"
+      env:
+        APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
+        APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        APPLE_ID: ${{ secrets.APPSTORE_USERNAME }}
+        APPLE_PASSWORD: ${{ secrets.APPSTORE_PASSWORD }}
+
+    - name: Build packages without signing
+      if: env.SIGN != 'true'
+      run: bun run tauri build --target ${{ matrix.rust_triple }} --config "$(node scripts/tauri-ci-config.mjs)"
+
+    - name: Collect packages
+      run: |
+        node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
+        # A .zip of the app for Squirrel.Mac: the Electron → Tauri handover through electron-updater
+        version=$(node scripts/version.mjs)
+        ditto -c -k --keepParent target/${{ matrix.rust_triple }}/release/bundle/macos/Tabby.app "dist/tabby-$version-macos-${{ matrix.arch }}.zip"
+
+    - name: Smoke test
+      if: matrix.arch == 'arm64'
+      run: target/${{ matrix.rust_triple }}/release/bundle/macos/Tabby.app/Contents/MacOS/tabby --version
+
+    - uses: actions/upload-artifact@v4
+      name: Upload DMG
+      with:
+        name: macOS .dmg (${{ matrix.arch }})
+        path: dist/*.dmg
+
+    - uses: actions/upload-artifact@v4
+      name: Upload ZIP and updater bundle
+      with:
+        name: macOS .zip (${{ matrix.arch }})
+        path: |
+          dist/*.zip
+          dist/*.app.tar.gz*
+
+  Windows:
+    name: Windows (${{ matrix.arch }})
+    needs: [Lint, Rust]
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            rust_triple: x86_64-pc-windows-msvc
+          - arch: arm64
+            rust_triple: aarch64-pc-windows-msvc
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+      # Code signing (DigiCert KeyLocker) only for tags, like before
+      SIGN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags') }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Decode certificate
+      if: env.SIGN == 'true'
+      env:
+        SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
+      shell: bash
+      run: |
+        SM_CLIENT_CERT_FILE=$RUNNER_TEMP/certificate.p12
+        echo "$SM_CLIENT_CERT_FILE_B64" | base64 --decode > "$SM_CLIENT_CERT_FILE"
+        echo "SM_CLIENT_CERT_FILE=$SM_CLIENT_CERT_FILE" >> "$GITHUB_ENV"
+
+    - name: Setup Software Trust Manager
+      if: env.SIGN == 'true'
+      uses: digicert/code-signing-software-trust-action@cb502242630f8556eb815a4f9c1e8c64d2a2d2a3 # v1.0.0
+      env:
+        SM_HOST: ${{ vars.SM_HOST }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
+        SM_CLIENT_CERT_FILE: ${{ env.SM_CLIENT_CERT_FILE }}
+        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+
+    - name: Sync certificate
+      if: env.SIGN == 'true'
+      shell: powershell
+      env:
+        SM_HOST: ${{ vars.SM_HOST }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
+        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+        SM_KEYPAIR_ALIAS: ${{ vars.SM_KEYPAIR_ALIAS }}
+      run: |
+        smctl.exe healthcheck
+        smctl windows certsync --keypair-alias $env:SM_KEYPAIR_ALIAS
+        smksp_cert_sync.exe
+
+    - name: Install Rust
+      run: |
+        rustup toolchain install stable --profile minimal
+        rustup target add ${{ matrix.rust_triple }}
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.12
+
+    - name: Build UAC helper
+      shell: powershell
+      run: |
+        # The solution has no ARM64 config; the x64 binary runs under emulation on ARM64.
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
+        if (-not $msbuild) { throw "MSBuild not found" }
+
+        # The project pins VS2017 (v141) and SDK 10.0.17763; retarget to whatever the runner has.
+        & $msbuild tabby-uac\UAC.sln `
+          /p:Configuration=Release `
+          /p:Platform=x64 `
+          /p:PlatformToolset=v143 `
+          /p:WindowsTargetPlatformVersion=10.0 `
+          /verbosity:minimal
+        if ($LASTEXITCODE -ne 0) { throw "UAC build failed" }
+
+        # don't hardcode MSBuild's output layout
+        $built = Get-ChildItem tabby-uac -Recurse -Filter UAC.exe |
+          Where-Object { $_.FullName -match '\\Release\\' } |
+          Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $built) { throw "UAC.exe not found after build" }
+        # Bundled as a resource at extras/UAC.exe (src-tauri/tauri.windows.conf.json),
+        # where tabby-system's uac_helper_candidates looks for it
+        Copy-Item $built.FullName extras\UAC.exe -Force
+        Get-Item extras\UAC.exe | Format-List FullName, Length, LastWriteTime
+
+    - name: Sign UAC helper
+      if: env.SIGN == 'true'
+      run: node scripts/sign-windows.mjs extras\UAC.exe
+      env:
+        SM_HOST: ${{ vars.SM_HOST }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
+        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+        SM_KEYPAIR_ALIAS: ${{ vars.SM_KEYPAIR_ALIAS }}
+
+    - name: Install deps
+      run: bun install --frozen-lockfile
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
+      env:
+        REV: ${{ github.run_number }}
+
+    - name: Build packages
+      shell: bash
+      run: bun run tauri build --target ${{ matrix.rust_triple }} --bundles nsis --config "$(node scripts/tauri-ci-config.mjs)"
+      env:
+        # tauri-ci-config.mjs turns on scripts/sign-windows.mjs as the sign command when this is set
+        SM_KEYPAIR_ALIAS: ${{ env.SIGN == 'true' && vars.SM_KEYPAIR_ALIAS || '' }}
+        SM_HOST: ${{ vars.SM_HOST }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
+        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+
+    - name: Collect packages
+      shell: bash
+      run: |
+        node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
+        # Portable build: the executable and its resources. Like before, it runs portable once
+        # a `data` folder is created next to tabby.exe (README "Portable").
+        version=$(node scripts/version.mjs)
+        mkdir -p portable/Tabby
+        cp target/${{ matrix.rust_triple }}/release/tabby.exe portable/Tabby/
+        mkdir -p portable/Tabby/extras
+        cp -r extras/clink extras/UAC.exe portable/Tabby/extras/
+        (cd portable && 7z a -tzip "../dist/tabby-$version-portable-${{ matrix.arch }}.zip" Tabby)
+
+    - name: Smoke test
+      if: matrix.arch == 'x64'
+      shell: bash
+      run: target/${{ matrix.rust_triple }}/release/tabby.exe --version
+
+    - uses: actions/upload-artifact@v4
+      name: Upload installer
+      with:
+        name: Windows installer (${{ matrix.arch }})
+        path: dist/*-setup-*
+
+    - uses: actions/upload-artifact@v4
+      name: Upload portable build
+      with:
+        name: Windows portable build (${{ matrix.arch }})
+        path: dist/*-portable-*.zip
+
+  Release:
+    needs: [Linux, macOS, Windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - uses: actions/download-artifact@v4
+      with:
+        path: artifacts
+        merge-multiple: true
+
+    - name: Updater manifest
+      if: env.TAURI_UPDATER_PUBKEY != ''
+      run: |
+        node scripts/updater-manifest.mjs --dir artifacts --version "${GITHUB_REF_NAME#v}" \
+          --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" \
+          --out artifacts/latest.json
+
+    - name: Draft release
+      run: |
+        gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || \
+          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --generate-notes
+        gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber

@@ -3,7 +3,7 @@
 # which plays the tabby-web server page (connector handshake, config storage),
 # and drives it in WebKitGTK under xvfb. Screenshots go to $OUT (default: a temp dir).
 #
-#   (cd frontend && npx vite build --mode web)
+#   (cd frontend && bunx vite build --mode web)
 #   tabby-web/test/e2e/run.sh
 set -euo pipefail
 # The AT-SPI bridge on a live session bus crashes python-gi WebKit at startup.
@@ -11,7 +11,7 @@ export NO_AT_BRIDGE=1
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 dist="$repo/frontend/dist-web"
-[ -f "$dist/index.html" ] || { echo "Build the web flavour first: (cd frontend && npx vite build --mode web)"; exit 1; }
+[ -f "$dist/index.html" ] || { echo "Build the web flavour first: (cd frontend && bunx vite build --mode web)"; exit 1; }
 
 site="$(mktemp -d)"
 out="${OUT:-$(mktemp -d)}"

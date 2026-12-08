@@ -13,7 +13,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -z "${TABBY_BIN:-}" ]; then
-    (cd "$ROOT/frontend" && npx vite build > /dev/null)
+    (cd "$ROOT/frontend" && bunx vite build > /dev/null)
     (cd "$ROOT" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" cargo build -p tabby-app --features custom-protocol)
 fi
 BIN="${TABBY_BIN:-$ROOT/target/debug/tabby}"
