@@ -1,7 +1,7 @@
 import { Observable, Subject } from 'rxjs'
 import stripAnsi from 'strip-ansi'
 import { Injector } from '@angular/core'
-import { LogService } from 'tabby-core'
+import { LogService, asPlainBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, UTF8SplitterMiddleware, InputProcessor } from 'tabby-terminal'
 import { SSHSession } from './ssh'
 import { openShellChannelForProfile } from './shellChannel'
@@ -57,7 +57,7 @@ export class SSHShellSession extends BaseSession {
         this.loginScriptProcessor?.executeUnconditionalScripts()
 
         this.shell.data$.subscribe(data => {
-            this.emitOutput(Buffer.from(data))
+            this.emitOutput(asPlainBytes(data))
         })
 
         this.shell.eof$.subscribe(() => {
@@ -106,7 +106,7 @@ export class SSHShellSession extends BaseSession {
         })
     }
 
-    write (data: Buffer): void {
+    write (data: Uint8Array): void {
         const shell = this.shell
         if (!shell) {
             return
@@ -146,7 +146,7 @@ export class SSHShellSession extends BaseSession {
 
     private changeInitialDirectory (dir: string): void {
         // The leading space keeps the command out of shell history on shells with HISTCONTROL=ignorespace
-        this.write(Buffer.from(` cd -- '${dir.replace(/'/g, `'\\''`)}'\n`))
+        this.write(stringToBytes(` cd -- '${dir.replace(/'/g, `'\\''`)}'\n`))
     }
 
     supportsWorkingDirectory (): boolean {

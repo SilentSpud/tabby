@@ -33,7 +33,8 @@ const nodeImpl = {
 
 interface Fixture { passphrase: string, content: Vault, stored: StoredVault }
 
-const fixtures: Fixture[] = JSON.parse(readFileSync(new URL('./fixtures/vault-node-crypto.json', import.meta.url), 'utf8'))
+// Tests run from the repository root (npm run test:unit)
+const fixtures: Fixture[] = JSON.parse(readFileSync('tabby-core/test/fixtures/vault-node-crypto.json', 'utf8'))
 
 const sample: Vault = {
     config: { a: 1, nested: { list: ['x', 'ÿ', '🎉'] } },

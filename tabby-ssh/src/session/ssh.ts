@@ -1,12 +1,10 @@
-import * as fs from 'mz/fs'
-import * as crypto from 'crypto'
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
 import * as shellQuote from 'shell-quote'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { Injector } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { ConfigService, FileProvidersService, NotificationsService, PromptModalComponent, LogService, Logger, TranslateService, Platform, HostAppService } from 'tabby-core'
+import { Backend, ConfigService, FileProvidersService, NotificationsService, PromptModalComponent, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
 import { Socket } from 'net'
 import { Subject, Observable } from 'rxjs'
 import { HostKeyPromptModalComponent } from '../components/hostKeyPromptModal.component'
@@ -24,6 +22,10 @@ import { bridgeSocketToChannel } from './socketChannel'
 
 const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
 
+async function digest (algorithm: 'SHA-256'|'SHA-512', data: Uint8Array): Promise<Uint8Array> {
+    return new Uint8Array(await crypto.subtle.digest(algorithm, data))
+}
+
 export interface Prompt {
     prompt: string
     echo?: boolean
@@ -40,7 +42,7 @@ type AuthMethod = {
 } | {
     type: 'publickey'
     name: string
-    contents: Buffer
+    contents: Uint8Array
 } | ({
     type: 'agent',
     publicKey?: russh.SshPublicKey
@@ -127,6 +129,7 @@ export class SSHSession {
     private fileProviders: FileProvidersService
     private config: ConfigService
     private translate: TranslateService
+    private backend: Backend
     private knownHosts: SSHKnownHostsService
     private privateKeyImporters: AutoPrivateKeyLocator[]
     private previouslyDisconnected = false
@@ -149,6 +152,7 @@ export class SSHSession {
         this.fileProviders = injector.get(FileProvidersService)
         this.config = injector.get(ConfigService)
         this.translate = injector.get(TranslateService)
+        this.backend = injector.get(Backend)
         this.knownHosts = injector.get(SSHKnownHostsService)
         this.privateKeyImporters = injector.get(AutoPrivateKeyLocator, [])
 
@@ -159,7 +163,7 @@ export class SSHSession {
         })
     }
 
-    private addPublicKeyAuthMethod (name: string, contents: Buffer) {
+    private addPublicKeyAuthMethod (name: string, contents: Uint8Array) {
         this.allAuthMethods.push({
             type: 'publickey',
             name,
@@ -189,7 +193,7 @@ export class SSHSession {
 
                         try {
                             const pubKeyContent = await this.fileProviders.retrieveFile(pubKeyPath)
-                            const publicKey = russh.parsePublicKey(pubKeyContent.toString('utf-8'))
+                            const publicKey = russh.parsePublicKey(bytesToString(pubKeyContent))
                             this.allAuthMethods.push({
                                 type: 'agent',
                                 ...spec,
@@ -218,7 +222,7 @@ export class SSHSession {
             if (this.profile.options.privateKeys.length) {
                 for (let pk of this.profile.options.privateKeys) {
                     // eslint-disable-next-line @typescript-eslint/init-declarations
-                    let contents: Buffer
+                    let contents: Uint8Array
                     pk = pk.replace('%h', this.profile.options.host)
                     pk = pk.replace('%r', this.profile.options.user)
                     try {
@@ -233,7 +237,7 @@ export class SSHSession {
                     // skip it here and warn the user instead of treating it as a
                     // private key.
                     try {
-                        russh.parsePublicKey(contents.toString('utf-8'))
+                        russh.parsePublicKey(bytesToString(contents))
                         this.emitServiceMessage(
                             colors.bgYellow.yellow.black(' ! ') +
                             ` Expected a private key, but ${pk} appears to be a public key. Skipping it for private key authentication.`,
@@ -302,15 +306,27 @@ export class SSHSession {
         }
     }
 
+    private environment: Promise<Record<string, string>>|null = null
+
+    /** The local process environment (SSH_AUTH_SOCK, DISPLAY, ...), read once per session */
+    private getEnvironment (): Promise<Record<string, string>> {
+        this.environment ??= this.backend.system.envVars().catch(error => {
+            this.logger.warn('Could not read the environment:', error)
+            return {}
+        })
+        return this.environment
+    }
+
     private async getAgentConnectionSpec (): Promise<russh.AgentConnectionSpec|null> {
         if (this.hostApp.platform === Platform.Windows) {
             if (this.config.store.ssh.agentType === 'auto') {
                 let pipeExists = false
                 try {
-                    await fs.stat(WINDOWS_OPENSSH_AGENT_PIPE)
+                    await this.backend.fs.stat(WINDOWS_OPENSSH_AGENT_PIPE)
                     pipeExists = true
                 } catch (e) {
-                    if (e.code === 'EBUSY') {
+                    // A pipe with all instances busy exists too (EBUSY / ERROR_PIPE_BUSY)
+                    if (e.code === 'EBUSY' || e.kind === 'busy' || /EBUSY|pipe.*busy|os error 231/i.test(String(e.message ?? e))) {
                         pipeExists = true
                     }
                 }
@@ -339,7 +355,7 @@ export class SSHSession {
             }
         } else {
             const configuredPath = (this.config.store.ssh.agentPath ?? '').trim()
-            const envPath = (process.env.SSH_AUTH_SOCK ?? '').trim()
+            const envPath = ((await this.getEnvironment()).SSH_AUTH_SOCK ?? '').trim()
             const agentSocketPath = configuredPath || envPath
 
             if (!agentSocketPath) {
@@ -350,8 +366,9 @@ export class SSHSession {
             // Skip filesystem checks for abstract namespace sockets.
             if (!agentSocketPath.startsWith('@')) {
                 try {
-                    const stat = await fs.stat(agentSocketPath)
-                    if (!stat.isSocket()) {
+                    const stat = await this.backend.fs.stat(agentSocketPath)
+                    // FileStat has no socket flag; a socket is neither a file nor a directory
+                    if (stat.isFile || stat.isDirectory) {
                         this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Agent socket path is not a Unix socket: ${agentSocketPath}`)
                         return null
                     }
@@ -480,7 +497,7 @@ export class SSHSession {
 
         if (this.authUsername?.startsWith('$')) {
             try {
-                const result = process.env[this.authUsername.slice(1)]
+                const result = (await this.getEnvironment())[this.authUsername.slice(1)]
                 this.authUsername = result ?? this.authUsername
             } catch {
                 this.authUsername = 'root'
@@ -550,7 +567,7 @@ export class SSHSession {
 
         this.ssh.x11ChannelOpen$.subscribe(async event => {
             this.logger.info(`Incoming X11 connection from ${event.clientAddress}:${event.clientPort}`)
-            const displaySpec = (this.config.store.ssh.x11Display || process.env.DISPLAY) ?? 'localhost:0'
+            const displaySpec = (this.config.store.ssh.x11Display || await X11Socket.getEnvironmentDisplay(this.backend)) ?? 'localhost:0'
             this.logger.debug(`Trying display ${displaySpec}`)
 
             if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
@@ -568,7 +585,7 @@ export class SSHSession {
                 // eslint-disable-next-line @typescript-eslint/no-base-to-string
                 this.emitServiceMessage(colors.bgRed.black(' X ') + ` Could not connect to the X server: ${e}`)
                 this.emitServiceMessage(`    Tabby tried to connect to ${JSON.stringify(X11Socket.resolveDisplaySpec(displaySpec))} based on the DISPLAY environment var (${displaySpec})`)
-                if (process.platform === 'win32') {
+                if (hostInfo.platform === 'win32') {
                     this.emitServiceMessage('    To use X forwarding, you need a local X server, e.g.:')
                     this.emitServiceMessage('    * VcXsrv: https://sourceforge.net/projects/vcxsrv/')
                     this.emitServiceMessage('    * Xming: https://sourceforge.net/projects/xming/')
@@ -615,7 +632,7 @@ export class SSHSession {
             type: key.algorithm(),
         }
 
-        const keyDigest = crypto.createHash('sha256').update(key.bytes()).digest('base64')
+        const keyDigest = bytesToBase64(await digest('SHA-256', key.bytes()))
 
         const knownHost = this.profile.options.host ? this.knownHosts.getFor(selector) : null
         if (!knownHost || knownHost.digest !== keyDigest) {
@@ -909,7 +926,7 @@ export class SSHSession {
             await ch.requestX11Forwarding({
                 singleConnection: false,
                 authProtocol: 'MIT-MAGIC-COOKIE-1',
-                authCookie: crypto.randomBytes(16).toString('hex'),
+                authCookie: bytesToHex(randomBytes(16)),
                 screenNumber: 0,
             })
         }
@@ -937,13 +954,13 @@ export class SSHSession {
         bridgeSocketToChannel(channel, socket, this.logger, logPrefix, this.willDestroy$)
     }
 
-    async loadPrivateKey (name: string, privateKeyContents: Buffer): Promise<russh.KeyPair> {
-        this.activePrivateKey = await this.loadPrivateKeyWithPassphraseMaybe(privateKeyContents.toString())
+    async loadPrivateKey (name: string, privateKeyContents: Uint8Array): Promise<russh.KeyPair> {
+        this.activePrivateKey = await this.loadPrivateKeyWithPassphraseMaybe(bytesToString(privateKeyContents))
         return this.activePrivateKey
     }
 
     async loadPrivateKeyWithPassphraseMaybe (privateKey: string): Promise<russh.KeyPair> {
-        const keyHash = crypto.createHash('sha512').update(privateKey).digest('hex')
+        const keyHash = bytesToHex(await digest('SHA-512', stringToBytes(privateKey)))
 
         privateKey = privateKey.replaceAll('EC PRIVATE KEY', 'PRIVATE KEY')
 

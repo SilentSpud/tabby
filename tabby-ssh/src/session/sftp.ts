@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Subject, Observable } from 'rxjs'
-import { posix as posixPath } from 'path'
-import * as crypto from 'crypto'
 import { Injector } from '@angular/core'
-import { FileDownload, FileUpload, Logger, LogService } from 'tabby-core'
+import { FileDownload, FileUpload, Logger, LogService, asPlainBytes, bytesToHex, posixPath, randomBytes } from 'tabby-core'
 import * as russh from 'russh'
 import { publishUpload } from './sftpPublish'
 
@@ -31,7 +29,7 @@ export class SFTPFileHandle {
         if (!this.inner) {
             return Promise.resolve(new Uint8Array(0))
         }
-        return this.inner.read(256 * 1024)
+        return asPlainBytes(await this.inner.read(256 * 1024))
     }
 
     async write (chunk: Uint8Array): Promise<void> {
@@ -134,7 +132,7 @@ export class SFTPSession {
     private async uploadNow (path: string, transfer: FileUpload): Promise<void> {
         this.logger.info('Uploading into', path)
         const directory = posixPath.dirname(path)
-        const suffix = crypto.randomBytes(16).toString('hex')
+        const suffix = bytesToHex(randomBytes(16))
         const tempPath = posixPath.join(directory, `.tabby-upload-${suffix}`)
         const backupPath = posixPath.join(directory, `.tabby-backup-${suffix}`)
         let handle: SFTPFileHandle | undefined = undefined

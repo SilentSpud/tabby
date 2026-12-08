@@ -1,11 +1,14 @@
-import * as fs from 'fs/promises'
-import * as crypto from 'crypto'
-import * as tmp from 'tmp-promise'
 import { Injectable } from '@angular/core'
-import { ConfigService, FileProvidersService, HostAppService, Platform, PlatformService } from 'tabby-core'
+import { Backend, ConfigService, FileProvidersService, HostAppService, Platform, PlatformService, bytesToHex, bytesToString, hostPath, randomBytes, stringToBytes } from 'tabby-core'
 import { SSHSession } from '../session/ssh'
 import { SSHProfile } from '../api'
 import { PasswordStorageService } from './passwordStorage.service'
+
+/** A temporary file (replaces tmp-promise's `FileResult`) */
+export interface TempFile {
+    path: string
+    cleanup (): Promise<void>
+}
 
 @Injectable({ providedIn: 'root' })
 export class SSHService {
@@ -17,6 +20,7 @@ export class SSHService {
         hostApp: HostAppService,
         private platform: PlatformService,
         private fileProviders: FileProvidersService,
+        private backend: Backend,
     ) {
         if (hostApp.platform === Platform.Windows) {
             this.detectedWinSCPPath = platform.getWinSCPPath()
@@ -27,9 +31,9 @@ export class SSHService {
         return this.detectedWinSCPPath ?? this.config.store.ssh.winSCPPath
     }
 
-    async generateWinSCPXTunnelURI (jumpHostProfile: SSHProfile|null): Promise<{ uri: string|null, privateKeyFile?: tmp.FileResult|null }> {
+    async generateWinSCPXTunnelURI (jumpHostProfile: SSHProfile|null): Promise<{ uri: string|null, privateKeyFile?: TempFile|null }> {
         let uri = ''
-        let tmpFile: tmp.FileResult|null = null
+        let tmpFile: TempFile|null = null
         if (jumpHostProfile) {
             uri += ';x-tunnel=1'
             const jumpHostname = jumpHostProfile.options.host
@@ -58,13 +62,13 @@ export class SSHService {
         return { uri: uri, privateKeyFile: tmpFile?? null }
     }
 
-    async getWinSCPURI (profile: SSHProfile, cwd?: string, username?: string): Promise<{ uri: string, privateKeyFile?: tmp.FileResult|null }> {
+    async getWinSCPURI (profile: SSHProfile, cwd?: string, username?: string): Promise<{ uri: string, privateKeyFile?: TempFile|null }> {
         let uri = `scp://${username ?? profile.options.user}`
         const password = await this.passwordStorage.loadPassword(profile, username)
         if (password != null) {
             uri += ':' + encodeURIComponent(password)
         }
-        let tmpFile: tmp.FileResult|null = null
+        let tmpFile: TempFile|null = null
         if (profile.options.jumpHost) {
             const jumpHostProfile = this.config.store.profiles.find(x => x.id === profile.options.jumpHost) ?? null
             const xTunnelParams = await this.generateWinSCPXTunnelURI(jumpHostProfile)
@@ -79,7 +83,7 @@ export class SSHService {
         return { uri, privateKeyFile: tmpFile?? null }
     }
 
-    async convertPrivateKeyFileToPuTTYFormat (profile: SSHProfile): Promise<{ passphrase: string|null, privateKeyFile: tmp.FileResult|null }> {
+    async convertPrivateKeyFileToPuTTYFormat (profile: SSHProfile): Promise<{ passphrase: string|null, privateKeyFile: TempFile|null }> {
         if (profile.options.privateKeys.length === 0) {
             throw new Error('No private keys in profile')
         }
@@ -87,15 +91,15 @@ export class SSHService {
         if (!path) {
             throw new Error('WinSCP not found')
         }
-        let tmpPrivateKeyFile: tmp.FileResult|null = null
+        let tmpPrivateKeyFile: TempFile|null = null
         let passphrase: string|null = null
-        const tmpFile: tmp.FileResult = await tmp.file()
+        const tmpFile: TempFile = await this.createTempFile()
         for (const pk of profile.options.privateKeys) {
             let privateKeyContent: string|null = null
             const buffer = await this.fileProviders.retrieveFile(pk)
-            privateKeyContent = buffer.toString()
-            await fs.writeFile(tmpFile.path, privateKeyContent)
-            const keyHash = crypto.createHash('sha512').update(privateKeyContent).digest('hex')
+            privateKeyContent = bytesToString(buffer)
+            await this.backend.fs.writeFile(tmpFile.path, privateKeyContent, { mode: 0o600 })
+            const keyHash = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-512', stringToBytes(privateKeyContent))))
             const savedPassphrase = await this.passwordStorage.loadPrivateKeyPassword(keyHash)
             // WinSCP's /keygen refuses PPK input with nothing to change ("No action specified"), so use PuTTY keys as-is
             if (privateKeyContent.trimStart().startsWith('PuTTY-User-Key-File-')) {
@@ -127,7 +131,7 @@ export class SSHService {
         const winscpParms = await this.getWinSCPURI(session.profile, undefined, session.authUsername ?? undefined)
         const args = [winscpParms.uri]
 
-        let tmpFile: tmp.FileResult|null = null
+        let tmpFile: TempFile|null = null
         try {
             if (session.activePrivateKey && session.profile.options.privateKeys.length > 0) {
                 const profile = session.profile
@@ -144,6 +148,17 @@ export class SSHService {
         } finally {
             tmpFile?.cleanup()
             winscpParms.privateKeyFile?.cleanup()
+        }
+    }
+
+    private async createTempFile (): Promise<TempFile> {
+        const path = hostPath.join(await this.backend.fs.tempDir(), `tabby-${bytesToHex(randomBytes(8))}`)
+        await this.backend.fs.writeFile(path, new Uint8Array(0), { mode: 0o600 })
+        return {
+            path,
+            cleanup: async () => {
+                await this.backend.fs.remove(path).catch(() => null)
+            },
         }
     }
 }
