@@ -1,50 +1,13 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { TerminalColorSchemeProvider, TerminalColorScheme } from 'tabby-terminal'
 
-const schemeContents = (require as any).context('../schemes/', false, /.*/)
-
+/** The schemes in `schemes/`, parsed on first use from a lazily loaded chunk */
 @Injectable()
 export class ColorSchemes extends TerminalColorSchemeProvider {
-    async getSchemes (): Promise<TerminalColorScheme[]> {
-        const schemes: TerminalColorScheme[] = []
+    private schemes: Promise<TerminalColorScheme[]>|null = null
 
-        schemeContents.keys().filter(x => !x.startsWith('./')).forEach(schemeFile => {
-            const lines = (schemeContents(schemeFile) as string).split('\n')
-
-            // process #define variables
-            const variables: any = {}
-            lines
-                .filter(x => x.startsWith('#define'))
-                .map(x => x.split(' ').map(v => v.trim()))
-                .forEach(([_, variableName, variableValue]) => {
-                    variables[variableName] = variableValue
-                })
-
-            const values: any = {}
-            lines
-                .filter(x => x.startsWith('*.'))
-                .map(x => x.substring(2))
-                .map(x => x.split(':').map(v => v.trim()))
-                .forEach(([key, value]) => {
-                    values[key] = variables[value] ? variables[value] : value
-                })
-
-            const colors: string[] = []
-            let colorIndex = 0
-            while (values[`color${colorIndex}`]) {
-                colors.push(values[`color${colorIndex}`])
-                colorIndex++
-            }
-
-            schemes.push({
-                name: schemeFile.split('/')[1].trim(),
-                foreground: values.foreground,
-                background: values.background,
-                cursor: values.cursorColor,
-                colors,
-            })
-        })
-
-        return schemes
+    getSchemes (): Promise<TerminalColorScheme[]> {
+        this.schemes ??= import('./schemes').then(x => x.loadBundledSchemes())
+        return this.schemes
     }
 }

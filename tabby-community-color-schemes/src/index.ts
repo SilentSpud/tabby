@@ -1,11 +1,14 @@
-import { NgModule } from '@angular/core'
+import { definePlugin } from 'tabby-core'
 import { TerminalColorSchemeProvider } from 'tabby-terminal'
 
 import { ColorSchemes } from './colorSchemes'
 
-@NgModule({
+export { ColorSchemes }
+export { parseXresourcesScheme } from './parse'
+
+export default definePlugin({
+    id: 'tabby-community-color-schemes',
     providers: [
         { provide: TerminalColorSchemeProvider, useClass: ColorSchemes, multi: true },
     ],
 })
-export default class PopularThemesModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
