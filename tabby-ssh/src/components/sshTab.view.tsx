@@ -78,10 +78,11 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
             </div>
         </Show>
 
-        <Show when={tab.activeKIPrompt}>{prompt =>
+        {/* Keyed: the panel reads its prompt once, so a new round must remount it */}
+        <Show when={tab.activeKIPrompt} keyed>{prompt =>
             <KeyboardInteractiveAuthPanel
                 class='bg-dark'
-                prompt={prompt()}
+                prompt={prompt}
                 profile={tab.profile}
                 onDone={() => {
                     tab.activeKIPrompt = null

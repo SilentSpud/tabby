@@ -163,8 +163,20 @@ export function AppRoot (): JSX.Element {
     const [transfers, setTransfers] = createSignal<FileTransfer[]>([])
     const [transfersOpen, setTransfersOpen] = createSignal(false)
     useSubscription(platform.fileTransferStarted$, transfer => {
+        // NgbDropdown.open() left the focus alone; Kobalte moves it into the menu, which
+        // swallowed the keystrokes meant for the terminal (e.g. right after a ZMODEM transfer)
+        const focused = document.activeElement
         setTransfers(list => [...list, transfer])
         setTransfersOpen(true)
+        if (focused instanceof HTMLElement && focused !== document.body) {
+            for (const delay of [0, 50, 200]) {
+                setTimeout(() => {
+                    if (focused.isConnected && document.activeElement !== focused && document.activeElement?.closest('.transfers-dropdown-menu')) {
+                        focused.focus()
+                    }
+                }, delay)
+            }
+        }
     })
     const onTransfersChange = (list: FileTransfer[]) => {
         setTransfers(list)
@@ -276,7 +288,7 @@ export function AppRoot (): JSX.Element {
                                                 ref={tooltip(() => t('File transfers'))}
                                                 innerHTML={transfersIcon}
                                             />
-                                            <Dropdown.Menu class='transfers-dropdown-menu'>
+                                            <Dropdown.Menu class='transfers-dropdown-menu' onFocusOutside={(e: Event) => e.preventDefault()}>
                                                 <TransfersMenu
                                                     transfers={transfers()}
                                                     onTransfersChange={onTransfersChange}

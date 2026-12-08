@@ -31,7 +31,8 @@ const PLUGIN_KEYWORDS = ['tabby-plugin', 'tabby-builtin-plugin', 'terminus-plugi
 export function selectThirdPartyPlugins (installed: InstalledPlugin[], configBlacklist: string[] = []): PluginInfo[] {
     let found: PluginInfo[] = []
     for (const pkg of installed) {
-        const packageName = pkg.name
+        // `plugins_list_installed` returns PluginInfo (short `name`, npm `packageName`)
+        const packageName: string = pkg.packageName ?? pkg.info?.name ?? pkg.name
         if (!packageName.startsWith(PLUGIN_PREFIX) && !packageName.startsWith(LEGACY_PLUGIN_PREFIX)) {
             continue
         }

@@ -1,5 +1,6 @@
 import { BehaviorSubject, debounceTime, distinctUntilChanged, finalize, first, share, switchMap } from 'rxjs'
 import semverGt from 'semver/functions/gt'
+import semverValid from 'semver/functions/valid'
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { Accordion, ConfigService, Nav, PlatformService, useService, useSubscription, useTranslate, _, type PluginInfo } from 'tabby-core'
@@ -67,7 +68,10 @@ export function PluginsSettingsTab (): JSX.Element {
     useSubscription(available$.pipe(first()), plugins => {
         const upgrades: Record<string, PluginInfo|null> = {}
         for (const plugin of pluginManager.installedPlugins) {
-            upgrades[plugin.name] = plugins.find(x => x.name === plugin.name && semverGt(x.version, plugin.version)) ?? null
+            // Built-in plugins have no version here; semver throws on ''
+            upgrades[plugin.name] = plugin.isBuiltin || !semverValid(plugin.version)
+                ? null
+                : plugins.find(x => x.name === plugin.name && semverValid(x.version) && semverGt(x.version, plugin.version)) ?? null
         }
         setKnownUpgrades(upgrades)
     })

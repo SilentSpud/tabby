@@ -84,10 +84,10 @@ export function HotkeySettingsTab (): JSX.Element {
             <For each={descriptions()}>{hotkey =>
                 <Show when={!filter() || matches(hotkey, filter())}>
                     <div class='row align-items-center' data-hotkey-id={hotkey.id}>
-                        <div class='col-8 py-2 hotkey-name-cell'>
+                        <div class='col-7 py-2 hotkey-name-cell'>
                             <span ref={tooltip(hotkey.id)} onClick={() => platform.setClipboard({ text: hotkey.id })}>{t(hotkey.name)}</span>
                         </div>
-                        <div class='col-4 pe-5'>
+                        <div class='col-5 pe-3'>
                             <MultiHotkeyInput hotkeys={getHotkeys(hotkey.id)} onHotkeysChange={v => setHotkeys(hotkey.id, v)} />
                         </div>
                     </div>

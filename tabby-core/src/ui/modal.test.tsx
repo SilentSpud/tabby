@@ -3,6 +3,7 @@ import { createSignal, flush } from 'solid-js'
 import { Injectable, inject } from '../di'
 import { ModalDismissReasons, ModalHost, ModalService, useActiveModal } from './modal'
 import { Mounted, keydown, mount, settle } from './test-utils'
+import { autofocus } from './refs'
 
 @Injectable({ providedIn: 'root' })
 class Greeter {
@@ -58,6 +59,32 @@ describe('ModalService', () => {
         await settle()
         expect(document.querySelector('.modal')).toBeNull()
         expect(modals.hasOpenModals()).toBe(false)
+    })
+
+    it('focuses the autofocus element rather than the first tabbable one', async () => {
+        const { modals } = setup()
+        function Header () {
+            return <div><button>first</button><input aria-label='target' ref={autofocus} /></div>
+        }
+        modals.open(Header, {})
+        await settle()
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(document.activeElement).toBe(document.querySelector('input[aria-label=target]'))
+    })
+
+    it('gives focus back to the element focused before it opened', async () => {
+        const { modals } = setup()
+        const outside = document.createElement('textarea')
+        document.body.append(outside)
+        outside.focus()
+        const ref = modals.open(NameModal, { name: 'x' })
+        await settle()
+        ;(document.querySelector('input[aria-label=name]') as HTMLElement).focus()
+        ref.dismiss('esc')
+        await settle()
+        await new Promise(resolve => setTimeout(resolve, 10))
+        expect(document.activeElement).toBe(outside)
+        outside.remove()
     })
 
     it('rejects on dismiss', async () => {

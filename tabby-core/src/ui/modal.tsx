@@ -119,6 +119,12 @@ export class ModalService {
 
         let closed = false
         const id = this.nextId++
+        // Like NgbModal: give focus back to what had it (e.g. the terminal) once the
+        // modal is gone. The dialog unmounts instead of closing, so Kobalte's own
+        // restore never runs.
+        const previousFocus = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+            ? document.activeElement
+            : null
         const finish = () => {
             if (closed) {
                 return false
@@ -126,6 +132,14 @@ export class ModalService {
             closed = true
             this.entries = this.entries.filter(x => x.id !== id)
             this.stackSignal[1](this.entries)
+            if (previousFocus) {
+                setTimeout(() => {
+                    const active = document.activeElement
+                    if (previousFocus.isConnected && (!active || active === document.body || !active.isConnected)) {
+                        previousFocus.focus()
+                    }
+                })
+            }
             return true
         }
         const ref: ModalRef<R> = {
@@ -249,6 +263,15 @@ function ModalWindow (props: { entry: ModalEntry, index: number, hostInjector: I
                             }
                         }}
                         onFocusOutside={event => event.preventDefault()}
+                        onOpenAutoFocus={(event: Event) => {
+                            // Kobalte focuses the first tabbable element (e.g. a dropdown toggle in the
+                            // header); prefer an element marked by the `autofocus` ref, like NgbModal did
+                            const target = (event.currentTarget as HTMLElement|null)?.querySelector<HTMLElement>('[data-autofocus]')
+                            if (target) {
+                                event.preventDefault()
+                                target.focus()
+                            }
+                        }}
                     >
                         <InjectorProvider value={injector}>
                             <ActiveModalContext value={entry.active}>

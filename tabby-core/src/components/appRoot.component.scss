@@ -24,10 +24,14 @@
         min-height: 0;
     }
 
-    .content {
+    // Scoped with child combinators: Angular's view encapsulation used to keep
+    // these rules away from `.content` elements inside tab views (terminal toolbar).
+    .content.main, .content.main > .content {
         width: 100%;
         flex: 1 1 0;
         min-height: 0;
+        // Beside the sidebar, let the tab bar shrink instead of pushing the window buttons out
+        min-width: 0;
         display: flex;
         flex-direction: column-reverse;
 
@@ -140,9 +144,10 @@
             }
 
             &.persistent {
-            //   min-width: 72px; // 2 x 36 px height, ie 2 squares
-            // Given WCO on Windows, the min-width of the window buttons is about 138px.
-                min-width: 138px;
+                // A drag handle of 2 x 36px squares. It was 138px to leave room for the
+                // Windows Controls Overlay; Tauri has none and the window buttons are real
+                // elements next to it, so 138px only pushed them out of narrow windows.
+                min-width: 72px;
             }
         }
 
@@ -166,7 +171,7 @@
         }
     }
 
-    .content {
+    .content.main > .content {
         flex: 1 1 0;
         position: relative;
         min-height: 0;

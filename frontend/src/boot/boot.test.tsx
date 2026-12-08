@@ -44,6 +44,14 @@ describe('plugin discovery', () => {
         expect(found).toMatchObject([{ name: 'sync', isLegacy: true }])
     })
 
+    it('takes the npm name from packageName, as plugins_list_installed returns PluginInfo', () => {
+        const found = selectThirdPartyPlugins([
+            pkg('docker', { packageName: 'tabby-docker' }),
+            pkg('ssh', { packageName: 'tabby-ssh' }),
+        ])
+        expect(found).toMatchObject([{ name: 'docker', packageName: 'tabby-docker' }])
+    })
+
     it('finds the ESM entry and builds tabby-plugin:// URLs', () => {
         expect(pluginEntry({ tabby: { entry: './dist/plugin.js' }, main: 'index.js' })).toBe('dist/plugin.js')
         expect(pluginEntry({ exports: { '.': { import: './dist/index.mjs', require: './dist/index.cjs' } } })).toBe('dist/index.mjs')
