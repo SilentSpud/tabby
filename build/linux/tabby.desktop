@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Tabby
+GenericName=Terminal Emulator
+Comment=A terminal for a modern age
+Categories=System;TerminalEmulator;Utility;
+Keywords=terminal;shell;ssh;serial;telnet;console;
+Exec={{exec}}{{exec_arg}}
+StartupWMClass=tabby
+Icon={{icon}}
+Terminal=false
+Type=Application
+StartupNotify=true
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}

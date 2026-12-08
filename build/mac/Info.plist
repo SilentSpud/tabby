@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into Tabby.app's Info.plist by `tauri build` (bundle.macOS.infoPlist).
+     Same keys as electron-builder's `mac.extendInfo`: processes started in a terminal
+     inherit Tabby's privacy permissions, so macOS asks on their behalf. -->
+<plist version="1.0">
+  <dict>
+    <key>NSRequiresAquaSystemAppearance</key>
+    <false/>
+    <key>NSCameraUsageDescription</key>
+    <string>A subprocess requests access to the device's camera.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>A subprocess requests access to the device's microphone.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>A subprocess requests access to the user's location information.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>A subprocess requests access to the user's Desktop folder.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>A subprocess requests access to the user's Documents folder.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>A subprocess requests access to the user's Downloads folder.</string>
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>A subprocess requests access to files on a network volume.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>A subprocess requests access to files on a removable volume.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>A subprocess requests permission to send AppleScript events to another application.</string>
+  </dict>
+</plist>

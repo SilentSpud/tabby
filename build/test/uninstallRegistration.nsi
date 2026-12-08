@@ -1,12 +1,15 @@
 ; Compile with makensis, then run uninstallRegistration.ps1 in a disposable
-; Windows test account. This inserts the production cleanup macro into a real
-; NSIS uninstaller without packaging the rest of Tabby.
+; Windows test account. This inserts the production cleanup hook
+; (build/windows/installer-hooks.nsh) into a real NSIS uninstaller without
+; packaging the rest of Tabby. Like Tauri's template it defines MAINBINARYNAME
+; and $UpdateMode; the runner registers `Tabby.exe`, which NSIS compares
+; case-insensitively with `tabby.exe`.
 !include LogicLib.nsh
 !include FileFunc.nsh
-!define APP_EXECUTABLE_FILENAME "Tabby.exe"
-Var updated
-!define isUpdated '$updated == "true"'
-!include "../installer.nsh"
+!define MAINBINARYNAME "tabby"
+!define PRODUCTNAME "Tabby"
+Var UpdateMode
+!include "../windows/installer-hooks.nsh"
 
 Name "Tabby registry cleanup test"
 OutFile "uninstallRegistration.exe"
@@ -21,18 +24,18 @@ SectionEnd
 
 Function un.onInit
   SetRegView 64
-  StrCpy $updated "false"
+  StrCpy $UpdateMode 0
   ${GetParameters} $R1
   ClearErrors
   ${GetOptions} $R1 "--updated" $R2
   ${IfNot} ${Errors}
-    StrCpy $updated "true"
+    StrCpy $UpdateMode 1
   ${EndIf}
 FunctionEnd
 
 Section "Uninstall"
   StrCpy $R0 "preserved"
-  !insertmacro customUnInstall
+  !insertmacro NSIS_HOOK_POSTUNINSTALL
   ${If} $R0 != "preserved"
     SetErrorLevel 1
   ${EndIf}
