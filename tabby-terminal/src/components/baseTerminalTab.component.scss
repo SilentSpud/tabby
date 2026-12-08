@@ -15,11 +15,9 @@
         margin: calc(max(0px, 30px * var(--spaciness) - 15px));
         transition: opacity ease-out 0.25s;
         opacity: 0;
-
-        div[style]:last-child {
-            background: black !important;
-            color: white !important;
-        }
+        // The upstream `div[style]:last-child { background: black }` rule is gone: with
+        // Angular's view encapsulation it never reached xterm's DOM, without it the DOM
+        // renderer's rows turned black instead of the theme background.
     }
 
     $toolbarHeight: 40px;

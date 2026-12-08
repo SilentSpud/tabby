@@ -1,7 +1,10 @@
 // The rest of the look is in tabby-core's theme (`multi-hotkey-input`)
 multi-hotkey-input.multi-hotkey-input {
     display: flex;
-    flex-wrap: nowrap;
+    // Wrap instead of overflowing the narrow right-hand column (was nowrap)
+    flex-wrap: wrap;
+    row-gap: 4px;
+    min-width: 0;
 
     &:hover .add {
         opacity: 1;

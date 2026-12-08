@@ -24,7 +24,9 @@
         min-height: 0;
     }
 
-    .content {
+    // Scoped with child combinators: Angular's view encapsulation used to keep
+    // these rules away from `.content` elements inside tab views (terminal toolbar).
+    .content.main, .content.main > .content {
         width: 100%;
         flex: 1 1 0;
         min-height: 0;
@@ -166,7 +168,7 @@
         }
     }
 
-    .content {
+    .content.main > .content {
         flex: 1 1 0;
         position: relative;
         min-height: 0;
