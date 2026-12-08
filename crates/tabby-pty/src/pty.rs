@@ -1,0 +1,384 @@
+//! A local pseudo-terminal as a [`StreamBackend`].
+
+use crate::process;
+use parking_lot::{Condvar, Mutex};
+use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, OnceLock};
+use std::time::Duration;
+use tabby_stream::{
+    Error, Result, StreamBackend, StreamEvent, StreamOptions, StreamOutput, StreamRegistry,
+    StreamSink,
+};
+
+/// How long to wait for the remaining output after the process exited before the stream is
+/// finished anyway (a background process may keep the terminal open).
+const EXIT_GRACE: Duration = Duration::from_secs(1);
+/// When the "true" pid (innermost single child) is determined after spawning, as in
+/// `tabby-electron/src/pty.ts`: late enough for login wrappers to have started the real shell.
+pub const TRUE_PID_DELAY: Duration = Duration::from_secs(2);
+
+/// Options for [`spawn`], the payload of `pty_spawn` minus the channels.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpawnOptions {
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    pub cwd: Option<String>,
+    /// The complete environment of the new process (as with node-pty). When absent the app's
+    /// environment is inherited.
+    pub env: Option<HashMap<String, String>>,
+    pub cols: Option<u16>,
+    pub rows: Option<u16>,
+}
+
+/// Result of `pty_spawn`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spawned {
+    pub id: u32,
+    pub pid: u32,
+}
+
+#[derive(Default)]
+struct ExitState {
+    eof: bool,
+}
+
+/// A running pty session.
+pub struct PtyStream {
+    output: StreamOutput,
+    pid: u32,
+    master: Mutex<Option<Box<dyn MasterPty + Send>>>,
+    writer: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
+    killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    exited: AtomicBool,
+    true_pid: OnceLock<u32>,
+}
+
+impl PtyStream {
+    /// Process id of the spawned command (0 if unknown).
+    pub fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    /// The stream's output handle.
+    pub fn output(&self) -> &StreamOutput {
+        &self.output
+    }
+
+    /// The innermost process in the chain of single children found [`TRUE_PID_DELAY`] after
+    /// spawning (the "real" shell behind login wrappers). Until then, the spawned pid.
+    pub fn true_pid(&self) -> u32 {
+        self.true_pid.get().copied().unwrap_or(self.pid)
+    }
+
+    /// Determine the true pid now instead of after [`TRUE_PID_DELAY`].
+    pub fn resolve_true_pid(&self) -> u32 {
+        *self.true_pid.get_or_init(|| process::true_pid(self.pid))
+    }
+
+    pub fn has_exited(&self) -> bool {
+        self.exited.load(Ordering::SeqCst)
+    }
+
+    /// Working directory of the shell.
+    pub fn cwd(&self) -> Option<String> {
+        process::cwd(self.true_pid()).map(|p| p.to_string_lossy().into_owned())
+    }
+
+    /// Children of the shell (what the "process is still running" prompt checks).
+    pub fn children(&self) -> Vec<process::ProcessInfo> {
+        if self.has_exited() {
+            return Vec::new();
+        }
+        process::children(self.true_pid())
+    }
+
+    /// SIGTERM, then SIGKILL after `timeout` if the process is still alive (Windows: terminate).
+    pub fn graceful_kill(self: &Arc<Self>, timeout: Duration) -> Result<()> {
+        #[cfg(unix)]
+        {
+            self.kill(Some("SIGTERM"))?;
+            let this = self.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(timeout);
+                if !this.has_exited() && process::is_alive(this.pid) {
+                    let _ = this.kill(Some("SIGKILL"));
+                }
+            });
+            Ok(())
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = timeout;
+            self.kill(None)
+        }
+    }
+
+    fn drop_master(&self) {
+        self.master.lock().take();
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn signal_number(name: &str) -> Option<i32> {
+    let n = name.trim().to_ascii_uppercase();
+    let n = n.strip_prefix("SIG").unwrap_or(&n);
+    Some(match n {
+        "HUP" => libc::SIGHUP,
+        "INT" => libc::SIGINT,
+        "QUIT" => libc::SIGQUIT,
+        "KILL" => libc::SIGKILL,
+        "TERM" => libc::SIGTERM,
+        "USR1" => libc::SIGUSR1,
+        "USR2" => libc::SIGUSR2,
+        "STOP" => libc::SIGSTOP,
+        "CONT" => libc::SIGCONT,
+        "TSTP" => libc::SIGTSTP,
+        "WINCH" => libc::SIGWINCH,
+        "ALRM" => libc::SIGALRM,
+        "PIPE" => libc::SIGPIPE,
+        other => return other.parse().ok(),
+    })
+}
+
+impl StreamBackend for PtyStream {
+    fn kind(&self) -> &'static str {
+        "pty"
+    }
+
+    fn write(&self, data: &[u8]) -> Result<()> {
+        match &*self.writer.lock() {
+            Some(tx) => tx
+                .send(data.to_vec())
+                .map_err(|_| Error::closed("the terminal is closed")),
+            None => Err(Error::closed("the terminal is closed")),
+        }
+    }
+
+    fn resize(&self, cols: u16, rows: u16) -> Result<()> {
+        if cols == 0 || rows == 0 {
+            return Err(Error::invalid_argument("terminal size must be positive"));
+        }
+        match &*self.master.lock() {
+            Some(m) => m
+                .resize(PtySize {
+                    rows,
+                    cols,
+                    pixel_width: 0,
+                    pixel_height: 0,
+                })
+                .map_err(|e| Error::other(e.to_string())),
+            // Exited: like node-pty, ignore resizes of a closed pty.
+            None => Ok(()),
+        }
+    }
+
+    fn close(&self) -> Result<()> {
+        self.kill(None)
+    }
+
+    /// Unix: send `signal` (default SIGHUP, as node-pty does) to the process. Windows:
+    /// terminate it.
+    fn kill(&self, signal: Option<&str>) -> Result<()> {
+        if self.has_exited() {
+            return Ok(());
+        }
+        #[cfg(unix)]
+        if self.pid != 0 {
+            let sig = match signal {
+                Some(s) => signal_number(s)
+                    .ok_or_else(|| Error::invalid_argument(format!("unknown signal {s}")))?,
+                None => libc::SIGHUP,
+            };
+            let r = unsafe { libc::kill(self.pid as libc::pid_t, sig) };
+            if r != 0 {
+                let e = std::io::Error::last_os_error();
+                if e.raw_os_error() != Some(libc::ESRCH) {
+                    return Err(e.into());
+                }
+            }
+            return Ok(());
+        }
+        let _ = signal;
+        self.killer.lock().kill().map_err(Into::into)
+    }
+
+    fn as_any(self: Arc<Self>) -> Arc<dyn std::any::Any + Send + Sync> {
+        self
+    }
+}
+
+/// Spawn `options.command` in a new pty and register it as a stream.
+pub fn spawn(
+    registry: &StreamRegistry,
+    sink: Arc<dyn StreamSink>,
+    options: SpawnOptions,
+) -> Result<(u32, Arc<PtyStream>)> {
+    if options.command.is_empty() {
+        return Err(Error::invalid_argument("no command given"));
+    }
+    let size = PtySize {
+        rows: options.rows.filter(|r| *r > 0).unwrap_or(30),
+        cols: options.cols.filter(|c| *c > 0).unwrap_or(80),
+        pixel_width: 0,
+        pixel_height: 0,
+    };
+    let pair = native_pty_system()
+        .openpty(size)
+        .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
+
+    let mut cmd = CommandBuilder::new(&options.command);
+    cmd.args(&options.args);
+    if let Some(env) = &options.env {
+        cmd.env_clear();
+        for (k, v) in env {
+            if !k.is_empty() {
+                cmd.env(k, v);
+            }
+        }
+    }
+    if let Some(cwd) = options.cwd.as_ref().filter(|c| !c.is_empty()) {
+        if !std::path::Path::new(cwd).is_dir() {
+            return Err(Error::new(
+                "spawnFailed",
+                format!("the working directory does not exist (working directory: {cwd})"),
+            ));
+        }
+        cmd.cwd(cwd);
+    }
+
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| {
+        let mut message = e.to_string();
+        if let Some(cwd) = &options.cwd {
+            message = format!("{message} (working directory: {cwd})");
+        }
+        Error::new("spawnFailed", message)
+    })?;
+    // The child has its own copy of the slave side; ours must go so we see EOF on exit.
+    drop(pair.slave);
+
+    let pid = child.process_id().unwrap_or(0);
+    let mut reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
+    let mut writer = pair
+        .master
+        .take_writer()
+        .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
+    let killer = child.clone_killer();
+    let master = pair.master;
+
+    registry.open(sink, StreamOptions::terminal(), move |output| {
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        let stream = Arc::new(PtyStream {
+            output: output.clone(),
+            pid,
+            master: Mutex::new(Some(master)),
+            writer: Mutex::new(Some(tx)),
+            killer: Mutex::new(killer),
+            exited: AtomicBool::new(false),
+            true_pid: OnceLock::new(),
+        });
+
+        let weak = Arc::downgrade(&stream);
+        std::thread::Builder::new()
+            .name(format!("pty-{}-true-pid", output.id()))
+            .spawn(move || {
+                std::thread::sleep(TRUE_PID_DELAY);
+                if let Some(s) = weak.upgrade() {
+                    if !s.has_exited() {
+                        s.resolve_true_pid();
+                    }
+                }
+            })
+            .map_err(Error::from)?;
+
+        // Writer thread: keeps slow writes (big pastes into a busy program) off the IPC thread
+        // and preserves their order.
+        std::thread::Builder::new()
+            .name(format!("pty-{}-writer", output.id()))
+            .spawn(move || {
+                for data in rx {
+                    if writer.write_all(&data).and_then(|_| writer.flush()).is_err() {
+                        break;
+                    }
+                }
+            })
+            .map_err(Error::from)?;
+
+        let exit_state = Arc::new((Mutex::new(ExitState::default()), Condvar::new()));
+
+        // Reader thread: blocks on credit (backpressure) before reading more.
+        let reader_output = output.clone();
+        let reader_exit = exit_state.clone();
+        std::thread::Builder::new()
+            .name(format!("pty-{}-reader", output.id()))
+            .spawn(move || {
+                let mut buf = vec![0u8; 64 * 1024];
+                loop {
+                    if !reader_output.wait_writable_blocking() {
+                        break;
+                    }
+                    match reader.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            if !reader_output.try_push(buf[..n].to_vec()) {
+                                break;
+                            }
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                        // EIO on Linux once the child side is closed.
+                        Err(_) => break,
+                    }
+                }
+                let (lock, cond) = &*reader_exit;
+                lock.lock().eof = true;
+                cond.notify_all();
+            })
+            .map_err(Error::from)?;
+
+        // Waiter thread: reports the exit status once the output is drained.
+        let waiter_stream = Arc::downgrade(&stream);
+        let waiter_output = output.clone();
+        std::thread::Builder::new()
+            .name(format!("pty-{}-waiter", output.id()))
+            .spawn(move || {
+                let status = child.wait();
+                if let Some(s) = waiter_stream.upgrade() {
+                    s.exited.store(true, Ordering::SeqCst);
+                    // ConPTY only reports EOF to the reader once the pseudoconsole is closed.
+                    #[cfg(windows)]
+                    s.drop_master();
+                }
+                {
+                    let (lock, cond) = &*exit_state;
+                    let mut st = lock.lock();
+                    if !st.eof {
+                        cond.wait_for(&mut st, EXIT_GRACE);
+                    }
+                }
+                if let Some(s) = waiter_stream.upgrade() {
+                    s.drop_master();
+                    s.writer.lock().take();
+                }
+                let event = match status {
+                    Ok(status) => StreamEvent::exit(
+                        Some(status.exit_code() as i32),
+                        status.signal().map(str::to_string),
+                    ),
+                    Err(e) => StreamEvent::error(e.to_string()),
+                };
+                waiter_output.finish(Some(event));
+            })
+            .map_err(Error::from)?;
+
+        Ok(stream)
+    })
+}
