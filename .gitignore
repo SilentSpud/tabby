@@ -44,3 +44,6 @@ extras/UAC.exe
 # Rust / Tauri
 /target
 src-tauri/gen/schemas
+
+frontend/node_modules
+frontend/dist

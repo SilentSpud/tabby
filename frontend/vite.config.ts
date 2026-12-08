@@ -1,0 +1,90 @@
+/// <reference types="vitest/config" />
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite'
+import solid from '@solidjs/vite-plugin'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const repoRoot = path.resolve(here, '..')
+
+/**
+ * Packages that must exist exactly once in the page. Two copies of solid-js
+ * silently break reactivity; two copies of rxjs break `instanceof` checks.
+ * Third-party plugins get the same instances through the import map built in
+ * `src/boot/importMap.ts`.
+ */
+const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
+
+export default defineConfig({
+    root: here,
+    base: './',
+    plugins: [
+        solid(),
+    ],
+    resolve: {
+        alias: [
+            // webpack-style `~package/...` imports in the existing SCSS
+            { find: /^~(.+)$/, replacement: '$1' },
+            // Solid barrel of tabby-core until the whole package is ported (see SOLID_PORTING.md)
+            { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/solid.ts') },
+        ],
+        dedupe: SHARED_SINGLETONS,
+        // While a component exists as both `x.component.ts` (Angular) and
+        // `x.component.tsx` (Solid), an extensionless import gets the Solid one
+        extensions: ['.mjs', '.js', '.mts', '.tsx', '.ts', '.jsx', '.json'],
+    },
+    // Services keep Angular-style constructor injection, which needs legacy
+    // decorators and `design:paramtypes` metadata (CONTRACTS 3.3).
+    oxc: {
+        decorator: {
+            legacy: true,
+            emitDecoratorMetadata: true,
+        },
+        typescript: {
+            // matches `useDefineForClassFields: false` of the existing code base
+            removeClassFieldsWithoutInitializer: true,
+        },
+        assumptions: {
+            setPublicClassFields: true,
+        },
+    },
+    css: {
+        preprocessorOptions: {
+            scss: {
+                loadPaths: [path.join(repoRoot, 'node_modules')],
+                quietDeps: true,
+                silenceDeprecations: ['import', 'slash-div', 'global-builtin', 'color-functions', 'legacy-js-api', 'if-function'],
+            },
+        },
+    },
+    server: {
+        fs: {
+            allow: [repoRoot],
+        },
+    },
+    build: {
+        target: 'es2022',
+        outDir: 'dist',
+        emptyOutDir: true,
+        sourcemap: true,
+        chunkSizeWarningLimit: 4096,
+    },
+    test: {
+        dir: repoRoot,
+        include: [
+            'frontend/src/**/*.test.{ts,tsx}',
+            'tabby-*/src/**/*.test.{ts,tsx}',
+        ],
+        exclude: ['**/node_modules/**', '**/dist/**'],
+        environment: 'jsdom',
+        // Solid libraries must go through Vite with the browser conditions;
+        // externalized, Node would load their server builds (and a second solid-js).
+        server: {
+            deps: {
+                inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
+            },
+        },
+        setupFiles: [path.join(here, 'src/test/setup.ts')],
+        globals: false,
+    },
+})
