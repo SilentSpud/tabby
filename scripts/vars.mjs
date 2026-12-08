@@ -1,23 +1,19 @@
-import * as path from 'path'
-import * as fs from 'fs'
-import * as semver from 'semver'
-import * as childProcess from 'child_process'
+import * as childProcess from 'node:child_process'
+import semver from 'semver'
 
-process.env.ARCH = ((process.env.ARCH || process.arch) === 'arm') ? 'armv7l' : (process.env.ARCH || process.arch)
+/** The version from `git describe`, as a nightly prerelease between tags */
+export function getVersion () {
+    let version = childProcess.execSync('git describe --tags', { encoding: 'utf-8' })
+    version = version.substring(1).trim()
+    version = version.replace('-', '-c')
 
-import * as url from 'url'
-const __dirname = url.fileURLToPath(new URL('.', import.meta.url))
-
-const electronInfo = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../node_modules/electron/package.json')))
-
-export let version = childProcess.execSync('git describe --tags', { encoding:'utf-8' })
-version = version.substring(1).trim()
-version = version.replace('-', '-c')
-
-if (version.includes('-c')) {
-    version = semver.inc(version, 'prepatch').replace('-0', `-nightly.${process.env.REV ?? 0}`)
+    if (version.includes('-c')) {
+        version = semver.inc(version, 'prepatch').replace('-0', `-nightly.${process.env.REV ?? 0}`)
+    }
+    return version
 }
 
+/** Built-in plugin packages (all bundled into frontend/, see frontend/src/builtins.ts) */
 export const builtinPlugins = [
     'tabby-core',
     'tabby-settings',
@@ -29,12 +25,13 @@ export const builtinPlugins = [
     'tabby-serial',
     'tabby-telnet',
     'tabby-local',
-    'tabby-electron',
+    'tabby-tauri',
     'tabby-plugin-manager',
     'tabby-linkifier',
     'tabby-auto-sudo-password',
 ]
 
+/** API docs: [docs/api/<dir>, package] */
 export const packagesWithDocs = [
     ['.', 'tabby-core'],
     ['terminal', 'tabby-terminal'],
@@ -42,47 +39,7 @@ export const packagesWithDocs = [
     ['settings', 'tabby-settings'],
 ]
 
-/** Built for the Tauri shell only; never packaged with Electron */
-export const tauriPlugins = [
-    'tabby-tauri',
-]
-
+/** Packages published to npm (their `typings/`, for third-party plugin authors) */
 export const allPackages = [
     ...builtinPlugins,
-    ...tauriPlugins,
-    'web',
-    'tabby-web-demo',
 ]
-
-export const bundledModules = [
-    '@angular',
-    '@ng-bootstrap',
-]
-export const electronVersion = electronInfo.version
-
-export const keygenConfig = {
-    provider: 'keygen',
-    account: 'a06315f2-1031-47c6-9181-e92a20ec815e',
-    channel: 'stable',
-    product: {
-        win32: {
-            x64: 'f481b9d6-d5da-4970-b926-f515373e986f',
-            arm64: '950999b9-371c-419b-b291-938c5e4d364c',
-        }[process.env.ARCH],
-        darwin: {
-            arm64: '98fbadee-c707-4cd6-9d99-56683595a846',
-            x86_64: 'f5a48841-d5b8-4b7b-aaa7-cf5bffd36461',
-            x64: 'f5a48841-d5b8-4b7b-aaa7-cf5bffd36461',
-        }[process.env.ARCH],
-        linux: {
-            x64: '7bf45071-3031-4a26-9f2e-72604308313e',
-            arm64: '39e3c736-d4d4-4fbf-a201-324b7bab0d17',
-            armv7l: '50ae0a82-7f47-4fa4-b0a8-b0d575ce9409',
-            armhf: '7df5aa12-04ab-4075-a0fe-93b0bbea9643',
-        }[process.env.ARCH],
-    }[process.platform],
-}
-
-if (!keygenConfig.product) {
-    throw new Error(`Unrecognized platform ${process.platform}/${process.env.ARCH}`)
-}

@@ -431,8 +431,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     /**
-     * Called by the view once its DOM is in the document (replaces the
-     * `setImmediate()` in the Angular `ngOnInit`): attaches the frontend to
+     * Called by the view once its DOM is in the document: attaches the frontend to
      * `content` now if the tab has focus, else on its first focus.
      * @hidden
      */

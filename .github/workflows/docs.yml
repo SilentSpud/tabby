@@ -14,19 +14,12 @@ jobs:
     - name: Installing Node
       uses: actions/setup-node@v4.4.0
       with:
-        node-version: 22
+        node-version: 24
 
     - name: Build
       run: |
-        sudo apt update && sudo apt install libfontconfig1-dev
-        yarn cache clean
-        cd app
-        yarn
-        cd ..
-        rm app/node_modules/.yarn-integrity
-        yarn
-        yarn run build:typings
-        yarn run docs
+        npx yarn@1.22.22 install --frozen-lockfile
+        npm run docs
 
       env:
         DOCS_PRIVATE_KEY: ${{ secrets.DOCS_PRIVATE_KEY }}
