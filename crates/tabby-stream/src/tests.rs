@@ -1,0 +1,389 @@
+use crate::*;
+use std::sync::Arc;
+use std::time::Duration;
+
+const T: Duration = Duration::from_secs(5);
+
+struct Echo {
+    out: StreamOutput,
+    closed: parking_lot::Mutex<bool>,
+}
+
+impl StreamBackend for Echo {
+    fn kind(&self) -> &'static str {
+        "echo"
+    }
+    fn write(&self, data: &[u8]) -> Result<()> {
+        self.out.try_push(data.to_vec());
+        Ok(())
+    }
+    fn close(&self) -> Result<()> {
+        *self.closed.lock() = true;
+        self.out.finish(Some(StreamEvent::exit(Some(0), None)));
+        Ok(())
+    }
+    fn as_any(self: Arc<Self>) -> Arc<dyn std::any::Any + Send + Sync> {
+        self
+    }
+}
+
+fn open_echo(registry: &StreamRegistry, sink: &MemorySink, options: StreamOptions) -> u32 {
+    registry
+        .open(Arc::new(sink.clone()), options, |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap()
+        .0
+}
+
+#[tokio::test]
+async fn write_echo_and_close() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let id = open_echo(&registry, &sink, StreamOptions::default());
+    assert!(registry.contains(id));
+    registry.write(id, b"hello ").unwrap();
+    registry.write(id, b"world").unwrap();
+    sink.wait_for(T, |s| s.data() == b"hello world").await;
+    // Both writes arrive within the flush interval, so they're coalesced into one message.
+    assert_eq!(sink.chunks().len(), 1);
+
+    registry.close(id).unwrap();
+    sink.wait_closed(T).await;
+    assert_eq!(
+        sink.events(),
+        vec![StreamEvent::exit(Some(0), None), StreamEvent::closed()]
+    );
+    // Removed from the registry once finished.
+    for _ in 0..100 {
+        if !registry.contains(id) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(!registry.contains(id));
+    assert_eq!(registry.write(id, b"x").unwrap_err().kind, "notFound");
+}
+
+#[tokio::test]
+async fn chunks_are_capped() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let id = open_echo(&registry, &sink, StreamOptions::default());
+    let big = vec![b'a'; MAX_CHUNK * 3 + 17];
+    registry.write(id, &big).unwrap();
+    sink.wait_for(T, |s| s.data().len() == big.len()).await;
+    let chunks = sink.chunks();
+    assert!(chunks.iter().all(|c| c.len() <= MAX_CHUNK));
+    assert_eq!(chunks.len(), 4);
+}
+
+#[tokio::test]
+async fn events_are_ordered_after_data() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let (_id, echo) = registry
+        .open(Arc::new(sink.clone()), StreamOptions::default(), |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    echo.out.try_push(b"before".to_vec());
+    echo.out
+        .event(StreamEvent::new("cwd", Some(serde_json::json!({"path": "/tmp"}))));
+    echo.out.try_push(b"after".to_vec());
+    echo.out.finish(None);
+    sink.wait_closed(T).await;
+    assert_eq!(sink.chunks(), vec![b"before".to_vec(), b"after".to_vec()]);
+    assert_eq!(sink.events()[0].event, "cwd");
+    assert_eq!(sink.events().len(), 2);
+}
+
+#[tokio::test]
+async fn utf8_split_never_breaks_characters() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let (_id, echo) = registry
+        .open(Arc::new(sink.clone()), StreamOptions::terminal(), |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    let text = "😀".repeat(MAX_CHUNK / 3);
+    let bytes = text.as_bytes();
+    // Push in odd-sized pieces with pauses so several messages are produced.
+    for piece in bytes.chunks(4099) {
+        echo.out.try_push(piece.to_vec());
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    sink.wait_for(T, |s| s.data().len() == bytes.len()).await;
+    for chunk in sink.chunks() {
+        assert!(std::str::from_utf8(&chunk).is_ok());
+    }
+    assert_eq!(sink.data(), bytes);
+}
+
+#[tokio::test]
+async fn incomplete_utf8_tail_is_flushed_after_a_delay() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let (_id, echo) = registry
+        .open(Arc::new(sink.clone()), StreamOptions::terminal(), |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    echo.out.try_push(vec![b'a', 0xE2]);
+    sink.wait_for(T, |s| s.data() == b"a").await;
+    sink.wait_for(T, |s| s.data() == vec![b'a', 0xE2]).await;
+}
+
+#[test]
+fn backpressure_blocks_producer_until_acked() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let _guard = rt.enter();
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let options = StreamOptions {
+        flow: FlowConfig {
+            enabled: true,
+            max_unacked: 1000,
+            low_water: 200,
+        },
+        ..StreamOptions::default()
+    };
+    let (id, echo) = registry
+        .open(Arc::new(sink.clone()), options, |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+
+    let out = echo.out.clone();
+    let producer = std::thread::spawn(move || {
+        let mut pushed = 0;
+        for _ in 0..30 {
+            if !out.push_blocking(vec![0u8; 100]) {
+                break;
+            }
+            pushed += 100;
+        }
+        pushed
+    });
+
+    // The producer stops after exceeding 1000 unacked bytes.
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!producer.is_finished());
+    assert!(echo.out.flow().is_paused());
+    assert_eq!(echo.out.flow().unacked(), 1100);
+
+    // Ack until it can finish.
+    let mut acked = 0;
+    while !producer.is_finished() {
+        let received = sink.data().len();
+        if received > acked {
+            registry.ack(id, received - acked);
+            acked = received;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(producer.join().unwrap(), 3000);
+}
+
+#[test]
+fn finish_releases_blocked_producer() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let _guard = rt.enter();
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let options = StreamOptions {
+        flow: FlowConfig {
+            enabled: true,
+            max_unacked: 10,
+            low_water: 0,
+        },
+        ..StreamOptions::default()
+    };
+    let (id, echo) = registry
+        .open(Arc::new(sink.clone()), options, |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    let out = echo.out.clone();
+    let producer = std::thread::spawn(move || {
+        out.push_blocking(vec![0; 20]);
+        out.push_blocking(vec![0; 20])
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    registry.close(id).unwrap();
+    assert!(!producer.join().unwrap());
+}
+
+#[tokio::test]
+async fn failed_open_registers_nothing() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let r = registry.open::<Echo, _>(Arc::new(sink.clone()), StreamOptions::default(), |_| {
+        Err(Error::other("spawn failed"))
+    });
+    assert_eq!(r.err().unwrap().message, "spawn failed");
+    assert!(registry.is_empty());
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(sink.events().is_empty());
+}
+
+#[tokio::test]
+async fn attach_redirects_output() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let id = open_echo(&registry, &first, StreamOptions::default());
+    registry.write(id, b"one").unwrap();
+    first.wait_for(T, |s| s.data() == b"one").await;
+    let second = MemorySink::new();
+    registry.attach(id, Arc::new(second.clone())).unwrap();
+    registry.write(id, b"two").unwrap();
+    second.wait_for(T, |s| s.data() == b"two").await;
+    assert_eq!(first.data(), b"one");
+}
+
+#[tokio::test]
+async fn get_as_downcasts() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let id = open_echo(&registry, &sink, StreamOptions::default());
+    assert!(registry.get_as::<Echo>(id).is_ok());
+    struct Other;
+    impl StreamBackend for Other {
+        fn kind(&self) -> &'static str {
+            "other"
+        }
+        fn write(&self, _: &[u8]) -> Result<()> {
+            Ok(())
+        }
+        fn close(&self) -> Result<()> {
+            Ok(())
+        }
+        fn as_any(self: Arc<Self>) -> Arc<dyn std::any::Any + Send + Sync> {
+            self
+        }
+    }
+    assert_eq!(registry.get_as::<Other>(id).err().unwrap().kind, "invalidArgument");
+}
+
+mod ipc {
+    use super::*;
+    use tauri::ipc::{CallbackFn, InvokeBody};
+    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::webview::InvokeRequest;
+    use tauri::WebviewWindowBuilder;
+
+    fn request(cmd: &str, body: InvokeBody, headers: &[(&str, &str)]) -> InvokeRequest {
+        let mut map = tauri::http::HeaderMap::new();
+        for (k, v) in headers {
+            map.insert(
+                tauri::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
+                v.parse().unwrap(),
+            );
+        }
+        InvokeRequest {
+            cmd: cmd.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: "tauri://localhost".parse().unwrap(),
+            body,
+            headers: map,
+            invoke_key: INVOKE_KEY.to_string(),
+        }
+    }
+
+    #[test]
+    fn router_dispatches_stream_commands() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let _guard = rt.enter();
+        let registry = StreamRegistry::new();
+        let router = CommandRouter::new().with(command_set());
+        assert!(router.contains("stream_write"));
+        assert!(router.contains("stream_attach"));
+        let app = mock_builder()
+            .manage(registry.clone())
+            .invoke_handler(router.into_handler())
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+
+        let sink = MemorySink::new();
+        let id = open_echo(&registry, &sink, StreamOptions::default());
+
+        // Raw body + header.
+        get_ipc_response(
+            &webview,
+            request(
+                "stream_write",
+                InvokeBody::Raw(b"raw ".to_vec()),
+                &[("x-stream-id", &id.to_string())],
+            ),
+        )
+        .unwrap();
+        // JSON fallback.
+        get_ipc_response(
+            &webview,
+            request(
+                "stream_write",
+                InvokeBody::Json(serde_json::json!({"id": id, "data": [106, 115, 111, 110]})),
+                &[],
+            ),
+        )
+        .unwrap();
+        rt.block_on(sink.wait_for(T, |s| s.data() == b"raw json"));
+
+        let exists = get_ipc_response(
+            &webview,
+            request("stream_exists", InvokeBody::Json(serde_json::json!({"id": id})), &[]),
+        )
+        .unwrap();
+        assert!(exists.deserialize::<bool>().unwrap());
+
+        // Errors come back as { kind, message }.
+        let err = get_ipc_response(
+            &webview,
+            request(
+                "stream_resize",
+                InvokeBody::Json(serde_json::json!({"id": 9999, "cols": 80, "rows": 24})),
+                &[],
+            ),
+        )
+        .unwrap_err();
+        assert_eq!(err["kind"], "notFound");
+
+        get_ipc_response(
+            &webview,
+            request("stream_close", InvokeBody::Json(serde_json::json!({"id": id})), &[]),
+        )
+        .unwrap();
+        rt.block_on(sink.wait_closed(T));
+    }
+
+    #[test]
+    #[should_panic(expected = "registered twice")]
+    fn duplicate_commands_panic() {
+        let _ = CommandRouter::<tauri::test::MockRuntime>::new()
+            .with(command_set())
+            .with(command_set());
+    }
+}

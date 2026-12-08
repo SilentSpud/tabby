@@ -1,0 +1,62 @@
+[package]
+name = "tabby-app"
+description = "Tabby terminal: Tauri application shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+default-run = "tabby"
+
+[lib]
+name = "tabby_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "tabby"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[features]
+default = []
+# Serve `frontendDist` instead of `devUrl` (the Tauri CLI enables this for `tauri build`).
+custom-protocol = ["tauri/custom-protocol"]
+# Crash reporting through Sentry (off by default).
+sentry = ["dep:sentry"]
+
+[dependencies]
+tabby-stream = { workspace = true }
+tabby-pty = { workspace = true }
+tabby-system = { workspace = true }
+# Registration points for crates other workstreams own (uncomment when they land):
+tabby-ssh = { path = "../crates/tabby-ssh" }
+# tabby-net = { path = "../crates/tabby-net" }
+# tabby-serial = { path = "../crates/tabby-serial" }
+# tabby-plugins = { path = "../crates/tabby-plugins" }
+# tabby-dragout = { path = "../crates/tabby-dragout" }
+
+tauri = { workspace = true, features = ["tray-icon", "image-png", "macos-private-api", "devtools"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+log = { workspace = true }
+parking_lot = { workspace = true }
+url = "2"
+
+tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
+tauri-plugin-deep-link = "2.6"
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-window-state = "2.5"
+tauri-plugin-updater = "2.14"
+tauri-plugin-log = "2.10"
+tauri-plugin-opener = "2.7"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-clipboard-manager = "2.5"
+tauri-plugin-notification = "2.8"
+window-vibrancy = "0.8"
+sentry = { version = "0.49", optional = true, default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
+
+[dev-dependencies]
+tauri = { workspace = true, features = ["test"] }
+tempfile = { workspace = true }

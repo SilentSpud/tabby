@@ -1,0 +1,11 @@
+{
+  "bundle": {
+    "resources": {
+      "../extras/automator-workflows/": "extras/automator-workflows/"
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "entitlements": "../build/mac/entitlements.plist"
+    }
+  }
+}
