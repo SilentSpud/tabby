@@ -1,0 +1,332 @@
+//! The producer side of a stream: [`StreamOutput`] and the per-stream pump task that coalesces
+//! output into messages of at most [`MAX_CHUNK`] bytes / [`FLUSH_INTERVAL`] and sends them to the
+//! stream's [`StreamSink`].
+
+use crate::flow::{FlowConfig, FlowControl};
+use crate::sink::{StreamEvent, StreamSink};
+use crate::utf8::Utf8Splitter;
+use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+/// Largest data message sent to the frontend.
+pub const MAX_CHUNK: usize = 64 * 1024;
+/// How long output is collected before it's sent.
+pub const FLUSH_INTERVAL: Duration = Duration::from_millis(16);
+/// How long an incomplete trailing UTF-8 sequence is held back before it's sent anyway
+/// (`debounceTime(500)` in `app/lib/pty.ts`).
+pub const UTF8_FLUSH_DELAY: Duration = Duration::from_millis(500);
+
+/// Per-stream options.
+#[derive(Debug, Clone, Copy)]
+pub struct StreamOptions {
+    pub flow: FlowConfig,
+    /// Never end a message in the middle of a UTF-8 sequence (terminal streams).
+    pub utf8_split: bool,
+    pub max_chunk: usize,
+    pub flush_interval: Duration,
+}
+
+impl Default for StreamOptions {
+    fn default() -> Self {
+        Self {
+            flow: FlowConfig::default(),
+            utf8_split: false,
+            max_chunk: MAX_CHUNK,
+            flush_interval: FLUSH_INTERVAL,
+        }
+    }
+}
+
+impl StreamOptions {
+    /// Defaults for terminal output: UTF-8 aware splitting on.
+    pub fn terminal() -> Self {
+        Self {
+            utf8_split: true,
+            ..Self::default()
+        }
+    }
+}
+
+pub(crate) enum Msg {
+    Data(Vec<u8>),
+    Event(StreamEvent),
+    /// Flush everything, send the optional final event and `closed`, then stop.
+    Finish(Option<StreamEvent>),
+}
+
+pub(crate) struct Shared {
+    pub(crate) id: u32,
+    pub(crate) flow: FlowControl,
+    pub(crate) sink: Mutex<Arc<dyn StreamSink>>,
+    pub(crate) tx: mpsc::UnboundedSender<Msg>,
+    pub(crate) finished: AtomicBool,
+    pub(crate) on_finished: Mutex<Option<Box<dyn FnOnce(u32) + Send>>>,
+}
+
+/// Handle a backend uses to emit output and events. Cheap to clone; all clones feed the same
+/// stream in order.
+#[derive(Clone)]
+pub struct StreamOutput {
+    pub(crate) shared: Arc<Shared>,
+}
+
+impl StreamOutput {
+    /// Create an output and spawn its pump on the Tauri async runtime. Most code should use
+    /// [`crate::StreamRegistry::open`] instead, which also assigns an id and registers the
+    /// backend.
+    pub fn new(id: u32, sink: Arc<dyn StreamSink>, options: StreamOptions) -> Self {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let shared = Arc::new(Shared {
+            id,
+            flow: FlowControl::new(options.flow),
+            sink: Mutex::new(sink),
+            tx,
+            finished: AtomicBool::new(false),
+            on_finished: Mutex::new(None),
+        });
+        tauri::async_runtime::spawn(pump(shared.clone(), rx, options));
+        Self { shared }
+    }
+
+    pub fn id(&self) -> u32 {
+        self.shared.id
+    }
+
+    pub fn flow(&self) -> &FlowControl {
+        &self.shared.flow
+    }
+
+    /// True once [`finish`](Self::finish) was called or the stream was closed.
+    pub fn is_finished(&self) -> bool {
+        self.shared.finished.load(Ordering::SeqCst)
+    }
+
+    /// Queue output without waiting for credit. Use from producers that can't block; prefer
+    /// [`push_blocking`](Self::push_blocking) / [`push`](Self::push) so backpressure works.
+    /// Returns `false` if the stream is finished.
+    pub fn try_push(&self, data: Vec<u8>) -> bool {
+        if data.is_empty() {
+            return !self.is_finished();
+        }
+        if self.is_finished() {
+            return false;
+        }
+        self.shared.flow.add(data.len());
+        self.shared.tx.send(Msg::Data(data)).is_ok()
+    }
+
+    /// Block the calling thread until the consumer has acked enough output, then queue `data`.
+    /// For producers running on their own thread (e.g. a PTY reader). Returns `false` once
+    /// the stream is finished, which is the producer's cue to stop.
+    pub fn push_blocking(&self, data: Vec<u8>) -> bool {
+        if !self.shared.flow.wait_blocking() {
+            return false;
+        }
+        self.try_push(data)
+    }
+
+    /// Async version of [`push_blocking`](Self::push_blocking).
+    pub async fn push(&self, data: Vec<u8>) -> bool {
+        if !self.shared.flow.wait().await {
+            return false;
+        }
+        self.try_push(data)
+    }
+
+    /// Wait (blocking) until the stream isn't paused. `false` if finished.
+    pub fn wait_writable_blocking(&self) -> bool {
+        self.shared.flow.wait_blocking()
+    }
+
+    /// Wait (async) until the stream isn't paused. `false` if finished.
+    pub async fn wait_writable(&self) -> bool {
+        self.shared.flow.wait().await
+    }
+
+    /// Send a kind-specific event, ordered after all output pushed so far.
+    pub fn event(&self, event: StreamEvent) -> bool {
+        if self.is_finished() {
+            return false;
+        }
+        self.shared.tx.send(Msg::Event(event)).is_ok()
+    }
+
+    /// End the stream: flush pending output, send `final_event` (e.g. `exit` or `error`) if
+    /// any, then `closed`, and remove the stream from its registry. Idempotent: only the first
+    /// call has an effect.
+    pub fn finish(&self, final_event: Option<StreamEvent>) {
+        if self.shared.finished.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let _ = self.shared.tx.send(Msg::Finish(final_event));
+        // Release producers blocked on credit.
+        self.shared.flow.close();
+    }
+
+    /// Point the stream at a new consumer (e.g. after a window reload) and forget outstanding
+    /// credit.
+    pub fn attach(&self, sink: Arc<dyn StreamSink>) {
+        *self.shared.sink.lock() = sink;
+        self.shared.flow.reset();
+    }
+
+    pub(crate) fn set_on_finished(&self, f: Box<dyn FnOnce(u32) + Send>) {
+        *self.shared.on_finished.lock() = Some(f);
+    }
+}
+
+struct Pump {
+    shared: Arc<Shared>,
+    options: StreamOptions,
+    buf: Vec<u8>,
+    splitter: Option<Utf8Splitter>,
+}
+
+impl Pump {
+    fn sink(&self) -> Arc<dyn StreamSink> {
+        self.shared.sink.lock().clone()
+    }
+
+    fn send_chunks(&self, mut data: Vec<u8>) {
+        if data.is_empty() {
+            return;
+        }
+        let sink = self.sink();
+        while !data.is_empty() {
+            let rest = if data.len() > self.options.max_chunk {
+                data.split_off(self.options.max_chunk)
+            } else {
+                Vec::new()
+            };
+            if let Err(e) = sink.send_data(data) {
+                log::debug!("stream {}: dropping output: {e}", self.shared.id);
+            }
+            data = rest;
+        }
+    }
+
+    /// Send buffered output; with UTF-8 splitting, hold back an incomplete trailing sequence.
+    fn flush(&mut self) {
+        let data = std::mem::take(&mut self.buf);
+        let data = match &mut self.splitter {
+            Some(s) => s.write(&data),
+            None => data,
+        };
+        self.send_chunks(data);
+    }
+
+    fn flush_all(&mut self) {
+        self.flush();
+        if let Some(s) = &mut self.splitter {
+            let rest = s.flush();
+            self.send_chunks(rest);
+        }
+    }
+
+    fn has_held_back(&self) -> bool {
+        self.splitter
+            .as_ref()
+            .is_some_and(|s| !s.pending().is_empty())
+    }
+
+    fn send_event(&self, event: &StreamEvent) {
+        if let Err(e) = self.sink().send_event(event) {
+            log::debug!("stream {}: dropping event: {e}", self.shared.id);
+        }
+    }
+
+    /// Returns `false` when the stream ended.
+    fn handle(&mut self, msg: Msg) -> bool {
+        match msg {
+            Msg::Data(d) => {
+                self.buf.extend_from_slice(&d);
+                true
+            }
+            Msg::Event(e) => {
+                self.flush_all();
+                self.send_event(&e);
+                true
+            }
+            Msg::Finish(e) => {
+                self.flush_all();
+                if let Some(e) = e {
+                    if !e.is_closed() {
+                        self.send_event(&e);
+                    }
+                }
+                self.send_event(&StreamEvent::closed());
+                false
+            }
+        }
+    }
+}
+
+async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options: StreamOptions) {
+    let mut p = Pump {
+        shared: shared.clone(),
+        options,
+        buf: Vec::new(),
+        splitter: options.utf8_split.then(Utf8Splitter::new),
+    };
+
+    'outer: loop {
+        // Wait for the first message of a batch. If an incomplete UTF-8 sequence is held back,
+        // send it anyway after a quiet period.
+        let first = if p.has_held_back() {
+            match tokio::time::timeout(UTF8_FLUSH_DELAY, rx.recv()).await {
+                Ok(m) => m,
+                Err(_) => {
+                    p.flush_all();
+                    continue;
+                }
+            }
+        } else {
+            rx.recv().await
+        };
+        let Some(first) = first else { break };
+        if !p.handle(first) {
+            break;
+        }
+
+        // Coalesce until the chunk is full or the flush interval passed.
+        let deadline = tokio::time::Instant::now() + options.flush_interval;
+        while p.buf.len() < options.max_chunk {
+            // Take whatever is already queued without waiting.
+            match rx.try_recv() {
+                Ok(m) => {
+                    if !p.handle(m) {
+                        break 'outer;
+                    }
+                    continue;
+                }
+                Err(mpsc::error::TryRecvError::Disconnected) => break 'outer,
+                Err(mpsc::error::TryRecvError::Empty) => {}
+            }
+            if p.buf.is_empty() {
+                // Only events so far; nothing to coalesce.
+                break;
+            }
+            match tokio::time::timeout_at(deadline, rx.recv()).await {
+                Ok(Some(m)) => {
+                    if !p.handle(m) {
+                        break 'outer;
+                    }
+                }
+                Ok(None) => break 'outer,
+                Err(_) => break,
+            }
+        }
+        p.flush();
+    }
+
+    // Sender gone without `finish` can't happen while `shared` holds a sender, but flush anyway.
+    p.flush_all();
+    shared.finished.store(true, Ordering::SeqCst);
+    shared.flow.close();
+    if let Some(cb) = shared.on_finished.lock().take() {
+        cb(shared.id);
+    }
+}
