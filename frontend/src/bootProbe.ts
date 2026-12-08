@@ -8,6 +8,7 @@
  * With `TABBY_BOOT_PROBE_QUIT=1` it then quits the app.
  */
 import { AppService, Backend, ConfigService, HostAppService, type Injector } from 'tabby-core'
+import { probeSettings, settingsTour, type SettingsProbeReport } from './settingsProbe'
 
 export interface BootProbeReport {
     ok: boolean
@@ -17,6 +18,7 @@ export interface BootProbeReport {
     configLanguage: unknown
     rendered: { tabBar: boolean, tabView: boolean, tabs: string[] }
     pty: { output: string, exit: unknown } | { error: string }
+    settings?: SettingsProbeReport
     errors: string[]
 }
 
@@ -90,11 +92,15 @@ export async function runBootProbe (injector: Injector): Promise<void> {
         configLanguage: config.store.language,
         rendered: { tabBar, tabView, tabs: app.tabs.map(t => t.title) },
         pty,
+        settings: await probeSettings(injector),
         errors,
     }
     report.ok = tabBar && tabView && 'output' in pty && pty.output.includes('pty says 42')
     console.log('Boot probe:', report)
     await backend.fs.writeFile(target, JSON.stringify(report, null, 2))
+    if (env.TABBY_SETTINGS_PROBE_TOUR) {
+        await settingsTour(injector, env.TABBY_SETTINGS_PROBE_TOUR)
+    }
     if (env.TABBY_BOOT_PROBE_QUIT) {
         injector.get(HostAppService).quit()
     }
