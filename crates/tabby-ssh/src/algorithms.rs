@@ -120,14 +120,13 @@ mod tests {
     /// The TS shim ships the same lists so that `getSupported*()` can stay synchronous.
     #[test]
     fn ts_shim_lists_match() {
-        let ts: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../tabby-tauri/src/russh/supportedAlgorithms.json"
-        ))
-        .unwrap();
+        let src = include_str!("../../../tabby-tauri/src/russh/supportedAlgorithms.ts");
+        let json = &src[src.find("} = {").unwrap() + 4..=src.rfind('}').unwrap()];
+        let ts: serde_json::Value = serde_json::from_str(json).unwrap();
         let rust = serde_json::to_value(supported()).unwrap();
         assert!(
             ts == rust,
-            "tabby-tauri/src/russh/supportedAlgorithms.json is out of date; it should be:\n{}",
+            "the object in tabby-tauri/src/russh/supportedAlgorithms.ts is out of date; it should be:\n{}",
             serde_json::to_string_pretty(&rust).unwrap()
         );
     }
