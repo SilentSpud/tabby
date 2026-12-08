@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Backend, VaultService } from 'tabby-core'
+import { Injectable, Backend, VaultService } from 'tabby-core'
 import { SSHProfile } from '../api'
 
 export const VAULT_SECRET_TYPE_PASSWORD = 'ssh:password'

@@ -5,7 +5,7 @@ import type { TabComponentType } from '../services/tabs.service'
 
 /**
  * The settings tab class (tabby-settings provides it). Replaces
- * `window.nodeRequire('tabby-settings').SettingsTabComponent`, so core code can
+ * a global lookup of the tabby-settings module, so core code can
  * open settings without importing the package:
  *
  * ```ts

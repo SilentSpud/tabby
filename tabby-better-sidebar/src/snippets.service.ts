@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { ConfigService, PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
+import { Injectable, ConfigService, PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
 import { SidebarSnippet, SidebarSnippetSettings } from './configProvider'
 import { SidebarPlusI18nService } from './i18n'
 
@@ -124,7 +123,6 @@ export class SidebarPlusSnippetsService {
             if (kept.length) {
                 all[ownerId] = kept
             } else {
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete all[ownerId]
             }
         }
@@ -139,12 +137,10 @@ export class SidebarPlusSnippetsService {
         for (const ownerId of Object.keys(overrides)) {
             if (snippet.id in overrides[ownerId]) {
                 const kept = { ...overrides[ownerId] }
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete kept[snippet.id]
                 if (Object.keys(kept).length) {
                     overrides[ownerId] = kept
                 } else {
-                    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                     delete overrides[ownerId]
                 }
             }
@@ -157,7 +153,6 @@ export class SidebarPlusSnippetsService {
             if (kept.length) {
                 muted[ownerId] = kept
             } else {
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete muted[ownerId]
             }
         }
@@ -205,7 +200,6 @@ export class SidebarPlusSnippetsService {
         if (ids.length) {
             all[ownerId] = ids
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[ownerId]
         }
         this.config.store.sidebarPlus.snippetAttachments = all
@@ -328,13 +322,11 @@ export class SidebarPlusSnippetsService {
         if (Object.keys(entry).length) {
             forOwner[snippetId] = entry
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete forOwner[snippetId]
         }
         if (Object.keys(forOwner).length) {
             all[ownerId] = forOwner
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[ownerId]
         }
         this.config.store.sidebarPlus.snippetOverrides = all
@@ -361,7 +353,6 @@ export class SidebarPlusSnippetsService {
         if (next.length) {
             all[ownerId] = next
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[ownerId]
         }
         this.config.store.sidebarPlus.snippetMuted = all
@@ -386,7 +377,6 @@ export class SidebarPlusSnippetsService {
         if (Object.keys(entry).length) {
             all[ownerId] = entry
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[ownerId]
         }
         this.config.store.sidebarPlus.snippetSettings = all
@@ -406,7 +396,6 @@ export class SidebarPlusSnippetsService {
         const forOwner = { ...(all[ownerId] ?? {}) }
         const entry = { ...(forOwner[snippetId] ?? {}) }
         if (value === null) {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete entry[name]
         } else {
             entry[name] = value
@@ -414,13 +403,11 @@ export class SidebarPlusSnippetsService {
         if (Object.keys(entry).length) {
             forOwner[snippetId] = entry
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete forOwner[snippetId]
         }
         if (Object.keys(forOwner).length) {
             all[ownerId] = forOwner
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[ownerId]
         }
         this.config.store.sidebarPlus.snippetVariables = all
@@ -644,7 +631,6 @@ export class SidebarPlusSnippetsService {
         for (const map of ['snippetAttachments', 'snippetSettings', 'snippetOverrides', 'snippetVariables', 'snippetMuted'] as const) {
             const all = { ...(this.config.store.sidebarPlus[map] ?? {}) }
             if (id in all) {
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete all[id]
                 this.config.store.sidebarPlus[map] = all
             }
@@ -678,7 +664,6 @@ export class SidebarPlusSnippetsService {
             const all = { ...(this.config.store.sidebarPlus[map] ?? {}) }
             if (oldId in all) {
                 all[newId] = all[oldId]
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete all[oldId]
                 this.config.store.sidebarPlus[map] = all
             }

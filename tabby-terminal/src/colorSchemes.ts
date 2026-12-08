@@ -1,6 +1,5 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, TerminalColorScheme } from 'tabby-core'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
-import { TerminalColorScheme } from 'tabby-core'
 
 @Injectable({ providedIn: 'root' })
 export class DefaultColorSchemes extends TerminalColorSchemeProvider {

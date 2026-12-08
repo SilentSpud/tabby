@@ -1,6 +1,6 @@
 /**
  * Static facts about the host OS, replacing `process.platform`, `process.arch` and `os.release()`
- * in frontend code. The platform adapter (`tabby-tauri`, `tabby-electron`, `tabby-web`) fills
+ * in frontend code. The platform adapter (`tabby-tauri`, `tabby-web`) fills
  * this in when its module is imported, before any service is created. Until then the values
  * are guessed from `navigator`.
  */

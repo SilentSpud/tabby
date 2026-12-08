@@ -14,11 +14,9 @@ import { serializeFunction } from '../utils'
 import { PartialProfileGroup, ProfileGroup } from '../api/profileProvider'
 import deepmerge from 'deepmerge'
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 export const configMerge = (a, b) => deepmerge(a, b, { arrayMerge: (_d, s) => s })
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-export const configMergeByDefault = (a, b) => deepmerge(a, b) // eslint-disable-line @typescript-eslint/no-var-requires
+export const configMergeByDefault = (a, b) => deepmerge(a, b)
 
 const LATEST_VERSION = 1
 
@@ -31,16 +29,13 @@ function isNonStructuralObjectMember (v): boolean {
     return v instanceof Object && (v instanceof Array || v.__nonStructural)
 }
 
-// eslint-disable-next-line @typescript-eslint/no-type-alias
 type AnyRec = Record<string, any>
 
-// eslint-disable-next-line @typescript-eslint/no-type-alias
 type IsRecord<T> = T extends object
-    // eslint-disable-next-line @typescript-eslint/ban-types
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     ? (T extends Function ? false : true)
     : false
 
-// eslint-disable-next-line @typescript-eslint/no-type-alias
 export type ProxifiedConfig<T extends AnyRec> = {
     [K in keyof T]:
     IsRecord<T[K]> extends true
@@ -48,7 +43,6 @@ export type ProxifiedConfig<T extends AnyRec> = {
         : T[K];                        // leaf -> original type
 }
 
-// eslint-disable-next-line @typescript-eslint/no-type-alias
 export type FullyDefined<T> = T extends object
     ? { [K in keyof T]-?: FullyDefined<T[K]> }
     : T
@@ -64,7 +58,6 @@ export type FullyDefined<T> = T extends object
  * followed by `save()`).
  * @hidden
  */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ConfigProxy<T extends AnyRec> {
     constructor (real: Partial<T>, defaults: T, epoch: Version = new Version('config')) {
         const versions = new Map<keyof T, Version>()
@@ -106,7 +99,7 @@ export class ConfigProxy<T extends AnyRec> {
             }
         }
 
-        this.__getValue = (key: keyof T) => { // eslint-disable-line @typescript-eslint/unbound-method
+        this.__getValue = (key: keyof T) => {
             if (real[key] !== undefined) {
                 return real[key]
             } else {
@@ -120,11 +113,11 @@ export class ConfigProxy<T extends AnyRec> {
             }
         }
 
-        this.__getDefault = (key: keyof T) => { // eslint-disable-line @typescript-eslint/unbound-method
+        this.__getDefault = (key: keyof T) => {
             return deepClone(defaults[key])
         }
 
-        this.__setDefaults = (newDefaults: T) => { // eslint-disable-line @typescript-eslint/unbound-method
+        this.__setDefaults = (newDefaults: T) => {
             for (const key in defaults) {
                 if (isStructuralMember(defaults[key]) && isStructuralMember(newDefaults[key])) {
                     (this as any)[key].__setDefaults(newDefaults[key])
@@ -133,16 +126,15 @@ export class ConfigProxy<T extends AnyRec> {
             defaults = newDefaults
         }
 
-        this.__setValue = (key: keyof T, value: any) => { // eslint-disable-line @typescript-eslint/unbound-method
+        this.__setValue = (key: keyof T, value: any) => {
             if (deepEqual(value, this.__getDefault(key))) {
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete real[key]
             } else {
                 real[key] = value
             }
         }
 
-        this.__cleanup = () => { // eslint-disable-line @typescript-eslint/unbound-method
+        this.__cleanup = () => {
             // Trigger removal of default values
             for (const key in defaults) {
                 if (isStructuralMember(defaults[key])) {
@@ -155,19 +147,13 @@ export class ConfigProxy<T extends AnyRec> {
         }
     }
 
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-empty-function
     __getValue (_key: keyof T): any { }
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-empty-function
     __setValue (_key: keyof T, _value: any) { }
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     __setDefaults (_defaults: T): void { }
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-empty-function
     __getDefault (_key: keyof T): any { }
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-empty-function
     __cleanup () { }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-type-alias, @typescript-eslint/no-redeclare
 // export type ConfigProxy<T extends AnyRec> = ProxifiedConfig<T>
 
 @Injectable({ providedIn: 'root' })
@@ -315,7 +301,7 @@ export class ConfigService {
      *
      * @typeparam T Base provider type
      */
-    enabledServices<T extends object> (services: T[]|undefined): T[] { // eslint-disable-line @typescript-eslint/ban-types
+    enabledServices<T extends object> (services: T[]|undefined): T[] {
         if (!services) {
             return []
         }
@@ -347,7 +333,6 @@ export class ConfigService {
         this.changed.next()
     }
 
-    // eslint-disable-next-line max-statements
     private migrate (config) {
         config.version ??= 0
         if (config.version < 1) {
@@ -450,7 +435,6 @@ export class ConfigService {
             for (const g of groups) {
                 if (profileGroupCollapsed[g.name]) {
                     const collapsed = profileGroupCollapsed[g.name]
-                    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                     delete profileGroupCollapsed[g.name]
                     profileGroupCollapsed[g.id] = collapsed
                 }
@@ -494,7 +478,6 @@ export class ConfigService {
         if (!store.encrypted) {
             return store
         }
-        // eslint-disable-next-line @typescript-eslint/init-declarations
         let decryptedVault: Vault
         while (true) {
             try {

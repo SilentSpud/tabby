@@ -1,6 +1,5 @@
 import shellQuote from 'shell-quote'
-import { Injectable } from 'tabby-core'
-import { CLIHandler, CLIEvent, AppService, HostWindowService, TranslateService, PlatformService, SplitTabComponent } from 'tabby-core'
+import { Injectable, CLIHandler, CLIEvent, AppService, HostWindowService, TranslateService, PlatformService, SplitTabComponent } from 'tabby-core'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 
 @Injectable()

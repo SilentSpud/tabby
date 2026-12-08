@@ -143,7 +143,6 @@ export class ProfilesService {
         if (cProfile) {
             // Fully replace the config
             for (const k in cProfile) {
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete cProfile[k]
             }
             Object.assign(cProfile, profile)
@@ -158,9 +157,8 @@ export class ProfilesService {
         this.config.store.profiles = this.config.store.profiles.filter(p => p.id !== profile.id)
 
         const profileHotkeyName = ProfilesService.getProfileHotkeyName(profile)
-        if (this.config.store.hotkeys.profile.hasOwnProperty(profileHotkeyName)) {
+        if (Object.hasOwn(this.config.store.hotkeys.profile, profileHotkeyName)) {
             const profileHotkeys = deepClone(this.config.store.hotkeys.profile)
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete profileHotkeys[profileHotkeyName]
             this.config.store.hotkeys.profile = profileHotkeys
         }
@@ -175,9 +173,8 @@ export class ProfilesService {
             this.providerForProfile(profile)?.deleteProfile(this.getConfigProxyForProfile(profile))
 
             const profileHotkeyName = ProfilesService.getProfileHotkeyName(profile)
-            if (this.config.store.hotkeys.profile.hasOwnProperty(profileHotkeyName)) {
+            if (Object.hasOwn(this.config.store.hotkeys.profile, profileHotkeyName)) {
                 const profileHotkeys = deepClone(this.config.store.hotkeys.profile)
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete profileHotkeys[profileHotkeyName]
                 this.config.store.hotkeys.profile = profileHotkeys
             }
@@ -306,6 +303,7 @@ export class ProfilesService {
             return Promise.resolve(null)
         }
 
+        // eslint-disable-next-line no-async-promise-executor -- the body catches its own errors and rejects with them
         return new Promise<PartialProfile<Profile>|null>(async (resolve, reject) => {
             try {
                 const recentProfiles = this.getRecentProfiles()
@@ -460,7 +458,6 @@ export class ProfilesService {
     /**
     * Set global defaults for a given profile provider
     */
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
     setProviderDefaults (provider: ProfileProvider<Profile>, pdefaults: any): void {
         this.config.store.profileDefaults[provider.id] = pdefaults
     }
@@ -597,9 +594,8 @@ export class ProfilesService {
                 delete profile.group
             }
         }
-        if (this.config.store.hotkeys['group-selectors'].hasOwnProperty(group.id)) {
+        if (Object.hasOwn(this.config.store.hotkeys['group-selectors'], group.id)) {
             const groupSelectorsHotkeys = { ...this.config.store.hotkeys['group-selectors'] }
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete groupSelectorsHotkeys[group.id]
             this.config.store.hotkeys['group-selectors'] = groupSelectorsHotkeys
         }

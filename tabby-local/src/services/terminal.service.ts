@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Logger, LogService, ConfigService, ProfilesService, PartialProfile, Backend } from 'tabby-core'
+import { Injectable, Logger, LogService, ConfigService, ProfilesService, PartialProfile, Backend } from 'tabby-core'
 import { TerminalTabComponent } from '../components/terminalTab.component'
 import { LocalProfile } from '../api'
 import { resolveGuestCWD } from '../wslPath'
@@ -49,7 +48,6 @@ export class TerminalService {
         this.logger.info(`Starting profile ${fullProfile.name}`, fullProfile)
         const options = {
             ...fullProfile.options,
-            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
             pauseAfterExit: fullProfile.options.pauseAfterExit || pause,
             cwd: cwd ?? undefined,
         }

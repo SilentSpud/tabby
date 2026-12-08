@@ -79,7 +79,6 @@ export class CommandService {
             .sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0))
             .map(command => {
                 // Plugins built against the older API may leave this out
-                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
                 command.locations ??= []
                 if (command.run) {
                     const run = command.run
@@ -102,7 +101,6 @@ export class CommandService {
         for (const commandSet of await Promise.all(context.map(x => this.getCommands(x)))) {
             for (const command of commandSet) {
                 if (command.id) {
-                    // eslint-disable-next-line @typescript-eslint/no-loop-func
                     commands = commands.filter(x => x.id !== command.id)
                 }
                 commands.push(command)

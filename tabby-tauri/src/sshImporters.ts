@@ -1,6 +1,5 @@
 import * as yaml from 'js-yaml'
-import { Injectable } from 'tabby-core'
-import { Backend, PartialProfile, hostInfo, hostPath } from 'tabby-core'
+import { Injectable, Backend, PartialProfile, hostInfo, hostPath } from 'tabby-core'
 import { SSHProfileImporter, SSHProfile, AutoPrivateKeyLocator } from 'tabby-ssh'
 import { SSHConfigFS, convertToSSHProfiles, hashSSHProfileName, parseSSHConfigFile } from './sshConfig'
 

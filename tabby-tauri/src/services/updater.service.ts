@@ -1,8 +1,7 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, Logger, LogService, ConfigService, UpdaterService, PlatformService, TranslateService } from 'tabby-core'
 import { check as checkForUpdate, Update } from '@tauri-apps/plugin-updater'
 import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { Logger, LogService, ConfigService, UpdaterService, PlatformService, TranslateService } from 'tabby-core'
 import { tauriHost } from '../host'
 
 const UPDATES_URL = 'https://api.github.com/repos/eugeny/tabby/releases/latest'

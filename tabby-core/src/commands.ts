@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import { Injectable } from './di'
 import plusIcon from './icons/plus.svg?raw'
 import profilesIcon from './icons/profiles.svg?raw'

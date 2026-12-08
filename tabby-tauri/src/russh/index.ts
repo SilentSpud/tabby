@@ -29,7 +29,6 @@ export const HashAlgorithm = {
     Sha256: 1,
     Sha512: 2,
 } as const
-// eslint-disable-next-line @typescript-eslint/no-redeclare
 export type HashAlgorithm = typeof HashAlgorithm[keyof typeof HashAlgorithm]
 
 export function getSupportedCiphers (): string[] {

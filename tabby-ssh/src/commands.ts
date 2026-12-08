@@ -1,7 +1,5 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Injectable } from 'tabby-core'
+import { Injectable, CommandProvider, Command, CommandLocation, TranslateService, CommandContext, Platform, HostAppService } from 'tabby-core'
 
-import { CommandProvider, Command, CommandLocation, TranslateService, CommandContext, Platform, HostAppService } from 'tabby-core'
 
 import { SSHTabComponent } from './components/sshTab.component'
 import { SSHService } from './services/ssh.service'

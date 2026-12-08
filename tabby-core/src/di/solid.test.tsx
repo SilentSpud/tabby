@@ -41,7 +41,7 @@ describe('Solid integration', () => {
             const viaHook = useService(NAME)
             const missing = useService(Greeter, { optional: true })
             const items = useServices(ITEMS)
-            return <p>{viaInject}/{viaHook}/{String(missing)}/{items.join(',')}/{String(useInjector() === injector)}</p>
+            return <p>{viaInject}/{viaHook}/{String(missing as unknown)}/{items.join(',')}/{String(useInjector() === injector)}</p>
         }
         const root = renderInto(() => <InjectorProvider value={injector}><View /></InjectorProvider>)
         expect(root.textContent).toBe('root/root/null/a,b/true')

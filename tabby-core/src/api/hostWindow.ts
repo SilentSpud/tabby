@@ -48,12 +48,9 @@ export abstract class HostWindowService {
     abstract toggleMaximize (): void
     abstract close (): void
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     openDevTools (): void { }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     bringToFront (): void { }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     flashFrame (): void { }
 }

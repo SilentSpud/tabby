@@ -1,5 +1,4 @@
-import { Injectable, Injector } from 'tabby-core'
-import { TabRecoveryProvider, NewTabParameters, RecoveryToken, ProfilesService } from 'tabby-core'
+import { Injectable, Injector, TabRecoveryProvider, NewTabParameters, RecoveryToken, ProfilesService } from 'tabby-core'
 
 import { TerminalTabComponent } from './components/terminalTab.component'
 

@@ -1,7 +1,7 @@
-import { AppService, CommandProvider, ProfileProvider, definePlugin } from 'tabby-core'
+import { AppService, CommandProvider, ProfileProvider, ProfilesService, definePlugin } from 'tabby-core'
 
 import { DemoTerminalTabComponent } from './components/terminalTab.component'
-import { DemoProfilesService } from './profiles'
+import { DEMO_PROFILE, DemoProfilesService } from './profiles'
 import { DemoCommandProvider } from './commands'
 
 export { DemoTerminalTabComponent }
@@ -15,8 +15,10 @@ export default definePlugin({
     ],
     bootstrap (injector) {
         const app = injector.get(AppService)
+        const profiles = injector.get(ProfilesService)
         app.ready$.subscribe(() => {
-            app.openNewTab({ type: DemoTerminalTabComponent })
+            // through the profile, so the terminal tab gets its (default-filled) profile input
+            profiles.openNewTabForProfile(DEMO_PROFILE)
         })
     },
 })

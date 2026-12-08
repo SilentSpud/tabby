@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { ConfigService } from 'tabby-core'
+import { Injectable, ConfigService } from 'tabby-core'
 
 export interface KnownHostSelector {
     host: string

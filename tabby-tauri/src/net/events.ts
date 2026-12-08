@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 type Listener = (...args: any[]) => void
 
@@ -76,6 +75,5 @@ export class EventEmitter {
     }
 
     /** Hook for subclasses (a `data` listener switches a socket to flowing mode). */
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-function
     protected listenerAdded (_event: string): void { }
 }

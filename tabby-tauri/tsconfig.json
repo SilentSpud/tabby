@@ -1,7 +1,38 @@
 {
-  "extends": "../tsconfig.json",
-  "exclude": ["node_modules", "dist", "test"],
+  "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": "src"
-  }
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "declarationDir": "typings",
+    "tsBuildInfoFile": "../node_modules/.cache/typings/tabby-tauri.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/ipc.ts",
+    "src/streamClient.ts",
+    "src/net",
+    "src/russh"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.shims.json"
+    },
+    {
+      "path": "../tabby-core"
+    },
+    {
+      "path": "../tabby-local"
+    },
+    {
+      "path": "../tabby-ssh"
+    },
+    {
+      "path": "../tabby-terminal"
+    }
+  ]
 }

@@ -5,36 +5,30 @@
   "keywords": [
     "tabby-builtin-plugin"
   ],
-  "main": "dist/index.js",
-  "typings": "typings/index.d.ts",
-  "scripts": {
-    "build": "webpack --progress --color",
-    "watch": "webpack --progress --color --watch",
-    "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.russh.json",
-    "test": "node --import ../scripts/test-register.mjs --test \"test/*.test.ts\""
-  },
-  "files": [
-    "dist",
-    "typings"
-  ],
   "author": "Tabby Developers",
   "license": "MIT",
-  "peerDependencies": {
-    "@angular/core": "^15",
-    "rxjs": "^7",
-    "tabby-core": "*",
-    "tabby-local": "*",
-    "tabby-ssh": "*",
-    "tabby-terminal": "*"
+  "types": "typings/index.d.ts",
+  "files": [
+    "typings"
+  ],
+  "scripts": {
+    "test": "node --import ../scripts/test-register.mjs --test \"test/*.test.ts\""
   },
-  "devDependencies": {
+  "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-updater": "^2",
-    "@types/node": "^22.0.0",
-    "js-yaml": "^4",
+    "js-yaml": "^4.1.0",
+    "shell-quote": "^1",
     "ssh-config": "^5"
+  },
+  "peerDependencies": {
+    "rxjs": "^7",
+    "tabby-core": "*",
+    "tabby-local": "*",
+    "tabby-ssh": "*",
+    "tabby-terminal": "*"
   }
 }

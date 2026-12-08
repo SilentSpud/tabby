@@ -6,6 +6,8 @@
 #   (cd frontend && npx vite build --mode web)
 #   tabby-web/test/e2e/run.sh
 set -euo pipefail
+# The AT-SPI bridge on a live session bus crashes python-gi WebKit at startup.
+export NO_AT_BRIDGE=1
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 dist="$repo/frontend/dist-web"

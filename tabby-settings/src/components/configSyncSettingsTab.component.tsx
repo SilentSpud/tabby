@@ -133,7 +133,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                 type='text'
                                 value={sync().host ?? ''}
                                 onInput={e => { sync().host = e.currentTarget.value }}
-                                onKeyDown={e => { if (e.key === 'Enter') config.save() }}
+                                onKeyDown={e => { if (e.key === 'Enter') { config.save() } }}
                                 onChange={() => { config.save(); testConnection() }}
                             />
                             <Show when={sync().host}>

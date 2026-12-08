@@ -3151,7 +3151,6 @@ export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
 
     /** Permissions as the octal triplet (`755`, `644`), the form actually used when typing a chmod. */
     octalMode (item: SFTPFile): string {
-        // eslint-disable-next-line no-bitwise
         return (item.mode & 0o777).toString(8).padStart(3, '0')
     }
 
@@ -3172,7 +3171,6 @@ export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
         let out = type
         for (let i = 0; i < flags.length; i++) {
             // Bit 8 is the owner's read flag (0o400) down to bit 0, other's execute.
-            // eslint-disable-next-line no-bitwise
             out += item.mode & 1 << flags.length - 1 - i ? flags[i] : '-'
         }
         return out

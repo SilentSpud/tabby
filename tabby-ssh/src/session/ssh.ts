@@ -1,8 +1,7 @@
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
 import * as shellQuote from 'shell-quote'
-import { _, Injector, ModalService } from 'tabby-core'
-import { Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
+import { _, Injector, ModalService, Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
 import { Socket } from '../../../tabby-tauri/src/net'
 import { Subject, Observable } from 'rxjs'
 import { HostKeyPromptModal, HostKeyPromptModalProps } from '../components/hostKeyPromptModal.component'
@@ -219,7 +218,6 @@ export class SSHSession {
         if (!this.profile.options.auth || this.profile.options.auth === 'publicKey') {
             if (this.profile.options.privateKeys.length) {
                 for (let pk of this.profile.options.privateKeys) {
-                    // eslint-disable-next-line @typescript-eslint/init-declarations
                     let contents: Uint8Array
                     pk = pk.replace('%h', this.profile.options.host)
                     pk = pk.replace('%r', this.profile.options.user)
@@ -371,7 +369,6 @@ export class SSHSession {
                         return null
                     }
                 } catch (e) {
-                    // eslint-disable-next-line @typescript-eslint/no-base-to-string
                     this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Could not access agent socket ${agentSocketPath}: ${e}`)
                     return null
                 }
@@ -403,7 +400,6 @@ export class SSHSession {
             algorithms[key] = this.profile.options.algorithms[key].filter(x => supportedAlgorithms[key].includes(x))
         }
 
-        // eslint-disable-next-line @typescript-eslint/init-declarations
         let transport: russh.SshTransport
         if (this.profile.options.proxyCommand) {
             this.emitServiceMessage(colors.bgBlue.black(' Proxy command ') + ` Using ${this.profile.options.proxyCommand}`)
@@ -509,7 +505,6 @@ export class SSHSession {
         } else {
             this.ssh.disconnect().catch(() => null)
             this.passwordStorage.deletePassword(this.profile, this.authUsername ?? undefined)
-            // eslint-disable-next-line @typescript-eslint/no-base-to-string
             throw new Error('Authentication rejected')
         }
 
@@ -551,7 +546,6 @@ export class SSHSession {
             socket.connect(forward.targetPort, forward.targetAddress)
             socket.on('error', e => {
                 // The bridge below closes the channel once the failed socket closes.
-                // eslint-disable-next-line @typescript-eslint/no-base-to-string
                 this.logger.warn(`Could not forward the remote connection to ${forward.targetAddress}:${forward.targetPort}: ${e}`)
             })
 
@@ -579,7 +573,6 @@ export class SSHSession {
                 this.logger.info('Connection forwarded')
                 this.setupSocketChannelEvents(channel, x11Stream, 'X11 forward')
             } catch (e) {
-                // eslint-disable-next-line @typescript-eslint/no-base-to-string
                 this.emitServiceMessage(colors.bgRed.black(' X ') + ` Could not connect to the X server: ${e}`)
                 this.emitServiceMessage(`    Tabby tried to connect to ${JSON.stringify(X11Socket.resolveDisplaySpec(displaySpec))} based on the DISPLAY environment var (${displaySpec})`)
                 if (hostInfo.platform === 'win32') {
@@ -671,7 +664,6 @@ export class SSHSession {
         }
     }
 
-    // eslint-disable-next-line max-statements
     private async _handleAuth (): Promise<russh.AuthenticatedSSHClient|null> {
         this.activePrivateKey = null
 
@@ -784,9 +776,7 @@ export class SSHSession {
                         )
 
                         if (method.savedPassword != null) {
-                            // eslint-disable-next-line max-depth
                             for (let i = 0; i < prompt.prompts.length; i++) {
-                                // eslint-disable-next-line max-depth
                                 if (prompt.isAPasswordPrompt(i)) {
                                     prompt.responses[i] = method.savedPassword
                                 }
@@ -796,7 +786,6 @@ export class SSHSession {
                         this.emitKeyboardInteractivePrompt(prompt)
 
                         try {
-                            // eslint-disable-next-line @typescript-eslint/await-thenable
                             responses = await prompt.promise
                         } catch {
                             break // this loop
@@ -864,7 +853,6 @@ export class SSHSession {
             try {
                 await this.ssh.forwardTCPPort(fw.host, fw.port)
             } catch (err) {
-                // eslint-disable-next-line @typescript-eslint/no-base-to-string
                 this.logger.error(`Remote rejected port forwarding for ${fw}: ${err}`)
                 throw err
             }
@@ -900,7 +888,6 @@ export class SSHSession {
         this.willDestroy.complete()
         this.serviceMessage.complete()
         // `ssh` is only assigned once start() has connected
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         if (!this.previouslyDisconnected && this.ssh) {
             try {
                 await this.ssh.disconnect()

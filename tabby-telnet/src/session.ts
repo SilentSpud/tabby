@@ -1,8 +1,6 @@
-/* eslint-disable @typescript-eslint/no-unsafe-enum-comparison */
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
-import { Injector } from 'tabby-core'
-import { Backend, LogService, TcpConnection, concatBytes, stringToBytes } from 'tabby-core'
+import { Injector, Backend, LogService, TcpConnection, concatBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor } from 'tabby-terminal'
 import { Subject, Observable, Subscription } from 'rxjs'
 
@@ -254,7 +252,6 @@ export class TelnetSession extends BaseSession {
         return data
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     resize (w: number, h: number): void {
         if (w && h) {
             this.lastWidth = w

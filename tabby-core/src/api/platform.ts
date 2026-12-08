@@ -202,7 +202,6 @@ export abstract class PlatformService {
         const promises: Promise<void>[] = []
 
         const items = event.dataTransfer.items
-        // eslint-disable-next-line @typescript-eslint/prefer-for-of
         for (let i = 0; i < items.length; i++) {
             const item = items[i].webkitGetAsEntry()
             if (item) {
@@ -312,9 +311,7 @@ export class HTMLFileUpload extends FileUpload {
         return chunk
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     bringToFront (): void { }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     close (): void { }
 }

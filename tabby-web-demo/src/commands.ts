@@ -1,13 +1,12 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Injectable, CommandProvider, AppService, Command, CommandLocation } from 'tabby-core'
+import { Injectable, CommandProvider, ProfilesService, Command, CommandLocation } from 'tabby-core'
 import plusIcon from './icons/plus.svg?raw'
-import { DemoTerminalTabComponent } from './components/terminalTab.component'
+import { DEMO_PROFILE } from './profiles'
 
 /** @hidden */
 @Injectable({ providedIn: 'root' })
 export class DemoCommandProvider extends CommandProvider {
     constructor (
-        private app: AppService,
+        private profiles: ProfilesService,
     ) {
         super()
     }
@@ -19,7 +18,7 @@ export class DemoCommandProvider extends CommandProvider {
             label: 'New demo terminal',
             locations: [CommandLocation.LeftToolbar, CommandLocation.StartPage],
             run: async () => {
-                this.app.openNewTab({ type: DemoTerminalTabComponent })
+                await this.profiles.openNewTabForProfile(DEMO_PROFILE)
             },
         }]
     }
