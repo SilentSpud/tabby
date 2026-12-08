@@ -1,0 +1,519 @@
+//- One `.form-line` per setting, label and short explanation on the left,
+//- control on the right; one `.feature-card` per feature, holding its switch
+//- and its own settings, laid out on two columns when the page is wide.
+//-
+//- Three rules hold this page together:
+//-
+//- 1. A setting lives with the switch of the feature it belongs to, so
+//-    switching that feature off takes its options off the page with it. Only
+//-    what applies to the whole plugin — or to Tabby itself — stays on the
+//-    general page. A setting outliving its feature on screen reads as broken
+//-    rather than as irrelevant.
+//- 2. Descriptions and tooltips are ONE short sentence each (user's rule,
+//-    2026-08-08): the setting's label already says what it is, so the
+//-    sentence says only what it does, never the internal justification —
+//-    that belongs in .AIRules, not in front of someone trying to flip a
+//-    switch. NO string literal ever appears inline in this template: every
+//-    user-visible string is a component property (`lbl*` getters backed by
+//-    SidebarPlusI18nService) bound via `{{ lblX }}` or `[title]='lblX'` —
+//-    an inline literal with a straight apostrophe or an em dash broke the
+//-    JIT compiler across the whole tab (piège vécu ici même, 2026-08-08).
+//- 3. Every setting keeps working exactly as before: only the wording moved
+//-    into the component.
+.sidebar-plus-settings
+  //- En-tête calqué sur celui de Better Vault (h3 + ligne secondaire, au-dessus
+  //- des sous-onglets) : les deux plugins partagent le même panneau, et leurs
+  //- pages doivent s'ouvrir de la même façon. Libellés portés par des
+  //- propriétés `lbl*` comme tout ce gabarit — jamais de littéral inline ici,
+  //- c'est ce qui avait cassé le JIT au lot 2 de l'i18n.
+  h3.mb-1 {{ lblPageTitle }}
+  .sidebar-plus-settings-subtitle.mb-3 {{ lblPageSubtitle }}
+
+  ul.nav.nav-tabs.sidebar-plus-settings-nav
+    li.nav-item
+      a.nav-link(href='#', [class.active]="section === 'general'", (click)="setSection('general', $event)") {{ lblGeneral }}
+    li.nav-item
+      a.nav-link(href='#', [class.active]="section === 'features'", (click)="setSection('features', $event)") {{ lblFeatures }}
+    //- Disparaît avec l'interrupteur du bloc, comme toute option qui n'existe
+    //- que pour une fonctionnalité : un onglet qui survit à ce qu'il règle se
+    //- lit comme cassé plutôt que comme sans objet.
+    li.nav-item(*ngIf="blockOn('showSnippets')")
+      a.nav-link(href='#', [class.active]="section === 'snippets'", (click)="setSection('snippets', $event)") Snippets
+
+  //- Une carte par réglage, comme sur « Fonctionnalités » : la page prend
+  //- désormais toute la largeur, et trois lignes étirées d'un bord à l'autre
+  //- éloignaient chaque interrupteur de son intitulé.
+  ng-container(*ngIf="section === 'general'")
+    .feature-grid
+      .feature-card
+        .form-line.block-switch
+          .header
+            .title {{ lblShowSidebar }} #[i.fas.fa-info-circle.info-hint([title]='lblShowSidebarHint')]
+            .description {{ lblShowSidebarDesc }}
+          .control
+            toggle(
+              [ngModel]='enabled',
+              (ngModelChange)='setEnabled($event)'
+            )
+
+      .feature-card
+        .form-line.block-switch
+          .header
+            .title {{ lblHideTransfersMenu }} #[i.fas.fa-info-circle.info-hint([title]='lblHideTransfersMenuHint')]
+            .description {{ lblHideTransfersMenuDesc }}
+          .control
+            toggle(
+              [ngModel]='hideNativeTransfersMenu',
+              (ngModelChange)='setHideNativeTransfersMenu($event)'
+            )
+
+      .feature-card
+        .form-line.block-switch
+          .header
+            .title {{ lblHideImportedSsh }} #[i.fas.fa-info-circle.info-hint([title]='lblHideImportedSshHint')]
+            .description {{ lblHideImportedSshDesc }}
+          .control
+            toggle(
+              [ngModel]='hideImportedSsh',
+              (ngModelChange)='setHideImportedSsh($event)'
+            )
+
+      .feature-card
+        .form-line.block-switch
+          .header
+            .title {{ lblWrapNames }} #[i.fas.fa-info-circle.info-hint([title]='lblWrapNamesHint')]
+            .description {{ lblWrapNamesDesc }}
+          .control
+            select#sidebar-plus-wrap-names.form-control(
+              [ngModel]='wrapMode',
+              (ngModelChange)='setWrapMode($event)'
+            )
+              option(value='off') {{ lblWrapOff }}
+              option(value='two') {{ lblWrapTwo }}
+              option(value='all') {{ lblWrapAll }}
+
+      .feature-card
+        .form-line.block-switch
+          .header
+            .title {{ lblCompactRows }} #[i.fas.fa-info-circle.info-hint([title]='lblCompactRowsHint')]
+            .description {{ lblCompactRowsDesc }}
+          .control
+            toggle(
+              [ngModel]='compactRows',
+              (ngModelChange)='setCompactRows($event)'
+            )
+
+  //- Une carte par fonctionnalité : son interrupteur en en-tête, ses options
+  //- dans la carte, qui se replient quand on l'éteint. Deux présentations des
+  //- MÊMES cartes, au choix de la bascule en tête de page (mémorisée par
+  //- poste) : par catégorie, ou à la suite sans titres. Chaque carte n'est
+  //- écrite qu'une fois, dans le gabarit `featureCard` plus bas.
+  ng-container(*ngIf="section === 'features'")
+    .feature-toolbar
+      .section-intro {{ lblFeaturesIntro }}
+      .btn-group.feature-layout-switch
+        button.btn.btn-sm(
+          type='button',
+          [class.btn-primary]="featureLayout === 'grouped'",
+          [class.btn-secondary]="featureLayout !== 'grouped'",
+          (click)="setFeatureLayout('grouped')"
+        )
+          i.fas.fa-layer-group
+          | {{ lblLayoutGrouped }}
+        button.btn.btn-sm(
+          type='button',
+          [class.btn-primary]="featureLayout === 'flat'",
+          [class.btn-secondary]="featureLayout !== 'flat'",
+          (click)="setFeatureLayout('flat')"
+        )
+          i.fas.fa-th-large
+          | {{ lblLayoutFlat }}
+
+    ng-container(*ngIf="featureLayout === 'grouped'")
+      section.feature-group(*ngFor='let group of featureGroups')
+        h4.feature-group-title
+          i.fas([ngClass]='group.icon')
+          | {{ groupTitle(group.id) }}
+        .feature-grid
+          ng-container(*ngFor='let card of group.cards')
+            ng-container(*ngTemplateOutlet='featureCard; context: {$implicit: card}')
+
+    .feature-grid(*ngIf="featureLayout === 'flat'")
+      ng-container(*ngFor='let card of featureCards')
+        ng-container(*ngTemplateOutlet='featureCard; context: {$implicit: card}')
+
+  ng-template(#featureCard let-card)
+    ng-container([ngSwitch]='card')
+
+      .feature-card(*ngSwitchCase="'workspaces'", [class.off]="!blockOn('showWorkspaces')")
+        .form-line.block-switch
+          .header
+            .title {{ lblWorkspaces }} #[i.fas.fa-info-circle.info-hint([title]='lblWorkspacesHint')]
+            .description {{ lblWorkspacesDesc }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showWorkspaces')",
+              (ngModelChange)="setBlock('showWorkspaces', $event)"
+            )
+        .feature-card-body(*ngIf="blockOn('showWorkspaces')")
+          .form-line
+            .header
+              .title {{ lblPresentation }} #[i.fas.fa-info-circle.info-hint([title]='lblPresentationHint')]
+              .description {{ lblPresentationDesc }}
+            .control
+              select#sidebar-plus-workspace-selector-mode.form-control(
+                [ngModel]='workspaceSelectorMode',
+                (ngModelChange)='setWorkspaceSelectorMode($event)'
+              )
+                option(value='tabs') {{ lblModeTabs }}
+                option(value='dropdown') {{ lblModeDropdown }}
+
+      .feature-card(*ngSwitchCase="'activeToggle'", [class.off]="!blockOn('showActiveToggle')")
+        .form-line.block-switch
+          .header
+            .title {{ lblActiveToggle }} #[i.fas.fa-info-circle.info-hint([title]='lblActiveToggleHint')]
+            .description {{ lblActiveToggleDesc }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showActiveToggle')",
+              (ngModelChange)="setBlock('showActiveToggle', $event)"
+            )
+
+      .feature-card(*ngSwitchCase="'filter'", [class.off]="!blockOn('showFilter')")
+        .form-line.block-switch
+          .header
+            .title {{ lblFilterBar }} #[i.fas.fa-info-circle.info-hint([title]='lblFilterBarHint')]
+            .description {{ lblFilterBarDesc }} #[kbd Ctrl+F].
+          .control
+            toggle(
+              [ngModel]="blockOn('showFilter')",
+              (ngModelChange)="setBlock('showFilter', $event)"
+            )
+        .feature-card-body(*ngIf="blockOn('showFilter')")
+          .form-line
+            .header
+              .title {{ lblSplitSide }} #[i.fas.fa-info-circle.info-hint([title]='lblSplitSideHint')]
+              .description {{ lblSplitSideDesc }}
+            .control
+              select#sidebar-plus-search-split-side.form-control(
+                [ngModel]='searchSplitSide',
+                (ngModelChange)='setSearchSplitSide($event)'
+              )
+                option(value='r') {{ lblSideRight }}
+                option(value='b') {{ lblSideBelow }}
+                option(value='l') {{ lblSideLeft }}
+                option(value='t') {{ lblSideAbove }}
+          .form-line
+            .header
+              .title {{ lblClearOnLaunch }}
+              .description {{ lblClearOnLaunchDesc }}
+            .control
+              toggle(
+                [ngModel]='searchClearOnLaunch',
+                (ngModelChange)='setSearchClearOnLaunch($event)'
+              )
+          .form-line
+            .header
+              .title {{ lblFuzzy }} #[i.fas.fa-info-circle.info-hint([title]='lblFuzzyHint')]
+              .description {{ lblFuzzyDesc }}
+            .control
+              toggle(
+                [ngModel]='searchFuzzy',
+                (ngModelChange)='setSearchFuzzy($event)'
+              )
+
+      .feature-card(*ngSwitchCase="'recent'", [class.off]="!blockOn('showRecentProfiles')")
+        .form-line.block-switch
+          .header
+            .title {{ lblRecentProfiles }} #[i.fas.fa-info-circle.info-hint([title]='lblRecentProfilesHint')]
+            .description {{ lblRecentProfilesDesc }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showRecentProfiles')",
+              (ngModelChange)="setBlock('showRecentProfiles', $event)"
+            )
+
+      .feature-card(*ngSwitchCase="'notes'", [class.off]="!blockOn('showNotes')")
+        .form-line.block-switch
+          .header
+            .title {{ lblNotes }} #[i.fas.fa-info-circle.info-hint([title]='lblNotesHint')]
+            .description {{ lblNotesDesc }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showNotes')",
+              (ngModelChange)="setBlock('showNotes', $event)"
+            )
+
+      .feature-card(*ngSwitchCase="'tags'", [class.off]="!blockOn('showTags')")
+        .form-line.block-switch
+          .header
+            .title {{ lblTags }} #[i.fas.fa-info-circle.info-hint([title]='lblTagsHint')]
+            .description {{ lblTagsDesc }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showTags')",
+              (ngModelChange)="setBlock('showTags', $event)"
+            )
+
+      .feature-card(*ngSwitchCase="'snippets'", [class.off]="!blockOn('showSnippets')")
+        .form-line.block-switch
+          .header
+            .title Snippets #[i.fas.fa-info-circle.info-hint([title]='lblSnippetsHint')]
+            .description {{ lblSnippetsDesc }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showSnippets')",
+              (ngModelChange)="setBlock('showSnippets', $event)"
+            )
+
+      .feature-card(*ngSwitchCase="'sessions'", [class.off]="!blockOn('showActiveSessions', 'ssh-tab')")
+        .form-line.block-switch
+          .header
+            .title {{ lblActiveSessions }} #[i.fas.fa-info-circle.info-hint([title]='lblActiveSessionsHint')]
+            .description {{ lblActiveSessionsDesc }}
+            .description.text-warning(*ngIf="!hostHas('ssh-tab')") {{ lblUnavailable }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showActiveSessions', 'ssh-tab')",
+              [disabled]="!hostHas('ssh-tab')",
+              (ngModelChange)="setBlock('showActiveSessions', $event)"
+            )
+        .feature-card-body(*ngIf="blockOn('showActiveSessions', 'ssh-tab')")
+          .form-line
+            .header
+              .title {{ lblSessionsPosition }}
+              .description {{ lblSessionsPositionDesc }}
+            .control
+              select#sidebar-plus-sessions-position.form-control(
+                [ngModel]='activeSessionsPosition',
+                (ngModelChange)='setActiveSessionsPosition($event)'
+              )
+                option(value='top') {{ lblPositionTop }}
+                option(value='bottom') {{ lblPositionBottom }}
+          .form-line
+            .header
+              .title {{ lblPing }} #[i.fas.fa-info-circle.info-hint([title]='lblPingHint')]
+              .description {{ lblPingDesc }}
+            .control
+              input#sidebar-plus-ping-interval.form-control(
+                type='number',
+                min='0',
+                step='1',
+                [ngModel]='pingIntervalSeconds',
+                (ngModelChange)='setPingIntervalSeconds($event)'
+              )
+
+      .feature-card(*ngSwitchCase="'tunnels'", [class.off]="!blockOn('showTunnels', 'ssh-tab')")
+        .form-line.block-switch
+          .header
+            .title {{ lblTunnels }} #[i.fas.fa-info-circle.info-hint([title]='lblTunnelsHint')]
+            .description {{ lblTunnelsDesc }}
+            .description.text-warning(*ngIf="!hostHas('ssh-tab')") {{ lblUnavailable }}
+          .control
+            toggle(
+              [ngModel]="blockOn('showTunnels', 'ssh-tab')",
+              [disabled]="!hostHas('ssh-tab')",
+              (ngModelChange)="setBlock('showTunnels', $event)"
+            )
+
+      //- La plus outillée : elle prend toute la largeur de la grille, et ses
+          options passent elles-mêmes sur deux colonnes quand la place le permet.
+      .feature-card.wide(*ngSwitchCase="'sftp'", [class.off]="!sftpOn")
+        .form-line.block-switch
+          .header
+            .title {{ lblSftp }} #[i.fas.fa-info-circle.info-hint([title]='lblSftpHint')]
+            .description {{ lblSftpDesc }}
+            .description.text-warning(*ngIf="!hostHas('sftp-panel')") {{ lblUnavailable }}
+          .control
+            toggle(
+              [ngModel]='sftpOn',
+              [disabled]="!hostHas('sftp-panel')",
+              (ngModelChange)="setBlock('showSftp', $event)"
+            )
+        .feature-card-body.two-columns(*ngIf='sftpOn')
+          .form-line.full-row
+            .header
+              .title {{ lblPlacement }} #[i.fas.fa-info-circle.info-hint([title]='lblPlacementHint')]
+              .description {{ lblPlacementDesc }}
+            .control
+              select#sidebar-plus-sftp-placement.form-control(
+                [ngModel]='sftpPlacement',
+                (ngModelChange)='setSftpPlacement($event)'
+              )
+                option(value='sidebar') {{ lblPlacementSidebar }}
+                option(value='right') {{ lblPlacementRight }}
+
+          //- `stacked` : le chemin passe sous son intitulé et prend toute la largeur.
+              Sur la même ligne que les deux boutons, il ne restait au champ que
+              quelques caractères visibles : un chemin d'exécutable n'y tenait pas.
+          .form-line.stacked.full-row
+            .header
+              .title {{ lblEditor }} #[i.fas.fa-info-circle.info-hint([title]='lblEditorHint')]
+              .description {{ lblEditorDesc }}
+            .control
+              input#sidebar-plus-editor-path.form-control(
+                type='text',
+                [(ngModel)]='editorPath',
+                (change)='save()',
+                [title]='editorPath',
+                [placeholder]='lblEditorPlaceholder'
+              )
+              button.btn.btn-primary((click)='browse()')
+                i.fas.fa-folder-open
+                | {{ lblBrowse }}
+              button.btn.btn-secondary(*ngIf='editorPath', (click)='clear()')
+                i.fas.fa-times
+                | {{ lblClear }}
+
+          //- `toggle`, Tabby's own component, and not a bare
+          //- `input.form-check-input`: Bootstrap only draws a check *inside* a
+          //- `.form-check.form-switch` wrapper, so a lone input rendered as a
+          //- transparent square, invisible on the dark theme once unticked, which
+          //- read as a missing control rather than an unticked one. `toggle` brings
+          //- that wrapper and matches the switches of Tabby's own settings pages.
+          .form-line
+            .header
+              .title {{ lblDragOut }} #[i.fas.fa-info-circle.info-hint([title]='lblDragOutHint')]
+              .description {{ lblDragOutDesc }}
+            .control
+              toggle(
+                [ngModel]='dragOutFolders',
+                (ngModelChange)='setDragOutFolders($event)'
+              )
+
+          .form-line
+            .header
+              .title {{ lblClipboard }} #[i.fas.fa-info-circle.info-hint([title]='lblClipboardHint')]
+              .description {{ lblClipboardDesc }}
+            .control
+              toggle(
+                [ngModel]='sftpClipboard',
+                (ngModelChange)='setSftpClipboard($event)'
+              )
+
+          .form-line
+            .header
+              .title {{ lblAutoRefresh }} #[i.fas.fa-info-circle.info-hint([title]='lblAutoRefreshHint')]
+              .description {{ lblAutoRefreshDesc }}
+            .control
+              input#sidebar-plus-auto-refresh.form-control(
+                type='number',
+                min='0',
+                step='1',
+                [ngModel]='autoRefreshSeconds',
+                (ngModelChange)='setAutoRefreshSeconds($event)'
+              )
+
+          .form-line
+            .header
+              .title {{ lblAutoReturn }} #[i.fas.fa-info-circle.info-hint([title]='lblAutoReturnHint')]
+              .description {{ lblAutoReturnDesc }}
+            .control
+              toggle(
+                [ngModel]='autoReturnToProfiles',
+                (ngModelChange)='setAutoReturnToProfiles($event)'
+              )
+
+          .form-line
+            .header
+              .title {{ lblDeleteDefault }} #[i.fas.fa-info-circle.info-hint([title]='lblDeleteDefaultHint')]
+              .description {{ lblDeleteApplies }} #[kbd {{ lblKeyDel }}] {{ lblDeleteRightClick }} #[kbd {{ lblKeyEsc }}] {{ lblDeleteEscape }}
+            .control
+              select#sidebar-plus-delete-default.form-control(
+                [ngModel]='deleteDefaultButton',
+                (ngModelChange)='setDeleteDefaultButton($event)'
+              )
+                option(value='cancel') {{ lblOptionCancel }}
+                option(value='confirm') {{ lblOptionConfirm }}
+
+          .form-line
+            .header
+              .title {{ lblDateFormat }} #[i.fas.fa-info-circle.info-hint([title]='lblDateFormatHint')]
+              .description {{ lblDateFormatDesc }}
+            .control
+              select#sidebar-plus-date-format.form-control(
+                [ngModel]='dateFormat',
+                (ngModelChange)='setDateFormat($event)'
+              )
+                option(value='locale') {{ lblDateLocale }}
+                option(value='dmy') {{ lblDateDmy }}
+                option(value='iso') {{ lblDateIso }}
+
+      //- Sa propre carte, mais il n'existe qu'avec la vue SFTP (le panneau se
+          monte sous elle) : vue éteinte, l'interrupteur est grisé et le dit, et
+          le choix de l'utilisateur est gardé pour le jour où on la rallume.
+      .feature-card(*ngSwitchCase="'transfers'", [class.off]="!transfersOn")
+        .form-line.block-switch
+          .header
+            .title {{ lblTransfers }} #[i.fas.fa-info-circle.info-hint([title]='lblTransfersHint')]
+            .description {{ lblTransfersDesc }}
+            .description.text-warning(*ngIf='!sftpOn') {{ lblNeedsSftp }}
+          .control
+            toggle(
+              [ngModel]='transfersOn',
+              [disabled]='!sftpOn',
+              (ngModelChange)="setBlock('showTransfers', $event)"
+            )
+
+  //- The library. Commands are written here and nowhere else: the sidebar's
+  //- context menu only attaches, detaches and runs them, because a 300px popup
+  //- is the wrong place to edit anything shaped like code.
+  //- Le bloc est retesté ici, pas seulement sur l'onglet : l'interrupteur vit
+  //- dans « Fonctionnalités », donc on ne peut pas l'éteindre depuis cette page
+  //- — mais une autre fenêtre Tabby le peut, `config.changed$` étant diffusé
+  //- entre elles. Sans cela, la bibliothèque resterait affichée sous un onglet
+  //- disparu.
+  ng-container(*ngIf="section === 'snippets' && blockOn('showSnippets')")
+    .settings-section
+      .section-intro
+        | {{ lblSnippetsIntro }}
+
+      .snippet-library(*ngIf='!draft')
+        .snippet-empty(*ngIf='!snippets.length')
+          | {{ lblNoSnippets }}
+        //- Boxed and set apart from the section's own intro: as a plain line of
+        //- text under it, it read as more explanation rather than as a state.
+        .snippet-unused-summary(*ngIf='unusedCount')
+          strong {{ lblUnusedSummary }}
+          |  {{ lblUnusedDetail }}
+        .snippet-item(*ngFor='let s of snippets')
+          .snippet-item-head
+            .snippet-item-name {{ s.name }}
+            .snippet-item-uses(*ngIf='attachmentCount(s)') {{ attachedToLabel(s) }}
+            .snippet-item-uses.unused(*ngIf='!attachmentCount(s)') {{ lblAttachedNowhere }}
+            .snippet-item-actions
+              button.btn.btn-sm.btn-secondary((click)='editSnippet(s)') {{ lblEdit }}
+              button.btn.btn-sm.btn-danger((click)='deleteSnippet(s)') {{ lblDelete }}
+          pre.snippet-item-command {{ s.command }}
+          .snippet-item-vars(*ngIf='variablesOf(s).length')
+            span.snippet-var-chip(*ngFor='let v of variablesOf(s)', [class.required]='v.required')
+              | {{ v.name }}
+              span(*ngIf='v.required') &nbsp;*
+        button.btn.btn-primary.mt-3((click)='newSnippet()') {{ lblNewSnippet }}
+
+      .snippet-editor(*ngIf='draft')
+        .form-line
+          .header
+            .title {{ lblName }}
+            .description {{ lblNameDesc }}
+          .control
+            input.form-control(type='text', [(ngModel)]='draft.name', [placeholder]='lblNamePlaceholder')
+        .form-line.stacked
+          .header
+            .title {{ lblCommand }}
+            //- Les jetons d'exemple restent statiques ({{nom}}) dans toutes les
+            //- langues : un « {nom} » dans une valeur de table ressemblerait à
+            //- un paramètre ICU inventé et ferait échouer lint:i18n.
+            .description
+              | {{ lblCommandUse }} #[code {{ '{{nom}}' }}] {{ lblCommandRequired }}
+              | #[code {{ '{{nom=valeur}}' }}] {{ lblCommandDefault }}
+          .control
+            textarea.form-control.snippet-editor-command(rows='6', [(ngModel)]='draft.command', placeholder='sudo systemctl restart nginx')
+        //- No behaviour settings here: they belong to the pairing of a snippet
+        //- with a profile or a folder, not to the command in the abstract. They
+        //- are set by the right-click, where that pairing exists.
+        .snippet-editor-actions
+          button.btn.btn-primary((click)='saveDraft()') {{ lblSave }}
+          button.btn.btn-secondary((click)='cancelEdit()') {{ lblCancel }}
+          .snippet-editor-warning(*ngIf='draft.id && attachmentCount(draft)')
+            | {{ lblDraftWarning }}

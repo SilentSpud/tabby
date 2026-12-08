@@ -1,0 +1,286 @@
+// Scoped to the custom tag rather than :host — the SCSS of this plugin is
+// injected as plain global CSS, where :host is silently ignored (piège #14).
+//
+// The header used to borrow the tree's .active-sessions-header, on the
+// assumption that an identical class means an identical look. It does not: that
+// rule lives under `sidebar-plus-tree .active-sessions`, and this component is a
+// sibling of that block, so none of it ever applied (piège #56). The metrics
+// below are deliberately the same as the tree's, so the three section headers
+// still read as one family — but they are stated here, where they apply.
+sidebar-plus-transfers {
+    // Not compressible: this block sits under the SFTP panel, which is
+    // flex-grow-1 and would otherwise squeeze it to nothing (same reason as
+    // .active-sessions).
+    flex: 0 0 auto;
+    display: block;
+    margin-top: .35rem;
+
+    // Same metrics as the tree's section headers — see the note at the top of
+    // this file for why they are restated instead of inherited.
+    .transfers-header {
+        display: flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .15rem .25rem;
+        border-radius: .2rem;
+        font-size: .7rem;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: var(--theme-secondary-fg);
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        .fa-chevron-right,
+        .fa-chevron-down {
+            font-size: .6rem;
+        }
+    }
+
+    // Reads as a state, not as a stray digit stuck to the title. Takes the
+    // accent colour while something is still moving — the one case where the
+    // count is worth a glance.
+    .transfers-count {
+        flex: 0 0 auto;
+        font-size: .65rem;
+        line-height: 1.1;
+        padding: .05rem .35rem;
+        border-radius: .6rem;
+        background-color: var(--theme-secondary);
+        text-transform: none;
+        letter-spacing: 0;
+
+        &.active {
+            background-color: var(--theme-primary, #0d6efd);
+            color: #fff;
+        }
+    }
+
+    // A real button: always visible, with a surface of its own. It was an icon
+    // at 60% opacity with no background, which read as decoration rather than
+    // as something to click.
+    .transfer-clear {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        font-size: .65rem;
+        border-radius: .2rem;
+        background-color: var(--theme-secondary);
+        color: var(--theme-fg);
+        opacity: .85;
+
+        &:hover {
+            opacity: 1;
+            background-color: var(--theme-danger, #dc3545);
+            color: #fff;
+        }
+    }
+
+    // Compact by request: more entries in the same space. 8.4rem = 6 rows of
+    // 1.4rem — the row height set below. Both values move together.
+    .transfers-list {
+        max-height: 8.4rem;
+        overflow-y: auto;
+    }
+
+    .transfer-row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: .25rem;
+        height: 1.4rem;
+        padding: 0 .25rem;
+        border-radius: .2rem;
+        font-size: .7rem;
+        color: var(--theme-fg);
+
+        &:hover {
+            background-color: var(--theme-secondary);
+
+            .transfer-remove {
+                opacity: 1;
+            }
+        }
+    }
+
+    // The progress track along the bottom edge of the row. Absolutely
+    // positioned and 2px tall, because a row is a fixed height and the block is
+    // capped, so anything in the flex layout would shift the figures or grow
+    // every line.
+    .transfer-progress {
+        position: absolute;
+        left: .25rem;
+        right: .25rem;
+        bottom: 1px;
+        height: 2px;
+        border-radius: 1px;
+        background-color: var(--theme-secondary);
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .transfer-progress-fill {
+        height: 100%;
+        width: 0;
+        border-radius: 1px;
+        background-color: var(--theme-primary, #0d6efd);
+        opacity: .8;
+        // Short on purpose. The registry refreshes every 500 ms, and a longer
+        // easing would leave the bar behind the percentage printed next to it.
+        transition: width 180ms linear;
+    }
+
+    // The session badge, quiet because it is an annotation and the name is
+    // what the row is about. Capped and ellipsised, so a long label never
+    // pushes the figures off the row.
+    .transfer-session {
+        flex: 0 1 auto;
+        max-width: 7rem;
+        padding: 0 .3rem;
+        border-radius: .6rem;
+        background-color: var(--theme-secondary);
+        color: var(--theme-secondary-fg, var(--theme-fg));
+        font-size: .62rem;
+        line-height: 1.15;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // The name is the only part allowed to give way: it shrinks and ellipsises
+    // while everything else keeps its natural width. Without `flex: 1 1 0`, a
+    // long name pushed the figures and the timestamp past the edge and flex
+    // wrapped them onto a second line.
+    .transfer-name {
+        flex: 1 1 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+    }
+
+    // Everything besides the name holds its size and never wraps — a row is one
+    // line, always.
+    .transfer-arrow,
+    .transfer-figure,
+    .transfer-speed,
+    .transfer-eta,
+    .transfer-time,
+    .transfer-remove {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .transfer-arrow {
+        font-size: .6rem;
+        opacity: .7;
+    }
+
+    // Fixed width so the figures of successive rows line up instead of dancing
+    // as the percentage grows from one digit to three.
+    .transfer-figure {
+        min-width: 2.6rem;
+        text-align: right;
+        opacity: .85;
+    }
+
+    .transfer-speed {
+        min-width: 3.6rem;
+        text-align: right;
+        opacity: .6;
+    }
+
+    // Dimmer than the elapsed time it sits next to: an estimate should not read
+    // as firmly as a measurement.
+    .transfer-eta {
+        min-width: 2.4rem;
+        text-align: right;
+        opacity: .4;
+        font-variant-numeric: tabular-nums;
+    }
+
+    // `tabular-nums` and a floor width so the digits do not shuffle sideways
+    // every second as the duration counts up.
+    .transfer-time {
+        min-width: 2.2rem;
+        text-align: right;
+        opacity: .5;
+        font-variant-numeric: tabular-nums;
+    }
+
+    // Hidden until the row is hovered — the rows are dense, and a bin on every
+    // line at rest would be noise. Red only under the pointer, on the button
+    // itself: a destructive action should announce itself at the moment it is
+    // aimed at, not before.
+    .transfer-remove {
+        opacity: 0;
+        font-size: .6rem;
+        padding: 0 .1rem;
+        border-radius: .2rem;
+        transition: color .1s ease;
+
+        &:hover {
+            color: var(--theme-danger, #dc3545);
+        }
+    }
+
+    // A finished transfer stays legible but stops competing with the running
+    // ones for attention; a cancelled one is struck through, which says
+    // "nothing arrived" without a word.
+    .transfer-done .transfer-name {
+        opacity: .7;
+    }
+
+    // A finished line takes the success colour on its tick and its full bar,
+    // so a landed file is spotted at a glance. Dimmed like the rest of the
+    // line, it does not compete with the running ones.
+    .transfer-done {
+        .transfer-arrow {
+            color: var(--theme-success, var(--bs-success, #2ea043));
+        }
+
+        .transfer-progress-fill {
+            background-color: var(--theme-success, var(--bs-success, #2ea043));
+            opacity: .55;
+        }
+    }
+
+    // A cancelled line keeps its partial bar, which says how far it got, the
+    // one thing the word "cancelled" alone does not.
+    .transfer-cancelled .transfer-progress-fill {
+        background-color: var(--theme-danger, var(--bs-danger, #dc3545));
+        opacity: .55;
+    }
+
+    .transfer-cancelled .transfer-name {
+        opacity: .55;
+        text-decoration: line-through;
+    }
+
+    // Not struck through, unlike a cancelled one: part of the file did arrive,
+    // and the line says how much. The colour is what distinguishes something
+    // the user did from something that happened to them.
+    .transfer-failed {
+        .transfer-name {
+            opacity: .8;
+        }
+
+        .transfer-figure {
+            color: var(--bs-danger);
+        }
+
+        .transfer-arrow {
+            color: var(--theme-danger, var(--bs-danger, #dc3545));
+        }
+
+        .transfer-progress-fill {
+            background-color: var(--theme-danger, var(--bs-danger, #dc3545));
+        }
+    }
+}

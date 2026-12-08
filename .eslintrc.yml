@@ -171,3 +171,31 @@ overrides:
     '@typescript-eslint/class-methods-use-this': off
     '@typescript-eslint/lines-around-comment': off
     '@typescript-eslint/no-redundant-type-constituents': off # broken
+
+# tabby-better-sidebar was imported from a separately maintained plugin with its
+# own conventions. Relax the rules it doesn't follow instead of rewriting it, so
+# upstream changes stay easy to merge.
+- files: 'tabby-better-sidebar/src/**/*.ts'
+  rules:
+    quote-props: off
+    no-undef: off
+    '@typescript-eslint/no-unnecessary-condition': off
+    '@typescript-eslint/init-declarations': off
+    '@typescript-eslint/no-use-before-define': off
+    '@typescript-eslint/no-type-alias': off
+    '@typescript-eslint/no-dynamic-delete': off
+    '@typescript-eslint/prefer-nullish-coalescing': off
+    '@typescript-eslint/no-unused-vars':
+    - error
+    - destructuredArrayIgnorePattern: '^_'
+      varsIgnorePattern: '^_'
+      argsIgnorePattern: '^_'
+    '@typescript-eslint/return-await': off
+    '@typescript-eslint/quotes': off
+    '@typescript-eslint/prefer-optional-chain': off
+    '@typescript-eslint/indent': off
+    '@typescript-eslint/no-loop-func': off
+    '@typescript-eslint/method-signature-style': off
+    '@typescript-eslint/prefer-for-of': off
+    '@typescript-eslint/lines-between-class-members': off
+    '@typescript-eslint/no-extraneous-class': off

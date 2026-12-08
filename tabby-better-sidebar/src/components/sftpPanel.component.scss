@@ -1,0 +1,97 @@
+// Same rule as the rest of this plugin: `:host` is a silent no-op here (this
+// file is injected as plain global CSS by a side-effect import, never through
+// Angular's template compiler — piège #14), so everything below is anchored on
+// the real custom element tag.
+//
+// Note that Tabby's own components do NOT work this way: they pass their SCSS
+// through `styles: [...]` with Angular's default emulated encapsulation, so
+// their rules are rewritten with `[_ngcontent-…]`/`[_nghost-…]` attributes.
+// Two consequences, both load-bearing below (piège #33):
+//   - the grafted <sftp-panel> keeps its own `:host` layout (a flex column
+//     with a `flex: 1 1 0; overflow-y: auto` body) — nothing to re-declare;
+//   - but everything sshTab.component.scss gave it as its *host* is gone. In
+//     an SSH tab the panel is a drawer sized by `sftp-panel { position:
+//     absolute; height: 80%; width: 100% }`, and that rule carries sshTab's
+//     content attribute, so it cannot match an instance living in this
+//     component's view. Grafted here, the panel arrives with no size at all —
+//     supplying one is this file's job.
+sidebar-plus-sftp {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+// `[hidden]` is only a UA-stylesheet rule, and any author-level `display`
+// beats the whole UA sheet regardless of specificity — the `display: flex`
+// just above would otherwise keep this visible while the sidebar is showing
+// the profile tree.
+sidebar-plus-sftp[hidden] {
+    display: none;
+}
+
+// Every link in the chain from the sidebar's flex column down to the panel's
+// scrollable body needs `min-height: 0`: a flex item's default `min-height:
+// auto` refuses to shrink below its content, which is what turns an
+// `overflow-y: auto` descendant into a silently clipped one.
+sidebar-plus-sftp .sftp-host {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+sidebar-plus-sftp .sftp-panel-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+// Same UA-vs-author `display` trap as sidebar-plus-sftp[hidden] above.
+sidebar-plus-sftp .sftp-panel-container[hidden] {
+    display: none;
+}
+
+sidebar-plus-sftp sidebar-plus-sftp-browser {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+sidebar-plus-sftp .sftp-waiting {
+    padding: 1rem .5rem;
+    text-align: center;
+}
+
+sidebar-plus-sftp .sftp-bound-tab {
+    padding: .15rem .35rem .35rem;
+    font-size: .75rem;
+    opacity: .7;
+    overflow: hidden;
+
+    .no-wrap {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+// Sits inside `.sftp-bound-tab`, whose own `opacity: .7` above applies to
+// this whole subtree — the `.active` state below relies on `--theme-primary`
+// itself (not on reaching full opacity) to still read as clearly "on".
+sidebar-plus-sftp .sftp-freeze-toggle {
+    flex: 0 0 auto;
+    color: inherit;
+    opacity: .7;
+    padding: 0 .2rem;
+    border-radius: .2rem;
+    text-decoration: none;
+
+    &:hover {
+        opacity: 1;
+        background-color: var(--theme-secondary);
+    }
+
+    &.active {
+        opacity: 1;
+        color: var(--theme-primary);
+    }
+}
+

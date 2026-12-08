@@ -48,6 +48,13 @@ const builtinModules = [
     'tabby-terminal',
 ]
 
+// Plugins bundled with Tabby that were previously distributed on npm: a copy
+// installed by the user must never load next to the built-in one.
+const builtinOnlyPlugins = [
+    ...builtinModules,
+    'tabby-better-sidebar',
+]
+
 const originalRequire = (global as any).require
 ;(global as any).require = function (query: string) {
     if (cachedBuiltinModules[query]) {
@@ -203,7 +210,7 @@ export async function findPlugins (): Promise<PluginInfo[]> {
     const foundPluginsPromises: Promise<PluginInfo|null>[] = []
     for (const { pluginDir, packageName } of candidateLocations) {
 
-        if (builtinModules.includes(packageName) && pluginDir !== builtinPluginsPath) {
+        if (builtinOnlyPlugins.includes(packageName) && pluginDir !== builtinPluginsPath) {
             continue
         }
 

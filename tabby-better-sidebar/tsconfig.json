@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "exclude": ["node_modules", "dist", "typings", "scripts"],
+  "compilerOptions": {
+    "baseUrl": "src",
+    "module": "es2020",
+    "resolveJsonModule": true
+  }
+}

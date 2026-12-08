@@ -1,0 +1,1030 @@
+.p-2.sidebar-plus-content.d-flex.flex-column
+    //- Kept as the very first row, above the workspace bar, so it stays put
+    //- when switching modes instead of sliding around under the cursor.
+    .view-mode-bar.d-flex.align-items-center
+        //- With the SFTP view docked on the right (`sftpInDock`), the tree is
+        //- always the tree. The Profiles tab has nothing to switch to and is
+        //- left out, and the SFTP tab opens and closes the dock instead.
+        a.view-mode-tab(
+            *ngIf='!sftpInDock',
+            [class.active]='!sftpMode',
+            (click)='setSftpMode(false)',
+            [title]="'Profiles' | translate",
+            href='#'
+        )
+            .fa.fa-fw.fas.fa-list.me-1
+            span {{ 'Profiles' | translate }}
+        a.view-mode-tab(
+            *ngIf='showSftp && !sftpInDock',
+            [class.active]='sftpMode',
+            (click)='setSftpMode(true)',
+            [title]="'SFTP of the active session' | translate",
+            href='#'
+        )
+            .fa.fa-fw.fas.fa-folder-open.me-1
+            span SFTP
+        a.view-mode-tab(
+            *ngIf='sftpInDock',
+            [class.active]='sftpDockOpen',
+            (click)='toggleSftpDock()',
+            [title]="'Show or hide the SFTP panel' | translate",
+            href='#'
+        )
+            .fa.fa-fw.fas.fa-folder-open.me-1
+            span SFTP
+
+    //- Hidden outright when nothing is connected rather than shown empty: a
+    //- permanently visible "aucune session" header would cost a line of the
+    //- tree for no information. Stays visible in SFTP mode too — an open
+    //- session is a fact of the app, not something the current sidebar tab
+    //- should hide (same reasoning as its own SFTP-mode independence, see
+    //- ROADMAP #sessions-actives).
+    //-
+    //- Placed *before* <sidebar-plus-sftp>, not after: the panel is
+    //- `flex-grow-1` in this flex column, so anything following it gets pushed
+    //- to the very bottom of the sidebar in SFTP mode. The section is meant to
+    //- sit at the top in both tabs.
+    //-
+    //- With activeSessionsPosition set to 'bottom', the same block moves to the
+    //- end of this column through CSS `order` (host class
+    //- sidebar-plus-sessions-bottom). It then sits under the tree, or under the
+    //- SFTP panel and the transfers, and the footer stays below it.
+    .active-sessions(*ngIf='showActiveSessions && activeSessions.length')
+        a.active-sessions-header((click)='toggleActiveSessions()', href='#')
+            .fa.fa-fw.fas.me-1(
+                [class.fa-chevron-down]='!activeSessionsCollapsed',
+                [class.fa-chevron-right]='activeSessionsCollapsed'
+            )
+            span.me-auto {{ 'Active sessions' | translate }}
+            span.active-sessions-count {{ activeSessions.length }}
+        //- The list scrolls past four rows (see the SCSS): the header has to
+        //- stay put, so the cap goes on this inner wrapper, not on the section.
+        .active-sessions-list(*ngIf='!activeSessionsCollapsed')
+            //- The SFTP shortcut is a div inside .actions, not a nested <a>:
+            //- the row itself is an <a>, and an anchor inside an anchor is
+            //- invalid HTML that the parser silently un-nests. Same shape as
+            //- the profile rows' own .actions block below.
+            a.active-session(
+                *ngFor='let session of activeSessions',
+                [class.focused]='session.focused',
+                (click)='focusSession(session, $event)',
+                (mouseenter)='onSessionHover(session, true)',
+                (mouseleave)='onSessionHover(session, false)',
+                [title]='sessionTooltip(session)',
+                href='#'
+            )
+                //- The row's one dot, carrying the latency colour: in this
+                //- section every row is a live session by construction, so a
+                //- permanently green "connected" dot said nothing. It carries
+                //- no tooltip of its own — the figures are in the row's, which
+                //- is reachable from anywhere along it.
+                span.status-dot.ms-1([ngClass]='sessionDotClass(session)')
+                .fw-20
+                    profile-icon.ms-1([icon]='session.icon', [color]='session.color')
+                span.ms-2.me-auto.no-wrap.item-name {{ session.name }}
+                //- Uptime on the row rather than in the tooltip only: it is the
+                //- kind of thing one reads by scanning the list, not by aiming
+                //- at a dot. Covered by .actions on hover, which is fine — the
+                //- tooltip repeats it. Swapped for the compact transfer segment
+                //- while one is running (session.transferLabel, precomposed by
+                //- refreshSessionTransfers() — piège #54) — uptime comes back
+                //- the moment the last transfer on this session leaves `active`.
+                span.session-uptime.no-wrap(*ngIf='!session.transferCount') {{ sessionUptime(session) }}
+                span.session-transfer.no-wrap(*ngIf='session.transferCount') {{ session.transferLabel }}
+                .actions
+                    .action(
+                        (click)='openSessionSftp(session, $event)',
+                        [title]="'Open the SFTP of this session' | translate"
+                    )
+                        .fa.fa-fw.fas.fa-folder-open
+
+    //- Réengagement rapide sur les 5 derniers profils lancés, tous types
+    //- confondus, jamais cloisonné par workspace — un lancement est un fait de
+    //- l'app, même raisonnement que Sessions actives ci-dessus (ROADMAP
+    //- #historique-profils). Un id non résolu (profil supprimé, provider pas
+    //- encore chargé) est simplement sauté par recentProfiles, pas retiré de
+    //- l'historique. Vue Profils seulement, comme les tunnels : la fiche parle
+    //- de relance, pas de suivi de ce qui tourne.
+    .recent-profiles(*ngIf='showRecentProfiles && !sftpMode && recentProfiles.length')
+        a.active-sessions-header((click)='toggleRecentProfiles()', href='#')
+            .fa.fa-fw.fas.me-1(
+                [class.fa-chevron-down]='!recentProfilesCollapsed',
+                [class.fa-chevron-right]='recentProfilesCollapsed'
+            )
+            span.me-auto {{ 'Recently launched' | translate }}
+            span.active-sessions-count {{ recentProfiles.length }}
+        div(*ngIf='!recentProfilesCollapsed')
+            //- Pas de menu contextuel, pas de favori, pas de statut : une rampe
+            //- de relance et rien d'autre.
+            a.recent-profile(
+                *ngFor='let profile of recentProfiles',
+                (click)='launchRecentProfile(profile, $event)',
+                [title]='profile.name',
+                href='#'
+            )
+                .fw-20
+                    profile-icon.ms-1([icon]='profile.icon', [color]='profile.color')
+                span.ms-2.no-wrap.item-name {{ profile.name }}
+
+    //- Mirrors Tabby's own forwarding state, never drives it: the roadmap frames
+    //- this chantier as a "surcouche visuelle" over the native engine. Sits
+    //- under the sessions it belongs to rather than at the very bottom of the
+    //- sidebar as first sketched — the tree below is height-constrained, and a
+    //- second live-state block reads better next to the first. Unlike the
+    //- sessions block above, this one is hidden in SFTP mode: the user asked
+    //- for it explicitly (2026-07-30), the SFTP tab having no use for the
+    //- forwarding state.
+    .active-tunnels(*ngIf='showTunnels && !sftpMode && activeTunnels.length')
+        a.active-sessions-header((click)='toggleActiveTunnels()', href='#')
+            .fa.fa-fw.fas.me-1(
+                [class.fa-chevron-down]='!activeTunnelsCollapsed',
+                [class.fa-chevron-right]='activeTunnelsCollapsed'
+            )
+            span.me-auto {{ 'Active tunnels' | translate }}
+            span.active-sessions-count {{ activeTunnels.length }}
+        div(*ngIf='!activeTunnelsCollapsed')
+            //- The row shows the description the user gave the tunnel; the
+            //- technical form is one click away rather than in the way. Action
+            //- buttons are divs, never nested <a> — the parser un-nests those
+            //- silently and breaks the row (piège #38).
+            ng-container(*ngFor='let tunnel of activeTunnels; let i = index')
+                //- Three states, told apart by the row style rather than by
+                //- presence: `waiting` is a cut session's tunnel kept visible
+                //- while a reconnection is possible, `lost` one the revival did
+                //- not bring back. The tooltip carries the explanation.
+                a.active-tunnel(
+                    (click)='toggleTunnelDetails(i, $event)',
+                    [class.tunnel-waiting]='tunnel.state === "waiting"',
+                    [class.tunnel-lost]='tunnel.state === "lost"',
+                    [title]='tunnel.tooltip',
+                    href='#'
+                )
+                    .fa.fa-fw.fas.ms-1.tunnel-icon(
+                        [class.fa-link]='tunnel.state === "live"',
+                        [class.fa-rotate]='tunnel.state === "waiting"',
+                        [class.fa-link-slash]='tunnel.state === "lost"'
+                    )
+                    span.ms-2.me-auto.no-wrap.item-name {{ tunnel.label }}
+                    span.tunnel-state(*ngIf='tunnel.state === "waiting"') {{ 'resuming…' | translate }}
+                    span.tunnel-state(*ngIf='tunnel.state === "lost"') {{ 'not restored' | translate }}
+                    span.tunnel-session.no-wrap {{ tunnel.sessionName }}
+                    .actions
+                        .action(
+                            *ngIf='tunnel.url',
+                            (click)='openTunnelUrl(tunnel, $event)',
+                            [title]="'Open {url} in the browser' | translate:{ url: tunnel.url }"
+                        )
+                            .fa.fa-fw.fas.fa-arrow-up-right-from-square
+                        .action(
+                            (click)='focusTunnelSession(tunnel, $event)',
+                            [title]="'Go to the session' | translate"
+                        )
+                            .fa.fa-fw.fas.fa-terminal
+                //- Session name stays on the row itself, so the unfolded part
+                //- only adds what the row cannot show: the technical form.
+                .tunnel-details(*ngIf='expandedTunnelIndex === i')
+                    .no-wrap {{ tunnel.detail }}
+
+    //- [hidden] and not *ngIf for the *mode* toggle: destroying this component
+    //- would destroy its cached SFTP panels too, and rebuilding one opens a
+    //- fresh SFTP channel that nothing closes (SFTPSession has no close(); the
+    //- channel only dies with the SSH session). [active] is what keeps it
+    //- idle while the tree is showing — see the component's `active` input.
+    //-
+    //- The *ngIf below is the other question, and the answer is the opposite
+    //- one: switching the SFTP block off is meant to release those panels, not
+    //- to park them. Toggling the setting back on rebuilds from nothing, which
+    //- costs one channel per session actually browsed again — the price of the
+    //- block genuinely being off rather than merely invisible.
+    //-
+    //- Absent in the right-hand placement, where the dock is the host. Both
+    //- hosts draw the same panels from SidebarPlusSftpPanelCacheService, so
+    //- moving the view between them opens no second SFTP channel.
+    sidebar-plus-sftp.flex-grow-1(
+        *ngIf='showSftp && !sftpInDock',
+        [hidden]='!sftpMode',
+        [active]='sftpMode',
+        (closed)='setSftpMode(false)'
+    )
+
+    //- Placed *after* <sidebar-plus-sftp> precisely because the panel is
+    //- flex-grow-1: anything following it is pushed to the very bottom, which
+    //- is where this one belongs. It is the mirror image of the sessions block
+    //- above, whose comment explains the same mechanism the other way round.
+    //-
+    //- Shown in both views, not only in SFTP: a transfer started from the SFTP
+    //- panel keeps running after switching back to the profiles, and losing
+    //- sight of it there would be the one moment it matters.
+    //-
+    //- In the right-hand placement, the open dock shows it under its file list
+    //- instead, and it comes back here as soon as the dock closes.
+    sidebar-plus-transfers(*ngIf='showTransfers && !transfersInDock')
+
+    //- Which of the two blocks below renders is an explicit per-user setting
+    //- (workspaceSelectorMode, next to showWorkspaces in the settings tab),
+    //- never auto-detected — see the getter's own comment in the .ts for why
+    //- an earlier ResizeObserver-driven version was dropped.
+    //- The "Actifs" tab (#8) rides on this strip but does not depend on it:
+    //- it is a toggle laid over the selected workspace, not a workspace, and
+    //- stays reachable with the workspaces switched off — the strip then
+    //- holds it alone. In 'dropdown' mode too it keeps a tab of its own, here,
+    //- above the compact selector.
+    .workspace-bar.d-flex.align-items-center.flex-wrap(*ngIf='!sftpMode && (showActiveToggle || (showWorkspaces && workspaceSelectorMode === "tabs"))')
+        a.workspace-tab.workspace-tab-active-only(
+            *ngIf='showActiveToggle',
+            [class.active]='activeOnly',
+            (click)='toggleActiveOnly()',
+            [title]="'Only the profiles with an open tab' | translate",
+            href='#'
+        )
+            .fa.fa-fw.fas.fa-plug.me-1
+            span {{ 'Active' | translate }}
+        ng-container(*ngIf='showWorkspaces && workspaceSelectorMode === "tabs"')
+            a.workspace-tab(
+                [class.active]='activeWorkspaceId === "all"',
+                (click)='selectWorkspace("all")',
+                href='#'
+            ) {{ 'All' | translate }}
+            a.workspace-tab(
+                *ngFor='let ws of workspaces',
+                [class.active]='activeWorkspaceId === ws.id',
+                (click)='selectWorkspace(ws.id)',
+                (contextmenu)='onWorkspaceTabContextMenu($event, ws)',
+                [title]='ws.name',
+                href='#'
+            )
+                profile-icon.me-1(*ngIf='ws.icon', [icon]='ws.icon')
+                span {{ ws.name }}
+                //- Absolutely positioned (see .workspace-color-dot in the SCSS)
+                //- so it adds zero width of its own — a colored workspace must
+                //- render at the exact same tab size as one without.
+                .workspace-color-dot(*ngIf='ws.color', [style.background-color]='ws.color')
+            a.workspace-tab.workspace-tab-add(
+                (click)='openCreateWorkspacePrompt($event)',
+                [title]="'New workspace' | translate",
+                href='#'
+            )
+                .fa.fa-fw.fas.fa-plus
+
+    //- The 'dropdown' alternative to the strip above — active workspace only
+    //- (same icon/dot rendering a tab would use), the full list lives in the
+    //- popup opened by openWorkspaceSwitcher() below.
+    a.workspace-bar-compact.d-flex.align-items-center(
+        *ngIf='showWorkspaces && !sftpMode && workspaceSelectorMode === "dropdown"',
+        (click)='openWorkspaceSwitcher($event)',
+        [title]="activeWorkspace?.name ?? ('All' | translate)",
+        href='#'
+    )
+        profile-icon.me-1(*ngIf='activeWorkspace?.icon', [icon]='activeWorkspace?.icon')
+        span.me-auto.no-wrap {{ activeWorkspace?.name ?? ('All' | translate) }}
+        .workspace-color-dot(*ngIf='activeWorkspace?.color', [style.background-color]='activeWorkspace?.color')
+        .fa.fa-fw.fas.fa-chevron-down.ms-1
+
+    .d-flex.align-items-center.gap-1.mb-1(*ngIf='showFilter && !sftpMode')
+        //- `#filterInput=''`, not `#filterInput`: in pug a leading `#` is id
+            syntax, so an Angular template reference has to be written as a
+            quoted attribute to survive compilation. Read by @ViewChild.
+        input.form-control.form-control-sm(
+            #filterInput='',
+            type='text',
+            [(ngModel)]='filter',
+            [placeholder]="'Filter (Ctrl+F)' | translate",
+            (ngModelChange)='onFilterChange()',
+            (keydown)='onFilterKeydown($event)',
+            (keydown.escape)='clearFilter()'
+        )
+        button.btn.btn-sm.btn-hidden-toggle(
+            *ngIf='activeWorkspace',
+            type='button',
+            [class.active]='showHiddenPanel',
+            (click)='showHiddenPanel = !showHiddenPanel',
+            [title]="'Hidden items in this workspace' | translate"
+        )
+            .fa.fa-fw.fas.fa-eye-slash
+        //- Folds everything while any folder is open, unfolds everything once
+            none is. Greyed out during a search, whose results force their
+            folders open. Also on the right click of the tree's empty space,
+            for when this bar is switched off.
+        button.btn.btn-sm.btn-hidden-toggle(
+            type='button',
+            [disabled]='filtering',
+            (click)='toggleCollapseAll()',
+            [title]="anyGroupExpanded ? ('Collapse all' | translate) : ('Expand all' | translate)"
+        )
+            .fa.fa-fw.fas(
+                [class.fa-down-left-and-up-right-to-center]='anyGroupExpanded',
+                [class.fa-up-right-and-down-left-from-center]='!anyGroupExpanded'
+            )
+
+    //- Readout of the current selection and reminder of both gestures. Shown
+    //- from one profile on: the count is the only statement of how many rows
+    //- are held, since the rows themselves may have scrolled out of sight.
+    //- Doubles as the transient confirmation once a move lands.
+    .selection-bar(*ngIf='(selectionActive || selectionNotice) && !sftpMode')
+        .d-flex.align-items-center(*ngIf='selectionNotice')
+            .fa.fa-fw.fas.fa-check.me-2
+            span.me-auto {{ selectionNotice }}
+        ng-container(*ngIf='!selectionNotice')
+            .d-flex.align-items-center
+                span.me-auto {{ '{count, plural, one {# profile selected} other {# profiles selected}}' | translate:{ count: selectedProfileIds.size } }}
+                .selection-clear((click)='clearSelection()', [title]="'Clear the selection' | translate")
+                    .fa.fa-fw.fas.fa-xmark
+            .selection-hint {{ 'Drag the selection, or right-click the destination folder' | translate }}
+
+    .hidden-items-panel(*ngIf='showHiddenPanel && !sftpMode')
+        .text-muted.small(*ngIf='!hiddenGroupsInWorkspace.length && !hiddenProfilesInWorkspace.length') {{ 'No hidden items in this workspace.' | translate }}
+        .hidden-item(*ngFor='let g of hiddenGroupsInWorkspace')
+            profile-icon.me-2([icon]='g.icon ?? "far fa-folder"', [color]='g.color')
+            span.me-auto.no-wrap {{ g.name || 'Ungrouped' }}
+            a.action((click)='restoreGroupInWorkspace(g)', [title]="'Show again' | translate", href='#')
+                .fa.fa-fw.fas.fa-eye
+        .hidden-item(*ngFor='let p of hiddenProfilesInWorkspace')
+            profile-icon.me-2([icon]='p.icon', [color]='p.color')
+            span.me-auto.no-wrap {{ p.name }}
+            a.action((click)='restoreProfileInWorkspace(p)', [title]="'Show again' | translate", href='#')
+                .fa.fa-fw.fas.fa-eye
+
+    .sidebar-plus-tree.h-100(#treeScroll, *ngIf='!showHiddenPanel && !sftpMode', (contextmenu)='onSidebarContextMenu($event)')
+        .d-flex.flex-column.p-2.sidebar-plus-tree-container(
+            cdkDropList,
+            id='groups-root',
+            [cdkDropListData]='rootGroups',
+            [cdkDropListConnectedTo]='groupListIds',
+            (cdkDropListDropped)='onGroupDrop($event, null)'
+        )
+            ng-container(*ngFor='let group of rootGroups; trackBy: trackGroup')
+                div(
+                    cdkDrag,
+                    cdkDragPreviewClass='sidebar-plus-drag-preview',
+                    [cdkDragData]='group',
+                    [cdkDragDisabled]='!group.editable || filtering',
+                    (cdkDragStarted)='onGroupDragStarted(group)',
+                    (cdkDragEnded)='onGroupDragEnded()'
+                )
+                    .group-drag-preview(*cdkDragPreview)
+                        profile-icon([icon]='group.icon ?? "far fa-folder"', [color]='group.color')
+                        span.ms-2 {{ group.name || 'Ungrouped' }}
+                    ng-container(*ngTemplateOutlet='recursiveGroup; context: {$implicit: group, depth: 0}')
+
+            .text-muted.small.px-2(*ngIf='narrowedToOpen && !rootGroups.length') {{ 'No open session in this view.' | translate }}
+
+            ng-template(#recursiveGroup let-group let-depth='depth')
+                a.tree-item(
+                    [attr.data-group-id]='group.id',
+                    [class.sidebar-plus-nest-target]='isNestTarget(group)',
+                    (click)='toggleGroupCollapse(group)',
+                    (contextmenu)='onGroupContextMenu($event, group)',
+                    [style.paddingLeft.px]='depth * indentStep',
+                    href='#'
+                )
+                    .fw-20
+                        .fa.fa-fw.fas.fa-chevron-right.ms-1.text-muted(*ngIf='group.collapsed')
+                        .fa.fa-fw.fas.fa-chevron-down.ms-1.text-muted(*ngIf='!group.collapsed')
+                    .fw-20
+                        profile-icon.ms-1([icon]='group.icon ?? "far fa-folder"', [color]='group.color')
+                    span.ms-2.me-auto.item-name([title]='group.name') {{ group.name || 'Ungrouped' }}
+                    .fa.fa-fw.fas.fa-star.ms-1.favorite-badge(*ngIf='isFavoriteGroup(group)')
+                    .fa.fa-fw.fas.fa-note-sticky.ms-1.note-badge(
+                        *ngIf='hasNote(group.id)',
+                        [title]='noteFor(group.id)'
+                    )
+
+                div(
+                    cdkDropList,
+                    [id]='"profiles-" + group.id',
+                    [cdkDropListData]='group.profiles',
+                    [cdkDropListConnectedTo]='profileListIds',
+                    (cdkDropListDropped)='onProfileDrop($event, group)',
+                    (cdkDropListEntered)='onProfileListEntered(group)',
+                    (cdkDropListExited)='onProfileListExited(group)'
+                )
+                    ng-container(*ngIf='!group.collapsed')
+                        ng-container(*ngFor='let profile of group.profiles; trackBy: trackProfile')
+                            //- Indented by two steps, not one (#14): a folder
+                            //- row is a chevron then an icon, so one step put a
+                            //- profile's icon in the very column of its own
+                            //- folder's icon, and it read as that folder's
+                            //- sibling. Two steps line it up with the icons of
+                            //- the sub-folders, the other children of the same
+                            //- folder.
+                            //-
+                            //- This holds because one step equals the width of
+                            //- a folder's chevron column. The compact rows
+                            //- shrink both together (indentStep and the SCSS
+                            //- $compact-indent-step), so it still holds there.
+                            a.tree-item(
+                                cdkDrag,
+                                cdkDragPreviewClass='sidebar-plus-drag-preview',
+                                [cdkDragData]='profile',
+                                [cdkDragDisabled]='filtering',
+                                [class.selected]='isProfileSelected(profile)',
+                                [class.keyboard-active]='profile.id === keyboardProfileId && group.id === keyboardGroupId',
+                                [class.drag-hidden]='isHiddenWhileDragging(profile)',
+                                data-profile-row='1',
+                                [attr.data-profile-id]='profile.id',
+                                (cdkDragStarted)='onProfileDragStarted(profile)',
+                                (cdkDragEnded)='onProfileDragEnded()',
+                                (click)='onProfileClick(profile, group, $event)',
+                                (dblclick)='launchProfile(profile)',
+                                (contextmenu)='onProfileContextMenu($event, profile)',
+                                [style.paddingLeft.px]='(depth + 2) * indentStep',
+                                href='#'
+                            )
+                                //- Custom preview so a multi-selection drag
+                                //- carries a single card with a count, instead
+                                //- of CDK's default clone of the one row that
+                                //- happened to be grabbed.
+                                .profile-drag-preview(*cdkDragPreview)
+                                    profile-icon([icon]='profile.icon', [color]='profile.color')
+                                    span.ms-2 {{ profile.name }}
+                                    span.drag-count(*ngIf='selectedProfileIds.size > 1 && isProfileSelected(profile)') +{{ selectedProfileIds.size - 1 }}
+                                .fw-20
+                                    profile-icon.ms-1([icon]='profile.icon', [color]='profile.color')
+                                span.status-dot.ms-1(
+                                    [class.status-dot-connected]='getProfileStatus(profile) === "connected"',
+                                    [class.status-dot-error]='getProfileStatus(profile) === "error"',
+                                    [title]="getProfileStatus(profile) === 'connected' ? ('Connected' | translate) : getProfileStatus(profile) === 'error' ? ('Disconnected' | translate) : ('No session' | translate)"
+                                )
+                                //- The full name, which `.no-wrap` or the
+                                //- two-line cap of wrapNames may cut short.
+                                span.ms-2.no-wrap.item-name([title]='profile.name') {{ profile.name }}
+                                //- Tags, right after the name. A Map lookup
+                                //- and nothing else, the pills are computed
+                                //- on config change (piège #54). They give
+                                //- way to the name when the row is short.
+                                .profile-tags.ms-1(*ngIf='tagPills.get(profile.id) as pills')
+                                    span.profile-tag(
+                                        *ngFor='let pill of pills',
+                                        [title]='pill.text',
+                                        [style.--sidebar-plus-tag-hue]='pill.hue'
+                                    ) {{ pill.text }}
+                                .fa.fa-fw.fas.fa-star.ms-1.favorite-badge(*ngIf='isFavorite(profile)')
+                                //- The whole point of a note is to be seen
+                                //- without being looked for. Static title, so
+                                //- piège #69 does not apply.
+                                .fa.fa-fw.fas.fa-note-sticky.ms-1.note-badge(
+                                    *ngIf='hasNote(profile.id)',
+                                    [title]='noteFor(profile.id)'
+                                )
+                                //- Two states, one badge: lit when forwards are
+                                //- actually mounted, dimmed when the profile
+                                //- merely carries some in its configuration.
+                                .tunnel-badge.ms-1(
+                                    *ngIf='tunnelCount(profile)',
+                                    [title]="'{count} tunnel(s) mounted on this session' | translate:{ count: tunnelCount(profile) }"
+                                )
+                                    .fa.fa-fw.fas.fa-link
+                                .tunnel-badge.tunnel-badge-idle.ms-1(
+                                    *ngIf='!tunnelCount(profile) && configuredTunnelCount(profile)',
+                                    [title]="'{count} tunnel(s) configured: mounted when the session launches' | translate:{ count: configuredTunnelCount(profile) }"
+                                )
+                                    .fa.fa-fw.fas.fa-link
+                                //- Only while a transfer is `active` — never for
+                                //- a finished/failed one, which the transfers
+                                //- panel already carries. One badge per
+                                //- direction, since a session can serve both at
+                                //- once.
+                                .transfer-activity.ms-1(*ngIf='transferActivity(profile)?.up', [title]="'Upload in progress' | translate")
+                                    .fa.fa-fw.fas.fa-arrow-up
+                                .transfer-activity.ms-1(*ngIf='transferActivity(profile)?.down', [title]="'Download in progress' | translate")
+                                    .fa.fa-fw.fas.fa-arrow-down
+
+                                .actions
+                                    .action((click)='toggleFavorite(profile, $event)')
+                                        .fa.fa-fw(
+                                            [class.fas]='isFavorite(profile)',
+                                            [class.far]='!isFavorite(profile)',
+                                            class='fa-star'
+                                        )
+                                    .action((click)='launchProfile(profile)')
+                                        .fa.fa-fw.fas.fa-play
+
+                // cdkDropList kept in the DOM even while collapsed (only the
+                // rows inside are conditionally hidden) — a *ngIf on the
+                // whole block used to unmount it entirely when collapsed,
+                // so CDK never registered it as a connected drop target and
+                // dragging a folder onto a collapsed one showed no drop zone
+                // at all (see .sidebar-plus-tree min-height rule in the
+                // scss, which keeps it a reachable ~8px target either way).
+                div(
+                    cdkDropList,
+                    [id]='"groups-" + group.id',
+                    [cdkDropListData]='group.children',
+                    [cdkDropListConnectedTo]='groupListIds',
+                    (cdkDropListDropped)='onGroupDrop($event, group.id)'
+                )
+                    ng-container(*ngIf='!group.collapsed')
+                        ng-container(*ngFor='let child of group.children; trackBy: trackGroup')
+                            div(
+                                cdkDrag,
+                                cdkDragPreviewClass='sidebar-plus-drag-preview',
+                                [cdkDragData]='child',
+                                [cdkDragDisabled]='!child.editable || filtering',
+                                (cdkDragStarted)='onGroupDragStarted(child)',
+                                (cdkDragEnded)='onGroupDragEnded()'
+                            )
+                                .group-drag-preview(*cdkDragPreview)
+                                    profile-icon([icon]='child.icon ?? "far fa-folder"', [color]='child.color')
+                                    span.ms-2 {{ child.name || 'Ungrouped' }}
+                                ng-container(*ngTemplateOutlet='recursiveGroup; context: {$implicit: child, depth: depth + 1}')
+.grabber(
+    [class.resizing]='panelIsResizing',
+    (mousedown)='startResize($event)'
+)
+
+//- Reduced menu for 'ungrouped': not editable, so nothing on the normal folder
+//- menu applies to it, but it IS a legal move target (onProfileDrop() accepts
+//- it) — without this the drag could drop profiles there and the menu could not.
+.group-context-menu(
+    *ngIf='contextMenuGroup && isMenuMode && !contextMenuGroup.editable',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .group-context-menu-header
+        profile-icon.me-2([icon]='contextMenuGroup.icon ?? "far fa-folder"', [color]='contextMenuGroup.color')
+        span.no-wrap {{ contextMenuGroup.name || 'Ungrouped' }}
+    a.group-context-menu-item((click)='moveSelectionToGroup(contextMenuGroup)', href='#')
+        .fa.fa-fw.fas.fa-arrow-right-to-bracket.me-2
+        | {{ 'Move the selection here ({count})' | translate:{ count: selectedProfileIds.size } }}
+
+.group-context-menu(
+    *ngIf='contextMenuGroup && isMenuMode && contextMenuGroup.editable',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .group-context-menu-header
+        profile-icon.me-2([icon]='contextMenuGroup.icon ?? "far fa-folder"', [color]='contextMenuGroup.color')
+        span.no-wrap {{ contextMenuGroup.name || 'Ungrouped' }}
+    a.group-context-menu-item(*ngIf='canMoveSelectionTo(contextMenuGroup)', (click)='moveSelectionToGroup(contextMenuGroup)', href='#')
+        .fa.fa-fw.fas.fa-arrow-right-to-bracket.me-2
+        | {{ 'Move the selection here ({count})' | translate:{ count: selectedProfileIds.size } }}
+    a.group-context-menu-item((click)='launchGroupSessions(contextMenuGroup)', href='#')
+        .fa.fa-fw.fas.fa-play.me-2
+        | {{ 'Launch all sessions' | translate }}
+    a.group-context-menu-item((click)='openCreateGroupPrompt()', href='#')
+        .fa.fa-fw.fas.fa-folder-plus.me-2
+        | {{ 'New folder...' | translate }}
+    a.group-context-menu-item((click)='openCreateProfilePicker()', href='#')
+        .fa.fa-fw.fas.fa-plus.me-2
+        | {{ 'New profile...' | translate }}
+    .group-context-menu-separator
+    //- Lateral submenus, Windows-style: hover opens (with a short close delay
+    //- on mouseleave, see scheduleSubmenuClose()), click opens too. The panel
+    //- itself is NOT a descendant of this <a> — it is a sibling top-level
+    //- block further down (piège #38: an <a> inside an <a> is silently
+    //- un-nested by the parser).
+    a.group-context-menu-item(
+        (click)='openSubmenuPanel("manage", $event)',
+        (mouseenter)='openSubmenuPanel("manage", $event)',
+        (mouseleave)='scheduleSubmenuClose()',
+        href='#'
+    )
+        .fa.fa-fw.fas.fa-sliders.me-2
+        span.me-auto {{ 'Manage' | translate }}
+        .fa.fa-fw.fas.fa-chevron-right
+    a.group-context-menu-item(
+        (click)='openSubmenuPanel("more", $event)',
+        (mouseenter)='openSubmenuPanel("more", $event)',
+        (mouseleave)='scheduleSubmenuClose()',
+        href='#'
+    )
+        .fa.fa-fw.fas.fa-ellipsis-h.me-2
+        span.me-auto {{ 'More' | translate }}
+        .fa.fa-fw.fas.fa-chevron-right
+    .group-context-menu-separator
+    a.group-context-menu-item((click)='deleteGroup(contextMenuGroup)', href='#')
+        .fa.fa-fw.fas.fa-trash.me-2
+        | {{ 'Delete' | translate }}
+
+//- "Manage" submenu, folder menu — identity (rename/icon), note, favorite.
+//- Gated on the exact same condition as the folder menu above (editable
+//- folders only): activeSubmenu alone isn't enough, a stale value must not
+//- render this once contextMenuGroup no longer matches (see resetSubmenu()).
+.group-context-submenu(
+    *ngIf='activeSubmenu === "manage" && contextMenuGroup && isMenuMode && contextMenuGroup.editable',
+    [style.left.px]='submenuX',
+    [style.top.px]='submenuY',
+    (click)='$event.stopPropagation()',
+    (mouseenter)='cancelSubmenuClose()',
+    (mouseleave)='scheduleSubmenuClose()'
+)
+    a.group-context-menu-item((click)='openRenamePrompt()', href='#')
+        .fa.fa-fw.fas.fa-i-cursor.me-2
+        | {{ 'Rename...' | translate }}
+    a.group-context-menu-item((click)='openIconPicker()', href='#')
+        .fa.fa-fw.fas.fa-icons.me-2
+        | {{ 'Change the icon...' | translate }}
+    //- Move and copy without dragging (PR #21). Here rather than at the top of
+    //- the menu, which the submenus exist to keep short.
+    a.group-context-menu-item((click)='openFolderTransfer("move")', href='#')
+        .fa.fa-fw.fas.fa-arrow-right.me-2
+        | {{ 'Move folder...' | translate }}
+    a.group-context-menu-item((click)='openFolderTransfer("copy")', href='#')
+        .fa.fa-fw.fas.fa-copy.me-2
+        | {{ 'Copy folder...' | translate }}
+    a.group-context-menu-item(*ngIf='showNotes', (click)='openNoteModal()', href='#')
+        .fa.fa-fw.fas.fa-note-sticky.me-2
+        | {{ hasNote(contextMenuGroup.id) ? ('Edit the note...' | translate) : ('Add a note...' | translate) }}
+    a.group-context-menu-item((click)='toggleFavoriteGroupFromMenu(contextMenuGroup, $event)', href='#')
+        .fa.fa-fw.me-2(
+            [class.fas]='isFavoriteGroup(contextMenuGroup)',
+            [class.far]='!isFavoriteGroup(contextMenuGroup)',
+            class='fa-star'
+        )
+        | {{ isFavoriteGroup(contextMenuGroup) ? ('Remove from favorites' | translate) : ('Add to favorites' | translate) }}
+
+//- "More" submenu, folder menu — snippets, structure export, workspace hide.
+.group-context-submenu(
+    *ngIf='activeSubmenu === "more" && contextMenuGroup && isMenuMode && contextMenuGroup.editable',
+    [style.left.px]='submenuX',
+    [style.top.px]='submenuY',
+    (click)='$event.stopPropagation()',
+    (mouseenter)='cancelSubmenuClose()',
+    (mouseleave)='scheduleSubmenuClose()'
+)
+    a.group-context-menu-item(*ngIf='showSnippets', (click)='openSnippetsModal()', href='#')
+        .fa.fa-fw.fas.fa-terminal.me-2
+        | Snippets...
+    //- Two entries and not one setting: the purge level belongs to the gesture.
+    //- The second keeps the host and port — what it drops is the username, the
+    //- keys and the route in (jump host, proxies, forwarded ports).
+    a.group-context-menu-item((click)='copyGroupStructure("secrets")', href='#')
+        .fa.fa-fw.fas.fa-copy.me-2
+        | {{ 'Copy the structure (JSON)' | translate }}
+    a.group-context-menu-item((click)='copyGroupStructure("credentials")', href='#')
+        .fa.fa-fw.fas.fa-user-shield.me-2
+        | {{ 'Copy without credentials' | translate }}
+    a.group-context-menu-item(*ngIf='activeWorkspace', (click)='hideInActiveWorkspace()', href='#')
+        .fa.fa-fw.fas.fa-eye-slash.me-2
+        | {{ 'Hide in this workspace' | translate }}
+
+.group-context-menu(
+    *ngIf='contextMenuRoot && isMenuMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    a.group-context-menu-item((click)='openCreateGroupPrompt()', href='#')
+        .fa.fa-fw.fas.fa-folder-plus.me-2
+        | {{ 'New folder...' | translate }}
+    a.group-context-menu-item((click)='openCreateProfilePicker()', href='#')
+        .fa.fa-fw.fas.fa-plus.me-2
+        | {{ 'New profile...' | translate }}
+    //- Always shown, never greyed out on "the clipboard does not hold one":
+    //- reading the clipboard to decide would mean reading it on every right
+    //- click, and a refusal that explains itself beats an entry that cannot be
+    //- clicked and says nothing.
+    a.group-context-menu-item((click)='pasteGroup()', href='#')
+        .fa.fa-fw.fas.fa-paste.me-2
+        | {{ 'Paste the folder' | translate }}
+    //- Same command as the button of the filter bar, reachable with that bar
+    //- switched off. Absent during a search, like the button is greyed out.
+    ng-container(*ngIf='!filtering')
+        .group-context-menu-separator
+        a.group-context-menu-item((click)='toggleCollapseAllFromMenu()', href='#')
+            .fa.fa-fw.fas.me-2(
+                [class.fa-down-left-and-up-right-to-center]='anyGroupExpanded',
+                [class.fa-up-right-and-down-left-from-center]='!anyGroupExpanded'
+            )
+            | {{ anyGroupExpanded ? ('Collapse all' | translate) : ('Expand all' | translate) }}
+
+.group-context-menu(
+    *ngIf='contextMenuProfile && isMenuMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .group-context-menu-header
+        profile-icon.me-2([icon]='contextMenuProfile.icon', [color]='contextMenuProfile.color')
+        span.no-wrap {{ contextMenuProfile.name }}
+    a.group-context-menu-item((click)='launchProfileFromMenu(contextMenuProfile)', href='#')
+        .fa.fa-fw.fas.fa-play.me-2
+        | {{ 'Launch the session' | translate }}
+    a.group-context-menu-item((click)='editProfile(contextMenuProfile)', href='#')
+        .fa.fa-fw.fas.fa-pen.me-2
+        | {{ 'Edit...' | translate }}
+    a.group-context-menu-item((click)='duplicateProfile(contextMenuProfile)', href='#')
+        .fa.fa-fw.fas.fa-copy.me-2
+        | {{ 'Duplicate' | translate }}
+    .group-context-menu-separator
+    //- Lateral submenus, Windows-style — see the folder menu above for the
+    //- full explanation of the mechanics (hover/click open, close delay,
+    //- panel kept out of this <a> per piège #38).
+    a.group-context-menu-item(
+        (click)='openSubmenuPanel("manage", $event)',
+        (mouseenter)='openSubmenuPanel("manage", $event)',
+        (mouseleave)='scheduleSubmenuClose()',
+        href='#'
+    )
+        .fa.fa-fw.fas.fa-sliders.me-2
+        span.me-auto {{ 'Manage' | translate }}
+        .fa.fa-fw.fas.fa-chevron-right
+    a.group-context-menu-item(
+        (click)='openSubmenuPanel("more", $event)',
+        (mouseenter)='openSubmenuPanel("more", $event)',
+        (mouseleave)='scheduleSubmenuClose()',
+        href='#'
+    )
+        .fa.fa-fw.fas.fa-ellipsis-h.me-2
+        span.me-auto {{ 'More' | translate }}
+        .fa.fa-fw.fas.fa-chevron-right
+    .group-context-menu-separator
+    a.group-context-menu-item((click)='confirmDeleteProfile()', href='#')
+        .fa.fa-fw.fas.fa-trash.me-2
+        | {{ 'Delete' | translate }}
+
+//- "Manage" submenu, profile menu. Identity (rename, icon), note, tags, favorite.
+.group-context-submenu(
+    *ngIf='activeSubmenu === "manage" && contextMenuProfile && isMenuMode',
+    [style.left.px]='submenuX',
+    [style.top.px]='submenuY',
+    (click)='$event.stopPropagation()',
+    (mouseenter)='cancelSubmenuClose()',
+    (mouseleave)='scheduleSubmenuClose()'
+)
+    a.group-context-menu-item((click)='openRenamePrompt()', href='#')
+        .fa.fa-fw.fas.fa-i-cursor.me-2
+        | {{ 'Rename...' | translate }}
+    a.group-context-menu-item((click)='openIconPicker()', href='#')
+        .fa.fa-fw.fas.fa-icons.me-2
+        | {{ 'Change the icon...' | translate }}
+    a.group-context-menu-item(*ngIf='showNotes', (click)='openNoteModal()', href='#')
+        .fa.fa-fw.fas.fa-note-sticky.me-2
+        | {{ hasNote(contextMenuProfile.id) ? ('Edit the note...' | translate) : ('Add a note...' | translate) }}
+    a.group-context-menu-item(*ngIf='showTags', (click)='openTagsModal()', href='#')
+        .fa.fa-fw.fas.fa-tags.me-2
+        | {{ hasTags(contextMenuProfile.id) ? ('Edit the tags...' | translate) : ('Add tags...' | translate) }}
+    a.group-context-menu-item((click)='toggleFavoriteFromMenu(contextMenuProfile, $event)', href='#')
+        .fa.fa-fw.me-2(
+            [class.fas]='isFavorite(contextMenuProfile)',
+            [class.far]='!isFavorite(contextMenuProfile)',
+            class='fa-star'
+        )
+        | {{ isFavorite(contextMenuProfile) ? ('Remove from favorites' | translate) : ('Add to favorites' | translate) }}
+
+//- "More" submenu, profile menu — snippets, tunnels, workspace hide.
+.group-context-submenu(
+    *ngIf='activeSubmenu === "more" && contextMenuProfile && isMenuMode',
+    [style.left.px]='submenuX',
+    [style.top.px]='submenuY',
+    (click)='$event.stopPropagation()',
+    (mouseenter)='cancelSubmenuClose()',
+    (mouseleave)='scheduleSubmenuClose()'
+)
+    a.group-context-menu-item(*ngIf='showSnippets', (click)='openSnippetsModal()', href='#')
+        .fa.fa-fw.fas.fa-terminal.me-2
+        | Snippets...
+    //- Single entry, editing the profile's own configuration. Handing over to
+    //- Tabby's native modal for live sessions was built and then dropped at the
+    //- user's request — see openProfileTunnels() for what that costs.
+    a.group-context-menu-item(*ngIf='isSshProfileMenu', (click)='openProfileTunnels()', href='#')
+        .fa.fa-fw.fas.fa-link.me-2
+        | {{ 'Profile tunnels...' | translate }}
+    a.group-context-menu-item(*ngIf='activeWorkspace', (click)='hideInActiveWorkspace()', href='#')
+        .fa.fa-fw.fas.fa-eye-slash.me-2
+        | {{ 'Hide in this workspace' | translate }}
+
+.create-popup(
+    *ngIf='isRenameMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'Rename' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    input.form-control.form-control-sm.mt-1(
+        type='text',
+        [(ngModel)]='renameValue',
+        (keydown.enter)='confirmRename()',
+        (keydown.escape)='closeContextMenu()'
+    )
+    button.btn.btn-sm.btn-primary.mt-2((click)='confirmRename()') {{ 'Rename' | translate }}
+
+.create-popup(
+    *ngIf='isCreateGroupMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'New folder' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    input.form-control.form-control-sm.mt-1(
+        type='text',
+        [(ngModel)]='newGroupName',
+        [placeholder]="'Folder name' | translate",
+        (keydown.enter)='createGroup()'
+    )
+    button.btn.btn-sm.btn-primary.mt-2((click)='createGroup()') {{ 'Create' | translate }}
+
+.create-popup(
+    *ngIf='isCreateProfileMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'New profile' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    .create-profile-list
+        a.create-profile-item(
+            *ngFor='let e of profileTemplates',
+            (click)='pickProfileTemplate(e)',
+            href='#'
+        )
+            profile-icon.me-2([icon]='e.template.icon')
+            span {{ e.template.name }}
+
+.create-popup(
+    *ngIf='isConfirmDeleteProfileMode && contextMenuProfile',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'Delete the profile' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    .small.mb-2 {{ 'Delete "{name}"? This action is irreversible.' | translate:{ name: contextMenuProfile.name } }}
+    .d-flex.gap-2
+        button.btn.btn-sm.btn-danger((click)='deleteProfile(contextMenuProfile)') {{ 'Delete' | translate }}
+        button.btn.btn-sm.btn-secondary((click)='closeContextMenu()') {{ 'Cancel' | translate }}
+
+.group-context-menu(
+    *ngIf='contextMenuWorkspace && isWorkspaceMenuMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .group-context-menu-header
+        span.no-wrap {{ contextMenuWorkspace.name }}
+    a.group-context-menu-item((click)='openRenameWorkspacePrompt()', href='#')
+        .fa.fa-fw.fas.fa-i-cursor.me-2
+        | {{ 'Rename...' | translate }}
+    a.group-context-menu-item((click)='openIconPicker()', href='#')
+        .fa.fa-fw.fas.fa-icons.me-2
+        | {{ 'Icon...' | translate }}
+    a.group-context-menu-item((click)='openWorkspaceColorPicker()', href='#')
+        .fa.fa-fw.fas.fa-palette.me-2
+        | {{ 'Color...' | translate }}
+    a.group-context-menu-item((click)='copyWorkspace()', href='#')
+        .fa.fa-fw.fas.fa-copy.me-2
+        | {{ 'Copy (JSON)' | translate }}
+    a.group-context-menu-item((click)='confirmDeleteWorkspacePrompt()', href='#')
+        .fa.fa-fw.fas.fa-trash.me-2
+        | {{ 'Delete' | translate }}
+
+//- Opened by .workspace-bar-compact (openWorkspaceSwitcher()) — the same
+//- entries .workspace-bar itself would show, one per row instead of one per
+//- tab. NOT a contextMenuMode popup: it has its own flag and its own fixed
+//- coordinates (anchored under the compact bar), so the manage popups opened
+//- from its "⋯" buttons render BESIDE it while it stays on screen — see the
+//- workspaceSwitcherOpen field's comment in the .ts. Left-click on a row
+//- switches workspace and closes it (terminal action, inside
+//- selectWorkspace()). Management goes through the row's own "⋯" button, not
+//- a right-click on the row — see onWorkspaceTabContextMenu()'s comment for
+//- why that was tried and reverted.
+.group-context-menu.workspace-switcher-menu(
+    *ngIf='workspaceSwitcherOpen',
+    [style.left.px]='workspaceSwitcherX',
+    [style.top.px]='workspaceSwitcherY',
+    (click)='$event.stopPropagation()'
+)
+    a.group-context-menu-item(
+        [class.active]='activeWorkspaceId === "all"',
+        (click)='selectWorkspace("all")',
+        href='#'
+    ) {{ 'All' | translate }}
+    a.group-context-menu-item(
+        *ngFor='let ws of workspaces',
+        [class.active]='activeWorkspaceId === ws.id',
+        (click)='selectWorkspace(ws.id)',
+        [title]='ws.name',
+        href='#'
+    )
+        profile-icon.me-2(*ngIf='ws.icon', [icon]='ws.icon')
+        span.me-auto.no-wrap {{ ws.name }}
+        .workspace-color-dot(*ngIf='ws.color', [style.background-color]='ws.color')
+        //- A `div`, not a nested `a`: the row itself is already `a.group-
+        //- context-menu-item`, and an anchor inside an anchor is invalid HTML
+        //- that the parser silently un-nests (same reasoning as the SFTP
+        //- drag shortcut and the profile row's own .action buttons — see
+        //- .actions/.action above for the established pattern). The event is
+        //- passed for its stopPropagation() only — it keeps this from also
+        //- bubbling into the row's own (click)='selectWorkspace(...)' above
+        //- (same pattern as focusTunnelSession()) — never for its
+        //- coordinates: the menu anchors on the switcher's edge, one fixed
+        //- spot for every row (see switcherPopupAnchor()).
+        .group-context-menu-item-btn(
+            (click)='openWorkspaceMenuFromSwitcher($event, ws)',
+            [title]="'Manage this workspace' | translate"
+        )
+            .fa.fa-fw.fas.fa-ellipsis-h
+    a.group-context-menu-item((click)='openCreateWorkspaceFromSwitcher($event)', href='#')
+        .fa.fa-fw.fas.fa-plus.me-2
+        | {{ 'New workspace...' | translate }}
+
+.create-popup(
+    *ngIf='isCreateWorkspaceMode',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'New workspace' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    input.form-control.form-control-sm.mt-1(
+        type='text',
+        [(ngModel)]='newWorkspaceName',
+        [placeholder]="'Workspace name' | translate",
+        (keydown.enter)='createWorkspace()'
+    )
+    button.btn.btn-sm.btn-primary.mt-2((click)='createWorkspace()') {{ 'Create' | translate }}
+    button.btn.btn-sm.btn-secondary.mt-1((click)='importWorkspaceFromClipboard()') {{ 'Import from the clipboard' | translate }}
+
+.create-popup(
+    *ngIf='isRenameWorkspaceMode && contextMenuWorkspace',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'Rename the workspace' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    input.form-control.form-control-sm.mt-1(
+        type='text',
+        [(ngModel)]='renameWorkspaceValue',
+        (keydown.enter)='confirmRenameWorkspace()',
+        (keydown.escape)='closeContextMenu()'
+    )
+    button.btn.btn-sm.btn-primary.mt-2((click)='confirmRenameWorkspace()') {{ 'Rename' | translate }}
+
+.create-popup(
+    *ngIf='isWorkspaceColorMode && contextMenuWorkspace',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'Workspace color' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    a.small.d-block.mb-1(
+        *ngIf='contextMenuWorkspace.color',
+        (click)='clearWorkspaceColor()',
+        href='#'
+    ) {{ 'Remove the color' | translate }}
+    .color-picker-grid
+        a.color-picker-item(
+            *ngFor='let c of workspaceColors',
+            [class.active]='contextMenuWorkspace.color === c.value',
+            [style.background-color]='c.value',
+            (click)='applyWorkspaceColor(c.value)',
+            [title]='c.name',
+            href='#'
+        )
+
+.create-popup(
+    *ngIf='isConfirmDeleteWorkspaceMode && contextMenuWorkspace',
+    [style.left.px]='contextMenuX',
+    [style.top.px]='contextMenuY',
+    (click)='$event.stopPropagation()'
+)
+    .icon-picker-header
+        span {{ 'Delete the workspace' | translate }}
+        a.icon-picker-close((click)='closeContextMenu()', href='#') ×
+    .small.mb-2 {{ 'Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.' | translate:{ name: contextMenuWorkspace.name } }}
+    .d-flex.gap-2
+        button.btn.btn-sm.btn-danger((click)='deleteWorkspace()') {{ 'Delete' | translate }}
+        button.btn.btn-sm.btn-secondary((click)='closeContextMenu()') {{ 'Cancel' | translate }}
+
+//- Footer bar at the bottom of the sidebar, in both views. Plugin signature +
+//- version on the left, settings gear on the right. Deliberately outside the
+//- profiles/SFTP *ngIf blocks: it belongs to the plugin, not to either view.
+//- A flow member of the tag's flex column, below the clipped content region —
+//- nothing can geometrically enter its strip, and its background is opaque by
+//- construction (see the SCSS), translucent themes included.
+.sidebar-plus-footer
+    //- Two outbound links. `openExternal()` is mandatory here, not a plain
+    //- href: a bare navigation inside Electron would replace the whole app
+    //- window with the target page. Same call the tunnel rows already use.
+    .sidebar-plus-footer-brand.no-wrap
+        a.footer-name(
+            (click)='openExternalLink(repositoryUrl, $event)',
+            [title]="'Open the project repository' | translate",
+            href='#'
+        ) better-sidebar
+        span.footer-by  by
+        a.footer-by-author(
+            (click)='openExternalLink(authorUrl, $event)',
+            [title]="'Open the author profile on GitHub' | translate",
+            href='#'
+        ) TooMuhtsh
+        span.footer-version v{{ pluginVersion }}
+    a.sidebar-plus-gear(
+        (click)='openPluginSettings()',
+        [title]="'Better Sidebar settings' | translate",
+        href='#'
+    )
+        .fa.fa-fw.fas.fa-cog

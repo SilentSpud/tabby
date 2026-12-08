@@ -1,0 +1,1486 @@
+// `:host` doesn't work here: this stylesheet is injected as plain global CSS
+// (style-loader, via a side-effect `import`), never processed by Angular's
+// template compiler — `:host` only has meaning inside a real Shadow DOM
+// root, which this app doesn't use. Target the actual custom element tag
+// instead so this rule (position, background, border) actually applies —
+// without it, .grabber's `position: absolute` had no positioned ancestor to
+// anchor to and fell back to the viewport as its containing block.
+// Height of the footer bar at the bottom of the sidebar. Declared up here
+// rather than next to its own rules further down because the floating popups
+// (which come first in this file) reserve the same strip: nothing may sit on
+// top of the footer, the same rule the layout enforces for the content region.
+$sidebar-footer-height: 26px;
+
+sidebar-plus-tree {
+    // A column of two flow members — the content region and the footer. The
+    // footer used to be absolute over a padding-bottom reserve, which was a
+    // *geometric* convention: any overflow (short window, capped lists) slid
+    // under it, visibly so with a translucent theme. In flow, the footer owns
+    // its strip structurally — nothing can enter it.
+    display: flex;
+    flex-direction: column;
+    background-color: var(--theme-bg-more-2);
+    position: relative;
+    border-right: 1px solid var(--theme-secondary);
+}
+
+// The toggle hotkey's hidden state (SidebarPlusVisibilityService). Needed
+// because the browser's own `[hidden] { display: none }` is a user-agent rule,
+// which any author rule wins over — the `display: flex` just above included.
+sidebar-plus-tree[hidden] {
+    display: none;
+}
+
+// The macOS traffic lights (#13, see `macInset` in the component): a strip as
+// tall as the tab bar on top, so the first row starts below the window
+// buttons. Taken from the `:host(.mac-inset)` rule of Tabby's own profile
+// tree, drag region included: the strip stands in for the title bar this
+// frame does not have, and the window has to stay movable from it.
+// `--tabs-height` is set by Tabby on <app-root>, which this sidebar sits in.
+sidebar-plus-tree.sidebar-plus-mac-inset {
+    padding-top: var(--tabs-height);
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--tabs-height);
+        -webkit-app-region: drag;
+    }
+}
+
+// Scoped to the component's own tag, not left as a bare `input` selector.
+// This stylesheet is injected as plain global CSS (see the note above), so an
+// unqualified `input { ... }` restyled every text field in Tabby — settings,
+// modals, the SSH password prompt — not just this sidebar's.
+//
+// The tag selector is enough: every input this plugin renders is a descendant
+// of <sidebar-plus-tree>. The floating popups (.create-popup,
+// .group-context-menu) are `position: fixed`, which changes their containing
+// block but never reparents them; only CDK's drag preview/placeholder are
+// moved out to <body>, and those contain no input.
+sidebar-plus-tree input {
+    border: 1px solid var(--theme-secondary);
+}
+
+// Scoped to the plugin's tag for the same reason as the input rule above:
+// this file is global CSS, and `.view-mode-bar` is generic enough to collide.
+sidebar-plus-tree .view-mode-bar {
+    gap: .25rem;
+    margin-bottom: .35rem;
+
+    .view-mode-tab {
+        display: inline-flex;
+        align-items: center;
+        flex: 1 1 0;
+        justify-content: center;
+        padding: .15rem .5rem;
+        border-radius: .2rem;
+        font-size: .75rem;
+        color: inherit;
+        text-decoration: none;
+        background-color: var(--theme-bg-more-2);
+        border: 1px solid var(--theme-secondary);
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        &.active {
+            background-color: var(--theme-primary);
+            color: var(--theme-bg);
+            border-color: var(--theme-primary);
+        }
+    }
+}
+
+// Scoped to the plugin's tag, like the .view-mode-bar rules above: this file
+// is injected as global CSS, and these class names are generic enough to hit
+// the rest of Tabby otherwise.
+//
+// The row styles are deliberately restated here rather than shared with
+// `.tree-item`: that block is nested inside `.sidebar-plus-tree`, and this
+// section sits *above* it as a sibling, so none of it would apply.
+sidebar-plus-tree .active-sessions {
+    // Like .active-tunnels below: an item of the sidebar's flex column would
+    // otherwise default to `flex-shrink: 1` and be squeezed by the SFTP panel
+    // (`flex-grow-1`) sitting right under it — the box shrinks, its rows don't,
+    // and the overflow lands on top of the panel.
+    flex: 0 0 auto;
+    margin-bottom: .35rem;
+
+    .active-sessions-header {
+        display: flex;
+        align-items: center;
+        padding: .15rem .25rem;
+        border-radius: .2rem;
+        font-size: .7rem;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: var(--theme-secondary-fg);
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        .fa-chevron-right,
+        .fa-chevron-down {
+            font-size: .6rem;
+        }
+    }
+
+    .active-sessions-count {
+        font-size: .65rem;
+        padding: 0 .3rem;
+        border-radius: .5rem;
+        background-color: var(--theme-secondary);
+    }
+
+    // Four rows visible, the rest on scroll. The block sits above the SFTP
+    // panel and is not compressible (`flex: 0 0 auto` above), so without a cap
+    // a dozen open sessions would squeeze the panel down to nothing in SFTP
+    // view. The cap is on this wrapper, not on .active-sessions, so the header
+    // and its counter stay visible while the list scrolls under them.
+    //
+    // 7rem = 4 × 1.75rem, the row height fixed just below. Both values move
+    // together — a row is .25rem of padding twice plus its 1.25rem line.
+    .active-sessions-list {
+        max-height: 7rem;
+        overflow-y: auto;
+    }
+
+    .active-session {
+        display: flex;
+        align-items: center;
+        position: relative;
+        overflow: hidden;
+        padding: .25rem;
+        // Pinned rather than inherited from Tabby's body line-height: the
+        // max-height above is derived from it, and an inherited value would
+        // make the cap land on 3.5 or 4.5 rows depending on the theme.
+        line-height: 1.25rem;
+        border-radius: .3rem;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+
+            .actions {
+                display: flex;
+            }
+        }
+
+        // The pane currently in view. A left bar rather than a filled
+        // background: the row is already highlighted on hover, and two
+        // background states on the same row are indistinguishable in passing.
+        &.focused {
+            box-shadow: inset 2px 0 0 var(--theme-primary);
+        }
+
+        .status-dot {
+            flex: 0 0 auto;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            // Grey is the base, i.e. "no figure to show": latency not measured
+            // yet, or a server that opens no SFTP channel. The colours below
+            // override it.
+            background-color: var(--theme-secondary-fg);
+            opacity: .35;
+
+            // Green keeps its meaning — a session that answers promptly. The
+            // amber and red are latency, never connection state: a row is only
+            // in this list while its session is live.
+            &.status-dot-connected {
+                background-color: #3fb950;
+                opacity: 1;
+            }
+
+            &.status-dot-fair {
+                background-color: #d29922;
+                opacity: 1;
+            }
+
+            &.status-dot-poor {
+                background-color: #e5534b;
+                opacity: 1;
+            }
+        }
+
+        .session-uptime {
+            flex: 0 0 auto;
+            margin-left: .4rem;
+            font-size: .65rem;
+            opacity: .5;
+        }
+
+        // Same box as .session-uptime, which it replaces on the row while a
+        // transfer is running — a touch more opaque since it is live activity
+        // rather than ambient elapsed time.
+        .session-transfer {
+            flex: 0 0 auto;
+            margin-left: .4rem;
+            font-size: .65rem;
+            opacity: .75;
+        }
+
+        .fw-20 {
+            width: 20px;
+        }
+
+        profile-icon {
+            width: 15px;
+            height: 15px;
+        }
+
+        .actions {
+            display: none;
+            position: absolute;
+            right: 0;
+            flex-direction: row;
+            height: 100%;
+            padding: .25rem;
+            background: var(--theme-secondary);
+
+            .action {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                height: 100%;
+                font-size: .6rem;
+                background-color: var(--theme-bg-more-2);
+                border-radius: .2rem;
+                padding: 0 .34rem;
+
+                &:hover {
+                    background-color: var(--theme-primary);
+                    color: var(--theme-secondary);
+                }
+            }
+        }
+    }
+}
+
+// Active sessions at the bottom (`activeSessionsPosition: 'bottom'`, off by
+// default). Taken from the fork of miller806 and adapted. The fork moved the
+// block in the template, but here it keeps its single place and `order: 2`
+// sends it after every other member of the content column. In the profiles
+// view it lands under the tree, in the SFTP view under the panel and the
+// transfers. The footer is outside that column, so it stays below.
+//
+// `margin-top: auto` keeps the block against the bottom when nothing above it
+// grows (the hidden items panel replaces the tree). The block stays
+// `flex: 0 0 auto` as at the top, because a shrinkable block would be squeezed
+// in proportion to the SFTP panel's content height. The 25% cap is what keeps
+// it from eating a short window, and the list scrolls inside it.
+sidebar-plus-tree.sidebar-plus-sessions-bottom .active-sessions {
+    order: 2;
+    display: flex;
+    flex-direction: column;
+    max-height: 25%;
+    overflow: hidden;
+    margin-top: auto;
+    margin-bottom: 0;
+    padding-top: .25rem;
+    border-top: 1px solid var(--theme-secondary);
+
+    .active-sessions-header {
+        flex: 0 0 auto;
+    }
+
+    .active-sessions-list {
+        flex: 0 1 auto;
+        min-height: 0;
+    }
+}
+
+// The multi-selection bar floats over the bottom of the content column, which
+// is where the sessions sit in this mode: it covered them and the footer. Here
+// it joins the column instead, just above the sessions (`order: 1`), and the
+// tree, a scroll container, gives up the room it takes.
+sidebar-plus-tree.sidebar-plus-sessions-bottom .selection-bar {
+    position: relative;
+    order: 1;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    flex: 0 0 auto;
+    margin: .25rem 0;
+    box-shadow: none;
+}
+
+.workspace-bar {
+    gap: .25rem;
+    margin-bottom: .35rem;
+
+    .workspace-tab {
+        position: relative; // anchors .workspace-color-dot below
+        display: inline-flex;
+        align-items: center;
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: .15rem .5rem;
+        border-radius: .2rem;
+        font-size: .75rem;
+        color: inherit;
+        text-decoration: none;
+        background-color: var(--theme-bg-more-2);
+        border: 1px solid var(--theme-secondary);
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        &.active {
+            background-color: var(--theme-primary);
+            color: var(--theme-bg);
+            border-color: var(--theme-primary);
+        }
+
+        // Sized to the tab's own font-size/line-height rather than the
+        // 15px used elsewhere in this file (tree rows, drag previews): those
+        // sit in a taller row, this one must add zero height to a tab whose
+        // whole box is .15rem padding + .75rem text.
+        profile-icon {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+        }
+
+        // Discreet marker only — never a filled background, which would make
+        // an active/inactive tab and a colored/uncolored one indistinguishable
+        // at a glance. Absolutely positioned over the tab's own right padding
+        // so it takes no part in the flex layout: a workspace gaining a color
+        // must not grow its tab by even one pixel.
+        .workspace-color-dot {
+            position: absolute;
+            top: 3px;
+            right: 4px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
+            pointer-events: none;
+        }
+    }
+
+    .workspace-tab-add {
+        max-width: none;
+        padding: .15rem .4rem;
+    }
+
+    // Set a little apart from the workspace tabs: it is laid over whichever
+    // of them is selected, not one more of them.
+    .workspace-tab-active-only {
+        max-width: none;
+        margin-right: .35rem;
+    }
+}
+
+// The 'dropdown' alternative to .workspace-bar above (workspaceSelectorMode,
+// an explicit setting — see the getter's own comment in the .ts). Same box
+// language as a single .workspace-tab rather than a copy-paste of it: this
+// isn't a tab, it is the one row that replaces the whole strip, so it
+// stretches full width and ends in a chevron instead of clipping at a fixed
+// max-width.
+.workspace-bar-compact {
+    width: 100%;
+    margin-bottom: .35rem;
+    padding: .15rem .5rem;
+    border-radius: .2rem;
+    font-size: .75rem;
+    color: inherit;
+    text-decoration: none;
+    background-color: var(--theme-bg-more-2);
+    border: 1px solid var(--theme-secondary);
+
+    &:hover {
+        background-color: var(--theme-secondary);
+    }
+
+    // Same reasoning as .workspace-tab profile-icon above: sized to this
+    // row's own .75rem text/.15rem padding rather than the 15px used by the
+    // tree rows and context menus elsewhere in this file.
+    profile-icon {
+        width: 12px;
+        height: 12px;
+        flex: 0 0 auto;
+    }
+
+    .fa-chevron-down {
+        flex: 0 0 auto;
+        font-size: .65rem;
+        opacity: .6;
+    }
+}
+
+// .workspace-color-dot's real rule lives nested under .workspace-bar
+// .workspace-tab above — reusing the bare class name here would inherit
+// nothing at all (piège #56: a selector that is descendant of another
+// component/context gives the illusion of sharing while silently applying no
+// style). Both contexts below want the dot laid out inline next to the name
+// instead of .workspace-tab's absolutely-positioned corner badge — .workspace-
+// bar-compact has a chevron after the name, and .workspace-switcher-menu's
+// rows are a vertical list, neither of which has a "corner" to pin a badge to.
+.workspace-bar-compact .workspace-color-dot,
+.workspace-switcher-menu .workspace-color-dot {
+    position: static;
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    margin-left: .3rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
+}
+
+// The popup opened by .workspace-bar-compact — same box as any other
+// .group-context-menu, just capped and scrollable: unlike the fixed-length
+// menus elsewhere in this file, its row count is the user's own workspace
+// count, and clampInViewport() only ever repositions a popup, it never
+// shrinks one.
+.workspace-switcher-menu {
+    max-height: 320px;
+    overflow-y: auto;
+
+    // No dedicated "current workspace" treatment exists yet on
+    // .group-context-menu-item elsewhere in this file — an inset bar rather
+    // than a filled background, so it stays legible layered under the
+    // existing :hover background instead of one flat color overriding
+    // another.
+    .group-context-menu-item.active {
+        box-shadow: inset 2px 0 0 var(--theme-primary);
+        font-weight: 600;
+    }
+
+    // The "⋯" management entry point — see onWorkspaceTabContextMenu()'s own
+    // comment for why it, not a right-click on the row, is the one wired to
+    // it in this popup. Dimmed at rest (present but clearly secondary to the
+    // row's own click-to-select) and brought up to full opacity only once
+    // the *row* is hovered, not the button itself — discoverable by moving
+    // the mouse onto the row at all, not by having to find the button first.
+    .group-context-menu-item-btn {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        margin-left: .3rem;
+        border-radius: .2rem;
+        opacity: .35;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            opacity: 1;
+            background-color: var(--theme-primary);
+            color: var(--theme-bg);
+        }
+    }
+
+    .group-context-menu-item:hover .group-context-menu-item-btn {
+        opacity: .75;
+    }
+}
+
+.sidebar-plus-tree {
+    max-height: 100%;
+    overflow-y: scroll;
+    scrollbar-width: none;
+
+    // An empty cdkDropList (e.g. a freshly created, still-empty folder) has
+    // 0 height, making it an almost impossible drop target for dragging a
+    // profile/subfolder into it. A small guaranteed height keeps it a real,
+    // reachable drop zone without adding a visually obtrusive empty gap.
+    //
+    // An empty folder stacks *two* of these strips right under its row
+    // (profiles-<id>, then groups-<id>) with nothing to visually tell them
+    // apart — CDK tags the one actually compatible with the in-progress drag
+    // via .cdk-drop-list-receiving, so surface that rather than leaving both
+    // silently identical.
+    //
+    // CRITICAL: this highlight must never change the element's *size*.
+    // A `min-height` that grows on .cdk-drop-list-receiving reflows the whole
+    // tree the instant a drag starts — CDK marks every connected list as
+    // receiving at once, so with N collapsed folders above the cursor
+    // everything below jumps down by N × the growth. Measured 2026-07-28 with
+    // a 8px → 26px growth: the tree shifted ~90px mid-drag, so the folder the
+    // user aimed at was no longer under the pointer and the drop landed on a
+    // completely different list. Highlight with colour/outline only.
+    // These two strips are not decoration — they ARE the drop targets.
+    // "Nest folder A into folder B" is expressed, in CDK's model, as dropping
+    // onto B's own children list, which sits under B's row and collapses to
+    // zero height whenever B is collapsed or has no sub-folder yet. Left at
+    // their natural size they are unaimable, and padding them out adds dead
+    // space under every single folder.
+    //
+    // So when (and only when) such a list is empty, it is made 16px tall and
+    // pulled back up by exactly the same amount: its margin box contributes
+    // 0px to the flow — the tree gets *tighter* than an 8px spacer, not
+    // taller — while its border box overlays the bottom half of the folder
+    // row above it. Dropping on the lower half of a folder's row therefore
+    // means "into this folder", the upper half still belongs to the parent
+    // list and means "reorder next to it".
+    //
+    // `pointer-events` is what makes the overlay safe: while nothing is being
+    // dragged the box is transparent to the mouse, so it never steals a click
+    // meant for the folder row (collapse toggle, context menu). CDK caches
+    // each list's clientRect at drag start, and pointer-events does not
+    // affect layout, so the cached rect is already the full 16px box; only
+    // `elementFromPoint` needs the box to become solid, and that is exactly
+    // what the receiving state below turns on.
+    //
+    // Do NOT express this by growing the box on `.cdk-drop-list-receiving`
+    // instead. That fails twice over: CDK flags every connected list at once,
+    // so growth reflows the whole tree mid-drag (measured: ~90px jump, the
+    // aimed-at folder no longer under the pointer), and the class is only
+    // emitted *after* `_startReceiving()` has already cached the old rect, so
+    // `_canReceive` compares against a box that no longer exists and the drop
+    // silently never registers.
+    div[id^='profiles-']:empty,
+    div[id^='groups-']:empty {
+        position: relative;
+        z-index: 1;
+        min-height: 16px;
+        margin-top: -16px;
+        pointer-events: none;
+    }
+
+    // `pointer-events` only — deliberately no outline/background here. The
+    // feedback that matters is CDK's own: the dragged row's placeholder moves
+    // into the folder as soon as it is the active target, which already shows
+    // exactly where the item will land. Painting the strips on top of that
+    // just adds boxes flickering across the tree.
+    div[id^='profiles-'].cdk-drop-list-receiving,
+    div[id^='groups-'].cdk-drop-list-receiving {
+        pointer-events: auto;
+    }
+
+    .fw-20 {
+        width: 20px;
+    }
+
+    .fas.fa-chevron-right,
+    .fas.fa-chevron-down {
+        font-size: .7rem;
+    }
+
+    .favorite-badge {
+        font-size: .65rem;
+        color: #e8b923;
+    }
+
+    // Dimmer than the star: a note is worth noticing, not worth competing with
+    // the favourite mark for attention. The tooltip carries the text.
+    .note-badge {
+        font-size: .62rem;
+        opacity: .55;
+        cursor: help;
+    }
+
+    // Tags (`showTags`), right after the name. The name has priority over
+    // them. A shrink factor far above the name's makes the pills absorb
+    // nearly all of the missing width, and only once they are gone does the
+    // name lose letters or, with wrapNames, wrap (#10, #18).
+    //
+    // Pills that no longer fit wrap onto a second line, which the fixed
+    // height hides. So a pill is either whole or gone, except a lone first
+    // one, which shortens with an ellipsis before it goes.
+    .profile-tags {
+        display: flex;
+        flex-wrap: wrap;
+        flex: 0 100000 auto;
+        min-width: 0;
+        height: 15px;
+        gap: 3px;
+        overflow: hidden;
+    }
+
+    // The hue is one of eight picked from the tag's text (profileTags.ts), the lightness from
+    // the row. The text mixes a mid tone of the hue with the row's own text
+    // colour, so it stays dark on a light theme and light on a dark one, and
+    // keeps the contrast of the theme's text with a tint on top. oklch gives
+    // every hue the same perceived lightness, so a yellow tag reads as well
+    // as a blue one. The fork's fixed pastel (hsl at 72% lightness) was
+    // near invisible on a white background.
+    //
+    // The text takes only 20% of the hue: at 45%, a test in Tabby's light
+    // theme measured 3.7 to 4.0:1 at this 10px size, under the 4.5:1 aim
+    // (dark themes were fine). The hue now shows mostly through the border
+    // (60%) and the 12% tint behind the text, which leaves the text close to
+    // the theme's own colour and its contrast.
+    .profile-tag {
+        --sidebar-plus-tag-color: oklch(62% .16 var(--sidebar-plus-tag-hue, 0));
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 7rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: 0 5px;
+        border: 1px solid color-mix(in srgb, var(--sidebar-plus-tag-color) 60%, transparent);
+        border-radius: 4px;
+        font-size: 10px;
+        line-height: 13px;
+        color: color-mix(in oklab, var(--sidebar-plus-tag-color) 20%, currentColor);
+        background-color: color-mix(in srgb, var(--sidebar-plus-tag-color) 12%, transparent);
+    }
+
+    .status-dot {
+        flex: 0 0 auto;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: var(--theme-secondary-fg);
+        opacity: .35;
+
+        &.status-dot-connected {
+            background-color: #3fb950;
+            opacity: 1;
+        }
+
+        &.status-dot-error {
+            background-color: #e5534b;
+            opacity: 1;
+        }
+    }
+
+    profile-icon {
+        width: 15px;
+        height: 15px;
+    }
+
+    .tree-item {
+        text-decoration: none;
+        color: inherit;
+        padding: .25rem 0;
+        padding-right: .25rem;
+        border-radius: .3rem;
+        cursor: pointer;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        align-items: center;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+
+            .actions {
+                display: flex;
+            }
+        }
+
+        // The only persistent sign that a row is selected now that the tick
+        // boxes are gone, so it has to read at a glance against the plain hover
+        // state. The accent bar is an inset box-shadow rather than a border on
+        // purpose: it paints inside the existing box and changes no geometry,
+        // which a drop target must never do mid-drag (piège #25).
+        &.selected {
+            background-color: var(--theme-secondary);
+            box-shadow: inset 2px 0 0 var(--theme-primary);
+        }
+
+        // The result the arrows point at (#15), which Enter opens. Outlined
+        // rather than barred, to stay distinct from a selected row, and drawn
+        // inside the box for the same no-geometry reason as `.selected`.
+        &.keyboard-active {
+            background-color: var(--theme-secondary);
+            box-shadow: inset 0 0 0 1px var(--theme-primary);
+        }
+
+        // Hides the rest of a dragged multi-selection so the batch visibly
+        // leaves as one.
+        //
+        // `visibility`, never `display: none`, and this is not a style
+        // preference. Collapsing the rows out of the flow shrinks the list by a
+        // row height each: measured on the real bug, the pointer — still
+        // holding the row it grabbed — ended up *below* every remaining row, so
+        // updateHoveredProfile() found nothing, the placement fell back to
+        // CDK's index and the drop silently became a no-op. It also invalidates
+        // the container rects CDK caches at drag start (piège #25). Keeping the
+        // space costs a transient gap where the rows were, and keeps every
+        // measurement — mine and CDK's — valid.
+        &.drag-hidden {
+            visibility: hidden;
+        }
+
+        .actions {
+            display: none;
+            position: absolute;
+            right: 0;
+            flex-direction: row;
+            gap: .25rem;
+            height: 100%;
+            padding: .25rem;
+            background: var(--theme-secondary);
+
+            .action {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                height: 100%;
+                font-size: .6rem;
+                background-color: var(--theme-bg-more-2);
+                border-radius: .2rem;
+                padding: 0 .34rem;
+
+                &:hover {
+                    background-color: var(--theme-primary);
+                    color: var(--theme-secondary);
+                }
+
+                .fa-star.fas {
+                    color: #e8b923;
+                }
+            }
+        }
+
+        // "Imbriquer" feedback, distinct from the plain reorder CDK already
+        // shows: the one folder row currently under the pointer in nest mode
+        // — lower half of its own row for a folder dragged onto it, or the
+        // folder whose profile list a dragged profile has entered — see
+        // isNestTarget() in the component, which decides which. Kept last in
+        // this block so it wins the specificity tie against :hover/.selected
+        // above through source order alone.
+        //
+        // Background + inset box-shadow only, same reasoning as `.selected`
+        // above: neither affects layout, so CDK's cached drop-list rects stay
+        // valid while this toggles mid-drag (piège #25/#28) — no border, no
+        // min-height/margin change, ever.
+        &.sidebar-plus-nest-target {
+            background-color: color-mix(in srgb, var(--theme-primary) 22%, transparent);
+            box-shadow: inset 0 0 0 1.5px var(--theme-primary);
+        }
+    }
+
+    .cdk-drop-list-dragging .tree-item:not(.cdk-drag-placeholder) {
+        transition: transform 200ms cubic-bezier(0, 0, .2, 1);
+    }
+}
+
+// CDK moves the drag *preview* into an overlay appended to <body>, outside
+// this component's DOM subtree — so this rule cannot be nested under
+// `sidebar-plus-tree`, an ancestor-scoped selector would never match it.
+//
+// It is not left on the bare `.cdk-drag-preview` class either: this stylesheet
+// is global CSS and Tabby's own tab bar uses CDK drag-drop, so reordering tabs
+// used to pick up the background, radius and shadow below. `cdkDragPreviewClass`
+// is CDK's own input for exactly this — it adds the class to the preview
+// wrapper, the element CDK creates and styles inline, which no template of
+// ours can otherwise reach (the `*cdkDragPreview` content sits *inside* it).
+// Set on all three draggables in the template.
+.sidebar-plus-drag-preview {
+    box-sizing: border-box;
+    border-radius: .3rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+    background-color: var(--theme-bg-more-2);
+    opacity: .9;
+
+    .actions {
+        display: none !important;
+    }
+}
+
+// Lives outside `sidebar-plus-tree` for the same reason as the preview rule
+// above: CDK relocates the preview into a body-level overlay, so an
+// ancestor-scoped selector would never match it. These two class names are
+// ours and appear nowhere else in Tabby, so they need no further narrowing.
+.profile-drag-preview {
+    display: flex;
+    align-items: center;
+    padding: .25rem .5rem;
+    font-size: .8rem;
+
+    profile-icon {
+        width: 15px;
+        height: 15px;
+    }
+
+    .drag-count {
+        margin-left: .5rem;
+        padding: 0 .35rem;
+        border-radius: .6rem;
+        font-size: .7rem;
+        background-color: var(--theme-primary);
+        color: var(--theme-secondary);
+    }
+}
+
+.group-drag-preview {
+    display: flex;
+    align-items: center;
+    padding: .25rem .5rem;
+    border-radius: .3rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+    background-color: var(--theme-bg-more-2);
+    opacity: .9;
+
+    profile-icon {
+        width: 15px;
+        height: 15px;
+    }
+}
+
+// Scoped to the component's tag, unlike the preview above: the placeholder is
+// *not* relocated. `DragRef._startDragSequence()` does
+// `parent.replaceChild(placeholder, element)` — it takes the dragged row's
+// place inside the drop list it came from, and moves between lists as the
+// pointer does, so it never leaves this subtree (checked in the CDK 15.2
+// source, not assumed from the preview's behaviour).
+//
+// That matters because Tabby's own tab bar is a CDK drop list too: left
+// global, the `!important` collapse below applied to a tab being reordered.
+sidebar-plus-tree {
+    .cdk-drag-placeholder {
+        // Zero height rather than `display: none`: CDK animates the preview onto
+        // the placeholder's box when the drag ends, and a display:none placeholder
+        // has no box at all — the drop event then never fires. Collapsing it
+        // instead keeps the box measurable while stopping it from reserving a
+        // row's worth of space, which is what makes the tree shift under the
+        // pointer every time the item enters or leaves a folder.
+        height: 0 !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden;
+        opacity: 0;
+    }
+}
+
+// Not scoped to the tag, and not on the bare `.cdk-drag-animating` either:
+// CDK puts that class on the *preview* (`_animatePreviewToPlaceholder`), which
+// lives in the body-level overlay, so the tag cannot reach it — and left bare
+// it gave Tabby's tab bar this transition too. Combined with our own preview
+// class, it applies to this sidebar's drags and nothing else.
+.sidebar-plus-drag-preview.cdk-drag-animating {
+    transition: transform 200ms cubic-bezier(0, 0, .2, 1);
+}
+
+// `.grabber` is a class Tabby's native sidebar uses as well, and this file is
+// global CSS — qualified by the tag so the resize handle drawn here cannot
+// restyle a handle elsewhere in the app.
+sidebar-plus-tree .grabber {
+    position: absolute;
+    z-index: 10;
+    width: 6px;
+    height: 100%;
+    display: block;
+    top: 0;
+    right: -3px;
+    cursor: col-resize;
+    background-color: transparent;
+    transition: background-color 100ms ease;
+
+    &:hover,
+    &.resizing {
+        background-color: var(--theme-primary);
+    }
+}
+
+.group-context-menu,
+.group-context-submenu,
+.icon-context-menu {
+    position: fixed;
+    z-index: 100;
+    min-width: 140px;
+    padding: .25rem;
+    border-radius: .3rem;
+    // Deliberately --theme-bg (the base app/terminal background), not
+    // --theme-bg-more-2 like the sidebar itself (line ~10 above) — using
+    // the same shade as the sidebar made every floating menu/popup blend
+    // straight into it, hard to visually pick out on right-click.
+    background-color: var(--theme-bg);
+    border: 1px solid var(--theme-secondary);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+
+    .group-context-menu-header {
+        display: flex;
+        align-items: center;
+        padding: .35rem .5rem;
+        margin-bottom: .25rem;
+        border-bottom: 1px solid var(--theme-secondary);
+        font-weight: 600;
+        font-size: .85rem;
+        overflow: hidden;
+
+        profile-icon {
+            width: 15px;
+            height: 15px;
+            flex: 0 0 auto;
+        }
+    }
+
+    .group-context-menu-item {
+        display: flex;
+        align-items: center;
+        padding: .35rem .5rem;
+        border-radius: .2rem;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        // The icon-tile menu shows the icon being pinned instead of a generic
+        // star — sized like the .fa glyphs the other menu items use, so the
+        // labels stay aligned whichever kind of item is rendered.
+        profile-icon {
+            flex: 0 0 auto;
+            width: 15px;
+            height: 15px;
+        }
+    }
+
+    // Thin rule between logical groups (top-level actions / Manage /More /
+    // Delete) in the folder and profile menus — the same shade used for the
+    // header's own border, kept out of .group-context-submenu on purpose:
+    // the two submenu panels are single flat lists, nothing in them to split.
+    .group-context-menu-separator {
+        height: 1px;
+        margin: .25rem .2rem;
+        background-color: var(--theme-secondary);
+    }
+}
+
+// The carrying entry ("Manage"/"More") ends in a chevron pinned to the right
+// edge by .me-auto on the label right before it — never on the chevron
+// itself, so a short label still leaves the chevron flush right rather than
+// right after the text.
+.group-context-menu-item .fa-chevron-right {
+    opacity: .6;
+    font-size: .75rem;
+}
+
+// Shared box styling for the small floating popups anchored at
+// contextMenuX/Y (create-group, create-profile, rename...) — the header
+// (title + close button) is identical across all of them. The icon picker
+// and the tunnels editor used to be two more of these; both are centred
+// modals now (iconPickerModal.component.*, tunnelsModal.component.*), which
+// is why this rule no longer mentions them.
+.create-popup {
+    position: fixed;
+    z-index: 100;
+    width: 260px;
+    padding: .5rem;
+    border-radius: .3rem;
+    // Bounded, and scrolls inside itself past that.
+    max-height: calc(100vh - #{$sidebar-footer-height} - 1.5rem);
+    overflow-y: auto;
+    // Same reasoning as .group-context-menu above: --theme-bg, not the
+    // sidebar's --theme-bg-more-2, so these floating popups stand out too.
+    background-color: var(--theme-bg);
+    border: 1px solid var(--theme-secondary);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+
+    .icon-picker-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: .4rem;
+        font-size: .85rem;
+
+        .icon-picker-close {
+            color: inherit;
+            text-decoration: none;
+            font-size: 1.1rem;
+            line-height: 1;
+            opacity: .6;
+
+            &:hover {
+                opacity: 1;
+            }
+        }
+    }
+}
+
+// Workspace color picker — same swatch-grid idea as the icon picker's own
+// grid (now in iconPickerModal.component.scss), but the tiles are plain
+// color circles (no profile-icon glyph) and live inside a .create-popup —
+// it has no search box or favorites/recent sections to make room for.
+.color-picker-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-bottom: .4rem;
+
+    .color-picker-item {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        cursor: pointer;
+        border: 2px solid transparent;
+        // Every swatch gets a hairline outline of its own regardless of
+        // theme/hover/active state — without it the lightest colors (yellow)
+        // would blend straight into a light background with no boundary at
+        // all, active or not.
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+
+        &:hover {
+            border-color: var(--theme-secondary);
+        }
+
+        &.active {
+            border-color: var(--theme-primary);
+        }
+    }
+}
+
+.btn-hidden-toggle {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 .5rem;
+    color: inherit;
+    background-color: transparent;
+    border: 1px solid var(--theme-secondary);
+
+    &:hover {
+        background-color: var(--theme-secondary);
+    }
+
+    &.active {
+        background-color: var(--theme-primary);
+        color: var(--theme-bg);
+        border-color: var(--theme-primary);
+    }
+}
+
+// Pinned to the bottom of the sidebar rather than left in the flow under the
+// filter bar: at the top it sat between the controls and the tree, pushing the
+// whole tree down by two lines every time a selection existed. Anchored on the
+// <sidebar-plus-tree> tag, which is already position: relative for .grabber.
+// `right` clears the resize grabber so it stays grabbable.
+// Reuses .active-sessions-header/-count from the sessions block above, so the
+// two live-state sections read as one family. Scoped to the plugin's tag —
+// left unscoped it was global CSS matching any `.active-tunnels` elsewhere in
+// Tabby. Note that most rules in this file are *not* scoped that way: only this
+// one, `sidebar-plus-tree`, `… input`, `… .view-mode-bar`, `… .active-sessions`,
+// `… .grabber` and `… .cdk-drag-placeholder` are. The rest carry class names
+// that appear nowhere in Tabby — checked against the installed app's
+// builtin-plugins, which is how `.grabber` was found to collide in the first
+// place. See the note above `.sidebar-plus-drag-preview` for the two rules that
+// cannot be scoped at all.
+sidebar-plus-tree .active-tunnels {
+    flex: 0 0 auto;
+    margin-bottom: .35rem;
+
+    .active-tunnel {
+        display: flex;
+        align-items: center;
+        padding: .15rem .25rem;
+        border-radius: .3rem;
+        text-decoration: none;
+        color: inherit;
+        font-size: .75rem;
+        overflow: hidden;
+        position: relative;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        .tunnel-icon {
+            font-size: .6rem;
+            opacity: .6;
+        }
+
+        // The state word sits between the label and the session name, in the
+        // same quiet register as `.tunnel-session` — the row's dimming and
+        // colour carry the state, the word only names it.
+        .tunnel-state {
+            font-size: .65rem;
+            opacity: .7;
+            margin-left: .4rem;
+            font-style: italic;
+            white-space: nowrap;
+        }
+
+        // A cut session's tunnel, kept while a reconnection is possible: the
+        // whole row steps back rather than changing colour — it may come back,
+        // it has not failed.
+        &.tunnel-waiting {
+            opacity: .5;
+        }
+
+        // A forward the reconnection did not bring back: this one *is* bad
+        // news, hence a colour and not just a dimming. Theme variable first,
+        // with a fallback for themes that do not define it.
+        &.tunnel-lost {
+            color: var(--bs-warning, #d9a406);
+        }
+
+        // Which session carries the tunnel, kept on the row rather than folded
+        // away: with several sessions open, a description alone does not say
+        // where the tunnel runs.
+        .tunnel-session {
+            font-size: .65rem;
+            opacity: .5;
+            margin-left: .4rem;
+            max-width: 35%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 0 1 auto;
+        }
+
+        // Unlike the profile rows', these buttons stay put instead of appearing
+        // on hover: as an absolutely-positioned overlay they covered the
+        // session name, and a tunnel you cannot open without hovering first is
+        // one you forget is openable. Laid out in flow, so the session name is
+        // sized around them rather than under them.
+        .actions {
+            display: flex;
+            flex: 0 0 auto;
+            flex-direction: row;
+            gap: .2rem;
+            margin-left: .35rem;
+
+            .action {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                font-size: .6rem;
+                opacity: .55;
+                border-radius: .2rem;
+                padding: .1rem .28rem;
+
+                &:hover {
+                    opacity: 1;
+                    background-color: var(--theme-primary);
+                    color: var(--theme-secondary);
+                }
+            }
+        }
+    }
+
+    .tunnel-details {
+        padding: .1rem .25rem .25rem 1.6rem;
+        font-size: .68rem;
+        opacity: .6;
+    }
+}
+
+// Reuses .active-sessions-header/-count like .active-tunnels above, for the
+// same "one family" reason — scoped to the plugin's tag, same rationale as
+// the two blocks above it.
+sidebar-plus-tree .recent-profiles {
+    flex: 0 0 auto;
+    margin-bottom: .35rem;
+
+    .recent-profile {
+        display: flex;
+        align-items: center;
+        padding: .25rem;
+        line-height: 1.25rem;
+        border-radius: .3rem;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        overflow: hidden;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+        }
+
+        .fw-20 {
+            width: 20px;
+        }
+
+        profile-icon {
+            width: 15px;
+            height: 15px;
+        }
+    }
+}
+
+.tunnel-badge {
+    font-size: .6rem;
+    opacity: .75;
+    color: var(--theme-primary);
+
+    // Configured but not mounted: present enough to warn, quiet enough not to
+    // be mistaken for a running tunnel.
+    &.tunnel-badge-idle {
+        opacity: .35;
+        color: inherit;
+    }
+}
+
+// Discreet on purpose, same size/opacity register as .tunnel-badge next to
+// it: an ↑/↓ is only ever shown for an `active` transfer (see
+// transferActivity() in the component), so unlike the tunnel badge it never
+// needs a dimmed "configured but idle" twin.
+.transfer-activity {
+    font-size: .6rem;
+    opacity: .75;
+    color: var(--theme-primary);
+}
+
+.selection-bar {
+    position: absolute;
+    left: .5rem;
+    right: .75rem;
+    bottom: .5rem;
+    z-index: 5;
+    padding: .3rem .4rem;
+    border-radius: .3rem;
+    font-size: .75rem;
+    background-color: var(--theme-bg-more-2);
+    border-left: 2px solid var(--theme-primary);
+    // It now floats over the bottom of the tree instead of displacing it, so it
+    // needs to read as a layer above rather than as another row.
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+
+    .selection-clear {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        opacity: .7;
+        font-size: .7rem;
+
+        &:hover {
+            opacity: 1;
+        }
+    }
+
+    .selection-hint {
+        margin-top: .1rem;
+        font-size: .68rem;
+        opacity: .6;
+        line-height: 1.2;
+    }
+}
+
+.hidden-items-panel {
+    overflow-y: auto;
+    max-height: 100%;
+
+    .hidden-item {
+        display: flex;
+        align-items: center;
+        padding: .3rem .25rem;
+        border-radius: .2rem;
+
+        &:hover {
+            background-color: var(--theme-secondary);
+
+            .action {
+                display: flex;
+            }
+        }
+
+        profile-icon {
+            width: 15px;
+            height: 15px;
+        }
+
+        .action {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            font-size: .7rem;
+            color: inherit;
+            text-decoration: none;
+            border-radius: .2rem;
+            background-color: var(--theme-bg-more-2);
+
+            &:hover {
+                background-color: var(--theme-primary);
+                color: var(--theme-secondary);
+            }
+        }
+    }
+}
+
+.create-popup {
+    .create-profile-list {
+        max-height: 250px;
+        overflow-y: auto;
+
+        .create-profile-item {
+            display: flex;
+            align-items: center;
+            padding: .35rem .25rem;
+            border-radius: .2rem;
+            color: inherit;
+            text-decoration: none;
+            cursor: pointer;
+
+            &:hover {
+                background-color: var(--theme-secondary);
+            }
+
+            profile-icon {
+                width: 15px;
+                height: 15px;
+            }
+        }
+    }
+}
+
+// Footer bar at the very bottom of the sidebar, a flow member of the tag's
+// flex column (see the top of this file for why it is no longer absolute).
+$footer-height: $sidebar-footer-height;
+
+// The content region: everything except the footer. It takes all the height
+// the footer leaves, and clips what it cannot fit — rows can no longer slide
+// under the footer, they stop existing above it. min-height: 0 is what lets
+// a flex child actually shrink below its content size.
+sidebar-plus-tree > .sidebar-plus-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+sidebar-plus-tree .sidebar-plus-footer {
+    flex: 0 0 auto;
+    height: $footer-height;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 6px 0 10px;
+    // Opaque whatever the theme: a solid base under the themed tint. A
+    // vibrancy/rgba theme color alone would let the desktop (or anything
+    // else) show through — the user asked for none of that, on both views.
+    background-color: #000;
+    background-image: linear-gradient(var(--theme-bg-more-2), var(--theme-bg-more-2));
+    border-top: 1px solid var(--theme-secondary);
+
+    .sidebar-plus-footer-brand {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 11px;
+        color: var(--theme-fg, inherit);
+        opacity: 0.55;
+
+        // The two links inherit the footer's own muted colour rather than the
+        // theme's link colour: this is a signature line, not a call to action.
+        // They only announce themselves on hover.
+        .footer-name,
+        .footer-by-author {
+            color: inherit;
+            text-decoration: none;
+
+            &:hover {
+                color: inherit;
+                text-decoration: underline;
+            }
+        }
+
+        .footer-name { font-weight: 600; }
+        .footer-by { opacity: 0.85; }
+        .footer-by-author { opacity: 0.85; }
+        .footer-version { margin-left: 4px; opacity: 0.85; }
+    }
+
+    // Now lives in the footer flow, no longer absolute. Enlarged from 14px on
+    // the user's call; translucent at rest, full on hover.
+    .sidebar-plus-gear {
+        flex: 0 0 auto;
+        font-size: 17px;
+        line-height: 1;
+        padding: 2px;
+        color: inherit;
+        opacity: 0.55;
+        text-decoration: none;
+
+        &:hover {
+            opacity: 1;
+            color: inherit;
+        }
+    }
+}
+
+// Long names on two lines instead of one ellipsis (#10, `wrapNames`, off by
+// default). `.item-name` marks the names it applies to: profiles and folders of
+// the tree, recent profiles, active sessions, tunnels. Folder names never had
+// `.no-wrap` and already wrapped without limit; they get the same two-line cap.
+//
+// Beats Tabby's global `.no-wrap` (nowrap + ellipsis, no !important) on
+// specificity alone. `overflow-wrap: anywhere` because a host name has no space
+// to break on. Rows keep `align-items: center`: a one-line row looks exactly as
+// before, and a two-line one has its icon and dot between its two lines.
+//
+// Row heights stop being uniform: the active sessions' 7rem cap then shows
+// fewer than four rows, and scrolls for the rest. The nest zone of a folder
+// drag is computed from the row's own rect (lower half), so it follows.
+sidebar-plus-tree.sidebar-plus-wrap-names .item-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+// No line limit (#18, `wrapNamesUnlimited`): the whole name, however many
+// lines it takes. Same wrapping rules as above, only the clamp goes.
+sidebar-plus-tree.sidebar-plus-wrap-names.sidebar-plus-wrap-unlimited .item-name {
+    display: block;
+    -webkit-line-clamp: none;
+    overflow: visible;
+}
+
+// Compact rows of the tree (`compactRows`, off by default). Taken from the
+// fork of miller806 and adapted. Profile and folder rows only, the other
+// blocks keep their own rows.
+//
+// The indent step must stay equal to the folder's chevron column, which is
+// what puts a profile's icon in the column of its sibling subfolders' icons
+// (#14). The template indents by `indentStep` (14 here), so the chevron
+// column shrinks to the same width and its chevron loses its margin to fit.
+// The icons and their column keep their size.
+//
+// Nothing here touches `white-space` or `.item-name`. The fork forced the
+// profile name onto one line, which silently broke wrapNames (#10, #18). The
+// pinned line-height only sets the height of each wrapped line.
+$compact-indent-step: 14px;
+
+sidebar-plus-tree.sidebar-plus-compact-rows .sidebar-plus-tree {
+    .tree-item {
+        min-height: 26px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        line-height: 20px;
+    }
+
+    .tree-item[data-group-id] > .fw-20:first-child {
+        flex: 0 0 $compact-indent-step;
+        width: $compact-indent-step;
+
+        // Bootstrap's `.ms-1` carries !important.
+        .fa {
+            margin-left: 0 !important;
+        }
+    }
+
+    .status-dot {
+        width: 5px;
+        height: 5px;
+    }
+
+    // The empty drop strips overlay the lower half of the folder row above
+    // them (see `.sidebar-plus-tree` higher up), so they follow its height.
+    // A fixed size per mode, never one that changes during a drag.
+    div[id^='profiles-']:empty,
+    div[id^='groups-']:empty {
+        min-height: 13px;
+        margin-top: -13px;
+    }
+}
