@@ -19,7 +19,11 @@
   "license": "MIT",
   "peerDependencies": {
     "@angular/core": "^15",
-    "tabby-local": "*"
+    "rxjs": "^7",
+    "tabby-core": "*",
+    "tabby-local": "*",
+    "tabby-ssh": "*",
+    "tabby-terminal": "*"
   },
   "devDependencies": {
     "@tauri-apps/api": "^2",
