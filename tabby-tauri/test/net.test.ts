@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import * as nodeNet from 'net'

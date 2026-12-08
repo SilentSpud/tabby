@@ -1,7 +1,28 @@
 {
-  "extends": "../tsconfig.json",
-  "exclude": ["node_modules", "dist", "typings", "src/**/*.tsx", "src/**/*.test.ts"],
+  "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": "src"
-  }
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "declarationDir": "typings",
+    "tsBuildInfoFile": "../node_modules/.cache/typings/tabby-local.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
+  ],
+  "references": [
+    {
+      "path": "../tabby-core"
+    },
+    {
+      "path": "../tabby-settings"
+    },
+    {
+      "path": "../tabby-terminal"
+    }
+  ]
 }

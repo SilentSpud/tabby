@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import colors from 'ansi-colors'
 import { _, Injectable, Injector, Platform, SelectorService, TabView, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
@@ -22,7 +21,6 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     session: SerialSession|null = null
     Platform = Platform
 
-    // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
         injector: Injector,
         private selector: SelectorService,

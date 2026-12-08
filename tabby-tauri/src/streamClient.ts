@@ -18,7 +18,7 @@ export const STREAM_ID_HEADER = 'x-stream-id'
 /** `{event, data, position}` from a stream's event channel */
 export interface StreamEventMessage {
     event: string
-    data?: any // eslint-disable-line @typescript-eslint/no-explicit-any
+    data?: any
     /** Output bytes sent before this event; absent from older backends */
     position?: number
 }

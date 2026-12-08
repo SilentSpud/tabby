@@ -25,7 +25,6 @@ export class WebHostApp extends HostAppService {
     }
 
     // Needed for injector metadata
-    // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
         injector: Injector,
     ) {

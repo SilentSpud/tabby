@@ -5,33 +5,30 @@
   "keywords": [
     "tabby-builtin-plugin"
   ],
-  "main": "dist/index.js",
-  "typings": "typings/index.d.ts",
-  "scripts": {
-    "build": "webpack --progress --color",
-    "watch": "webpack --progress --color --watch",
-    "lint:i18n": "node scripts/lint-i18n.js",
-    "test": "node --test scripts/test-sftp-clipboard.js scripts/test-os-clipboard.js"
-  },
-  "files": [
-    "dist",
-    "typings",
-    "THIRD-PARTY-NOTICES.md",
-    "CHANGELOG.md"
-  ],
   "author": "TooMuhtsh",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/TooMuhtsh/tabby-better-sidebar.git"
   },
-  "license": "MIT",
-  "devDependencies": {
-    "@iconify-json/mdi": "^1.2.3",
-    "@iconify-json/tabler": "^1.2.37",
+  "types": "typings/index.d.ts",
+  "files": [
+    "typings",
+    "THIRD-PARTY-NOTICES.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "lint:i18n": "node scripts/lint-i18n.js",
+    "test": "node --test scripts/test-sftp-clipboard.js scripts/test-os-clipboard.js"
+  },
+  "dependencies": {
     "dompurify": "^3.4.12",
     "filesize": "^11.0.22",
-    "fuzzy-search": "^3.2.1",
-    "@types/node": "22"
+    "fuzzy-search": "^3.2.1"
+  },
+  "devDependencies": {
+    "@iconify-json/mdi": "^1.2.3",
+    "@iconify-json/tabler": "^1.2.37"
   },
   "peerDependencies": {
     "solid-js": "^2.0.5",

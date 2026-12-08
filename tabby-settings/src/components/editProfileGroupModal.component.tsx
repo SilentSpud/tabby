@@ -89,7 +89,6 @@ export function EditProfileGroupModal<G extends ProfileGroup> (props: EditProfil
             cancelId: 1,
         })).response === 0) {
             update(g => {
-                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
                 delete g.defaults?.[provider.id]
             })
         }

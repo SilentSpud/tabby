@@ -119,7 +119,6 @@ export class SerialSession extends BaseSession {
         await super.destroy()
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-empty-function
     resize (_, __) {
         this.streamProcessor.resize()
     }

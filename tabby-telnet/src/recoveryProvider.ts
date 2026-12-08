@@ -1,5 +1,4 @@
-import { Injectable, Injector } from 'tabby-core'
-import { TabRecoveryProvider, NewTabParameters, RecoveryToken, ProfilesService } from 'tabby-core'
+import { Injectable, Injector, TabRecoveryProvider, NewTabParameters, RecoveryToken, ProfilesService } from 'tabby-core'
 
 import { TelnetTabComponent } from './components/telnetTab.component'
 

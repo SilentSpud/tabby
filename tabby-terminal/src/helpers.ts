@@ -21,7 +21,6 @@ export function getTerminalBackgroundColor (
     // - or new theme but profile-specific scheme is used
     const shouldUseCSBackground =
         !appTheme.followsColorScheme && config.store.terminal.background === 'colorScheme'
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         || appTheme.followsColorScheme && scheme?.name !== appColorScheme.name
 
     return shouldUseCSBackground && scheme ? scheme.background : null

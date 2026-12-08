@@ -1,7 +1,6 @@
-import { Injectable, Inject, Optional } from 'tabby-core'
+import { Injectable, Inject, Optional, BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
 import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
-import { BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
 import type { BootstrapData } from 'tabby-core'
 
 export interface Bounds {

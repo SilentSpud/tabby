@@ -16,7 +16,6 @@ export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetPr
     Platform = Platform
     session: TelnetSession|null = null
 
-    // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
         injector: Injector,
     ) {

@@ -5,20 +5,13 @@
   "keywords": [
     "tabby-builtin-plugin"
   ],
-  "main": "dist/index.js",
-  "typings": "typings/index.d.ts",
-  "scripts": {
-    "build": "webpack --progress --color --display-modules",
-    "watch": "webpack --progress --color --watch",
-    "prepare": "patch-package || exit 0"
-  },
-  "files": [
-    "dist",
-    "typings"
-  ],
   "author": "Tabby Developers",
   "license": "MIT",
-  "devDependencies": {
+  "types": "typings/index.d.ts",
+  "files": [
+    "typings"
+  ],
+  "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-image": "^0.9.0",
     "@xterm/addon-ligatures": "^0.10.0",
@@ -28,9 +21,10 @@
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "ansi-colors": "^4",
-    "dataurl": "0.1.0",
-    "patch-package": "^6",
-    "runes": "^0.4.2",
+    "clone-deep": "^4",
+    "deep-equal": "2.0.5",
+    "shell-quote": "^1",
+    "slugify": "^1",
     "zmodem.js": "^0.1.9"
   },
   "peerDependencies": {

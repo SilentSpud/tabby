@@ -63,7 +63,7 @@ function convertSSHConfigValuesToString (arg: string | string[] | object[]): str
         return arg
     }
     if ((arg as unknown[]).every(item => typeof item === 'string')) {
-        return arg.join(' ')
+        return (arg as string[]).join(' ')
     }
     return (arg as object[])
         .filter(obj => typeof obj === 'object' && 'val' in obj)

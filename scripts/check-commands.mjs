@@ -14,7 +14,7 @@
  *    module that the file calls by name, plus the helpers that function calls.
  *
  * Usage: node scripts/check-commands.mjs [--verbose] [--commands <file with one name per line>]
- * Exits 1 on any problem. tabby-electron (Electron IPC) is not checked.
+ * Exits 1 on any problem.
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -26,8 +26,8 @@ const args = process.argv.slice(2)
 const verbose = args.includes('--verbose')
 const commandsFileArg = args.includes('--commands') ? args[args.indexOf('--commands') + 1] : null
 
-/** Packages whose sources are checked */
-const EXCLUDED_PACKAGES = new Set(['tabby-electron'])
+/** Packages whose sources are not checked */
+const EXCLUDED_PACKAGES = new Set()
 
 function walk (dir, out = []) {
     if (!fs.existsSync(dir)) {

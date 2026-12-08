@@ -1,3 +1,4 @@
+/* eslint-disable solid/no-innerhtml -- only bundled SVG icons (`?raw` imports) are inserted as HTML */
 import { For, Show } from 'solid-js'
 import { FileDownload, PlatformService, type FileTransfer } from '../api/platform'
 import { useService } from '../di'

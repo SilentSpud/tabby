@@ -10,7 +10,6 @@ export const SFTPFileType = {
     Symlink: 2,
     Other: 3,
 } as const
-// eslint-disable-next-line @typescript-eslint/no-redeclare
 export type SFTPFileType = typeof SFTPFileType[keyof typeof SFTPFileType]
 
 export const OPEN_READ = 1

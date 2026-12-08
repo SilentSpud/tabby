@@ -17,7 +17,7 @@ export class X11Socket {
 
     /** Resolves an X11 display spec (`host:display.screen`, `:0`, a socket path); defaults to `localhost:0` */
     static resolveDisplaySpec (spec?: string|null): SocketConnectOpts {
-        // eslint-disable-next-line prefer-const, @typescript-eslint/no-unused-vars
+        // eslint-disable-next-line prefer-const
         let [_, xHost, xDisplay] = /^(.+)?:(\d+)(?:\.(\d+))?$/.exec(spec ?? 'localhost:0') ?? [undefined, undefined, undefined]
         if (hostInfo.platform === 'win32') {
             xHost ??= 'localhost'

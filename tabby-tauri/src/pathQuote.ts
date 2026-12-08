@@ -1,7 +1,8 @@
 export type QuoteShellType = 'unix'|'powershell'|'cmd'
 
-/** Quotes a dropped path for the shell, like tabby-electron's PathDropDecorator */
+/** Quotes a dropped path for the shell, like the old Electron PathDropDecorator */
 export function quotePath (path: string, shellType: QuoteShellType): string {
+    // eslint-disable-next-line no-control-regex -- strips control characters on purpose
     path = path.replace(/[\x00-\x1F\x7F]/g, '')
 
     if (shellType === 'powershell') {

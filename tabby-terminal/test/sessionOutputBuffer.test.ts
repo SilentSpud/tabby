@@ -17,8 +17,8 @@ class TestSession extends BaseSession {
     emit (data: Buffer): void { this.emitOutput(data) }
 }
 
-function capture (session: TestSession): Buffer[] {
-    const out: Buffer[] = []
+function capture (session: TestSession): Uint8Array[] {
+    const out: Uint8Array[] = []
     session.binaryOutput$.subscribe(data => out.push(data))
     return out
 }

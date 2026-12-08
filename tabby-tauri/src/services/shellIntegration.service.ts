@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Backend, BackendNotSupportedError, HostAppService, Platform, hostInfo, hostPath } from 'tabby-core'
+import { Injectable, Backend, BackendNotSupportedError, HostAppService, Platform, hostInfo, hostPath } from 'tabby-core'
 import { TauriBackend } from '../backend'
 
 interface RegistryKeySpec {

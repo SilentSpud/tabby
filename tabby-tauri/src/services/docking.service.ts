@@ -1,6 +1,5 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, ConfigService, DockingService, Screen, PlatformService } from 'tabby-core'
 import { availableMonitors, cursorPosition, monitorFromPoint, primaryMonitor, Monitor } from '@tauri-apps/api/window'
-import { ConfigService, DockingService, Screen, PlatformService } from 'tabby-core'
 import { TauriHostWindow } from './hostWindow.service'
 import { DockScreen, computeDockBounds, monitorId, toLogical } from '../dockGeometry'
 
@@ -111,7 +110,6 @@ export class TauriDockingService extends DockingService {
             }
         }
         const primary = this.screens.find(s => s.primary) ?? this.screens[0]
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         if (primary) {
             const size = await this.hostWindow.window.outerSize()
             await this.hostWindow.setBounds({ x: primary.bounds.x, y: primary.bounds.y, width: size.width / scale, height: size.height / scale })

@@ -1,6 +1,4 @@
-/* eslint-disable @typescript-eslint/no-type-alias */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/no-empty-function */
 import type { Component } from 'solid-js'
 import type { BaseTabComponent } from '../components/baseTab.component'
 import type { NewTabParameters } from '../services/tabs.service'
@@ -71,7 +69,7 @@ export interface ProfileSettingsProps<P extends Profile> {
 }
 
 /** @deprecated Angular-era instance shape; settings components are Solid components taking [[ProfileSettingsProps]] */
-export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileProvider<P>> { // eslint-disable-line @typescript-eslint/no-unused-vars
+export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileProvider<P>> {
     profile: FullyDefined<P>
     save?: () => void
 }

@@ -1,0 +1,17 @@
+{
+  "//": "The platform shims tabby-ssh builds on (russh and net APIs over Tauri commands): a project of their own so that tabby-ssh can reference them without a cycle through tabby-tauri, which imports tabby-ssh.",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "declarationDir": "typings",
+    "tsBuildInfoFile": "../node_modules/.cache/typings/tabby-tauri-shims.tsbuildinfo"
+  },
+  "include": [
+    "src/ipc.ts",
+    "src/streamClient.ts",
+    "src/net",
+    "src/russh"
+  ]
+}

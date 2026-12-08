@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Backend, Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, bytesToHex, hostPath, randomBytes, resolveInsideBase } from 'tabby-core'
+import { Injectable, Backend, Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, bytesToHex, hostPath, randomBytes, resolveInsideBase } from 'tabby-core'
 import { SFTPFile, SFTPSession } from 'tabby-ssh'
 
 /** How often an edited file is checked for changes (there is no file watcher command) */

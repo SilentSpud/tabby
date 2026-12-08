@@ -4255,7 +4255,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // noise on top of the toast the user already gets, and it would
             // skip the config.save() below that persists whatever partial
             // migration did land. console.error keeps it diagnosable.
-            // eslint-disable-next-line no-console
             console.error('[sidebarPlus] reparentGroup a échoué', err)
             this.notifications.error(this.i18n.t('Moving the folder failed'), String(err))
         }
@@ -4395,7 +4394,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // — like the notes just above, and for the same reason.
         if (kind === 'profile' && id in (sidebarPlus.sftpFavorites ?? {})) {
             const sftpFavorites: Record<string, string[]> = { ...sidebarPlus.sftpFavorites }
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete sftpFavorites[id]
             sidebarPlus.sftpFavorites = sftpFavorites
         }
@@ -5414,7 +5412,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (text.trim()) {
             all[id] = text
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[id]
         }
         this.config.store.sidebarPlus.profileNotes = all
@@ -5453,7 +5450,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (newId) {
             all[newId] = all[oldId]
         }
-        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
         delete all[oldId]
         this.config.store.sidebarPlus.profileNotes = all
     }
@@ -5496,7 +5492,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (clean.length) {
             all[id] = clean
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete all[id]
         }
         this.config.store.sidebarPlus.profileTags = all

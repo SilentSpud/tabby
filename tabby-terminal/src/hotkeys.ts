@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { HotkeyDescription, HotkeyProvider, TranslateService } from 'tabby-core'
+import { Injectable, HotkeyDescription, HotkeyProvider, TranslateService } from 'tabby-core'
 
 /** @hidden */
 @Injectable()

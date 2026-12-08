@@ -7,6 +7,5 @@ export class NullUpdaterService extends UpdaterService {
         return false
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     async update (): Promise<void> { }
 }

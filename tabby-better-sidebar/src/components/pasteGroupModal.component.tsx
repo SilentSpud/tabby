@@ -1,3 +1,4 @@
+/* eslint-disable solid/no-innerhtml -- the only HTML is a translated sentence around an escaped group name */
 import { Show } from 'solid-js'
 import { useActiveModal, useTranslate } from 'tabby-core'
 import { focusLater } from './modalFocus'

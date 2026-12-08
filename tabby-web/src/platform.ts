@@ -193,6 +193,5 @@ export class HTMLFileDownload extends FileDownload {
         setTimeout(() => window.URL.revokeObjectURL(url), 10000)
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     close (): void { }
 }

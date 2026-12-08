@@ -1,6 +1,5 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, ConfigService } from 'tabby-core'
 import { Subject } from 'rxjs'
-import { ConfigService } from 'tabby-core'
 import { ReactiveController } from './reactive'
 
 /** Where the SFTP view is rendered. */
