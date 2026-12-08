@@ -1,0 +1,17 @@
+{
+  "name": "tabby-tauri",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tauri platform layer for Tabby",
+  "license": "MIT",
+  "scripts": {
+    "test": "tsc -p tsconfig.test.json && node --test 'build-test/test/*.test.js'"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5.9"
+  }
+}
