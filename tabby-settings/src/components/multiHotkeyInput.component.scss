@@ -1,36 +1,37 @@
-:host {
+// The rest of the look is in tabby-core's theme (`multi-hotkey-input`)
+multi-hotkey-input.multi-hotkey-input {
     display: flex;
     flex-wrap: nowrap;
 
     &:hover .add {
         opacity: 1;
     }
-}
 
-.item {
-    display: flex;
-    flex: none;
-
-    .body {
-        flex: none;
+    .item {
         display: flex;
+        flex: none;
 
-        .stroke {
+        .body {
+            flex: none;
+            display: flex;
+
+            .stroke {
+                flex: none;
+            }
+        }
+
+        .remove {
             flex: none;
         }
     }
 
-    .remove {
-        flex: none;
-    }
-}
+    .add {
+        flex: auto;
+        opacity: 0;
+        white-space: nowrap;
 
-.add {
-    flex: auto;
-    opacity: 0;
-    white-space: nowrap;
-
-    &:first-child {
-        opacity: 1;
+        &:first-child {
+            opacity: 1;
+        }
     }
 }

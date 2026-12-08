@@ -13,6 +13,7 @@ import * as solidWeb from '@solidjs/web'
 import * as rxjs from 'rxjs'
 import * as rxjsOperators from 'rxjs/operators'
 import * as tabbyCore from 'tabby-core'
+import * as tabbySettings from 'tabby-settings'
 import { version as solidVersion } from 'solid-js/package.json'
 
 import { AppShell, type PluginDefinition } from 'tabby-core'
@@ -30,6 +31,7 @@ registerSharedModule('@solidjs/web', solidWeb)
 registerSharedModule('rxjs', rxjs)
 registerSharedModule('rxjs/operators', rxjsOperators)
 registerSharedModule('tabby-core', tabbyCore)
+registerSharedModule('tabby-settings', tabbySettings)
 
 interface PlatformChoice {
     plugin: PluginDefinition

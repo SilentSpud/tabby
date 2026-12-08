@@ -1,5 +1,22 @@
+import type { ViewComponent } from 'tabby-core'
+
 /**
- * Extend to add your own settings tabs
+ * Extend to add your own settings tabs.
+ *
+ * `getComponentType()` returns a Solid component with no props (it may be
+ * `lazy()`). It is rendered inside the settings tab under the root injector,
+ * so it reads services with `useService()`. Return `null` to hide the page.
+ *
+ * ```ts
+ * @Injectable()
+ * export class MySettingsTabProvider extends SettingsTabProvider {
+ *     id = 'my-plugin'
+ *     icon = 'puzzle-piece'
+ *     title = 'My plugin'
+ *     getComponentType () { return MySettingsTab }
+ * }
+ * // definePlugin({ providers: [{ provide: SettingsTabProvider, useClass: MySettingsTabProvider, multi: true }] })
+ * ```
  */
 export abstract class SettingsTabProvider {
     id: string
@@ -8,7 +25,7 @@ export abstract class SettingsTabProvider {
     weight = 0
     prioritized = false
 
-    getComponentType (): any {
+    getComponentType (): ViewComponent<any>|null {
         return null
     }
 }

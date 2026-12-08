@@ -36,9 +36,8 @@ export default defineConfig(({ mode }) => ({
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
             { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
-            // TODO(ui-settings): point at src/index.ts once tabby-settings is a definePlugin() module;
-            // until then only its framework-free API (SettingsTabProvider) is reachable
-            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/api.ts') },
+            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
+            { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

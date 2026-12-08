@@ -8,6 +8,7 @@
  * With `TABBY_BOOT_PROBE_QUIT=1` it then quits the app.
  */
 import { AppService, Backend, ConfigService, HostAppService, PLUGINS, SplitTabComponent, TabsService, WelcomeTabComponent, type Injector } from 'tabby-core'
+import { probeSettings, settingsTour, type SettingsProbeReport } from './settingsProbe'
 import { TerminalColorSchemeProvider } from 'tabby-terminal'
 
 export interface BootProbeReport {
@@ -24,6 +25,7 @@ export interface BootProbeReport {
     plugins: string[]
     /** Colour schemes from all providers (tabby-community-color-schemes adds ~190) */
     colorSchemes: number
+    settings?: SettingsProbeReport
     errors: string[]
 }
 
@@ -108,11 +110,15 @@ export async function runBootProbe (injector: Injector): Promise<void> {
         plugins: injector.get(PLUGINS).map(x => x.id),
         colorSchemes: (await Promise.all(injector.getAll(TerminalColorSchemeProvider).map(x => x.getSchemes().catch(() => [])))).flat().length,
         ui,
+        settings: await probeSettings(injector),
         errors,
     }
     report.ok = tabBar && tabView && 'output' in pty && pty.output.includes('pty says 42')
     console.log('Boot probe:', report)
     await backend.fs.writeFile(target, JSON.stringify(report, null, 2))
+    if (env.TABBY_SETTINGS_PROBE_TOUR) {
+        await settingsTour(injector, env.TABBY_SETTINGS_PROBE_TOUR)
+    }
     if (env.TABBY_BOOT_PROBE_HOLD) {
         // Time for an external screenshot
         await new Promise(resolve => setTimeout(resolve, parseInt(env.TABBY_BOOT_PROBE_HOLD)))
