@@ -35,6 +35,9 @@ export function mount (ui: () => JSX.Element, providers: Provider[] = [], inject
 
 /** Waits for microtasks and timers queued so far, then flushes Solid */
 export async function settle (ms = 0): Promise<void> {
+    // Commit pending writes first so that timers started by the resulting
+    // render (autofocus, tooltips, presence) run inside the wait
+    flush()
     await new Promise(resolve => setTimeout(resolve, ms))
     flush()
 }

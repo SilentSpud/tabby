@@ -21,10 +21,14 @@ export function autofocus (arg: HTMLElement | { select?: boolean, when?: () => b
     }
 }
 
-function focusLater (el: HTMLElement, select: boolean) {
-    // refs run before the element is attached; the original directive used setTimeout too
+function focusLater (el: HTMLElement, select: boolean, attempt = 0) {
+    // Refs run before the element is attached (the original directive used
+    // setTimeout too); content in portals and dialogs may attach a bit later.
     setTimeout(() => {
         if (!el.isConnected) {
+            if (attempt < 20) {
+                focusLater(el, select, attempt + 1)
+            }
             return
         }
         el.focus()

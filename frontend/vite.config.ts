@@ -29,6 +29,9 @@ export default defineConfig({
             { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/solid.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
+        // While a component exists as both `x.component.ts` (Angular) and
+        // `x.component.tsx` (Solid), an extensionless import gets the Solid one
+        extensions: ['.mjs', '.js', '.mts', '.tsx', '.ts', '.jsx', '.json'],
     },
     // Services keep Angular-style constructor injection, which needs legacy
     // decorators and `design:paramtypes` metadata (CONTRACTS 3.3).

@@ -21,6 +21,7 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["vite/client", "@testing-library/jest-dom/vitest"],
     "paths": {
       "tabby-core": ["../tabby-core/src/solid.ts"]
@@ -32,6 +33,7 @@
     "../tabby-core/src/solid.ts",
     "../tabby-core/src/di",
     "../tabby-core/src/ui",
-    "../tabby-core/src/**/*.tsx"
+    "../tabby-*/src/**/*.tsx",
+    "../tabby-*/src/**/*.test.ts"
   ]
 }

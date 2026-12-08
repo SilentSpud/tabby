@@ -25,7 +25,7 @@ export { TranslateService, useTranslate, formatDate, ALL_LANGUAGES, _ } from './
 export type { TranslationTable, TranslationLoader, TranslateParams, LangChangeEvent } from './i18n'
 export { parsePo } from './po'
 export { formatFileSize } from './format'
-export { useObservable, useSubscription } from './rx'
+export { useObservable, useSubscription, useTicker } from './rx'
 export { attachFloating } from './floating'
 export type { Placement, FloatingOptions } from './floating'
 export { ROOT_COMPONENT, AppShell } from './root'
