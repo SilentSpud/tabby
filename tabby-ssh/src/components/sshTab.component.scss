@@ -1,4 +1,5 @@
-sftp-panel {
+.ssh-tab > .sftp-panel-container,
+.terminal-tab > .sftp-panel-container {
     position: absolute;
     height: 80%;
     width: 100%;

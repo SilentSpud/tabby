@@ -1,43 +1,29 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
-import { ToastrModule } from 'ngx-toastr'
-import TabbyCoreModule, { ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
-import TabbyTerminalModule from 'tabby-terminal'
-
-import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
-import { SerialTabComponent } from './components/serialTab.component'
+import corePlugin, { definePlugin, ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
+import terminalPlugin from 'tabby-terminal'
 
 import { SerialConfigProvider } from './config'
 import { RecoveryProvider } from './recoveryProvider'
 import { SerialHotkeyProvider } from './hotkeys'
 import { SerialCommandProvider } from './commands'
 import { SerialProfilesService } from './profiles'
+import { SerialTabComponent } from './components/serialTab.component'
 
 /** @hidden */
-@NgModule({
-    imports: [
-        NgbModule,
-        CommonModule,
-        FormsModule,
-        ToastrModule,
-        TabbyCoreModule,
-        TabbyTerminalModule,
-    ],
+export default definePlugin({
+    id: 'tabby-serial',
+    imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: ConfigProvider, useClass: SerialConfigProvider, multi: true },
-        { provide: ProfileProvider, useClass: SerialProfilesService, multi: true },
+        { provide: ProfileProvider, useExisting: SerialProfilesService, multi: true },
         { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
         { provide: HotkeyProvider, useClass: SerialHotkeyProvider, multi: true },
         { provide: CommandProvider, useExisting: SerialCommandProvider, multi: true },
     ],
-    declarations: [
-        SerialProfileSettingsComponent,
-        SerialTabComponent,
-    ],
 })
-export default class SerialModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
 
 export { SerialTabComponent }
-export { SerialSession } from './api'
+export { SerialProfilesService }
+export { SerialService } from './services/serial.service'
+export { SerialSession, BAUD_RATES } from './api'
+export type { SerialProfile, SerialProfileOptions, SerialPortInfo } from './api'
+export { SerialProfileSettings } from './components/serialProfileSettings.component'
