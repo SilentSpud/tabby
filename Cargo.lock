@@ -2554,6 +2554,16 @@ dependencies = [
 [[package]]
 name = "tabby-net"
 version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tabby-io-stream",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
+ "tokio",
+]
 
 [[package]]
 name = "tabby-plugins"
