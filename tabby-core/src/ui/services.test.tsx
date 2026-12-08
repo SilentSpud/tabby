@@ -67,9 +67,16 @@ describe('parsePo', () => {
 describe('TranslateService', () => {
     function service () {
         const translate = Injector.create([]).get(TranslateService)
-        translate.setLoader(async lang => lang === 'de-DE' ? parsePo(PO) : {})
+        translate.setLoader(async lang => lang === 'de-DE' ? parsePo(PO) : lang === 'en-US' ? { 'Source text': 'English text' } : {})
         return translate
     }
+
+    it('falls back to the en-US table for keys the language lacks', async () => {
+        const translate = service()
+        await translate.use('de-DE')
+        expect(translate.instant('Source text')).toBe('English text')
+        expect(translate.instant('Save')).toBe('Speichern')
+    })
 
     it('formats ICU messages for missing keys (CustomMissingTranslationHandler)', () => {
         const translate = service()

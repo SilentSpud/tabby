@@ -45,7 +45,7 @@ describe('array helpers', () => {
         expect(a).toEqual([4, 2, 3, 1])
         moveItemInArray(a, 1, 99)
         expect(a).toEqual([4, 3, 1, 2])
-        const b = ['x']
+        const b: (number | string)[] = ['x']
         transferArrayItem(a, b, 0, 1)
         expect(a).toEqual([3, 1, 2])
         expect(b).toEqual(['x', 4])

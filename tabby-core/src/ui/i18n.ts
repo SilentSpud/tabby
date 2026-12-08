@@ -56,6 +56,8 @@ export const ALL_LANGUAGES: readonly { code: string, name: string }[] = [
 @Injectable({ providedIn: 'root' })
 export class TranslateService {
     private tables = new Map<string, TranslationTable>()
+    /** Active language over the en-US table (the source texts), like LocaleService did */
+    private active: TranslationTable = {}
     private formatCache = new Map<string, IntlMessageFormat | string>()
     private loader: TranslationLoader | null = null
     private lang = 'en-US'
@@ -72,7 +74,7 @@ export class TranslateService {
         this.version = version
         this.setVersion = setVersion
         this.lookup = translator(
-            () => this.tables.get(this.lang) ?? {},
+            () => this.active,
             (message: string, params?: TranslateParams) => this.format(message, params),
             (key: string, params?: TranslateParams) => this.format(key, params),
         ) as any
@@ -103,25 +105,31 @@ export class TranslateService {
 
     setTranslation (lang: string, table: TranslationTable, merge = false): void {
         this.tables.set(lang, merge ? { ...this.tables.get(lang), ...table } : { ...table })
-        this.formatCache.clear()
-        if (lang === this.lang) {
-            this.setVersion(v => v + 1)
+        if (lang === this.lang || lang === this.defaultLang) {
+            this.activate()
         }
+    }
+
+    private activate (): void {
+        this.active = { ...this.tables.get(this.defaultLang), ...this.tables.get(this.lang) }
+        this.formatCache.clear()
+        this.setVersion(v => v + 1)
     }
 
     /** Switches the language, loading its table through the loader if needed */
     async use (lang: string): Promise<void> {
-        if (!this.tables.has(lang) && this.loader) {
-            try {
-                this.setTranslation(lang, await this.loader(lang))
-            } catch (error) {
-                console.warn(`Could not load translations for ${lang}:`, error)
-                this.tables.set(lang, {})
+        for (const needed of new Set([this.defaultLang, lang])) {
+            if (!this.tables.has(needed) && this.loader) {
+                try {
+                    this.tables.set(needed, { ...await this.loader(needed) })
+                } catch (error) {
+                    console.warn(`Could not load translations for ${needed}:`, error)
+                    this.tables.set(needed, {})
+                }
             }
         }
         this.lang = lang
-        this.formatCache.clear()
-        this.setVersion(v => v + 1)
+        this.activate()
         this.langSubject.next(lang)
         this.langChange.next({ lang, translations: this.tables.get(lang) ?? {} })
     }

@@ -152,6 +152,7 @@ export async function bootstrapPlugins (plugins: PluginDefinition[], options: Bo
             try {
                 await runInInjectionContext(injector, () => plugin.bootstrap!(injector))
             } catch (error) {
+                injector.destroy()
                 throw new PluginBootstrapError(plugin.id, error)
             }
         }

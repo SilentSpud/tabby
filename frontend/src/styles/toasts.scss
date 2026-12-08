@@ -1,0 +1,39 @@
+// Ported from app/src/toastr.scss: the ngx-toastr look on solid-sonner.
+// NotificationsService gives each toast `toast toast-info` / `toast toast-error`.
+
+[data-sonner-toaster] {
+    // sonner lays out and animates toasts (fixed width, transforms); only the look is ported
+    --width: 300px;
+    --offset: 50px;
+    font-family: inherit;
+
+    [data-sonner-toast].toast {
+        text-align: center;
+        justify-content: center;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, .25);
+        padding: 7px 12px;
+        border: none;
+        border-radius: .5rem;
+        font-size: .75rem;
+        gap: 0;
+
+        [data-title] {
+            font-weight: 600;
+        }
+
+        [data-description] {
+            color: inherit;
+            opacity: .85;
+        }
+
+        &.toast-error {
+            background-color: #bd362f;
+            color: white;
+        }
+
+        &.toast-info {
+            background-color: #555;
+            color: #eee;
+        }
+    }
+}

@@ -45,8 +45,12 @@ export function Accordion (props: AccordionProps): JSX.Element {
 
 const ItemValueContext = createContext<() => string>(() => '')
 
-function Item (props: { value: string, children?: JSX.Element, class?: string, disabled?: boolean }): JSX.Element {
-    return <KAccordion.Item value={props.value} disabled={props.disabled} class={['accordion-item', props.class]}>
+/**
+ * `keepMounted` keeps the body in the DOM while collapsed (ngbPanel
+ * `destroyOnHide: false`), hidden with Bootstrap's `.collapse`.
+ */
+function Item (props: { value: string, children?: JSX.Element, class?: string, disabled?: boolean, keepMounted?: boolean }): JSX.Element {
+    return <KAccordion.Item value={props.value} disabled={props.disabled} forceMount={props.keepMounted} class={['accordion-item', props.class]}>
         <ItemValueContext value={() => props.value}>
             {props.children}
         </ItemValueContext>
@@ -64,8 +68,11 @@ function Header (props: { children?: JSX.Element, class?: string }): JSX.Element
     </KAccordion.Header>
 }
 
-function Body (props: { children?: JSX.Element, class?: string, keepMounted?: boolean }): JSX.Element {
-    return <KAccordion.Content forceMount={props.keepMounted} class='accordion-collapse collapse show'>
+function Body (props: { children?: JSX.Element, class?: string }): JSX.Element {
+    const value = useContext(ItemValueContext)
+    const accordion = useAccordionContext()
+    const expanded = () => accordion.listState().selectionManager().isSelected(value())
+    return <KAccordion.Content class={['accordion-collapse collapse', { show: expanded() }]}>
         <div class={['accordion-body', props.class]}>{props.children}</div>
     </KAccordion.Content>
 }

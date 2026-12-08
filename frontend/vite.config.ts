@@ -11,9 +11,9 @@ const repoRoot = path.resolve(here, '..')
  * Packages that must exist exactly once in the page. Two copies of solid-js
  * silently break reactivity; two copies of rxjs break `instanceof` checks.
  * Third-party plugins get the same instances through the import map built in
- * `src/plugins/importMap.ts`.
+ * `src/boot/importMap.ts`.
  */
-export const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
+const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
 
 export default defineConfig({
     root: here,
@@ -50,7 +50,7 @@ export default defineConfig({
             scss: {
                 loadPaths: [path.join(repoRoot, 'node_modules')],
                 quietDeps: true,
-                silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'mixed-decls', 'legacy-js-api', 'if-function'],
+                silenceDeprecations: ['import', 'slash-div', 'global-builtin', 'color-functions', 'legacy-js-api', 'if-function'],
             },
         },
     },
