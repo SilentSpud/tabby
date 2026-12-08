@@ -187,6 +187,7 @@ describe('TauriBackend streams', () => {
         assert.ok(pty)
         assert.equal(pty.id, 4)
         assert.equal(pty.pid, 99)
+        assert.equal(pty.restoreToken, '4')
         const [attach] = ipc.callsTo('stream_attach')
         assert.equal(attach.args.id, 4)
         assert.ok(attach.args.onData && attach.args.onEvent)

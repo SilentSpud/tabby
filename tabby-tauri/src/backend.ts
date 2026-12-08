@@ -210,6 +210,10 @@ type ChildProcessesReply = boolean|ChildProcessInfo[]|{ command?: string, pid?: 
 export class TauriPtyStream extends TauriStream implements PtyStream {
     pid = 0
 
+    get restoreToken (): string {
+        return String(this.id)
+    }
+
     async getPid (): Promise<number> {
         const pid = await call<number|null>(this.ipc, 'pty_get_pid', { id: this.id })
         if (pid) {
@@ -341,8 +345,8 @@ class TauriStreamsAPI implements StreamsAPI {
         return stream
     }
 
-    async restorePty (id: number|string): Promise<PtyStream|null> {
-        const numericId = typeof id === 'number' ? id : parseInt(id)
+    async restorePty (restoreToken: string): Promise<PtyStream|null> {
+        const numericId = /^\d+$/.test(restoreToken) ? parseInt(restoreToken) : NaN
         if (isNaN(numericId)) {
             return null
         }
@@ -356,7 +360,7 @@ class TauriStreamsAPI implements StreamsAPI {
             await stream.getPid().catch(() => null)
             return stream
         } catch (error) {
-            console.warn('Could not re-attach to PTY', id, error)
+            console.warn('Could not re-attach to PTY', restoreToken, error)
             return null
         }
     }

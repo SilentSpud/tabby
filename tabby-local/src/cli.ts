@@ -1,7 +1,5 @@
-import * as path from 'path'
-import * as fs from 'mz/fs'
 import { Injectable } from '@angular/core'
-import { CLIHandler, CLIEvent, AppService, ConfigService, HostWindowService, ProfilesService, NotificationsService, PlatformService, TranslateService } from 'tabby-core'
+import { CLIHandler, CLIEvent, AppService, ConfigService, HostWindowService, ProfilesService, NotificationsService, PlatformService, TranslateService, Backend, hostPath } from 'tabby-core'
 import { TerminalService } from './services/terminal.service'
 
 @Injectable()
@@ -14,6 +12,7 @@ export class TerminalCLIHandler extends CLIHandler {
         private terminal: TerminalService,
         private platform: PlatformService,
         private translate: TranslateService,
+        private backend: Backend,
     ) {
         super()
     }
@@ -22,7 +21,7 @@ export class TerminalCLIHandler extends CLIHandler {
         const op = event.argv._[0]
 
         if (op === 'open') {
-            this.handleOpenDirectory(path.resolve(event.cwd, event.argv.directory!))
+            this.handleOpenDirectory(hostPath.resolve(event.cwd, event.argv.directory!))
         } else if (op === 'run') {
             await this.handleRunCommand(event.argv.command!)
         } else {
@@ -36,11 +35,10 @@ export class TerminalCLIHandler extends CLIHandler {
         if (directory.length > 1 && (directory.endsWith('/') || directory.endsWith('\\'))) {
             directory = directory.substring(0, directory.length - 1)
         }
-        if (await fs.exists(directory)) {
-            if ((await fs.stat(directory)).isDirectory()) {
-                this.terminal.openTab(undefined, directory)
-                this.hostWindow.bringToFront()
-            }
+        const stat = await this.backend.fs.stat(directory).catch(() => null)
+        if (stat?.isDirectory) {
+            this.terminal.openTab(undefined, directory)
+            this.hostWindow.bringToFront()
         }
     }
 
@@ -81,23 +79,25 @@ export class OpenPathCLIHandler extends CLIHandler {
         private profiles: ProfilesService,
         private hostWindow: HostWindowService,
         private notifications: NotificationsService,
+        private backend: Backend,
     ) {
         super()
     }
 
     async handle (event: CLIEvent): Promise<boolean> {
         const op = event.argv._[0]
-        const opAsPath = op ? path.resolve(event.cwd, op) : null
+        const opAsPath = op ? hostPath.resolve(event.cwd, String(op)) : null
+        const stat = opAsPath ? await this.backend.fs.stat(opAsPath).catch(() => null) : null
 
         const profile = await this.terminal.getDefaultProfile()
 
-        if (opAsPath && (await fs.lstat(opAsPath)).isDirectory()) {
+        if (opAsPath && stat?.isDirectory) {
             this.terminal.openTab(profile, opAsPath)
             this.hostWindow.bringToFront()
             return true
         }
 
-        if (opAsPath && await fs.exists(opAsPath)) {
+        if (opAsPath && stat) {
             if (opAsPath.endsWith('.sh') || opAsPath.endsWith('.command')) {
                 profile.options!.pauseAfterExit = true
                 profile.options?.args?.push(opAsPath)

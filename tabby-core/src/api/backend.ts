@@ -89,6 +89,9 @@ export interface ChildProcessInfo {
 export interface PtyStream extends BackendStream {
     readonly pid: number
 
+    /** Pass to `StreamsAPI.restorePty` to re-attach after a window reload */
+    readonly restoreToken: string
+
     /** `pty_get_pid`: the PID of the shell (may change on Windows once ConPTY is connected) */
     getPid (): Promise<number>
 
@@ -183,7 +186,7 @@ export interface StreamsAPI {
      * Re-attaches to a PTY that outlived its window (tab recovery after a reload).
      * Returns null when the PTY is gone or the backend can't re-attach.
      */
-    restorePty (id: number|string): Promise<PtyStream|null>
+    restorePty (restoreToken: string): Promise<PtyStream|null>
 
     /** `tcp_connect({host,port,onData,onEvent}) -> {id}` */
     openTcp (options: TcpConnectOptions): Promise<TcpConnection>

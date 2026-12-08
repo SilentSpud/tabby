@@ -1,5 +1,4 @@
-import * as fs from 'mz/fs'
-import * as fsSync from 'fs'
+import { Backend } from 'tabby-core'
 
 /**
  * Returns `true` only if `path` exists *and* is a directory.
@@ -8,24 +7,12 @@ import * as fsSync from 'fs'
  * process' working directory: `CreateProcessW` fails with `ERROR_DIRECTORY`
  * (267) when `lpCurrentDirectory` points at a file.
  */
-export async function isDirectory (path: string|null|undefined): Promise<boolean> {
+export async function isDirectory (backend: Backend, path: string|null|undefined): Promise<boolean> {
     if (!path) {
         return false
     }
     try {
-        return (await fs.stat(path)).isDirectory()
-    } catch {
-        return false
-    }
-}
-
-/** Synchronous counterpart of [[isDirectory]]. */
-export function isDirectorySync (path: string|null|undefined): boolean {
-    if (!path) {
-        return false
-    }
-    try {
-        return fsSync.statSync(path).isDirectory()
+        return (await backend.fs.stat(path)).isDirectory
     } catch {
         return false
     }
