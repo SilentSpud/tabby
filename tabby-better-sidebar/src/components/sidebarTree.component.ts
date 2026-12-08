@@ -1556,7 +1556,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             {
                 id: 'search',
                 editable: false,
-                name: 'Filter results',
+                name: this.i18n.t('Filter results'),
                 icon: 'fas fa-magnifying-glass',
                 profiles: matches,
             },
