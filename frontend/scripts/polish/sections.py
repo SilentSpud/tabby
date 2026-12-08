@@ -2,7 +2,7 @@
 import os
 import time
 
-ALL = ['keys']
+ALL = ['keys', 'cli']
 
 APP = 'h.get(h.core.AppService)'
 TERM = 'h.activeTerm()'
@@ -139,5 +139,99 @@ def keys(ctx):
         ctx.shot('keys-fullscreen')
         d.key('95')
         ctx.check('keys: F11 leaves fullscreen', wait_js(app, '!h.get(h.core.HostWindowService).isFullscreen', 3))
+    finally:
+        app.quit()
+
+
+def tab_summary(app):
+    return app.js(f"""return {APP}.tabs.map(t => {{
+        const leaf = t.getFocusedTab ? (t.getFocusedTab() ?? t.getAllTabs()[0]) : t
+        return {{ title: t.title, cwd: leaf?.profile?.options?.cwd ?? null, command: leaf?.profile?.options?.command ?? null,
+                  args: leaf?.profile?.options?.args ?? null }}
+    }})""")
+
+
+def cli(ctx):
+    """`tabby open DIR` at startup, then second-instance `run`, `paste`, `profile`, `quickConnect`, `recent`, `open`"""
+    ssh_port = ctx.fx.sshd()
+    ctx.write_config(f"""enableWelcomeTab: false
+sidebarPlus:
+  enabled: false
+profiles:
+  - type: local
+    name: Probe Profile
+    id: local:custom:probe
+    options:
+      command: /bin/sh
+      args: ['-c', 'echo probe-profile-$((40+2)); exec /bin/sh']
+ssh:
+  verifyHostKeys: false
+""")
+    os.makedirs(f'{ctx.work}/dir with space', exist_ok=True)
+    app = ctx.start(args=['open', f'{ctx.work}/dir with space'])
+    d = ctx.display
+    try:
+        wait_js(app, f'{APP}.tabs.length > 0')
+        tabs = tab_summary(app)
+        ctx.check('cli: startup `open DIR` opens one tab in DIR', len(tabs) == 1 and tabs[0]['cwd'] == f'{ctx.work}/dir with space', tabs)
+        wait_js(app, f'{TERM}?.session?.open')
+        time.sleep(0.5)
+        app.focus()
+        type_line(ctx, 'pwd')
+        ctx.check('cli: the shell runs in DIR', wait_text(app, 'dir with space'))
+
+        r = app.second_instance(['open', '/tmp'])
+        ctx.check('cli: second instance exits 0', r.returncode == 0, r.stderr[-300:])
+        ctx.check('cli: second-instance `open /tmp` opens a tab', wait_js(app, f'{APP}.tabs.length === 2', 10)
+                  and tab_summary(app)[-1]['cwd'] == '/tmp', tab_summary(app))
+
+        # `run` asks first (native message box); Enter accepts the default "Run"
+        import subprocess
+        proc = subprocess.Popen(['bash', '-c', 'cd /var && exec "$0" run -- /bin/sh -c "echo run-$((40+2)); exec sh"', app.proc.args[0]],
+                                env={k: v for k, v in app.env.items() if k != 'TABBY_POLISH_PROBE'})
+        proc.wait(20)
+        time.sleep(1.5)
+        ctx.shot('cli-run-confirm')
+        d.key('Return')
+        ok = wait_js(app, f'{APP}.tabs.length === 3', 10)
+        ctx.check('cli: second-instance `run` opens a tab after the confirmation', ok, tab_summary(app))
+        if ok:
+            ctx.check('cli: `run` executes the command', wait_text(app, 'run-42'), term_text(app)[-200:])
+
+        app.focus()
+        n = tab_count(app)
+        proc = subprocess.Popen([app.proc.args[0], 'paste', 'echo pasted-by-cli'], env={k: v for k, v in app.env.items() if k != 'TABBY_POLISH_PROBE'})
+        proc.wait(20)
+        time.sleep(1.5)
+        ctx.shot('cli-paste-confirm')
+        d.key('Return')
+        time.sleep(0.5)
+        d.key('Return')
+        ctx.check('cli: `paste TEXT` types into the active terminal', wait_text(app, 'pasted-by-cli'), term_text(app)[-200:])
+        ctx.check('cli: `paste` opens no tab/window', tab_count(app) == n, tab_count(app))
+
+        r = app.second_instance(['profile', 'Probe Profile'])
+        ok = wait_js(app, f'{APP}.tabs.length === {n + 1}', 10)
+        ctx.check('cli: `profile NAME` opens the profile', ok and wait_text(app, 'probe-profile-42'), tab_summary(app)[-1:])
+
+        user = os.environ.get('USER') or 'root'
+        r = app.second_instance(['quickConnect', 'ssh', f'{user}@127.0.0.1:{ssh_port}'])
+        ok = wait_js(app, f'{APP}.tabs.length === {n + 2}', 10)
+        tag = app.js(f'return {TERM}?.constructor.hostTag ?? null')
+        ctx.check('cli: `quickConnect ssh user@host:port` opens an SSH tab', ok and tag == 'ssh-tab', tag)
+
+        r = app.second_instance(['tabby://profile?profileName=Probe%20Profile'][0:1])
+        ctx.check('cli: tabby:// profile URL opens the profile', wait_js(app, f'{APP}.tabs.length === {n + 3}', 10), tab_count(app))
+
+        # Only launches from the profile selector are recorded as recent (as before)
+        app.js("const p = h.get(h.core.ProfilesService); await p.launchProfile((await p.getProfiles()).find(x => x.name === 'Probe Profile')); return 1")
+        time.sleep(1)
+        n = tab_count(app)
+        r = app.second_instance(['recent', '0'])
+        ctx.check('cli: `recent 0` opens the most recent profile', wait_js(app, f'{APP}.tabs.length === {n + 1}', 10)
+                  and tab_summary(app)[-1]['title'] == 'Probe Profile', [n, tab_summary(app)[-1:]])
+        ctx.shot('cli-tabs')
+        windows = d.xdo('search', '--onlyvisible', '--pid', app.proc.pid, check=False).split()
+        ctx.check('cli: no extra windows were opened', len(windows) == 1, windows)
     finally:
         app.quit()

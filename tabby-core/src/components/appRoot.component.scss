@@ -142,9 +142,10 @@
             }
 
             &.persistent {
-            //   min-width: 72px; // 2 x 36 px height, ie 2 squares
-            // Given WCO on Windows, the min-width of the window buttons is about 138px.
-                min-width: 138px;
+                // A drag handle of 2 x 36px squares. It was 138px to leave room for the
+                // Windows Controls Overlay; Tauri has none and the window buttons are real
+                // elements next to it, so 138px only pushed them out of narrow windows.
+                min-width: 72px;
             }
         }
 

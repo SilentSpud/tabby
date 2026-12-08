@@ -130,6 +130,7 @@ class App:
         self.n = 0
         env = dict(display.env, XDG_CONFIG_HOME=f'{work}/cfg', XDG_DATA_HOME=f'{work}/data',
                    TABBY_POLISH_PROBE=self.cmd_dir, **(extra_env or {}))
+        self.env = env
         self.log_path = os.path.join(work, log_name)
         self.log = open(self.log_path, 'w')
         self.proc = subprocess.Popen([BIN, *args], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=work)
@@ -171,6 +172,12 @@ class App:
         if not result['ok']:
             raise RuntimeError(f"JS error: {result['error']}\n{result.get('stack', '')}\nin: {code[:400]}")
         return result['value']
+
+    def second_instance(self, args, cwd=None, timeout=20):
+        """Runs `tabby <args>` as a second instance (same display, D-Bus and config)"""
+        env = {k: v for k, v in self.env.items() if k != 'TABBY_POLISH_PROBE'}
+        return subprocess.run([BIN, *args], env=env, cwd=cwd or self.work, timeout=timeout,
+                              capture_output=True, text=True)
 
     def focus(self):
         if self.wid:
