@@ -30,14 +30,25 @@ import { Version } from 'tabby-core'
 export abstract class ReactiveController {
     /** Bumped after every change, see above. */
     readonly $version: Version
+    /** Runs `work` without scheduling a render (for calls made from effects, which would otherwise loop). */
+    readonly $quiet: <T>(work: () => T) => T
 
     constructor () {
         const version = new Version('sidebar-controller')
         // Set on the raw object (the proxy does not exist yet)
         this.$version = version
         let scheduled = false
+        let quiet = 0
+        this.$quiet = <T>(work: () => T): T => {
+            quiet++
+            try {
+                return work()
+            } finally {
+                quiet--
+            }
+        }
         const schedule = (): void => {
-            if (scheduled) {
+            if (scheduled || quiet) {
                 return
             }
             scheduled = true

@@ -1,13 +1,17 @@
-import './sidebarTree.component.scss'
 // Shown in the footer bar. Imported from package.json (resolveJsonModule) so it
 // tracks the real version at every bump rather than a hand-kept copy.
 import { version as PLUGIN_VERSION } from '../../package.json'
 import FuzzySearch from 'fuzzy-search'
 import { merge, Subscription, timer } from 'rxjs'
-import { CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop'
-import { AfterViewChecked, Component, ElementRef, HostBinding, HostListener, Inject, Injector, Input, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import {
+    Inject,
+    Optional,
+    Injectable,
+    Injector,
+    ModalService,
+    moveItemInArray,
+    SETTINGS_TAB,
+    transferArrayItem,
     AppService,
     BaseTabComponent,
     ConfigService,
@@ -28,18 +32,19 @@ import {
     TAB_COLORS,
     TabsService,
 } from 'tabby-core'
-import { SettingsTabComponent } from '../host'
-import { BaseTerminalTabComponent } from '../host'
-import { SidebarPlusSettingsTabComponent } from './settingsTab.component'
-import { SidebarPlusSftpComponent } from './sftpPanel.component'
-import { SnippetsModalComponent, SnippetsModalResult } from './snippetsModal.component'
-import { NoteModalComponent } from './noteModal.component'
-import { TagsModalComponent } from './tagsModal.component'
-import { PasteGroupModalComponent, PasteResolution } from './pasteGroupModal.component'
-import { FolderTransferDestination, FolderTransferModalComponent } from './folderTransferModal.component'
-import { TunnelsModalComponent } from './tunnelsModal.component'
-import { IconPickerModalComponent } from './iconPickerModal.component'
-import { ForwardedPortConfig, PortForwardType, SSHTabComponent } from '../host'
+import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabComponent } from '../host'
+import { settingsTabRequest } from './settingsTab.component.tsx'
+import type { SidebarPlusSftpComponent } from './sftpPanel.component'
+import { SnippetsModal, SnippetsModalResult } from './snippetsModal.component.tsx'
+import { NoteModal } from './noteModal.component.tsx'
+import { TagsModal } from './tagsModal.component.tsx'
+import { PasteGroupModal, PasteResolution } from './pasteGroupModal.component.tsx'
+import { FolderTransferDestination, FolderTransferModal } from './folderTransferModal.component.tsx'
+import { TunnelsModal } from './tunnelsModal.component.tsx'
+import { IconPickerModal } from './iconPickerModal.component.tsx'
+import { ReactiveController } from '../reactive'
+import { changeZone } from '../zone'
+import { CdkDragDrop } from './dragDrop'
 
 /**
  * A live forward as the session holds it. The `ForwardedPort` class is not
@@ -165,11 +170,15 @@ interface ActiveSession {
     transferLabel: string
 }
 
-@Component({
-    selector: 'sidebar-plus-tree',
-    template: require('./sidebarTree.component.pug'),
-})
-export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChecked {
+/**
+ * The sidebar's logic: what the Angular component was, minus Angular. The
+ * view is `sidebarTree.view.tsx`, which reads this controller's fields
+ * directly (see ReactiveController for how that stays reactive), hands it
+ * its DOM elements, and calls `ngOnInit()`/`ngOnDestroy()`/
+ * `ngAfterViewChecked()` at the matching moments.
+ */
+@Injectable()
+export class SidebarPlusTreeComponent extends ReactiveController {
     /** Shown in the footer bar next to the plugin name. */
     readonly pluginVersion = PLUGIN_VERSION
     /** Footer links. Constants rather than template literals: the template must not compute (piège #54). */
@@ -194,7 +203,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
     /** The set of open profile ids the current narrowing was computed from — see refreshProfileStatuses(). */
     private openProfileKey = ''
 
-    @Input() filter = ''
+    filter = ''
 
     /**
      * The filter field itself, so the hotkey can put the cursor in it.
@@ -202,16 +211,16 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * Optional on purpose: it lives under `*ngIf='!sftpMode'`, so it is simply
      * absent while the sidebar shows the SFTP view.
      */
-    @ViewChild('filterInput') filterInput?: ElementRef<HTMLInputElement>
+    filterInput?: { nativeElement: HTMLInputElement }
     /** The profile tree's scrolling box, read and restored around a reload (#17). */
-    @ViewChild('treeScroll') private treeScroll?: ElementRef<HTMLElement>
+    treeScroll?: { nativeElement: HTMLElement }
     /**
      * Reference to the mounted SFTP panel, so openSessionSftp() can reach
      * past its own focus-follows-tab handshake and unfreeze a pin left
      * standing from an earlier navigation. Optional: absent whenever
      * `showSftp` is off, since the tag itself is `*ngIf`'d out then.
      */
-    @ViewChild(SidebarPlusSftpComponent) private sftpPanel?: SidebarPlusSftpComponent
+    sftpPanel?: SidebarPlusSftpComponent
     private hotkeySubscription: Subscription|null = null
     private visibilitySubscription: Subscription|null = null
 
@@ -560,8 +569,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         private app: AppService,
         private tabsService: TabsService,
         private notifications: NotificationsService,
-        private ngbModal: NgbModal,
-        private zone: NgZone,
+        private modals: ModalService,
         private platform: PlatformService,
         private hostApp: HostAppService,
         private hostWindow: HostWindowService,
@@ -578,7 +586,12 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         private transfers: SidebarPlusTransfersService,
         private i18n: SidebarPlusI18nService,
         private sftpView: SidebarPlusSftpViewService,
-    ) { }
+        @Optional() @Inject(SETTINGS_TAB) private settingsTab: any,
+    ) {
+        super()
+    }
+
+    private zone = changeZone(() => this.$changed())
 
     /**
      * Translates a `{ message, params }` handed back by a module with no
@@ -2266,7 +2279,11 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         return null
     }
 
-    @HostListener('document:mousemove', ['$event'])
+    /** Whether document mouse moves matter right now (a drag or a resize); the view only forwards them then. */
+    get tracksPointer (): boolean {
+        return !!this.draggedGroupId || !!this.draggedProfileId || this.panelIsResizing
+    }
+
     onMouseMove (event: MouseEvent): void {
         if (this.draggedGroupId) {
             this.updateHoveredGroup(event.clientX, event.clientY)
@@ -2282,7 +2299,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         this.scheduleWidthSave()
     }
 
-    @HostListener('document:mouseup')
     stopResize (): boolean {
         this.panelIsResizing = false
         this.flushWidthSave()
@@ -2316,7 +2332,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * attribute alone would lose to the tag's own `display: flex`, hence the
      * matching `[hidden]` rule in the stylesheet.
      */
-    @HostBinding('attr.hidden')
     get hiddenAttr (): ''|null {
         return this.visibility.hidden ? '' : null
     }
@@ -2326,7 +2341,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * A class on the host like wrapNames below, so the rows keep one template
      * and the names keep wrapping when wrapNames asks for it.
      */
-    @HostBinding('class.sidebar-plus-compact-rows')
     get compactRows (): boolean {
         return this.config.store.sidebarPlus?.compactRows ?? false
     }
@@ -2347,13 +2361,11 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * the stylesheet decides which names wrap (`.item-name`), and the rows
      * keep one template whichever way the setting points.
      */
-    @HostBinding('class.sidebar-plus-wrap-names')
     get wrapNames (): boolean {
         return this.config.store.sidebarPlus?.wrapNames ?? false
     }
 
     /** No line limit on the wrapped names (#18), only with wrapNames on. */
-    @HostBinding('class.sidebar-plus-wrap-unlimited')
     get wrapNamesUnlimited (): boolean {
         return this.wrapNames && (this.config.store.sidebarPlus?.wrapNamesUnlimited ?? false)
     }
@@ -2363,7 +2375,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * on the host, like wrapNames: the block keeps one place in the template,
      * and the stylesheet moves it to the end of the content column.
      */
-    @HostBinding('class.sidebar-plus-sessions-bottom')
     get activeSessionsAtBottom (): boolean {
         return this.config.store.sidebarPlus?.activeSessionsPosition === 'bottom'
     }
@@ -2379,14 +2390,12 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * two agree on when the lights are there. Fullscreen hides them, and the
      * other frames draw a real title bar above the whole window.
      */
-    @HostBinding('class.sidebar-plus-mac-inset')
     get macInset (): boolean {
         return this.hostApp.platform === Platform.macOS
             && !this.hostWindow.isFullscreen
             && this.config.store.appearance?.frame === 'thin'
     }
 
-    @HostBinding('style.width.px')
     get panelWidth (): number {
         return this.panelInternalWidth
     }
@@ -3526,10 +3535,11 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         if (!profile) {
             return
         }
-        const modal = this.ngbModal.open(TunnelsModalComponent, { size: 'lg' })
-        modal.componentInstance.profile = profile
-        modal.componentInstance.isLive = (forward: ForwardedPortConfig) => this.isTunnelLive(forward, profile.id)
-        modal.componentInstance.hasLiveSession = () => !!this.connectedTabForProfile(profile)
+        const modal = this.modals.open(TunnelsModal, {
+            profile,
+            isLive: (forward: ForwardedPortConfig) => this.isTunnelLive(forward, profile.id),
+            hasLiveSession: () => !!this.connectedTabForProfile(profile),
+        }, { size: 'lg' })
         await modal.result.catch(() => null)
     }
 
@@ -4685,15 +4695,12 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         // A move preselects nothing, so a reflex Enter cannot send the folder
         // somewhere. A copy keeps its current parent preselected: the worst a
         // reflex Enter does there is a copy next to the original.
-        const modal = this.zone.run(() => {
-            const ref = this.ngbModal.open(FolderTransferModalComponent)
-            ref.componentInstance.action = action
-            ref.componentInstance.sourceName = source.name
-            ref.componentInstance.destinations = candidates
-            const preferred = action === 'copy' ? (source.parentGroupId ?? 'root') : ''
-            ref.componentInstance.selectedDestination =
-                candidates.some(destination => destination.value === preferred) ? preferred : ''
-            return ref
+        const preferred = action === 'copy' ? (source.parentGroupId ?? 'root') : ''
+        const modal = this.modals.open(FolderTransferModal, {
+            action,
+            sourceName: source.name ?? '',
+            destinations: candidates,
+            selectedDestination: candidates.some(destination => destination.value === preferred) ? preferred : '',
         })
 
         const selectedDestination = await modal.result.catch(() => null) as FolderTransferDestination|null
@@ -4988,7 +4995,6 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
     // firing regardless (observed via console.trace: it runs synchronously
     // right after a menu item's own click handler, even for items whose
     // ancestor .group-context-menu has a stopPropagation click binding).
-    @HostListener('document:click', ['$event'])
     onDocumentClick (event: MouseEvent): void {
         const target = event.target as HTMLElement
         // The switcher survives clicks inside ANY popup — the "⋯" menu and
@@ -5098,7 +5104,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         base.group = groupId
         this.closeContextMenu()
 
-        const modal = openProfileModal(this.ngbModal, base, entry.provider)
+        const modal = openProfileModal(this.modals, base, entry.provider)
         if (!modal) {
             this.notifications.error(this.i18n.t(PROFILE_MODAL_UNAVAILABLE))
             return
@@ -5155,10 +5161,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         if (!profile && !group && !workspace) {
             return
         }
-        const modal = this.ngbModal.open(IconPickerModalComponent, { size: 'lg' })
-        modal.componentInstance.profile = profile
-        modal.componentInstance.group = group
-        modal.componentInstance.workspace = workspace
+        const modal = this.modals.open(IconPickerModal, { profile, group, workspace }, { size: 'lg' })
         await modal.result.catch(() => null)
     }
 
@@ -5272,7 +5275,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         // tree, and in `config.store` for anything reachable from it (piège
         // #12). tabby-settings and tabby-core's own tree both clone here too,
         // for the same reason.
-        const modal = openProfileModal(this.ngbModal, structuredClone(profile), provider)
+        const modal = openProfileModal(this.modals, structuredClone(profile), provider)
         if (!modal) {
             this.notifications.error(this.i18n.t(PROFILE_MODAL_UNAVAILABLE))
             return
@@ -5398,9 +5401,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         if (!id) {
             return
         }
-        const modal = this.ngbModal.open(NoteModalComponent, { size: 'lg' })
-        modal.componentInstance.targetName = name
-        modal.componentInstance.text = this.noteFor(id)
+        const modal = this.modals.open(NoteModal, { targetName: name, text: this.noteFor(id) }, { size: 'lg' })
         const text = await modal.result.catch(() => null) as string|null
         if (text === null) {
             return
@@ -5507,9 +5508,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         if (!profile?.id) {
             return
         }
-        const modal = this.ngbModal.open(TagsModalComponent)
-        modal.componentInstance.targetName = profile.name ?? ''
-        modal.componentInstance.text = this.tagsFor(profile.id).join(', ')
+        const modal = this.modals.open(TagsModal, { targetName: profile.name ?? '', text: this.tagsFor(profile.id).join(', ') })
         const text = await modal.result.catch(() => null) as string|null
         if (text === null) {
             return
@@ -5589,12 +5588,13 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         let finalName = name
 
         if (collision) {
-            const modal = this.ngbModal.open(PasteGroupModalComponent)
-            modal.componentInstance.groupName = name
-            modal.componentInstance.folders = folders
-            modal.componentInstance.profiles = profiles
-            modal.componentInstance.suffixedName = this.rootGroupCopyName(name)
-            modal.componentInstance.purged = purged
+            const modal = this.modals.open(PasteGroupModal, {
+                groupName: name,
+                folders,
+                profiles,
+                suffixedName: this.rootGroupCopyName(name),
+                purged,
+            })
             const resolution = await modal.result.catch(() => null) as PasteResolution|null
             if (!resolution) {
                 return
@@ -5750,15 +5750,13 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
         const profile = this.contextMenuProfile
         const group = this.contextMenuGroup
         this.closeContextMenu()
-        const modal = this.ngbModal.open(SnippetsModalComponent, { size: 'lg' })
-        modal.componentInstance.profile = profile
-        modal.componentInstance.group = group
+        const modal = this.modals.open(SnippetsModal, { profile, group }, { size: 'lg' })
         const result = await modal.result.catch(() => null) as SnippetsModalResult|null
         if (!result) {
             return
         }
         if (result.action === 'library') {
-            SidebarPlusSettingsTabComponent.requestedSection = 'snippets'
+            settingsTabRequest.section = 'snippets'
             this.openPluginSettings()
             return
         }
@@ -5909,13 +5907,16 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
 
     /** Reuses a Settings tab the user already had open rather than stacking a second one. */
     private openSettingsTab (activeTab: string): void {
-        const existing = this.app.tabs.find(t => t instanceof SettingsTabComponent) as SettingsTabComponent|undefined
+        if (!this.settingsTab) {
+            return
+        }
+        const existing = this.app.tabs.find(t => t instanceof this.settingsTab) as any
         if (existing) {
             existing.activeTab = activeTab
             this.app.selectTab(existing)
             return
         }
-        this.app.openNewTabRaw({ type: SettingsTabComponent, inputs: { activeTab } })
+        this.app.openNewTabRaw({ type: this.settingsTab, inputs: { activeTab } })
     }
 
     /**
