@@ -6039,7 +6039,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tabby-dragout",
- "tabby-io-stream",
  "tabby-net",
  "tabby-plugins",
  "tabby-pty",
@@ -6074,22 +6073,9 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "tabby-stream",
  "tauri",
- "tauri-plugin",
  "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "tabby-io-stream"
-version = "0.1.0"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -6101,9 +6087,8 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "tabby-io-stream",
+ "tabby-stream",
  "tauri",
- "tauri-plugin",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -6123,9 +6108,9 @@ dependencies = [
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "tabby-stream",
  "tar",
  "tauri",
- "tauri-plugin",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -6157,9 +6142,8 @@ dependencies = [
  "serde",
  "serde_json",
  "serialport",
- "tabby-io-stream",
+ "tabby-stream",
  "tauri",
- "tauri-plugin",
  "thiserror 2.0.21",
  "tokio",
  "tokio-serial",
@@ -6169,10 +6153,8 @@ dependencies = [
 name = "tabby-ssh"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "base64 0.22.1",
  "bytes",
- "futures",
  "log",
  "pageant",
  "russh",
@@ -6180,8 +6162,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tabby-stream",
  "tauri",
- "tauri-plugin",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -6199,6 +6181,7 @@ dependencies = [
  "tauri",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]

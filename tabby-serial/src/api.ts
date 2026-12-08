@@ -171,7 +171,7 @@ export class SerialSession extends BaseSession {
             if (event.event === 'error') {
                 this.notifications.error(event.data?.message ?? 'Serial port error')
                 this.destroy()
-            } else if (event.event === 'closed' || event.event === 'eof') {
+            } else if (event.event === 'closed' || event.event === 'end') {
                 this.emitServiceMessage('Port closed')
                 if (this.open) {
                     this.destroy()

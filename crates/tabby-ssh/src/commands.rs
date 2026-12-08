@@ -1,35 +1,29 @@
-//! Tauri commands over [`SshManager`]. Invoked from JS as
-//! `plugin:tabby-ssh|<name>`; arguments are camelCase on the JS side.
+//! `ssh_*` / `sftp_*` app commands over [`SshManager`] (CONTRACTS 2.3); arguments are
+//! camelCase on the JS side. Activated channels and agent connections are `tabby-stream`
+//! streams: writing, half-closing (EOF), resizing and closing them use the generic `stream_*`
+//! commands.
 
 use std::sync::Arc;
 
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
+use tabby_stream::{ChannelSink, StreamEvent};
 use tauri::State;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
 
 use crate::agent::{self, AgentSpec};
 use crate::algorithms::{self, SupportedAlgorithms};
 use crate::client::{
-    AuthResultInfo, ClientEventEnvelope, ConnectConfig, KbdiState, ParsedKey, SftpEvent, SshManager,
+    AuthResultInfo, ClientEventEnvelope, ConnectConfig, EventSink, KbdiState, ParsedKey, SftpEvent, SshManager,
 };
 use crate::error::{Error, Result};
 use crate::forward::{BridgeTarget, ForwardKind, ForwardStarted};
 use crate::keys::{self, PublicKeyInfo};
 use crate::sftp::{SftpDirEntry, SftpMetadata};
-use crate::stream::{DataSink, EventSink, StreamEventEnvelope};
 use crate::transport::TransportSpec;
 
-/// Header carrying the stream id of a raw `ssh_stream_write` body (CONTRACTS 2.1).
-pub const STREAM_ID_HEADER: &str = "x-stream-id";
 /// Header carrying the file id of a raw `sftp_file_write` body.
 pub const SFTP_FILE_ID_HEADER: &str = "x-sftp-file-id";
-
-fn data_sink(ch: Channel<InvokeResponseBody>) -> DataSink {
-    Arc::new(move |bytes| {
-        let _ = ch.send(InvokeResponseBody::Raw(bytes));
-    })
-}
 
 fn event_sink<E: Serialize + Send + Sync + 'static>(ch: Channel<E>) -> EventSink<E> {
     Arc::new(move |event| {
@@ -276,9 +270,9 @@ pub fn ssh_channel_activate(
     state: State<'_, SshManager>,
     channel: u32,
     on_data: Channel<InvokeResponseBody>,
-    on_event: Channel<StreamEventEnvelope>,
+    on_event: Channel<StreamEvent>,
 ) -> Result<StreamCreated> {
-    let id = state.channel_activate(channel, data_sink(on_data), event_sink(on_event))?;
+    let id = state.channel_activate(channel, ChannelSink::new(on_data, on_event).boxed())?;
     Ok(StreamCreated { id })
 }
 
@@ -398,40 +392,6 @@ pub async fn ssh_channel_signal(
     state.channel(id)?.signal(&signal).await
 }
 
-// ---- streams (CONTRACTS 2.1, `stream_*` once tabby-stream lands) ---------------
-
-/// Raw body (`Uint8Array`) with the id in the `x-stream-id` header, or JSON `{ id, data }`.
-#[tauri::command]
-pub async fn ssh_stream_write(state: State<'_, SshManager>, request: Request<'_>) -> Result<()> {
-    let (id, data) = id_and_bytes(&request, STREAM_ID_HEADER)?;
-    state.stream_write(id, data).await
-}
-
-#[tauri::command]
-pub fn ssh_stream_ack(state: State<'_, SshManager>, id: u32, bytes: usize) -> Result<()> {
-    state.stream_ack(id, bytes)
-}
-
-#[tauri::command]
-pub async fn ssh_stream_eof(state: State<'_, SshManager>, id: u32) -> Result<()> {
-    state.stream_eof(id).await
-}
-
-#[tauri::command]
-pub async fn ssh_stream_resize(
-    state: State<'_, SshManager>,
-    id: u32,
-    cols: u32,
-    rows: u32,
-) -> Result<()> {
-    state.stream_resize(id, cols, rows).await
-}
-
-#[tauri::command]
-pub async fn ssh_stream_close(state: State<'_, SshManager>, id: u32) -> Result<()> {
-    state.stream_close(id).await
-}
-
 // ---- forwards & agent ------------------------------------------------------------
 
 #[tauri::command]
@@ -457,10 +417,10 @@ pub async fn ssh_agent_connect(
     state: State<'_, SshManager>,
     agent: AgentSpec,
     on_data: Channel<InvokeResponseBody>,
-    on_event: Channel<StreamEventEnvelope>,
+    on_event: Channel<StreamEvent>,
 ) -> Result<StreamCreated> {
     let id = state
-        .agent_connect(&agent, data_sink(on_data), event_sink(on_event))
+        .agent_connect(&agent, ChannelSink::new(on_data, on_event).boxed())
         .await?;
     Ok(StreamCreated { id })
 }

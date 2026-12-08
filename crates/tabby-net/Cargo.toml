@@ -5,10 +5,9 @@ description = "TCP (and Unix socket) connect/listen streams for telnet, SSH forw
 edition = "2024"
 license.workspace = true
 rust-version = "1.92"
-links = "tabby-net"
 
 [dependencies]
-tabby-io-stream = { path = "../tabby-io-stream" }
+tabby-stream = { workspace = true }
 tauri = { version = "2.13", default-features = false }
 tokio = { version = "1.48", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
 serde = { version = "1", features = ["derive"] }
@@ -18,6 +17,3 @@ log = "0.4"
 
 [dev-dependencies]
 tokio = { version = "1.48", features = ["full"] }
-
-[build-dependencies]
-tauri-plugin = { version = "2.8", features = ["build"] }

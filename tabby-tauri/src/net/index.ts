@@ -14,13 +14,61 @@
  * Not supported: encodings other than UTF-8, `setEncoding`, `readable`/`read()`, timeouts,
  * IPC/pipes on Windows, `server.getConnections`.
  */
-import { EventEmitter } from '../io/events'
-import { StreamHandle } from '../io/stream'
-import { command, toBytes, toError, transport } from '../io/transport'
+import { getIPC } from '../ipc'
+import { StreamClient, StreamClosedError } from '../streamClient'
+import { EventEmitter } from './events'
 
-const NET_PLUGIN = 'tabby-net'
 /** `write()` returns false above this many bytes in flight. */
 const HIGH_WATER_MARK = 1024 * 1024
+
+/** A `{ kind, message }` error from Rust (CONTRACTS.md §2), with the kind as a Node-style `code` */
+export class NetError extends Error {
+    code: string
+
+    constructor (public kind: string, message: string) {
+        super(message)
+        this.name = 'NetError'
+        this.code = kind
+    }
+}
+
+export function toError (error: unknown): Error {
+    if (error instanceof Error) {
+        return error
+    }
+    if (error && typeof error === 'object' && 'message' in error) {
+        const e = error as { kind?: string, message: string }
+        return new NetError(e.kind ?? 'unknown', e.message)
+    }
+    return new Error(String(error))
+}
+
+async function invoke<T> (cmd: string, args: Record<string, unknown>): Promise<T> {
+    try {
+        return await getIPC().invoke<T>(cmd, args)
+    } catch (error) {
+        throw toError(error)
+    }
+}
+
+/** Output bytes as a `Buffer` view while the Buffer polyfill is around (callers use Buffer methods) */
+function wrapBytes (bytes: Uint8Array): Uint8Array {
+    const B = (globalThis as any).Buffer
+    return B ? B.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : bytes
+}
+
+function toBytes (data: string | Uint8Array | ArrayBuffer, encoding?: string): Uint8Array {
+    if (typeof data === 'string') {
+        if (encoding && !['utf8', 'utf-8'].includes(encoding.toLowerCase())) {
+            throw new Error(`Unsupported encoding: ${encoding}`)
+        }
+        return new TextEncoder().encode(data)
+    }
+    if (data instanceof Uint8Array) {
+        return data
+    }
+    return new Uint8Array(data)
+}
 
 export type SocketConnectOpts =
     | { port: number, host?: string, timeout?: number }
@@ -65,7 +113,7 @@ export class Socket extends EventEmitter {
     bytesRead = 0
     bytesWritten = 0
 
-    private handle: StreamHandle | null = null
+    private handle: StreamClient | null = null
     private queue: (Uint8Array | typeof END)[] = []
     /** `null` until a `data` listener, `resume()` or `pause()` decides, as in Node. */
     private flowing: boolean | null = null
@@ -124,7 +172,7 @@ export class Socket extends EventEmitter {
         }
         this.connecting = true
         const handle = this.createHandle()
-        transport().invoke<ConnectResult>(command(NET_PLUGIN, 'tcp_connect'), {
+        invoke<ConnectResult>('tcp_connect', {
             ...target,
             onData: handle.dataChannel,
             onEvent: handle.eventChannel,
@@ -152,7 +200,7 @@ export class Socket extends EventEmitter {
         socket.remotePort = remotePort
         socket.remoteFamily = family(remoteAddress)
         const handle = socket.createHandle()
-        transport().invoke<{ id: number }>(command(NET_PLUGIN, 'tcp_accept'), {
+        invoke<{ id: number }>('tcp_accept', {
             pendingId,
             onData: handle.dataChannel,
             onEvent: handle.eventChannel,
@@ -187,8 +235,11 @@ export class Socket extends EventEmitter {
                 this.needDrain = false
                 this.emit('drain')
             }
-        }, error => {
+        }, (e: unknown) => {
             this.writesInFlight -= bytes.byteLength
+            const error = e instanceof StreamClosedError
+                ? new NetError('EPIPE', 'This socket has been ended by the other party')
+                : toError(e)
             callback?.(error)
             this.destroy(error)
         })
@@ -221,7 +272,11 @@ export class Socket extends EventEmitter {
             this.writableFinished = true
             this.emit('finish')
             callback?.()
-        }, error => this.destroy(error))
+        }, (error: unknown) => {
+            if (!(error instanceof StreamClosedError)) {
+                this.destroy(toError(error))
+            }
+        })
         return this
     }
 
@@ -231,7 +286,7 @@ export class Socket extends EventEmitter {
         }
         this.destroyed = true
         this.hadError ||= !!error
-        this.handle?.close()
+        this.handle?.close().catch(() => undefined)
         queueMicrotask(() => {
             if (error) {
                 this.emit('error', error)
@@ -287,24 +342,29 @@ export class Socket extends EventEmitter {
         }
     }
 
-    private createHandle (): StreamHandle {
-        this.handle = new StreamHandle({
-            data: bytes => {
+    private createHandle (): StreamClient {
+        this.handle = new StreamClient(getIPC(), {
+            data: chunk => {
+                const bytes = wrapBytes(chunk)
                 this.bytesRead += bytes.byteLength
                 this.queue.push(bytes)
                 this.scheduleFlush()
             },
-            end: () => {
-                this.queue.push(END)
-                this.scheduleFlush()
-            },
-            error: error => {
-                this.hadError = true
-                this.emit('error', error)
-            },
-            closed: () => {
-                this.remoteClosed = true
-                this.scheduleFlush()
+            event: message => {
+                switch (message.event) {
+                    case 'end':
+                        this.queue.push(END)
+                        this.scheduleFlush()
+                        break
+                    case 'error':
+                        this.hadError = true
+                        this.emit('error', toError(message.data ?? { message: 'Stream error' }))
+                        break
+                    case 'closed':
+                        this.remoteClosed = true
+                        this.scheduleFlush()
+                        break
+                }
             },
         })
         return this.handle
@@ -424,8 +484,8 @@ export class Server extends EventEmitter {
         if (listener) {
             this.once('listening', listener)
         }
-        const channel = transport().channel<ListenerEventMessage>(message => this.onListenerEvent(message))
-        transport().invoke<{ listenerId: number, host: string, port: number }>(command(NET_PLUGIN, 'tcp_listen'), {
+        const channel = new (getIPC().Channel)<ListenerEventMessage>(message => this.onListenerEvent(message))
+        invoke<{ listenerId: number, host: string, port: number }>('tcp_listen', {
             host: host ?? '127.0.0.1',
             port,
             protocol: this.options.protocol ?? 'tcp',
@@ -462,7 +522,7 @@ export class Server extends EventEmitter {
         const id = this.listenerId!
         this.listenerId = null
         this.listening = false
-        transport().invoke(command(NET_PLUGIN, 'tcp_unlisten'), { listenerId: id })
+        invoke('tcp_unlisten', { listenerId: id })
             .catch(() => undefined)
             .then(() => this.emit('close'))
     }
@@ -491,7 +551,7 @@ export class Server extends EventEmitter {
                     return
                 }
                 decided = true
-                transport().invoke(command(NET_PLUGIN, 'tcp_reject'), { pendingId }).catch(() => undefined)
+                invoke('tcp_reject', { pendingId }).catch(() => undefined)
             }
             this.options.socksHandler?.({
                 srcAddr: remoteAddress,

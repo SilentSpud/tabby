@@ -106,7 +106,8 @@ export class TelnetSession extends BaseSession {
             if (event.event === 'error') {
                 this.emitServiceMessage(colors.bgRed.black(' X ') + ` Socket error: ${event.data?.message}`)
                 this.destroy()
-            } else if (event.event === 'closed') {
+            } else if (event.event === 'closed' || event.event === 'end') {
+                // `end`: the server half-closed; telnet has nothing left to say after that
                 this.emitServiceMessage('Connection closed')
                 this.destroy()
             }
