@@ -10,6 +10,7 @@ const tsFiles = ['**/*.ts', '**/*.tsx']
 export default tseslint.config(
     {
         ignores: [
+            '.claude/**',
             '**/node_modules/**',
             '**/dist/**',
             'frontend/dist-*/**',
