@@ -17,15 +17,17 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize, Serializer};
-use tabby_io_stream::{StreamId, StreamRegistry, StreamSink};
+use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
-mod plugin;
+mod commands;
 pub mod socks;
 
-pub use plugin::init;
+pub use commands::command_set;
+
+pub type StreamId = u32;
 
 /// How long an announced connection waits for `tcp_accept`/`tcp_reject`.
 pub const PENDING_TIMEOUT: Duration = Duration::from_secs(30);
@@ -48,18 +50,18 @@ pub enum NetError {
     #[error("{0}")]
     NotFound(String),
     #[error(transparent)]
-    Stream(#[from] tabby_io_stream::StreamError),
+    Stream(#[from] tabby_stream::Error),
 }
 
 impl NetError {
-    pub fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &str {
         match self {
             NetError::Io(_) => "io",
             NetError::Timeout => "timeout",
-            NetError::InvalidArgs(_) => "invalidArgs",
+            NetError::InvalidArgs(_) => "invalidArgument",
             NetError::Unsupported(_) => "unsupported",
             NetError::NotFound(_) => "notFound",
-            NetError::Stream(e) => e.kind(),
+            NetError::Stream(e) => &e.kind,
         }
     }
 }
@@ -176,6 +178,14 @@ impl Net {
         &self.0.streams
     }
 
+    fn spawn<Rd, Wr>(&self, rd: Rd, wr: Wr, sink: Arc<dyn StreamSink>) -> Result<StreamId, NetError>
+    where
+        Rd: tokio::io::AsyncRead + Unpin + Send + 'static,
+        Wr: tokio::io::AsyncWrite + Unpin + Send + 'static,
+    {
+        Ok(self.0.streams.spawn_io(rd, wr, sink, IoOptions::new("tcp"))?.0)
+    }
+
     /// Connects and registers the socket as a stream.
     pub async fn connect(
         &self,
@@ -195,7 +205,7 @@ impl Net {
                     let local = socket.local_addr().ok();
                     let (rd, wr) = socket.into_split();
                     Ok(Connected {
-                        id: self.0.streams.spawn(rd, wr, sink),
+                        id: self.spawn(rd, wr, sink)?,
                         remote_address: remote.map(|a| a.ip().to_string()),
                         remote_port: remote.map(|a| a.port()),
                         local_address: local.map(|a| a.ip().to_string()),
@@ -207,7 +217,7 @@ impl Net {
                     let socket = tokio::net::UnixStream::connect(&path).await?;
                     let (rd, wr) = socket.into_split();
                     Ok(Connected {
-                        id: self.0.streams.spawn(rd, wr, sink),
+                        id: self.spawn(rd, wr, sink)?,
                         remote_address: None,
                         remote_port: None,
                         local_address: None,
@@ -290,7 +300,7 @@ impl Net {
             pending.socket.write_all(&socks::reply(socks::REPLY_SUCCEEDED)).await?;
         }
         let (rd, wr) = pending.socket.into_split();
-        Ok(self.0.streams.spawn(rd, wr, sink))
+        self.spawn(rd, wr, sink)
     }
 
     /// Refuses an announced connection (SOCKS clients get a "connection refused" reply).

@@ -41,30 +41,49 @@ tabby-*/                   # existing packages, ported to Solid in place (src/**
 All commands are `#[tauri::command]`, snake_case names, arguments camelCase on the JS side.
 Errors are returned as `{ kind: string, message: string }` (serde) and surface in TS as `BackendError`.
 
-### 2.1 Streams (shared by pty, ssh channels, tcp, serial)
+### 2.1 Streams (shared by pty, ssh channels, ssh agent, tcp, serial)
 
-Every byte stream is registered in `tabby-stream` and identified by `id: u32`.
+Every byte stream is registered in the one `tabby-stream` `StreamRegistry` (backends implement
+`StreamBackend`; AsyncRead/AsyncWrite backends use `tabby_stream::io::spawn_io`) and identified by
+`id: u32`. Every command, the `stream_*` ones included, is an unprefixed app command (no
+`plugin:x|` prefix; the crates contribute `CommandSet`s to the app's `CommandRouter`).
+The TS client of this protocol is `tabby-tauri/src/streamClient.ts`, used by `TauriBackend`, the
+`net` shim and the russh shim.
 
 - Opening commands take two channels and return `{ id: number, ...extra }`:
   - `onData: Channel<Raw bytes>`: output, sent as `InvokeResponseBody::Raw` (TS receives `ArrayBuffer`).
     Coalesce output to at most ~64 KiB or ~16 ms per message.
-  - `onEvent: Channel<StreamEvent>` JSON, tagged `{ event, data }`:
-    `{event:"exit", data:{code?:number, signal?:string}}`, `{event:"error", data:{message}}`,
-    `{event:"closed"}`, plus kind-specific events (e.g. `{event:"cwd", data:{path}}`).
-- `stream_write(id, data)`: `data` is sent as raw bytes (`Uint8Array`; Rust reads `tauri::ipc::Request` raw body with the id in a header `x-stream-id`), or as `number[]` fallback.
+  - `onEvent: Channel<StreamEvent>` JSON `{ event, data?, position }`:
+    `{event:"exit", data:{code?:number, signal?:string}}`, `{event:"error", data:{kind, message}}`,
+    `{event:"end"}` (the remote side half-closed: TCP FIN, serial EOF, SSH EOF; the stream stays
+    writable), `{event:"closed"}` (always last), plus kind-specific events (e.g.
+    `{event:"cwd", data:{path}}`, ssh `extendedData`).
+  - **Ordering:** the two channels are not ordered relative to each other. `position` is the number
+    of output bytes sent on the data channel (to the current sink) before the event. The client
+    holds an event back until it has received `position` bytes, and keeps later events behind it.
+    `stream_attach` starts a new sink, so `position` restarts at 0.
+- `stream_write(id, data)` (async; resolves once the backend accepted the bytes): `data` is sent as
+  raw bytes (`Uint8Array`; Rust reads `tauri::ipc::Request` raw body with the id in a header
+  `x-stream-id`), or as `number[]` fallback. Clients serialize writes and `stream_end` per stream.
+- `stream_end(id)`: half-close the write side after queued writes (TCP shutdown, SSH EOF).
+  Streams that cannot half-close (pty) reject with kind `unsupported`.
 - `stream_ack(id, bytes)`: credit-based backpressure. The producer pauses once more than
   `MAX_UNACKED = 4 MiB` (configurable) is unacknowledged, and resumes below `LOW_WATER = 1 MiB`.
   Port the semantics of `app/lib/pty.ts` (`ack`, `pause`, `resume`).
-- `stream_resize(id, cols, rows)` (pty and ssh shell channels; no-op otherwise).
-- `stream_close(id)`; `stream_kill(id, signal?)` for processes.
+  **SSH channels and agent streams have flow control off** (acks are accepted and ignored): russh
+  adjusts the SSH window on arrival, and one unread channel must not stall the connection.
+- `stream_resize(id, cols, rows)` (pty and ssh shell channels; no-op otherwise). On SSH it is
+  ordered with the writes around it.
+- `stream_close(id)`; `stream_kill(id, signal?)` for processes; `stream_exists(id)`,
+  `stream_attach({id,onData,onEvent})` for re-attaching (pty restore).
 
 ### 2.2 Command groups (names are binding; payload details are owned by the workstream)
 
 | Group | Commands |
 |---|---|
 | pty | `pty_spawn({command,args,cwd,env,cols,rows,onData,onEvent}) -> {id,pid}`, `pty_get_cwd(id)`, `pty_has_children(id)`, `pty_get_pid(id)` |
-| net | `tcp_connect({host,port,onData,onEvent}) -> {id}`, `tcp_listen({host,port,onConnection}) -> {listenerId}`, `tcp_unlisten(listenerId)` |
-| serial | `serial_list()`, `serial_open({path,baudRate,dataBits,stopBits,parity,rtscts,xon,xoff,xany,onData,onEvent}) -> {id}` |
+| net | `tcp_connect({host,port,timeoutMs?,onData,onEvent} \| {path,...}) -> {id,remoteAddress,remotePort,localAddress,localPort}`, `tcp_listen({host,port,protocol?:'tcp'\|'socks5',onConnection}) -> {listenerId,host,port}`, `tcp_unlisten(listenerId)`, `tcp_accept({pendingId,onData,onEvent}) -> {id}`, `tcp_reject(pendingId)` |
+| serial | `serial_list()`, `serial_open({path,baudRate,dataBits,stopBits,parity,rtscts,xon,xoff,xany,onData,onEvent}) -> {id}`, `serial_update(id, baudRate)` |
 | ssh | `ssh_*` (see 2.3), `sftp_*` |
 | config | `config_path()`, `config_read() -> string`, `config_write(content)` (atomic), `config_dir()` |
 | keychain | `keychain_get(service,account)`, `keychain_set(service,account,password)`, `keychain_delete(service,account)`: keytar-compatible entry naming on all OSes |
@@ -88,7 +107,9 @@ names so that session orchestration code keeps working with minimal edits:
 `disconnect`, `banner`), `Channel`, `NewChannel`, `SFTP`, `SFTPFile`, `SFTPDirectoryEntry`,
 `SFTPFileType`, `KeyPair`, `SshPublicKey`, `parsePublicKey`, `SshTransport`, `SSHAgentStream`,
 `AgentConnectionSpec`, `isPageantRunning`, `getSupported*`. Rust commands are prefixed `ssh_` / `sftp_`.
-Channels are streams (2.1). Server callbacks (host key check, keyboard-interactive prompts, banner,
+Channels are streams (2.1): `ssh_channel_activate` and `ssh_agent_connect` return the registry
+stream id, which the `ssh_channel_request_*` commands also take; I/O uses the generic `stream_*`
+commands (there are no `ssh_stream_*` commands). Server callbacks (host key check, keyboard-interactive prompts, banner,
 incoming forwarded connections) arrive as events on a per-client `onEvent` channel and are answered
 with `ssh_reply(clientId, requestId, payload)`.
 

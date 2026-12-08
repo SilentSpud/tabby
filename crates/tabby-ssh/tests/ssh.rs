@@ -4,13 +4,11 @@ mod common;
 
 use std::time::Duration;
 
-use bytes::Bytes;
 use common::*;
 use tabby_ssh::SshManager;
 use tabby_ssh::agent::AgentSpec;
 use tabby_ssh::client::{ClientEvent, ConnectConfig};
 use tabby_ssh::forward::BridgeTarget;
-use tabby_ssh::stream::StreamEvent;
 use tabby_ssh::transport::TransportSpec;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -143,18 +141,20 @@ async fn exec_channel_output_stderr_exit_status() {
     let (id, _events) = login(&m, &sshd).await;
     let (out, events) = exec(&m, id, "echo out; echo err >&2; exit 3").await;
     assert_eq!(out, "out\n");
-    assert!(events.contains(&StreamEvent::ExtendedData {
-        ext: 1,
-        data: "ZXJyCg==".into()
-    }));
-    assert!(events.contains(&StreamEvent::Exit {
-        code: Some(3),
-        signal: None,
-        core_dumped: None,
-        error_message: None
-    }));
-    assert!(events.contains(&StreamEvent::Eof));
-    assert_eq!(events.last(), Some(&StreamEvent::Closed));
+    assert!(events.contains(&StreamEvent::new(
+        "extendedData",
+        Some(serde_json::json!({"ext": 1, "data": "ZXJyCg=="}))
+    )));
+    assert!(events.contains(&exit_status(3)));
+    assert!(events.contains(&StreamEvent::end()));
+    assert_eq!(events.last(), Some(&StreamEvent::closed()));
+}
+
+fn exit_status(code: u32) -> StreamEvent {
+    StreamEvent::new(
+        "exit",
+        Some(serde_json::json!({"code": code, "signal": null, "coreDumped": null, "errorMessage": null})),
+    )
 }
 
 #[tokio::test]
@@ -166,10 +166,10 @@ async fn exec_reads_stdin_until_eof() {
     let ch = m.open_session_channel(id).await.unwrap();
     let mut s = TestStream::activate(&m, ch);
     m.channel(s.id).unwrap().request_exec("wc -c").await.unwrap();
-    m.stream_write(s.id, Bytes::from(vec![b'x'; 100_000]))
+    m.streams().write_async(s.id, vec![b'x'; 100_000])
         .await
         .unwrap();
-    m.stream_eof(s.id).await.unwrap();
+    m.streams().end(s.id).await.unwrap();
     let (out, _) = s.finish(&m).await;
     assert_eq!(String::from_utf8_lossy(&out).trim(), "100000");
 }
@@ -188,23 +188,23 @@ async fn shell_with_pty_env_and_resize() {
     assert!(!c.request_env("NOT_ACCEPTED", "x").await.unwrap());
     c.request_shell().await.unwrap();
 
-    m.stream_write(s.id, Bytes::from_static(b"echo T=$TERM E=$TABBY_TEST_VAR\n"))
+    m.streams().write_async(s.id, b"echo T=$TERM E=$TABBY_TEST_VAR\n".to_vec())
         .await
         .unwrap();
     let out = s.read_until(&m, "E=hello-env").await;
     assert!(out.contains("T=xterm-256color"), "{out}");
 
-    m.stream_resize(s.id, 132, 50).await.unwrap();
-    m.stream_write(s.id, Bytes::from_static(b"stty size\n"))
+    m.streams().resize(s.id, 132, 50).unwrap();
+    m.streams().write_async(s.id, b"stty size\n".to_vec())
         .await
         .unwrap();
     s.read_until(&m, "50 132").await;
 
-    m.stream_write(s.id, Bytes::from_static(b"exit 0\n"))
+    m.streams().write_async(s.id, b"exit 0\n".to_vec())
         .await
         .unwrap();
     let (_, events) = s.finish(&m).await;
-    assert!(events.iter().any(|e| matches!(e, StreamEvent::Exit { code: Some(0), .. })));
+    assert!(events.contains(&exit_status(0)), "{events:?}");
 }
 
 #[tokio::test]
@@ -216,48 +216,53 @@ async fn closing_a_channel_from_our_side() {
     let ch = m.open_session_channel(id).await.unwrap();
     let mut s = TestStream::activate(&m, ch);
     m.channel(s.id).unwrap().request_exec("sleep 30").await.unwrap();
-    m.stream_close(s.id).await.unwrap();
+    m.streams().close(s.id).unwrap();
     let (_, events) = s.finish(&m).await;
-    assert_eq!(events.last(), Some(&StreamEvent::Closed));
-    assert!(m.stream_write(s.id, Bytes::from_static(b"x")).await.is_err());
+    assert_eq!(events.last(), Some(&StreamEvent::closed()));
+    assert!(m.streams().write_async(s.id, b"x".to_vec()).await.is_err());
 }
 
+/// SSH channels are not flow-controlled per channel (russh would stall the whole connection,
+/// see `tabby_ssh::channel`): output keeps flowing without acks, and one unconsumed channel
+/// doesn't block another channel on the same connection.
 #[tokio::test]
-async fn output_backpressure_follows_acks() {
+async fn unacked_channel_does_not_stall_the_connection() {
     require_sshd!();
     let sshd = Sshd::start();
     let m = SshManager::new();
     let (id, _events) = login(&m, &sshd).await;
     let ch = m.open_session_channel(id).await.unwrap();
-    let mut s = TestStream::activate(&m, ch);
+    let mut flood = TestStream::activate(&m, ch);
     let total = 16 * 1024 * 1024;
-    m.channel(s.id)
+    m.channel(flood.id)
         .unwrap()
         .request_exec(&format!("head -c {total} /dev/zero"))
         .await
         .unwrap();
 
-    // Without acks the producer stops a little past MAX_UNACKED.
+    // Another channel works while nobody reads (or acks) the flood.
+    let (out, events) = exec(&m, id, "echo still responsive").await;
+    assert_eq!(out, "still responsive\n");
+    assert!(events.contains(&exit_status(0)));
+
+    // All output arrives without a single ack.
     let mut received = 0usize;
-    while let Ok(Some(d)) = tokio::time::timeout(Duration::from_millis(1500), s.data.recv()).await {
+    while received < total {
+        let d = tokio::time::timeout(TIMEOUT, flood.data.recv())
+            .await
+            .expect("output must keep flowing without acks")
+            .unwrap();
         received += d.len();
     }
-    assert!(received >= tabby_ssh::stream::MAX_UNACKED, "{received}");
-    assert!(
-        received < tabby_ssh::stream::MAX_UNACKED + 2 * tabby_ssh::stream::MAX_CHUNK,
-        "output must pause without acks, got {received}"
-    );
-
-    s.received = received;
-    m.stream_ack(s.id, received).unwrap();
-    let (rest, events) = s.finish(&m).await;
-    assert_eq!(received + rest.len(), total);
-    assert!(events.contains(&StreamEvent::Exit {
-        code: Some(0),
-        signal: None,
-        core_dumped: None,
-        error_message: None
-    }));
+    assert_eq!(received, total);
+    let mut events = Vec::new();
+    while events.last().is_none_or(|e: &StreamEvent| !e.is_closed()) {
+        events.push(recv(&mut flood.events).await);
+    }
+    // sshd may report the exit status before the last output; `closed` comes after all of it.
+    assert!(events.contains(&exit_status(0)));
+    assert_eq!(events.last().unwrap().position as usize, total);
+    assert!(flood.data.try_recv().is_err());
 }
 
 #[tokio::test]
@@ -305,26 +310,24 @@ async fn agent_stream_speaks_the_agent_protocol() {
     let sshd = Sshd::start();
     let agent = Agent::start(&sshd, &["id_agent"]);
     let m = SshManager::new();
-    let (data_sink, mut data) = sink();
-    let (event_sink, _events) = sink();
+    let (sink, mut data, _events) = stream_sink();
     let id = m
         .agent_connect(
             &AgentSpec::UnixSocket {
                 path: agent.socket.to_string_lossy().to_string(),
             },
-            data_sink,
-            event_sink,
+            sink,
         )
         .await
         .unwrap();
     // SSH2_AGENTC_REQUEST_IDENTITIES
-    m.stream_write(id, Bytes::from_static(&[0, 0, 0, 1, 11]))
+    m.streams().write_async(id, vec![0, 0, 0, 1, 11])
         .await
         .unwrap();
     let reply: Vec<u8> = recv(&mut data).await;
     assert_eq!(reply[4], 12, "SSH2_AGENT_IDENTITIES_ANSWER");
     assert_eq!(&reply[5..9], &[0, 0, 0, 1], "one identity");
-    m.stream_close(id).await.unwrap();
+    m.streams().close(id).unwrap();
 }
 
 #[tokio::test]
@@ -444,7 +447,7 @@ async fn server_going_away_emits_disconnect() {
         .await
         .unwrap();
     let (_, stream_events) = s.finish(&m).await;
-    assert_eq!(stream_events.last(), Some(&StreamEvent::Closed));
+    assert_eq!(stream_events.last(), Some(&StreamEvent::closed()));
     loop {
         if let ClientEvent::Disconnect { .. } = recv(&mut events).await.event {
             break;

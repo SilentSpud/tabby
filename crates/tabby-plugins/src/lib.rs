@@ -19,11 +19,11 @@ use serde::{Deserialize, Serialize, Serializer};
 
 pub mod extract;
 pub mod integrity;
-mod plugin;
+mod commands;
 pub mod scheme;
 pub mod search;
 
-pub use plugin::init;
+pub use commands::{command_set, setup};
 
 pub const DEFAULT_REGISTRY: &str = "https://registry.npmjs.org";
 pub const PLUGIN_PREFIX: &str = "tabby-";

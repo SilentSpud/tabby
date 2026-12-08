@@ -13,9 +13,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize, Serializer};
 
-mod plugin;
+mod commands;
 
-pub use plugin::init;
+pub use commands::command_set;
 
 pub const MAX_PATHS: usize = 10_000;
 

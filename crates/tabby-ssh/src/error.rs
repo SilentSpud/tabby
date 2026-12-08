@@ -77,3 +77,23 @@ impl From<russh::keys::Error> for Error {
         Self::keys(e)
     }
 }
+
+impl From<Error> for tabby_stream::Error {
+    fn from(e: Error) -> Self {
+        tabby_stream::Error::new(e.kind, e.message)
+    }
+}
+
+impl From<tabby_stream::Error> for Error {
+    fn from(e: tabby_stream::Error) -> Self {
+        let kind = match e.kind.as_str() {
+            "notFound" => "notFound",
+            "closed" => "closed",
+            "unsupported" => "unsupported",
+            "invalidArgument" => "invalidArgument",
+            "io" => "io",
+            _ => "stream",
+        };
+        Self::new(kind, e.message)
+    }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for every Tabby window. App commands (pty_*, stream_*, config_*, ...) are not ACL-restricted; plugins keep full trust as in Electron.",
+  "description": "Permissions for every Tabby window. Tabby's own commands (stream_*, pty_*, ssh_*, sftp_*, tcp_*, serial_*, plugins_*, drag_out_start, config_*, ...) are app commands, which are not ACL-restricted; plugins keep full trust as in Electron.",
   "windows": ["*"],
   "permissions": [
     "core:default",
@@ -38,12 +38,6 @@
     "core:app:allow-set-app-theme",
     "core:tray:default",
     "deep-link:default",
-    "tabby-ssh:default",
-    "tabby-io-stream:default",
-    "tabby-net:default",
-    "tabby-serial:default",
-    "tabby-plugins:default",
-    "tabby-dragout:default",
     "updater:default",
     "log:default",
     "opener:default",

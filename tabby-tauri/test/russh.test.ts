@@ -205,16 +205,37 @@ test('channel: requests map onto plugin commands', async () => {
     assert.equal(plugin.callsOf('ssh_channel_request_agent_forwarding').length, 1)
 
     await ch.write(enc('hi'))
-    const [w] = plugin.callsOf('ssh_stream_write')
+    const [w] = plugin.callsOf('stream_write')
     assert.deepEqual(w.args, enc('hi'))
     assert.deepEqual(w.options, { headers: { 'x-stream-id': '3' } })
     await ch.eof()
     await ch.close()
-    assert.deepEqual(plugin.callsOf('ssh_stream_eof')[0].args, { id: 3 })
-    assert.deepEqual(plugin.callsOf('ssh_stream_close')[0].args, { id: 3 })
+    assert.deepEqual(plugin.callsOf('stream_end')[0].args, { id: 3 })
+    assert.deepEqual(plugin.callsOf('stream_close')[0].args, { id: 3 })
 })
 
-test('channel: output is buffered until subscribed, events wait for their position, output is acked', async () => {
+test('channel: writes and eof reach Rust in call order', async () => {
+    const { client } = await authenticated()
+    const { ch } = await channel(client)
+    const order: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>(resolve => release = resolve)
+    plugin.on('stream_write', async (args: Uint8Array) => {
+        if (dec(args) === 'slow') {
+            await gate
+        }
+        order.push(dec(args))
+    })
+    plugin.on('stream_end', () => order.push('end'))
+    const done = Promise.all([ch.write(enc('slow')), ch.write(enc('fast')), ch.eof()])
+    await tick()
+    assert.deepEqual(order, [])
+    release()
+    await done
+    assert.deepEqual(order, ['slow', 'fast', 'end'])
+})
+
+test('channel: output is buffered until subscribed, events wait for their position', async () => {
     const { client } = await authenticated()
     const { ch, data, events } = await channel(client)
     const log: string[] = []
@@ -222,7 +243,7 @@ test('channel: output is buffered until subscribed, events wait for their positi
     data.onmessage(enc('early ').buffer)
     // Events can overtake data on IPC; these belong after byte 11 and must wait for it.
     events.onmessage({ event: 'extendedData', data: { ext: 1, data: Buffer.from('err').toString('base64') }, position: 11 })
-    events.onmessage({ event: 'eof', position: 11 })
+    events.onmessage({ event: 'end', position: 11 })
     events.onmessage({ event: 'exit', data: { code: 2, signal: null, coreDumped: null, errorMessage: null }, position: 11 })
     events.onmessage({ event: 'closed', position: 11 })
 
@@ -243,21 +264,9 @@ test('channel: output is buffered until subscribed, events wait for their positi
         'closed',
         'data complete',
     ])
-    await tick()
-    // Everything arrived within one tick and the stream closed in it: there is nobody to ack.
-    assert.equal(plugin.callsOf('ssh_stream_ack').length, 0)
 })
 
-test('channel: output is acked even before anyone subscribes', async () => {
-    const { client } = await authenticated()
-    const { data } = await channel(client)
-    data.onmessage(enc('abc').buffer)
-    data.onmessage([100, 101])
-    await tick()
-    assert.deepEqual(plugin.callsOf('ssh_stream_ack').map(c => c.args), [{ id: 3, bytes: 5 }])
-})
-
-test('channel: large output is acked in batches', async () => {
+test('channel: SSH output is not acked (no per-channel flow control on the Rust side)', async () => {
     const { client } = await authenticated()
     const { ch, data } = await channel(client)
     let received = 0
@@ -265,11 +274,10 @@ test('channel: large output is acked in batches', async () => {
     for (let i = 0; i < 10; i++) {
         data.onmessage(new Uint8Array(64 * 1024).buffer)
     }
+    data.onmessage([100, 101])
     await tick()
-    assert.equal(received, 640 * 1024)
-    const acks = plugin.callsOf('ssh_stream_ack').map(c => c.args.bytes)
-    assert.equal(acks.reduce((a, b) => a + b, 0), 640 * 1024)
-    assert.ok(acks.length <= 4, `${acks.length} acks`)
+    assert.equal(received, 640 * 1024 + 2)
+    assert.equal(plugin.callsOf('stream_ack').length, 0)
 })
 
 test('NewChannel can only be taken once', () => {
@@ -402,7 +410,7 @@ test('agent stream', async () => {
     agent.data$.subscribe({ next: d => got.push(dec(d)), complete: () => done = true })
     data.onmessage(enc('reply').buffer)
     await agent.write(enc('req'))
-    assert.equal(plugin.callsOf('ssh_stream_write')[0].options!.headers['x-stream-id'], '50')
+    assert.equal(plugin.callsOf('stream_write')[0].options!.headers['x-stream-id'], '50')
     events.onmessage({ event: 'closed', position: 5 })
     assert.deepEqual(got, ['reply'])
     assert.ok(done)
