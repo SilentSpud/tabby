@@ -15,11 +15,11 @@ import * as rxjsOperators from 'rxjs/operators'
 import * as tabbyCore from 'tabby-core'
 import { version as solidVersion } from 'solid-js/package.json'
 
-import { AppShell } from 'tabby-core'
-import { resolveBootBackend } from './boot/backend'
-import { boot } from './boot/boot'
+import { AppShell, type PluginDefinition } from 'tabby-core'
+import type { BootBackend } from './boot/backend'
+import { boot, type BootstrapData } from './boot/boot'
 import { registerSharedModule } from './boot/importMap'
-import { BUILTIN_PLUGINS } from './builtins'
+import { builtinPlugins } from './builtins'
 import { DevShell } from './DevShell'
 
 // Singletons for third-party plugins (see boot/importMap.ts). Ported
@@ -31,9 +31,37 @@ registerSharedModule('rxjs', rxjs)
 registerSharedModule('rxjs/operators', rxjsOperators)
 registerSharedModule('tabby-core', tabbyCore)
 
+interface PlatformChoice {
+    plugin: PluginDefinition
+    backend: BootBackend
+    prepare?: () => Promise<Partial<BootstrapData>>
+    inTauri: boolean
+}
+
 /**
- * The default theme until ThemesService is ported: it will own this
- * `<style>` element and swap its contents (`Theme.css`).
+ * The Tauri platform inside the app, the browser stub platform under
+ * `vite dev` in a browser. Both are split into their own chunks.
+ */
+async function loadPlatform (): Promise<PlatformChoice> {
+    const override = (globalThis as any).__TABBY_BACKEND__ as BootBackend|undefined
+    if ((globalThis as any).__TAURI_INTERNALS__) {
+        const tauri = await import('tabby-tauri')
+        tauri.forwardConsoleToLog()
+        registerSharedModule('tabby-tauri', tauri)
+        return {
+            plugin: tauri.tauriPlugin,
+            backend: override ?? tauri.tauriBackend,
+            prepare: () => tauri.prepareTauriBoot(),
+            inTauri: true,
+        }
+    }
+    const browser = await import('./platform/browser')
+    return { plugin: browser.browserPlatformPlugin, backend: override ?? browser.browserBackend, inTauri: false }
+}
+
+/**
+ * Shown until ThemesService (created by core's bootstrap) takes this
+ * `<style>` element over and swaps its contents (`Theme.css`).
  */
 function applyDefaultTheme () {
     let style = document.getElementById('theme-css')
@@ -56,9 +84,11 @@ async function main () {
     location.hash = ''
     applyDefaultTheme()
     const root = document.querySelector<HTMLElement>('app-root')!
+    const platform = await loadPlatform()
     const result = await boot({
-        backend: resolveBootBackend(),
-        builtins: BUILTIN_PLUGINS,
+        backend: platform.backend,
+        prepare: platform.prepare,
+        builtins: builtinPlugins(platform.plugin),
         hostVersions: { 'solid-js': solidVersion, '@solidjs/web': solidVersion },
         onProgress: setProgress,
         mount: injector => {
@@ -69,6 +99,11 @@ async function main () {
     console.log('Started with plugins:', result.plugins.map(x => x.id), result.safeMode ? '(safe mode)' : '')
     for (const failure of result.failures) {
         console.warn(`Plugin ${failure.plugin.packageName} was not loaded:`, failure.error)
+    }
+    if (platform.inTauri) {
+        import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
+            console.error('Boot probe failed:', error)
+        })
     }
     if (import.meta.hot) {
         import.meta.hot.dispose(() => result.dispose())
@@ -81,6 +116,8 @@ main().catch(error => {
     bar?.classList.add('failed')
     const message = document.createElement('pre')
     message.className = 'boot-error'
-    message.textContent = String(error?.stack ?? error)
+    // WebKit stacks do not include the message
+    const cause = error?.cause ? `\nCaused by: ${error.cause}\n${error.cause.stack ?? ''}` : ''
+    message.textContent = `${error}\n${error?.stack ?? ''}${cause}`
     document.querySelector('.preload-logo > div')?.append(message)
 })

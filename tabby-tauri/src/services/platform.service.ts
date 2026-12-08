@@ -2,7 +2,7 @@ import { Injectable } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, openPath, revealItemInDir } from '@tauri-apps/plugin-opener'
-import { exit } from '@tauri-apps/plugin-process'
+import { invoke } from '@tauri-apps/api/core'
 import { Menu, MenuItemOptions as TauriMenuItemOptions, SubmenuOptions, CheckMenuItemOptions, PredefinedMenuItemOptions } from '@tauri-apps/api/menu'
 import { LogicalPosition } from '@tauri-apps/api/dpi'
 import {
@@ -230,7 +230,7 @@ export class TauriPlatformService extends PlatformService {
     }
 
     quit (): void {
-        exit(0).catch(() => null)
+        invoke('app_quit').catch(() => null)
     }
 
     async startUpload (options?: FileUploadOptions, paths?: string[]): Promise<FileUpload[]> {

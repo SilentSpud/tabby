@@ -25,7 +25,8 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "@testing-library/jest-dom/vitest"],
     "paths": {
-      "tabby-core": ["../tabby-core/src/index.ts"]
+      "tabby-core": ["../tabby-core/src/index.ts"],
+      "tabby-tauri": ["../tabby-tauri/src/index.ts"]
     }
   },
   "include": [
@@ -34,6 +35,7 @@
     "../tabby-core/src/index.ts",
     "../tabby-core/src/di",
     "../tabby-core/src/ui",
+    "../tabby-tauri/src/index.ts",
     "../tabby-*/src/**/*.tsx",
     "../tabby-*/src/**/*.test.ts"
   ]

@@ -254,9 +254,9 @@ describe('TauriBackend commands', () => {
         await backend.fs.writeFile('/tmp/ä b', 'xy', { append: true, mode: 0o600 })
         const [write] = ipc.callsTo('fs_write_file')
         assert.deepEqual([...write.args], [120, 121])
-        assert.deepEqual(write.options.headers, { 'x-fs-path': encodeURIComponent('/tmp/ä b'), 'x-fs-append': '1', 'x-fs-mode': '384' })
+        assert.deepEqual(write.options.headers, { 'x-path': encodeURIComponent('/tmp/ä b'), 'x-append': '1', 'x-mode': '600' })
         await backend.fs.writeFile('/b', bytes(1, 2))
-        assert.deepEqual(ipc.callsTo('fs_write_file')[1].options.headers, { 'x-fs-path': '%2Fb' })
+        assert.deepEqual(ipc.callsTo('fs_write_file')[1].options.headers, { 'x-path': '%2Fb' })
     })
 
     it('passes camelCase arguments to the contract commands', async () => {

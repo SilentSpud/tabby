@@ -15,9 +15,9 @@ import { IPCChannel, TauriIPC } from './ipc'
 /** Header carrying the stream id for raw-body `stream_write` calls */
 export const STREAM_ID_HEADER = 'x-stream-id'
 /** Headers for raw-body `fs_write_file` calls */
-export const FS_PATH_HEADER = 'x-fs-path'
-export const FS_APPEND_HEADER = 'x-fs-append'
-export const FS_MODE_HEADER = 'x-fs-mode'
+export const FS_PATH_HEADER = 'x-path'
+export const FS_APPEND_HEADER = 'x-append'
+export const FS_MODE_HEADER = 'x-mode'
 
 /** Converts what a raw Channel/command delivers (ArrayBuffer, or JSON number[] as a fallback) to bytes */
 export function toUint8Array (data: unknown): Uint8Array {
@@ -488,7 +488,8 @@ class TauriFsAPI implements FsAPI {
             headers[FS_APPEND_HEADER] = '1'
         }
         if (options?.mode !== undefined) {
-            headers[FS_MODE_HEADER] = String(options.mode)
+            // octal, as `fs_write_file` parses it
+            headers[FS_MODE_HEADER] = options.mode.toString(8)
         }
         await call(this.ipc, 'fs_write_file', typeof data === 'string' ? stringToBytes(data) : toUint8Array(data), { headers })
     }

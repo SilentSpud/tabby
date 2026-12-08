@@ -18,10 +18,10 @@ function loadMethod (file, className, name, bindings = {}) {
 function getPassphrase (modalResult) {
     const Probe = loadMethod('../src/services/vault.service.ts', 'VaultService', 'getPassphrase', {
         _rememberedPassphrase: null,
-        UnlockVaultModalComponent: class {},
+        UnlockVaultModal: class {},
         setTimeout: () => {},
     })
-    const service = Object.assign(new Probe(), { ngbModal: { open: () => ({ result: modalResult }) } })
+    const service = Object.assign(new Probe(), { modals: { open: () => ({ result: modalResult }) } })
     return service.getPassphrase()
 }
 

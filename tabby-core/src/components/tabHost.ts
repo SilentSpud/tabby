@@ -1,5 +1,5 @@
-import { createComponent, runWithOwner, type Component } from 'solid-js'
-import { render } from '@solidjs/web'
+import { createComponent, createRoot, runWithOwner, type Component } from 'solid-js'
+import { insert } from '@solidjs/web'
 import type { Injector } from '../di/injector'
 import { InjectorProvider } from '../di/solid'
 
@@ -30,14 +30,21 @@ export function createTabHostView (tab: object, view: TabView | undefined, tagNa
     element.classList.add('tab-view')
     let dispose: () => void = () => null
     if (view) {
-        // Not owned by whichever component happens to attach it first
+        // Its own root, not owned by whichever component attaches it first.
+        // `render()` would flush synchronously, which Solid forbids inside
+        // `onSettled` (where TabBody attaches tabs); `insert` schedules the
+        // DOM update into the running flush instead, or the next one.
         runWithOwner(null, () => {
-            dispose = render(() => createComponent(InjectorProvider, {
-                value: injector,
-                get children () {
-                    return createComponent(view, { tab })
-                },
-            }), element)
+            createRoot(rootDispose => {
+                dispose = rootDispose
+                const content = createComponent(InjectorProvider, {
+                    value: injector,
+                    get children () {
+                        return createComponent(view, { tab })
+                    },
+                })
+                insert(element, () => content)
+            })
         })
     }
     return {

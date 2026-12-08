@@ -3,7 +3,8 @@ import { listen, emit } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getMatches } from '@tauri-apps/plugin-cli'
 import { getCurrent as getCurrentDeepLinks, onOpenUrl } from '@tauri-apps/plugin-deep-link'
-import { exit, relaunch } from '@tauri-apps/plugin-process'
+import { invoke } from '@tauri-apps/api/core'
+import { relaunch } from '@tauri-apps/plugin-process'
 import { HostAppService, Platform, CLIHandler, CLIEvent, Backend, hostInfo } from 'tabby-core'
 import { CLIArgv, cliMatchesToArgv, parseCommandLine, parseTabbyURL } from '../cli'
 import { TauriHostWindow } from './hostWindow.service'
@@ -105,7 +106,8 @@ export class TauriHostAppService extends HostAppService {
 
     quit (): void {
         this.logger.info('Quitting')
-        exit(0).catch(error => this.logger.error('Exit failed:', error))
+        // `app_quit` (src-tauri); tauri-plugin-process is not registered
+        invoke('app_quit').catch(error => this.logger.error('Exit failed:', error))
     }
 
     private async handleLaunchArguments (): Promise<void> {

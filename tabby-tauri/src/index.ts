@@ -1,15 +1,11 @@
-import { APP_INITIALIZER, NgModule } from '@angular/core'
-import { Effect, getAllWindows } from '@tauri-apps/api/window'
-import { register as registerShortcut, unregisterAll as unregisterAllShortcuts } from '@tauri-apps/plugin-global-shortcut'
+import { Effect } from '@tauri-apps/api/window'
 import {
     Backend, PlatformService, LogService, UpdaterService, DockingService, HostAppService, ThemesService,
     Platform, AppService, ConfigService, WIN_BUILD_FLUENT_BG_SUPPORTED, isWindowsBuild, HostWindowService,
-    HotkeyProvider, ConfigProvider, FileProvider, TabProgress, CommandProvider,
+    HotkeyProvider, ConfigProvider, FileProvider, Injectable, definePlugin, corePlugin,
 } from 'tabby-core'
-import { TerminalDecorator } from 'tabby-terminal'
-import { SSHProfileImporter, AutoPrivateKeyLocator } from 'tabby-ssh'
-import { ShellProvider, UACService } from 'tabby-local'
-import { auditTime } from 'rxjs'
+import type { BootstrapData, Provider, TabProgress } from 'tabby-core'
+import { auditTime, lastValueFrom } from 'rxjs'
 
 import { TauriBackend } from './backend'
 import { tauriIPC } from './ipc'
@@ -22,54 +18,64 @@ import { TauriHostWindow } from './services/hostWindow.service'
 import { TauriFileProvider } from './services/fileProvider.service'
 import { TauriHostAppService } from './services/hostApp.service'
 import { TauriDockMenuService } from './services/dockMenu.service'
-import { TauriUACService } from './services/uac.service'
 import { TauriShellIntegrationService } from './services/shellIntegration.service'
 
 import { TauriHotkeyProvider } from './hotkeys'
 import { toTauriAccelerator } from './globalHotkey'
 import { TauriConfigProvider } from './config'
-import { TauriEditSFTPContextMenu } from './sftpContextMenu'
-import { TauriExportTerminalContextMenu } from './terminalContextMenu'
-import { TauriOpenSSHImporter, TauriPrivateKeyLocator, TauriStaticFileImporter } from './sshImporters'
-import { TauriPathDropDecorator } from './pathDrop'
-import { TauriShellProvider } from './shells'
 
-/**
- * The one Backend instance. The bootstrap may `await prepareTauriHost(tauriBackend)` before
- * creating the Angular app so the synchronous host facts are filled in from the start;
- * otherwise the APP_INITIALIZER below does it.
- */
+/** The one Backend instance */
 export const tauriBackend = new TauriBackend(tauriIPC)
 
-@NgModule({
-    providers: [
-        { provide: Backend, useValue: tauriBackend },
-        {
-            provide: APP_INITIALIZER,
-            multi: true,
-            useFactory: (backend: Backend) => () => prepareTauriHost(backend),
-            deps: [Backend],
-        },
-        { provide: PlatformService, useExisting: TauriPlatformService },
-        { provide: HostWindowService, useExisting: TauriHostWindow },
-        { provide: HostAppService, useExisting: TauriHostAppService },
-        { provide: LogService, useClass: TauriLogService },
-        { provide: UpdaterService, useClass: TauriUpdaterService },
-        { provide: DockingService, useClass: TauriDockingService },
-        { provide: HotkeyProvider, useClass: TauriHotkeyProvider, multi: true },
-        { provide: ConfigProvider, useClass: TauriConfigProvider, multi: true },
-        { provide: FileProvider, useClass: TauriFileProvider, multi: true },
-        { provide: CommandProvider, useExisting: TauriEditSFTPContextMenu, multi: true },
-        { provide: CommandProvider, useExisting: TauriExportTerminalContextMenu, multi: true },
-        { provide: SSHProfileImporter, useExisting: TauriOpenSSHImporter, multi: true },
-        { provide: SSHProfileImporter, useExisting: TauriStaticFileImporter, multi: true },
-        { provide: AutoPrivateKeyLocator, useExisting: TauriPrivateKeyLocator, multi: true },
-        { provide: ShellProvider, useClass: TauriShellProvider, multi: true },
-        { provide: UACService, useClass: TauriUACService },
-        { provide: TerminalDecorator, useClass: TauriPathDropDecorator, multi: true },
-    ],
-})
-export default class TauriModule {
+/** `app_ready` payload (src-tauri/src/commands.rs `Bootstrap`) */
+export interface TauriBootstrap {
+    config: Record<string, any>
+    executable: string
+    windowID: string
+    isMainWindow: boolean
+    userPluginsPath: string
+    cli: unknown
+}
+
+/**
+ * Host preparation the frontend awaits before it creates the root injector
+ * (replaces the Angular APP_INITIALIZER): fills in the synchronous host facts
+ * and returns this window's part of `BootstrapData` from `app_ready`.
+ */
+export async function prepareTauriBoot (backend: Backend = tauriBackend): Promise<Partial<BootstrapData> & { cli?: unknown }> {
+    await prepareTauriHost(backend)
+    const ready = await tauriIPC.invoke<TauriBootstrap>('app_ready')
+    return {
+        executable: ready.executable,
+        // Tauri windows are identified by label; services only compare it
+        windowID: ready.windowID as any,
+        isMainWindow: ready.isMainWindow,
+        userPluginsPath: ready.userPluginsPath,
+        cli: ready.cli,
+    }
+}
+
+/** Platform services that only need tabby-core */
+export const TAURI_PROVIDERS: Provider[] = [
+    { provide: Backend, useValue: tauriBackend },
+    { provide: PlatformService, useExisting: TauriPlatformService },
+    { provide: HostWindowService, useExisting: TauriHostWindow },
+    { provide: HostAppService, useExisting: TauriHostAppService },
+    { provide: LogService, useClass: TauriLogService },
+    { provide: UpdaterService, useClass: TauriUpdaterService },
+    { provide: DockingService, useClass: TauriDockingService },
+    { provide: HotkeyProvider, useClass: TauriHotkeyProvider, multi: true },
+    { provide: ConfigProvider, useClass: TauriConfigProvider, multi: true },
+    { provide: FileProvider, useClass: TauriFileProvider, multi: true },
+]
+
+/**
+ * What the Angular `TauriModule` constructor did: window effects, the global
+ * hotkey, docking, the dock menu and the taskbar progress bar follow config
+ * and tabs. Created once by the plugin's `bootstrap`.
+ */
+@Injectable()
+export class TauriWindowController {
     private registeredHotkeys = ''
 
     constructor (
@@ -81,7 +87,7 @@ export default class TauriModule {
         app: AppService,
         dockMenu: TauriDockMenuService,
     ) {
-        config.ready$.toPromise().then(() => {
+        lastValueFrom(config.ready$).then(() => {
             docking.dock()
             hostWindow.windowShown$.subscribe(() => {
                 docking.dock()
@@ -149,43 +155,13 @@ export default class TauriModule {
             return
         }
         this.registeredHotkeys = key
-        ;(async () => {
-            await unregisterAllShortcuts()
-            if (specs.length) {
-                await registerShortcut(specs, event => {
-                    if (event.state === 'Pressed') {
-                        this.toggleWindows()
-                    }
-                })
+        // The shortcut and the show/hide toggle (quake mode) live in Rust
+        // (src-tauri/src/hotkey.rs); it returns the specs it could not register
+        tauriIPC.invoke<string[]>('app_register_global_hotkey', { specs }).then(failed => {
+            if (failed.length) {
+                console.error('Could not register the global hotkey:', failed)
             }
-        })().catch(err => console.error('Could not register the global hotkey:', err))
-    }
-
-    /** Port of the Electron main process' toggle: hide when focused, otherwise show and focus */
-    private async toggleWindows () {
-        const windows = await getAllWindows()
-        const states = await Promise.all(windows.map(async w => ({
-            w,
-            focused: await w.isFocused(),
-            visible: await w.isVisible(),
-            minimized: await w.isMinimized(),
-        })))
-        if (states.some(s => s.focused && s.visible && !s.minimized)) {
-            for (const { w } of states) {
-                if (this.config.store.appearance.dock === 'off' && this.hostApp.platform !== Platform.macOS) {
-                    await w.minimize()
-                } else {
-                    await w.hide()
-                }
-            }
-        } else {
-            for (const { w } of states) {
-                await w.show()
-                await w.unminimize()
-            }
-            await this.hostWindow.window.setFocus()
-            this.hostWindow.markShown()
-        }
+        }).catch(err => console.error('Could not register the global hotkey:', err))
     }
 
     private updateVibrancy () {
@@ -215,6 +191,24 @@ export default class TauriModule {
     }
 }
 
-export { TauriBackend, TauriHostWindow, TauriHostAppService, TauriPlatformService, TauriShellIntegrationService, prepareTauriHost, tauriHost }
+/**
+ * The Tauri platform plugin. Providers that need tabby-terminal, tabby-ssh or
+ * tabby-local live in `./integrations` (`tauriIntegrationsPlugin`) until those
+ * packages are ported.
+ */
+export const tauriPlugin = definePlugin({
+    id: 'tabby-tauri',
+    imports: [corePlugin],
+    providers: TAURI_PROVIDERS,
+    async bootstrap (injector) {
+        await prepareTauriHost(injector.get(Backend))
+        injector.instantiate(TauriWindowController)
+    },
+})
+
+export default tauriPlugin
+
+export { TauriBackend, TauriHostWindow, TauriHostAppService, TauriPlatformService, TauriShellIntegrationService, prepareTauriHost, tauriHost, tauriIPC }
 export { toTauriAccelerator } from './globalHotkey'
+export { forwardConsoleToLog } from './consoleLog'
 export * from './cli'
