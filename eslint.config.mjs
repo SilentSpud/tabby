@@ -130,4 +130,12 @@ export default tseslint.config(
             '@typescript-eslint/only-throw-error': 'off',
         },
     },
+    {
+        // The object is parsed as JSON by the Rust test algorithms::tests::ts_shim_lists_match
+        files: ['tabby-tauri/src/russh/supportedAlgorithms.ts'],
+        rules: {
+            '@stylistic/quotes': 'off',
+            '@stylistic/comma-dangle': 'off',
+        },
+    },
 )
