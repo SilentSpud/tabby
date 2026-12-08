@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ssh-stream-write"
+description = "Enables the ssh_stream_write command without any pre-configured scope."
+commands.allow = ["ssh_stream_write"]
+
+[[permission]]
+identifier = "deny-ssh-stream-write"
+description = "Denies the ssh_stream_write command without any pre-configured scope."
+commands.deny = ["ssh_stream_write"]

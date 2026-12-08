@@ -1,0 +1,19 @@
+{
+  "name": "tabby-tauri",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tauri frontend glue for Tabby. src/russh/ is the npm `russh` API over the tabby-ssh plugin.",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit",
+    "test": "node --import ../scripts/test-register.mjs --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "rxjs": "^7.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "4.9.5"
+  }
+}

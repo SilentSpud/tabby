@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ssh-open-session-channel"
+description = "Enables the ssh_open_session_channel command without any pre-configured scope."
+commands.allow = ["ssh_open_session_channel"]
+
+[[permission]]
+identifier = "deny-ssh-open-session-channel"
+description = "Denies the ssh_open_session_channel command without any pre-configured scope."
+commands.deny = ["ssh_open_session_channel"]

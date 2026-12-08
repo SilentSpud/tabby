@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ssh-is-pageant-running"
+description = "Enables the ssh_is_pageant_running command without any pre-configured scope."
+commands.allow = ["ssh_is_pageant_running"]
+
+[[permission]]
+identifier = "deny-ssh-is-pageant-running"
+description = "Denies the ssh_is_pageant_running command without any pre-configured scope."
+commands.deny = ["ssh_is_pageant_running"]

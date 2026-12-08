@@ -1,6 +1,6 @@
 import { Socket } from 'net'
 import { Subscription, Observable } from 'rxjs'
-import type { Channel } from 'russh'
+import type { Channel } from '../russh'
 import type { Logger } from 'tabby-core'
 
 /** Preserve byte ordering and half-closes across the async native channel API. */
