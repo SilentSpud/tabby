@@ -3,9 +3,10 @@ import { Backend, hostInfo, posixPath, win32Path } from 'tabby-core'
 /**
  * The local files the user copied in the file manager of the system.
  *
- * TODO(migration): the clipboard is read through Electron's renderer module
- * when the host has one. Under Tauri there is no reader for these formats yet,
- * so a paste of copied files finds none.
+ * Under Tauri the list comes from the app command `clipboard_read_files`
+ * (tabby-system, arboard: `text/uri-list` on Linux, CF_HDROP on Windows,
+ * NSFilenames on macOS). The Electron reader below is kept for hosts that
+ * still have Electron's renderer module.
  *
  * Electron exposes the clipboard as a bag of named formats, and each system
  * names "these are files" its own way. Only formats that a file manager writes
@@ -27,6 +28,14 @@ import { Backend, hostInfo, posixPath, win32Path } from 'tabby-core'
  * Parsing is kept in standalone functions with tests, because a wrong parse
  * here means uploading the wrong local file.
  */
+
+/** App command (tabby-system) answering the absolute paths of copied files */
+export const CLIPBOARD_FILES_COMMAND = 'clipboard_read_files'
+
+function tauriInvoke (): ((cmd: string, args?: unknown) => Promise<unknown>)|null {
+    const internals = (globalThis as any).__TAURI_INTERNALS__
+    return typeof internals?.invoke === 'function' ? internals.invoke.bind(internals) : null
+}
 
 /** The slice of Electron's `clipboard` this module uses. */
 interface ElectronClipboard {
@@ -221,6 +230,14 @@ function collect (clipboard: ElectronClipboard): { listed: string[], copiedCount
 export async function readOsClipboardFiles (backend: Backend): Promise<OsClipboardFiles> {
     try {
         const clipboard = electronClipboard()
+        const invoke = tauriInvoke()
+        if (!clipboard && invoke) {
+            const listed = await invoke(CLIPBOARD_FILES_COMMAND) as string[]|null
+            if (!Array.isArray(listed) || !listed.length) {
+                return NO_FILES
+            }
+            return { listed, existing: await usablePaths(listed, p => backend.fs.exists(p)), copiedCount: null }
+        }
         if (!clipboard) {
             return NO_FILES
         }

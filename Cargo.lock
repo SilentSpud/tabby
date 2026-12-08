@@ -6195,6 +6195,7 @@ name = "tabby-system"
 version = "1.0.0-alpha.1"
 dependencies = [
  "apple-native-keyring-store",
+ "arboard",
  "dbus-secret-service",
  "dirs 6.0.0",
  "font-kit",

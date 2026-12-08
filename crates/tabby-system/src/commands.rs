@@ -22,6 +22,14 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'sta
         .map_err(|e| Error::other(e.to_string()))?
 }
 
+// --- clipboard -------------------------------------------------------------------------------
+
+/// `clipboard_read_files()`: local files copied in the system file manager (absolute paths)
+#[tauri::command]
+pub async fn clipboard_read_files() -> Result<Vec<String>> {
+    blocking(|| Ok(crate::clipboard::read_files())).await
+}
+
 // --- config ----------------------------------------------------------------------------------
 
 #[tauri::command]

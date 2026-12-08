@@ -2,7 +2,7 @@
 import os
 import time
 
-ALL = ['keys', 'cli', 'ssh', 'terminal', 'toolbar', 'recovery', 'vault', 'plugins', 'network']
+ALL = ['keys', 'cli', 'ssh', 'terminal', 'toolbar', 'recovery', 'vault', 'plugins', 'network', 'sidebar']
 
 
 def find(name):
@@ -10,7 +10,7 @@ def find(name):
     import importlib
     if name in globals():
         return globals()[name]
-    for mod in ('sec_ssh', 'sec_terminal', 'sec_app'):
+    for mod in ('sec_ssh', 'sec_terminal', 'sec_app', 'sec_sidebar'):
         try:
             m = importlib.import_module(mod)
         except ModuleNotFoundError:
