@@ -266,7 +266,7 @@ pub async fn ssh_cancel_tcpip_forward(
 }
 
 #[tauri::command]
-pub fn ssh_channel_activate(
+pub async fn ssh_channel_activate(
     state: State<'_, SshManager>,
     channel: u32,
     on_data: Channel<InvokeResponseBody>,

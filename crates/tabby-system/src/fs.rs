@@ -96,6 +96,23 @@ pub fn read_file(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).map_err(|e| ctx(e, path))
 }
 
+/// Read `length` bytes (or up to the end) starting at `offset`; whole file when both are `None`.
+pub fn read_file_range(path: &Path, offset: Option<u64>, length: Option<u64>) -> Result<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    if offset.is_none() && length.is_none() {
+        return read_file(path);
+    }
+    let mut f = std::fs::File::open(path).map_err(|e| ctx(e, path))?;
+    f.seek(SeekFrom::Start(offset.unwrap_or(0))).map_err(|e| ctx(e, path))?;
+    let mut buf = Vec::new();
+    match length {
+        Some(n) => f.take(n).read_to_end(&mut buf),
+        None => f.read_to_end(&mut buf),
+    }
+    .map_err(|e| ctx(e, path))?;
+    Ok(buf)
+}
+
 /// Write (or append to) a file, creating parent directories. `mode` sets Unix permissions of a
 /// newly created file.
 pub fn write_file(path: &Path, data: &[u8], append: bool, mode: Option<u32>) -> Result<()> {
@@ -189,6 +206,17 @@ pub fn percent_decode(s: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_file_range_reads_a_slice() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("f");
+        std::fs::write(&p, b"0123456789").unwrap();
+        assert_eq!(read_file_range(&p, None, None).unwrap(), b"0123456789");
+        assert_eq!(read_file_range(&p, Some(3), Some(4)).unwrap(), b"3456");
+        assert_eq!(read_file_range(&p, Some(8), None).unwrap(), b"89");
+        assert_eq!(read_file_range(&p, Some(20), Some(4)).unwrap(), b"");
+    }
 
     #[test]
     fn file_round_trip() {

@@ -165,8 +165,12 @@ pub async fn fs_read_dir(path: PathBuf) -> Result<Vec<DirEntry>> {
 
 /// File contents as raw bytes (`ArrayBuffer` in JS).
 #[tauri::command]
-pub async fn fs_read_file(path: PathBuf) -> Result<Response> {
-    blocking(move || fs::read_file(&path).map(Response::new)).await
+pub async fn fs_read_file(
+    path: PathBuf,
+    offset: Option<u64>,
+    length: Option<u64>,
+) -> Result<Response> {
+    blocking(move || fs::read_file_range(&path, offset, length).map(Response::new)).await
 }
 
 #[derive(Deserialize)]
