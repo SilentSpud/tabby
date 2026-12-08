@@ -1,19 +1,28 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Component, Injector } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
+import { Injectable, Injector } from '../di'
+import { TranslateService } from '../ui/i18n'
+import { Version } from '../reactive'
 import { BaseTabComponent } from './baseTab.component'
 import { ConfigService } from '../services/config.service'
 import { LocaleService } from '../services/locale.service'
+import { WelcomeTabView } from './welcomeTab.view'
 
-/** @hidden */
-@Component({
-    selector: 'welcome-page',
-    templateUrl: './welcomeTab.component.pug',
-    styleUrls: ['./welcomeTab.component.scss'],
-})
+/**
+ * The first-run tab. Example of the tab contract: logic and state here, the
+ * view in `welcomeTab.view.tsx`, linked by `static view`.
+ * @hidden
+ */
+@Injectable()
 export class WelcomeTabComponent extends BaseTabComponent {
-    enableGlobalHotkey = true
+    static view = WelcomeTabView
+    static hostTag = 'welcome-page'
+
     allLanguages = LocaleService.allLanguages
+
+    /** Plain field made reactive with a version signal (a `createSignal` would do as well) */
+    get enableGlobalHotkey (): boolean { this.changed.track(); return this._enableGlobalHotkey }
+    set enableGlobalHotkey (value: boolean) { this._enableGlobalHotkey = value; this.changed.bump() }
+    private _enableGlobalHotkey = true
+    private changed = new Version('welcome')
 
     constructor (
         public config: ConfigService,
@@ -25,7 +34,7 @@ export class WelcomeTabComponent extends BaseTabComponent {
         this.setTitle(translate.instant('Welcome'))
     }
 
-    async closeAndDisable () {
+    async closeAndDisable (): Promise<void> {
         this.config.store.enableWelcomeTab = false
         this.config.store.pluginBlacklist = []
         if (!this.enableGlobalHotkey) {

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from '../di'
 
 @Injectable({ providedIn: 'root' })
 export abstract class FileProvider {

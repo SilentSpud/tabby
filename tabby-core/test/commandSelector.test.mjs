@@ -96,11 +96,11 @@ test('keeps an existing selector and preserves the focused pane context', async 
     assert.deepEqual(f.calls.contexts, [{}, { tab: split }, { tab: pane }])
 })
 
-const Selector = loadMethod('../src/services/selector.service.ts', 'SelectorService', 'show', { SelectorModalComponent: class {} })
+const Selector = loadMethod('../src/services/selector.service.ts', 'SelectorService', 'show', { SelectorModal: class {} })
 test('selector cleanup consumes dismissal and cannot clear a newer modal', async () => {
     const first = deferred(), second = deferred()
     const refs = [first, second].map(d => ({ result: d.promise, componentInstance: {} }))
-    const service = Object.assign(new Selector(), { ngbModal: { open: () => refs.shift() } })
+    const service = Object.assign(new Selector(), { modals: { open: () => refs.shift() } })
     const one = service.show('One', []).catch(() => null)
     const two = service.show('Two', [])
     const current = service.current

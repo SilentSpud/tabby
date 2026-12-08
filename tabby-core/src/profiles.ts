@@ -1,7 +1,7 @@
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { _ } from './ui/i18n'
 import slugify from 'slugify'
 import { v4 as uuidv4 } from 'uuid'
-import { Injectable } from '@angular/core'
+import { Injectable } from './di'
 import { ConfigService, NewTabParameters, PartialProfile, Profile, ProfileProvider } from './api'
 import { SplitTabComponent, SplitTabRecoveryProvider } from './components/splitTab.component'
 

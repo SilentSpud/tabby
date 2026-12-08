@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@angular/core'
+import { Injectable, Inject } from '../di'
 import { TabRecoveryProvider, RecoveryToken } from '../api/tabRecovery'
 import { BaseTabComponent, GetRecoveryTokenOptions } from '../components/baseTab.component'
 import { Logger, LogService } from './log.service'

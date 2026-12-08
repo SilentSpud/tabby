@@ -1,4 +1,4 @@
-import { Injectable, NgZone } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { availableMonitors, cursorPosition, monitorFromPoint, primaryMonitor, Monitor } from '@tauri-apps/api/window'
 import { ConfigService, DockingService, Screen, PlatformService } from 'tabby-core'
 import { TauriHostWindow } from './hostWindow.service'
@@ -10,7 +10,6 @@ export class TauriDockingService extends DockingService {
 
     constructor (
         private config: ConfigService,
-        private zone: NgZone,
         private hostWindow: TauriHostWindow,
         platform: PlatformService,
     ) {
@@ -72,7 +71,7 @@ export class TauriDockingService extends DockingService {
             const changed = JSON.stringify(screens) !== JSON.stringify(this.screens)
             this.screens = screens
             if (changed && notify) {
-                this.zone.run(() => this.screensChanged.next())
+                this.screensChanged.next()
             }
         } catch (error) {
             console.warn('Could not list monitors:', error)

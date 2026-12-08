@@ -1,8 +1,12 @@
 import { Observable, Subject, BehaviorSubject, distinctUntilChanged, filter, debounce, timer } from 'rxjs'
-import { EmbeddedViewRef, Injector, ViewContainerRef, ViewRef } from '@angular/core'
+import { Injectable, Injector } from '../di'
 import { RecoveryToken } from '../api/tabRecovery'
 import { BaseComponent } from './base.component'
 import { ConfigService } from '../services/config.service'
+import { Version } from '../reactive'
+import { TabHostView, TabView, createTabHostView } from './tabHost'
+
+export type { TabView, TabViewProps } from './tabHost'
 
 /**
  * Represents an active "process" inside a tab,
@@ -23,58 +27,79 @@ export interface GetRecoveryTokenOptions {
 export type TabProgress = number | 'indeterminate' | null
 
 /**
- * Abstract base class for custom tab components
+ * Abstract base class for tabs: a plain class holding the tab's state and
+ * logic. Its visual part is a Solid component named by the static [[view]]
+ * (see CONTRACTS.md, "Views and tabs").
+ *
+ * Header state (`title`, `customTitle`, `color`, `icon`, `pinned`,
+ * `hasActivity`, `hasFocus`) is reactive: reading it inside a Solid
+ * computation re-runs on change.
  */
-// @Component({ template: '' })
+@Injectable()
 export abstract class BaseTabComponent extends BaseComponent {
+    /**
+     * The Solid component that renders this kind of tab. It receives
+     * `{ tab }` and is mounted once per tab instance; subclasses inherit it.
+     */
+    static view?: TabView
+
+    /** Tag name of the element that hosts the view (Angular's component selector) */
+    static hostTag = 'tab-view'
+
     /**
      * Parent tab (usually a SplitTabComponent)
      */
-    parent: BaseTabComponent|null = null
+    get parent (): BaseTabComponent|null { this.state.track(); return this._parent }
+    set parent (value: BaseTabComponent|null) { this._parent = value; this.state.bump() }
+    private _parent: BaseTabComponent|null = null
 
     /**
      * Current tab title
      */
-    title: string
+    get title (): string { this.state.track(); return this._title }
+    set title (value: string) { this._title = value; this.state.bump() }
+    private _title = ''
 
     /**
      * User-defined title override
      */
-    customTitle = ''
+    get customTitle (): string { this.state.track(); return this._customTitle }
+    set customTitle (value: string) { this._customTitle = value; this.state.bump() }
+    private _customTitle = ''
 
     /**
      * Whether the user-defined title is shown inside a split pane
      */
-    customTitleVisible = true
+    get customTitleVisible (): boolean { this.state.track(); return this._customTitleVisible }
+    set customTitleVisible (value: boolean) { this._customTitleVisible = value; this.state.bump() }
+    private _customTitleVisible = true
 
     /**
      * Last tab activity state
      */
-    hasActivity = false
-
-    /**
-     * ViewRef to the tab DOM element
-     */
-    hostView: ViewRef
+    get hasActivity (): boolean { this.state.track(); return this._hasActivity }
+    set hasActivity (value: boolean) { this._hasActivity = value; this.state.bump() }
+    private _hasActivity = false
 
     /**
      * CSS color override for the tab's header
      */
-    get color (): string|null { return this._color }
-    set color (value: string|null) { this._color = value }
+    get color (): string|null { this.state.track(); return this._color }
+    set color (value: string|null) { this._color = value; this.state.bump() }
     private _color: string|null = null
 
     /**
      * icon override for the tab's header
      */
-    get icon (): string|null { return this._icon }
-    set icon (value: string|null) { this._icon = value }
+    get icon (): string|null { this.state.track(); return this._icon }
+    set icon (value: string|null) { this._icon = value; this.state.bump() }
     private _icon: string|null = null
 
-    get pinned (): boolean { return this._pinned }
+    get pinned (): boolean { this.state.track(); return this._pinned }
 
     set pinned (value: boolean) {
         this._pinned = value
+        this.state.bump()
         this.recoveryStateChangedHint.next()
     }
 
@@ -96,17 +121,26 @@ export abstract class BaseTabComponent extends BaseComponent {
         return false
     }
 
-    hasFocus = false
+    get hasFocus (): boolean { this.state.track(); return this._hasFocus }
+    set hasFocus (value: boolean) { this._hasFocus = value; this.state.bump() }
+    private _hasFocus = false
 
     /**
      * Ping this if your recovery state has been changed and you want
      * your tab state to be saved sooner
      */
     protected recoveryStateChangedHint = new Subject<void>()
-    protected viewContainer?: ViewContainerRef
 
-    /* @hidden */
-    viewContainerEmbeddedRef?: EmbeddedViewRef<any>
+    /** Element the host view is currently inserted into */
+    protected viewContainer?: HTMLElement
+
+    /** The injector the tab was created with (used to render its view) */
+    protected injector: Injector
+
+    /** Version signal behind the reactive header getters */
+    protected state = new Version('tab')
+
+    private _hostView: TabHostView|null = null
 
     private titleChange = new Subject<string>()
     private focused = new Subject<void>()
@@ -133,6 +167,7 @@ export abstract class BaseTabComponent extends BaseComponent {
 
     protected constructor (injector: Injector) {
         super()
+        this.injector = injector
         this.config = injector.get(ConfigService)
         this.focused$.subscribe(() => {
             this.hasFocus = true
@@ -243,21 +278,52 @@ export abstract class BaseTabComponent extends BaseComponent {
         this.visibility.next(visibility)
     }
 
-    insertIntoContainer (container: ViewContainerRef): EmbeddedViewRef<any> {
-        this.viewContainerEmbeddedRef = container.insert(this.hostView) as EmbeddedViewRef<any>
-        this.viewContainer = container
-        return this.viewContainerEmbeddedRef
+    /** Current progress, reactive in Solid computations through [[progress$]] consumers */
+    get currentProgress (): TabProgress {
+        return this.progress.value
     }
 
+    /**
+     * The element hosting this tab's view, or `null` before the tab was
+     * first inserted somewhere (views are created lazily).
+     */
+    get hostElement (): HTMLElement|null {
+        return this._hostView?.element ?? null
+    }
+
+    /**
+     * Renders the view if needed and moves its host element into
+     * `container` (a tab body or a split tab). Runs `ngOnInit()` before the
+     * first render and `ngAfterViewInit()` once the host is in the container,
+     * as Angular did when the component was first attached.
+     */
+    insertIntoContainer (container: HTMLElement): HTMLElement {
+        let created = false
+        if (!this._hostView) {
+            const type = this.constructor as typeof BaseTabComponent
+            ;(this as any).ngOnInit?.()
+            this._hostView = createTabHostView(this, type.view, type.hostTag, this.injector)
+            created = true
+        }
+        const element = this._hostView.element
+        if (element.parentElement !== container) {
+            container.appendChild(element)
+        }
+        this.viewContainer = container
+        if (created) {
+            (this as any).ngAfterViewInit?.()
+        }
+        return element
+    }
+
+    /** Detaches the host element without destroying the view */
     removeFromContainer (): void {
-        if (!this.viewContainer || !this.viewContainerEmbeddedRef) {
+        if (!this.viewContainer || !this._hostView) {
             return
         }
-        const viewIndex = this.viewContainer.indexOf(this.viewContainerEmbeddedRef)
-        if (viewIndex !== -1) {
-            this.viewContainer.detach(viewIndex)
+        if (this._hostView.element.parentElement === this.viewContainer) {
+            this._hostView.element.remove()
         }
-        this.viewContainerEmbeddedRef = undefined
         this.viewContainer = undefined
     }
 
@@ -289,9 +355,16 @@ export abstract class BaseTabComponent extends BaseComponent {
         this.destroyed.complete()
     }
 
-    /** @hidden */
+    /**
+     * Called by [[TabsService]] once [[destroyed$]] fires (Angular called it
+     * when destroying the component): disposes the view. Override to clean
+     * up, and call `super.ngOnDestroy()`.
+     */
     ngOnDestroy (): void {
         this.destroy()
         super.ngOnDestroy()
+        this._hostView?.dispose()
+        this._hostView = null
+        this.viewContainer = undefined
     }
 }

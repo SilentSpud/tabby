@@ -1,4 +1,5 @@
 import { Observable, Subject } from 'rxjs'
+import { Version } from '../reactive'
 
 export abstract class HostWindowService {
 
@@ -21,10 +22,19 @@ export abstract class HostWindowService {
 
     abstract readonly isFullscreen: boolean
 
-    /** Whether the window is maximized, kept current from window events */
-    get maximized (): boolean { return this._maximized }
+    /** Whether the window is maximized, kept current from window events (reactive) */
+    get maximized (): boolean {
+        this.windowState.track()
+        return this._maximized
+    }
 
     protected _maximized = false
+
+    /**
+     * Bump after changing `_maximized` or fullscreen state; reactive getters
+     * (`maximized`, and `isFullscreen` in implementations) track it.
+     */
+    protected windowState = new Version('window')
 
     abstract reload (): void
     abstract setTitle (title?: string): void

@@ -11,7 +11,7 @@ Contract additions and changes (`tabby-core/src/api/backend.ts`):
   `stream_exists({id})` and re-attaches with `stream_attach({id, onData, onEvent})`. Both commands
   exist in rust-core's work in progress.
 - **`fs_write_file` sends a raw body.** The path, append flag and mode go in the headers
-  `x-fs-path` (URI-encoded), `x-fs-append` and `x-fs-mode`. `fs_read_file` takes `{path, offset?, length?}`.
+  `x-path` (URI-encoded), `x-append` and `x-mode` (octal) (renamed by core-api to match rust-core). `fs_read_file` takes `{path, offset?, length?}`.
 - **`env_vars({refresh?})`.** `refresh: true` rebuilds the Windows environment from the registry.
   This replaces tabby-local's `windowsRefreshEnvironment` code; the Electron copy now lives in
   `tabby-electron/src/environment.ts`.

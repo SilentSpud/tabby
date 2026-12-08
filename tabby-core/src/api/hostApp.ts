@@ -1,5 +1,5 @@
 import { Observable, Subject } from 'rxjs'
-import { Injector } from '@angular/core'
+import { Injector } from '../di'
 import { Logger, LogService } from '../services/log.service'
 
 export enum Platform {

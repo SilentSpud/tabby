@@ -1,10 +1,34 @@
-import { Inject, Injectable } from '@angular/core'
-import { Subject, Observable } from 'rxjs'
+import { Inject, Injectable } from '../di'
+import { Subject, Observable, lastValueFrom } from 'rxjs'
 import Color from 'color'
 import { ConfigService } from '../services/config.service'
 import { TerminalColorScheme, Theme } from '../api/theme'
 import { PlatformService, PlatformTheme } from '../api/platform'
 import { NewTheme } from '../theme'
+
+/** tabby-terminal's `DefaultColorSchemes.defaultColorScheme` */
+const FALLBACK_DARK_SCHEME: TerminalColorScheme = {
+    name: 'Tabby Default',
+    foreground: '#cacaca',
+    background: '#171717',
+    cursor: '#bbbbbb',
+    colors: [
+        '#000000', '#ff615a', '#b1e969', '#ebd99c', '#5da9f6', '#e86aff', '#82fff7', '#dedacf',
+        '#313131', '#f58c80', '#ddf88f', '#eee5b2', '#a5c7ff', '#ddaaff', '#b7fff9', '#ffffff',
+    ],
+}
+
+/** tabby-terminal's `DefaultColorSchemes.defaultLightColorScheme` */
+const FALLBACK_LIGHT_SCHEME: TerminalColorScheme = {
+    name: 'Tabby Default Light',
+    foreground: '#4d4d4c',
+    background: '#f8f9fa',
+    cursor: '#4d4d4c',
+    colors: [
+        '#000000', '#c82829', '#718c00', '#eab700', '#4271ae', '#8959a8', '#3e999f', '#ffffff',
+        '#000000', '#c82829', '#718c00', '#eab700', '#4271ae', '#8959a8', '#3e999f', '#ffffff',
+    ],
+}
 
 @Injectable({ providedIn: 'root' })
 export class ThemesService {
@@ -24,7 +48,7 @@ export class ThemesService {
         this.rootElementStyleBackup = document.documentElement.style.cssText
         this.applyTheme(standardTheme)
         this.applyThemeVariables()
-        config.ready$.toPromise().then(() => {
+        lastValueFrom(config.ready$).then(() => {
             this.applyCurrentTheme()
             this.applyThemeVariables()
             platform.themeChanged$.subscribe(() => {
@@ -212,21 +236,30 @@ export class ThemesService {
             theme = this.platform.getTheme()
         }
 
+        // tabby-terminal provides these defaults; without it (core-only boot) fall back to its values
+        const terminal = this.getConfigStoreOrDefaults().terminal ?? {}
         if (theme === 'light') {
-            return this.getConfigStoreOrDefaults().terminal.lightColorScheme as TerminalColorScheme
+            return (terminal.lightColorScheme?.background ? terminal.lightColorScheme : FALLBACK_LIGHT_SCHEME) as TerminalColorScheme
         } else {
-            return this.getConfigStoreOrDefaults().terminal.colorScheme as TerminalColorScheme
+            return (terminal.colorScheme?.background ? terminal.colorScheme : FALLBACK_DARK_SCHEME) as TerminalColorScheme
         }
     }
 
     applyTheme (theme: Theme): void {
         if (!this.styleElement) {
-            this.styleElement = document.createElement('style')
-            this.styleElement.setAttribute('id', 'theme')
-            document.querySelector('head')!.appendChild(this.styleElement)
+            // The frontend puts the default theme into #theme-css before boot; take it over
+            this.styleElement = document.getElementById('theme-css')
+            if (!this.styleElement) {
+                this.styleElement = document.createElement('style')
+                this.styleElement.setAttribute('id', 'theme-css')
+                document.querySelector('head')!.appendChild(this.styleElement)
+            }
         }
         this.styleElement.textContent = theme.css
-        document.querySelector('style#custom-css')!.innerHTML = this.getConfigStoreOrDefaults().appearance.css
+        const customCss = document.querySelector('style#custom-css')
+        if (customCss) {
+            customCss.innerHTML = this.getConfigStoreOrDefaults().appearance.css
+        }
         this.themeChanged.next(theme)
     }
 

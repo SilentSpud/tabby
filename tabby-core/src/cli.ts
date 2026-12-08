@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from './di'
 import { HostAppService } from './api/hostApp'
 import { CLIHandler, CLIEvent } from './api/cli'
 import { HostWindowService } from './api/hostWindow'

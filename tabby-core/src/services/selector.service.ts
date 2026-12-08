@@ -1,13 +1,13 @@
 
-import { Injectable } from '@angular/core'
-import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap'
+import { Injectable } from '../di'
 
-import { SelectorModalComponent } from '../components/selectorModal.component'
+import { SelectorModal, SelectorModalProps } from '../components/selectorModal.component.tsx'
+import { ModalRef, ModalService } from '../ui/modal'
 import { SelectorOption } from '../api/selector'
 
 @Injectable({ providedIn: 'root' })
 export class SelectorService {
-    private current: NgbModalRef|null = null
+    private current: ModalRef<any>|null = null
 
     get active (): boolean {
         return !!this.current
@@ -15,11 +15,11 @@ export class SelectorService {
 
     /** @hidden */
     private constructor (
-        private ngbModal: NgbModal,
+        private modals: ModalService,
     ) { }
 
     show <T> (name: string, options: SelectorOption<T>[]): Promise<T> {
-        const modal = this.ngbModal.open(SelectorModalComponent)
+        const modal = this.modals.open<SelectorModalProps<T>, T>(SelectorModal, { name, options })
         this.current = modal
         const clearCurrent = () => {
             if (this.current === modal) {
@@ -27,9 +27,6 @@ export class SelectorService {
             }
         }
         modal.result.then(clearCurrent, clearCurrent)
-        const instance: SelectorModalComponent<T> = modal.componentInstance
-        instance.name = name
-        instance.options = options
         return modal.result as Promise<T>
     }
 }

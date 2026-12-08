@@ -1,5 +1,5 @@
-import { Inject, Injectable, Optional } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
+import { Inject, Injectable, Optional } from '../di'
+import { TranslateService } from '../ui/i18n'
 import { Command, CommandContext, CommandLocation, CommandProvider, MenuItemOptions, SplitTabComponent, TabContextMenuItemProvider, ToolbarButton, ToolbarButtonProvider } from '../api'
 import { AppService } from './app.service'
 import { ConfigService } from './config.service'

@@ -1,5 +1,5 @@
 import deepClone from 'clone-deep'
-import { Injectable, ComponentFactoryResolver, Injector } from '@angular/core'
+import { Injectable, Injector } from '../di'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { TabRecoveryService } from './tabRecovery.service'
 
@@ -10,12 +10,12 @@ export interface TabComponentType<T extends BaseTabComponent> {
 
 export interface NewTabParameters<T extends BaseTabComponent> {
     /**
-     * Component type to be instantiated
+     * Tab class to be instantiated
      */
     type: TabComponentType<T>
 
     /**
-     * Component instance inputs
+     * Properties assigned to the new tab instance
      */
     inputs?: Record<string, any>
 }
@@ -24,20 +24,18 @@ export interface NewTabParameters<T extends BaseTabComponent> {
 export class TabsService {
     /** @hidden */
     private constructor (
-        private componentFactoryResolver: ComponentFactoryResolver,
         private injector: Injector,
         private tabRecovery: TabRecoveryService,
     ) { }
 
     /**
-     * Instantiates a tab component and assigns given inputs
+     * Instantiates a tab class (constructor injection from the root
+     * injector) and assigns the given inputs. The view is rendered later,
+     * when the tab is first inserted into a container.
      */
     create <T extends BaseTabComponent> (params: NewTabParameters<T>): T {
-        const componentFactory = this.componentFactoryResolver.resolveComponentFactory(params.type)
-        const componentRef = componentFactory.create(this.injector)
-        const tab = componentRef.instance
-        tab.hostView = componentRef.hostView
-        tab.destroyed$.subscribe(() => componentRef.destroy())
+        const tab = this.injector.instantiate(params.type)
+        tab.destroyed$.subscribe(() => tab.ngOnDestroy())
         Object.assign(tab, params.inputs ?? {})
         return tab
     }

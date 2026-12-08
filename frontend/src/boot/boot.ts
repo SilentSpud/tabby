@@ -32,6 +32,12 @@ export interface BootOptions {
     onProgress?: ProgressCallback
     /** Extra root providers (e.g. the platform Backend) */
     providers?: Provider[]
+    /**
+     * Host preparation that must finish before any service is created (the
+     * Angular APP_INITIALIZER of tabby-tauri); returns this window's part of
+     * the bootstrap data (`app_ready` in Tauri).
+     */
+    prepare?: () => Promise<Partial<BootstrapData>>
 }
 
 export interface BootResult {
@@ -60,6 +66,7 @@ export function parseConfig (text: string): Record<string, any> {
  * start again with the built-in plugins only (safe mode).
  */
 export async function boot (options: BootOptions): Promise<BootResult> {
+    const host = await options.prepare?.() ?? {}
     const config = parseConfig(await options.backend.config.read())
     const installed = await options.backend.plugins.listInstalled().catch(error => {
         console.error('Could not list installed plugins:', error)
@@ -75,6 +82,7 @@ export async function boot (options: BootOptions): Promise<BootResult> {
         windowID: 1,
         installedPlugins: [...options.builtins.map(builtinInfo), ...thirdParty],
         userPluginsPath: '',
+        ...host,
     }
 
     const load = options.loadPlugins ?? ((plugins, onProgress) => loadThirdPartyPlugins(plugins, { hostVersions: options.hostVersions, onProgress }))

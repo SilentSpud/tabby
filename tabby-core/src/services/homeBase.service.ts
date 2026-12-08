@@ -1,7 +1,8 @@
-import { Injectable, Inject } from '@angular/core'
+import { Injectable, Inject } from '../di'
 import { v4 as uuidv4 } from 'uuid'
 import { ConfigService } from './config.service'
-import { PlatformService, BOOTSTRAP_DATA, BootstrapData, HostAppService } from '../api'
+import { PlatformService, BOOTSTRAP_DATA, HostAppService } from '../api'
+import type { BootstrapData } from '../api'
 import { hostInfo } from '../hostInfo'
 import { bytesToBase64, stringToBytes } from '../bytes'
 

@@ -53,9 +53,9 @@ export function migrateVaultContent (content: any): Vault {
 }
 
 async function deriveVaultKey (passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
-    const baseKey = await crypto.subtle.importKey('raw', stringToBytes(passphrase), 'PBKDF2', false, ['deriveKey'])
+    const baseKey = await crypto.subtle.importKey('raw', stringToBytes(passphrase) as BufferSource, 'PBKDF2', false, ['deriveKey'])
     return crypto.subtle.deriveKey(
-        { name: 'PBKDF2', hash: PBKDF_DIGEST, salt, iterations: PBKDF_ITERATIONS },
+        { name: 'PBKDF2', hash: PBKDF_DIGEST, salt: salt as BufferSource, iterations: PBKDF_ITERATIONS },
         baseKey,
         { name: 'AES-CBC', length: CRYPT_KEY_LENGTH * 8 },
         false,
@@ -69,7 +69,7 @@ export async function encryptVault (content: Vault, passphrase: string): Promise
     const key = await deriveVaultKey(passphrase, keySalt)
 
     const plaintext = stringToBytes(JSON.stringify(content))
-    const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, key, plaintext))
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: iv as BufferSource }, key, plaintext as BufferSource))
 
     return {
         version: 1,
@@ -89,7 +89,7 @@ export async function decryptVault (vault: StoredVault, passphrase: string): Pro
 
     let plaintext: string
     try {
-        const decrypted = await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, encrypted)
+        const decrypted = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv as BufferSource }, key, encrypted as BufferSource)
         // fatal: a wrong key that happens to produce valid padding yields garbage, not UTF-8
         plaintext = new TextDecoder('utf-8', { fatal: true }).decode(decrypted)
     } catch {

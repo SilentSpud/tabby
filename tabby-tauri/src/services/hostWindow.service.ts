@@ -1,7 +1,8 @@
-import { Injectable, Inject, NgZone, Optional } from '@angular/core'
+import { Injectable, Inject, Optional } from 'tabby-core'
 import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
-import { BootstrapData, BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
+import { BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
+import type { BootstrapData } from 'tabby-core'
 
 export interface Bounds {
     x: number
@@ -15,7 +16,10 @@ export const MAIN_WINDOW_LABEL = 'main'
 
 @Injectable({ providedIn: 'root' })
 export class TauriHostWindow extends HostWindowService {
-    get isFullscreen (): boolean { return this._isFullscreen }
+    get isFullscreen (): boolean {
+        this.windowState.track()
+        return this._isFullscreen
+    }
 
     /** Whether this is the window that owns the global hotkey, docking and the dock menu */
     get isMainWindow (): boolean {
@@ -28,7 +32,6 @@ export class TauriHostWindow extends HostWindowService {
     private shown = false
 
     constructor (
-        private zone: NgZone,
         @Optional() @Inject(BOOTSTRAP_DATA) private bootstrapData: BootstrapData|null,
     ) {
         super()
@@ -37,20 +40,20 @@ export class TauriHostWindow extends HostWindowService {
         this.window.onCloseRequested(event => {
             // The app decides (unsaved tabs, confirmation) and calls close() itself
             event.preventDefault()
-            this.zone.run(() => this.windowCloseRequest.next())
+            this.windowCloseRequest.next()
         })
-        this.window.onMoved(() => this.zone.run(() => this.windowMoved.next()))
+        this.window.onMoved(() => this.windowMoved.next())
         this.window.onFocusChanged(({ payload: focused }) => {
             if (focused) {
-                this.zone.run(() => this.windowFocused.next())
+                this.windowFocused.next()
             }
         })
         this.window.onResized(() => this.refreshState())
-        this.window.listen('host:became-main-window', () => this.zone.run(() => {
+        this.window.listen('host:became-main-window', () => {
             if (this.bootstrapData) {
                 this.bootstrapData.isMainWindow = true
             }
-        }))
+        })
 
         this.refreshState()
         this.window.isVisible().then(visible => {
@@ -66,7 +69,7 @@ export class TauriHostWindow extends HostWindowService {
             return
         }
         this.shown = true
-        this.zone.run(() => this.windowShown.next())
+        this.windowShown.next()
     }
 
     async show (): Promise<void> {
@@ -163,10 +166,9 @@ export class TauriHostWindow extends HostWindowService {
     private refreshState (): void {
         Promise.all([this.window.isMaximized(), this.window.isFullscreen()]).then(([maximized, fullscreen]) => {
             if (maximized !== this._maximized || fullscreen !== this._isFullscreen) {
-                this.zone.run(() => {
-                    this._maximized = maximized
-                    this._isFullscreen = fullscreen
-                })
+                this._maximized = maximized
+                this._isFullscreen = fullscreen
+                this.windowState.bump()
             }
         }).catch(() => null)
     }

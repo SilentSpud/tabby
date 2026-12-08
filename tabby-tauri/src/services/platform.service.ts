@@ -1,8 +1,8 @@
-import { Injectable, NgZone } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, openPath, revealItemInDir } from '@tauri-apps/plugin-opener'
-import { exit } from '@tauri-apps/plugin-process'
+import { invoke } from '@tauri-apps/api/core'
 import { Menu, MenuItemOptions as TauriMenuItemOptions, SubmenuOptions, CheckMenuItemOptions, PredefinedMenuItemOptions } from '@tauri-apps/api/menu'
 import { LogicalPosition } from '@tauri-apps/api/dpi'
 import {
@@ -31,7 +31,6 @@ export class TauriPlatformService extends PlatformService {
     constructor (
         private hostApp: TauriHostAppService,
         private hostWindow: TauriHostWindow,
-        private zone: NgZone,
         private shellIntegration: TauriShellIntegrationService,
         private translate: TranslateService,
         private backend: Backend,
@@ -41,13 +40,13 @@ export class TauriPlatformService extends PlatformService {
         this.backend.config.path().then(p => this.configPath = p).catch(() => null)
 
         this.hostWindow.window.onThemeChanged(() => {
-            this.zone.run(() => this.themeChanged.next(this.getTheme()))
+            this.themeChanged.next(this.getTheme())
         }).catch(() => null)
         this.darkMedia.addEventListener('change', () => {
-            this.zone.run(() => this.themeChanged.next(this.getTheme()))
+            this.themeChanged.next(this.getTheme())
         })
         this.hostWindow.window.onScaleChanged(() => {
-            this.zone.run(() => this.displayMetricsChanged.next())
+            this.displayMetricsChanged.next()
         }).catch(() => null)
 
         if (this.hostApp.platform === Platform.Windows) {
@@ -213,7 +212,7 @@ export class TauriPlatformService extends PlatformService {
                 items: item.submenu.map(x => this.toTauriMenuItem(x)) as any,
             }
         }
-        const action = () => this.zone.run(() => item.click?.())
+        const action = () => item.click?.()
         if (item.type === 'checkbox' || item.type === 'radio') {
             return { text: item.label, enabled: item.enabled ?? true, checked: !!item.checked, action }
         }
@@ -231,7 +230,7 @@ export class TauriPlatformService extends PlatformService {
     }
 
     quit (): void {
-        exit(0).catch(() => null)
+        invoke('app_quit').catch(() => null)
     }
 
     async startUpload (options?: FileUploadOptions, paths?: string[]): Promise<FileUpload[]> {

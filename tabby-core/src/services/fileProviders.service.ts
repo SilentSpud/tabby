@@ -1,5 +1,5 @@
-import { Inject, Injectable } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
+import { Inject, Injectable } from '../di'
+import { TranslateService } from '../ui/i18n'
 import { FileProvider, NotificationsService, SelectorService } from '../api'
 
 @Injectable({ providedIn: 'root' })

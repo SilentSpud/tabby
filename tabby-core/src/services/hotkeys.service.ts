@@ -1,4 +1,5 @@
-import { Injectable, Inject, NgZone, EventEmitter } from '@angular/core'
+import { Injectable, Inject } from '../di'
+import { EventEmitter } from '../reactive'
 import { Observable, Subject, filter } from 'rxjs'
 import { HotkeyDescription, HotkeyProvider } from '../api/hotkeyProvider'
 import { KeyEventData, getKeyName, Keystroke, KeyName, getKeystrokeName, metaKeyName, altKeyName } from './hotkeys.util'
@@ -92,7 +93,6 @@ export class HotkeysService {
     private lastWheelTimestamp: number|null = null
 
     private constructor (
-        private zone: NgZone,
         private config: ConfigService,
         @Inject(HotkeyProvider) private hotkeyProviders: HotkeyProvider[],
         hostApp: HostAppService,
@@ -226,7 +226,7 @@ export class HotkeysService {
         }
 
         const matched = this.matchActiveHotkey()
-        this.zone.run(() => {
+        {
             if (matched) {
                 if (this.recognitionPhase) {
                     this.emitHotkeyOn(matched)
@@ -237,11 +237,9 @@ export class HotkeysService {
             } else if (this.pressedHotkey) {
                 this.emitHotkeyOff(this.pressedHotkey)
             }
-        })
+        }
 
-        this.zone.run(() => {
-            this._key.next(getKeyName(eventData))
-        })
+        this._key.next(getKeyName(eventData))
 
         if (hostInfo.platform === 'darwin' && eventData.metaKey && eventName === 'keydown' && !['Ctrl', 'Shift', altKeyName, metaKeyName, 'Enter'].includes(keyName)) {
             // macOS will swallow non-modified keyups if Cmd is held down

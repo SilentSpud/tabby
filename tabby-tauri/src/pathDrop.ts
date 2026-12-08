@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Observable, Subject, Subscription } from 'rxjs'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { TerminalDecorator, BaseTerminalTabComponent, BaseTerminalProfile } from 'tabby-terminal'

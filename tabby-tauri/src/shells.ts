@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Backend, DetectedShell, LogService, Logger, TranslateService } from 'tabby-core'
 import { ShellProvider, Shell } from 'tabby-local'
 import { resolveShellIcon, translateShellName } from './shellIcons'

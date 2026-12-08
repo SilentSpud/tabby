@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Injectable } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
+import { Injectable } from './di'
+import plusIcon from './icons/plus.svg?raw'
+import profilesIcon from './icons/profiles.svg?raw'
+import historyIcon from './icons/history.svg?raw'
+import { TranslateService } from './ui/i18n'
 
 import { HostAppService, Platform } from './api/hostApp'
 import { HostWindowService } from './api/hostWindow'
@@ -10,7 +12,8 @@ import { AppService } from './services/app.service'
 import { CommandProvider, Command, CommandLocation, CommandContext } from './api/commands'
 import { SplitDirection, SplitTabComponent } from './components/splitTab.component'
 import { BaseTabComponent } from './components/baseTab.component'
-import { PromptModalComponent } from './components/promptModal.component'
+import { PromptModal, PromptModalProps, PromptResult } from './components/promptModal.component.tsx'
+import { ModalService } from './ui/modal'
 import { TabsService } from './services/tabs.service'
 import { SplitLayoutProfilesService } from './profiles'
 import { TAB_COLORS } from './utils'
@@ -25,7 +28,7 @@ export class CoreCommandProvider extends CommandProvider {
         private translate: TranslateService,
         private app: AppService,
         private splitLayoutProfilesService: SplitLayoutProfilesService,
-        private ngbModal: NgbModal,
+        private modals: ModalService,
         private tabsService: TabsService,
         private hostWindow: HostWindowService,
     ) {
@@ -68,8 +71,8 @@ export class CoreCommandProvider extends CommandProvider {
                 label: this.translate.instant('Profiles & connections'),
                 weight: 12,
                 icon: this.hostApp.platform === Platform.Web
-                    ? require('./icons/plus.svg')
-                    : require('./icons/profiles.svg'),
+                    ? plusIcon
+                    : profilesIcon,
                 run: async () => this.showProfileSelector(),
                 hotkey: 'profile-selector',
             },
@@ -91,7 +94,7 @@ export class CoreCommandProvider extends CommandProvider {
                 id: `core:recent-profile-${index}`,
                 label: profile.name,
                 locations: [CommandLocation.StartPage],
-                icon: require('./icons/history.svg'),
+                icon: historyIcon,
                 weight: 20,
                 run: async () => {
                     const p = (await this.profilesService.getProfiles()).find(x => x.id === profile.id) ?? profile
@@ -350,8 +353,9 @@ export class CoreCommandProvider extends CommandProvider {
                     weight: -1.3,
                     locations: [CommandLocation.TabHeaderMenu],
                     run: async () => {
-                        const modal = this.ngbModal.open(PromptModalComponent)
-                        modal.componentInstance.prompt = this.translate.instant('Profile name')
+                        const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
+                            prompt: this.translate.instant('Profile name'),
+                        })
                         const name = (await modal.result.catch(() => null))?.value
                         if (!name) {
                             return
@@ -389,7 +393,7 @@ export class TaskCompletionCommandProvider extends CommandProvider {
         if (process) {
             items.push({
                 id: 'core:process-name',
-                label: this.translate.instant('Current process: {name}', process),
+                label: this.translate.instant('Current process: {name}', { ...process }),
                 group: 'core:process',
                 weight: -1,
                 locations: [CommandLocation.TabBodyMenu, CommandLocation.TabHeaderMenu],

@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
+import { Injectable } from './di'
+import { TranslateService } from './ui/i18n'
 import { ProfilesService } from './services/profiles.service'
 import { HotkeyDescription, HotkeyProvider } from './api/hotkeyProvider'
 

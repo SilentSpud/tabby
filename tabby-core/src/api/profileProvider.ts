@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-type-alias */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-empty-function */
-import { BaseTabComponent } from '../components/baseTab.component'
-import { NewTabParameters } from '../services/tabs.service'
-import { FullyDefined } from '../services/config.service'
+import type { Component } from 'solid-js'
+import type { BaseTabComponent } from '../components/baseTab.component'
+import type { NewTabParameters } from '../services/tabs.service'
+import type { FullyDefined } from '../services/config.service'
 
 export interface Profile {
     id: string
@@ -54,7 +55,23 @@ export type PartialProfileGroup<T extends ProfileGroup> = Omit<Omit<{
     name: string
 }
 
-export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileProvider<P>> {
+/**
+ * Props of a profile editor's provider-specific part
+ * ([[ProfileProvider.settingsComponent]]). The editor owns the profile as a
+ * Solid store: read `profile`, write through `update`.
+ */
+export interface ProfileSettingsProps<P extends Profile> {
+    profile: FullyDefined<P>
+    update: (fn: (draft: FullyDefined<P>) => void) => void
+    /**
+     * Registers a hook that runs right before the editor saves the profile
+     * (was `ProfileSettingsComponent.save()`). Returns an unregister function.
+     */
+    onSave: (hook: () => void) => () => void
+}
+
+/** @deprecated Angular-era instance shape; settings components are Solid components taking [[ProfileSettingsProps]] */
+export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileProvider<P>> { // eslint-disable-line @typescript-eslint/no-unused-vars
     profile: FullyDefined<P>
     save?: () => void
 }
@@ -62,7 +79,8 @@ export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileP
 export abstract class ProfileProvider<P extends Profile> {
     id: string
     name: string
-    settingsComponent?: new (...args: any[]) => ProfileSettingsComponent<P, ProfileProvider<P>>
+    /** Solid component for this profile type's settings (may be `lazy()`) */
+    settingsComponent?: Component<ProfileSettingsProps<P>>
     configDefaults: Pick<Profile, 'options'>
 
     abstract getBuiltinProfiles (): Promise<PartialProfile<P>[]>

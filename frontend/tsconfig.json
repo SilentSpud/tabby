@@ -7,6 +7,7 @@
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
     "strict": true,
+    "strictPropertyInitialization": false,
     "noImplicitAny": false,
     "useUnknownInCatchVariables": false,
     "noImplicitReturns": true,
@@ -24,15 +25,17 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "@testing-library/jest-dom/vitest"],
     "paths": {
-      "tabby-core": ["../tabby-core/src/solid.ts"]
+      "tabby-core": ["../tabby-core/src/index.ts"],
+      "tabby-tauri": ["../tabby-tauri/src/index.ts"]
     }
   },
   "include": [
     "src",
     "vite.config.ts",
-    "../tabby-core/src/solid.ts",
+    "../tabby-core/src/index.ts",
     "../tabby-core/src/di",
     "../tabby-core/src/ui",
+    "../tabby-tauri/src/index.ts",
     "../tabby-*/src/**/*.tsx",
     "../tabby-*/src/**/*.test.ts"
   ]

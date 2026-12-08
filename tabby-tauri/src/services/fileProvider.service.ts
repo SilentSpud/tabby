@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { Backend, FileProvider } from 'tabby-core'
 

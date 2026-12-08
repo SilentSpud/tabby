@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { openPath } from '@tauri-apps/plugin-opener'
 import { Backend, Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, bytesToHex, hostPath, randomBytes, resolveInsideBase } from 'tabby-core'
 import { SFTPFile, SFTPSession } from 'tabby-ssh'

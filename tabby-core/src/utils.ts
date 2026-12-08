@@ -1,5 +1,4 @@
-import { NgZone } from '@angular/core'
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { _ } from './ui/i18n'
 import { hostInfo } from './hostInfo'
 
 export const WIN_BUILD_CONPTY_SUPPORTED = 17692
@@ -31,14 +30,12 @@ export function getCSSFontFamily (config: any): string {
     return fonts.join(', ')
 }
 
-export function wrapPromise <T> (zone: NgZone, promise: Promise<T>): Promise<T> {
-    return new Promise((resolve, reject) => {
-        promise.then(result => {
-            zone.run(() => resolve(result))
-        }).catch(error => {
-            zone.run(() => reject(error))
-        })
-    })
+/**
+ * @deprecated There is no Angular zone any more; returns `promise` as is.
+ * Kept for plugins that wrapped promises to trigger change detection.
+ */
+export function wrapPromise <T> (_zone: unknown, promise: Promise<T>): Promise<T> {
+    return promise
 }
 
 export class ResettableTimeout {
