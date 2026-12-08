@@ -167,4 +167,5 @@ scripts/test-keychain-compat.sh
   `src-tauri/src/lib.rs` `router()`, for tabby-ssh, tabby-net, tabby-serial, tabby-plugins and
   tabby-dragout. Each crate exposes `pub fn command_set<R: Runtime>() -> tabby_stream::CommandSet<R>`.
   If a crate needs state, add `.manage(...)` next to the others in `run()`.
-- **Sentry** (`--features sentry`, `SENTRY_DSN`) compiles out by default. It is not tested.
+- **Sentry** (`--features sentry`, `SENTRY_DSN`) is off by default. With the feature it builds and
+  lints clean, but it has not been exercised.
