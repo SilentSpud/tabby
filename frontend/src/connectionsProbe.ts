@@ -222,7 +222,7 @@ export async function runConnectionsProbe (injector: Injector): Promise<void> {
             await fn(injector, spec, steps)
             steps[`${name}Ok`] = true
         } catch (error: any) {
-            errors.push(`${name}: ${error?.stack ?? error}`)
+            errors.push(`${name}: ${error?.message ?? error} @ ${error?.stack ?? ''}`)
             steps[`${name}Ok`] = false
         }
     }

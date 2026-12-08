@@ -91,7 +91,9 @@ chmod +x "$T/run.sh"
 [ -n "$SHOTS" ] && mkdir -p "$SHOTS"
 timeout 180 xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- "$T/run.sh" || true
 
-echo "--- app log (probe lines)"; grep -iE 'probe|error' "$T/app.log" | tail -20 || true
+echo "--- app log (probe lines)"; grep -iE "probe|error|panicked" "$T/app.log" | tail -20 || true
+grep -A12 panicked "$T/app.log" | head -30 || true
+[ -n "${PROBE_LOG:-}" ] && cp "$T/app.log" "$PROBE_LOG"
 echo "--- report"; cat "$T/report.json"
 echo "--- downloaded"; cat "$T/local/down.txt" 2>/dev/null || true
 python3 -c "import json,sys; sys.exit(0 if json.load(open('$T/report.json'))['ok'] else 1)"

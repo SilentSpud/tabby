@@ -51,7 +51,13 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         (super['ngAfterViewInit'] as (() => void)|undefined)?.call(this)
         const host = this.hostElement
         if (host) {
-            const listener = () => this.onClick()
+            // Solid delegates the panel's own onClick to the document, so its
+            // stopPropagation() comes too late for this native listener
+            const listener = (event: MouseEvent) => {
+                if (!(event.target as Element|null)?.closest?.('.sftp-panel-container')) {
+                    this.onClick()
+                }
+            }
             host.addEventListener('click', listener)
             this.destroyed$.subscribe(() => host.removeEventListener('click', listener))
         }

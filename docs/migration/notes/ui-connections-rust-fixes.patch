@@ -1,0 +1,60 @@
+diff --git a/crates/tabby-ssh/src/commands.rs b/crates/tabby-ssh/src/commands.rs
+index f7f0cbf7..d0199d15 100644
+--- a/crates/tabby-ssh/src/commands.rs
++++ b/crates/tabby-ssh/src/commands.rs
+@@ -266,7 +266,7 @@ pub async fn ssh_cancel_tcpip_forward(
+ }
+ 
+ #[tauri::command]
+-pub fn ssh_channel_activate(
++pub async fn ssh_channel_activate(
+     state: State<'_, SshManager>,
+     channel: u32,
+     on_data: Channel<InvokeResponseBody>,
+diff --git a/crates/tabby-system/src/commands.rs b/crates/tabby-system/src/commands.rs
+index f3c29047..08fdb149 100644
+--- a/crates/tabby-system/src/commands.rs
++++ b/crates/tabby-system/src/commands.rs
+@@ -165,8 +165,12 @@ pub async fn fs_read_dir(path: PathBuf) -> Result<Vec<DirEntry>> {
+ 
+ /// File contents as raw bytes (`ArrayBuffer` in JS).
+ #[tauri::command]
+-pub async fn fs_read_file(path: PathBuf) -> Result<Response> {
+-    blocking(move || fs::read_file(&path).map(Response::new)).await
++pub async fn fs_read_file(
++    path: PathBuf,
++    offset: Option<u64>,
++    length: Option<u64>,
++) -> Result<Response> {
++    blocking(move || fs::read_file_range(&path, offset, length).map(Response::new)).await
+ }
+ 
+ #[derive(Deserialize)]
+diff --git a/crates/tabby-system/src/fs.rs b/crates/tabby-system/src/fs.rs
+index f932cbe5..0449984e 100644
+--- a/crates/tabby-system/src/fs.rs
++++ b/crates/tabby-system/src/fs.rs
+@@ -96,6 +96,23 @@ pub fn read_file(path: &Path) -> Result<Vec<u8>> {
+     std::fs::read(path).map_err(|e| ctx(e, path))
+ }
+ 
++/// Read `length` bytes (or up to the end) starting at `offset`; whole file when both are `None`.
++pub fn read_file_range(path: &Path, offset: Option<u64>, length: Option<u64>) -> Result<Vec<u8>> {
++    use std::io::{Read, Seek, SeekFrom};
++    if offset.is_none() && length.is_none() {
++        return read_file(path);
++    }
++    let mut f = std::fs::File::open(path).map_err(|e| ctx(e, path))?;
++    f.seek(SeekFrom::Start(offset.unwrap_or(0))).map_err(|e| ctx(e, path))?;
++    let mut buf = Vec::new();
++    match length {
++        Some(n) => f.take(n).read_to_end(&mut buf),
++        None => f.read_to_end(&mut buf),
++    }
++    .map_err(|e| ctx(e, path))?;
++    Ok(buf)
++}
++
+ /// Write (or append to) a file, creating parent directories. `mode` sets Unix permissions of a
+ /// newly created file.
+ pub fn write_file(path: &Path, data: &[u8], append: bool, mode: Option<u32>) -> Result<()> {

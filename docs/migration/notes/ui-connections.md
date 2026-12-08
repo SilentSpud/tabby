@@ -1,7 +1,7 @@
 # ui-connections notes
 
 Branch `migration/ws-ui-connections`. Scope: tabby-ssh, tabby-telnet, tabby-serial on Solid + the
-tabby-core DI. Work in progress: this file is updated as pieces land.
+tabby-core DI. Status: done; the real-app probe passes, but needs the two Rust fixes listed below.
 
 ## Public exports of tabby-ssh (for ui-sidebar and other dependants)
 
@@ -26,11 +26,73 @@ Modals (Solid, open with `ModalService.open(C, props)`): `HostKeyPromptModal {se
 
 `CommandContext.sftpPanel` is still the `SFTPPanelComponent` instance.
 
-## Status
+## Status: done and verified
 
-- Done (tests in `tabby-ssh/src/components/components.test.tsx`): DI swap of all services and
-  providers; host key, create-directory, delete, port forwarding config + modal, KI auth panel, SFTP
-  panel (class + view + host), SSH settings tab, SSH / telnet / serial profile settings.
-- Waiting for ui-terminal (base tab classes and `ColorSchemeSelector`, `LoginScriptsSettings`,
-  `InputProcessingSettings` Solid components) and ui-settings (`SettingsTabProvider`): tab classes
-  and views, `definePlugin` modules, builtins registration.
+- No `@angular/*`, `@ng-bootstrap/*`, `ngx-*`, `.pug`, `NgZone`, `setImmediate` or `nodeRequire` left
+  in tabby-ssh, tabby-telnet or tabby-serial (Angular peer dependencies removed from their package.json).
+- Each package's default export is `definePlugin()`, registered in `frontend/src/builtins.ts`.
+  `tabby-ssh` is also a shared module in `entry.tsx`.
+- Ported: the SSH, telnet and serial tab classes and Solid views (toolbar, SFTP panel slide, KI panel);
+  host key, create-directory, delete and port forwarding modals; KI auth panel; SFTP panel; SSH settings
+  tab; SSH, telnet and serial profile editors (with the serial port and baud typeaheads). The SSH session
+  now uses `ModalService` for its username, password and passphrase prompts.
+- Tests:
+  - `tabby-ssh/src/components/components.test.tsx` has 11 vitest cases.
+  - `tabby-ssh/test/*.test.ts` (node) passes; the multiplexer test now stubs `tabby-core`.
+  - frontend `tsc`, `vitest` and `vite build` are green.
+  - `npm run test:unit` is green except the known tabby-auto-sudo-password `ansi-colors` failure.
+- **Real app (`frontend/scripts/connectionsProbe.sh [screenshot-dir]`, report `ok: true`):**
+  - **SSH:**
+    - Connects to a non-root sshd on a random port with an ed25519 key and shows the host key modal.
+    - Runs a command (`ui-conn says 42`).
+    - Toolbar status icon; opens SFTP, lists a directory and navigates by editing the path.
+    - Uploads via "Upload files"; downloads via the context menu (Create directory / Download / Delete).
+    - Creates a directory through the modal, then closes the panel.
+  - **Telnet** against a Python server: greeting and echo, toolbar host:port.
+  - **Serial** via a socat pty (`exec:cat`): echo, toolbar path and baud, tab title.
+  - Screenshots are in `docs/migration/screenshots/ui-connections/`.
+
+## Needed from other workstreams (found by the probe)
+
+1. **stream-unify / rust-ssh:** `ssh_channel_activate` is a sync `#[tauri::command]`. It runs on the
+   main thread, where `SshChannel::spawn` calls `tokio::spawn` and panics ("no reactor running"),
+   crashing the app when a shell opens. Fix: make it `pub async fn`.
+2. **rust-io / stream-unify:** `fs_read_file` ignores the `offset` and `length` that `backend.ts`
+   sends. `TauriFileUpload.read()` therefore gets the whole file on every chunk and an SFTP upload
+   never ends.
+3. **ui-core / ui-terminal (cosmetic):** `appRoot.component.scss` styles every descendant `.content`
+   with `flex-direction: column-reverse`, which leaks into `.terminal-toolbar > .content` (Angular's
+   encapsulation used to prevent this). The toolbar items stack vertically, as the telnet screenshot
+   shows. Fix: scope the appRoot rule to `> .content`, or set `flex-direction: row` in
+   `terminalToolbar.component.scss`.
+
+Items 1 and 2 are in `notes/ui-connections-rust-fixes.patch`. They are not committed here because I
+don't own those crates. The probe passes only with that patch applied: `git apply` it, then rebuild with
+`cargo build -j 6 -p tabby-app --features custom-protocol`.
+
+## Deviations
+
+- `SFTPPanelComponent` is a class with a separate view so subclasses keep working (see above).
+- `@HostListener('click')` on the SSH tab is now a native listener on `hostElement`. It ignores clicks
+  inside `.sftp-panel-container`, because Solid delegates `onClick`, so `stopPropagation()` there
+  comes too late.
+- Tab classes declare `static view: TabView`, so a subclass view's props type-check against the
+  base's static side.
+- `frontend/vite.config.ts` has a test-only alias for `@xterm/addon-ligatures`. The package ships only
+  an `.mjs` behind `"module"`, which the vitest resolver ignores.
+
+## Left
+
+- `tauriIntegrationsPlugin` (SSH importers, private key locator, SFTP "edit locally") is not in
+  builtins yet because it depends on tabby-local. ui-terminal or the coordinator should add it.
+- Port forwards and X11 or agent forwarding transport belong to stream-unify; the UI for them is
+  ported but not exercised in the probe.
+- Password and keyboard-interactive auth are tested only with vitest. The probe uses key auth.
+
+## Shared files I touched
+
+- `frontend/tsconfig.json` and `frontend/vite.config.ts`: aliases for tabby-ssh, tabby-telnet and
+  tabby-serial, plus the test alias.
+- `frontend/src/builtins.ts`: three plugins, plus the comment.
+- `frontend/src/entry.tsx`: the tabby-ssh shared module and the connections probe hook.
+- New: `frontend/src/connectionsProbe.ts` and `frontend/scripts/connectionsProbe.sh`.
