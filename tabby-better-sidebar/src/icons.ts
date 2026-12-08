@@ -96,7 +96,7 @@ let entriesPromise: Promise<PickerIcon[]>|null = null
 /**
  * The two Iconify collections are 5 MB of JSON, and dashboard-icons.json
  * another ~12 MB on top — together the vast majority of the built package —
- * for a picker most sessions never open. Imported dynamically so webpack
+ * for a picker most sessions never open. Imported dynamically so Vite
  * emits them as separate chunks instead of inlining them in the bundle Tabby
  * parses at every startup; they still travel *inside* the package, which they
  * must: `@iconify-json/*` are devDependencies, absent from a user's install,
@@ -113,11 +113,11 @@ let entriesPromise: Promise<PickerIcon[]>|null = null
 export function loadIconEntries (): Promise<PickerIcon[]> {
     entriesPromise ??= (async () => {
         const [mdi, tabler, dashboardIcons] = await Promise.all([
-            import(/* webpackChunkName: "icon-sets" */ '@iconify-json/mdi/icons.json'),
-            import(/* webpackChunkName: "icon-sets" */ '@iconify-json/tabler/icons.json'),
-            import(/* webpackChunkName: "dashboard-icons" */ './dashboardIcons.json'),
+            import('@iconify-json/mdi/icons.json'),
+            import('@iconify-json/tabler/icons.json'),
+            import('./dashboardIcons.json'),
         ])
-        // A JSON module reaches us as `{ default: … }` under webpack, but as
+        // A JSON module reaches us as `{ default: … }` under Vite, but as
         // the object itself if anything ever loads this through plain CommonJS.
         const unwrap = (mod: any): any => mod.default ?? mod
         return [
