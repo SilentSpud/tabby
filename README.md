@@ -24,6 +24,13 @@
 * [Repositories](https://packagecloud.io/eugeny/tabby): [Debian/Ubuntu-based](https://packagecloud.io/eugeny/tabby/install#bash-deb), [RPM-based](https://packagecloud.io/eugeny/tabby/install#bash-rpm)
 * [Latest nightly build](https://nightly.link/Eugeny/tabby/workflows/build/master)
 
+Packages: Windows installer (`tabby-<version>-setup-<arch>.exe`) and portable zip, macOS `.dmg`
+(Intel and Apple Silicon), Linux `.deb`, `.rpm` and AppImage (x64 and arm64).
+
+Requirements: Windows 10 or later with the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+(preinstalled on Windows 11; the installer fetches it if missing), macOS 10.15 or later, Linux with
+WebKitGTK 4.1 (Ubuntu 22.04, Debian 12, Fedora 37 or later).
+
 <br/>
 <p align="center">
 This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
@@ -109,13 +116,15 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 
 # Portable
 
-Tabby will run as a portable app on Windows, if you create a `data` folder in the same location where `Tabby.exe` lives.
+Tabby will run as a portable app on Windows, if you create a `data` folder in the same location where `tabby.exe` lives (unpack the `tabby-<version>-portable-<arch>.zip` build for that). The config, plugins, logs and the web view's storage then all live in `data`. The WebView2 Runtime must be installed on the machine.
 
 <a name="plugins"></a>
 
 # Plugins
 
 Plugins and themes can be installed directly from the Settings view inside Tabby.
+
+Tabby now runs on Tauri and SolidJS: plugins built for the older Angular/Electron versions must be updated by their authors before they load (see [HACKING.md](HACKING.md#plugins)). Some plugins below may not have been updated yet.
 
 * [docker](https://github.com/Eugeny/tabby-docker) - connect to Docker containers
 * [title-control](https://github.com/kbjr/terminus-title-control) - allows modifying the title of the terminal tabs by providing a prefix, suffix, and/or strings to be removed
@@ -166,6 +175,17 @@ Plugins and themes can be installed directly from the Settings view inside Tabby
 Pull requests and plugins are welcome!
 
 See [HACKING.md](https://github.com/Eugeny/tabby/blob/master/HACKING.md) and [API docs](https://docs.tabby.sh/) for information of how the project is laid out, and a very brief plugin development tutorial.
+
+## Building from source
+
+Tabby is a [Tauri 2](https://tauri.app) app: you need Node.js 22+, stable Rust and the system
+libraries listed in [HACKING.md](HACKING.md#getting-started). Then:
+
+```sh
+npx yarn@1.22.22 install
+npm run dev       # run from source with hot reload
+npm run bundle    # installers/packages for your OS in target/release/bundle/
+```
 
 ---
 <a name="contributors"></a>

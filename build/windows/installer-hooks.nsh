@@ -80,6 +80,8 @@
     ExecWait '"$PLUGINSDIR\tabby-electron-uninstall.exe" /S $R2 --updated --keep-shortcuts _?=$R0' $R1
     DetailPrint "Electron uninstaller exit code: $R1"
     Delete "$PLUGINSDIR\tabby-electron-uninstall.exe"
+    ; With `_?=` an uninstaller can't delete itself
+    Delete "$R0\${TABBY_ELECTRON_UNINSTALLER}"
 
     !insertmacro TabbyRenameShortcut "$SMPROGRAMS\${TABBY_ELECTRON_SHORTCUT}.lnk" "$SMPROGRAMS\${PRODUCTNAME}.lnk"
     !insertmacro TabbyRenameShortcut "$DESKTOP\${TABBY_ELECTRON_SHORTCUT}.lnk" "$DESKTOP\${PRODUCTNAME}.lnk"
