@@ -71,7 +71,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
                 type: 'serial',
                 name: p.description ?
-                    this.translate.instant('Serial: {description}', p) :
+                    this.translate.instant('Serial: {description}', p as unknown as Record<string, unknown>) :
                     this.translate.instant('Serial'),
                 icon: 'fas fa-microchip',
                 isBuiltin: true,

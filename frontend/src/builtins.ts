@@ -3,6 +3,9 @@ import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
 import { pickLanguage, poLoader } from './boot/locale'
 import settingsPlugin from 'tabby-settings'
 import pluginManagerPlugin from 'tabby-plugin-manager'
+import sshPlugin from 'tabby-ssh'
+import telnetPlugin from 'tabby-telnet'
+import serialPlugin from 'tabby-serial'
 
 /**
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
@@ -27,8 +30,8 @@ export const frontendPlugin = definePlugin({
  *
  * Ported packages add their `definePlugin()` default export after core, e.g.
  * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
- * listed: tabby-terminal, tabby-local, tabby-ssh, tabby-serial, tabby-telnet,
- * tabby-linkifier, tabby-auto-sudo-password,
+ * listed: tabby-terminal, tabby-local (pulled in by tabby-ssh), tabby-linkifier,
+ * tabby-auto-sudo-password,
  * tabby-community-color-schemes, tabby-better-sidebar, and tabby-tauri's
  * `tauriIntegrationsPlugin`.
  *
@@ -43,5 +46,8 @@ export function builtinPlugins (platform: PluginDefinition): PluginDefinition[] 
         platform,
         settingsPlugin,
         pluginManagerPlugin,
+        sshPlugin,
+        telnetPlugin,
+        serialPlugin,
     ]
 }

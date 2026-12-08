@@ -29,7 +29,8 @@ export default definePlugin({
 })
 
 export * from './api'
-export { SFTPFile, SFTPSession } from './session/sftp'
+export { SFTPSession } from './session/sftp'
+export type { SFTPFile } from './session/sftp'
 export { SFTPPanelComponent, SSHTabComponent }
 export { SFTPPanelView } from './components/sftpPanel.view'
 export { SFTPPanel } from './components/sftpPanelHost'

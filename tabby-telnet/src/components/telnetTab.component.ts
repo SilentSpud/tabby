@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, Platform } from 'tabby-core'
+import { _, Injectable, Injector, Platform, TabView } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { TelnetProfile, TelnetSession } from '../session'
 import { TelnetTabView } from './telnetTab.view'
@@ -10,7 +10,7 @@ import { TelnetTabView } from './telnetTab.view'
  */
 @Injectable()
 export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetProfile> {
-    static view = TelnetTabView
+    static view: TabView = TelnetTabView as TabView
     static hostTag = 'telnet-tab'
 
     Platform = Platform

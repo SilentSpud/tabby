@@ -69,7 +69,7 @@ export class CommonSFTPContextMenu extends CommandProvider {
             run: async () => {
                 if ((await this.platform.showMessageBox({
                     type: 'warning',
-                    message: this.translate.instant('Delete {fullPath}?', item),
+                    message: this.translate.instant('Delete {fullPath}?', item as unknown as Record<string, unknown>),
                     defaultId: 0,
                     cancelId: 1,
                     buttons: [

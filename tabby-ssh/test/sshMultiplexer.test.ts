@@ -4,8 +4,8 @@ import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import ts from 'typescript'
 
-// SSHMultiplexerService carries an Angular decorator, which Node's type stripping cannot load, so the
-// service source is transpiled with the TypeScript compiler and evaluated with a stubbed `@angular/core`.
+// SSHMultiplexerService carries a decorator, which Node's type stripping cannot load, so the service
+// source is transpiled with the TypeScript compiler and evaluated with a stubbed `tabby-core`.
 const require = createRequire(import.meta.url)
 const { Subject } = require('rxjs')
 const source = readFileSync(new URL('../src/services/sshMultiplexer.service.ts', import.meta.url), 'utf8')
@@ -15,7 +15,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
 const serviceModule: { exports: any } = { exports: {} }
 // eslint-disable-next-line @typescript-eslint/no-implied-eval
 new Function('require', 'module', 'exports', compiled)((name: string) => {
-    if (name === '@angular/core') {
+    if (name === 'tabby-core') {
         return { Injectable: () => (value: any) => value }
     }
     return require(name)

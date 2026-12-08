@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, Platform, SelectorService, Version } from 'tabby-core'
+import { _, Injectable, Injector, Platform, SelectorService, TabView, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
 import { SerialTabView } from './serialTab.view'
@@ -11,7 +11,7 @@ import { SerialTabView } from './serialTab.view'
  */
 @Injectable()
 export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialProfile> {
-    static view = SerialTabView
+    static view: TabView = SerialTabView as TabView
     static hostTag = 'serial-tab'
 
     private baudVersion = new Version('serial-tab.baud')

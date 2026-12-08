@@ -94,6 +94,11 @@ export default defineConfig({
                 inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
             },
         },
+        // ships only an ESM build behind "module" ("main" points at a missing
+        // file), which the test resolver does not read
+        alias: [
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
+        ],
         setupFiles: [path.join(here, 'src/test/setup.ts')],
         globals: false,
     },

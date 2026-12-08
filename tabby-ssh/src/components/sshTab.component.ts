@@ -1,6 +1,6 @@
 import * as russh from '../russh'
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, Injector, ModalService, Platform, ProfilesService, RecoveryToken, Version } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
@@ -16,7 +16,7 @@ import { SSHMultiplexerService } from '../services/sshMultiplexer.service'
  */
 @Injectable()
 export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile> {
-    static view = SSHTabView
+    static view: TabView = SSHTabView as TabView
     static hostTag = 'ssh-tab'
 
     Platform = Platform

@@ -136,7 +136,7 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
             <Nav.Content value='colors'>
                 <ColorSchemeSelector
                     value={props.profile.terminalColorScheme}
-                    onChange={scheme => props.update(p => { p.terminalColorScheme = scheme })}
+                    onChange={scheme => props.update(p => { p.terminalColorScheme = (scheme ?? null) as any })}
                 />
             </Nav.Content>
 
