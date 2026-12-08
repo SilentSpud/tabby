@@ -46,8 +46,8 @@ tabby-core now contains no `@angular/*`, `@ng-bootstrap/*`, `ngx-*` imports, `.p
 
    `start` slots render as the first children of `.window` (left of the tab area, title bar excluded),
    `end` slots as the last. Rendered once the config is ready, under the root injector; they stay mounted,
-   so render nothing while hidden. `.window` no longer has `h-100` (the `.window.h-100.d-flex` selector
-   used by the sidebar's `hostCompat` no longer matches; use the slot).
+   so render nothing while hidden. The `.window.h-100.d-flex` selector used by the sidebar's `hostCompat`
+   does not match (`.window.d-flex` only, as in the Angular template); use the slot.
 
    **Insets** (`AppChromeService`, reactive):
    - `chrome.claimCorner('top-left', 'sidebar', true/false)`: the tab bar drops its macOS traffic-light
@@ -118,7 +118,15 @@ tabby-core now contains no `@angular/*`, `@ng-bootstrap/*`, `ngx-*` imports, `.p
 - `npx vite build`: passes.
 - `npm run test:unit`: all tabby-core tests pass; remaining failures are tabby-terminal (deps not installed
   in this worktree) and the known tabby-auto-sudo-password one.
-- Real app: see "Real app" below.
+- **Real app (Tauri, Linux, xvfb)**: debug build with `custom-protocol`, run with the boot probe plus
+  `TABBY_BOOT_PROBE_UI=1` for top, left and bottom tabs: `ok: true`, 3 tab headers, toolbar button,
+  a 2-pane split with 1 spanner, 15 drop zones and pane labels, tab progress bar, window controls in the
+  tab bar (top/bottom) or in the title bar (left, with 2 drag regions), PTY output `pty says 42`, no
+  errors. Screenshots: `docs/migration/screenshots/ui-core/{top,left,bottom}-tabs.png`. The first run
+  showed Bootstrap's `.btn` border on the window buttons (Angular's attribute selectors had more
+  specificity); fixed with `window-controls > button.btn`.
+- Not exercised by hand (no pointer in xvfb): actual mouse drags in the webview, Tauri window dragging
+  and double-click maximize; covered by the jsdom tests (drag logic) and Tauri's own drag script.
 
 ## How to test
 
