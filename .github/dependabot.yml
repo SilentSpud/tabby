@@ -1,7 +1,7 @@
 version: 2
 updates:
-# One yarn workspace at the root covers frontend/ and every tabby-* package
-- package-ecosystem: npm
+# One bun workspace at the root covers frontend/ and every tabby-* package
+- package-ecosystem: bun
   directory: "/"
   schedule:
     interval: daily

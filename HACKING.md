@@ -8,7 +8,8 @@ config, keychain, plugin store) is Rust (`src-tauri/`, `crates/`); the UI is Typ
 
 Requirements:
 
-- [Node.js](https://nodejs.org/en/download/) 22 or newer
+- [Bun](https://bun.sh) 1.3 or newer (package manager and script runner)
+- [Node.js](https://nodejs.org/en/download/) 22 or newer (runs the `node --test` unit tests and build scripts)
 - Rust (stable, via [rustup](https://rustup.rs)) and the [Tauri system dependencies](https://tauri.app/start/prerequisites/) of your OS:
   - **Debian/Ubuntu:** `sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libfontconfig1-dev libsecret-1-dev libssl-dev xdg-utils`
     (plus `xvfb dbus` to run the headless checks below)
@@ -20,35 +21,35 @@ Requirements:
     and copy the resulting `UAC.exe` to `extras\UAC.exe` (a debug build finds it there; release
     bundles require it).
 
-Install the JavaScript dependencies once, at the repository root (a Yarn 1 workspace covering
+Install the JavaScript dependencies once, at the repository root (a Bun workspace covering
 `frontend/` and every `tabby-*` package):
 
 ```
-npx yarn@1.22.22 install
+bun install
 ```
 
 _⚠️Note: If you forked this repository, you may need to pull down the tags from this repository. `git pull --tags upstream master`_
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server on port 1420 plus the app (`tauri dev`) |
-| `npm run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
-| `npm run bundle` | Frontend build plus installers/packages (`tauri build`) |
-| `npm run build:web` | The Tabby Web flavour into `frontend/dist-web` |
-| `npm run build:demo` | The tabby.sh website demo into `frontend/dist-demo` |
-| `npm run typecheck` | `tsc` over the frontend, all packages and the Node tests |
-| `npm run lint` | ESLint (TypeScript + Solid rules) |
-| `npm test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
-| `npm run i18n:extract` | Regenerates `locale/app.pot` |
-| `npm run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
+| `bun run dev` | Vite dev server on port 1420 plus the app (`tauri dev`) |
+| `bun run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
+| `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
+| `bun run build:web` | The Tabby Web flavour into `frontend/dist-web` |
+| `bun run build:demo` | The tabby.sh website demo into `frontend/dist-demo` |
+| `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
+| `bun run lint` | ESLint (TypeScript + Solid rules) |
+| `bun run test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
+| `bun run i18n:extract` | Regenerates `locale/app.pot` |
+| `bun run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
 
-`npm run tauri -- <args>` runs the Tauri CLI directly, e.g. `npm run tauri -- build --debug --bundles deb`.
+`bun run tauri <args>` runs the Tauri CLI directly, e.g. `bun run tauri build --debug --bundles deb`.
 
 # Packaging
 
-`npm run bundle` (`tauri build`) writes the bundles of the current OS to `target/release/bundle/`:
+`bun run bundle` (`tauri build`) writes the bundles of the current OS to `target/release/bundle/`:
 `.deb`, `.rpm` and AppImage on Linux, `.app` and `.dmg` on macOS, the NSIS installer on Windows.
-`npm run tauri -- build --bundles deb` builds just one kind. Bundle settings are in
+`bun run tauri build --bundles deb` builds just one kind. Bundle settings are in
 `src-tauri/tauri.conf.json` and its per-OS overlays `tauri.{linux,macos,windows}.conf.json`; the
 icons, Linux desktop file, macOS entitlements/Info.plist and NSIS installer hooks are in `build/`.
 
@@ -137,7 +138,7 @@ UI is written as Solid 2 components; see `docs/migration/SOLID_PORTING.md` for t
 (views for tabs, modals, dropdowns, i18n). The published `tabby-*` packages contain type
 declarations only: add them as dev dependencies to compile against the app's API.
 `scripts/typings-check/plugin.tsx` is a minimal example that is compiled against them on every
-`npm run build:typings`.
+`bun run build:typings`.
 
 See `tabby-core/src/api/index.ts`, `tabby-settings/src/api.ts`, `tabby-local/src/api.ts` and `tabby-terminal/src/api/` for the available extension points.
 

@@ -6,5 +6,5 @@ import log from 'npmlog'
 
 vars.packagesWithDocs.forEach(([dest, src]) => {
     log.info('docs', src)
-    sh.exec(`npx typedoc --out docs/api/${dest} --tsconfig ${src}/tsconfig.json --excludePrivate --excludeExternals ${src}/src/index.ts`, { fatal: true })
+    sh.exec(`bunx typedoc --out docs/api/${dest} --tsconfig ${src}/tsconfig.json --excludePrivate --excludeExternals ${src}/src/index.ts`, { fatal: true })
 })

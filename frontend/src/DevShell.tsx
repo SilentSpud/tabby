@@ -24,7 +24,7 @@ function DemoModal (props: { name: string }) {
 
 /**
  * Shown until a plugin provides `ROOT_COMPONENT` (the ported app root), so
- * `yarn dev` in a browser shows the UI primitives working with the theme.
+ * `bun run dev:frontend` in a browser shows the UI primitives working with the theme.
  */
 export function DevShell () {
     const data = useService<BootstrapData>(BOOTSTRAP_DATA)

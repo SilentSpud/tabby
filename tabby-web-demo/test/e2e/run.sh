@@ -3,7 +3,7 @@
 # in WebKitGTK under xvfb: the app starts, the demo terminal tab opens and v86 loads.
 # Screenshots go to $OUT (default: a temp dir).
 #
-#   npm run build:demo
+#   bun run build:demo
 #   tabby-web-demo/test/e2e/run.sh
 #
 # Needs xvfb-run, python3-gi, gir1.2-webkit2-4.1 and python3-gi-cairo (see tabby-web/test/e2e).
@@ -13,7 +13,7 @@ export NO_AT_BRIDGE=1
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 dist="$repo/frontend/dist-demo"
-[ -f "$dist/index.html" ] || { echo "Build the demo first: npm run build:demo"; exit 1; }
+[ -f "$dist/index.html" ] || { echo "Build the demo first: bun run build:demo"; exit 1; }
 
 site="$(mktemp -d)"
 out="${OUT:-$(mktemp -d)}"

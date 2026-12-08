@@ -7,11 +7,11 @@
     "frontendDist": "../frontend/dist",
     "devUrl": "http://localhost:1420",
     "beforeDevCommand": {
-      "script": "npm run dev:frontend",
+      "script": "bun run dev:frontend",
       "cwd": ".."
     },
     "beforeBuildCommand": {
-      "script": "npm run build:frontend",
+      "script": "bun run build:frontend",
       "cwd": ".."
     }
   },

@@ -178,13 +178,13 @@ See [HACKING.md](https://github.com/Eugeny/tabby/blob/master/HACKING.md) and [AP
 
 ## Building from source
 
-Tabby is a [Tauri 2](https://tauri.app) app: you need Node.js 22+, stable Rust and the system
+Tabby is a [Tauri 2](https://tauri.app) app: you need Bun 1.3+, Node.js 22+, stable Rust and the system
 libraries listed in [HACKING.md](HACKING.md#getting-started). Then:
 
 ```sh
-npx yarn@1.22.22 install
-npm run dev       # run from source with hot reload
-npm run bundle    # installers/packages for your OS in target/release/bundle/
+bun install
+bun run dev       # run from source with hot reload
+bun run bundle    # installers/packages for your OS in target/release/bundle/
 ```
 
 ---
