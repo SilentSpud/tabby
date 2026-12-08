@@ -6,7 +6,7 @@ import timesIcon from '../icons/times.svg?raw'
 import checkIcon from '../icons/check.svg?raw'
 import downloadIcon from '../icons/download.svg?raw'
 import uploadIcon from '../icons/upload.svg?raw'
-import './transfersMenu.solid.scss'
+import './transfersMenu.component.scss'
 
 export interface TransfersMenuProps {
     transfers: FileTransfer[]

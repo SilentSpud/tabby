@@ -1,70 +1,318 @@
-import { For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { useService } from '../di'
-import { useObservable, useTranslate } from '../ui'
+import { lastValueFrom } from 'rxjs'
+
+import { useService, useServices } from '../di'
+import { Dropdown, ModalService, dropList, fastHtmlBind, tooltip, useObservable, useSubscription, useTranslate, type DropEvent } from '../ui'
+import { BaseTabComponent } from './baseTab.component'
+// must load before app.service: splitTab <-> app.service is a cycle that only resolves in this order
+import { SplitTabComponent } from './splitTab.component'
 import { AppService } from '../services/app.service'
 import { ConfigService } from '../services/config.service'
-import { ProfilesService } from '../services/profiles.service'
+import { CommandService } from '../services/commands.service'
+import { HostAppService, Platform } from '../api/hostApp'
+import { HostWindowService } from '../api/hostWindow'
+import { PlatformService, type FileTransfer } from '../api/platform'
+import { UpdaterService } from '../services/updater.service'
+import { Command, CommandLocation } from '../api/commands'
+import { APP_ROOT_SLOT, AppChromeService, type AppRootSlot } from '../api/appRoot'
 import { hostInfo } from '../hostInfo'
-import { TabBody } from './tabBody.component.tsx'
-import './appRoot.solid.scss'
+import { TabBody } from './tabBody.component'
+import { TabHeader, TAB_DRAG_GROUP } from './tabHeader.component'
+import { TitleBar } from './titleBar.component'
+import { WindowControls, maximizeOnDoubleClick } from './windowControls.component'
+import { StartPage } from './startPage.component'
+import { TransfersMenu } from './transfersMenu.component'
+import { SafeModeModal } from './safeModeModal.component'
+import transfersIcon from '../icons/transfers.svg?raw'
+import giftIcon from '../icons/gift.svg?raw'
+import './appRoot.component.scss'
+
+/** A toolbar button: a [[Command]] shown in the tab bar's left or right button group */
+function ToolbarButton (props: { command: Command }): JSX.Element {
+    const platform = useService(PlatformService)
+    return <div class='d-flex'>
+        <button
+            class='btn btn-secondary btn-tab-bar'
+            data-command-id={props.command.id}
+            ref={[
+                tooltip(() => props.command.label),
+                fastHtmlBind(() => props.command.icon, url => platform.openExternal(url)),
+            ]}
+            aria-label={props.command.label}
+            onClick={() => props.command.run?.()}
+        />
+    </div>
+}
+
+function Slots (props: { slots: AppRootSlot[] }): JSX.Element {
+    return <For each={props.slots}>{slot => {
+        const Component = slot.component
+        return <Component />
+    }}</For>
+}
 
 /**
- * Minimal application root: a placeholder tab bar and the tab bodies.
- * Provided as `ROOT_COMPONENT` by the tabby-core plugin.
+ * The application root (port of AppRootComponent), provided as
+ * `ROOT_COMPONENT` by the tabby-core plugin: title bar, tab bar with
+ * reorderable tab headers and toolbar buttons, the tab bodies or the start
+ * page, and the slots plugins render beside them ([[APP_ROOT_SLOT]]).
  *
- * TODO(ui-core): replace with the full port of `appRoot.component.pug`
- * (title bar, window controls, toolbar buttons, transfers menu, drag and drop
- * reordering, vertical tabs, start page, tab headers with context menus).
- * The non-visual parts of the old AppRootComponent (tab-N hotkeys, MRU commit,
- * close requests, `app.emitReady()`, the resize class) already live in the
- * plugin's `bootstrap()` in `tabby-core/src/index.ts`.
+ * Startup wiring that is not visual (hotkeys, MRU commit, close requests,
+ * `app.emitReady()`, the resize class) lives in the plugin's `bootstrap()`
+ * in `tabby-core/src/index.ts`.
  */
 export function AppRoot (): JSX.Element {
     const app = useService(AppService)
     const config = useService(ConfigService)
-    const profiles = useService(ProfilesService)
+    const hostApp = useService(HostAppService)
+    const hostWindow = useService(HostWindowService)
+    const platform = useService(PlatformService)
+    const commands = useService(CommandService)
+    const modals = useService(ModalService)
+    const chrome = useService(AppChromeService)
+    const updater = useService(UpdaterService, { optional: true })
+    const slots = useServices(APP_ROOT_SLOT)
     const t = useTranslate()
+
     const ready = useObservable(config.ready$, false)
+    const appearance = () => config.store.appearance
+    const tabsLocation = (): string => appearance().tabsLocation
+    const isMacOS = hostApp.platform === Platform.macOS
+    const hasVerticalTabs = () => tabsLocation() === 'left' || tabsLocation() === 'right'
+    const thinFrame = () => appearance().frame === 'thin'
 
-    const platformClass = `platform-${hostInfo.platform}`
-    const vibrant = () => !!(ready() && config.store?.appearance?.vibrancy)
+    /** Same rule as before, except that Windows now draws its own window buttons (no WCO in Tauri) */
+    const isTitleBarNeeded = () => appearance().frame === 'full'
+        || !isMacOS
+            && thinFrame()
+            && tabsLocation() !== 'top'
+            && (tabsLocation() !== 'bottom' || hostApp.platform === Platform.Windows)
 
-    return <div class={['app-root', platformClass, { vibrant: vibrant(), 'no-tabs': app.tabs.length === 0 }]}>
+    const showTitleBar = () => ready() && !hostWindow.isFullscreen && appearance().dock === 'off' && isTitleBarNeeded()
+    const showTabBar = () => !hostWindow.isFullscreen || appearance().tabsInFullscreen
+    const showInset = () => isMacOS
+        && !hostWindow.isFullscreen
+        && thinFrame()
+        && (tabsLocation() === 'top' || tabsLocation() === 'left')
+        && !chrome.isCornerClaimed('top-left')
+    const showTabBarWindowControls = () => thinFrame()
+        && !hasVerticalTabs()
+        && !isMacOS
+        && (tabsLocation() === 'top' || hostApp.platform === Platform.Linux)
+        && !isTitleBarNeeded()
+        && !chrome.isCornerClaimed('top-right')
+    const spaceIsDragRegion = () => thinFrame() && (!hasVerticalTabs() || !isMacOS)
+
+    const startSlots = () => slots.filter(x => x.position === 'start').sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0))
+    const endSlots = () => slots.filter(x => x.position === 'end').sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0))
+
+    // Host bindings of the old component, mirrored onto <app-root> for themes
+    const vibrant = () => !!(ready() && appearance()?.vibrancy)
+    const rootClasses = () => ({
+        [`platform-${hostInfo.platform}`]: true,
+        vibrant: vibrant(),
+        'no-tabs': app.tabs.length === 0,
+    })
+    let root!: HTMLDivElement
+    createEffect(rootClasses, classes => {
+        const host = root.closest('app-root')
+        if (!host) {
+            return
+        }
+        for (const [name, on] of Object.entries(classes)) {
+            host.classList.toggle(name, on)
+        }
+    })
+
+    // Tab bodies keep their opening order, so reordering the tab bar never moves a tab's DOM
+    const bodies = createMemo<BaseTabComponent[]>(previous => {
+        const current = app.tabs
+        const kept = (previous ?? []).filter(x => current.includes(x))
+        return [...kept, ...current.filter(x => !kept.includes(x))]
+    })
+
+    // Tabs added after the first render animate in (was the Angular `animateTab` trigger)
+    const initialTabs = new Set(app.tabs)
+    let firstRenderDone = false
+    onSettled(() => {
+        firstRenderDone = true
+    })
+    const animateTabs = () => !hasVerticalTabs() && config.store.accessibility?.animations !== false
+
+    // Toolbar buttons
+    const [leftButtons, setLeftButtons] = createSignal<Command[]>([])
+    const [rightButtons, setRightButtons] = createSignal<Command[]>([])
+    const loadToolbarButtons = async () => {
+        const all = await commands.getCommands({ tab: app.activeTab ?? undefined })
+        setLeftButtons(all.filter(x => x.locations.includes(CommandLocation.LeftToolbar)))
+        setRightButtons(all.filter(x => x.locations.includes(CommandLocation.RightToolbar)))
+    }
+    lastValueFrom(config.ready$).then(loadToolbarButtons).catch(error => console.error('Could not load toolbar buttons:', error))
+    useSubscription(config.changed$, () => {
+        loadToolbarButtons().catch(() => null)
+    })
+
+    // File transfers
+    const [transfers, setTransfers] = createSignal<FileTransfer[]>([])
+    const [transfersOpen, setTransfersOpen] = createSignal(false)
+    useSubscription(platform.fileTransferStarted$, transfer => {
+        setTransfers(list => [...list, transfer])
+        setTransfersOpen(true)
+    })
+    const onTransfersChange = (list: FileTransfer[]) => {
+        setTransfers(list)
+        if (!list.length) {
+            setTransfersOpen(false)
+        }
+    }
+
+    // Updates
+    const [updatesAvailable, setUpdatesAvailable] = createSignal(false)
+    const updateCheck = setInterval(() => {
+        if (ready() && config.store.enableAutomaticUpdates) {
+            updater?.check().then(available => setUpdatesAvailable(available)).catch(() => null)
+        }
+    }, 3600 * 12 * 1000)
+    onCleanup(() => clearInterval(updateCheck))
+
+    // Safe mode
+    onSettled(() => {
+        const reason = (globalThis as any).safeModeReason
+        if (reason) {
+            modals.open(SafeModeModal, { error: reason }).result.catch(() => null)
+        }
+    })
+
+    const onTabsReordered = (event: DropEvent<BaseTabComponent>) => {
+        const tab = event.item
+        if (!app.tabs.includes(tab)) {
+            // A pane dragged out of a split tab
+            if (tab.parent instanceof SplitTabComponent) {
+                tab.parent.removeTab(tab)
+                app.wrapAndAddTab(tab)
+            } else {
+                return
+            }
+        }
+        app.moveTabToIndex(tab, event.currentIndex)
+    }
+
+    const onTabBarDoubleClick = (event: MouseEvent) => {
+        if (!isTitleBarNeeded()) {
+            maximizeOnDoubleClick(hostWindow)(event)
+        }
+    }
+
+    return <div
+        ref={root}
+        class={['app-root', rootClasses()]}
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => e.preventDefault()}
+    >
+        <Show when={showTitleBar()}>
+            <TitleBar
+                hideControls={isMacOS}
+                inset={isMacOS && !hostWindow.isFullscreen}
+            />
+        </Show>
+
         <div class='window d-flex'>
             <Show when={ready()}>
-                <div class='content main h-100 tabs-on-top'>
-                    <div class='tab-bar'>
-                        <div class='tabs' data-testid='tab-bar'>
-                            <For each={app.tabs}>{tab =>
-                                <div
-                                    class={['tab-header', { active: tab === app.activeTab, 'has-activity': tab.hasActivity }]}
-                                    style={{ 'border-bottom-color': tab.color ?? undefined }}
-                                    title={tab.customTitle || tab.title}
-                                    onClick={() => app.selectTab(tab)}
-                                    onAuxClick={e => {
-                                        if (e.button === 1) {
-                                            app.closeTab(tab, true)
-                                        }
-                                    }}
-                                >
-                                    <span class='tab-title'>{tab.customTitle || tab.title}</span>
-                                    <button class='btn btn-link tab-close' title={t('Close')} onClick={e => {
-                                        e.stopPropagation()
-                                        app.closeTab(tab, true)
-                                    }}>×</button>
-                                </div>
-                            }</For>
+                <Slots slots={startSlots()} />
+            </Show>
+            <Show when={ready()}>
+                <div class={['content', 'main', 'h-100', {
+                    'tabs-on-top': tabsLocation() === 'top' || hasVerticalTabs(),
+                    'tabs-on-left': tabsLocation() === 'left',
+                    'tabs-on-right': tabsLocation() === 'right',
+                    'tabs-titlebar-enabled': isTitleBarNeeded(),
+                }]}>
+                    <Show when={showTabBar()}>
+                        <div
+                            class={['tab-bar', { 'tab-bar-no-controls-overlay': isMacOS }]}
+                            data-testid='tab-bar'
+                            onDblClick={onTabBarDoubleClick}
+                        >
+                            <Show when={showInset()}>
+                                <div class='inset background' data-tauri-drag-region />
+                            </Show>
+
+                            <div
+                                class='tabs'
+                                ref={dropList<BaseTabComponent>({
+                                    group: TAB_DRAG_GROUP,
+                                    orientation: () => hasVerticalTabs() ? 'vertical' : 'horizontal',
+                                    onDrop: onTabsReordered,
+                                })}
+                            >
+                                <For each={app.tabs}>{(tab, index) =>
+                                    <TabHeader
+                                        tab={tab}
+                                        index={index()}
+                                        active={tab === app.activeTab}
+                                        vertical={hasVerticalTabs()}
+                                        animateEnter={firstRenderDone && !initialTabs.has(tab) && animateTabs()}
+                                        onClick={() => app.selectTab(tab)}
+                                    />
+                                }</For>
+                            </div>
+
+                            <div class='btn-group background'>
+                                <For each={leftButtons()}>{command => <ToolbarButton command={command} />}</For>
+
+                                <Show when={!chrome.hideNativeTransfers}>
+                                    <div class='d-flex transfers-dropdown'>
+                                        <Dropdown open={transfersOpen()} onOpenChange={setTransfersOpen} placement='bottom-end'>
+                                            <Dropdown.Toggle
+                                                class='btn btn-secondary btn-tab-bar btn-transfers'
+                                                hidden={transfers().length === 0}
+                                                ref={tooltip(() => t('File transfers'))}
+                                                innerHTML={transfersIcon}
+                                            />
+                                            <Dropdown.Menu class='transfers-dropdown-menu'>
+                                                <TransfersMenu
+                                                    transfers={transfers()}
+                                                    onTransfersChange={onTransfersChange}
+                                                    vibrant={vibrant()}
+                                                />
+                                            </Dropdown.Menu>
+                                        </Dropdown>
+                                    </div>
+                                </Show>
+                            </div>
+
+                            <div
+                                class={['btn-space', 'background', {
+                                    persistent: thinFrame() && showTabBarWindowControls(),
+                                    drag: spaceIsDragRegion(),
+                                }]}
+                                data-tauri-drag-region={spaceIsDragRegion() ? '' : undefined}
+                            />
+
+                            <div class='btn-group background'>
+                                <For each={rightButtons()}>{command => <ToolbarButton command={command} />}</For>
+                                <Show when={updatesAvailable()}>
+                                    <button
+                                        class='btn btn-secondary btn-tab-bar btn-update'
+                                        ref={tooltip(() => t('Update available - Click to install'))}
+                                        innerHTML={giftIcon}
+                                        onClick={() => updater?.update()}
+                                    />
+                                </Show>
+                            </div>
+
+                            <Show when={showTabBarWindowControls()}>
+                                <WindowControls class='background' />
+                            </Show>
                         </div>
-                        <div class='btn-group background'>
-                            <button class='btn btn-secondary btn-tab-bar' title={t('New tab')} onClick={() => {
-                                profiles.showProfileSelector().then(p => p && profiles.launchProfile(p)).catch(() => null)
-                            }}>+</button>
-                        </div>
-                        <div class='btn-space background' />
-                    </div>
+                    </Show>
+
                     <div class='content'>
-                        <For each={app.tabs}>{tab =>
+                        <Show when={app.tabs.length === 0}>
+                            <StartPage class='content-tab content-tab-active' />
+                        </Show>
+                        <For each={bodies()}>{tab =>
                             <TabBody
                                 tab={tab}
                                 active={tab === app.activeTab}
@@ -73,6 +321,9 @@ export function AppRoot (): JSX.Element {
                         }</For>
                     </div>
                 </div>
+            </Show>
+            <Show when={ready()}>
+                <Slots slots={endSlots()} />
             </Show>
         </div>
     </div>

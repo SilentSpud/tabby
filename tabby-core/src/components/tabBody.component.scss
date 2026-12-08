@@ -1,10 +1,15 @@
-:host {
+tab-body {
     display: flex;
     flex: auto;
     position: relative;
     overflow: hidden;
 
-    >* {
+    > * {
         flex: auto;
+    }
+
+    .ps-content {
+        flex: auto;
+        display: flex;
     }
 }
