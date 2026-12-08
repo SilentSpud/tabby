@@ -1,0 +1,224 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { render } from '@solidjs/web'
+import { flush } from 'solid-js'
+import { lastValueFrom } from 'rxjs'
+import * as yaml from 'js-yaml'
+import {
+    AppService, AppShell, ConfigService, Injector, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
+    bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
+} from 'tabby-core'
+import { BOOTSTRAP_DATA, type BootstrapData } from '../../frontend/src/boot/boot'
+import { builtinPlugins } from '../../frontend/src/builtins'
+import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../frontend/src/platform/browser'
+import { SettingsTabComponent } from './components/settingsTab.component'
+import { EditProfileModal } from './components/editProfileModal.component'
+import { getValidParents } from './components/editProfileGroupModal.component'
+import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.component'
+import { sanitizeHtml } from './sanitize'
+import { SettingsCommandProvider } from './commands'
+
+function bootstrapData (): BootstrapData {
+    return { config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '' }
+}
+
+async function boot (configYaml = 'enableWelcomeTab: false\n', providers: any[] = []): Promise<Injector> {
+    localStorage.setItem(CONFIG_STORAGE_KEY, configYaml)
+    const { injector } = await bootstrapPlugins(builtinPlugins(browserPlatformPlugin), {
+        providers: [{ provide: BOOTSTRAP_DATA, useValue: bootstrapData() }, ...providers],
+    })
+    await lastValueFrom(injector.get(ConfigService).ready$)
+    return injector
+}
+
+async function until<T> (fn: () => T|null|undefined|false, what = 'condition'): Promise<T> {
+    for (let i = 0; i < 100; i++) {
+        flush()
+        const v = fn()
+        if (v) {
+            return v
+        }
+        await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    throw new Error(`Timed out waiting for ${what}`)
+}
+
+function mountApp (injector: Injector): { root: HTMLElement, dispose: () => void } {
+    const root = document.createElement('div')
+    document.body.append(root)
+    const dispose = render(() => <AppShell injector={injector} />, root)
+    return { root, dispose }
+}
+
+function storedConfig (): any {
+    return yaml.load(localStorage.getItem(CONFIG_STORAGE_KEY) ?? '')
+}
+
+beforeEach(() => localStorage.clear())
+afterEach(() => { document.body.innerHTML = '' })
+
+describe('tabby-settings plugin', () => {
+    it('provides SETTINGS_TAB and opens the settings tab with its pages', async () => {
+        const injector = await boot()
+        expect(injector.get(SETTINGS_TAB)).toBe(SettingsTabComponent)
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open()
+        const tab = await until(() => root.querySelector('settings-tab .settings-tab'), 'settings tab')
+        const links = Array.from(tab.querySelectorAll('.nav-link')).map(x => x.textContent?.trim())
+        expect(links).toEqual(expect.arrayContaining(['Application', 'Profiles & connections', 'Hotkeys', 'Window', 'Vault', 'Config sync', 'Plugins', 'Config file']))
+        expect(tab.querySelector('h3')?.textContent).toBe('Application settings')
+
+        // a second open() reuses the tab and switches the page
+        injector.get(SettingsCommandProvider).open('window')
+        await until(() => root.querySelector('settings-tab h3')?.textContent === 'Window', 'window page')
+        expect(injector.get(AppService).tabs.length).toBe(1)
+        dispose()
+        injector.destroy()
+    })
+
+    it('persists a toggled setting to the config file and shows the restart prompt', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('window')
+        await until(() => root.querySelector('settings-tab h3')?.textContent === 'Window', 'window page')
+
+        const line = Array.from(root.querySelectorAll('settings-tab .form-line'))
+            .find(x => x.querySelector('.title')?.textContent === 'Close the window after closing the last tab')!
+        const toggle = line.querySelector<HTMLInputElement>('input[type=checkbox]')!
+        expect(toggle.checked).toBe(false)
+        toggle.click()
+        await until(() => storedConfig()?.appearance?.lastTabClosesWindow === true, 'saved config')
+        expect(config.store.appearance.lastTabClosesWindow).toBe(true)
+
+        // radio group: tabs location
+        const bottom = Array.from(root.querySelectorAll<HTMLLabelElement>('settings-tab label.btn')).find(x => x.textContent === 'Bottom' && x.previousElementSibling?.getAttribute('name')?.startsWith('settings-radio'))
+        const tabsLine = Array.from(root.querySelectorAll('settings-tab .form-line')).find(x => x.querySelector('.title')?.textContent === 'Tabs location')!
+        const bottomInput = Array.from(tabsLine.querySelectorAll<HTMLInputElement>('input.btn-check'))[1]
+        expect(bottom).toBeTruthy()
+        bottomInput.click()
+        await until(() => storedConfig()?.appearance?.tabsLocation === 'bottom', 'tabs location saved (debounced)')
+
+        expect(root.querySelector('.restart-button')).toBeNull()
+        config.requestRestart()
+        await until(() => root.querySelector('.restart-button'), 'restart prompt')
+        dispose()
+        injector.destroy()
+    })
+
+    it('edits the raw config file', async () => {
+        const injector = await boot('enableWelcomeTab: false\nlanguage: de-DE\n')
+        const config = injector.get(ConfigService)
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('config-file')
+        const textarea = await until(() => root.querySelector<HTMLTextAreaElement>('[data-testid="config-file"]'), 'editor')
+        expect(textarea.value).toContain('language: de-DE')
+        textarea.value = textarea.value.replace('de-DE', 'fr-FR')
+        textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        flush()
+        root.querySelector<HTMLButtonElement>('[data-testid="save-config-file"]')!.click()
+        await until(() => config.store.language === 'fr-FR', 'config reloaded')
+        expect(storedConfig().language).toBe('fr-FR')
+
+        textarea.value = 'a: [b'
+        textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        flush()
+        expect(root.querySelector('[data-testid="save-config-file"]')).toBeNull()
+        dispose()
+        injector.destroy()
+    })
+
+    it('records a hotkey through the hotkey input modal', async () => {
+        const injector = await boot()
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('hotkeys')
+        const row = await until(() => root.querySelector('[data-hotkey-id="settings"]'), 'settings hotkey row')
+        expect(row.textContent).toContain('Ctrl-,')
+        ;(row.querySelector('.add') as HTMLElement).click()
+        await until(() => document.querySelector('hotkey-input-modal'), 'hotkey modal')
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))
+        document.dispatchEvent(new KeyboardEvent('keyup', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))
+        await until(() => document.querySelector('[data-testid="hotkey-strokes"] .stroke'), 'recorded stroke')
+        await new Promise(resolve => setTimeout(resolve, 1200))
+        await until(() => !document.querySelector('hotkey-input-modal'), 'modal closed')
+        const saved = await until(() => storedConfig()?.hotkeys?.settings, 'saved hotkeys')
+        expect(saved).toHaveLength(2)
+        expect(saved[1]).toMatch(/Ctrl-K/i)
+        dispose()
+        injector.destroy()
+    })
+})
+
+describe('profile editor', () => {
+    interface TestProfile extends Profile { options: { host: string, ports: number[] } }
+
+    function TestSettings (props: ProfileSettingsProps<TestProfile>) {
+        props.onSave(() => props.update(p => { p.options.ports.push(99) }))
+        return <div class='test-settings'>
+            <input class='host' value={props.profile.options.host} onInput={e => props.update(p => { p.options.host = e.currentTarget.value })} />
+            <span class='ports'>{props.profile.options.ports.join(',')}</span>
+            <button class='add-port' onClick={() => props.update(p => { p.options.ports.push(1) })}>add</button>
+        </div>
+    }
+
+    class TestProvider extends ProfileProvider<TestProfile> {
+        id = 'test'
+        name = 'Test'
+        settingsComponent = TestSettings
+        configDefaults = { options: { host: 'default-host', ports: [] as number[] } }
+        async getBuiltinProfiles () { return [] }
+        async getNewTabParameters (): Promise<any> { return null }
+        getDescription (p: PartialProfile<TestProfile>) { return p.options?.host ?? '' }
+    }
+
+    it('hosts the provider settings component with profile/update/onSave and saves the result', async () => {
+        const injector = await boot('enableWelcomeTab: false\n', [{ provide: ProfileProvider, useClass: TestProvider, multi: true }])
+        const { dispose } = mountApp(injector)
+        const provider = injector.get(ProfilesService).getProviders().find(x => x.id === 'test')!
+        const profile: PartialProfile<TestProfile> = { type: 'test', name: 'Mine', options: { ports: [] } }
+        const ref = injector.get(ModalService).open<any, PartialProfile<TestProfile>>(EditProfileModal, { profile, profileProvider: provider })
+        const slot = await until(() => document.querySelector('.profile-settings-slot .test-settings'), 'settings slot')
+        const host = slot.querySelector<HTMLInputElement>('.host')!
+        expect(host.value).toBe('default-host')
+        host.value = 'example.com'
+        host.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        slot.querySelector<HTMLButtonElement>('.add-port')!.click()
+        await until(() => slot.querySelector('.ports')?.textContent === '1', 'in-place update rendered')
+
+        const name = document.querySelector<HTMLInputElement>('[data-testid="profile-name"]')!
+        name.value = 'Renamed'
+        name.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        flush()
+        expect(document.querySelector('.modal-header h3')?.textContent).toBe('Renamed')
+
+        document.querySelector<HTMLButtonElement>('[data-testid="save-profile"]')!.click()
+        const result = await ref.result
+        expect(result.name).toBe('Renamed')
+        expect(result.options).toEqual({ host: 'example.com', ports: [1, 99] })
+        dispose()
+        injector.destroy()
+    })
+})
+
+describe('helpers', () => {
+    it('reads and writes nested hotkey ids', () => {
+        const store: any = { hotkeys: { profile: {} } }
+        writeHotkeys(store, 'profile.abc', [{ strokes: ['Ctrl-A'], isDuplicate: false }, { strokes: ['Ctrl-B', 'C'], isDuplicate: false }])
+        expect(store.hotkeys.profile.abc).toEqual(['Ctrl-A', ['Ctrl-B', 'C']])
+        expect(readHotkeys(store, 'profile.abc')).toEqual(['Ctrl-A', ['Ctrl-B', 'C']])
+        expect(readHotkeys(store, 'missing.x')).toEqual([])
+    })
+
+    it('never offers a group or its descendants as its own parent', () => {
+        const groups = [
+            { id: 'a', name: 'A' }, { id: 'b', name: 'B', parentGroupId: 'a' },
+            { id: 'c', name: 'C', parentGroupId: 'b' }, { id: 'd', name: 'D' },
+        ]
+        expect(getValidParents(groups, 'a').map(x => x.id)).toEqual(['d'])
+        expect(getValidParents(groups, 'c').map(x => x.id)).toEqual(['a', 'b', 'd'])
+    })
+
+    it('sanitizes release notes HTML', () => {
+        const html = sanitizeHtml('<p onclick="x()">Hi <a href="javascript:alert(1)">x</a><a href="https://e.com">y</a></p><script>bad()</script><img src="https://i/x.png" onerror="z()"><custom>text</custom>')
+        expect(html).toBe('<p>Hi <a>x</a><a href="https://e.com">y</a></p><img src="https://i/x.png">text')
+    })
+})
