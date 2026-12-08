@@ -473,7 +473,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     async paste (): Promise<void> {
-        let data = normalizePasteLineEndings(this.platform.readClipboard())
+        let data = normalizePasteLineEndings(await this.platform.readClipboard())
 
         if (this.config.store.terminal.replaceNewlinesWithSpacesOnPaste) {
             data = data.replace(/[\r\n]+/g, ' ')

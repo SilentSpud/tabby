@@ -35,8 +35,12 @@ export class WebPlatformService extends PlatformService {
         document.body.appendChild(this.fileSelector)
     }
 
-    readClipboard (): string {
-        return ''
+    async readClipboard (): Promise<string> {
+        try {
+            return await navigator.clipboard.readText()
+        } catch {
+            return ''
+        }
     }
 
     setClipboard (content: ClipboardContent): void {

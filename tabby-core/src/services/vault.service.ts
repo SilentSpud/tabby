@@ -1,5 +1,3 @@
-import * as crypto from 'crypto'
-import { promisify } from 'util'
 import { Injectable, NgZone } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { AsyncSubject, Subject, Observable } from 'rxjs'
@@ -9,92 +7,16 @@ import { NotificationsService } from './notifications.service'
 import { SelectorService } from './selector.service'
 import { FileProvider } from '../api/fileProvider'
 import { PlatformService } from '../api/platform'
+import { base64ToBytes, bytesToBase64, bytesToHex, randomBytes } from '../bytes'
+import { StoredVault, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError, decryptVault, encryptVault, migrateVaultContent } from './vault.crypto'
 
-const PBKDF_ITERATIONS = 100000
-const PBKDF_DIGEST = 'sha512'
-const PBKDF_SALT_LENGTH = 64 / 8
-const CRYPT_ALG = 'aes-256-cbc'
-const CRYPT_KEY_LENGTH = 256 / 8
-const CRYPT_IV_LENGTH = 128 / 8
-
-export interface StoredVault {
-    version: number
-    contents: string
-    keySalt: string
-    iv: string
-}
-
-export interface VaultSecret {
-    type: string
-    key: VaultSecretKey
-    value: string
-}
+export { StoredVault, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError }
 
 export interface VaultFileSecret extends VaultSecret {
     key: {
         id: string
         description: string
     }
-}
-
-export interface Vault {
-    config: any
-    secrets: VaultSecret[]
-}
-
-/**
- * Identifies a secret within its type. A plugin's own secret type may include a `description` field, which the Vault
- * settings page shows as the secret's label (the key is otherwise shown as JSON).
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
-export interface VaultSecretKey { }
-
-function migrateVaultContent (content: any): Vault {
-    return {
-        config: content.config,
-        secrets: content.secrets ?? [],
-    }
-}
-
-function deriveVaultKey (passphrase: string, salt: Buffer): Promise<Buffer> {
-    return promisify(crypto.pbkdf2)(
-        Buffer.from(passphrase),
-        salt,
-        PBKDF_ITERATIONS,
-        CRYPT_KEY_LENGTH,
-        PBKDF_DIGEST,
-    )
-}
-
-async function encryptVault (content: Vault, passphrase: string): Promise<StoredVault> {
-    const keySalt = await promisify(crypto.randomBytes)(PBKDF_SALT_LENGTH)
-    const iv = await promisify(crypto.randomBytes)(CRYPT_IV_LENGTH)
-    const key = await deriveVaultKey(passphrase, keySalt)
-
-    const plaintext = JSON.stringify(content)
-    const cipher = crypto.createCipheriv(CRYPT_ALG, key, iv)
-    const encrypted = Buffer.concat([cipher.update(plaintext, 'utf-8'), cipher.final()])
-
-    return {
-        version: 1,
-        contents: encrypted.toString('base64'),
-        keySalt: keySalt.toString('hex'),
-        iv: iv.toString('hex'),
-    }
-}
-
-async function decryptVault (vault: StoredVault, passphrase: string): Promise<Vault> {
-    if (vault.version !== 1) {
-        throw new Error(`Unsupported vault format version ${vault.version}`)
-    }
-    const keySalt = Buffer.from(vault.keySalt, 'hex')
-    const key = await deriveVaultKey(passphrase, keySalt)
-    const iv = Buffer.from(vault.iv, 'hex')
-    const encrypted = Buffer.from(vault.contents, 'base64')
-
-    const decipher = crypto.createDecipheriv(CRYPT_ALG, key, iv)
-    const plaintext = decipher.update(encrypted, undefined, 'utf-8') + decipher.final('utf-8')
-    return migrateVaultContent(JSON.parse(plaintext))
 }
 
 export const VAULT_SECRET_TYPE_FILE = 'file'
@@ -149,7 +71,7 @@ export class VaultService {
             return await wrapPromise(this.zone, decryptVault(storage, passphrase))
         } catch (e) {
             this.forgetPassphrase()
-            if (e.toString().includes('BAD_DECRYPT')) {
+            if (e instanceof VaultDecryptionError) {
                 this.notifications.error('Incorrect passphrase')
             }
             throw e
@@ -272,7 +194,6 @@ export class VaultFileProvider extends FileProvider {
         private vault: VaultService,
         private platform: PlatformService,
         private selector: SelectorService,
-        private zone: NgZone,
     ) {
         super()
     }
@@ -313,19 +234,19 @@ export class VaultFileProvider extends FileProvider {
             throw new Error('Nothing selected')
         }
         const transfer = transfers[0]
-        const id = (await wrapPromise(this.zone, promisify(crypto.randomBytes)(32))).toString('hex')
+        const id = bytesToHex(randomBytes(32))
         await this.vault.addSecret({
             type: VAULT_SECRET_TYPE_FILE,
             key: {
                 id,
                 description: `${description} (${transfer.getName()})`,
             },
-            value: Buffer.from(await transfer.readAll()).toString('base64'),
+            value: bytesToBase64(await transfer.readAll()),
         })
         return `${this.prefix}${id}`
     }
 
-    async retrieveFile (key: string): Promise<Buffer> {
+    async retrieveFile (key: string): Promise<Uint8Array> {
         if (!key.startsWith(this.prefix)) {
             throw new Error('Incorrect type')
         }
@@ -333,6 +254,6 @@ export class VaultFileProvider extends FileProvider {
         if (!secret) {
             throw new Error('Not found')
         }
-        return Buffer.from(secret.value, 'base64')
+        return base64ToBytes(secret.value)
     }
 }

@@ -20,11 +20,21 @@ export abstract class HostWindowService {
     protected windowFocused = new Subject<void>()
 
     abstract readonly isFullscreen: boolean
+
+    /** Whether the window is maximized, kept current from window events */
+    get maximized (): boolean { return this._maximized }
+
+    protected _maximized = false
+
     abstract reload (): void
     abstract setTitle (title?: string): void
     abstract toggleFullscreen (): void
     abstract minimize (): void
-    abstract isMaximized (): boolean
+    /** Async since Tauri has no synchronous IPC; see also [[maximized]] */
+    async isMaximized (): Promise<boolean> {
+        return this._maximized
+    }
+
     abstract toggleMaximize (): void
     abstract close (): void
 

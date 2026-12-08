@@ -1,15 +1,17 @@
 /* eslint-disable @typescript-eslint/no-type-alias */
+import { hostInfo } from '../hostInfo'
+
 export const metaKeyName = {
     darwin: '⌘',
     win32: 'Win',
     linux: 'Super',
-}[process.platform]
+}[hostInfo.platform] ?? 'Super'
 
 export const altKeyName = {
     darwin: '⌥',
     win32: 'Alt',
     linux: 'Alt',
-}[process.platform]
+}[hostInfo.platform] ?? 'Alt'
 
 export interface KeyEventData {
     ctrlKey?: boolean

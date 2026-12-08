@@ -1,0 +1,146 @@
+[
+  {
+    "passphrase": "correct horse battery staple",
+    "content": {
+      "config": {
+        "ssh": {
+          "profiles": [
+            {
+              "name": "prod",
+              "options": {
+                "host": "example.org",
+                "user": "root"
+              }
+            }
+          ]
+        },
+        "hotkeys": {
+          "new-tab": [
+            "Ctrl-Shift-T"
+          ]
+        }
+      },
+      "secrets": [
+        {
+          "type": "ssh:password",
+          "key": {
+            "user": "root",
+            "host": "example.org",
+            "port": 22
+          },
+          "value": "hünter2 🔑"
+        },
+        {
+          "type": "file",
+          "key": {
+            "id": "abababababababababababababababababababababababababababababababab",
+            "description": "Private key (id_ed25519)"
+          },
+          "value": "LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0KQUFBQQo="
+        }
+      ]
+    },
+    "stored": {
+      "version": 1,
+      "contents": "9zjyYzlHDxx/h/lmKlxx4BeFkm3Us5s7bifuBLXBn4MayWYhFOBGRoT1xdX8J7/N9neaZ9f7e5yH39NNoQLTFaQkjT7RNjbfdtOlONQFkHQsmnzvSsEAi+6B94ADdtNKKEMoGyQHt/7l5sEj7uAXwHQnXpcjHTAAJtecU9JL6X6CGK0d4OXXKZoRdzRxAqznnNGKsHW0lEygr1Olj2n50BMp7nUOmOozeFzpumPNGyMlXL7sLT/BOsALZAlpfksveby9IRyJasiEd0WHYjZAR2gQrOhGKkCH4lbYD/oAyU6dJtMmfCwpYAa5LryuUCaBFJ+Dv0J0QAPV6JcjrF55eMkRoWeJLrjsl5PbIVImuuzzxj7eJ6vrg6j+mMYp5emVli7nC1lYSuOKE3Z7TARxkujKhQSObwYIkW4yRsH9pgOcVdIxqtGZj3btN3UP5/HbwODqjrS4UA+DIMSyk60qGtInfHFWmeIMS59+GbiXznHQRlHgpuD26PKFrn5P3iNEnPNrSI/X1wMa1oFJ2KM1WJhe1STjlcUDNZHjyWfk+gfBZCfXtV2GBpWnhiKiehsWW6uWiiEdU5A0tLDML4RzYRRUTr1kXZUz7zU988/LSMs=",
+      "keySalt": "3ff1561bb43d918d",
+      "iv": "1b0e70f205ef7ad80c7fe8b89324bdbb"
+    }
+  },
+  {
+    "passphrase": "pässwörd ✓",
+    "content": {
+      "config": {
+        "ssh": {
+          "profiles": [
+            {
+              "name": "prod",
+              "options": {
+                "host": "example.org",
+                "user": "root"
+              }
+            }
+          ]
+        },
+        "hotkeys": {
+          "new-tab": [
+            "Ctrl-Shift-T"
+          ]
+        }
+      },
+      "secrets": [
+        {
+          "type": "ssh:password",
+          "key": {
+            "user": "root",
+            "host": "example.org",
+            "port": 22
+          },
+          "value": "hünter2 🔑"
+        },
+        {
+          "type": "file",
+          "key": {
+            "id": "abababababababababababababababababababababababababababababababab",
+            "description": "Private key (id_ed25519)"
+          },
+          "value": "LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0KQUFBQQo="
+        }
+      ]
+    },
+    "stored": {
+      "version": 1,
+      "contents": "ezUSEQ+EdqUO5oj2MZ7ZuvT0BD2M7LKjekAGSylIWuaYbzThnXqtSEJ7zOyVG1wmtYlm4qiX6g42COee8+2wqg6VtG3sqAhDQeoFKD2Cl6huPaqAJe0hEMob6vH0jEk27JXJklXvZDPPfORCCVxI9fw+tBWf/6ZMXZp+Ju+CAsrEYO48kgixUs0TcWBR5In1S1itdH0fDDboInnhIq3i8JVu33ASA1hOGezKVDuSe1mFdcvzOCulLuAshyhtrBMYPVKUSFhGcb/QsaL9DWNaKG2+iywU4opDmhWyqwHaP0/jIM9L5YNXqKN+poTWbdW3L2QeeUzXazndYIbv6RETzBLhc4uQXB4t6VCsrM0SzHQDmLTV7Sy7aFFq9+s3Ntd1D1F54R9n/KfqKR1KyQok5BDhhI5xsEClKrj5+YoWgg+K6joef4KQoQwovVU3kwTEgzaXkae7tw75aNddqKz0V9BklJInY+sAiKdg8md3H4io1zqycuS4FThSxLR/kL7ehXJtFN4EzbVpL7L72qVM/z10dctzHScDAffHBGtAy0k1EpsI3IiviadPDmLgwZqRD/xGVET5uRq/7jCj6D6G4MHwmqzmWtY3XpReRowBPzg=",
+      "keySalt": "458bc49f64db474a",
+      "iv": "4a4a3e6086fbdd6f8856f544a1d67b7e"
+    }
+  },
+  {
+    "passphrase": "x",
+    "content": {
+      "config": {
+        "ssh": {
+          "profiles": [
+            {
+              "name": "prod",
+              "options": {
+                "host": "example.org",
+                "user": "root"
+              }
+            }
+          ]
+        },
+        "hotkeys": {
+          "new-tab": [
+            "Ctrl-Shift-T"
+          ]
+        }
+      },
+      "secrets": [
+        {
+          "type": "ssh:password",
+          "key": {
+            "user": "root",
+            "host": "example.org",
+            "port": 22
+          },
+          "value": "hünter2 🔑"
+        },
+        {
+          "type": "file",
+          "key": {
+            "id": "abababababababababababababababababababababababababababababababab",
+            "description": "Private key (id_ed25519)"
+          },
+          "value": "LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0KQUFBQQo="
+        }
+      ]
+    },
+    "stored": {
+      "version": 1,
+      "contents": "rotxnpzr1yoI68Y9clveZBiAXzZOReqqdIJimfwhrF8h5Cgd1R27OuTuGEat9w+c7dDLHkWmx+S7oD9FPklSdV0Wdweu5Xgu4P07BPXSuVukkThSGIHjqhgM5L48KB0U8xhqQf5OQEWKZNhOeo2yhAmxHS1iRKrjFInYPxFV47nneqOZ6oaDdI4ZZ8EQvLoakVsLukSFhy+qpp0ot9YV1P/PKbjqQfZnS8rSuZUaixH5f3xlgb9itOMsz9ftExylHmZZVkMqlPxxoXwaM79Rpu1jIDdQyIB6jkgDxgkzuHKzSQztUPyZqFGDhv9jGcLpZDXbrbd4Y/7lYa4IG7CHnJtUd4XtGx9eU7KuzTx8Gc2tdXTUFi7icsEUzEJK3mFAphO9eRFcv/turmEF4js+4/sbKiYUux5WAF/WrIz874NVfPVZYZknJbg9C6hDj/ndKl43mfWonE3v5MvRU+ikGr4ntHqLTe8kz2JZrNx1q472G72XXdYMmLM7tUXmQd5WxTFNim6DM4EF9UQu1vYF5cLVyygh78CjV/VIW2hkTyc8enVYfF/pT50Z+g9j6AGQ98TlfHYuB7WcEzMerN5QPuQikb8psaqlLe9p57atFWY=",
+      "keySalt": "2d1afda5885e74d8",
+      "iv": "56007a016e2cd38efbf9d73ea2fae7a3"
+    }
+  }
+]

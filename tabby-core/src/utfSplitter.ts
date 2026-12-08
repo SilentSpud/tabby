@@ -1,14 +1,19 @@
+import { concatBytes } from './bytes'
+
 const partials = [
     [0b110, 5, 0],
     [0b1110, 4, 1],
     [0b11110, 3, 2],
 ]
 
-export class UTF8Splitter {
-    private internal = Buffer.alloc(0)
+const EMPTY = new Uint8Array(0)
 
-    write (data: Buffer): Buffer {
-        this.internal = Buffer.concat([this.internal, data])
+/** Holds back an incomplete UTF-8 sequence at the end of a chunk until the next chunk arrives */
+export class UTF8Splitter {
+    private internal: Uint8Array = EMPTY
+
+    write (data: Uint8Array): Uint8Array {
+        this.internal = this.internal.length ? concatBytes([this.internal, data]) : data
 
         let keep = 0
         for (const [pattern, shift, maxOffset] of partials) {
@@ -19,14 +24,14 @@ export class UTF8Splitter {
             }
         }
 
-        const result = this.internal.slice(0, this.internal.length - keep)
+        const result = this.internal.subarray(0, this.internal.length - keep)
         this.internal = this.internal.slice(this.internal.length - keep)
         return result
     }
 
-    flush (): Buffer {
+    flush (): Uint8Array {
         const result = this.internal
-        this.internal = Buffer.alloc(0)
+        this.internal = EMPTY
         return result
     }
 }

@@ -9,7 +9,13 @@ import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
+// Framework-free tabby-core modules re-exported as they are
+const TABBY_CORE_REAL_MODULES = ['bytes', 'hostInfo', 'paths', 'api/backend', 'utfSplitter']
+    .map(name => `export * from '${new URL(`../tabby-core/src/${name}.ts`, import.meta.url).href}'`)
+    .join('\n')
+
 const TABBY_CORE_STUB = `
+${TABBY_CORE_REAL_MODULES}
 export class SubscriptionContainer {
     constructor () { this.subscriptions = [] }
     addSubscription (s) { this.subscriptions.push(s) }

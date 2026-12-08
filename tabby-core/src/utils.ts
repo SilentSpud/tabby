@@ -1,6 +1,6 @@
-import * as os from 'os'
 import { NgZone } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { hostInfo } from './hostInfo'
 
 export const WIN_BUILD_CONPTY_SUPPORTED = 17692
 export const WIN_BUILD_CONPTY_STABLE = 18309
@@ -11,7 +11,7 @@ export const WIN_BUILD_WSL_EXE_CD_FLAG = 19041
 export const WIN_BUILD_FLUENT_BG_SUPPORTED = 17063
 
 export function getWindows10Build (): number|undefined {
-    return process.platform === 'win32' && parseFloat(os.release()) >= 10 ? parseInt(os.release().split('.')[2]) : undefined
+    return hostInfo.platform === 'win32' && parseFloat(hostInfo.release) >= 10 ? parseInt(hostInfo.release.split('.')[2]) : undefined
 }
 
 export function isWindowsBuild (build: number): boolean {
