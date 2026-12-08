@@ -83,6 +83,9 @@ export class CommandService {
                 command.locations ??= []
                 if (command.run) {
                     const run = command.run
+                    // A copy: providers may return the same Command on every call,
+                    // and wrapping it twice would deadlock on lastCommand
+                    command = Object.assign(Object.create(Object.getPrototypeOf(command)), command)
                     command.run = async () => {
                         // Serialize execution
                         this.lastCommand = this.lastCommand.finally(run)
