@@ -2,7 +2,6 @@
 
 mod common;
 
-use bytes::Bytes;
 use common::*;
 use tabby_ssh::SshManager;
 use tabby_ssh::client::ClientEvent;
@@ -22,13 +21,13 @@ async fn direct_tcpip_channel_as_stream() {
         .await
         .unwrap();
     let mut s = TestStream::activate(&m, ch);
-    m.stream_write(s.id, Bytes::from_static(b"through the tunnel"))
+    m.streams().write_async(s.id, b"through the tunnel".to_vec())
         .await
         .unwrap();
     s.read_until(&m, "through the tunnel").await;
-    m.stream_eof(s.id).await.unwrap();
+    m.streams().end(s.id).await.unwrap();
     let (_, events) = s.finish(&m).await;
-    assert_eq!(events.last(), Some(&tabby_ssh::stream::StreamEvent::Closed));
+    assert_eq!(events.last(), Some(&StreamEvent::closed()));
 }
 
 #[tokio::test]
@@ -147,7 +146,7 @@ async fn remote_forward_bridged_and_activated() {
     let (channel, _, _) = next_tcp_open(&mut events).await;
     let mut s = TestStream::activate(&m, channel);
     s.read_until(&m, "ping").await;
-    m.stream_write(s.id, Bytes::from_static(b"pong")).await.unwrap();
+    m.streams().write_async(s.id, b"pong".to_vec()).await.unwrap();
     let mut back = [0u8; 4];
     remote.read_exact(&mut back).await.unwrap();
     assert_eq!(&back, b"pong");

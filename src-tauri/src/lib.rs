@@ -26,11 +26,14 @@ pub fn router<R: Runtime>() -> CommandRouter<R> {
         .with(tabby_stream::command_set())
         .with(tabby_pty::command_set())
         .with(tabby_system::command_set())
+        .with(tabby_ssh::command_set())
+        .with(tabby_net::command_set())
+        .with(tabby_serial::command_set())
+        .with(tabby_plugins::command_set())
+        .with(tabby_dragout::command_set())
         .with(app_command_set())
-    // Registration points for crates other workstreams own (also uncomment them in Cargo.toml):
-    // tabby-ssh is a Tauri plugin (plugin:tabby-ssh|...), registered in run()
-    // tabby-net, tabby-serial, tabby-plugins, tabby-dragout and tabby-io-stream are Tauri
-    // plugins too (plugin:<name>|<cmd>), registered in run().
+    // Every backend crate registers unprefixed app commands here; none is a Tauri plugin.
+    // Their state is managed in `run()` on the one `StreamRegistry`.
 }
 
 /// Commands defined in this crate ([`commands`]).
@@ -101,6 +104,7 @@ pub fn run() {
     state.inner.lock().debug = debug;
 
     let handler = router().into_handler();
+    let streams = StreamRegistry::new();
 
     let mut builder = tauri::Builder::default()
         // Must be first so a second instance exits before doing anything else.
@@ -108,12 +112,6 @@ pub fn run() {
             windows::handle_second_instance(app, argv, cwd);
         }))
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tabby_ssh::init())
-        .plugin(tabby_io_stream::init())
-        .plugin(tabby_net::init())
-        .plugin(tabby_serial::init())
-        .plugin(tabby_plugins::init(paths.user_plugins_dir.clone()))
-        .plugin(tabby_dragout::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| hotkey::on_shortcut(app, event.state()))
@@ -144,12 +142,16 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
-        .manage(StreamRegistry::new())
+        .manage(streams.clone())
+        .manage(tabby_ssh::SshManager::with_registry(streams.clone()))
+        .manage(tabby_net::Net::new(streams.clone()))
+        .manage(tabby_serial::SerialPorts::new(streams))
         .manage(config)
         .manage(state)
         .manage(tray::TrayState::<tauri::Wry>(Default::default()))
         .on_window_event(windows::on_window_event)
         .invoke_handler(handler);
+    builder = tabby_plugins::setup(builder, paths.user_plugins_dir.clone());
 
     builder = builder.setup(move |app| {
         let handle = app.handle().clone();
@@ -236,7 +238,13 @@ mod tests {
         // `CommandRouter::with` panics on duplicate names.
         let router = super::router::<tauri::test::MockRuntime>();
         for name in [
-            "stream_write", "stream_ack", "stream_resize", "stream_close", "stream_kill",
+            "stream_write", "stream_ack", "stream_end", "stream_resize", "stream_close",
+            "stream_kill", "stream_exists", "stream_attach",
+            "tcp_connect", "tcp_listen", "tcp_unlisten", "tcp_accept", "tcp_reject",
+            "serial_list", "serial_open", "serial_update",
+            "plugins_list_installed", "plugins_search", "plugin_install", "plugin_uninstall",
+            "drag_out_start",
+            "ssh_connect", "ssh_channel_activate", "ssh_agent_connect", "sftp_start",
             "pty_spawn", "pty_get_cwd", "pty_has_children", "pty_get_pid",
             "config_path", "config_read", "config_write", "config_dir",
             "keychain_get", "keychain_set", "keychain_delete",

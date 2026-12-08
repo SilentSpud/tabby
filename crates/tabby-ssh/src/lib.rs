@@ -1,12 +1,12 @@
-//! SSH and SFTP for Tabby on the `russh` crate, as a Tauri plugin.
+//! SSH and SFTP for Tabby on the `russh` crate.
 //!
-//! The app crate adds it with one line, `.plugin(tabby_ssh::init())`, and grants
-//! `tabby-ssh:default` in its capability file. JS invokes the commands as
-//! `plugin:tabby-ssh|ssh_*` / `plugin:tabby-ssh|sftp_*`; `tabby-tauri/src/russh/`
-//! wraps them in the API of the `russh` npm package (CONTRACTS 2.3).
+//! The app registers [`command_set`] in its `CommandRouter` and manages an
+//! [`SshManager::with_registry`] on the app-wide `StreamRegistry`. JS invokes the commands
+//! unprefixed (`ssh_*` / `sftp_*`); `tabby-tauri/src/russh/` wraps them in the API of the
+//! `russh` npm package (CONTRACTS 2.3). Activated channels and agent connections are
+//! `tabby-stream` streams, driven with the generic `stream_*` commands.
 //!
-//! [`SshManager`] is the Tauri-independent core; [`stream`] is a stand-in for
-//! `tabby-stream` until that crate lands.
+//! [`SshManager`] is the Tauri-independent core.
 
 pub mod agent;
 pub mod algorithms;
@@ -17,81 +17,64 @@ pub mod error;
 pub mod forward;
 pub mod keys;
 pub mod sftp;
-pub mod stream;
 pub mod transport;
 
 pub use client::SshManager;
 pub use error::{Error, Result};
 
-use tauri::plugin::{Builder, TauriPlugin};
-use tauri::{Manager, Runtime};
-
-/// Plugin name: the JS command prefix is `plugin:tabby-ssh|`.
-pub const PLUGIN_NAME: &str = "tabby-ssh";
-
-pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new(PLUGIN_NAME)
-        .invoke_handler(tauri::generate_handler![
-            commands::ssh_supported_algorithms,
-            commands::ssh_is_pageant_running,
-            commands::ssh_key_parse,
-            commands::ssh_key_free,
-            commands::ssh_public_key_parse,
-            commands::ssh_connect,
-            commands::ssh_reply,
-            commands::ssh_disconnect,
-            commands::ssh_auth_none,
-            commands::ssh_auth_password,
-            commands::ssh_auth_publickey,
-            commands::ssh_auth_agent,
-            commands::ssh_auth_keyboard_interactive_start,
-            commands::ssh_auth_keyboard_interactive_respond,
-            commands::ssh_open_session_channel,
-            commands::ssh_open_direct_tcpip,
-            commands::ssh_tcpip_forward,
-            commands::ssh_cancel_tcpip_forward,
-            commands::ssh_channel_activate,
-            commands::ssh_channel_drop,
-            commands::ssh_channel_bridge,
-            commands::ssh_channel_request_pty,
-            commands::ssh_channel_request_shell,
-            commands::ssh_channel_request_exec,
-            commands::ssh_channel_request_subsystem,
-            commands::ssh_channel_request_env,
-            commands::ssh_channel_request_x11,
-            commands::ssh_channel_request_agent_forwarding,
-            commands::ssh_channel_window_change,
-            commands::ssh_channel_signal,
-            commands::ssh_stream_write,
-            commands::ssh_stream_ack,
-            commands::ssh_stream_eof,
-            commands::ssh_stream_resize,
-            commands::ssh_stream_close,
-            commands::ssh_forward_start,
-            commands::ssh_forward_stop,
-            commands::ssh_agent_connect,
-            commands::sftp_start,
-            commands::sftp_close,
-            commands::sftp_read_dir,
-            commands::sftp_stat,
-            commands::sftp_lstat,
-            commands::sftp_mkdir,
-            commands::sftp_rmdir,
-            commands::sftp_unlink,
-            commands::sftp_rename,
-            commands::sftp_chmod,
-            commands::sftp_readlink,
-            commands::sftp_symlink,
-            commands::sftp_realpath,
-            commands::sftp_open,
-            commands::sftp_file_read,
-            commands::sftp_file_write,
-            commands::sftp_file_flush,
-            commands::sftp_file_close,
-        ])
-        .setup(|app, _api| {
-            app.manage(SshManager::new());
-            Ok(())
-        })
-        .build()
+/// This crate's commands.
+pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
+    tabby_stream::command_set!(commands;
+        ssh_supported_algorithms,
+        ssh_is_pageant_running,
+        ssh_key_parse,
+        ssh_key_free,
+        ssh_public_key_parse,
+        ssh_connect,
+        ssh_reply,
+        ssh_disconnect,
+        ssh_auth_none,
+        ssh_auth_password,
+        ssh_auth_publickey,
+        ssh_auth_agent,
+        ssh_auth_keyboard_interactive_start,
+        ssh_auth_keyboard_interactive_respond,
+        ssh_open_session_channel,
+        ssh_open_direct_tcpip,
+        ssh_tcpip_forward,
+        ssh_cancel_tcpip_forward,
+        ssh_channel_activate,
+        ssh_channel_drop,
+        ssh_channel_bridge,
+        ssh_channel_request_pty,
+        ssh_channel_request_shell,
+        ssh_channel_request_exec,
+        ssh_channel_request_subsystem,
+        ssh_channel_request_env,
+        ssh_channel_request_x11,
+        ssh_channel_request_agent_forwarding,
+        ssh_channel_window_change,
+        ssh_channel_signal,
+        ssh_forward_start,
+        ssh_forward_stop,
+        ssh_agent_connect,
+        sftp_start,
+        sftp_close,
+        sftp_read_dir,
+        sftp_stat,
+        sftp_lstat,
+        sftp_mkdir,
+        sftp_rmdir,
+        sftp_unlink,
+        sftp_rename,
+        sftp_chmod,
+        sftp_readlink,
+        sftp_symlink,
+        sftp_realpath,
+        sftp_open,
+        sftp_file_read,
+        sftp_file_write,
+        sftp_file_flush,
+        sftp_file_close,
+    )
 }

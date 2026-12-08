@@ -1,5 +1,5 @@
 use super::*;
-use tabby_io_stream::StreamEvent;
+use tabby_stream::StreamEvent;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
@@ -12,12 +12,23 @@ enum Out {
 struct TestSink(UnboundedSender<Out>);
 
 impl StreamSink for TestSink {
-    fn data(&self, bytes: Vec<u8>) -> bool {
-        self.0.send(Out::Data(bytes)).is_ok()
+    fn send_data(&self, bytes: Vec<u8>) -> Result<(), String> {
+        self.0.send(Out::Data(bytes)).map_err(|e| e.to_string())
     }
-    fn event(&self, event: StreamEvent) -> bool {
-        self.0.send(Out::Event(event)).is_ok()
+    fn send_event(&self, event: &StreamEvent) -> Result<(), String> {
+        self.0.send(Out::Event(event.clone())).map_err(|e| e.to_string())
     }
+}
+
+/// The registry drops a stream right after its `closed` event went out.
+async fn wait_empty(net: &Net) {
+    for _ in 0..100 {
+        if net.streams().is_empty() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("streams left: {:?}", net.streams().ids());
 }
 
 struct TestListenerSink(UnboundedSender<ListenerEvent>);
@@ -54,7 +65,7 @@ async fn collect(rx: &mut UnboundedReceiver<Out>, n: usize) -> Vec<u8> {
 }
 
 fn net() -> Net {
-    Net::new(StreamRegistry::default())
+    Net::new(StreamRegistry::new())
 }
 
 /// An echo server on a random free port.
@@ -85,19 +96,19 @@ async fn tcp_echo() {
     assert_eq!(c.remote_port, Some(port));
     assert_eq!(c.remote_address.as_deref(), Some("127.0.0.1"));
 
-    net.streams().write(c.id, b"ping".to_vec()).await.unwrap();
+    net.streams().write_async(c.id, b"ping".to_vec()).await.unwrap();
     assert_eq!(collect(&mut rx, 4).await, b"ping");
 
     let big: Vec<u8> = (0..200_000u32).map(|i| (i * 7) as u8).collect();
-    net.streams().write(c.id, big.clone()).await.unwrap();
+    net.streams().write_async(c.id, big.clone()).await.unwrap();
     let echoed = collect(&mut rx, big.len()).await;
     assert_eq!(echoed, big);
 
     // Half-close: the echo server sees EOF and closes its side, so the stream finishes.
     net.streams().end(c.id).await.unwrap();
-    assert!(matches!(recv(&mut rx).await, Out::Event(StreamEvent::End { .. })));
-    assert!(matches!(recv(&mut rx).await, Out::Event(StreamEvent::Closed { .. })));
-    assert!(net.streams().is_empty());
+    assert!(matches!(recv(&mut rx).await, Out::Event(e) if e == StreamEvent::end()));
+    assert!(matches!(recv(&mut rx).await, Out::Event(e) if e.is_closed()));
+    wait_empty(&net).await;
 }
 
 #[tokio::test]
@@ -131,7 +142,7 @@ async fn listen_accept_and_unlisten() {
     let id = net.accept(conn.pending_id, sink).await.unwrap();
     client.write_all(b"hello").await.unwrap();
     assert_eq!(collect(&mut rx, 5).await, b"hello");
-    net.streams().write(id, b"back".to_vec()).await.unwrap();
+    net.streams().write_async(id, b"back".to_vec()).await.unwrap();
     let mut buf = [0u8; 4];
     client.read_exact(&mut buf).await.unwrap();
     assert_eq!(&buf, b"back");
@@ -150,7 +161,7 @@ async fn listen_accept_and_unlisten() {
     assert_eq!(recv(&mut lrx).await, ListenerEvent::Closed);
     assert_eq!(net.listener_count(), 0);
     // The accepted stream survives the listener.
-    net.streams().write(id, b"!".to_vec()).await.unwrap();
+    net.streams().write_async(id, b"!".to_vec()).await.unwrap();
     // New connections are refused.
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(TcpStream::connect(("127.0.0.1", l.port)).await.is_err());
@@ -207,7 +218,7 @@ async fn socks5_accept_domain_target() {
 
     client.write_all(b"GET /").await.unwrap();
     assert_eq!(collect(&mut rx, 5).await, b"GET /");
-    net.streams().write(id, b"200".to_vec()).await.unwrap();
+    net.streams().write_async(id, b"200".to_vec()).await.unwrap();
     let mut buf = [0u8; 3];
     client.read_exact(&mut buf).await.unwrap();
     assert_eq!(&buf, b"200");
@@ -275,7 +286,7 @@ async fn unix_socket_connect() {
         .connect(ConnectTarget::Unix { path: path.to_string_lossy().into_owned() }, None, sink)
         .await
         .unwrap();
-    net.streams().write(c.id, b"x11".to_vec()).await.unwrap();
+    net.streams().write_async(c.id, b"x11".to_vec()).await.unwrap();
     assert_eq!(collect(&mut rx, 3).await, b"x11");
     net.streams().close(c.id).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();

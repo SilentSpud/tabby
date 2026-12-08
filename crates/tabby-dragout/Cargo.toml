@@ -5,9 +5,9 @@ description = "Native drag of local files from the webview to the OS (drag_out_s
 edition = "2024"
 license.workspace = true
 rust-version = "1.92"
-links = "tabby-dragout"
 
 [dependencies]
+tabby-stream = { workspace = true }
 tauri = { version = "2.13", default-features = false }
 # Unreleased main (2026-12-08): crates.io drag 2.1.1 still pins gtk 0.18, which conflicts with
 # Tauri 2.13's gtk 0.19 (both link gdk-3). Switch back to a crates.io release once one ships.
@@ -21,6 +21,3 @@ tokio = { version = "1.48", features = ["sync"] }
 [dev-dependencies]
 serde_json = "1"
 tempfile = "3"
-
-[build-dependencies]
-tauri-plugin = { version = "2.8", features = ["build"] }

@@ -1,29 +1,52 @@
-//! An activated SSH channel as a byte stream (CONTRACTS 2.1): output and events go
+//! An activated SSH channel as a `tabby-stream` stream (CONTRACTS 2.1): output and events go
 //! to the frontend, channel requests wait for the server's reply.
+//!
+//! **No per-channel backpressure.** russh adjusts the SSH window as soon as data arrives and
+//! hands every channel's data to it through one session loop; if a channel's consumer stopped
+//! reading, that loop would block and stall every channel of the connection. So the pump here
+//! drains the russh channel immediately and the stream is registered with flow control off
+//! ([`stream_options`]): `stream_ack` is accepted and ignored, and the frontend doesn't need to
+//! ack SSH channels at all. This matches the npm `russh` binding, which buffered without limit.
 
+use std::any::Any;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use async_trait::async_trait;
 use base64::Engine;
 use bytes::Bytes;
-use futures::FutureExt;
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf, Sig};
-use tokio::sync::oneshot;
+use serde_json::json;
+use tabby_stream::{BoxFuture, FlowConfig, StreamBackend, StreamEvent, StreamOptions, StreamOutput};
+use tokio::sync::{mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
 use crate::error::{Error, Result};
-use crate::stream::{ByteStream, MAX_CHUNK, StreamEvent, StreamOutput};
 
 /// Terminal modes are not sent (the npm binding did not send any either).
 const NO_MODES: &[(russh::Pty, u32)] = &[];
 
+/// Stream options for SSH channels and agent connections: credit flow control off (see the
+/// module docs).
+pub fn stream_options() -> StreamOptions {
+    StreamOptions {
+        flow: FlowConfig {
+            enabled: false,
+            ..FlowConfig::default()
+        },
+        ..StreamOptions::default()
+    }
+}
+
 pub struct SshChannel {
-    write: ChannelWriteHalf<Msg>,
+    /// For channel requests; stream operations go through `ops`.
+    write: Arc<ChannelWriteHalf<Msg>>,
+    ops: mpsc::UnboundedSender<Op>,
     /// Pending `want_reply` requests, answered in order (RFC 4254 5.4).
     replies: Arc<Mutex<VecDeque<oneshot::Sender<bool>>>>,
     request_lock: tokio::sync::Mutex<()>,
-    output: Arc<StreamOutput>,
+    output: StreamOutput,
+    cancel: CancellationToken,
 }
 
 pub fn signal_name(sig: &Sig) -> String {
@@ -63,23 +86,91 @@ pub fn signal_from_name(name: &str) -> Sig {
     }
 }
 
+/// `{event:"exit", data:{code, signal, coreDumped, errorMessage}}`.
+fn exit_event(
+    code: Option<u32>,
+    signal: Option<String>,
+    core_dumped: Option<bool>,
+    error_message: Option<String>,
+) -> StreamEvent {
+    StreamEvent::new(
+        "exit",
+        Some(json!({
+            "code": code,
+            "signal": signal,
+            "coreDumped": core_dumped,
+            "errorMessage": error_message,
+        })),
+    )
+}
+
+/// Stream operations, applied in order by one task per channel so that e.g. a resize lands
+/// between the writes it was issued between.
+enum Op {
+    Data(Bytes, Option<oneshot::Sender<tabby_stream::Result<()>>>),
+    Eof(oneshot::Sender<tabby_stream::Result<()>>),
+    Resize(u32, u32),
+    Close,
+}
+
+async fn run_ops(write: Arc<ChannelWriteHalf<Msg>>, mut ops: mpsc::UnboundedReceiver<Op>) {
+    while let Some(op) = ops.recv().await {
+        match op {
+            Op::Data(data, done) => {
+                let r = write.data_bytes(data).await.map_err(|e| Error::ssh(e).into());
+                match done {
+                    Some(done) => {
+                        let _ = done.send(r);
+                    }
+                    None => {
+                        if let Err(e) = r {
+                            log::debug!("ssh channel write failed: {e}");
+                        }
+                    }
+                }
+            }
+            Op::Eof(done) => {
+                let _ = done.send(write.eof().await.map_err(|e| Error::ssh(e).into()));
+            }
+            Op::Resize(cols, rows) => {
+                if let Err(e) = write.window_change(cols, rows, 0, 0).await {
+                    log::debug!("ssh window change failed: {e}");
+                }
+            }
+            Op::Close => {
+                let _ = write.close().await;
+                return;
+            }
+        }
+    }
+}
+
 impl SshChannel {
-    /// Starts pumping the channel's output; `on_end` runs once it is closed.
-    pub fn spawn(
-        channel: Channel<Msg>,
-        output: Arc<StreamOutput>,
-        on_end: impl FnOnce() + Send + 'static,
-    ) -> Arc<Self> {
+    /// Starts pumping the channel's output into `output`.
+    pub fn spawn(channel: Channel<Msg>, output: StreamOutput) -> Arc<Self> {
         let (read, write) = channel.split();
+        let write = Arc::new(write);
         let replies: Arc<Mutex<VecDeque<oneshot::Sender<bool>>>> = Default::default();
+        let cancel = CancellationToken::new();
+        let (ops, ops_rx) = mpsc::unbounded_channel();
         let this = Arc::new(Self {
-            write,
+            write: write.clone(),
+            ops,
             replies: replies.clone(),
             request_lock: tokio::sync::Mutex::new(()),
             output: output.clone(),
+            cancel: cancel.clone(),
         });
-        tokio::spawn(pump(read, output, replies, on_end));
+        tokio::spawn(run_ops(write, ops_rx));
+        tokio::spawn(pump(read, output, replies, cancel));
         this
+    }
+
+    fn op(&self, op: Op) -> tabby_stream::Result<()> {
+        self.check_open()?;
+        self.ops
+            .send(op)
+            .map_err(|_| tabby_stream::Error::closed("channel is closed"))
     }
 
     /// Sends a `want_reply` request and waits for the server's answer.
@@ -194,74 +285,102 @@ impl SshChannel {
             .map_err(Error::ssh)
     }
 
-    pub fn output(&self) -> &Arc<StreamOutput> {
+    pub fn output(&self) -> &StreamOutput {
         &self.output
+    }
+
+    fn check_open(&self) -> tabby_stream::Result<()> {
+        if self.output.is_finished() {
+            return Err(tabby_stream::Error::closed("channel is closed"));
+        }
+        Ok(())
     }
 }
 
-#[async_trait]
-impl ByteStream for SshChannel {
-    async fn write(&self, data: Bytes) -> Result<()> {
-        if self.output.is_closed() {
-            return Err(Error::new("closed", "channel is closed"));
-        }
-        self.write.data_bytes(data).await.map_err(Error::ssh)
+impl StreamBackend for SshChannel {
+    fn kind(&self) -> &'static str {
+        "ssh"
     }
 
-    async fn resize(&self, cols: u32, rows: u32) -> Result<()> {
-        self.window_change(cols, rows, 0, 0).await
+    /// Queued without waiting; `stream_write` uses [`write_async`](Self::write_async).
+    fn write(&self, data: &[u8]) -> tabby_stream::Result<()> {
+        self.op(Op::Data(Bytes::copy_from_slice(data), None))
     }
 
-    async fn eof(&self) -> Result<()> {
-        self.write.eof().await.map_err(Error::ssh)
+    /// Resolves once the data was sent within the channel's send window.
+    fn write_async(self: Arc<Self>, data: Vec<u8>) -> BoxFuture<tabby_stream::Result<()>> {
+        Box::pin(async move {
+            let (tx, rx) = oneshot::channel();
+            self.op(Op::Data(Bytes::from(data), Some(tx)))?;
+            rx.await
+                .map_err(|_| tabby_stream::Error::closed("channel is closed"))?
+        })
     }
 
-    async fn close(&self) -> Result<()> {
-        if self.output.is_closed() {
+    /// Sends EOF after the queued writes.
+    fn end(self: Arc<Self>) -> BoxFuture<tabby_stream::Result<()>> {
+        Box::pin(async move {
+            let (tx, rx) = oneshot::channel();
+            self.op(Op::Eof(tx))?;
+            rx.await
+                .map_err(|_| tabby_stream::Error::closed("channel is closed"))?
+        })
+    }
+
+    /// `window-change`, ordered with the writes around it.
+    fn resize(&self, cols: u16, rows: u16) -> tabby_stream::Result<()> {
+        self.op(Op::Resize(cols.into(), rows.into()))
+    }
+
+    /// Final on our side right away: OpenSSH only confirms the close once the session's
+    /// process is gone, which may be never. Anything the server still sends for this channel
+    /// is dropped by russh.
+    fn close(&self) -> tabby_stream::Result<()> {
+        if self.output.is_finished() {
             return Ok(());
         }
-        // Closing is final on our side right away: OpenSSH only confirms the close
-        // once the session's process is gone, which may be never. Anything the
-        // server still sends for this channel is dropped by russh.
-        let _ = self.write.close().await;
-        self.output.close();
+        let _ = self.ops.send(Op::Close);
+        self.cancel.cancel();
+        self.output.finish(None);
         Ok(())
     }
 
-    fn ack(&self, bytes: usize) {
-        self.output.credit.ack(bytes);
+    fn as_any(self: Arc<Self>) -> Arc<dyn Any + Send + Sync> {
+        self
     }
 }
 
 async fn pump(
     mut read: ChannelReadHalf,
-    output: Arc<StreamOutput>,
+    output: StreamOutput,
     replies: Arc<Mutex<VecDeque<oneshot::Sender<bool>>>>,
-    on_end: impl FnOnce(),
+    cancel: CancellationToken,
 ) {
-    // Returns false once the channel is finished.
-    let handle = |msg: Option<ChannelMsg>| -> bool {
+    loop {
+        let msg = tokio::select! {
+            m = read.wait() => m,
+            _ = cancel.cancelled() => break,
+        };
         match msg {
-            None | Some(ChannelMsg::Close) => false,
+            None | Some(ChannelMsg::Close) => break,
+            // Never wait for credit here (see the module docs).
+            Some(ChannelMsg::Data { data }) => {
+                output.try_push(data.to_vec());
+            }
             Some(ChannelMsg::Eof) => {
-                output.event(StreamEvent::Eof);
-                true
+                output.event(StreamEvent::end());
             }
             Some(ChannelMsg::ExtendedData { data, ext }) => {
-                output.event(StreamEvent::ExtendedData {
-                    ext,
-                    data: base64::engine::general_purpose::STANDARD.encode(&data),
-                });
-                true
+                output.event(StreamEvent::new(
+                    "extendedData",
+                    Some(json!({
+                        "ext": ext,
+                        "data": base64::engine::general_purpose::STANDARD.encode(&data),
+                    })),
+                ));
             }
             Some(ChannelMsg::ExitStatus { exit_status }) => {
-                output.event(StreamEvent::Exit {
-                    code: Some(exit_status),
-                    signal: None,
-                    core_dumped: None,
-                    error_message: None,
-                });
-                true
+                output.event(exit_event(Some(exit_status), None, None, None));
             }
             Some(ChannelMsg::ExitSignal {
                 signal_name: sig,
@@ -269,66 +388,27 @@ async fn pump(
                 error_message,
                 ..
             }) => {
-                output.event(StreamEvent::Exit {
-                    code: None,
-                    signal: Some(signal_name(&sig)),
-                    core_dumped: Some(core_dumped),
-                    error_message: Some(error_message),
-                });
-                true
+                output.event(exit_event(
+                    None,
+                    Some(signal_name(&sig)),
+                    Some(core_dumped),
+                    Some(error_message),
+                ));
             }
             Some(ChannelMsg::Success) => {
                 if let Some(tx) = replies.lock().unwrap().pop_front() {
                     let _ = tx.send(true);
                 }
-                true
             }
             Some(ChannelMsg::Failure) => {
                 if let Some(tx) = replies.lock().unwrap().pop_front() {
                     let _ = tx.send(false);
                 }
-                true
             }
-            Some(_) => true,
-        }
-    };
-
-    loop {
-        let msg = tokio::select! {
-            m = read.wait() => m,
-            _ = output.cancel.cancelled() => break,
-        };
-        match msg {
-            Some(ChannelMsg::Data { data }) => {
-                // Coalesce whatever is already queued, without waiting for more.
-                let mut buf = data.to_vec();
-                let mut deferred = None;
-                while buf.len() < MAX_CHUNK {
-                    match read.wait().now_or_never() {
-                        Some(Some(ChannelMsg::Data { data })) => buf.extend_from_slice(&data),
-                        Some(other) => {
-                            deferred = Some(other);
-                            break;
-                        }
-                        None => break,
-                    }
-                }
-                output.data(buf).await;
-                if let Some(msg) = deferred
-                    && !handle(msg)
-                {
-                    break;
-                }
-            }
-            other => {
-                if !handle(other) {
-                    break;
-                }
-            }
+            Some(_) => {}
         }
     }
     // Fail requests still waiting for a reply.
     replies.lock().unwrap().clear();
-    output.close();
-    on_end();
+    output.finish(None);
 }

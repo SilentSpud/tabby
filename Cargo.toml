@@ -18,6 +18,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 log = "0.4"
 thiserror = "2"
 parking_lot = "0.12"
+tokio-util = "0.7"
 tempfile = "3"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 

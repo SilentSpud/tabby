@@ -22,3 +22,15 @@ export const tauriIPC: TauriIPC = {
     invoke: (cmd, args, options) => invoke(cmd, args, options),
     Channel: Channel as unknown as IPCChannelConstructor,
 }
+
+let current: TauriIPC = tauriIPC
+
+/** The IPC used by the `net` and russh shims, which have no `TauriBackend` to hold one */
+export function getIPC (): TauriIPC {
+    return current
+}
+
+/** Replaces the shims' IPC (tests); pass nothing to restore the Tauri one */
+export function setIPC (ipc?: TauriIPC|null): void {
+    current = ipc ?? tauriIPC
+}
