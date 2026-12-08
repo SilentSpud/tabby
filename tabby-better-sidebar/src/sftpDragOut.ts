@@ -1,9 +1,9 @@
-import * as path from 'path'
 import { NgZone } from '@angular/core'
+import { Backend, hostPath } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
-import { electronRemote } from './electronRemote'
+import { canStartNativeDragOut, startNativeDragOut } from './nativeDragOut'
 import { readRemoteEntry } from './remoteEntry'
 import { downloadRemoteTree } from './remoteTree'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
@@ -36,20 +36,10 @@ export interface DirectoryWeight {
 }
 
 /**
- * A 32×32 sheet-of-paper PNG, inlined as a data URL.
- *
- * `startDrag()` demands a NativeImage and `nativeImage.createEmpty()` throws on
- * Windows, so an icon is not optional. Inlined rather than shipped as an asset:
- * the plugin bundles to a single file and a `file://` path would have to be
- * resolved at runtime from inside a webpack bundle.
- */
-const DRAG_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAASUlEQVR4nO3SMQoAIAwEwfz/kRZ2vkJbEe1kI7IHKe+YIhHm1ZTa+s0TgAFOXRSw6+OAdSMFMO9ggPQnFCBAgAABAgQI+AdgqAwQ3EkaXaJWzQAAAABJRU5ErkJggg=='
-
-/**
  * Dragging a remote entry out of the panel and into the OS.
  *
- * `webContents.startDrag()` — the only API for this, Tabby has none of its own
- * — needs a file that already exists locally, so every drag is really "download
+ * A native drag (`drag_out_start` under Tauri, `webContents.startDrag()` under
+ * Electron, see `nativeDragOut.ts`) needs a file that already exists locally, so every drag is really "download
  * to a temp dir, then start a native drag on the copy". Two consequences shape
  * everything here:
  *
@@ -83,6 +73,7 @@ export class SftpDragOut {
     private inFlight = new Set<Promise<void>>()
 
     constructor (
+        private backend: Backend,
         private notifications: SidebarPlusNoticesService,
         private zone: NgZone,
         private transfers: SftpTransfers,
@@ -146,22 +137,16 @@ export class SftpDragOut {
         if (!copy || this.isStale(copy, item)) {
             return false
         }
-        const localPath = copy.localPath
-        const remote = electronRemote()
-        if (!remote) {
+        if (!canStartNativeDragOut()) {
             this.notifications.error(this.i18n.t('Dragging out to the OS is not available on this installation'))
             return false
         }
-        try {
-            remote.getCurrentWindow().webContents.startDrag({
-                file: localPath,
-                icon: remote.nativeImage.createFromDataURL(DRAG_ICON_DATA_URL),
-            })
-            return true
-        } catch (e) {
-            this.notifications.error(this.i18n.t('Could not start the drag'), String(e))
-            return false
-        }
+        // Started synchronously from the caller's point of view: the backend
+        // takes over the gesture, and a refusal is reported when it arrives.
+        startNativeDragOut([copy.localPath]).catch(e => {
+            this.zone.run(() => this.notifications.error(this.i18n.t('Could not start the drag'), String(e)))
+        })
+        return true
     }
 
     /**
@@ -202,7 +187,7 @@ export class SftpDragOut {
             // away. Deleted before the new download rather than after, so a
             // failure cannot leave two copies where there should be one.
             if (existing) {
-                const staleDir = path.dirname(existing.localPath)
+                const staleDir = hostPath.dirname(existing.localPath)
                 this.dirs.delete(staleDir)
                 await this.temp.remove(staleDir)
             }
@@ -210,7 +195,7 @@ export class SftpDragOut {
 
             const localDir = await this.temp.makeDir('drag')
             this.dirs.add(localDir)
-            const localPath = path.join(localDir, item.name)
+            const localPath = hostPath.join(localDir, item.name)
             if (isDirectory) {
                 await this.downloadDirectory(sftp, item.fullPath, localPath)
             } else {
@@ -346,13 +331,12 @@ export class SftpDragOut {
     /**
      * Depth-first copy of a remote directory.
      *
-     * The walk itself lives in `remoteTree.ts`: the marker route of the
-     * drag-out server delivers the same trees to a folder of the user's
-     * choosing, and two copies of the symlink handling would be two chances to
-     * fix only one of them.
+     * The walk itself lives in `remoteTree.ts`, shared with the folder
+     * download, so the symlink handling exists once.
      */
     private async downloadDirectory (sftp: SftpSession, remotePath: string, localPath: string): Promise<void> {
         await downloadRemoteTree(
+            this.backend,
             sftp,
             remotePath,
             localPath,

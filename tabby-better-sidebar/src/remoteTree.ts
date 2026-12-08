@@ -1,5 +1,4 @@
-import * as fs from 'fs'
-import * as path from 'path'
+import { Backend, hostPath, posixPath } from 'tabby-core'
 import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
 import { readRemoteEntry } from './remoteEntry'
 
@@ -30,6 +29,7 @@ export type FileFetcher = (remotePath: string, localPath: string, item: SFTPFile
  * listing, never through `stat()`, see `targetIsDirectory()`.
  */
 export async function downloadRemoteTree (
+    backend: Backend,
     sftp: SftpSession,
     remotePath: string,
     localPath: string,
@@ -38,9 +38,9 @@ export async function downloadRemoteTree (
     const files: { remote: string, local: string, item: SFTPFile }[] = []
 
     const walk = async (remote: string, local: string): Promise<void> => {
-        await fs.promises.mkdir(local, { recursive: true })
+        await backend.fs.mkdir(local, { recursive: true })
         for (const entry of await sftp.readdir(remote)) {
-            const childLocal = path.join(local, entry.name)
+            const childLocal = hostPath.join(local, entry.name)
             if (entry.isDirectory) {
                 await walk(entry.fullPath, childLocal)
                 continue
@@ -96,7 +96,7 @@ async function downloadAll (tasks: (() => Promise<void>)[]): Promise<void> {
 async function targetIsDirectory (sftp: SftpSession, remotePath: string): Promise<boolean> {
     try {
         const target = await sftp.readlink(remotePath)
-        const entry = await readRemoteEntry(sftp, path.posix.resolve(path.posix.dirname(remotePath), target))
+        const entry = await readRemoteEntry(sftp, posixPath.resolve(posixPath.dirname(remotePath), target))
         if (!entry) {
             return true
         }
@@ -127,6 +127,7 @@ export type FileSender = (localPath: string, remotePath: string, size: number) =
  * the local filesystem, and following one could loop.
  */
 export async function uploadLocalTree (
+    backend: Backend,
     sftp: SftpSession,
     localPath: string,
     remotePath: string,
@@ -134,18 +135,21 @@ export async function uploadLocalTree (
 ): Promise<void> {
     await sftp.mkdir(remotePath)
     const walk = async (local: string, remote: string): Promise<void> => {
-        for (const entry of await fs.promises.readdir(local, { withFileTypes: true })) {
-            const childLocal = path.join(local, entry.name)
-            const childRemote = path.posix.join(remote, entry.name)
-            if (entry.isDirectory()) {
+        for (const entry of await backend.fs.readDir(local)) {
+            const childLocal = hostPath.join(local, entry.name)
+            const childRemote = posixPath.join(remote, entry.name)
+            if (entry.isSymlink) {
+                continue
+            }
+            if (entry.isDirectory) {
                 await sftp.mkdir(childRemote)
                 await walk(childLocal, childRemote)
                 continue
             }
-            if (!entry.isFile()) {
+            if (!entry.isFile) {
                 continue
             }
-            const stats = await fs.promises.stat(childLocal)
+            const stats = await backend.fs.stat(childLocal)
             await send(childLocal, childRemote, stats.size)
         }
     }

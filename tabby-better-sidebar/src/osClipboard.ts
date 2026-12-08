@@ -1,9 +1,11 @@
-import * as fs from 'fs'
-import * as path from 'path'
-import { electronRemote } from './electronRemote'
+import { Backend, hostInfo, posixPath, win32Path } from 'tabby-core'
 
 /**
  * The local files the user copied in the file manager of the system.
+ *
+ * TODO(migration): the clipboard is read through Electron's renderer module
+ * when the host has one. Under Tauri there is no reader for these formats yet,
+ * so a paste of copied files finds none.
  *
  * Electron exposes the clipboard as a bag of named formats, and each system
  * names "these are files" its own way. Only formats that a file manager writes
@@ -29,7 +31,7 @@ import { electronRemote } from './electronRemote'
 /** The slice of Electron's `clipboard` this module uses. */
 interface ElectronClipboard {
     read: (format: string) => string
-    readBuffer: (format: string) => Buffer
+    readBuffer: (format: string) => Uint8Array
 }
 
 /** What the system clipboard holds, as far as files are concerned. */
@@ -54,16 +56,9 @@ const NO_FILES: OsClipboardFiles = { listed: [], existing: [], copiedCount: null
 
 function electronClipboard (): ElectronClipboard|null {
     try {
-        const req = (window as any).require ?? (global as any).require
-        const clipboard = req?.('electron')?.clipboard
-        if (clipboard) {
-            return clipboard as ElectronClipboard
-        }
-    } catch {
-        // An Electron without the renderer module falls through to the remote.
-    }
-    try {
-        return (electronRemote()?.clipboard ?? null) as ElectronClipboard|null
+        const load = (window as any).require
+        const clipboard = typeof load === 'function' ? load('electron')?.clipboard : null
+        return (clipboard ?? null) as ElectronClipboard|null
     } catch {
         return null
     }
@@ -78,13 +73,19 @@ function splitNulList (text: string): string[] {
  * The `FileNameW` block Explorer writes. UTF-16LE paths, each terminated by a
  * NUL, the list terminated by a second one.
  */
-export function parseFileNameW (buffer: Buffer): string[] {
-    return splitNulList(buffer.toString('utf16le'))
+export function parseFileNameW (buffer: Uint8Array): string[] {
+    // An odd trailing byte cannot be a UTF-16 unit; dropped, as Node did.
+    return splitNulList(new TextDecoder('utf-16le').decode(buffer.subarray(0, buffer.length - buffer.length % 2)))
 }
 
 /** The ANSI `FileName` block, written by older applications. Non-ASCII names come through mangled. */
-export function parseFileName (buffer: Buffer): string[] {
-    return splitNulList(buffer.toString('latin1'))
+export function parseFileName (buffer: Uint8Array): string[] {
+    // Latin-1 by hand: TextDecoder('latin1') is windows-1252, which remaps 0x80-0x9F.
+    let text = ''
+    for (let i = 0; i < buffer.length; i += 0x2000) {
+        text += String.fromCharCode(...buffer.subarray(i, i + 0x2000))
+    }
+    return splitNulList(text)
 }
 
 /**
@@ -92,11 +93,11 @@ export function parseFileName (buffer: Buffer): string[] {
  * a 32-bit count, then count + 1 offsets. Null when the buffer is too short
  * to be one, so a malformed block never blocks a paste.
  */
-export function parseShellIdListCount (buffer: Buffer|null|undefined): number|null {
+export function parseShellIdListCount (buffer: Uint8Array|null|undefined): number|null {
     if (!buffer || buffer.length < 8) {
         return null
     }
-    const count = buffer.readUInt32LE(0)
+    const count = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength).getUint32(0, true)
     if (count === 0 || buffer.length < 4 + 4 * (count + 1)) {
         return null
     }
@@ -141,7 +142,7 @@ export function localPathFromUri (value: string): string|null {
         return null
     }
     // Decoded by hand, because the pathname keeps `%20` for spaces and an
-    // encoded path is not what `fs` expects.
+    // encoded path is not what the filesystem expects.
     try {
         const pathname = decodeURIComponent(url.pathname)
         // In `file:///C:/dir` the leading slash is not part of a Windows path.
@@ -156,17 +157,18 @@ export function localPathFromUri (value: string): string|null {
  * against Tabby's working directory, which the user never chose), existing,
  * and each one once.
  */
-export function usablePaths (paths: string[], exists: (p: string) => boolean): string[] {
+export async function usablePaths (paths: string[], exists: (p: string) => boolean|Promise<boolean>): Promise<string[]> {
+    const flavor = hostInfo.platform === 'win32' ? win32Path : posixPath
     const seen = new Set<string>()
     const out: string[] = []
     for (const candidate of paths) {
-        if (!candidate || !path.isAbsolute(candidate) || seen.has(candidate)) {
+        if (!candidate || !flavor.isAbsolute(candidate) || seen.has(candidate)) {
             continue
         }
         seen.add(candidate)
         let present = false
         try {
-            present = exists(candidate)
+            present = await exists(candidate)
         } catch {
             present = false
         }
@@ -192,7 +194,7 @@ function tryRead<T> (read: () => T): T|null {
  * usual example, and a failed read is a cheap exception to swallow.
  */
 function collect (clipboard: ElectronClipboard): { listed: string[], copiedCount: number|null } {
-    if (process.platform === 'win32') {
+    if (hostInfo.platform === 'win32') {
         for (const [format, parse] of [['FileNameW', parseFileNameW], ['FileName', parseFileName]] as const) {
             const buffer = tryRead(() => clipboard.readBuffer(format))
             const listed = buffer?.length ? parse(buffer) : []
@@ -216,7 +218,7 @@ function collect (clipboard: ElectronClipboard): { listed: string[], copiedCount
  * The local files on the system clipboard right now. Empty when it holds
  * anything else (text, an image, a format this module does not know).
  */
-export function readOsClipboardFiles (): OsClipboardFiles {
+export async function readOsClipboardFiles (backend: Backend): Promise<OsClipboardFiles> {
     try {
         const clipboard = electronClipboard()
         if (!clipboard) {
@@ -226,7 +228,7 @@ export function readOsClipboardFiles (): OsClipboardFiles {
         if (!listed.length) {
             return NO_FILES
         }
-        return { listed, existing: usablePaths(listed, p => fs.existsSync(p)), copiedCount }
+        return { listed, existing: await usablePaths(listed, p => backend.fs.exists(p)), copiedCount }
     } catch {
         return NO_FILES
     }

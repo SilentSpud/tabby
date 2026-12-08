@@ -1,6 +1,5 @@
-import * as fs from 'fs'
-import * as path from 'path'
 import { NgZone } from '@angular/core'
+import { Backend, hostPath } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
@@ -41,7 +40,10 @@ export type ConfirmFn = (message: string, confirmLabel: string) => Promise<boole
 interface EditSession {
     localPath: string
     localDir: string
-    watcher: fs.FSWatcher
+    /** The poll that stands in for a filesystem watch, see `watch()`. */
+    watcher: ReturnType<typeof setInterval>
+    /** `size:mtime` of the copy as last seen by that poll. */
+    lastSeen: string
     /** Size and mtime as of the last transfer in either direction — anything else means the editor saved. */
     baseline: { size: number, mtimeMs: number }
     /** The remote entry as it stood after that same transfer — anything else means someone else wrote to it. */
@@ -81,6 +83,7 @@ export class SftpRemoteEditor {
     private uploads = new Set<Promise<void>>()
 
     constructor (
+        private backend: Backend,
         private notifications: SidebarPlusNoticesService,
         private editors: SidebarPlusEditorService,
         private transfers: SftpTransfers,
@@ -93,9 +96,9 @@ export class SftpRemoteEditor {
     /**
      * Runs something back inside Angular's zone.
      *
-     * Everything this class does after an edit starts from an `fs.watch`
-     * callback, and zone.js — the browser build, the only one Tabby loads —
-     * does not patch Node's EventEmitter. So the conflict modal and every
+     * Everything this class does after an edit starts from the change poll,
+     * which runs outside Angular's zone so an idle editor does not cost a
+     * change-detection cycle every second. So the conflict modal and every
      * notification raised from that path were being opened outside the zone: no
      * change detection followed, and they appeared only when something else
      * happened to trigger a cycle (piège #41). This is the same guard
@@ -115,16 +118,35 @@ export class SftpRemoteEditor {
     }
 
     /**
-     * Watching the *directory* rather than the file: many editors save by
-     * writing a new file and renaming it over the old one, which severs a
-     * watch held on the original inode and would make the second save onwards
-     * go unnoticed.
+     * Polls the copy's size and mtime once a second.
+     *
+     * TODO(migration): the Backend has no filesystem watch yet, so this stands
+     * in for `fs.watch`. Polling by path also survives editors that save by
+     * writing a new file and renaming it over the old one, which is why the
+     * watch used to be held on the directory.
      */
+    private watch (sftp: SftpSession, item: SFTPFile, localPath: string): ReturnType<typeof setInterval> {
+        return this.zone.runOutsideAngular(() => setInterval(() => {
+            void this.backend.fs.stat(localPath).then(stat => {
+                const session = this.sessions.get(item.fullPath)
+                const key = `${stat.size}:${stat.mtime}`
+                if (!session || key === session.lastSeen) {
+                    return
+                }
+                session.lastSeen = key
+                this.scheduleUpload(sftp, item)
+            }, () => {
+                // Gone mid-save (some editors unlink before renaming); the
+                // next tick sees the renamed file.
+            })
+        }, 1000))
+    }
+
     async edit (sftp: SftpSession, item: SFTPFile, mode: OpenMode = 'editor'): Promise<void> {
         // Settled first, and deliberately before the temp dir and the
         // download: on a platform with no "open with" dialog this raises a file
         // picker that can be cancelled, and bailing out later would leave a
-        // downloaded copy, a live fs.watch and a registered session for a file
+        // downloaded copy, a live change poll and a registered session for a file
         // nobody ever opened.
         const opener: Opener|null = mode === 'openWith'
             ? { kind: 'openWith' }
@@ -140,7 +162,7 @@ export class SftpRemoteEditor {
         }
 
         const localDir = await this.temp.makeDir('edit')
-        const localPath = path.join(localDir, item.name)
+        const localPath = hostPath.join(localDir, item.name)
 
         try {
             await this.transfers.download(sftp, item.fullPath, localPath, item.name, item.size, item.mode)
@@ -154,21 +176,17 @@ export class SftpRemoteEditor {
             return
         }
 
-        const stat = await fs.promises.stat(localPath)
+        const stat = await this.backend.fs.stat(localPath)
         const session: EditSession = {
             localPath,
             localDir,
-            baseline: { size: stat.size, mtimeMs: stat.mtimeMs },
+            baseline: { size: stat.size, mtimeMs: stat.mtime },
             remote: await this.remoteStamp(sftp, item),
             uploading: false,
             pending: false,
             debounce: null,
-            watcher: fs.watch(localDir, (_event, filename) => {
-                if (filename !== null && path.basename(String(filename)) !== item.name) {
-                    return
-                }
-                this.scheduleUpload(sftp, item)
-            }),
+            lastSeen: `${stat.size}:${stat.mtime}`,
+            watcher: this.watch(sftp, item, localPath),
         }
         this.sessions.set(item.fullPath, session)
 
@@ -212,8 +230,9 @@ export class SftpRemoteEditor {
             return
         }
 
-        const stat = await fs.promises.stat(session.localPath)
-        session.baseline = { size: stat.size, mtimeMs: stat.mtimeMs }
+        const stat = await this.backend.fs.stat(session.localPath)
+        session.baseline = { size: stat.size, mtimeMs: stat.mtime }
+        session.lastSeen = `${stat.size}:${stat.mtime}`
         session.remote = now
         this.notifications.notice(this.i18n.t('{name} was refreshed from the server', { name: item.name }))
         this.open(session.localPath, opener)
@@ -231,11 +250,11 @@ export class SftpRemoteEditor {
 
     /** Whether the editor wrote to the copy since the last transfer in either direction. */
     private async hasLocalEdits (session: EditSession): Promise<boolean> {
-        const stat = await fs.promises.stat(session.localPath).catch(() => null)
+        const stat = await this.backend.fs.stat(session.localPath).catch(() => null)
         if (!stat) {
             return false
         }
-        return stat.size !== session.baseline.size || stat.mtimeMs !== session.baseline.mtimeMs
+        return stat.size !== session.baseline.size || stat.mtime !== session.baseline.mtimeMs
     }
 
     /**
@@ -280,15 +299,15 @@ export class SftpRemoteEditor {
             return
         }
 
-        let stat: fs.Stats
+        let stat: Awaited<ReturnType<Backend['fs']['stat']>>
         try {
-            stat = await fs.promises.stat(session.localPath)
+            stat = await this.backend.fs.stat(session.localPath)
         } catch {
             // Gone mid-save (some editors unlink before renaming) — the rename
             // will fire its own event.
             return
         }
-        if (stat.size === session.baseline.size && stat.mtimeMs === session.baseline.mtimeMs) {
+        if (stat.size === session.baseline.size && stat.mtime === session.baseline.mtimeMs) {
             return
         }
 
@@ -312,7 +331,7 @@ export class SftpRemoteEditor {
             // it is about to be overwritten, which is the only one worth
             // putting back.
             await this.transfers.upload(sftp, item.fullPath, session.localPath, item.name, stat.size, now.mode)
-            session.baseline = { size: stat.size, mtimeMs: stat.mtimeMs }
+            session.baseline = { size: stat.size, mtimeMs: stat.mtime }
             session.remote = await this.remoteStamp(sftp, item)
             this.inZone(() => this.notifications.notice(this.i18n.t('{name} sent back to the server', { name: item.name })))
         } catch (e) {
@@ -343,7 +362,7 @@ export class SftpRemoteEditor {
             if (session.debounce) {
                 clearTimeout(session.debounce)
             }
-            session.watcher.close()
+            clearInterval(session.watcher)
             dirs.push(session.localDir)
         }
         this.sessions.clear()
