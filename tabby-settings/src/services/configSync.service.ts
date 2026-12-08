@@ -1,6 +1,6 @@
 import * as yaml from 'js-yaml'
-import { Injectable } from '@angular/core'
-import { ConfigService, HostAppService, Logger, LogService, Platform, PlatformService } from 'tabby-core'
+import { lastValueFrom } from 'rxjs'
+import { Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService } from 'tabby-core'
 
 export interface User {
     id: number
@@ -29,7 +29,7 @@ export class ConfigSyncService {
         private config: ConfigService,
     ) {
         this.logger = log.create('configSync')
-        config.ready$.toPromise().then(() => {
+        lastValueFrom(config.ready$).then(() => {
             this.autoSync()
             config.changed$.subscribe(() => {
                 if (this.isEnabled() && this.config.store.configSync.auto) {

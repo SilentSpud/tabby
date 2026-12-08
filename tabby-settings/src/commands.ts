@@ -1,7 +1,7 @@
-import { Injectable } from '@angular/core'
-import { CommandProvider, AppService, HostAppService, TranslateService, Command, CommandLocation } from 'tabby-core'
+import { Injectable, CommandProvider, AppService, HostAppService, TranslateService, Command, CommandLocation } from 'tabby-core'
 
 import { SettingsTabComponent } from './components/settingsTab.component'
+import cogIcon from './icons/cog.svg?raw'
 
 /** @hidden */
 @Injectable({ providedIn: 'root' })
@@ -18,7 +18,7 @@ export class SettingsCommandProvider extends CommandProvider {
     async provide (): Promise<Command[]> {
         return [{
             id: 'settings:open',
-            icon: require('./icons/cog.svg'),
+            icon: cogIcon,
             label: this.translate.instant('Settings'),
             weight: 99,
             locations: [CommandLocation.RightToolbar, CommandLocation.StartPage],
@@ -27,12 +27,16 @@ export class SettingsCommandProvider extends CommandProvider {
         }]
     }
 
-    open (): void {
-        const settingsTab = this.app.tabs.find(tab => tab instanceof SettingsTabComponent)
+    /** Focuses the settings tab, opening one if needed, optionally on a given page */
+    open (activeTab?: string): void {
+        const settingsTab = this.app.tabs.find(tab => tab instanceof SettingsTabComponent) as SettingsTabComponent|undefined
         if (settingsTab) {
+            if (activeTab) {
+                settingsTab.activeTab = activeTab
+            }
             this.app.selectTab(settingsTab)
         } else {
-            this.app.openNewTabRaw({ type: SettingsTabComponent })
+            this.app.openNewTabRaw({ type: SettingsTabComponent, inputs: activeTab ? { activeTab } : {} })
         }
     }
 }

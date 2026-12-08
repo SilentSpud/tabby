@@ -1,9 +1,7 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-import { marked } from '../../node_modules/marked/lib/marked.esm.js'
-import { Component, Injector, SecurityContext } from '@angular/core'
-import { DomSanitizer } from '@angular/platform-browser'
-import { BaseTabComponent, TranslateService } from 'tabby-core'
+import { marked } from 'marked'
+import { Injectable, Injector, BaseTabComponent, TranslateService, Version, _ } from 'tabby-core'
+import { sanitizeHtml } from '../sanitize'
+import { ReleaseNotesView } from './releaseNotesTab.view'
 
 export interface Release {
     name: string
@@ -13,38 +11,49 @@ export interface Release {
 }
 
 /** @hidden */
-@Component({
-    selector: 'release-notes-tab',
-    templateUrl: './releaseNotesTab.component.pug',
-    styleUrls: ['./releaseNotesTab.component.scss'],
-})
+@Injectable()
 export class ReleaseNotesComponent extends BaseTabComponent {
-    releases: Release[] = []
-    lastPage = 1
+    static view = ReleaseNotesView
+    static hostTag = 'release-notes-tab'
 
-    constructor (translate: TranslateService, injector: Injector, private domSanitizer: DomSanitizer) {
+    get releases (): Release[] { this.releasesVersion.track(); return this._releases }
+    private _releases: Release[] = []
+    private releasesVersion = new Version('release-notes')
+    private lastPage = 0
+    private loading = false
+
+    constructor (translate: TranslateService, injector: Injector) {
         super(injector)
         this.setTitle(translate.instant(_('Release notes')))
         this.loadReleases(1)
     }
 
-    async loadReleases (page) {
-        console.log('Loading releases page', page)
-        const response = await fetch(`https://api.github.com/repos/eugeny/tabby/releases?page=${page}`, {
-            headers: { Accept: 'application/vnd.github.v3+json' },
-        })
-        const releases = await response.json()
-        this.releases = this.releases.concat(releases.map(r => ({
-            name: r.name,
-            version: r.tag_name,
-            content: this.domSanitizer.sanitize(SecurityContext.HTML, marked(r.body)) ?? '',
-            date: new Date(r.created_at),
-        })))
-        this.lastPage = page
+    async loadReleases (page: number): Promise<void> {
+        if (this.loading) {
+            return
+        }
+        this.loading = true
+        try {
+            const response = await fetch(`https://api.github.com/repos/eugeny/tabby/releases?page=${page}`, {
+                headers: { Accept: 'application/vnd.github.v3+json' },
+            })
+            const releases = await response.json()
+            this._releases = this._releases.concat(releases.map(r => ({
+                name: r.name,
+                version: r.tag_name,
+                content: sanitizeHtml(marked.parse(r.body ?? '') as string),
+                date: new Date(r.created_at),
+            })))
+            this.lastPage = page
+            this.releasesVersion.bump()
+        } catch (error) {
+            console.error('Could not load release notes:', error)
+        } finally {
+            this.loading = false
+        }
     }
 
-    onScrolled () {
+    onScrolled (): void {
         this.loadReleases(this.lastPage + 1)
     }
-
 }

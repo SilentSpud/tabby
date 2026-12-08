@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import * as yaml from 'js-yaml'
-import { debounce } from 'utils-decorators/dist/esm/debounce/debounce'
-import { Component, Inject, Input, HostBinding, Injector } from '@angular/core'
 import {
+    Injectable,
+    Injector,
+    Inject,
     ConfigService,
     BaseTabComponent,
     HostAppService,
@@ -15,30 +14,44 @@ import {
     AppService,
     LocaleService,
     TranslateService,
+    Version,
+    _,
 } from 'tabby-core'
 
 import { SettingsTabProvider } from '../api'
 import { ReleaseNotesComponent } from './releaseNotesTab.component'
+import { SettingsTabView } from './settingsTab.view'
 
-/** @hidden */
-@Component({
-    selector: 'settings-tab',
-    templateUrl: './settingsTab.component.pug',
-    styleUrls: [
-        './settingsTab.component.scss',
-    ],
-})
+/**
+ * The settings tab (tab model). Its view is [[SettingsTabView]].
+ * @hidden
+ */
+@Injectable()
 export class SettingsTabComponent extends BaseTabComponent {
-    @Input() activeTab: string
-    Platform = Platform
-    configDefaults: any
-    configFile: string
-    isShellIntegrationInstalled = false
-    checkingForUpdate = false
-    updateAvailable = false
-    showConfigDefaults = false
+    static view = SettingsTabView
+    static hostTag = 'settings-tab'
+
     allLanguages = LocaleService.allLanguages
-    @HostBinding('class.pad-window-controls') padWindowControls = false
+    settingsProviders: SettingsTabProvider[]
+    configDefaults: string
+
+    /** Id of the visible page (`application`, `config-file`, or a provider id); an input */
+    get activeTab (): string { this.pageState.track(); return this._activeTab }
+    set activeTab (value: string) { this._activeTab = value || 'application'; this.pageState.bump() }
+    private _activeTab = 'application'
+
+    get isShellIntegrationInstalled (): boolean { this.pageState.track(); return this._shellIntegrationInstalled }
+    private _shellIntegrationInstalled = false
+
+    get checkingForUpdate (): boolean { this.pageState.track(); return this._checkingForUpdate }
+    private _checkingForUpdate = false
+
+    get updateAvailable (): boolean { this.pageState.track(); return this._updateAvailable }
+    private _updateAvailable = false
+
+    private pageState = new Version('settings-tab')
+    private saveTimer: any = null
+    private pendingRestart = false
 
     constructor (
         public config: ConfigService,
@@ -49,85 +62,110 @@ export class SettingsTabComponent extends BaseTabComponent {
         public locale: LocaleService,
         public updater: UpdaterService,
         private app: AppService,
-        @Inject(SettingsTabProvider) public settingsProviders: SettingsTabProvider[],
+        @Inject(SettingsTabProvider) settingsProviders: SettingsTabProvider[],
         translate: TranslateService,
         injector: Injector,
     ) {
         super(injector)
         this.setTitle(translate.instant(_('Settings')))
-        this.settingsProviders = config.enabledServices(this.settingsProviders)
-        this.settingsProviders = this.settingsProviders.filter(x => !!x.getComponentType())
-        this.settingsProviders.sort((a, b) => a.weight - b.weight + a.title.localeCompare(b.title))
-
+        this.settingsProviders = config.enabledServices(settingsProviders)
+            .filter(x => !!x.getComponentType())
+            .sort((a, b) => a.weight - b.weight + a.title.localeCompare(b.title))
         this.configDefaults = yaml.dump(config.getDefaults())
-
-        const onConfigChange = () => {
-            this.configFile = config.readRaw()
-            this.padWindowControls = hostApp.platform === Platform.macOS
-                && config.store.appearance.tabsLocation !== 'top'
-        }
-
-        this.subscribeUntilDestroyed(config.changed$, onConfigChange)
-        onConfigChange()
     }
 
-    async ngOnInit () {
-        this.isShellIntegrationInstalled = await this.platform.isShellIntegrationInstalled()
+    async ngOnInit (): Promise<void> {
+        await this.refreshShellIntegration()
     }
 
-    async toggleShellIntegration () {
-        if (!this.isShellIntegrationInstalled) {
+    /** macOS with tabs not on top: the traffic lights overlap the nav */
+    get padWindowControls (): boolean {
+        return this.hostApp.platform === Platform.macOS
+            && this.config.store.appearance.tabsLocation !== 'top'
+    }
+
+    async toggleShellIntegration (): Promise<void> {
+        if (!this._shellIntegrationInstalled) {
             await this.platform.installShellIntegration()
         } else {
             await this.platform.uninstallShellIntegration()
         }
-        this.isShellIntegrationInstalled = await this.platform.isShellIntegrationInstalled()
+        await this.refreshShellIntegration()
     }
 
-    ngOnDestroy () {
+    ngOnDestroy (): void {
+        this.flushSave()
         this.config.save()
+        super.ngOnDestroy()
     }
 
-    restartApp () {
+    restartApp (): void {
         this.hostApp.relaunch()
     }
 
-    @debounce(500)
-    saveConfiguration (requireRestart?: boolean) {
+    /** Debounced `config.save()` (was `@debounce(500) saveConfiguration`) */
+    saveConfiguration (requireRestart?: boolean): void {
+        this.pendingRestart ||= !!requireRestart
+        clearTimeout(this.saveTimer)
+        this.saveTimer = setTimeout(() => this.flushSave(), 500)
+    }
+
+    /** Runs a pending debounced save now */
+    flushSave (): void {
+        if (this.saveTimer === null) {
+            return
+        }
+        clearTimeout(this.saveTimer)
+        this.saveTimer = null
         this.config.save()
-        if (requireRestart) {
+        if (this.pendingRestart) {
+            this.pendingRestart = false
             this.config.requestRestart()
         }
     }
 
-    saveConfigFile () {
-        if (this.isConfigFileValid()) {
-            this.config.writeRaw(this.configFile)
+    readConfigFile (): string {
+        return this.config.readRaw()
+    }
+
+    async saveConfigFile (content: string): Promise<void> {
+        if (isValidYAML(content)) {
+            await this.config.writeRaw(content)
         }
     }
 
-    showConfigFile () {
+    showConfigFile (): void {
         this.platform.showItemInFolder(this.platform.getConfigPath()!)
     }
 
-    isConfigFileValid () {
+    async checkForUpdates (): Promise<void> {
+        this._checkingForUpdate = true
+        this.pageState.bump()
         try {
-            yaml.load(this.configFile)
-            return true
-        } catch {
-            return false
+            this._updateAvailable = await this.updater.check()
+        } finally {
+            this._checkingForUpdate = false
+            this.pageState.bump()
         }
     }
 
-    async checkForUpdates () {
-        this.checkingForUpdate = true
-        this.updateAvailable = await this.updater.check()
-        this.checkingForUpdate = false
-    }
-
-    showReleaseNotes () {
+    showReleaseNotes (): void {
         this.app.openNewTabRaw({
             type: ReleaseNotesComponent,
         })
+    }
+
+    private async refreshShellIntegration () {
+        this._shellIntegrationInstalled = await this.platform.isShellIntegrationInstalled()
+        this.pageState.bump()
+    }
+}
+
+export function isValidYAML (content: string): boolean {
+    try {
+        yaml.load(content)
+        return true
+    } catch {
+        return false
     }
 }

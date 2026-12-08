@@ -1,10 +1,19 @@
-:host {
+// :host replaced by the host tag (SettingsTabComponent.hostTag)
+settings-tab {
     display: flex;
     flex: auto;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
 
-    >.btn-block {
+    > .settings-tab {
+        display: flex;
+        flex: auto;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .restart-button {
         margin: 20px;
         width: auto;
         flex: none;
@@ -28,7 +37,7 @@
         align-items: center;
     }
 
-    > .content {
+    .settings-content {
         display: flex;
         min-height: 0;
         flex: 1 0 0;
@@ -39,6 +48,16 @@
             flex: none;
             overflow-y: auto;
             flex-wrap: nowrap;
+
+            > .nav-link {
+                text-align: left;
+                border: none;
+                background: none;
+            }
+
+            > .nav-link.active {
+                background: var(--bs-nav-pills-link-active-bg);
+            }
         }
 
         > .tab-content {
@@ -48,24 +67,31 @@
             display: flex;
             flex-direction: column;
 
-            > ::ng-deep .tab-pane {
+            > .tab-pane {
                 padding: 0 30px;
                 min-height: 100%;
+                display: block;
 
-                > settings-tab-body > * {
+                > .settings-tab-body {
                     display: block;
+                    padding-bottom: 20px;
+                    max-width: 600px;
                 }
+            }
+
+            > .tab-pane.config-file-pane {
+                display: flex;
             }
         }
     }
 
-    &.pad-window-controls > .content > .nav {
+    .settings-tab.pad-window-controls .settings-content > .nav {
         padding-top: 40px;
     }
-}
 
-textarea {
-    font-family: 'Source Code Pro', monospace;
-    font-size: 12px;
-    min-height: 120px;
+    textarea {
+        font-family: 'Source Code Pro', monospace;
+        font-size: 12px;
+        min-height: 120px;
+    }
 }
