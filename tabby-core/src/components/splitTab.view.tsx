@@ -1,26 +1,247 @@
+import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import { useService } from '../di'
+import { dragState, draggable, dropList, useSubscription } from '../ui'
+import { AppService } from '../services/app.service'
+import { HotkeysService } from '../services/hotkeys.service'
 import type { TabViewProps } from './tabHost'
-import type { SplitTabComponent } from './splitTab.component'
+import type { BaseTabComponent } from './baseTab.component'
+import type { SplitTabComponent, SplitSpannerInfo, SplitDropZoneInfo } from './splitTab.component'
+import '../ui/elements'
 import './splitTab.view.scss'
+import './splitTabSpanner.component.scss'
+import './splitTabDropZone.component.scss'
+import './splitTabPaneLabel.component.scss'
+
+/** Drag-and-drop group of tab headers, drop zones and pane labels (same value as TAB_DRAG_GROUP in tabHeader.component) */
+const TAB_DRAG_GROUP = 'app-tabs'
+
+/** Was SelfPositioningComponent.setDimensions() */
+function positionStyle (x: number, y: number, w: number, h: number, unit = '%'): JSX.CSSProperties {
+    return {
+        left: `${x}${unit}`,
+        top: `${y}${unit}`,
+        width: w ? `${w}${unit}` : undefined,
+        height: h ? `${h}${unit}` : undefined,
+    }
+}
 
 /**
- * Minimal view of a split tab.
+ * View of a split tab: spanners between panes (drag to resize, double click
+ * to equalize), drop zones that appear while a tab is dragged, and pane
+ * labels (custom titles, and the "rearrange panes" overlay whose labels can
+ * be dragged onto drop zones or the tab bar).
  *
  * Child panes are not rendered here: `SplitTabComponent` inserts each child's
  * host element straight into its own host element (`<split-tab>`) and
- * positions it in [[SplitTabComponent.layout]]. This view only adds an
- * overlay layer for decorations.
- *
- * TODO(ui-core): spanners (`_spanners`, `onSpannerAdjusted`,
- * `onSpannerResizing`), drop zones (`_dropZones`, `onTabDropped`, visible while
- * `_tabDragActive`) and pane labels (`getPaneGeometry`), reading them after
- * `tab.layoutVersion.track()`. Keep a single root element: the host element
- * also holds the child panes, so the view must not render a top-level list.
+ * positions it in [[SplitTabComponent.layout]]. This view is a single overlay
+ * element next to them, and reads the layout after
+ * `tab.layoutVersion.track()`.
  */
 export function SplitTabView (props: TabViewProps<SplitTabComponent>): JSX.Element {
-    const paneCount = () => {
+    const layout = <T, >(read: () => T) => () => {
         props.tab.layoutVersion.track()
-        return props.tab.getAllTabs().length
+        return read()
     }
-    return <div class='split-tab-overlay' data-panes={paneCount()} />
+    const spanners = layout(() => props.tab._spanners)
+    const dropZones = layout(() => props.tab._dropZones)
+    const panes = layout(() => props.tab.getAllTabs())
+
+    return <div class='split-tab-overlay' data-panes={panes().length}>
+        <For each={spanners()}>{spanner => <SplitTabSpanner parent={props.tab} spanner={spanner} />}</For>
+        <For each={dropZones()}>{zone => <SplitTabDropZone parent={props.tab} zone={zone} />}</For>
+        <For each={panes()}>{pane => <SplitTabPaneLabel parent={props.tab} tab={pane} />}</For>
+    </div>
+}
+
+/** Port of `<split-tab-spanner>` */
+export function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpannerInfo }): JSX.Element {
+    const [active, setActive] = createSignal(false)
+    const container = () => props.spanner.container
+    const index = () => props.spanner.index
+    const vertical = () => container().orientation === 'v'
+    const marginOffset = -5
+    let element!: HTMLElement
+
+    const position = () => {
+        props.parent.layoutVersion.track()
+        const c = container()
+        const offset = c.getOffsetRatio(index())
+        return vertical()
+            ? positionStyle(c.x, c.y + c.h * offset, c.w, 0)
+            : positionStyle(c.x + c.w * offset, c.y, 0, c.h)
+    }
+
+    const reset = () => {
+        const c = container()
+        const ratio = (c.ratios[index() - 1] + c.ratios[index()]) / 2
+        c.ratios[index() - 1] = ratio
+        c.ratios[index()] = ratio
+        props.parent.onSpannerAdjusted(props.spanner)
+    }
+
+    let cleanupDrag: (() => void) | null = null
+    onCleanup(() => cleanupDrag?.())
+
+    const onMouseDown = (event: MouseEvent) => {
+        if (event.button !== 0) {
+            return
+        }
+        const parentElement = element.parentElement
+        if (!parentElement) {
+            return
+        }
+        setActive(true)
+        props.parent.onSpannerResizing(true)
+        const isVertical = vertical()
+        const start = isVertical ? event.pageY : event.pageX
+        let current = start
+        const oldPosition = isVertical ? element.offsetTop : element.offsetLeft
+
+        const dragHandler = (dragEvent: MouseEvent) => {
+            current = isVertical ? dragEvent.pageY : dragEvent.pageX
+            const newPosition = oldPosition + (current - start)
+            if (isVertical) {
+                element.style.top = `${newPosition - marginOffset}px`
+            } else {
+                element.style.left = `${newPosition - marginOffset}px`
+            }
+        }
+
+        const offHandler = () => {
+            cleanupDrag?.()
+            setActive(false)
+            props.parent.onSpannerResizing(false)
+
+            const c = container()
+            const i = index()
+            let diff = (current - start) / (isVertical ? parentElement.clientHeight : parentElement.clientWidth)
+            diff = Math.max(diff, -c.ratios[i - 1] + 0.1)
+            diff = Math.min(diff, c.ratios[i] - 0.1)
+
+            if (diff) {
+                c.ratios[i - 1] += diff
+                c.ratios[i] -= diff
+                props.parent.onSpannerAdjusted(props.spanner)
+            } else {
+                // Nothing changed, so the reactive position won't be re-applied: restore it
+                Object.assign(element.style, position())
+            }
+        }
+
+        document.addEventListener('mouseup', offHandler, { passive: true })
+        parentElement.addEventListener('mousemove', dragHandler)
+        cleanupDrag = () => {
+            document.removeEventListener('mouseup', offHandler)
+            parentElement.removeEventListener('mousemove', dragHandler)
+            cleanupDrag = null
+        }
+    }
+
+    return <split-tab-spanner
+        ref={element}
+        class={{ active: active(), h: !vertical(), v: vertical() }}
+        style={position()}
+        onMouseDown={onMouseDown}
+        onDblClick={reset}
+    />
+}
+
+/** Port of `<split-tab-drop-zone>`: accepts a dragged tab (header or pane label) and splits there */
+export function SplitTabDropZone (props: { parent: SplitTabComponent, zone: SplitDropZoneInfo }): JSX.Element {
+    const [highlighted, setHighlighted] = createSignal(false)
+
+    const canActivateFor = (tab: BaseTabComponent) => {
+        const allTabs = props.parent.getAllTabs()
+        const zone = props.zone
+        return !(
+            tab === props.parent ||
+            allTabs.length === 1 && allTabs.includes(tab) ||
+            zone.type === 'relative' && tab === zone.relativeTo ||
+            zone.type === 'absolute' && tab === zone.container.children[zone.position]
+        )
+    }
+
+    const draggedTab = createMemo(() => {
+        const state = dragState()
+        return state?.group === TAB_DRAG_GROUP ? state.data as BaseTabComponent : null
+    })
+    const active = () => {
+        const tab = draggedTab()
+        return !!tab && canActivateFor(tab)
+    }
+
+    return <split-tab-drop-zone
+        class={{ active: active(), highlighted: highlighted() && active() }}
+        style={positionStyle(props.zone.x, props.zone.y, props.zone.w, props.zone.h)}
+    >
+        <div ref={dropList<BaseTabComponent>({
+            group: TAB_DRAG_GROUP,
+            sortable: false,
+            disabled: () => !active(),
+            onEnter: () => setHighlighted(true),
+            onExit: () => setHighlighted(false),
+            onDrop: event => {
+                setHighlighted(false)
+                props.parent.onTabDropped(event.item, props.zone)
+            },
+        })} />
+    </split-tab-drop-zone>
+}
+
+/** Port of `<split-tab-pane-label>`: custom pane title and the "rearrange panes" overlay */
+export function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComponent }): JSX.Element {
+    const hotkeys = useService(HotkeysService)
+    const app = useService(AppService)
+    const [active, setActive] = createSignal(false)
+
+    useSubscription(hotkeys.hotkey$, hotkey => {
+        if (hotkey === 'rearrange-panes' && props.parent.hasFocus) {
+            setActive(true)
+        }
+    })
+    useSubscription(hotkeys.hotkeyOff$, hotkey => {
+        if (hotkey === 'rearrange-panes') {
+            setActive(false)
+        }
+    })
+
+    const geometry = () => {
+        props.parent.layoutVersion.track()
+        return props.parent.getPaneGeometry(props.tab)
+    }
+    const minimized = () => {
+        props.parent.layoutVersion.track()
+        const maximized = props.parent.getMaximizedTab()
+        return !!maximized && maximized !== props.tab
+    }
+    const style = () => {
+        const g = geometry()
+        return g ? positionStyle(g.x, g.y, g.w, g.h) : {}
+    }
+
+    return <split-tab-pane-label
+        class={{ active: active(), positioned: !!geometry(), minimized: minimized() }}
+        style={style()}
+    >
+        <Show when={props.tab.customTitle && props.tab.customTitleVisible}>
+            <div class='custom-name'>{props.tab.customTitle}</div>
+        </Show>
+        <div class='rearrange-overlay'>
+            <div class='rearrange-label' ref={draggable<BaseTabComponent>({
+                data: () => props.tab,
+                group: TAB_DRAG_GROUP,
+                onDragStart: tab => app.emitTabDragStarted(tab),
+                onDragEnd: () => {
+                    setTimeout(() => {
+                        app.emitTabDragEnded()
+                        app.emitTabsChanged()
+                    })
+                },
+            })}>
+                <i class='fa fa-window-maximize me-3' />
+                <label>{props.tab.displayTitle}</label>
+            </div>
+        </div>
+    </split-tab-pane-label>
 }

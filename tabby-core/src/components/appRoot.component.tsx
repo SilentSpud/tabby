@@ -81,6 +81,11 @@ export function AppRoot (): JSX.Element {
     const isMacOS = hostApp.platform === Platform.macOS
     const hasVerticalTabs = () => tabsLocation() === 'left' || tabsLocation() === 'right'
     const thinFrame = () => appearance().frame === 'thin'
+    /**
+     * Frameless windows draw their own buttons on Windows and Linux. Electron
+     * used the native Window Controls Overlay on Windows; Tauri has none.
+     */
+    const drawsWindowButtons = hostApp.platform === Platform.Windows || hostApp.platform === Platform.Linux
 
     /** Same rule as before, except that Windows now draws its own window buttons (no WCO in Tauri) */
     const isTitleBarNeeded = () => appearance().frame === 'full'
@@ -98,7 +103,7 @@ export function AppRoot (): JSX.Element {
         && !chrome.isCornerClaimed('top-left')
     const showTabBarWindowControls = () => thinFrame()
         && !hasVerticalTabs()
-        && !isMacOS
+        && drawsWindowButtons
         && (tabsLocation() === 'top' || hostApp.platform === Platform.Linux)
         && !isTitleBarNeeded()
         && !chrome.isCornerClaimed('top-right')
@@ -212,7 +217,7 @@ export function AppRoot (): JSX.Element {
     >
         <Show when={showTitleBar()}>
             <TitleBar
-                hideControls={isMacOS}
+                hideControls={!drawsWindowButtons}
                 inset={isMacOS && !hostWindow.isFullscreen}
             />
         </Show>
