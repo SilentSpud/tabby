@@ -220,11 +220,11 @@ impl ByteStream for SshChannel {
         if self.output.is_closed() {
             return Ok(());
         }
-        // The pump emits `closed` when the server confirms; if the connection is
-        // already gone there is nobody to confirm.
-        if self.write.close().await.is_err() {
-            self.output.close();
-        }
+        // Closing is final on our side right away: OpenSSH only confirms the close
+        // once the session's process is gone, which may be never. Anything the
+        // server still sends for this channel is dropped by russh.
+        let _ = self.write.close().await;
+        self.output.close();
         Ok(())
     }
 
