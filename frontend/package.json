@@ -1,0 +1,19 @@
+{
+  "name": "tabby-frontend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tabby Solid 2 + Vite frontend (Tauri webview and browser dev build). Runtime libraries and Vite/Vitest live in the root package.json so that tabby-* packages, their tests and the frontend share one copy of solid-js; only TypeScript 5 is local because the Angular build still needs TypeScript 4 at the root.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@xterm/xterm": "^6.0.0",
+    "typescript": "~5.9.3"
+  }
+}

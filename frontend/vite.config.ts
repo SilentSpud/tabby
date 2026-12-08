@@ -1,0 +1,80 @@
+/// <reference types="vitest/config" />
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite'
+import solid from '@solidjs/vite-plugin'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const repoRoot = path.resolve(here, '..')
+
+/**
+ * Packages that must exist exactly once in the page. Two copies of solid-js
+ * silently break reactivity; two copies of rxjs break `instanceof` checks.
+ * Third-party plugins get the same instances through the import map built in
+ * `src/plugins/importMap.ts`.
+ */
+export const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
+
+export default defineConfig({
+    root: here,
+    base: './',
+    plugins: [
+        solid(),
+    ],
+    resolve: {
+        alias: [
+            // webpack-style `~package/...` imports in the existing SCSS
+            { find: /^~(.+)$/, replacement: '$1' },
+            // Solid barrel of tabby-core until the whole package is ported (see SOLID_PORTING.md)
+            { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/solid.ts') },
+        ],
+        dedupe: SHARED_SINGLETONS,
+    },
+    // Services keep Angular-style constructor injection, which needs legacy
+    // decorators and `design:paramtypes` metadata (CONTRACTS 3.3).
+    oxc: {
+        decorator: {
+            legacy: true,
+            emitDecoratorMetadata: true,
+        },
+        typescript: {
+            // matches `useDefineForClassFields: false` of the existing code base
+            removeClassFieldsWithoutInitializer: true,
+        },
+        assumptions: {
+            setPublicClassFields: true,
+        },
+    },
+    css: {
+        preprocessorOptions: {
+            scss: {
+                loadPaths: [path.join(repoRoot, 'node_modules')],
+                quietDeps: true,
+                silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'mixed-decls', 'legacy-js-api', 'if-function'],
+            },
+        },
+    },
+    server: {
+        fs: {
+            allow: [repoRoot],
+        },
+    },
+    build: {
+        target: 'es2022',
+        outDir: 'dist',
+        emptyOutDir: true,
+        sourcemap: true,
+        chunkSizeWarningLimit: 4096,
+    },
+    test: {
+        dir: repoRoot,
+        include: [
+            'frontend/src/**/*.test.{ts,tsx}',
+            'tabby-*/src/**/*.test.{ts,tsx}',
+        ],
+        exclude: ['**/node_modules/**', '**/dist/**'],
+        environment: 'jsdom',
+        setupFiles: [path.join(here, 'src/test/setup.ts')],
+        globals: false,
+    },
+})
