@@ -15,7 +15,7 @@ const repoRoot = path.resolve(here, '..')
  */
 const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     root: here,
     base: './',
     plugins: [
@@ -29,16 +29,19 @@ export default defineConfig({
             { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/index.ts') },
             // the Tauri platform plugin (src/index.ts), loaded by entry.tsx inside the app
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
+            // the browser platform plugin for the tabby-web server (`--mode web`)
+            { find: /^tabby-web$/, replacement: path.join(repoRoot, 'tabby-web/src/index.ts') },
+            { find: /^tabby-linkifier$/, replacement: path.join(repoRoot, 'tabby-linkifier/src/index.ts') },
+            { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'tabby-community-color-schemes/src/index.ts') },
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            // ships only an ESM build (lib/*.mjs) although its `main` names a .js file
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
             { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
             { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
             { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
             { find: /^tabby-ssh$/, replacement: path.join(repoRoot, 'tabby-ssh/src/index.ts') },
             { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'tabby-better-sidebar/src/index.ts') },
-            // @xterm/addon-ligatures 0.10 ships only its ESM build, but its
-            // `main` names a CommonJS file; Vitest's resolver follows `main`
-            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and
@@ -76,7 +79,8 @@ export default defineConfig({
     },
     build: {
         target: 'es2022',
-        outDir: 'dist',
+        // `vite build --mode web`: the Tabby Web flavour (no Tauri), see docs/migration/notes/ui-misc.md
+        outDir: mode === 'web' ? 'dist-web' : 'dist',
         emptyOutDir: true,
         sourcemap: true,
         chunkSizeWarningLimit: 4096,
@@ -96,7 +100,12 @@ export default defineConfig({
                 inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
             },
         },
+        // @xterm/addon-ligatures ships only `lib/*.mjs` while its `main` names a .js
+        // file; Vitest's resolver follows `main` (the app build uses `module`)
+        alias: [
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
+        ],
         setupFiles: [path.join(here, 'src/test/setup.ts')],
         globals: false,
     },
-})
+}))

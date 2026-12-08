@@ -1,6 +1,10 @@
 import { coreUIPlugin, corePlugin, definePlugin, TranslateService, type PluginDefinition } from 'tabby-core'
+import terminalPlugin from 'tabby-terminal'
+import localPlugin from 'tabby-local'
 import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
 import { pickLanguage, poLoader } from './boot/locale'
+import linkifierPlugin from 'tabby-linkifier'
+import communityColorSchemesPlugin from 'tabby-community-color-schemes'
 import settingsPlugin from 'tabby-settings'
 import pluginManagerPlugin from 'tabby-plugin-manager'
 import betterSidebarPlugin from 'tabby-better-sidebar'
@@ -28,22 +32,26 @@ export const frontendPlugin = definePlugin({
  *
  * Ported packages add their `definePlugin()` default export after core, e.g.
  * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
- * listed: tabby-terminal, tabby-local, tabby-ssh, tabby-serial, tabby-telnet,
- * tabby-linkifier, tabby-auto-sudo-password,
- * tabby-community-color-schemes, and tabby-tauri's
+ * listed: tabby-ssh, tabby-serial, tabby-telnet,
+ * tabby-auto-sudo-password (needs tabby-ssh), and tabby-tauri's
  * `tauriIntegrationsPlugin`.
  *
  * The order matters only for non-multi providers (the last one wins) and
  * for the order `bootstrap()` hooks run in. The frontend plugin comes first
  * so the UI language is set before core's bootstrap opens the first tab.
  */
-export function builtinPlugins (platform: PluginDefinition): PluginDefinition[] {
+export function builtinPlugins (platform: PluginDefinition, platformExtras: PluginDefinition[] = []): PluginDefinition[] {
     return [
         frontendPlugin,
         corePlugin,
         platform,
+        terminalPlugin,
+        localPlugin,
+        linkifierPlugin,
+        communityColorSchemesPlugin,
         settingsPlugin,
         pluginManagerPlugin,
         betterSidebarPlugin,
+        ...platformExtras,
     ]
 }

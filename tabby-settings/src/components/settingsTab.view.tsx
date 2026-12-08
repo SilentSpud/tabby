@@ -33,7 +33,7 @@ export function SettingsTabView (props: TabViewProps<SettingsTabComponent>): JSX
 
     return <div class={['settings-tab', { 'pad-window-controls': tab.padWindowControls }]}>
         <Nav value={tab.activeTab} onChange={v => { tab.activeTab = v }} orientation='vertical' class='settings-content'>
-            <Nav.List class='nav-pills'>
+            <Nav.List class='nav-pills flex-column'>
                 <Nav.Link value='application' class='d-flex align-items-center' draggable={false}>
                     <i class='fas fa-fw fa-window-maximize me-2' />
                     <span>{t('Application')}</span>

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Injectable } from '@angular/core'
-import { CommandProvider, AppService, Command, CommandLocation } from 'tabby-core'
+import { Injectable, CommandProvider, AppService, Command, CommandLocation } from 'tabby-core'
+import plusIcon from './icons/plus.svg?raw'
 import { DemoTerminalTabComponent } from './components/terminalTab.component'
 
 /** @hidden */
@@ -15,7 +15,7 @@ export class DemoCommandProvider extends CommandProvider {
     async provide (): Promise<Command[]> {
         return [{
             id: 'web-demo:new-terminal',
-            icon: require('./icons/plus.svg'),
+            icon: plusIcon,
             label: 'New demo terminal',
             locations: [CommandLocation.LeftToolbar, CommandLocation.StartPage],
             run: async () => {

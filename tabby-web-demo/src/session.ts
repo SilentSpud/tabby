@@ -1,22 +1,22 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
-import { Injector, NgZone } from '@angular/core'
 import { BaseSession } from 'tabby-terminal'
 import { Logger, bytesToString, posixPath, stringToBytes } from 'tabby-core'
 
-const currentScript: any = document.currentScript
+/**
+ * Where `data/` (v86, BIOS, ISO, saved state) is served. The page sets
+ * `window.tabbyWebDemoDataPath`; the files are not bundled (about 30 MB).
+ */
+function dataPath (): string {
+    return (window as any).tabbyWebDemoDataPath ?? './data'
+}
 
 export class Session extends BaseSession {
-    private dataPath = window['tabbyWebDemoDataPath'] ?? currentScript.src + '../../../data'
+    private dataPath = dataPath()
     private vm: any
-    private zone: NgZone
     static v86Loaded = false
 
-    constructor (
-        injector: Injector,
-        logger: Logger,
-    ) {
+    constructor (logger: Logger) {
         super(logger)
-        this.zone = injector.get(NgZone)
     }
 
     async start (): Promise<void> {
@@ -35,8 +35,8 @@ export class Session extends BaseSession {
             })
         }
 
-        this.zone.runOutsideAngular(() => {
-            this.vm = new window['V86Starter']({
+        {
+            this.vm = new (window as any).V86Starter({
                 bios: {
                     url: `${this.dataPath}/bios.bin`,
                 },
@@ -54,7 +54,7 @@ export class Session extends BaseSession {
                 disable_keyboard: true,
                 disable_speaker: true,
             })
-        })
+        }
 
         this.vm.add_listener('emulator-ready', () => {
             this.emitMessage('\r\nVM ready, booting\r\n')

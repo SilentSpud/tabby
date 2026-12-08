@@ -1,0 +1,119 @@
+/**
+ * ui-terminal: tabby-terminal / tabby-local Solid components and plugin wiring
+ * on the real core services with the browser platform.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { render } from '@solidjs/web'
+import { createStore, flush } from 'solid-js'
+import { lastValueFrom } from 'rxjs'
+import { ConfigService, InjectorProvider, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
+import { SettingsTabProvider } from 'tabby-settings'
+import { ColorSchemePreview, LoginScriptsSettings, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
+import { EnvironmentEditor, LocalProfilesService, TerminalService } from 'tabby-local'
+import { parseCommandLine, quoteCommandLine } from '../../tabby-local/src/components/commandLineEditor.component'
+import { BOOTSTRAP_DATA } from './boot/boot'
+import { builtinPlugins } from './builtins'
+import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from './platform/browser'
+
+let cleanup: (() => void)[] = []
+
+afterEach(() => {
+    for (const fn of cleanup.reverse()) {
+        fn()
+    }
+    cleanup = []
+    document.body.innerHTML = ''
+})
+
+async function boot (): Promise<Injector> {
+    localStorage.setItem(CONFIG_STORAGE_KEY, 'enableWelcomeTab: false\n')
+    const { injector } = await bootstrapPlugins(builtinPlugins(browserPlatformPlugin), {
+        providers: [{
+            provide: BOOTSTRAP_DATA,
+            useValue: { config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '' },
+        }],
+    })
+    await lastValueFrom(injector.get(ConfigService).ready$)
+    cleanup.push(() => injector.destroy())
+    return injector
+}
+
+function mount (injector: Injector, view: () => any): HTMLElement {
+    const root = document.createElement('div')
+    document.body.append(root)
+    const dispose = render(() => <InjectorProvider value={injector}>{view()}</InjectorProvider>, root)
+    cleanup.push(dispose)
+    flush()
+    return root
+}
+
+function input (el: HTMLInputElement, value: string) {
+    el.value = value
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+describe('command line helpers', () => {
+    it('round-trips quoting and parsing', () => {
+        const line = quoteCommandLine({ command: '/bin/bash', args: ['-c', 'echo "a b"'] })
+        expect(parseCommandLine(line)).toEqual({ command: '/bin/bash', args: ['-c', 'echo "a b"'] })
+        expect(parseCommandLine('')).toEqual({ command: '', args: [] })
+    })
+})
+
+describe('tabby-terminal / tabby-local plugins', () => {
+    it('register their services and providers', async () => {
+        const injector = await boot()
+        expect(injector.get(TerminalService)).toBeTruthy()
+        expect(injector.getAll(ProfileProvider).some(p => p instanceof LocalProfilesService)).toBe(true)
+        expect(injector.getAll(TerminalDecorator).length).toBeGreaterThan(0)
+        expect(injector.getAll(TerminalColorSchemeProvider).length).toBeGreaterThan(0)
+        const settingsIds = injector.getAll(SettingsTabProvider).map(p => p.id)
+        expect(settingsIds).toEqual(expect.arrayContaining(['terminal', 'terminal-appearance', 'terminal-color-scheme']))
+        expect(injector.get(ConfigService).store.terminal.frontend).toBe('xterm-webgl')
+    })
+})
+
+describe('settings components', () => {
+    it('LoginScriptsSettings adds and edits scripts through update()', async () => {
+        const injector = await boot()
+        const [options, setOptions] = createStore<LoginScriptsOptions>({ scripts: [] })
+        const root = mount(injector, () => <LoginScriptsSettings options={options} update={fn => setOptions(fn)} />)
+        const add = [...root.querySelectorAll('button')].find(b => b.textContent?.includes('New item'))!
+        add.click()
+        flush()
+        expect(options.scripts).toHaveLength(1)
+        const [expectInput, sendInput] = root.querySelectorAll<HTMLInputElement>('input')
+        input(expectInput, 'login:')
+        input(sendInput, 'root')
+        flush()
+        expect(options.scripts![0]).toMatchObject({ expect: 'login:', send: 'root' })
+    })
+
+    it('EnvironmentEditor emits on blur and on delete', async () => {
+        const injector = await boot()
+        const changes: Record<string, string>[] = []
+        const root = mount(injector, () => <EnvironmentEditor value={{ FOO: '1' }} onChange={v => changes.push(v)} />)
+        const inputs = root.querySelectorAll<HTMLInputElement>('input')
+        expect(inputs[0].value).toBe('FOO')
+        input(inputs[1], '2')
+        flush()
+        inputs[1].dispatchEvent(new Event('blur'))
+        flush()
+        expect(changes.at(-1)).toEqual({ FOO: '2' })
+        root.querySelector<HTMLButtonElement>('.fa-trash')!.closest('button')!.click()
+        flush()
+        expect(changes.at(-1)).toEqual({})
+    })
+
+    it('ColorSchemePreview renders the scheme colors', async () => {
+        const injector = await boot()
+        const scheme = {
+            name: 'Test', foreground: '#ffffff', background: '#000000', cursor: '#ff0000',
+            colors: Array.from({ length: 16 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`),
+        }
+        const root = mount(injector, () => <ColorSchemePreview scheme={scheme} />)
+        const el = root.querySelector<HTMLElement>('.color-scheme-preview')!
+        expect(el).toBeTruthy()
+        expect(el.innerHTML).toContain('rgb(0, 0, 0)')
+    })
+})

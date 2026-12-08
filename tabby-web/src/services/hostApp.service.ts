@@ -1,6 +1,18 @@
-import Bowser from 'bowser'
-import { Injectable, Injector } from '@angular/core'
-import { HostAppService, Platform } from 'tabby-core'
+import { HostAppService, Injectable, Injector, Platform } from 'tabby-core'
+
+/** The OS the browser runs on, for platform-specific config defaults (was `bowser`) */
+export function detectConfigPlatform (userAgent: string = navigator.userAgent): Platform {
+    if (/Windows/i.test(userAgent)) {
+        return Platform.Windows
+    }
+    if (/Mac OS X|Macintosh|iPhone|iPad/i.test(userAgent)) {
+        return Platform.macOS
+    }
+    if (/Linux|X11|CrOS|Android/i.test(userAgent)) {
+        return Platform.Linux
+    }
+    return Platform.Windows
+}
 
 @Injectable()
 export class WebHostApp extends HostAppService {
@@ -9,8 +21,7 @@ export class WebHostApp extends HostAppService {
     }
 
     get configPlatform (): Platform {
-        const os = Bowser.parse(window.navigator.userAgent).os
-        return Platform[os.name ?? 'Windows'] ?? Platform.Windows
+        return detectConfigPlatform()
     }
 
     // Needed for injector metadata
@@ -22,6 +33,7 @@ export class WebHostApp extends HostAppService {
     }
 
     newWindow (): void {
+        // The app lives in the tabby-web page's iframe; a bare copy would have no connector
         throw new Error('Not implemented')
     }
 

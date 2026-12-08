@@ -1,17 +1,18 @@
 msgid ""
-msgstr ""
-"Content-Type: text/plain; charset=UTF-8\n"
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
 #: tabby-local/src/components/terminalTab.component.ts:113
 msgid "\"{command}\" is still running. Close?"
 msgstr ""
 
-#: tabby-settings/src/components/profilesSettingsTab.component.ts:107
-#: tabby-settings/src/components/profilesSettingsTab.component.ts:97
-msgid "{name} copy"
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:77
+msgid ""
+"A second font family used to display characters missing in the main font"
 msgstr ""
 
 #: tabby-core/src/components/transfersMenu.component.ts:54
+#: tabby-core/src/components/transfersMenu.component.tsx:58
+#: tabby-core/src/components/transfersMenu.component.tsx:77
 msgid "Abort all"
 msgstr ""
 
@@ -23,20 +24,163 @@ msgstr ""
 msgid "Accept a ZMODEM session?"
 msgstr ""
 
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:24
+msgid "Accept and remember key"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:25
+msgid "Accept just this once"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:79
+msgid "Accessibility"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:27
+msgid "Acrylic background"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/commandLineEditor.component.html:24
+#: locale/tmp-html/tabby-local/src/components/environmentEditor.component.html:11
+msgid "Add"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:16
+msgid "Add a port forward"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:115
+msgid "Add a private key"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/multiHotkeyInput.component.html:8
+msgid "Add..."
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:84
+msgid "Additional space between lines"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:22
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:64
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:72
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:124
+msgid "Advanced"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:90
+msgid "Agent"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:134
+msgid "Agent forwarding"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:35
+msgid "Agent pipe path"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:24
+msgid "Agent type"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:196
+msgid "Allows opening .bat files in tabs, but breaks some shells"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:55
+msgid "Allows quickly opening a terminal in the selected folder"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:11
+msgid "Always dark"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:13
+msgid "Always light"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:2
 #: tabby-terminal/src/settings.ts:14
 msgid "Appearance"
 msgstr ""
 
-#: tabby-web/src/services/hostWindow.service.ts:19
-msgid "Are you sure you want to close Tabby? You can disable this prompt in Settings -> Window."
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:4
+msgid "Application"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:515
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:42
+msgid "Application settings"
+msgstr ""
+
+#: tabby-web/src/services/hostWindow.service.ts:27
+msgid ""
+"Are you sure you want to close Tabby? You can disable this prompt in "
+"Settings -> Window."
+msgstr ""
+
+#: tabby-core/src/services/config.service.ts:538
 msgid "Are you sure?"
 msgstr ""
 
-#: tabby-serial/src/components/serialTab.component.ts:93
-#: tabby-serial/src/profiles.ts:88
+#: locale/tmp-html/tabby-local/src/components/commandLineEditor.component.html:18
+msgid "Arguments"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:20
+msgid "Ask before closing the browser tab"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:154
+msgid "Audible"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:74
+msgid "Authentication method"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:71
+msgid "Author"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:60
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:78
+msgid "Auto"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:180
+msgid "Auto-open a terminal on app start"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:48
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:28
+#: tabby-core/src/components/welcomeTab.view.tsx:38
+msgid "Automatic"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:68
+msgid "Automatic Updates"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:57
+msgid "Automatically upload changes and check for updates every minute"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:10
+msgid "Available"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:35
+msgid "Background type"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/inputProcessingSettings.component.html:4
+msgid "Backspace key mode"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:14
+#: tabby-serial/src/components/serialTab.component.ts:90
+#: tabby-serial/src/profiles.ts:110
 msgid "Baud rate"
 msgstr ""
 
@@ -44,73 +188,140 @@ msgstr ""
 msgid "Beginning of the line"
 msgstr ""
 
-#: tabby-core/src/utils.ts:61
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:64
+msgid "Blink cursor"
+msgstr ""
+
+#: tabby-core/src/utils.ts:60
 msgid "Blue"
 msgstr ""
 
-#: tabby-terminal/src/services/multifocus.service.ts:19
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:39
+msgid "Blur"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:28
+msgid "Bold font weight"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:139
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:87
+msgid "Bottom"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:115
+msgid "Bracketed paste (requires shell support)"
+msgstr ""
+
+#: tabby-terminal/src/services/multifocus.service.ts:18
 msgid "Broadcast mode. Click anywhere to cancel."
 msgstr ""
 
-#: tabby-core/src/services/profiles.service.ts:455
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:48
+#: tabby-core/src/services/profiles.service.ts:521
 msgid "Built-in"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:51
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:81
+#: locale/tmp-html/tabby-settings/src/components/hotkeyInputModal.component.html:14
+#: locale/tmp-html/tabby-settings/src/components/setVaultPassphraseModal.component.html:12
+#: locale/tmp-html/tabby-ssh/src/components/sftpCreateDirectoryModal.component.html:10
+#: locale/tmp-html/tabby-ssh/src/components/sftpDeleteModal.component.html:7
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:31
+#: tabby-core/src/components/renameTabModal.component.tsx:32
+#: tabby-core/src/services/profiles.service.ts:248
 #: tabby-electron/src/services/platform.service.ts:185
-#: tabby-electron/src/services/updater.service.ts:127
-#: tabby-local/src/cli.ts:53
+#: tabby-electron/src/services/updater.service.ts:127 tabby-local/src/cli.ts:51
 #: tabby-local/src/components/terminalTab.component.ts:118
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:117
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:79
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:99
-#: tabby-ssh/src/sftpContextMenu.ts:58
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:559
+#: tabby-ssh/src/components/sshProfileSettings.component.ts:104
+#: tabby-ssh/src/sftpContextMenu.ts:79
+#: tabby-tauri/src/services/platform.service.ts:166
+#: tabby-tauri/src/services/updater.service.ts:92
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:487
 #: tabby-terminal/src/cli.ts:34
 msgid "Cancel"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:158
-msgid "Change tab color"
+#: locale/tmp-html/tabby-serial/src/components/serialTab.component.html:4
+msgid "Change baud rate"
 msgstr ""
 
-#: tabby-core/src/services/profiles.service.ts:286
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:12
+msgid "Change the master passphrase"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:13
+msgid "Check for updates"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:186
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:190
+msgid "Ciphers"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSelector.component.html:5
+msgid "Clear"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:328
 msgid "Clear recent profiles"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:50
+#: tabby-terminal/src/commands.ts:201 tabby-terminal/src/hotkeys.ts:50
 msgid "Clear terminal"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:33
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:68
+msgid "Clear terminal after connection"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:100
+msgid "Clipboard"
+msgstr ""
+
+#: locale/tmp-html/tabby-core/src/components/safeModeModal.component.html:7
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:63
+#: locale/tmp-html/tabby-settings/src/components/showSecretModal.component.html:10
+#: tabby-core/src/commands.ts:129
+#: tabby-core/src/components/appRoot.component.tsx:52
 msgid "Close"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:252
+#: tabby-core/src/components/welcomeTab.view.tsx:82
+msgid "Close and never show again"
+msgstr ""
+
+#: tabby-core/src/commands.ts:323 tabby-core/src/hotkeys.ts:252
 msgid "Close focused pane"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:49
+#: tabby-core/src/commands.ts:141
 msgid "Close other tabs"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:28
-#: tabby-core/src/tabContextMenu.ts:34
+#: tabby-core/src/commands.ts:112 tabby-core/src/hotkeys.ts:28
 msgid "Close tab"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:65
+#: tabby-core/src/commands.ts:165
 msgid "Close tabs to the left"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:57
+#: tabby-core/src/commands.ts:153
 msgid "Close tabs to the right"
 msgstr ""
 
-#: tabby-core/src/components/profileTree.component.ts:182
-msgid "Collapse group"
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:189
+msgid "Close the window after closing the last tab"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:157
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:29
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:40
+#: tabby-core/src/commands.ts:233
 msgid "Color"
 msgstr ""
 
@@ -118,12 +329,34 @@ msgstr ""
 msgid "Color scheme"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:84
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:2
+msgid "Color schemes"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/localProfileSettings.component.html:25
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:81
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:240
+msgid "Colors"
+msgstr ""
+
+#: tabby-core/src/commands.ts:223 tabby-core/src/hotkeys.ts:84
 msgid "Combine all tabs into the current tab"
 msgstr ""
 
-#: tabby-core/src/services/commands.service.ts:105
+#: locale/tmp-html/tabby-local/src/components/commandLineEditor.component.html:4
+msgid "Command line"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:13
+msgid "Command's stdin/stdout is used instead of a network connection"
+msgstr ""
+
+#: tabby-core/src/services/commands.service.ts:183
 msgid "Commands"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:26
+msgid "Community"
 msgstr ""
 
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:126
@@ -134,44 +367,93 @@ msgstr ""
 msgid "Config downloaded"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:110
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:115
+msgid "Config file"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:2
 #: tabby-settings/src/settings.ts:73
 msgid "Config sync"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:26
+msgid "Config sync requires an instance of the Tabby Web service."
 msgstr ""
 
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:90
 msgid "Config uploaded"
 msgstr ""
 
-#: tabby-core/src/index.ts:230
-#: tabby-core/src/services/profiles.service.ts:340
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:34
+msgid "Configs"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialTab.component.html:7
+msgid "Connect"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:21
+msgid "Connect through a proxy server"
+msgstr ""
+
+#: tabby-core/src/index.ts:90 tabby-core/src/services/profiles.service.ts:409
 msgid "Connect to \"%s\"..."
 msgstr ""
 
-#: tabby-serial/src/components/serialTab.component.ts:60
-#: tabby-ssh/src/components/sshTab.component.ts:141
-#: tabby-telnet/src/components/telnetTab.component.ts:54
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:17
+msgid "Connect to a different host first and use it as a proxy"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:34
+#: tabby-serial/src/components/serialTab.component.ts:57
+#: tabby-ssh/src/components/sshTab.component.ts:135
+#: tabby-telnet/src/components/telnetTab.component.ts:48
 msgid "Connecting"
 msgstr ""
 
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:244
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:252
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:621
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:841
-#: tabby-terminal/src/tabContextMenu.ts:34
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:7
+msgid "Connection"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:29
+msgid "Connection failed: {error}"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:50
+msgid "Connection name will be used instead"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:61
+msgid "Context menu"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:14
+msgid "Controls the amount of space between elements"
+msgstr ""
+
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:238
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:563
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:802
+#: tabby-terminal/src/commands.ts:184
 msgid "Copied"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:30
+#: tabby-terminal/src/commands.ts:175
 msgid "Copy"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:70
-#: tabby-terminal/src/tabContextMenu.ts:70
+#: tabby-terminal/src/commands.ts:53 tabby-terminal/src/hotkeys.ts:70
 msgid "Copy current path"
 msgstr ""
 
-#: tabby-electron/src/sftpContextMenu.ts:28
+#: tabby-electron/src/sftpContextMenu.ts:29
+#: tabby-tauri/src/sftpContextMenu.ts:29
 msgid "Copy full path"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:103
+msgid "Copy on select"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:146
@@ -186,30 +468,107 @@ msgstr ""
 msgid "Copy to clipboard"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:500
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:109
+msgid "Copy with formatting"
+msgstr ""
+
+#: tabby-core/src/services/config.service.ts:522
 msgid "Could not decrypt config"
 msgstr ""
 
-#: tabby-ssh/src/components/sshTab.component.ts:114
+#: tabby-ssh/src/components/sshTab.component.ts:107
 msgid "Could not set up port forward on {host}"
 msgstr ""
 
-#: tabby-ssh/src/sftpContextMenu.ts:30
+#: locale/tmp-html/tabby-ssh/src/components/sftpCreateDirectoryModal.component.html:9
+msgid "Create"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:13
+#: tabby-ssh/src/sftpContextMenu.ts:33
 msgid "Create directory"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:209
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:97
+msgid "Current"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:3
+msgid "Current color scheme"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:17
+msgid "Current host key fingerprint"
+msgstr ""
+
+#: tabby-core/src/commands.ts:396
 msgid "Current process: {name}"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:268
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:51
+msgid "Cursor shape"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:46
+msgid "Custom"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:90
+msgid "Custom CSS"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:31
+msgid "Dark mode"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:26
+msgid "Data bits"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:75
+msgid "Debugging"
+msgstr ""
+
+#: tabby-core/src/commands.ts:340 tabby-core/src/hotkeys.ts:268
 msgid "Decrease horizontal split size"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:260
+#: tabby-core/src/commands.ts:338 tabby-core/src/hotkeys.ts:260
 msgid "Decrease vertical split size"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:100
+msgid "Default \"Connect to\" type"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:101
+msgid "Default connection type used by quick connect feature (ex. SSH, Telnet)"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:8
+msgid "Default profile for new tabs"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:39
+msgid "Default profile group settings"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:109
+msgid "Default profile settings"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:119
+msgid "Defaults"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:6
+msgid "Defaults for {type}"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:47
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:56
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:33
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:8
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:116
 #: tabby-settings/src/components/editProfileGroupModal.component.ts:130
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:149
@@ -217,8 +576,7 @@ msgstr ""
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:247
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:337
 #: tabby-settings/src/components/vaultSettingsTab.component.ts:59
-#: tabby-ssh/src/sftpContextMenu.ts:57
-#: tabby-ssh/src/sftpContextMenu.ts:65
+#: tabby-ssh/src/sftpContextMenu.ts:69 tabby-ssh/src/sftpContextMenu.ts:78
 #: tabby-terminal/src/components/colorSchemeSettingsForMode.component.ts:91
 #: tabby-terminal/src/components/loginScriptsSettings.component.ts:32
 msgid "Delete"
@@ -228,10 +586,6 @@ msgstr ""
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:231
 #: tabby-terminal/src/components/colorSchemeSettingsForMode.component.ts:89
 msgid "Delete \"{name}\"?"
-msgstr ""
-
-#: tabby-ssh/src/sftpContextMenu.ts:53
-msgid "Delete {fullPath}?"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:42
@@ -262,11 +616,55 @@ msgstr ""
 msgid "Delete vault contents?"
 msgstr ""
 
-#: tabby-ssh/src/components/sshTab.component.ts:229
-#: tabby-telnet/src/components/telnetTab.component.ts:83
-#: tabby-terminal/src/api/connectableTerminalTab.component.ts:36
-#: tabby-terminal/src/tabContextMenu.ts:106
-#: tabby-terminal/src/tabContextMenu.ts:110
+#: tabby-ssh/src/sftpContextMenu.ts:74
+msgid "Delete {fullPath}?"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpDeleteModal.component.html:3
+msgid "Deleting"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:166
+msgid "Desktop notifications"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:8
+msgid "Device"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:10
+msgid "Direct"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:54
+msgid "Disable"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:211
+msgid "Disable GPU acceleration"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:218
+msgid "Disable Touch Bar"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:49
+msgid "Disable dynamic tab title"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:232
+msgid "Disable fluent background while dragging"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:48
+msgid "Disabled"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialTab.component.html:5
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:26
+#: tabby-ssh/src/components/sshTab.component.ts:223
+#: tabby-telnet/src/components/telnetTab.component.ts:77
+#: tabby-terminal/src/commands.ts:145 tabby-terminal/src/commands.ts:152
 msgid "Disconnect"
 msgstr ""
 
@@ -274,37 +672,81 @@ msgstr ""
 msgid "Disconnect current tab (Serial/Telnet/SSH)"
 msgstr ""
 
-#: tabby-ssh/src/components/sshTab.component.ts:227
-#: tabby-telnet/src/components/telnetTab.component.ts:81
+#: tabby-ssh/src/components/sshTab.component.ts:221
+#: tabby-telnet/src/components/telnetTab.component.ts:75
 msgid "Disconnect from {host}?"
 msgstr ""
 
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:30
+msgid "Display images via Sixel escape sequences"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:92
+msgid "Display on"
+msgstr ""
+
 #: tabby-core/src/components/transfersMenu.component.ts:55
+#: tabby-core/src/components/transfersMenu.component.tsx:58
 msgid "Do not abort"
 msgstr ""
 
-#: tabby-ssh/src/components/sshTab.component.ts:230
-#: tabby-telnet/src/components/telnetTab.component.ts:84
+#: tabby-ssh/src/components/sshTab.component.ts:224
+#: tabby-telnet/src/components/telnetTab.component.ts:78
 msgid "Do not close"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:80
+#: tabby-core/src/components/unlockVaultModal.component.tsx:49
+#: tabby-core/src/components/unlockVaultModal.component.tsx:54
+msgid "Do not remember"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:104
+msgid "Dock always on top"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:74
+msgid "Dock the terminal"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:111
+msgid "Docked terminal size"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:118
+msgid "Docked terminal space"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:71
+msgid "Docking"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:81
+msgid "Double-click selection will stop at these characters"
+msgstr ""
+
+#: tabby-core/src/commands.ts:290
 msgid "Down"
 msgstr ""
 
-#: tabby-ssh/src/sftpContextMenu.ts:45
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:46
+#: tabby-ssh/src/sftpContextMenu.ts:59
 msgid "Download"
 msgstr ""
 
-#: tabby-ssh/src/sftpContextMenu.ts:38
+#: tabby-ssh/src/sftpContextMenu.ts:47
 msgid "Download directory"
 msgstr ""
 
 #: tabby-electron/src/services/platform.service.ts:325
+#: tabby-tauri/src/services/platform.service.ts:284
 msgid "Download here"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:145
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:23
+msgid "Draw bold text in bright colors"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:53
 msgid "Duplicate"
 msgstr ""
 
@@ -312,46 +754,107 @@ msgstr ""
 msgid "Duplicate an existing profile"
 msgstr ""
 
-#: tabby-local/src/tabContextMenu.ts:72
+#: tabby-local/src/commands.ts:108
 msgid "Duplicate as administrator"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:68
-#: tabby-core/src/tabContextMenu.ts:146
+#: tabby-core/src/commands.ts:189 tabby-core/src/hotkeys.ts:68
 msgid "Duplicate tab"
 msgstr ""
 
-#: tabby-core/src/components/profileTree.component.ts:187
-msgid "Edit group"
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:155
+msgid ""
+"Duplicated and restored tabs will start in the last working directory, if "
+"the remote shell is set up to report it (see the \"Shell working directory "
+"reporting\" wiki page)"
 msgstr ""
 
-#: tabby-electron/src/sftpContextMenu.ts:34
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:6
+msgid "Edit"
+msgstr ""
+
+#: tabby-electron/src/sftpContextMenu.ts:40
+#: tabby-tauri/src/sftpContextMenu.ts:40
 msgid "Edit locally"
 msgstr ""
 
-#: tabby-core/src/components/profileTree.component.ts:170
-msgid "Edit profile"
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:55
+msgid "Enable"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:61
+#: tabby-core/src/components/welcomeTab.view.tsx:67
+msgid "Enable analytics"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:82
+msgid "Enable animations"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:69
+msgid "Enable automatic installation of updates when they become available."
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:225
+msgid "Enable fluent background option"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:16
+msgid "Enable font ligatures"
+msgstr ""
+
+#: tabby-core/src/components/welcomeTab.view.tsx:75
+msgid "Enable global hotkey (Ctrl-Space)"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:41
+msgid "Encrypt config file"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:26
 msgid "End of the line"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:504
-#: tabby-core/src/services/config.service.ts:518
+#: locale/tmp-html/tabby-local/src/components/localProfileSettings.component.html:20
+msgid "Environment"
+msgstr ""
+
+#: tabby-core/src/services/config.service.ts:526
+#: tabby-core/src/services/config.service.ts:541
 msgid "Erase config"
 msgstr ""
 
-#: tabby-core/src/components/profileTree.component.ts:182
-msgid "Expand group"
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:12
+msgid "Erase the Vault"
 msgstr ""
 
-#: tabby-electron/src/terminalContextMenu.ts:23
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:6
+msgid "Error in {plugin}:"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/loginScriptsSettings.component.html:10
+msgid "Exact match"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/environmentEditor.component.html:15
+msgid "Example:"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:226
+msgid "Experimental Windows 10 background style known to cause issues"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:32
+msgid "Export"
+msgstr ""
+
+#: tabby-electron/src/terminalContextMenu.ts:27
+#: tabby-tauri/src/terminalContextMenu.ts:26
 msgid "Export to file"
 msgstr ""
 
 #: tabby-ssh/src/components/sshPortForwardingModal.component.ts:28
-#: tabby-ssh/src/session/ssh.ts:506
+#: tabby-ssh/src/session/ssh.ts:529
 msgid "Failed to forward port {fw}"
 msgstr ""
 
@@ -359,19 +862,49 @@ msgstr ""
 msgid "Failed to stop forwarding {fw}"
 msgstr ""
 
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:76
+msgid "Fallback font"
+msgstr ""
+
+#: locale/tmp-html/tabby-core/src/components/transfersMenu.component.html:3
+#: tabby-core/src/components/transfersMenu.component.tsx:76
+msgid "File transfers"
+msgstr ""
+
 #: tabby-settings/src/components/vaultSettingsTab.component.ts:103
 msgid "File: {description}"
 msgstr ""
 
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:10
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:9
 msgid "Filter"
 msgstr ""
 
-#: tabby-core/src/components/profileTree.component.ts:226
-msgid "Filter results"
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:154
+msgid "Fixed"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:82
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:159
+msgid "Flash taskbar"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:160
+msgid ""
+"Flash the taskbar or dock icon when the terminal bell rings and the window "
+"is not focused"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:130
+msgid ""
+"Flatten pasted text into a single line for terminals that do not support "
+"multiline paste"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:233
+msgid "Fluent background sometimes causes drag lag"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:85
 msgid "Focus all panes"
 msgstr ""
 
@@ -379,7 +912,7 @@ msgstr ""
 msgid "Focus all panes at once (broadcast)"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:75
+#: tabby-terminal/src/commands.ts:64
 msgid "Focus all tabs"
 msgstr ""
 
@@ -387,73 +920,252 @@ msgstr ""
 msgid "Focus all tabs at once (broadcast)"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:208
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:203
+msgid "Focus follows mouse"
+msgstr ""
+
+#: tabby-core/src/commands.ts:336 tabby-core/src/hotkeys.ts:208
 msgid "Focus next pane"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:212
-#: tabby-core/src/hotkeys.ts:216
-#: tabby-core/src/hotkeys.ts:220
-#: tabby-core/src/hotkeys.ts:224
-#: tabby-core/src/hotkeys.ts:228
-#: tabby-core/src/hotkeys.ts:232
-#: tabby-core/src/hotkeys.ts:236
-#: tabby-core/src/hotkeys.ts:240
+#: tabby-core/src/hotkeys.ts:212 tabby-core/src/hotkeys.ts:216
+#: tabby-core/src/hotkeys.ts:220 tabby-core/src/hotkeys.ts:224
+#: tabby-core/src/hotkeys.ts:228 tabby-core/src/hotkeys.ts:232
+#: tabby-core/src/hotkeys.ts:236 tabby-core/src/hotkeys.ts:240
 #: tabby-core/src/hotkeys.ts:244
 msgid "Focus pane {number}"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:204
+#: tabby-core/src/commands.ts:335 tabby-core/src/hotkeys.ts:204
 msgid "Focus previous pane"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:188
+#: tabby-core/src/commands.ts:331 tabby-core/src/hotkeys.ts:188
 msgid "Focus the pane above"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:192
+#: tabby-core/src/commands.ts:332 tabby-core/src/hotkeys.ts:192
 msgid "Focus the pane below"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:196
+#: tabby-core/src/commands.ts:333 tabby-core/src/hotkeys.ts:196
 msgid "Focus the pane on the left"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:200
+#: tabby-core/src/commands.ts:334 tabby-core/src/hotkeys.ts:200
 msgid "Focus the pane on the right"
 msgstr ""
 
-#: tabby-core/src/theme.ts:8
+#: tabby-core/src/theme.ts:9
 msgid "Follow the color scheme"
 msgstr ""
 
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:5
+msgid "Font"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:197
+msgid "For keyboard shortcuts"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:53
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:32
 msgid "Force CR"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:55
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:34
 msgid "Force CRLF"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:54
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:33
 msgid "Force LF"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:25
+msgid "Forces a specific SSH agent connection type."
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:105
+msgid "Forget"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:45
+msgid "Forward port"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingModal.component.html:3
+msgid "Forwarded ports"
 msgstr ""
 
 #: tabby-ssh/src/components/sshPortForwardingModal.component.ts:26
 msgid "Forwarded {fw}"
 msgstr ""
 
-#: tabby-core/src/utils.ts:62
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:46
+msgid "From color scheme"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:9
+msgid "From system"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:44
+msgid "From theme"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:6
+msgid "Frontend"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:61
+msgid "Full"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/localProfileSettings.component.html:3
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:3
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:3
+#: locale/tmp-html/tabby-telnet/src/components/telnetProfileSettings.component.html:3
+msgid "General"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:18
+msgid "Generate 256-color palette"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:21
+msgid "Generate a pre-filled GitHub issue"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:19
+msgid "Generate extended 256-color palette from your base 16 colors"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:24
+msgid "Get"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:18
+msgid "Get it from the Tabby Web settings window"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:29
+msgid "Gives the window a blurred transparent background"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:39
+msgid "Go up"
+msgstr ""
+
+#: tabby-core/src/utils.ts:61
 msgid "Green"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:16
+msgid "Group"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:24
+msgid "HTTP proxy"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:61
+msgid "HTTP proxy host"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:65
+msgid "HTTP proxy port"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:208
+msgid "Hacks"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:25
+msgid "Harmonious palette"
+msgstr ""
+
+#: tabby-core/src/components/welcomeTab.view.tsx:68
+msgid "Help track the number of Tabby installs across the world!"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:45
+msgid "Help translate Tabby"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:32
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:45
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:21
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:26
 msgid "Hexadecimal"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:54
+msgid "Hide"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:67
+msgid "Hide Tabby from tray or menu bar."
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:183
+msgid "Hide tab close button"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:165
+msgid "Hide tab index"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:177
+msgid "Hide tab options button"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:66
+msgid "Hide tray icon"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:125
+msgid "Hide window on focus loss"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:126
+msgid "Hides the docked terminal when you click away."
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:25
+msgid "Homepage"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:34
+#: locale/tmp-html/tabby-telnet/src/components/telnetProfileSettings.component.html:6
+msgid "Host"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:220
+msgid "Host key"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:3
+msgid "Host key verification"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/hotkeySettingsTab.component.html:2
 #: tabby-settings/src/settings.ts:15
 msgid "Hotkeys"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:91
+msgid "How Tabby presents itself through environment vars"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:17
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:20
+msgid "Icon"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:84
+msgid "If disabled, only custom profiles will show up in the profile selector"
 msgstr ""
 
 #: tabby-terminal/src/features/zmodem.ts:69
@@ -461,39 +1173,77 @@ msgid "If you have not requested it, it could be a sign of malicious activity."
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:23
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:19
 msgid "Immediately echoes your input locally"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:56
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:35
 msgid "Implicit CR in every LF"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:57
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:36
 msgid "Implicit LF in every CR"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:264
+#: tabby-core/src/commands.ts:339 tabby-core/src/hotkeys.ts:264
 msgid "Increase horizontal split size"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:256
+#: tabby-core/src/commands.ts:337 tabby-core/src/hotkeys.ts:256
 msgid "Increase vertical split size"
 msgstr ""
 
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:91
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:250
+#: locale/tmp-html/tabby-telnet/src/components/telnetProfileSettings.component.html:21
+msgid "Input"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:18
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:18
 msgid "Input is sent as you type"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/streamProcessingSettings.component.html:4
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:89
+msgid "Input mode"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/streamProcessingSettings.component.html:15
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:93
+msgid "Input newlines"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:154
 msgid "Insert new line"
 msgstr ""
 
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:37
+msgid "Installed"
+msgstr ""
+
 #: tabby-electron/src/services/updater.service.ts:124
+#: tabby-tauri/src/services/updater.service.ts:89
 msgid "Installing the update will close all tabs and restart Tabby."
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:66
 msgid "Intelligent Ctrl-C (copy/abort)"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:94
+msgid "Interactive"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:125
+msgid "Invalid syntax"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:16
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:43
+msgid "Jump host"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:34
@@ -504,6 +1254,7 @@ msgstr ""
 msgid "Jump to previous word"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:61
 #: tabby-settings/src/components/editProfileGroupModal.component.ts:131
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:150
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:234
@@ -512,14 +1263,48 @@ msgstr ""
 #: tabby-terminal/src/components/colorSchemeSettingsForMode.component.ts:92
 #: tabby-terminal/src/components/loginScriptsSettings.component.ts:33
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:51
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:30
 msgid "Keep"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:168
+msgid "Keep Alive Interval (Milliseconds)"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:105
+msgid "Keep docked terminal always on top"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:86
+msgid "Key"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:200
+msgid "Key exchange"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:36
+msgid "Keyboard"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/keyboardInteractiveAuthPanel.component.html:2
+msgid "Keyboard-interactive auth"
 msgstr ""
 
 #: tabby-local/src/components/terminalTab.component.ts:117
 msgid "Kill"
 msgstr ""
 
-#: tabby-ssh/src/tabContextMenu.ts:32
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:45
+#: tabby-core/src/components/welcomeTab.view.tsx:32
+msgid "Language"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:11
+msgid "Last known host key fingerprint"
+msgstr ""
+
+#: tabby-ssh/src/commands.ts:46
 msgid "Launch WinSCP"
 msgstr ""
 
@@ -527,16 +1312,41 @@ msgstr ""
 msgid "Launch WinSCP for current SSH session"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:81
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:31
+#: locale/tmp-html/tabby-ssh/src/components/sshTab.component.html:7
+msgid "Learn how to allow Tabby to detect remote shell's working directory."
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:26
+msgid "Learn more"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:141
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:83
+#: tabby-core/src/commands.ts:291
 msgid "Left"
 msgstr ""
 
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:40
+msgid "Lets the shell handle Meta key instead of OS"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:36
+msgid "Light mode"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:27
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:20
 msgid "Line by line"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:28
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:20
 msgid "Line editor, input is sent after you press Enter"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:83
+msgid "Line padding"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:142
@@ -547,7 +1357,21 @@ msgstr ""
 msgid "Load terminal state (debug)"
 msgstr ""
 
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:36
+msgid "Loading"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:37
+msgid "Loading configs..."
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:39
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:5
+msgid "Local"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:22
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:19
 msgid "Local echo"
 msgstr ""
 
@@ -555,19 +1379,46 @@ msgstr ""
 msgid "Local terminal"
 msgstr ""
 
-#: tabby-core/src/services/profiles.service.ts:323
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:86
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:245
+#: locale/tmp-html/tabby-telnet/src/components/telnetProfileSettings.component.html:16
+msgid "Login scripts"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:57
+msgid "Long-click for context menu"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:392
 msgid "Manage profiles"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:184
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:174
+msgid "Max Keep Alive Count"
+msgstr ""
+
+#: tabby-core/src/commands.ts:330 tabby-core/src/hotkeys.ts:184
 msgid "Maximize the active pane"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:56
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:88
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:70
+msgid "Minimum contrast ratio"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:42
+msgid "Modified on {date}"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:53
+msgid "Mouse"
+msgstr ""
+
+#: tabby-core/src/commands.ts:217 tabby-core/src/hotkeys.ts:56
 msgid "Move tab to the left"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:60
+#: tabby-core/src/commands.ts:218 tabby-core/src/hotkeys.ts:60
 msgid "Move tab to the right"
 msgstr ""
 
@@ -575,26 +1426,70 @@ msgstr ""
 msgid "Move to \"Ungrouped\""
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:204
+msgid "Moving the mouse over an inactive pane will cause it to activate"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:9
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:12
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:13
+msgid "Name"
+msgstr ""
+
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:60
 msgid "Name for the new config"
 msgstr ""
 
-#: tabby-local/src/tabContextMenu.ts:53
+#: locale/tmp-html/tabby-ssh/src/components/sftpCreateDirectoryModal.component.html:3
+msgid "Name for the new directory"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:57
+msgid "Native"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:25
+msgid "New"
+msgstr ""
+
+#: tabby-electron/src/services/dockMenu.service.ts:65
+#: tabby-tauri/src/services/dockMenu.service.ts:76
+msgid "New Window"
+msgstr ""
+
+#: tabby-local/src/commands.ts:78
 msgid "New admin tab"
+msgstr ""
+
+#: tabby-local/src/commands.ts:89
+msgid "New admin tab with profile: {profile}"
 msgstr ""
 
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:58
 msgid "New config on {platform}"
 msgstr ""
 
-#: tabby-settings/src/components/vaultSettingsTab.component.ts:140
+#: locale/tmp-html/tabby-terminal/src/components/loginScriptsSettings.component.html:16
+msgid "New item"
+msgstr ""
+
+#: tabby-settings/src/components/vaultSettingsTab.component.ts:144
 msgid "New name"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:176
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:27
+msgid "New profile"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:28
+msgid "New profile group"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:104
 msgid "New profile name"
 msgstr ""
 
+#: tabby-core/src/components/appRoot.component.tsx:60
 #: tabby-local/src/hotkeys.ts:10
 msgid "New tab"
 msgstr ""
@@ -603,38 +1498,60 @@ msgstr ""
 msgid "New tab: {profile}"
 msgstr ""
 
-#: tabby-local/src/buttonProvider.ts:20
-#: tabby-local/src/tabContextMenu.ts:27
+#: tabby-local/src/commands.ts:30
 msgid "New terminal"
 msgstr ""
 
-#: tabby-electron/src/hotkeys.ts:10
+#: tabby-local/src/commands.ts:61
+msgid "New terminal with profile: {profile}"
+msgstr ""
+
+#: tabby-electron/src/hotkeys.ts:10 tabby-local/src/commands.ts:40
+#: tabby-tauri/src/hotkeys.ts:10
 msgid "New window"
 msgstr ""
 
-#: tabby-electron/src/services/dockMenu.service.ts:63
-msgid "New Window"
-msgstr ""
-
-#: tabby-local/src/tabContextMenu.ts:37
+#: tabby-local/src/commands.ts:50
 msgid "New with profile"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:40
+#: tabby-core/src/commands.ts:213 tabby-core/src/hotkeys.ts:40
 msgid "Next tab"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:48
+#: tabby-core/src/commands.ts:215 tabby-core/src/hotkeys.ts:48
 msgid "Next tab (MRU order)"
 msgstr ""
 
-#: tabby-core/src/utils.ts:60
+#: tabby-core/src/utils.ts:59
 msgid "No color"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:49
+msgid "No files match the filter \"{{filterText}}\""
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:91
+msgid "No modifier"
+msgstr ""
+
+#: tabby-serial/src/profiles.ts:95
+msgid "No serial ports found"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:41
+msgid "None"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:17
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:40
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:18
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:25
 msgid "Normal"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:22
+msgid "Normal font weight"
 msgstr ""
 
 #: tabby-terminal/src/components/searchPanel.component.ts:108
@@ -642,33 +1559,16 @@ msgstr ""
 msgid "Not found"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:234
+#: tabby-core/src/commands.ts:428
 msgid "Notify on activity"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:212
+#: tabby-core/src/commands.ts:403
 msgid "Notify when done"
 msgstr ""
 
-#: tabby-electron/src/services/platform.service.ts:184
-msgid "Open"
-msgstr ""
-
-#: tabby-settings/src/hotkeys.ts:11
-msgid "Open Settings"
-msgstr ""
-
-#: tabby-settings/src/hotkeys.ts:25
-msgid "Open settings tab: {tab}"
-msgstr ""
-
-#: tabby-ssh/src/hotkeys.ts:18
-#: tabby-ssh/src/tabContextMenu.ts:25
-msgid "Open SFTP panel"
-msgstr ""
-
-#: tabby-core/src/utils.ts:63
-msgid "Orange"
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:17
+msgid "Number of lines kept in the buffer"
 msgstr ""
 
 #: tabby-electron/src/shells/macDefault.ts:25
@@ -679,12 +1579,93 @@ msgstr ""
 msgid "OS default ({name})"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:79
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:150
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:60
+msgid "Off"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:72
+msgid "Official"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:26
+msgid "On Discord"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:57
+msgid "Only close the tab when session is explicitly terminated"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:46
+msgid "Opacity"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:248
+#: tabby-electron/src/services/platform.service.ts:184
+#: tabby-tauri/src/services/platform.service.ts:165
+msgid "Open"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:77
+msgid "Open DevTools"
+msgstr ""
+
+#: tabby-ssh/src/commands.ts:30 tabby-ssh/src/hotkeys.ts:18
+msgid "Open SFTP panel"
+msgstr ""
+
+#: tabby-settings/src/hotkeys.ts:11
+msgid "Open Settings"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:376
+msgid "Open all in group"
+msgstr ""
+
+#: tabby-settings/src/hotkeys.ts:25
+msgid "Open settings tab: {tab}"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:247
+msgid "Open {count} profiles?"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/loginScriptsSettings.component.html:10
+msgid "Optional"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:11
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:38
+msgid "Options"
+msgstr ""
+
+#: tabby-core/src/utils.ts:62
+msgid "Orange"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:46
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:26
 msgid "Output is shown as a hexdump"
 msgstr ""
 
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:41
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:25
 msgid "Output is shown as it is received"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/streamProcessingSettings.component.html:23
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:97
+msgid "Output mode"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/streamProcessingSettings.component.html:34
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:101
+msgid "Output newlines"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:42
+msgid "Override X11 display"
 msgstr ""
 
 #: tabby-settings/src/components/configSyncSettingsTab.component.ts:98
@@ -703,6 +1684,27 @@ msgstr ""
 msgid "Overwrite the local config and start syncing?"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:196
+msgid "Pane resize step"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:193
+msgid "Panes"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:13
+msgid "Parent Group"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:38
+msgid "Parity"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:67
+msgid ""
+"Partial config sync is not possible when the config is encrypted via Vault."
+msgstr ""
+
 #: tabby-terminal/src/components/inputProcessingSettings.component.ts:17
 msgid "Pass-through"
 msgstr ""
@@ -711,9 +1713,14 @@ msgstr ""
 msgid "Passphrase for a private key with hash {hash}..."
 msgstr ""
 
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:558
-#: tabby-terminal/src/cli.ts:33
-#: tabby-terminal/src/tabContextMenu.ts:39
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:100
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:82
+msgid "Password"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:62
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:486
+#: tabby-terminal/src/cli.ts:33 tabby-terminal/src/commands.ts:190
 msgid "Paste"
 msgstr ""
 
@@ -725,8 +1732,16 @@ msgstr ""
 msgid "Paste from clipboard"
 msgstr ""
 
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:565
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:63
+msgid "Paste if no selection, else copy"
+msgstr ""
+
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:493
 msgid "Paste multiple lines?"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:74
+msgid "Paste on middle-click"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:150
@@ -737,7 +1752,11 @@ msgstr ""
 msgid "Paste terminal state (debug)"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:150
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:43
+msgid "Path or address of the local X11 socket"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalToolbar.component.html:4
 msgid "Pin"
 msgstr ""
 
@@ -745,55 +1764,102 @@ msgstr ""
 msgid "Pin or unpin tab"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:151
+#: tabby-core/src/commands.ts:198
 msgid "Pin tab"
 msgstr ""
 
-#: tabby-serial/src/components/serialTab.component.ts:65
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:3
+msgid "Plugins"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:4
+msgid "Plugins folder"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:38
+#: locale/tmp-html/tabby-telnet/src/components/telnetProfileSettings.component.html:10
+msgid "Port"
+msgstr ""
+
+#: tabby-serial/src/components/serialTab.component.ts:62
 msgid "Port opened"
 msgstr ""
 
-#: tabby-terminal/src/api/connectableTerminalTab.component.ts:87
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:119
+#: locale/tmp-html/tabby-ssh/src/components/sshTab.component.html:12
+msgid "Ports"
+msgstr ""
+
+#: tabby-terminal/src/api/connectableTerminalTab.component.ts:70
 msgid "Press any key to reconnect"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:44
+#: locale/tmp-html/tabby-settings/src/components/hotkeyInputModal.component.html:3
+msgid "Press the key now"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:21
+msgid "Prevents accidental closing"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:116
+msgid "Prevents accidental execution of pasted commands"
+msgstr ""
+
+#: tabby-core/src/commands.ts:214 tabby-core/src/hotkeys.ts:44
 msgid "Previous tab"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:52
+#: tabby-core/src/commands.ts:216 tabby-core/src/hotkeys.ts:52
 msgid "Previous tab (MRU order)"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:220
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:108
+msgid "Private keys"
+msgstr ""
+
+#: tabby-core/src/commands.ts:413
 msgid "Process completed"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:176
+#: tabby-core/src/commands.ts:357
 msgid "Profile name"
 msgstr ""
 
-#: tabby-electron/src/services/dockMenu.service.ts:42
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:2
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:4
+#: tabby-electron/src/services/dockMenu.service.ts:44
+#: tabby-tauri/src/services/dockMenu.service.ts:60
 msgid "Profiles"
 msgstr ""
 
-#: tabby-core/src/commands.ts:32
-#: tabby-settings/src/settings.ts:58
+#: tabby-core/src/commands.ts:71 tabby-settings/src/settings.ts:58
 msgid "Profiles & connections"
 msgstr ""
 
-#: tabby-core/src/utils.ts:64
+#: locale/tmp-html/tabby-local/src/components/commandLineEditor.component.html:12
+msgid "Program"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:30
+msgid "Proxy command"
+msgstr ""
+
+#: tabby-core/src/utils.ts:63
 msgid "Purple"
 msgstr ""
 
-#: tabby-core/src/index.ts:229
-#: tabby-core/src/services/profiles.service.ts:339
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:42
+msgid "Puts all of Tabby's configuration into the vault"
+msgstr ""
+
+#: tabby-core/src/index.ts:89 tabby-core/src/services/profiles.service.ts:408
 msgid "Quick connect"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:487
-#: tabby-core/src/services/config.service.ts:505
-#: tabby-core/src/services/config.service.ts:519
+#: tabby-core/src/services/config.service.ts:509
+#: tabby-core/src/services/config.service.ts:527
+#: tabby-core/src/services/config.service.ts:542
 msgid "Quit"
 msgstr ""
 
@@ -801,15 +1867,22 @@ msgstr ""
 msgid "Raw socket connection"
 msgstr ""
 
-#: tabby-core/src/services/profiles.service.ts:273
-#: tabby-core/src/services/profiles.service.ts:287
-#: tabby-electron/src/services/dockMenu.service.ts:30
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:180
+msgid "Ready Timeout (Milliseconds)"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:315
+#: tabby-core/src/services/profiles.service.ts:329
+#: tabby-electron/src/services/dockMenu.service.ts:31
+#: tabby-tauri/src/services/dockMenu.service.ts:52
 msgid "Recent"
 msgstr ""
 
-#: tabby-terminal/src/api/connectableTerminalTab.component.ts:32
-#: tabby-terminal/src/tabContextMenu.ts:115
-#: tabby-terminal/src/tabContextMenu.ts:119
+#: locale/tmp-html/tabby-serial/src/components/serialTab.component.html:6
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:62
+#: locale/tmp-html/tabby-ssh/src/components/sshTab.component.html:10
+#: locale/tmp-html/tabby-telnet/src/components/telnetTab.component.html:3
+#: tabby-terminal/src/commands.ts:159 tabby-terminal/src/commands.ts:166
 msgid "Reconnect"
 msgstr ""
 
@@ -817,8 +1890,20 @@ msgstr ""
 msgid "Reconnect current tab (Serial/Telnet/SSH)"
 msgstr ""
 
-#: tabby-core/src/utils.ts:65
+#: tabby-core/src/utils.ts:64
 msgid "Red"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:7
+msgid "Refresh"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:202
+msgid "Refresh environment variables from registry"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/loginScriptsSettings.component.html:10
+msgid "Regex"
 msgstr ""
 
 #: tabby-terminal/src/features/zmodem.ts:72
@@ -829,41 +1914,89 @@ msgstr ""
 msgid "Release notes"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:138
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:203
+msgid ""
+"Reload PATH and other variables from the Windows registry for each new "
+"session"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:154
+msgid "Remember current directory"
+msgstr ""
+
+#: tabby-core/src/components/unlockVaultModal.component.tsx:50
+msgid "Remember for {time} while Tabby is open"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:41
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:5
+msgid "Remote"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:137
+msgid "Remove whitespace and newlines around the copied text"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:30
 msgid "Rename"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:118
+#: tabby-core/src/commands.ts:256
 msgid "Rename pane"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:24
-#: tabby-core/src/tabContextMenu.ts:139
+#: tabby-core/src/commands.ts:180 tabby-core/src/hotkeys.ts:24
 msgid "Rename tab"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:32
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:3
+msgid "Rendering"
+msgstr ""
+
+#: tabby-core/src/commands.ts:81 tabby-core/src/hotkeys.ts:32
 msgid "Reopen last tab"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:62
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:45
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:31
+msgid "Replace"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:129
+msgid "Replace line breaks with spaces"
+msgstr ""
+
+#: locale/tmp-html/tabby-core/src/components/startPage.component.html:11
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:21
+msgid "Report a problem"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:87
+msgid "Require a key to click links"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:204 tabby-terminal/src/hotkeys.ts:62
 msgid "Reset zoom"
 msgstr ""
 
-#: tabby-serial/src/hotkeys.ts:14
-msgid "Restart current serial session"
-msgstr ""
-
-#: tabby-ssh/src/hotkeys.ts:10
+#: tabby-ssh/src/commands.ts:36 tabby-ssh/src/hotkeys.ts:10
 msgid "Restart current SSH session"
 msgstr ""
 
-#: tabby-telnet/src/hotkeys.ts:10
+#: tabby-telnet/src/commands.ts:20 tabby-telnet/src/hotkeys.ts:10
 msgid "Restart current Telnet session"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:76
+#: tabby-serial/src/commands.ts:20 tabby-serial/src/hotkeys.ts:14
+msgid "Restart current serial session"
+msgstr ""
+
+#: tabby-core/src/commands.ts:211 tabby-core/src/hotkeys.ts:76
 msgid "Restart tab"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:135
+msgid "Restart the app to apply changes"
 msgstr ""
 
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:335
@@ -874,24 +2007,89 @@ msgstr ""
 msgid "Restore settings to inherited defaults ?"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:79
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:186
+msgid "Restore terminal tabs on app start"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:147
+msgid "Reuse session for multiple tabs"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:143
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:85
+#: tabby-core/src/commands.ts:289
 msgid "Right"
 msgstr ""
 
-#: tabby-core/src/components/profileTree.component.ts:165
-#: tabby-local/src/cli.ts:52
-msgid "Run"
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:56
+msgid "Right click"
 msgstr ""
 
 #: tabby-local/src/cli.ts:50
+msgid "Run"
+msgstr ""
+
+#: tabby-local/src/cli.ts:48
 msgid "Run \"{command}\"?"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:173
+#: locale/tmp-html/tabby-local/src/components/localProfileSettings.component.html:8
+msgid "Run as administrator"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:22
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:9
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:20
+msgid "SOCKS proxy"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:51
+msgid "SOCKS proxy host"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:55
+msgid "SOCKS proxy port"
+msgstr ""
+
+#: tabby-ssh/src/profiles.ts:80
+msgid "SSH connection"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:47
+msgid ""
+"SSH connection management is now done through the \"Profiles & connections\" "
+"tab"
+msgstr ""
+
+#: tabby-settings/src/components/vaultSettingsTab.component.ts:96
+msgid "SSH password for {user}@{host}:{port}"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:50
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:80
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsForMode.component.html:29
+#: tabby-core/src/components/renameTabModal.component.tsx:31
+#: tabby-ssh/src/components/sshProfileSettings.component.ts:103
+msgid "Save"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:101
+msgid "Save a password in the keychain"
+msgstr ""
+
+#: tabby-ssh/src/components/sshProfileSettings.component.ts:100
+msgid "Save an empty password?"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:124
+msgid "Save and apply"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:100
 msgid "Save as profile"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:173
+#: tabby-core/src/commands.ts:351
 msgid "Save layout as profile"
 msgstr ""
 
@@ -903,7 +2101,7 @@ msgstr ""
 msgid "Save terminal state (debug)"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:208
+#: tabby-terminal/src/commands.ts:136
 msgid "Saved"
 msgstr ""
 
@@ -911,8 +2109,13 @@ msgstr ""
 msgid "Saved layout"
 msgstr ""
 
-#: tabby-electron/src/terminalContextMenu.ts:39
+#: tabby-electron/src/terminalContextMenu.ts:44
+#: tabby-tauri/src/terminalContextMenu.ts:46
 msgid "Saved to {path}"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:46
+msgid "Scroll on input"
 msgstr ""
 
 #: tabby-terminal/src/hotkeys.ts:98
@@ -923,23 +2126,31 @@ msgstr ""
 msgid "Scroll terminal one line up"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:102
+#: tabby-terminal/src/commands.ts:207 tabby-terminal/src/hotkeys.ts:102
 msgid "Scroll terminal one page down"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:90
+#: tabby-terminal/src/commands.ts:206 tabby-terminal/src/hotkeys.ts:90
 msgid "Scroll terminal one page up"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:106
+#: tabby-terminal/src/commands.ts:208 tabby-terminal/src/hotkeys.ts:106
 msgid "Scroll terminal to bottom"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:86
+#: tabby-terminal/src/commands.ts:205 tabby-terminal/src/hotkeys.ts:86
 msgid "Scroll terminal to top"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:74
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:16
+msgid "Scrollback"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:47
+msgid "Scrolls the terminal to the bottom on user input"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:199 tabby-terminal/src/hotkeys.ts:74
 msgid "Search"
 msgstr ""
 
@@ -956,6 +2167,11 @@ msgstr ""
 msgid "Search plugins"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:17
+msgid "Secret sync token"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:45
 #: tabby-electron/src/services/platform.service.ts:265
 #: tabby-electron/src/services/platform.service.ts:290
 msgid "Select"
@@ -965,11 +2181,16 @@ msgstr ""
 msgid "Select a base profile to use as a template"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:18
+#: tabby-serial/src/profiles.ts:99
+msgid "Select a serial port"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:200 tabby-terminal/src/hotkeys.ts:18
 msgid "Select all"
 msgstr ""
 
 #: tabby-electron/src/services/platform.service.ts:325
+#: tabby-tauri/src/services/platform.service.ts:284
 msgid "Select destination folder for {name}"
 msgstr ""
 
@@ -977,56 +2198,134 @@ msgstr ""
 msgid "Select file storage"
 msgstr ""
 
-#: tabby-core/src/index.ts:242
-#: tabby-core/src/index.ts:257
+#: tabby-core/src/index.ts:101
 msgid "Select profile"
 msgstr ""
 
-#: tabby-core/src/services/profiles.service.ts:352
+#: tabby-core/src/services/profiles.service.ts:421
 msgid "Select profile or enter an address"
 msgstr ""
 
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:68
+msgid "Select word on right click"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:33
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:21
 msgid "Send bytes by typing in hex values"
 msgstr ""
 
-#: tabby-serial/src/profiles.ts:14
-#: tabby-serial/src/profiles.ts:74
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:75
+msgid "Sends data one byte at a time"
+msgstr ""
+
+#: tabby-serial/src/profiles.ts:14 tabby-serial/src/profiles.ts:75
 msgid "Serial"
 msgstr ""
 
-#: tabby-serial/src/profiles.ts:53
-#: tabby-serial/src/profiles.ts:64
+#: tabby-serial/src/profiles.ts:54 tabby-serial/src/profiles.ts:65
 msgid "Serial connection"
 msgstr ""
 
-#: tabby-serial/src/profiles.ts:73
+#: tabby-serial/src/profiles.ts:74
 msgid "Serial: {description}"
 msgstr ""
 
-#: tabby-settings/src/buttonProvider.ts:28
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:195
+msgid "Set Tabby as %COMSPEC%"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/setVaultPassphraseModal.component.html:2
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:5
+msgid "Set master passphrase"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/setVaultPassphraseModal.component.html:11
+msgid "Set passphrase"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:104
+msgid "Set password"
+msgstr ""
+
+#: tabby-core/src/commands.ts:243
+msgid "Set tab color to {color}"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:77
+msgid "Set to 0 to disable recent profiles"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:36
+msgid "Sets the SSH agent's named pipe path."
+msgstr ""
+
+#: tabby-settings/src/commands.ts:22
 #: tabby-settings/src/components/settingsTab.component.ts:57
 msgid "Settings"
 msgstr ""
 
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:623
+#: locale/tmp-html/tabby-local/src/components/shellSettingsTab.component.html:2
+msgid "Shell"
+msgstr ""
+
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:565
 msgid "Shell does not support current path detection"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:288
-msgid "Show {type} profile selector"
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:54
+msgid "Shell integration"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:55
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:29
+msgid "Show"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:173
+msgid "Show Mixer"
+msgstr ""
+
+#: tabby-serial/src/hotkeys.ts:10
+msgid "Show Serial connections"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:123
+msgid "Show a confirmation box when pasting multiple lines"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:83
+msgid "Show built-in profiles in selector"
 msgstr ""
 
 #: tabby-core/src/hotkeys.ts:12
 msgid "Show command selector"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:123
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:127
+msgid "Show config file"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:126
+msgid "Show defaults"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:167
+msgid ""
+"Show notifications sent by programs (OSC 9, 777 and 99) when their terminal "
+"is not focused"
+msgstr ""
+
+#: tabby-core/src/commands.ts:264
 msgid "Show pane label"
 msgstr ""
 
 #: tabby-core/src/hotkeys.ts:64
 msgid "Show pane labels (for rearranging)"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:171
+msgid "Show profile icon on tab"
 msgstr ""
 
 #: tabby-core/src/hotkeys.ts:16
@@ -1037,15 +2336,60 @@ msgstr ""
 msgid "Show profile selector for group {name}"
 msgstr ""
 
-#: tabby-serial/src/hotkeys.ts:10
-msgid "Show Serial connections"
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:76
+msgid "Show recent profiles in selector"
 msgstr ""
 
-#: tabby-terminal/src/tabContextMenu.ts:62
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:36
+msgid "Show release notes"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:159
+msgid "Show tabs in fullscreen mode"
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:41
 msgid "Show toolbar"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:76
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:49
+msgid "Show vault contents"
+msgstr ""
+
+#: tabby-core/src/hotkeys.ts:288
+msgid "Show {type} profile selector"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:29
+msgid "Sixel graphics support (experimental)"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:140
+msgid "Skip MoTD/banner"
+msgstr ""
+
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:74
+msgid "Slow feed"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:75
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:93
+msgid "Snaps the window to a side of the screen"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:143
+msgid "Sound"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:31
+msgid "Source code"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:13
+msgid "Spaciness"
+msgstr ""
+
+#: tabby-core/src/commands.ts:280
 msgid "Split"
 msgstr ""
 
@@ -1053,17 +2397,15 @@ msgstr ""
 msgid "Split to the bottom"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:86
+#: tabby-core/src/commands.ts:296
 msgid "Split to the down"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:176
-#: tabby-core/src/tabContextMenu.ts:87
+#: tabby-core/src/commands.ts:297 tabby-core/src/hotkeys.ts:176
 msgid "Split to the left"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:168
-#: tabby-core/src/tabContextMenu.ts:85
+#: tabby-core/src/commands.ts:295 tabby-core/src/hotkeys.ts:168
 msgid "Split to the right"
 msgstr ""
 
@@ -1071,27 +2413,43 @@ msgstr ""
 msgid "Split to the top"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:88
+#: tabby-core/src/commands.ts:298
 msgid "Split to the up"
 msgstr ""
 
-#: tabby-ssh/src/profiles.ts:80
-msgid "SSH connection"
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:177
+msgid "Startup"
 msgstr ""
 
-#: tabby-settings/src/components/vaultSettingsTab.component.ts:96
-msgid "SSH password for {user}@{host}:{port}"
+#: locale/tmp-html/tabby-serial/src/components/serialProfileSettings.component.html:32
+msgid "Stop bits"
 msgstr ""
 
 #: tabby-ssh/src/components/sshPortForwardingModal.component.ts:36
 msgid "Stopped forwarding {fw}"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:219
+msgid ""
+"Stops showing tabs on the Touch Bar. Turn this on if your Mac has no Touch "
+"Bar"
+msgstr ""
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:52
+#: tabby-terminal/src/components/streamProcessingSettings.component.tsx:31
 msgid "Strip"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:315
+#: locale/tmp-html/tabby-local/src/components/environmentEditor.component.html:13
+msgid "Substitutions allowed."
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:5
+#: tabby-core/src/components/welcomeTab.view.tsx:46
+msgid "Switch color scheme"
+msgstr ""
+
+#: tabby-core/src/commands.ts:311
 msgid "Switch profile"
 msgstr ""
 
@@ -1099,31 +2457,67 @@ msgstr ""
 msgid "Switch profile in the active pane"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:100
-#: tabby-core/src/hotkeys.ts:104
-#: tabby-core/src/hotkeys.ts:108
-#: tabby-core/src/hotkeys.ts:112
-#: tabby-core/src/hotkeys.ts:116
-#: tabby-core/src/hotkeys.ts:120
-#: tabby-core/src/hotkeys.ts:124
-#: tabby-core/src/hotkeys.ts:128
-#: tabby-core/src/hotkeys.ts:132
-#: tabby-core/src/hotkeys.ts:136
-#: tabby-core/src/hotkeys.ts:140
-#: tabby-core/src/hotkeys.ts:144
-#: tabby-core/src/hotkeys.ts:148
-#: tabby-core/src/hotkeys.ts:152
-#: tabby-core/src/hotkeys.ts:156
-#: tabby-core/src/hotkeys.ts:160
-#: tabby-core/src/hotkeys.ts:164
-#: tabby-core/src/hotkeys.ts:88
-#: tabby-core/src/hotkeys.ts:92
-#: tabby-core/src/hotkeys.ts:96
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:7
+msgid "Switches terminal frontend implementation (experimental)"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:4
+msgid "Sync"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:83
+msgid "Sync Vault"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:56
+msgid "Sync automatically"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:8
+msgid "Sync host"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:71
+msgid "Sync hotkeys"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:77
+msgid "Sync window settings"
+msgstr ""
+
+#: tabby-core/src/commands.ts:444
+msgid "Tab activity"
+msgstr ""
+
+#: tabby-core/src/hotkeys.ts:100 tabby-core/src/hotkeys.ts:104
+#: tabby-core/src/hotkeys.ts:108 tabby-core/src/hotkeys.ts:112
+#: tabby-core/src/hotkeys.ts:116 tabby-core/src/hotkeys.ts:120
+#: tabby-core/src/hotkeys.ts:124 tabby-core/src/hotkeys.ts:128
+#: tabby-core/src/hotkeys.ts:132 tabby-core/src/hotkeys.ts:136
+#: tabby-core/src/hotkeys.ts:140 tabby-core/src/hotkeys.ts:144
+#: tabby-core/src/hotkeys.ts:148 tabby-core/src/hotkeys.ts:152
+#: tabby-core/src/hotkeys.ts:156 tabby-core/src/hotkeys.ts:160
+#: tabby-core/src/hotkeys.ts:164 tabby-core/src/hotkeys.ts:88
+#: tabby-core/src/hotkeys.ts:92 tabby-core/src/hotkeys.ts:96
 msgid "Tab {number}"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:248
-msgid "Tab activity"
+#: locale/tmp-html/tabby-core/src/components/safeModeModal.component.html:3
+msgid ""
+"Tabby could not start with your plugins, so all third party plugins have "
+"been disabled in this session. The error was:"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:130
+msgid "Tabs"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:133
+msgid "Tabs location"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:148
+msgid "Tabs width"
 msgstr ""
 
 #: tabby-telnet/src/profiles.ts:34
@@ -1134,63 +2528,172 @@ msgstr ""
 msgid "Template"
 msgstr ""
 
-#: tabby-terminal/src/api/baseTerminalTab.component.ts:214
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:220
 #: tabby-terminal/src/settings.ts:43
 msgid "Terminal"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:484
+#: locale/tmp-html/tabby-terminal/src/components/appearanceSettingsTab.component.html:40
+msgid "Terminal background"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:146
+msgid "Terminal bell"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:90
+msgid "Terminal identification"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:161
+msgid "Terminal type"
+msgstr ""
+
+#: tabby-core/src/components/welcomeTab.view.tsx:29
+msgid "Thank you for downloading Tabby!"
+msgstr ""
+
+#: tabby-core/src/components/unlockVaultModal.component.tsx:63
+msgid ""
+"The master passphrase is kept in memory only. Closing Tabby requires "
+"unlocking the vault again."
+msgstr ""
+
+#: tabby-core/src/services/config.service.ts:506
 msgid "The vault must be unlocked to load your configuration."
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:5
+msgid "Theme"
+msgstr ""
+
 #: tabby-core/src/components/transfersMenu.component.ts:52
+#: tabby-core/src/components/transfersMenu.component.tsx:57
 msgid "There are active file transfers"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:20
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:102
+msgid "There is a saved password for this connection"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/profilesSettingsTab.component.html:110
+msgid "These apply to all profiles of a given type"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileGroupModal.component.html:40
+msgid "These apply to all profiles of a given type in this group"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:59
+msgid "Thin"
+msgstr ""
+
+#: tabby-ssh/src/components/sshProfileSettings.component.ts:101
+msgid ""
+"This only works if the server permits empty passwords. Tabby will offer it "
+"on every connection."
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:212
+msgid ""
+"Tick this if you're experiencing aliasing, ghosting or other visual issues"
+msgstr ""
+
+#: tabby-core/src/commands.ts:88 tabby-core/src/hotkeys.ts:20
 msgid "Toggle fullscreen mode"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:36
+#: tabby-core/src/commands.ts:212 tabby-core/src/hotkeys.ts:36
 msgid "Toggle last tab"
 msgstr ""
 
-#: tabby-electron/src/hotkeys.ts:14
+#: tabby-electron/src/hotkeys.ts:14 tabby-tauri/src/hotkeys.ts:14
 msgid "Toggle terminal window"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:118
+#: tabby-terminal/src/commands.ts:209 tabby-terminal/src/hotkeys.ts:118
 msgid "Toggle the Option key between Meta and normal (macOS)"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:486
-#: tabby-core/src/services/config.service.ts:503
+#: tabby-core/src/components/welcomeTab.view.tsx:76
+msgid "Toggles the Tabby window visibility"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:137
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:81
+msgid "Top"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:136
+msgid "Trim whitespace and newlines"
+msgstr ""
+
+#: tabby-core/src/services/config.service.ts:508
+#: tabby-core/src/services/config.service.ts:525
 msgid "Try again"
 msgstr ""
 
-#: tabby-core/src/hotkeys.ts:80
+#: tabby-core/src/commands.ts:222 tabby-core/src/hotkeys.ts:80
 msgid "Turn current tab's panes into separate tabs"
 msgstr ""
 
-#: tabby-core/src/services/profiles.service.ts:462
+#: tabby-core/src/services/profiles.service.ts:528
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:10
 msgid "Ungrouped"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:56
+msgid "Uninstall"
 msgstr ""
 
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:291
 msgid "Unknown"
 msgstr ""
 
-#: tabby-settings/src/components/vaultSettingsTab.component.ts:105
+#: tabby-settings/src/components/vaultSettingsTab.component.ts:109
 msgid "Unknown secret of type {type} for {key}"
 msgstr ""
 
-#: tabby-core/src/tabContextMenu.ts:82
+#: locale/tmp-html/tabby-terminal/src/components/terminalToolbar.component.html:4
+msgid "Unpin"
+msgstr ""
+
+#: tabby-core/src/commands.ts:292
 msgid "Up"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:14
 #: tabby-electron/src/services/updater.service.ts:126
+#: tabby-tauri/src/services/updater.service.ts:91
 msgid "Update"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:50
+msgid "Upgrade to {version}"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:45
+msgid "Upload"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/configSyncSettingsTab.component.html:49
+msgid "Upload as a new config"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:16
+msgid "Upload files"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:19
+msgid "Upload folder"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/shellSettingsTab.component.html:5
+msgid "Use bundled ConPTY"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:39
+msgid "Use {altKeyName} as the Meta key"
 msgstr ""
 
 #: tabby-electron/src/shells/linuxDefault.ts:31
@@ -1198,34 +2701,213 @@ msgstr ""
 msgid "User default"
 msgstr ""
 
-#: tabby-ssh/src/session/ssh.ts:701
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:70
+msgid "Username"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/shellSettingsTab.component.html:6
+msgid "Uses the newer ConPTY from Windows Terminal"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:25
+msgid "Using CONNECT method"
+msgstr ""
+
+#: tabby-ssh/src/session/ssh.ts:722
 msgid "Using saved password"
 msgstr ""
 
-#: tabby-core/src/services/config.service.ts:483
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:162
+msgid "Value of $TERM reported to the remote host (e.g. xterm-256color, vt100)"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:9
+msgid "Vault"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:4
+msgid ""
+"Vault is an always-encrypted container for secrets such as SSH passwords and "
+"private key passphrases."
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:21
+msgid "Vault is empty"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:48
+#: tabby-core/src/components/unlockVaultModal.component.tsx:45
+#: tabby-core/src/services/config.service.ts:505
 msgid "Vault is locked"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/vaultSettingsTab.component.html:3
+msgid "Vault is not configured"
 msgstr ""
 
 #: tabby-core/src/services/fileProviders.service.ts:40
 msgid "Vault master passphrase needs to be set to allow storing secrets"
 msgstr ""
 
-#: tabby-core/src/components/welcomeTab.component.ts:25
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:11
+msgid "Verify host keys when connecting"
+msgstr ""
+
+#: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:70
+msgid "Version"
+msgstr ""
+
+#: locale/tmp-html/tabby-core/src/components/startPage.component.html:13
+msgid "Version: {version}"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:28
+msgid "Vibrancy"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:152
+msgid "Visual"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:172
+msgid "WSL terminal bell can only be muted via Volume Mixer"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:122
+msgid "Warn on multi-line paste"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:5
+msgid "Warn when closing active connections"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:6
+msgid "Warning: remote host's key has suddenly changed!"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:62
+msgid "We're only tracking your Tabby and OS versions."
+msgstr ""
+
+#: tabby-core/src/components/welcomeTab.component.ts:34
 msgid "Welcome"
 msgstr ""
 
+#: locale/tmp-html/tabby-settings/src/components/settingsTab.component.html:36
+msgid "What's new"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:18
+msgid ""
+"When WinSCP is detected, you can launch an SCP session from the context menu."
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/editProfileModal.component.html:56
+msgid "When a session ends"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:88
+msgid "When enabled, links are only clickable while holding this key"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:53
+msgid "Whether a custom window or an OS native window should be used"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/colorSchemeSettingsTab.component.html:26
+msgid ""
+"Whether to invert generated light theme colors. This helps give the 256-"
+"color palette more semantic meaning."
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:141
+msgid "Will prevent the SSH greeting from showing up"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshSettingsTab.component.html:17
+msgid "WinSCP path"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:2
 #: tabby-settings/src/settings.ts:30
 msgid "Window"
 msgstr ""
 
-#: tabby-core/src/utils.ts:66
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:119
+msgid "Window dimension along the edge"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:112
+msgid "Window dimension away from the edge"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:52
+msgid "Window frame"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:192
+msgid "Windows"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/shellSettingsTab.component.html:11
+msgid ""
+"Windows 10 2004 (build 19041) or above is required for the bundled ConPTY"
+msgstr ""
+
+#: locale/tmp-html/tabby-terminal/src/components/terminalSettingsTab.component.html:80
+msgid "Word separators"
+msgstr ""
+
+#: locale/tmp-html/tabby-local/src/components/localProfileSettings.component.html:13
+msgid "Working directory"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sftpPanel.component.html:30
+#: locale/tmp-html/tabby-ssh/src/components/sshTab.component.html:6
+msgid "Working directory detection"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshProfileSettings.component.html:128
+msgid "X11 forwarding"
+msgstr ""
+
+#: tabby-core/src/utils.ts:65
 msgid "Yellow"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:54
+#: locale/tmp-html/tabby-settings/src/components/setVaultPassphraseModal.component.html:4
+msgid "You can change it later, but it's unrecoverable if forgotten."
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/hostKeyPromptModal.component.html:7
+msgid ""
+"You could be under a man-in-the-middle attack right now, or the host key "
+"could have just been changed."
+msgstr ""
+
+#: tabby-terminal/src/commands.ts:202 tabby-terminal/src/hotkeys.ts:54
 msgid "Zoom in"
 msgstr ""
 
-#: tabby-terminal/src/hotkeys.ts:58
+#: tabby-terminal/src/commands.ts:203 tabby-terminal/src/hotkeys.ts:58
 msgid "Zoom out"
+msgstr ""
+
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:43
+#: locale/tmp-html/tabby-ssh/src/components/sshPortForwardingConfig.component.html:5
+msgctxt "[Dynamic] port forwarding"
+msgid "id.port-forwarding.dynamic"
+msgstr ""
+
+#: locale/tmp-html/tabby-settings/src/components/windowSettingsTab.component.html:152
+msgid "id.tab-width.dynamic"
+msgstr ""
+
+#: tabby-core/src/services/profiles.service.ts:377
+msgid "{count} profiles"
+msgstr ""
+
+#: tabby-settings/src/components/profilesSettingsTab.component.ts:107
+#: tabby-settings/src/components/profilesSettingsTab.component.ts:97
+msgid "{name} copy"
 msgstr ""

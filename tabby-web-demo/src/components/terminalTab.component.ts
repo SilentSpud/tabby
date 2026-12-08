@@ -1,18 +1,17 @@
-import { Component, Injector } from '@angular/core'
+import { Injectable, Injector } from 'tabby-core'
 import { BaseTerminalProfile, BaseTerminalTabComponent } from 'tabby-terminal'
 import { Session } from '../session'
 
 // eslint-disable-next-line @typescript-eslint/no-type-alias
 type DemoProfile = BaseTerminalProfile
 
-/** @hidden */
-@Component({
-    selector: 'demoTerminalTab',
-    template: BaseTerminalTabComponent.template,
-    styles: BaseTerminalTabComponent.styles,
-    animations: BaseTerminalTabComponent.animations,
-})
+/**
+ * A terminal attached to the v86 demo VM. The view is BaseTerminalTabComponent's
+ * (CONTRACTS 3.6: inherited `static view`).
+ */
+@Injectable()
 export class DemoTerminalTabComponent extends BaseTerminalTabComponent<DemoProfile> {
+    static hostTag = 'demoTerminalTab'
     session: Session|null = null
 
     // eslint-disable-next-line @typescript-eslint/no-useless-constructor
@@ -24,7 +23,7 @@ export class DemoTerminalTabComponent extends BaseTerminalTabComponent<DemoProfi
 
     ngOnInit (): void {
         this.logger = this.log.create('terminalTab')
-        this.session = new Session(this.injector, this.logger)
+        this.session = new Session(this.logger)
         super.ngOnInit()
     }
 

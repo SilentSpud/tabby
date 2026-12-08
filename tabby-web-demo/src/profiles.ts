@@ -1,5 +1,4 @@
-import { Injectable } from '@angular/core'
-import { ProfileProvider, NewTabParameters, Profile, PartialProfile } from 'tabby-core'
+import { Injectable, ProfileProvider, NewTabParameters, Profile, PartialProfile } from 'tabby-core'
 import { DemoTerminalTabComponent } from './components/terminalTab.component'
 
 @Injectable({ providedIn: 'root' })

@@ -1,37 +1,49 @@
-import '@vaadin/vaadin-context-menu'
-import copyToClipboard from 'copy-text-to-clipboard'
-import { Injectable, Inject } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { PlatformService, ClipboardContent, MenuItemOptions, MessageBoxOptions, MessageBoxResult, FileUpload, FileUploadOptions, FileDownload, DirectoryDownload, HTMLFileUpload, DirectoryUpload } from 'tabby-core'
+import {
+    DirectoryUpload, FileDownload, HTMLFileUpload, Inject, Injectable, ModalService, PlatformService,
+} from 'tabby-core'
+import type {
+    ClipboardContent, DirectoryDownload, FileUpload, FileUploadOptions, MenuItemOptions, MessageBoxOptions, MessageBoxResult,
+} from 'tabby-core'
 
-// eslint-disable-next-line no-duplicate-imports
-import type { ContextMenuElement, ContextMenuItem } from '@vaadin/vaadin-context-menu'
+import { MessageBoxModal } from './components/messageBoxModal.component'
+import { showContextMenu } from './components/contextMenu.component'
+import { WEB_CONNECTOR, type WebConnector } from './connector'
 
-import { MessageBoxModalComponent } from './components/messageBoxModal.component'
-import './styles.scss'
-
+/** Copies text without the async Clipboard API, which needs a secure context and permission (was `copy-text-to-clipboard`) */
+function copyWithExecCommand (text: string): boolean {
+    const element = document.createElement('textarea')
+    const previouslyFocused = document.activeElement as HTMLElement|null
+    element.value = text
+    element.setAttribute('readonly', '')
+    element.style.position = 'fixed'
+    element.style.top = '0'
+    element.style.opacity = '0'
+    element.style.pointerEvents = 'none'
+    document.body.append(element)
+    element.select()
+    let ok = false
+    try {
+        ok = document.execCommand('copy')
+    } catch {
+        ok = false
+    }
+    element.remove()
+    previouslyFocused?.focus()
+    return ok
+}
 
 @Injectable()
 export class WebPlatformService extends PlatformService {
-    private menu: ContextMenuElement
-    private contextMenuHandlers = new Map<ContextMenuItem, () => void>()
     private fileSelector: HTMLInputElement
 
     constructor (
-        // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-        @Inject('WEB_CONNECTOR') private connector: any,
-        private ngbModal: NgbModal,
+        @Inject(WEB_CONNECTOR) private connector: WebConnector,
+        private modals: ModalService,
     ) {
         super()
-        this.menu = window.document.createElement('vaadin-context-menu')
-        this.menu.addEventListener('item-selected', e => {
-            this.contextMenuHandlers.get(e.detail.value)?.()
-        })
-        document.body.appendChild(this.menu)
-
         this.fileSelector = document.createElement('input')
         this.fileSelector.type = 'file'
-        this.fileSelector.style.visibility = 'hidden'
+        this.fileSelector.style.display = 'none'
         document.body.appendChild(this.fileSelector)
     }
 
@@ -44,7 +56,11 @@ export class WebPlatformService extends PlatformService {
     }
 
     setClipboard (content: ClipboardContent): void {
-        copyToClipboard(content.text)
+        if (!copyWithExecCommand(content.text)) {
+            navigator.clipboard?.writeText(content.text).catch(error => {
+                console.warn('Could not copy to the clipboard', error)
+            })
+        }
     }
 
     async loadConfig (): Promise<string> {
@@ -60,7 +76,7 @@ export class WebPlatformService extends PlatformService {
     }
 
     async openExternal (url: string): Promise<void> {
-        window.open(url)
+        window.open(url, '_blank', 'noopener')
     }
 
     getAppVersion (): string {
@@ -72,36 +88,13 @@ export class WebPlatformService extends PlatformService {
     }
 
     popupContextMenu (menu: MenuItemOptions[], event?: MouseEvent): void {
-        this.contextMenuHandlers.clear()
-        this.menu.items = menu
-            .filter(x => x.type !== 'separator')
-            .map(x => this.remapMenuItem(x))
-        setTimeout(() => {
-            this.menu.open(event)
-        }, 10)
-    }
-
-    private remapMenuItem (item: MenuItemOptions): ContextMenuItem {
-        const cmi = {
-            text: item.label,
-            disabled: !(item.enabled ?? true),
-            checked: item.checked,
-            children: item.submenu?.map(i => this.remapMenuItem(i)),
-        }
-        if (item.click) {
-            this.contextMenuHandlers.set(cmi, item.click)
-        }
-        return cmi
+        showContextMenu(menu, event ? { x: event.clientX, y: event.clientY } : undefined)
     }
 
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {
-        const modal = this.ngbModal.open(MessageBoxModalComponent, {
-            backdrop: 'static',
-        })
-        const instance: MessageBoxModalComponent = modal.componentInstance
-        instance.options = options
+        const modal = this.modals.open(MessageBoxModal, { options }, { backdrop: 'static' })
         try {
-            const response = await modal.result
+            const response = await modal.result as number
             return { response }
         } catch {
             return { response: options.cancelId ?? 1 }
@@ -124,12 +117,12 @@ export class WebPlatformService extends PlatformService {
 
     startUpload (options?: FileUploadOptions): Promise<FileUpload[]> {
         return new Promise(resolve => {
+            this.fileSelector.multiple = !!options?.multiple
+            this.fileSelector.value = ''
             this.fileSelector.onchange = () => {
                 const transfers: FileUpload[] = []
-                const fileList = this.fileSelector.files!
-                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-                for (let i = 0; i < (fileList.length ?? 0); i++) {
-                    const file = fileList[i]
+                const fileList = this.fileSelector.files ?? []
+                for (const file of Array.from(fileList)) {
                     const transfer = new HTMLFileUpload(file)
                     this.fileTransferStarted.next(transfer)
                     transfers.push(transfer)
@@ -156,7 +149,8 @@ export class WebPlatformService extends PlatformService {
     }
 }
 
-class HTMLFileDownload extends FileDownload {
+/** Collects the bytes and hands them to the browser as a download once complete */
+export class HTMLFileDownload extends FileDownload {
     private buffers: Uint8Array[] = []
 
     constructor (
@@ -187,14 +181,16 @@ class HTMLFileDownload extends FileDownload {
         }
     }
 
-    finish () {
-        const blob = new Blob(this.buffers, { type: 'application/octet-stream' })
+    finish (): void {
+        const blob = new Blob(this.buffers as BlobPart[], { type: 'application/octet-stream' })
+        const url = window.URL.createObjectURL(blob)
         const element = window.document.createElement('a')
-        element.href = window.URL.createObjectURL(blob)
+        element.href = url
         element.download = this.name
         document.body.appendChild(element)
         element.click()
         document.body.removeChild(element)
+        setTimeout(() => window.URL.revokeObjectURL(url), 10000)
     }
 
     // eslint-disable-next-line @typescript-eslint/no-empty-function

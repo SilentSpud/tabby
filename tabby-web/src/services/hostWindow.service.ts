@@ -1,9 +1,11 @@
-import { Injectable } from '@angular/core'
-import { ConfigService, HostWindowService, TranslateService } from 'tabby-core'
+import { ConfigService, HostWindowService, Injectable, TranslateService } from 'tabby-core'
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class WebHostWindow extends HostWindowService {
-    get isFullscreen (): boolean { return !!document.fullscreenElement }
+    get isFullscreen (): boolean {
+        this.windowState.track()
+        return !!document.fullscreenElement
+    }
 
     constructor (
         config: ConfigService,
@@ -11,15 +13,18 @@ export class WebHostWindow extends HostWindowService {
     ) {
         super()
         this._maximized = true
-        this.windowShown.next()
-        this.windowFocused.next()
+        document.addEventListener('fullscreenchange', () => this.windowState.bump())
+        window.addEventListener('focus', () => this.windowFocused.next())
+        // after the services that subscribe in their constructors exist
+        queueMicrotask(() => {
+            this.windowShown.next()
+            this.windowFocused.next()
+        })
 
-        const unloadHandler = (event) => {
-            if (config.store.web.preventAccidentalTabClosure) {
+        const unloadHandler = (event: BeforeUnloadEvent) => {
+            if (config.store.web?.preventAccidentalTabClosure) {
                 event.preventDefault()
                 event.returnValue = translate.instant('Are you sure you want to close Tabby? You can disable this prompt in Settings -> Window.')
-            } else {
-                window.removeEventListener('beforeunload', unloadHandler)
             }
         }
         window.addEventListener('beforeunload', unloadHandler)
@@ -34,20 +39,17 @@ export class WebHostWindow extends HostWindowService {
     }
 
     toggleFullscreen (): void {
-        if (this.isFullscreen) {
-            document.exitFullscreen()
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => null)
         } else {
-            document.body.requestFullscreen({ navigationUI: 'hide' })
+            document.body.requestFullscreen({ navigationUI: 'hide' }).catch(() => null)
         }
     }
 
-    minimize (): void {
-        throw new Error('Unavailable')
-    }
+    /** A browser page can't be minimized or maximized (`supportsWindowControls` is false) */
+    minimize (): void { }
 
-    toggleMaximize (): void {
-        throw new Error('Unavailable')
-    }
+    toggleMaximize (): void { }
 
     close (): void {
         window.close()

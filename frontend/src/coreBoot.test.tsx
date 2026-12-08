@@ -219,6 +219,8 @@ describe('tabs', () => {
         const panes = [...host.querySelectorAll(':scope > test-tab')]
         expect(panes.map(p => p.textContent)).toEqual(['left', 'right'])
         expect(split.getAllTabs()).toEqual([left, right])
+        split.destroy()
+        flush()
         injector.destroy()
     })
 })
