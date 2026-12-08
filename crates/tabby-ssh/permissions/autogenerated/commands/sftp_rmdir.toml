@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-sftp-rmdir"
+description = "Enables the sftp_rmdir command without any pre-configured scope."
+commands.allow = ["sftp_rmdir"]
+
+[[permission]]
+identifier = "deny-sftp-rmdir"
+description = "Denies the sftp_rmdir command without any pre-configured scope."
+commands.deny = ["sftp_rmdir"]

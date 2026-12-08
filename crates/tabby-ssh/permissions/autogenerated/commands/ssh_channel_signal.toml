@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ssh-channel-signal"
+description = "Enables the ssh_channel_signal command without any pre-configured scope."
+commands.allow = ["ssh_channel_signal"]
+
+[[permission]]
+identifier = "deny-ssh-channel-signal"
+description = "Denies the ssh_channel_signal command without any pre-configured scope."
+commands.deny = ["ssh_channel_signal"]

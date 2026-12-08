@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ssh-channel-request-pty"
+description = "Enables the ssh_channel_request_pty command without any pre-configured scope."
+commands.allow = ["ssh_channel_request_pty"]
+
+[[permission]]
+identifier = "deny-ssh-channel-request-pty"
+description = "Denies the ssh_channel_request_pty command without any pre-configured scope."
+commands.deny = ["ssh_channel_request_pty"]

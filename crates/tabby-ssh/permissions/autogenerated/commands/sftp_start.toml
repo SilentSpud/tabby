@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-sftp-start"
+description = "Enables the sftp_start command without any pre-configured scope."
+commands.allow = ["sftp_start"]
+
+[[permission]]
+identifier = "deny-sftp-start"
+description = "Denies the sftp_start command without any pre-configured scope."
+commands.deny = ["sftp_start"]

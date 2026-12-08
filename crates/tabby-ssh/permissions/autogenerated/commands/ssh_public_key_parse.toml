@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ssh-public-key-parse"
+description = "Enables the ssh_public_key_parse command without any pre-configured scope."
+commands.allow = ["ssh_public_key_parse"]
+
+[[permission]]
+identifier = "deny-ssh-public-key-parse"
+description = "Denies the ssh_public_key_parse command without any pre-configured scope."
+commands.deny = ["ssh_public_key_parse"]

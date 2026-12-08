@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-sftp-lstat"
+description = "Enables the sftp_lstat command without any pre-configured scope."
+commands.allow = ["sftp_lstat"]
+
+[[permission]]
+identifier = "deny-sftp-lstat"
+description = "Denies the sftp_lstat command without any pre-configured scope."
+commands.deny = ["sftp_lstat"]
