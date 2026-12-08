@@ -1,7 +1,3 @@
-::ng-deep .card-header {
-    padding: 0;
-
-    > button {
-        width: 100%;
-    }
+.plugins-settings-tab .accordion-button {
+    gap: 0.5rem;
 }

@@ -1,0 +1,451 @@
+import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { firstBy } from 'thenby'
+import {
+    Checkbox, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, PartialProfile, Platform, PlatformService,
+    ProfileSettingsProps, ProfilesService, PromptModal, ModalService, Toggle, TranslateService, useService, useTranslate, _,
+} from 'tabby-core'
+import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings } from 'tabby-terminal'
+import { PasswordStorageService } from '../services/passwordStorage.service'
+import { ForwardedPortConfig, SSHAlgorithmType, SSHProfile } from '../api'
+import { supportedAlgorithms } from '../algorithms'
+import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
+
+export type SSHConnectionMode = 'direct'|'proxyCommand'|'jumpHost'|'socksProxy'|'httpProxy'
+
+const CONNECTION_MODE_TITLES: Record<SSHConnectionMode, string> = {
+    direct: _('Direct'),
+    proxyCommand: _('Proxy command'),
+    jumpHost: _('Jump host'),
+    socksProxy: _('SOCKS proxy'),
+    httpProxy: _('HTTP proxy'),
+}
+
+/** Which connection mode a stored profile uses */
+export function connectionModeOf (options: SSHProfile['options']): SSHConnectionMode {
+    if (options.proxyCommand) {
+        return 'proxyCommand'
+    } else if (options.jumpHost) {
+        return 'jumpHost'
+    } else if (options.socksProxyHost) {
+        return 'socksProxy'
+    } else if (options.httpProxyHost) {
+        return 'httpProxy'
+    }
+    return 'direct'
+}
+
+/** Clears the settings of the connection modes that aren't selected (was `save()`) */
+export function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectionMode): void {
+    if (mode !== 'jumpHost') {
+        options.jumpHost = null
+    }
+    if (mode !== 'proxyCommand') {
+        options.proxyCommand = null
+    }
+    if (mode !== 'socksProxy') {
+        options.socksProxyHost = null
+        options.socksProxyPort = null
+    }
+    if (mode !== 'httpProxy') {
+        options.httpProxyHost = null
+        options.httpProxyPort = null
+    }
+}
+
+/** Turns an algorithm on or off in a profile's list (sorted, except compression, which is in preference order) */
+export function toggleAlgorithm (list: string[], type: SSHAlgorithmType, alg: string, enabled: boolean): string[] {
+    const result = list.filter(x => x !== alg)
+    if (enabled) {
+        result.push(alg)
+    }
+    if (type !== SSHAlgorithmType.COMPRESSION) {
+        result.sort()
+    }
+    return result
+}
+
+type SSHOptions = FullyDefined<SSHProfile>['options']
+
+/**
+ * The SSH part of the profile editor
+ * @hidden
+ */
+export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
+    const t = useTranslate()
+    const hostApp = useService(HostAppService)
+    const profilesService = useService(ProfilesService)
+    const passwordStorage = useService(PasswordStorageService)
+    const modals = useService(ModalService)
+    const fileProviders = useService(FileProvidersService)
+    const platform = useService(PlatformService)
+    const translate = useService(TranslateService)
+
+    const options = () => props.profile.options
+    const update = (fn: (o: SSHOptions) => void) => props.update(p => fn(p.options))
+    const isWeb = hostApp.platform === Platform.Web
+
+    const [connectionMode, setConnectionMode] = createSignal<SSHConnectionMode>(untrack(() => connectionModeOf(props.profile.options)))
+    const [hasSavedPassword, setHasSavedPassword] = createSignal(false)
+    const [jumpHosts, setJumpHosts] = createSignal<PartialProfile<SSHProfile>[]>([])
+
+    const getJumpHostLabel = (p: PartialProfile<SSHProfile>) =>
+        p.group ? `${profilesService.resolveProfileGroupName(p.group)} / ${p.name}` : p.name
+
+    const profileId = untrack(() => props.profile.id)
+    profilesService.getProfiles({ includeBuiltin: false }).then(profiles => {
+        const hosts = profiles.filter(x => x.type === 'ssh' && (!profileId || x.id !== profileId)) as PartialProfile<SSHProfile>[]
+        hosts.sort(firstBy(x => getJumpHostLabel(x)))
+        setJumpHosts(hosts)
+    })
+
+    untrack(() => {
+        if (props.profile.options.user) {
+            passwordStorage.loadPassword(props.profile).then(saved => {
+                setHasSavedPassword(saved != null)
+            }, e => console.error('Could not check for saved password', e))
+        }
+    })
+
+    onCleanup(props.onSave(() => {
+        const mode = connectionMode()
+        update(o => applyConnectionMode(o, mode))
+    }))
+
+    const confirmBlankPassword = async (): Promise<boolean> => (await platform.showMessageBox({
+        type: 'warning',
+        message: translate.instant(_('Save an empty password?')),
+        detail: translate.instant(_('This only works if the server permits empty passwords. Tabby will offer it on every connection.')),
+        buttons: [
+            translate.instant(_('Save')),
+            translate.instant(_('Cancel')),
+        ],
+        defaultId: 0,
+        cancelId: 1,
+    })).response === 0
+
+    const setPassword = async () => {
+        const result = await modals.open(PromptModal, {
+            prompt: `Password for ${options().user}@${options().host}`,
+            password: true,
+        }).result.catch(() => null) as { value?: unknown }|null
+        // Allow saving a blank password (servers with PermitEmptyPasswords),
+        // but guard against a malformed modal result carrying no string value.
+        if (typeof result?.value !== 'string') {
+            return
+        }
+        // An empty field is far more often an accidental OK than a deliberate
+        // blank password, and a stored blank is then offered - and rejected -
+        // on every connection, so make the intent explicit.
+        if (result.value === '' && !await confirmBlankPassword()) {
+            return
+        }
+        await passwordStorage.savePassword(props.profile, result.value)
+        setHasSavedPassword(true)
+    }
+
+    const clearSavedPassword = () => {
+        setHasSavedPassword(false)
+        passwordStorage.deletePassword(props.profile)
+    }
+
+    const addPrivateKey = async () => {
+        const ref = await fileProviders.selectAndStoreFile(`private key for ${props.profile.name}`).catch(() => null)
+        if (ref) {
+            update(o => { o.privateKeys = [...o.privateKeys, ref] })
+        }
+    }
+
+    const removePrivateKey = (path: string) => update(o => { o.privateKeys = o.privateKeys.filter(x => x !== path) })
+
+    const onForwardAdded = (fw: ForwardedPortConfig) => update(o => { o.forwardedPorts = [...o.forwardedPorts, { ...fw }] })
+    const onForwardRemoved = (fw: ForwardedPortConfig) => update(o => {
+        o.forwardedPorts = o.forwardedPorts.filter(x => !(x.type === fw.type && x.host === fw.host && x.port === fw.port &&
+            x.targetAddress === fw.targetAddress && x.targetPort === fw.targetPort && x.description === fw.description))
+    })
+
+    const textInput = (key: keyof SSHOptions, placeholder?: string) => <input
+        class='form-control'
+        type='text'
+        placeholder={placeholder}
+        value={(options()[key] as string|null) ?? ''}
+        onInput={e => {
+            const value = e.currentTarget.value
+            update(o => { (o as any)[key] = value })
+        }}
+    />
+    const numberInput = (key: keyof SSHOptions, placeholder?: string) => <input
+        class='form-control'
+        type='number'
+        placeholder={placeholder}
+        value={(options()[key] as number|null) ?? ''}
+        onInput={e => {
+            const value = e.currentTarget.value === '' ? null : e.currentTarget.valueAsNumber
+            update(o => { (o as any)[key] = value })
+        }}
+    />
+    const toggleLine = (key: keyof SSHOptions, title: JSX.Element, description?: JSX.Element) => <div class='form-line'>
+        <div class='header'>
+            <div class='title'>{title}</div>
+            <Show when={description}><div class='description'>{description}</div></Show>
+        </div>
+        <Toggle checked={!!options()[key]} onChange={v => update(o => { (o as any)[key] = v })} />
+    </div>
+    const formLine = (title: JSX.Element, control: JSX.Element) => <div class='form-line'>
+        <div class='header'><div class='title'>{title}</div></div>
+        {control}
+    </div>
+
+    const AUTH_METHODS: { value: SSHOptions['auth'], id: string, icon: string, label: string, web: boolean }[] = [
+        { value: null, id: 'authAuto', icon: 'far fa-lightbulb', label: _('Auto'), web: true },
+        { value: 'password', id: 'authPassword', icon: 'fas fa-font', label: _('Password'), web: true },
+        { value: 'publicKey', id: 'authPublicKey', icon: 'fas fa-key', label: _('Key'), web: true },
+        { value: 'agent', id: 'authAgent', icon: 'fas fa-user-secret', label: _('Agent'), web: false },
+        { value: 'keyboardInteractive', id: 'authKeyboardInteractive', icon: 'far fa-keyboard', label: _('Interactive'), web: true },
+    ]
+
+    const ALGORITHM_SECTIONS: { type: SSHAlgorithmType, title: string }[] = [
+        { type: SSHAlgorithmType.CIPHER, title: _('Ciphers') },
+        { type: SSHAlgorithmType.KEX, title: _('Key exchange') },
+        { type: SSHAlgorithmType.HMAC, title: 'HMAC' },
+        { type: SSHAlgorithmType.HOSTKEY, title: _('Host key') },
+        { type: SSHAlgorithmType.COMPRESSION, title: 'Compression' },
+    ]
+
+    const connectionModeItem = (mode: SSHConnectionMode, description?: string) =>
+        <Dropdown.Item onSelect={() => setConnectionMode(mode)}>
+            <div>{t(CONNECTION_MODE_TITLES[mode])}</div>
+            <Show when={description}><div class='text-muted'>{t(description!)}</div></Show>
+        </Dropdown.Item>
+
+    return <div class='ssh-profile-settings'>
+        <Nav defaultValue='general'>
+            <Nav.List class='nav-tabs'>
+                <Nav.Link value='general'>{t('General')}</Nav.Link>
+                <Nav.Link value='ports'>{t('Ports')}</Nav.Link>
+                <Nav.Link value='advanced'>{t('Advanced')}</Nav.Link>
+                <Nav.Link value='ciphers'>{t('Ciphers')}</Nav.Link>
+                <Nav.Link value='colors'>{t('Colors')}</Nav.Link>
+                <Nav.Link value='login-scripts'>{t('Login scripts')}</Nav.Link>
+                <Nav.Link value='input'>{t('Input')}</Nav.Link>
+            </Nav.List>
+
+            <Nav.Content value='general'>
+                <div class='d-flex w-100 mt-3'>
+                    <div class='mb-3 me-2'>
+                        <label>{t('Connection')}</label>
+                        <Dropdown>
+                            <Dropdown.Toggle class='btn btn-secondary d-block connection-mode' caret>
+                                {t(CONNECTION_MODE_TITLES[connectionMode()])}
+                            </Dropdown.Toggle>
+                            <Dropdown.Menu>
+                                {connectionModeItem('direct')}
+                                <Show when={!isWeb}>
+                                    {connectionModeItem('proxyCommand', _('Command\'s stdin/stdout is used instead of a network connection'))}
+                                </Show>
+                                {connectionModeItem('jumpHost', _('Connect to a different host first and use it as a proxy'))}
+                                {connectionModeItem('socksProxy', _('Connect through a proxy server'))}
+                                {connectionModeItem('httpProxy', _('Using CONNECT method'))}
+                            </Dropdown.Menu>
+                        </Dropdown>
+                    </div>
+
+                    <Show when={connectionMode() === 'proxyCommand'} fallback={<>
+                        <div class='mb-3 w-100 me-2'>
+                            <label>{t('Host')}</label>
+                            {textInput('host')}
+                        </div>
+                        <div class='mb-3'>
+                            <label>{t('Port')}</label>
+                            {numberInput('port', '22')}
+                        </div>
+                    </>}>
+                        <div class='mb-3 w-100'>
+                            <label>{t('Proxy command')}</label>
+                            {textInput('proxyCommand')}
+                        </div>
+                    </Show>
+                </div>
+
+                <Show when={connectionMode() === 'jumpHost'}>
+                    <div class='mb-3'>
+                        <label>{t('Jump host')}</label>
+                        <select class='form-control' onChange={e => {
+                            const index = e.currentTarget.selectedIndex
+                            const id = index === 0 ? null : jumpHosts()[index - 1]?.id ?? null
+                            update(o => { o.jumpHost = id })
+                        }}>
+                            <option selected={!options().jumpHost}>{t('Select')}</option>
+                            <For each={jumpHosts()}>{x =>
+                                <option selected={options().jumpHost === x.id}>{getJumpHostLabel(x)}</option>
+                            }</For>
+                        </select>
+                    </div>
+                </Show>
+
+                <Show when={connectionMode() === 'socksProxy'}>
+                    <div class='d-flex w-100'>
+                        <div class='mb-3 w-100 me-2'>
+                            <label>{t('SOCKS proxy host')}</label>
+                            {textInput('socksProxyHost')}
+                        </div>
+                        <div class='mb-3'>
+                            <label>{t('SOCKS proxy port')}</label>
+                            {numberInput('socksProxyPort', '5000')}
+                        </div>
+                    </div>
+                </Show>
+
+                <Show when={connectionMode() === 'httpProxy'}>
+                    <div class='d-flex w-100'>
+                        <div class='mb-3 w-100 me-2'>
+                            <label>{t('HTTP proxy host')}</label>
+                            {textInput('httpProxyHost')}
+                        </div>
+                        <div class='mb-3'>
+                            <label>{t('HTTP proxy port')}</label>
+                            {numberInput('httpProxyPort', '5000')}
+                        </div>
+                    </div>
+                </Show>
+
+                <div class='mb-3'>
+                    <label>{t('Username')}</label>
+                    {textInput('user', t('Ask every time'))}
+                </div>
+
+                <div class='mb-3'>
+                    <label>{t('Authentication method')}</label>
+                    <div class='btn-group mt-1 w-100'>
+                        <For each={AUTH_METHODS.filter(m => m.web || !isWeb)}>{m => <>
+                            <input
+                                class='btn-check'
+                                type='radio'
+                                name='auth'
+                                id={m.id}
+                                checked={(options().auth ?? null) === m.value}
+                                onChange={() => update(o => { o.auth = m.value })}
+                            />
+                            <label class='btn btn-secondary' for={m.id}>
+                                <i class={m.icon} />
+                                <div class='m-0'>{t(m.label)}</div>
+                            </label>
+                        </>}</For>
+                    </div>
+                </div>
+
+                <Show when={options().user && (!options().auth || options().auth === 'password')}>
+                    <div class='form-line'>
+                        <div class='header'>
+                            <div class='title'>{t('Password')}</div>
+                            <Show when={hasSavedPassword()} fallback={<div class='description'>{t('Save a password in the keychain')}</div>}>
+                                <div class='description'>{t('There is a saved password for this connection')}</div>
+                            </Show>
+                        </div>
+                        <Show when={hasSavedPassword()} fallback={
+                            <button class='btn btn-success ms-4' onClick={setPassword}>
+                                <i class='fas fa-key' />
+                                <span>{t('Set password')}</span>
+                            </button>
+                        }>
+                            <button class='btn btn-danger ms-4' onClick={clearSavedPassword}>
+                                <i class='fas fa-trash-alt' />
+                                <span>{t('Forget')}</span>
+                            </button>
+                        </Show>
+                    </div>
+                </Show>
+
+                <Show when={!options().auth || options().auth === 'publicKey'}>
+                    <div class='mb-3'>
+                        <label>{t('Private keys')}</label>
+                        <div class='list-group mb-2'>
+                            <For each={options().privateKeys}>{path =>
+                                <div class='list-group-item d-flex align-items-center p-1 ps-3'>
+                                    <i class='fas fa-key' />
+                                    <div class='no-wrap me-auto'>{path}</div>
+                                    <button class='btn btn-link' onClick={() => removePrivateKey(path)}>
+                                        <i class='fas fa-trash' />
+                                    </button>
+                                </div>
+                            }</For>
+                        </div>
+                        <button class='btn btn-secondary' onClick={addPrivateKey}>
+                            <i class='fas fa-folder-open' />
+                            <span>{t('Add a private key')}</span>
+                        </button>
+                    </div>
+                </Show>
+            </Nav.Content>
+
+            <Nav.Content value='ports'>
+                <SSHPortForwardingConfig
+                    model={options().forwardedPorts ?? []}
+                    onForwardAdded={onForwardAdded}
+                    onForwardRemoved={onForwardRemoved}
+                />
+            </Nav.Content>
+
+            <Nav.Content value='advanced'>
+                <Show when={!isWeb}>
+                    {toggleLine('x11', t('X11 forwarding'))}
+                    {toggleLine('agentForward', t('Agent forwarding'))}
+                </Show>
+                {toggleLine('skipBanner', t('Skip MoTD/banner'), t('Will prevent the SSH greeting from showing up'))}
+                {toggleLine('reuseSession', t('Reuse session for multiple tabs'), 'Multiplex multiple shells through the same connection')}
+                {toggleLine('rememberCwd', t('Remember current directory'), t('Duplicated and restored tabs will start in the last working directory, if the remote shell is set up to report it (see the "Shell working directory reporting" wiki page)'))}
+                <div class='form-line'>
+                    <div class='header'>
+                        <div class='title'>{t('Terminal type')}</div>
+                        <div class='description'>{t('Value of $TERM reported to the remote host (e.g. xterm-256color, vt100)')}</div>
+                    </div>
+                    {textInput('term', 'xterm-256color')}
+                </div>
+                {formLine(t('Keep Alive Interval (Milliseconds)'), numberInput('keepaliveInterval', '0'))}
+                {formLine(t('Max Keep Alive Count'), numberInput('keepaliveCountMax', '3'))}
+                {formLine(t('Ready Timeout (Milliseconds)'), numberInput('readyTimeout', '20000'))}
+            </Nav.Content>
+
+            <Nav.Content value='ciphers'>
+                <For each={ALGORITHM_SECTIONS}>{section =>
+                    <div class='form-line align-items-start'>
+                        <div class='header'>
+                            <div class='title'>{t(section.title)}</div>
+                        </div>
+                        <div class='w-75'>
+                            <For each={supportedAlgorithms[section.type]}>{alg =>
+                                <div>
+                                    <Checkbox
+                                        text={alg}
+                                        checked={(options().algorithms?.[section.type] ?? []).includes(alg)}
+                                        onChange={v => update(o => {
+                                            o.algorithms[section.type] = toggleAlgorithm(o.algorithms[section.type] ?? [], section.type, alg, v)
+                                        })}
+                                    />
+                                </div>
+                            }</For>
+                        </div>
+                    </div>
+                }</For>
+            </Nav.Content>
+
+            <Nav.Content value='colors'>
+                <ColorSchemeSelector
+                    value={props.profile.terminalColorScheme}
+                    onChange={scheme => props.update(p => { p.terminalColorScheme = scheme })}
+                />
+            </Nav.Content>
+
+            <Nav.Content value='login-scripts'>
+                <LoginScriptsSettings options={options()} update={fn => update(o => fn(o))} />
+            </Nav.Content>
+
+            <Nav.Content value='input'>
+                <InputProcessingSettings options={options().input} update={fn => update(o => fn(o.input))} />
+            </Nav.Content>
+        </Nav>
+    </div>
+}
+
+/** @deprecated Angular-era name */
+export const SSHProfileSettingsComponent = SSHProfileSettings

@@ -1,4 +1,4 @@
-:host {
+.sftp-panel {
     display: flex;
     flex-direction: column;
 
@@ -54,8 +54,8 @@
     .date {
         width: 200px;
     }
-}
 
-.btn-link svg {
-    width: 12px;
+    .btn-link svg {
+        width: 12px;
+    }
 }

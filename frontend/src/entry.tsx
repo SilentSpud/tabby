@@ -13,6 +13,7 @@ import * as solidWeb from '@solidjs/web'
 import * as rxjs from 'rxjs'
 import * as rxjsOperators from 'rxjs/operators'
 import * as tabbyCore from 'tabby-core'
+import * as tabbySettings from 'tabby-settings'
 import { version as solidVersion } from 'solid-js/package.json'
 
 import { AppShell, type PluginDefinition } from 'tabby-core'
@@ -30,6 +31,7 @@ registerSharedModule('@solidjs/web', solidWeb)
 registerSharedModule('rxjs', rxjs)
 registerSharedModule('rxjs/operators', rxjsOperators)
 registerSharedModule('tabby-core', tabbyCore)
+registerSharedModule('tabby-settings', tabbySettings)
 
 interface PlatformChoice {
     plugin: PluginDefinition
@@ -103,6 +105,9 @@ async function main () {
     if (platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
+        })
+        import('./connectionsProbe').then(probe => probe.runConnectionsProbe(result.injector)).catch(error => {
+            console.error('Connections probe failed:', error)
         })
     }
     if (import.meta.hot) {

@@ -1,6 +1,6 @@
 import { Observable, Subject } from 'rxjs'
 import stripAnsi from 'strip-ansi'
-import { Injector } from '@angular/core'
+import { Injector } from 'tabby-core'
 import { LogService, asPlainBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, UTF8SplitterMiddleware, InputProcessor } from 'tabby-terminal'
 import { SSHSession } from './ssh'

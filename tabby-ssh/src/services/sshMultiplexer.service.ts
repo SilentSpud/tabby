@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { SSHProfile } from '../api'
 import { PartialProfile, ProfilesService } from 'tabby-core'
 import { SSHSession } from '../session/ssh'

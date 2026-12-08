@@ -1,19 +1,24 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
-import { Component, Injector } from '@angular/core'
-import { Platform, SelectorService } from 'tabby-core'
-import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
+import { _, Injectable, Injector, Platform, SelectorService, Version } from 'tabby-core'
+import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
+import { SerialTabView } from './serialTab.view'
 
-/** @hidden */
-@Component({
-    selector: 'serial-tab',
-    template: `${BaseTerminalTabComponent.template} ${require('./serialTab.component.pug')}`,
-    styleUrls: ['./serialTab.component.scss', ...BaseTerminalTabComponent.styles],
-    animations: BaseTerminalTabComponent.animations,
-})
+/**
+ * A serial port terminal tab. View: [[SerialTabView]].
+ * @hidden
+ */
+@Injectable()
 export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialProfile> {
+    static view = SerialTabView
+    static hostTag = 'serial-tab'
+
+    private baudVersion = new Version('serial-tab.baud')
+
+    /** The current baud rate, reactive (changed by [[changeBaudRate]]) */
+    get baudRate (): number|null { this.baudVersion.track(); return this.profile.options.baudrate }
+
     session: SerialSession|null = null
     Platform = Platform
 
@@ -43,7 +48,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
 
         super.ngOnInit()
 
-        setImmediate(() => {
+        // After the base class has set its own title from the profile
+        setTimeout(() => {
             this.setTitle(this.profile.name)
         })
     }
@@ -93,6 +99,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             })),
         )
         this.profile.options.baudrate = rate
+        this.baudVersion.bump()
         await this.session?.setBaudRate(rate)
     }
 

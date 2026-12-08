@@ -1,9 +1,11 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core'
-import { FileUpload, DirectoryUpload, DirectoryDownload, MenuItemOptions, NotificationsService, PlatformService, CommandService, CommandLocation, posixPath as path } from 'tabby-core'
+import {
+    Injectable, FileUpload, DirectoryUpload, DirectoryDownload, MenuItemOptions, NotificationsService, PlatformService,
+    CommandService, CommandLocation, ModalService, EventEmitter, Version, posixPath as path,
+} from 'tabby-core'
 import { SFTPSession, SFTPFile } from '../session/sftp'
-import { SSHSession } from '../session/ssh'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { SFTPCreateDirectoryModalComponent } from './sftpCreateDirectoryModal.component'
+import type { SSHSession } from '../session/ssh'
+import { SFTPCreateDirectoryModal } from './sftpCreateDirectoryModal.component'
+import { SFTPPanelView } from './sftpPanel.view'
 
 /** POSIX file mode bits (Node's `constants`) */
 const C = {
@@ -13,44 +15,78 @@ const C = {
     S_IROTH: 0o4, S_IWOTH: 0o2, S_IXOTH: 0o1,
 }
 
-interface PathSegment {
+export interface PathSegment {
     name: string
     path: string
 }
 
-@Component({
-    selector: 'sftp-panel',
-    templateUrl: './sftpPanel.component.pug',
-    styleUrls: ['./sftpPanel.component.scss'],
-})
+/**
+ * The SFTP file browser: state and actions (navigation, upload, download,
+ * context menu). Its Solid view is [[SFTPPanelView]] (`static view`); mount
+ * it with `<SFTPPanel session=… />` from `sftpPanel.view.tsx`, or pass an
+ * existing instance (`<SFTPPanel panel=… />`).
+ *
+ * Kept as a class, as in the Angular version, because plugins subclass it,
+ * narrow with `instanceof`, use `SFTPPanelComponent['sftp']` as a type, and
+ * receive it as `context.sftpPanel` in SFTP item commands.
+ *
+ * Inputs (`session`, `path`, `cwdDetectionAvailable`) are plain fields set
+ * before `ngOnInit()`. Outputs are `EventEmitter`s (`closed`, `pathChange`).
+ * Fields the view shows are reactive (getters backed by a [[Version]]).
+ */
+@Injectable()
 export class SFTPPanelComponent {
-    @Input() session: SSHSession
-    @Output() closed = new EventEmitter<void>()
-    sftp: SFTPSession
-    fileList: SFTPFile[]|null = null
-    filteredFileList: SFTPFile[] = []
-    @Input() path = '/'
-    @Output() pathChange = new EventEmitter<string>()
-    pathSegments: PathSegment[] = []
-    @Input() cwdDetectionAvailable = false
-    editingPath: string|null = null
-    showFilter = false
-    filterText = ''
+    static view = SFTPPanelView
+
+    /** Input: the SSH connection to browse */
+    session: SSHSession
+    /** Input: show the "working directory detection" tip only when unavailable */
+    cwdDetectionAvailable = false
+    readonly closed = new EventEmitter<void>()
+    readonly pathChange = new EventEmitter<string>()
+
+    protected changed = new Version('sftp-panel')
+    private _sftp: SFTPSession
+    private _path = '/'
+    private _fileList: SFTPFile[]|null = null
+    private _filteredFileList: SFTPFile[] = []
+    private _pathSegments: PathSegment[] = []
+    private _editingPath: string|null = null
+    private _showFilter = false
+    private _filterText = ''
     private navigationGeneration = 0
 
+    get sftp (): SFTPSession { this.changed.track(); return this._sftp }
+    set sftp (value: SFTPSession) { this._sftp = value; this.changed.bump() }
+    /** Input and output (`[(path)]`) */
+    get path (): string { this.changed.track(); return this._path }
+    set path (value: string) { this._path = value; this.changed.bump() }
+    get fileList (): SFTPFile[]|null { this.changed.track(); return this._fileList }
+    set fileList (value: SFTPFile[]|null) { this._fileList = value; this.changed.bump() }
+    get filteredFileList (): SFTPFile[] { this.changed.track(); return this._filteredFileList }
+    set filteredFileList (value: SFTPFile[]) { this._filteredFileList = value; this.changed.bump() }
+    get pathSegments (): PathSegment[] { this.changed.track(); return this._pathSegments }
+    set pathSegments (value: PathSegment[]) { this._pathSegments = value; this.changed.bump() }
+    get editingPath (): string|null { this.changed.track(); return this._editingPath }
+    set editingPath (value: string|null) { this._editingPath = value; this.changed.bump() }
+    get showFilter (): boolean { this.changed.track(); return this._showFilter }
+    set showFilter (value: boolean) { this._showFilter = value; this.changed.bump() }
+    get filterText (): string { this.changed.track(); return this._filterText }
+    set filterText (value: string) { this._filterText = value; this.changed.bump() }
+
     constructor (
-        private ngbModal: NgbModal,
-        private notifications: NotificationsService,
+        protected modals: ModalService,
+        protected notifications: NotificationsService,
         public platform: PlatformService,
-        private commands: CommandService,
+        protected commands: CommandService,
     ) { }
 
     async ngOnInit (): Promise<void> {
         this.sftp = await this.session.openSFTP()
         try {
-            await this.navigate(this.path)
+            await this.navigate(this._path)
         } catch (error) {
-            console.warn('Could not navigate to', this.path, ':', error)
+            console.warn('Could not navigate to', this._path, ':', error)
             this.notifications.error(error.message)
             await this.navigate('/')
         }
@@ -58,16 +94,16 @@ export class SFTPPanelComponent {
 
     async navigate (newPath: string, fallbackOnError = true): Promise<void> {
         const generation = ++this.navigationGeneration
-        const previousPath = this.path
+        const previousPath = this._path
         this.path = newPath
-        this.pathChange.next(this.path)
+        this.pathChange.next(newPath)
 
         this.clearFilter()
 
         let p = newPath
-        this.pathSegments = []
+        const segments: PathSegment[] = []
         while (p !== '/' && p !== '.') {
-            this.pathSegments.unshift({
+            segments.unshift({
                 name: path.basename(p),
                 path: p,
             })
@@ -77,15 +113,16 @@ export class SFTPPanelComponent {
             }
             p = parent
         }
+        this.pathSegments = segments
 
         this.fileList = null
         this.filteredFileList = []
+        let files: SFTPFile[]
         try {
-            const files = await this.sftp.readdir(this.path)
+            files = await this._sftp.readdir(newPath)
             if (generation !== this.navigationGeneration) {
                 return
             }
-            this.fileList = files
         } catch (error) {
             if (generation !== this.navigationGeneration) {
                 return
@@ -101,10 +138,11 @@ export class SFTPPanelComponent {
             return
         }
 
-        const dirKey = a => a.isDirectory ? 1 : 0
-        this.fileList.sort((a, b) =>
+        const dirKey = (a: SFTPFile) => a.isDirectory ? 1 : 0
+        files.sort((a, b) =>
             dirKey(b) - dirKey(a) ||
             a.name.localeCompare(b.name))
+        this.fileList = files
 
         this.updateFilteredList()
     }
@@ -171,15 +209,15 @@ export class SFTPPanelComponent {
     }
 
     goUp (): void {
-        this.navigate(path.dirname(this.path))
+        this.navigate(path.dirname(this._path))
     }
 
     async open (item: SFTPFile): Promise<void> {
         if (item.isDirectory) {
             await this.navigate(item.fullPath)
         } else if (item.isSymlink) {
-            const target = path.resolve(this.path, await this.sftp.readlink(item.fullPath))
-            const stat = await this.sftp.stat(target)
+            const target = path.resolve(this._path, await this._sftp.readlink(item.fullPath))
+            const stat = await this._sftp.stat(target)
             if (stat.isDirectory) {
                 await this.navigate(item.fullPath)
             } else {
@@ -197,8 +235,8 @@ export class SFTPPanelComponent {
         }
 
         if (item.isSymlink) {
-            const target = path.resolve(this.path, await this.sftp.readlink(item.fullPath))
-            const stat = await this.sftp.stat(target)
+            const target = path.resolve(this._path, await this._sftp.readlink(item.fullPath))
+            const stat = await this._sftp.stat(target)
             if (stat.isDirectory) {
                 await this.downloadFolder(item)
                 return
@@ -211,12 +249,12 @@ export class SFTPPanelComponent {
     }
 
     async openCreateDirectoryModal (): Promise<void> {
-        const modal = this.ngbModal.open(SFTPCreateDirectoryModalComponent)
-        const directoryName = await modal.result.catch(() => null)
+        const directoryName = await this.modals.open<Record<string, never>, string>(SFTPCreateDirectoryModal).result.catch(() => null)
         if (directoryName?.trim()) {
-            this.sftp.mkdir(path.join(this.path, directoryName)).then(() => {
+            const target = path.join(this._path, directoryName)
+            this._sftp.mkdir(target).then(() => {
                 this.notifications.notice('The directory was created successfully')
-                this.navigate(path.join(this.path, directoryName))
+                this.navigate(target)
             }).catch(() => {
                 this.notifications.error('The directory could not be created')
             })
@@ -234,29 +272,29 @@ export class SFTPPanelComponent {
     }
 
     async uploadOneFolder (transfer: DirectoryUpload, accumPath = ''): Promise<void> {
-        const savedPath = this.path
-        for(const t of transfer.getChildrens()) {
+        const savedPath = this._path
+        for (const t of transfer.getChildrens()) {
             if (t instanceof DirectoryUpload) {
                 try {
-                    await this.sftp.mkdir(path.join(this.path, accumPath, t.getName()))
+                    await this._sftp.mkdir(path.join(savedPath, accumPath, t.getName()))
                 } catch {
                     // Intentionally ignoring errors from making duplicate dirs.
                 }
                 await this.uploadOneFolder(t, path.join(accumPath, t.getName()))
             } else {
-                await this.sftp.upload(path.join(this.path, accumPath, t.getName()), t)
+                await this._sftp.upload(path.join(savedPath, accumPath, t.getName()), t)
             }
         }
-        if (this.path === savedPath) {
-            await this.navigate(this.path)
+        if (this._path === savedPath) {
+            await this.navigate(this._path)
         }
     }
 
     async uploadOne (transfer: FileUpload): Promise<void> {
-        const savedPath = this.path
-        await this.sftp.upload(path.join(this.path, transfer.getName()), transfer)
-        if (this.path === savedPath) {
-            await this.navigate(this.path)
+        const savedPath = this._path
+        await this._sftp.upload(path.join(savedPath, transfer.getName()), transfer)
+        if (this._path === savedPath) {
+            await this.navigate(this._path)
         }
     }
 
@@ -265,7 +303,7 @@ export class SFTPPanelComponent {
         if (!transfer) {
             return
         }
-        this.sftp.download(itemPath, transfer)
+        this._sftp.download(itemPath, transfer)
     }
 
     async downloadFolder (folder: SFTPFile): Promise<void> {
@@ -297,7 +335,7 @@ export class SFTPPanelComponent {
 
     private async calculateFolderSizeAndUpdate (folder: SFTPFile, transfer: DirectoryDownload) {
         let totalSize = 0
-        const items = await this.sftp.readdir(folder.fullPath)
+        const items = await this._sftp.readdir(folder.fullPath)
         for (const item of items) {
             if (item.isDirectory) {
                 totalSize += await this.calculateFolderSizeAndUpdate(item, transfer)
@@ -310,7 +348,7 @@ export class SFTPPanelComponent {
     }
 
     private async downloadFolderRecursive (folder: SFTPFile, transfer: DirectoryDownload, relativePath: string): Promise<void> {
-        const items = await this.sftp.readdir(folder.fullPath)
+        const items = await this._sftp.readdir(folder.fullPath)
 
         for (const item of items) {
             if (transfer.isCancelled()) {
@@ -325,25 +363,13 @@ export class SFTPPanelComponent {
                 await this.downloadFolderRecursive(item, transfer, itemRelativePath)
             } else {
                 const fileDownload = await transfer.createFile(itemRelativePath, item.mode, item.size)
-                await this.sftp.download(item.fullPath, fileDownload)
+                await this._sftp.download(item.fullPath, fileDownload)
             }
         }
     }
 
     getModeString (item: SFTPFile): string {
-        const s = 'SGdrwxrwxrwx'
-        const e = '   ---------'
-        const c = [
-            0o4000, 0o2000, C.S_IFDIR,
-            C.S_IRUSR, C.S_IWUSR, C.S_IXUSR,
-            C.S_IRGRP, C.S_IWGRP, C.S_IXGRP,
-            C.S_IROTH, C.S_IWOTH, C.S_IXOTH,
-        ]
-        let result = ''
-        for (let i = 0; i < c.length; i++) {
-            result += item.mode & c[i] ? s[i] : e[i]
-        }
-        return result
+        return modeString(item.mode)
     }
 
     async buildContextMenu (item: SFTPFile): Promise<MenuItemOptions[]> {
@@ -356,22 +382,24 @@ export class SFTPPanelComponent {
     }
 
     get shouldShowCWDTip (): boolean {
+        this.changed.track()
         return !window.localStorage.sshCWDTipDismissed
     }
 
     dismissCWDTip (): void {
         window.localStorage.sshCWDTipDismissed = 'true'
+        this.changed.bump()
     }
 
     editPath (): void {
-        this.editingPath = this.path
+        this.editingPath = this._path
     }
 
     confirmPath (): void {
-        if (this.editingPath === null) {
+        if (this._editingPath === null) {
             return
         }
-        this.navigate(this.editingPath)
+        this.navigate(this._editingPath)
         this.editingPath = null
     }
 
@@ -389,19 +417,35 @@ export class SFTPPanelComponent {
         this.updateFilteredList()
     }
 
-    private updateFilteredList (): void {
-        if (!this.fileList) {
+    protected updateFilteredList (): void {
+        if (!this._fileList) {
             this.filteredFileList = []
             return
         }
 
-        if (!this.showFilter || this.filterText.trim() === '') {
-            this.filteredFileList = this.fileList
+        if (!this._showFilter || this._filterText.trim() === '') {
+            this.filteredFileList = this._fileList
             return
         }
 
-        this.filteredFileList = this.fileList.filter(item =>
-            item.name.toLowerCase().includes(this.filterText.toLowerCase()),
-        )
+        const query = this._filterText.toLowerCase()
+        this.filteredFileList = this._fileList.filter(item => item.name.toLowerCase().includes(query))
     }
+}
+
+/** `ls -l`-style permission string (with setuid/setgid shown as S/G) */
+export function modeString (mode: number): string {
+    const s = 'SGdrwxrwxrwx'
+    const e = '   ---------'
+    const c = [
+        0o4000, 0o2000, C.S_IFDIR,
+        C.S_IRUSR, C.S_IWUSR, C.S_IXUSR,
+        C.S_IRGRP, C.S_IWGRP, C.S_IXGRP,
+        C.S_IROTH, C.S_IWOTH, C.S_IXOTH,
+    ]
+    let result = ''
+    for (let i = 0; i < c.length; i++) {
+        result += mode & c[i] ? s[i] : e[i]
+    }
+    return result
 }

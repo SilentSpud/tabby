@@ -1,0 +1,263 @@
+import { For, Show, createSignal, onCleanup } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import {
+    ConfigService, DockingService, HostAppService, Platform, PlatformService, Screen, Theme, Toggle,
+    WIN_BUILD_FLUENT_BG_SUPPORTED, isWindowsBuild, useService, useServices, useSubscription, useTranslate,
+} from 'tabby-core'
+import { FormLine, RadioButtons, createConfigSaver, numberValue } from './settingsForm'
+
+/** "Window" settings page (was `WindowSettingsTabComponent`) */
+export function WindowSettingsTab (): JSX.Element {
+    const t = useTranslate()
+    const config = useService(ConfigService)
+    const hostApp = useService(HostAppService)
+    const platform = useService(PlatformService)
+    const docking = useService(DockingService, { optional: true })
+    const themes = config.enabledServices(useServices(Theme))
+    const saver = createConfigSaver(config)
+    onCleanup(saver.flush)
+    const saveConfiguration = (requireRestart?: boolean) => saver.save(requireRestart)
+
+    const [screens, setScreens] = createSignal<Screen[]>(docking?.getScreens() ?? [])
+    if (docking) {
+        useSubscription(docking.screensChanged$, () => setScreens(docking.getScreens()))
+    }
+    const isFluentVibrancySupported = isWindowsBuild(WIN_BUILD_FLUENT_BG_SUPPORTED)
+
+    const store = () => config.store
+    const appearance = () => config.store.appearance
+    const isPlatform = (p: Platform) => hostApp.platform === p
+    const dock = () => {
+        saveConfiguration()
+        docking?.dock()
+    }
+    const dockEnabled = () => !!docking && appearance().dock !== 'off'
+
+    // title and description are already translated (`t('…')` at the call site keeps i18n extraction working)
+    const toggleLine = (title: string, description: string|undefined, get: () => boolean, set: (v: boolean) => void, after: () => void, cls?: string) =>
+        <FormLine class={cls} title={title} description={description}>
+            <Toggle checked={!!get()} onChange={v => { set(v); after() }} />
+        </FormLine>
+
+    const save = () => config.save()
+    const saveAndRestart = () => {
+        config.save()
+        config.requestRestart()
+    }
+
+    return <div class='content-box'>
+        <h3 class='mb-3'>{t('Window')}</h3>
+
+        <Show when={themes.length > 1}>
+            <FormLine title={t('Theme')}>
+                <select class='form-control' onChange={e => {
+                    appearance().theme = themes[e.currentTarget.selectedIndex].name
+                    saveConfiguration()
+                }}>
+                    <For each={themes}>{theme =>
+                        <option selected={appearance().theme === theme.name}>{t(theme.name)}</option>
+                    }</For>
+                </select>
+            </FormLine>
+        </Show>
+
+        <FormLine title={t('Spaciness')} description={t('Controls the amount of space between elements')}>
+            <input
+                type='range'
+                min='0.6'
+                max='1.4'
+                step='0.1'
+                value={appearance().spaciness}
+                onInput={e => { appearance().spaciness = numberValue(e.currentTarget, 1) }}
+                onMouseUp={() => saveConfiguration()}
+                onChange={() => saveConfiguration()}
+            />
+        </FormLine>
+
+        <Show when={isPlatform(Platform.Web)}>
+            {toggleLine(t('Ask before closing the browser tab'), t('Prevents accidental closing'),
+                () => store().web.preventAccidentalTabClosure, v => { store().web.preventAccidentalTabClosure = v }, () => saveConfiguration())}
+        </Show>
+
+        <Show when={platform.supportsWindowControls}>
+            <FormLine
+                title={isPlatform(Platform.macOS) ? t('Vibrancy') : t('Acrylic background')}
+                description={t('Gives the window a blurred transparent background')}
+            >
+                <Toggle checked={!!appearance().vibrancy} onChange={v => { appearance().vibrancy = v; save() }} />
+            </FormLine>
+        </Show>
+
+        <Show when={appearance().vibrancy && isFluentVibrancySupported && store().hacks.enableFluentBackground}>
+            <FormLine title={t('Background type')}>
+                <RadioButtons
+                    value={appearance().vibrancyType}
+                    options={[{ value: 'blur', label: t('Blur') }, { value: 'fluent', label: 'Fluent' }]}
+                    onChange={v => { appearance().vibrancyType = v; save() }}
+                />
+            </FormLine>
+        </Show>
+
+        <Show when={platform.supportsWindowControls}>
+            <FormLine title={t('Opacity')}>
+                <input
+                    type='range'
+                    min='0.4'
+                    max='1'
+                    step='0.01'
+                    value={appearance().opacity}
+                    onInput={e => {
+                        appearance().opacity = numberValue(e.currentTarget, 1)
+                        saveConfiguration()
+                        if (isPlatform(Platform.Linux)) {
+                            config.requestRestart()
+                        }
+                    }}
+                />
+            </FormLine>
+            <FormLine title={t('Window frame')} description={t('Whether a custom window or an OS native window should be used')}>
+                <RadioButtons
+                    value={appearance().frame}
+                    options={[
+                        { value: 'native', label: t('Native') },
+                        { value: 'thin', label: t('Thin') },
+                        { value: 'full', label: t('Full') },
+                    ]}
+                    onChange={v => { appearance().frame = v; saveConfiguration(true) }}
+                />
+            </FormLine>
+        </Show>
+
+        <Show when={!isPlatform(Platform.Web) && !isPlatform(Platform.Linux)}>
+            {toggleLine(t('Hide tray icon'), t('Hide Tabby from tray or menu bar.'),
+                () => store().hideTray, v => { store().hideTray = v }, () => saveConfiguration(true))}
+        </Show>
+
+        <h3 class='mt-4'>{t('Docking')}</h3>
+
+        <Show when={docking}>
+            <FormLine title={t('Dock the terminal')} description={t('Snaps the window to a side of the screen')}>
+                <RadioButtons
+                    value={appearance().dock}
+                    options={[
+                        { value: 'off', label: t('Off') },
+                        { value: 'top', label: t('Top') },
+                        { value: 'left', label: t('Left') },
+                        { value: 'right', label: t('Right') },
+                        { value: 'bottom', label: t('Bottom') },
+                    ]}
+                    onChange={v => { appearance().dock = v; dock() }}
+                />
+            </FormLine>
+        </Show>
+
+        <Show when={dockEnabled()}>
+            <FormLine class='ms-5' title={t('Display on')} description={t('Snaps the window to a side of the screen')}>
+                <RadioButtons
+                    class=''
+                    value={appearance().dockScreen}
+                    options={[
+                        { value: 'current', label: t('Current') },
+                        ...screens().map(screen => ({ value: screen.id as any, label: screen.name ?? String(screen.id) })),
+                    ]}
+                    onChange={v => { appearance().dockScreen = v; dock() }}
+                />
+            </FormLine>
+            {toggleLine(t('Dock always on top'), t('Keep docked terminal always on top'),
+                () => appearance().dockAlwaysOnTop, v => { appearance().dockAlwaysOnTop = v }, dock, 'ms-5')}
+            <FormLine class='ms-5' title={t('Docked terminal size')} description={t('Window dimension away from the edge')}>
+                <input
+                    type='range'
+                    min='0.05'
+                    max='1'
+                    step='0.01'
+                    value={appearance().dockFill}
+                    onInput={e => { appearance().dockFill = numberValue(e.currentTarget, 0.5) }}
+                    onChange={dock}
+                />
+            </FormLine>
+            <FormLine class='ms-5' title={t('Docked terminal space')} description={t('Window dimension along the edge')}>
+                <input
+                    type='range'
+                    min='0.2'
+                    max='1'
+                    step='0.01'
+                    value={appearance().dockSpace}
+                    onInput={e => { appearance().dockSpace = numberValue(e.currentTarget, 1) }}
+                    onChange={dock}
+                />
+            </FormLine>
+            {toggleLine(t('Hide window on focus loss'), t('Hides the docked terminal when you click away.'),
+                () => appearance().dockHideOnBlur, v => { appearance().dockHideOnBlur = v }, () => saveConfiguration(), 'ms-5')}
+        </Show>
+
+        <h3 class='mt-4'>{t('Tabs')}</h3>
+
+        <FormLine title={t('Tabs location')}>
+            <RadioButtons
+                value={appearance().tabsLocation}
+                options={[
+                    { value: 'top', label: t('Top') },
+                    { value: 'bottom', label: t('Bottom') },
+                    { value: 'left', label: t('Left') },
+                    { value: 'right', label: t('Right') },
+                ]}
+                onChange={v => { appearance().tabsLocation = v; saveConfiguration() }}
+            />
+        </FormLine>
+        <FormLine title={t('Tabs width')}>
+            <RadioButtons
+                value={appearance().flexTabs}
+                options={[
+                    { value: true, label: t('id.tab-width.dynamic') },
+                    { value: false, label: t('Fixed') },
+                ]}
+                onChange={v => { appearance().flexTabs = v; saveConfiguration() }}
+            />
+        </FormLine>
+        {toggleLine(t('Show tabs in fullscreen mode'), undefined,
+            () => appearance().tabsInFullscreen, v => { appearance().tabsInFullscreen = v }, save)}
+        {toggleLine(t('Hide tab index'), undefined,
+            () => store().terminal.hideTabIndex, v => { store().terminal.hideTabIndex = v }, save)}
+        {toggleLine(t('Show profile icon on tab'), undefined,
+            () => store().terminal.showTabProfileIcon, v => { store().terminal.showTabProfileIcon = v }, save)}
+        {toggleLine(t('Hide tab options button'), undefined,
+            () => store().terminal.hideTabOptionsButton, v => { store().terminal.hideTabOptionsButton = v }, save)}
+        {toggleLine(t('Hide tab close button'), undefined,
+            () => store().terminal.hideCloseButton, v => { store().terminal.hideCloseButton = v }, save)}
+        {toggleLine(t('Close the window after closing the last tab'), undefined,
+            () => appearance().lastTabClosesWindow, v => { appearance().lastTabClosesWindow = v }, save)}
+
+        <h3 class='mt-4'>{t('Panes')}</h3>
+
+        <FormLine title={t('Pane resize step')} description={t('For keyboard shortcuts')}>
+            <input
+                type='range'
+                min='0.1'
+                max='0.9'
+                step='0.05'
+                value={store().terminal.paneResizeStep}
+                onInput={e => { store().terminal.paneResizeStep = numberValue(e.currentTarget, 0.1); saveConfiguration() }}
+            />
+        </FormLine>
+        {toggleLine(t('Focus follows mouse'), t('Moving the mouse over an inactive pane will cause it to activate'),
+            () => store().terminal.focusFollowsMouse, v => { store().terminal.focusFollowsMouse = v }, saveAndRestart)}
+
+        <h3 class='mt-4'>{t('Hacks')}</h3>
+
+        <Show when={!isPlatform(Platform.Web)}>
+            {toggleLine(t('Disable GPU acceleration'), t('Tick this if you\'re experiencing aliasing, ghosting or other visual issues'),
+                () => store().hacks.disableGPU, v => { store().hacks.disableGPU = v }, saveAndRestart)}
+        </Show>
+        <Show when={isPlatform(Platform.macOS)}>
+            {toggleLine(t('Disable Touch Bar'), t('Stops showing tabs on the Touch Bar. Turn this on if your Mac has no Touch Bar'),
+                () => store().hacks.disableTouchBar, v => { store().hacks.disableTouchBar = v }, saveAndRestart)}
+        </Show>
+        <Show when={isPlatform(Platform.Windows) && isFluentVibrancySupported}>
+            {toggleLine(t('Enable fluent background option'), t('Experimental Windows 10 background style known to cause issues'),
+                () => store().hacks.enableFluentBackground, v => { store().hacks.enableFluentBackground = v }, save)}
+            {toggleLine(t('Disable fluent background while dragging'), t('Fluent background sometimes causes drag lag'),
+                () => store().hacks.disableVibrancyWhileDragging, v => { store().hacks.disableVibrancyWhileDragging = v }, saveAndRestart)}
+        </Show>
+    </div>
+}

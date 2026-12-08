@@ -1,19 +1,18 @@
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
-import { Component, Injector } from '@angular/core'
-import { Platform } from 'tabby-core'
-import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
+import { _, Injectable, Injector, Platform } from 'tabby-core'
+import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { TelnetProfile, TelnetSession } from '../session'
+import { TelnetTabView } from './telnetTab.view'
 
-
-/** @hidden */
-@Component({
-    selector: 'telnet-tab',
-    template: `${BaseTerminalTabComponent.template} ${require('./telnetTab.component.pug')}`,
-    styleUrls: ['./telnetTab.component.scss', ...BaseTerminalTabComponent.styles],
-    animations: BaseTerminalTabComponent.animations,
-})
+/**
+ * A Telnet / raw socket terminal tab. View: [[TelnetTabView]].
+ * @hidden
+ */
+@Injectable()
 export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetProfile> {
+    static view = TelnetTabView
+    static hostTag = 'telnet-tab'
+
     Platform = Platform
     session: TelnetSession|null = null
 

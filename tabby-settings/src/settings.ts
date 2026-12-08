@@ -1,11 +1,10 @@
-import { Injectable } from '@angular/core'
+import { Injectable, TranslateService, type ViewComponent } from 'tabby-core'
 import { SettingsTabProvider } from './api'
-import { HotkeySettingsTabComponent } from './components/hotkeySettingsTab.component'
-import { WindowSettingsTabComponent } from './components/windowSettingsTab.component'
-import { VaultSettingsTabComponent } from './components/vaultSettingsTab.component'
-import { ConfigSyncSettingsTabComponent } from './components/configSyncSettingsTab.component'
-import { ProfilesSettingsTabComponent } from './components/profilesSettingsTab.component'
-import { TranslateService } from 'tabby-core'
+import { HotkeySettingsTab } from './components/hotkeySettingsTab.component'
+import { WindowSettingsTab } from './components/windowSettingsTab.component'
+import { VaultSettingsTab } from './components/vaultSettingsTab.component'
+import { ConfigSyncSettingsTab } from './components/configSyncSettingsTab.component'
+import { ProfilesSettingsTab } from './components/profilesSettingsTab.component'
 
 /** @hidden */
 @Injectable()
@@ -16,8 +15,8 @@ export class HotkeySettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return HotkeySettingsTabComponent
+    getComponentType (): ViewComponent<any> {
+        return HotkeySettingsTab
     }
 }
 
@@ -31,8 +30,8 @@ export class WindowSettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return WindowSettingsTabComponent
+    getComponentType (): ViewComponent<any> {
+        return WindowSettingsTab
     }
 }
 
@@ -44,8 +43,8 @@ export class VaultSettingsTabProvider extends SettingsTabProvider {
     icon = 'key'
     title = 'Vault'
 
-    getComponentType (): any {
-        return VaultSettingsTabComponent
+    getComponentType (): ViewComponent<any> {
+        return VaultSettingsTab
     }
 }
 
@@ -60,8 +59,8 @@ export class ProfilesSettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return ProfilesSettingsTabComponent
+    getComponentType (): ViewComponent<any> {
+        return ProfilesSettingsTab
     }
 }
 
@@ -74,7 +73,7 @@ export class ConfigSyncSettingsTabProvider extends SettingsTabProvider {
 
     constructor (private translate: TranslateService) { super() }
 
-    getComponentType (): any {
-        return ConfigSyncSettingsTabComponent
+    getComponentType (): ViewComponent<any> {
+        return ConfigSyncSettingsTab
     }
 }
