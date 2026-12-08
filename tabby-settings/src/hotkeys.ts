@@ -1,5 +1,4 @@
-import { Inject, Injectable } from '@angular/core'
-import { HotkeyDescription, HotkeyProvider, TranslateService } from 'tabby-core'
+import { Inject, Injectable, HotkeyDescription, HotkeyProvider, TranslateService } from 'tabby-core'
 import { SettingsTabProvider } from './api'
 
 /** @hidden */

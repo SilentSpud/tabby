@@ -1,5 +1,9 @@
-:host {
-    >.modal-body {
+// The rest of the look is in tabby-core's theme (`hotkey-input-modal`)
+hotkey-input-modal.hotkey-input-modal {
+    // keep .modal-header/.modal-body/.modal-footer direct flex items of .modal-content
+    display: contents;
+
+    > .modal-body {
         padding: 0 !important;
     }
 
@@ -11,6 +15,10 @@
         }
     }
 
+    &.animated .input .stroke {
+        animation: hotkey-stroke-enter 250ms ease-out;
+    }
+
     .timeout {
         height: 5px;
         margin: 0 0 15px;
@@ -18,5 +26,17 @@
         div {
             height: 5px;
         }
+    }
+}
+
+@keyframes hotkey-stroke-enter {
+    from {
+        transform: translateX(25px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateX(0);
+        opacity: 1;
     }
 }

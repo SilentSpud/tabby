@@ -29,6 +29,9 @@ export default defineConfig({
             { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/index.ts') },
             // the Tauri platform plugin (src/index.ts), loaded by entry.tsx inside the app
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
+            // ported built-in packages (definePlugin() modules)
+            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
+            { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

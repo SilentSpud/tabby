@@ -1,29 +1,20 @@
-import { CommonModule } from '@angular/common'
-import { NgModule } from '@angular/core'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
+/**
+ * tabby-plugin-manager: the "Plugins" settings page (search, install,
+ * uninstall, enable/disable), as a `definePlugin()` module.
+ */
+import corePlugin, { definePlugin } from 'tabby-core'
+import settingsPlugin, { SettingsTabProvider } from 'tabby-settings'
 
-import TabbyCorePlugin from 'tabby-core'
-import { SettingsTabProvider } from 'tabby-settings'
-
-import { PluginsSettingsTabComponent } from './components/pluginsSettingsTab.component'
 import { PluginManagerService } from './services/pluginManager.service'
 import { PluginsSettingsTabProvider } from './settings'
 
-@NgModule({
-    imports: [
-        CommonModule,
-        FormsModule,
-        NgbModule,
-        TabbyCorePlugin,
-    ],
+export default definePlugin({
+    id: 'tabby-plugin-manager',
+    imports: [corePlugin, settingsPlugin],
     providers: [
         { provide: SettingsTabProvider, useClass: PluginsSettingsTabProvider, multi: true },
     ],
-    declarations: [
-        PluginsSettingsTabComponent,
-    ],
 })
-export default class PluginManagerModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
 
 export { PluginManagerService }
+export { PluginsSettingsTab } from './components/pluginsSettingsTab.component'

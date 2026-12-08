@@ -188,9 +188,12 @@ export class ConfigService {
     }
 
     /**
-     * Whether an app restart is required due to recent changes
+     * Whether an app restart is required due to recent changes (reactive)
      */
-    restartRequested: boolean
+    get restartRequested (): boolean { this.restartVersion.track(); return this._restartRequested }
+    set restartRequested (value: boolean) { this._restartRequested = value; this.restartVersion.bump() }
+    private _restartRequested = false
+    private restartVersion = new Version('config.restartRequested')
 
     /** Fires once when the config is loaded */
     get ready$ (): Observable<boolean> { return this.ready }

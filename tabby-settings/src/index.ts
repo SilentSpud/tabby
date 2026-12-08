@@ -1,26 +1,13 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
-import { InfiniteScrollModule } from 'ngx-infinite-scroll'
+/**
+ * tabby-settings: the settings tab, its pages and the profile editor, as a
+ * `definePlugin()` module (was the Angular `SettingsModule`).
+ */
+import corePlugin, {
+    definePlugin, HotkeyProvider, ConfigProvider, HotkeysService, CommandProvider, SETTINGS_TAB,
+} from 'tabby-core'
 
-import TabbyCorePlugin, { HotkeyProvider, ConfigProvider, HotkeysService, AppService, CommandProvider } from 'tabby-core'
-
-import { EditProfileModalComponent } from './components/editProfileModal.component'
-import { EditProfileGroupModalComponent } from './components/editProfileGroupModal.component'
-import { HotkeyInputModalComponent } from './components/hotkeyInputModal.component'
-import { HotkeySettingsTabComponent } from './components/hotkeySettingsTab.component'
-import { MultiHotkeyInputComponent } from './components/multiHotkeyInput.component'
 import { SettingsTabComponent } from './components/settingsTab.component'
-import { SettingsTabBodyComponent } from './components/settingsTabBody.component'
-import { WindowSettingsTabComponent } from './components/windowSettingsTab.component'
-import { VaultSettingsTabComponent }  from './components/vaultSettingsTab.component'
-import { SetVaultPassphraseModalComponent } from './components/setVaultPassphraseModal.component'
-import { ProfilesSettingsTabComponent } from './components/profilesSettingsTab.component'
 import { ReleaseNotesComponent } from './components/releaseNotesTab.component'
-import { ConfigSyncSettingsTabComponent } from './components/configSyncSettingsTab.component'
-import { ShowSecretModalComponent } from './components/showSecretModal.component'
-
 import { ConfigSyncService } from './services/configSync.service'
 
 import { SettingsTabProvider } from './api'
@@ -29,15 +16,9 @@ import { SettingsHotkeyProvider } from './hotkeys'
 import { SettingsConfigProvider } from './config'
 import { HotkeySettingsTabProvider, WindowSettingsTabProvider, VaultSettingsTabProvider, ProfilesSettingsTabProvider, ConfigSyncSettingsTabProvider } from './settings'
 
-/** @hidden */
-@NgModule({
-    imports: [
-        CommonModule,
-        FormsModule,
-        NgbModule,
-        TabbyCorePlugin,
-        InfiniteScrollModule,
-    ],
+export default definePlugin({
+    id: 'tabby-settings',
+    imports: [corePlugin],
     providers: [
         { provide: CommandProvider, useExisting: SettingsCommandProvider, multi: true },
         { provide: ConfigProvider, useClass: SettingsConfigProvider, multi: true },
@@ -47,45 +28,30 @@ import { HotkeySettingsTabProvider, WindowSettingsTabProvider, VaultSettingsTabP
         { provide: SettingsTabProvider, useClass: VaultSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: ProfilesSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: ConfigSyncSettingsTabProvider, multi: true },
+        { provide: SETTINGS_TAB, useValue: SettingsTabComponent },
     ],
-    declarations: [
-        EditProfileModalComponent,
-        EditProfileGroupModalComponent,
-        HotkeyInputModalComponent,
-        HotkeySettingsTabComponent,
-        MultiHotkeyInputComponent,
-        ProfilesSettingsTabComponent,
-        SettingsTabComponent,
-        SettingsTabBodyComponent,
-        SetVaultPassphraseModalComponent,
-        VaultSettingsTabComponent,
-        WindowSettingsTabComponent,
-        ConfigSyncSettingsTabComponent,
-        ReleaseNotesComponent,
-        ShowSecretModalComponent,
-    ],
-})
-export default class SettingsModule {
-    constructor (
-        public configSync: ConfigSyncService,
-        app: AppService,
-        hotkeys: HotkeysService,
-    ) {
-        hotkeys.hotkey$.subscribe(async hotkey => {
+    bootstrap (injector) {
+        // Was the SettingsModule constructor
+        injector.get(ConfigSyncService)
+        const commands = injector.get(SettingsCommandProvider)
+        injector.get(HotkeysService).hotkey$.subscribe(hotkey => {
             if (hotkey.startsWith('settings-tab.')) {
-                const id = hotkey.substring(hotkey.indexOf('.') + 1)
-                app.openNewTabRaw({
-                    type: SettingsTabComponent,
-                    inputs: { activeTab: id },
-                })
+                commands.open(hotkey.substring(hotkey.indexOf('.') + 1))
             }
         })
-    }
-}
+    },
+})
 
 export * from './api'
-export {
-    SettingsTabComponent,
-    EditProfileModalComponent,
-    EditProfileGroupModalComponent,
-}
+export { SettingsTabComponent, ReleaseNotesComponent, SettingsCommandProvider, ConfigSyncService }
+export { SettingsTabView, SettingsTabBody } from './components/settingsTab.view'
+export { EditProfileModal, EditProfileModal as EditProfileModalComponent } from './components/editProfileModal.component'
+export type { EditProfileModalProps, DefaultsMode } from './components/editProfileModal.component'
+export { EditProfileGroupModal, EditProfileGroupModal as EditProfileGroupModalComponent } from './components/editProfileGroupModal.component'
+export type { EditProfileGroupModalProps, EditProfileGroupModalComponentResult } from './components/editProfileGroupModal.component'
+export { showProfileEditModal } from './components/profilesSettingsTab.component'
+export { MultiHotkeyInput } from './components/multiHotkeyInput.component'
+export { HotkeyInputModal } from './components/hotkeyInputModal.component'
+export { SetVaultPassphraseModal } from './components/setVaultPassphraseModal.component'
+export { ProfileIcon } from './components/profileIcon'
+export { FormLine, RadioButtons, createConfigSaver } from './components/settingsForm'
