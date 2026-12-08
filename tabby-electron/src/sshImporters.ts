@@ -4,7 +4,7 @@ import * as path from 'path'
 import * as glob from 'glob'
 import * as yaml from 'js-yaml'
 import { Injectable } from '@angular/core'
-import { PartialProfile } from 'tabby-core'
+import { PartialProfile, asPlainBytes } from 'tabby-core'
 import {
     SSHProfileImporter,
     PortForwardType,
@@ -469,8 +469,8 @@ export class StaticFileImporter extends SSHProfileImporter {
 
 @Injectable({ providedIn: 'root' })
 export class PrivateKeyLocator extends AutoPrivateKeyLocator {
-    async getKeys (): Promise<[string, Buffer][]> {
-        const results: [string, Buffer][] = []
+    async getKeys (): Promise<[string, Uint8Array][]> {
+        const results: [string, Uint8Array][] = []
         const keysPath = path.join(process.env.HOME!, '.ssh')
         if (!fsSync.existsSync(keysPath)) {
             return results
@@ -481,7 +481,7 @@ export class PrivateKeyLocator extends AutoPrivateKeyLocator {
                     path.join(keysPath, file),
                     { encoding: null },
                 )
-                results.push([file, privateKeyContents])
+                results.push([file, asPlainBytes(privateKeyContents)])
             }
         }
         return results

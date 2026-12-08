@@ -25,12 +25,21 @@ export class SubscriptionContainer {
 export const Platform = { Linux: 'Linux', macOS: 'macOS', Windows: 'Windows', Web: 'Web' }
 `
 
-// Records what the renderer sends to the main process; tests read and reset `sent`.
+// Records what the renderer sends to the main process; tests read and reset `sent`,
+// answer `sendSync` through `syncHandlers[channel]` and deliver main-process events with `emit`.
 const ELECTRON_STUB = `
 export const ipcRenderer = {
     sent: [],
+    syncHandlers: {},
+    listeners: new Map(),
     send (...args) { this.sent.push(args) },
-    on () { },
+    sendSync (channel, ...args) { return this.syncHandlers[channel]?.(...args) },
+    on (channel, handler) {
+        if (!this.listeners.has(channel)) this.listeners.set(channel, new Set())
+        this.listeners.get(channel).add(handler)
+    },
+    off (channel, handler) { this.listeners.get(channel)?.delete(handler) },
+    emit (channel, ...args) { for (const handler of [...(this.listeners.get(channel) ?? [])]) handler({}, ...args) },
 }
 `
 
