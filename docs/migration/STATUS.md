@@ -29,7 +29,7 @@ Each workstream records its decisions, deviations from the contracts and anythin
 | Workstream | Scope |
 |---|---|
 | ui-core | tabby-core components: app root, tab bar and headers, split layout, selector, modals, welcome, transfers | merged |
-| ui-terminal | tabby-terminal + tabby-local: base tab/session classes, xterm frontend, xterm frontend, decorators, color scheme editor, search |
+| ui-terminal | tabby-terminal + tabby-local: base tab/session classes, xterm frontend, xterm frontend, decorators, color scheme editor, search | merged |
 | ui-settings | tabby-settings, plugin manager | merged |
 | ui-connections | tabby-ssh, tabby-telnet, tabby-serial, tabby-local UIs |
 | ui-sidebar | tabby-better-sidebar |
@@ -52,3 +52,4 @@ Windows/macOS/Linux; CI; full test pass; docs.
 - 2026-12-08: stream-unify merged (single tabby-stream registry with `position` ordering and `stream_end`; net/serial/ssh/plugins/dragout as unprefixed app commands; one TS stream client; real-app e2e `tabby-tauri/e2e/run.sh`). ui-core merged (real AppRoot, title bar, window buttons, tab headers, full split view, selector, start page; tabby-core free of Angular; `APP_ROOT_SLOT` for sidebar/docks). Open app-shell gaps: `window_set_opacity`, `window_set_traffic_light_position`, `app_set_dock_menu`, `app_set_jump_list`; os/process/cli/global-shortcut plugin permissions; relaunch; CLI args; tabby-plugins `invalidArgs` error kind.
 - 2026-12-08: ui-misc merged (linkifier, community color schemes via Vite glob, auto-sudo ported but registered only once tabby-ssh lands, tabby-web on Solid with `vite build --mode web` → `frontend/dist-web`, i18n extraction fixed for `.tsx`; unit tests fully green). Note: each package needs `yarn install --ignore-scripts` for frontend tests (e.g. `@xterm/addon-web-links`). Wave 3: delete `web/`, webpack configs; decide on tabby-web-demo.
 - 2026-12-08: ui-settings merged (tabby-settings + plugin manager on Solid; per-profile settings components get `{ profile, update, onSave }`; reactive `restartRequested`; screenshots). Saving keeps unknown keys already in config.yaml (raw store is written); only new writes to keys of unloaded packages are dropped. Open: real plugin install untested in the app; config sync/release notes fetch may hit CORS; an unhandled "Injector(root) has been destroyed" from coreBoot.test.tsx teardown.
+- 2026-12-08: ui-terminal merged (tabby-terminal + tabby-local on Solid; xterm WebGL works in WebKitGTK; ligatures addon loads without Node). Coordinator re-ran the terminal probe on the integration branch (core + terminal + local + settings + misc together): ok (type/read back, resize, split, close). Open: DOM renderer pane background black; context menus, zmodem and file drop not exercised in the real app.
