@@ -7,7 +7,12 @@ use parking_lot::RwLock;
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Weak};
+
+/// A boxed, `Send` future returned by the async [`StreamBackend`] methods.
+pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
 /// The consumer-facing side of a byte stream: something that can be written to, resized,
 /// closed and killed. Output and events go the other way through the [`StreamOutput`] the
@@ -19,8 +24,24 @@ pub trait StreamBackend: Send + Sync + 'static {
     /// Short name of the stream kind, e.g. `"pty"`, `"ssh"`, `"tcp"`, `"serial"`.
     fn kind(&self) -> &'static str;
 
-    /// Write bytes to the stream (keystrokes, pasted text, file data).
+    /// Write bytes to the stream (keystrokes, pasted text, file data) without waiting.
     fn write(&self, data: &[u8]) -> Result<()>;
+
+    /// Write bytes and resolve once they were handed to the underlying resource (socket, SSH
+    /// channel). This is what `stream_write` awaits, so the frontend's write promise can be
+    /// used for flow control on the input side. Defaults to [`write`](Self::write).
+    fn write_async(self: Arc<Self>, data: Vec<u8>) -> BoxFuture<Result<()>> {
+        Box::pin(async move { self.write(&data) })
+    }
+
+    /// Half-close: no more input will be written (TCP `shutdown(SHUT_WR)`, SSH EOF). Output
+    /// keeps flowing until the remote side closes. Unsupported by default.
+    fn end(self: Arc<Self>) -> BoxFuture<Result<()>> {
+        let kind = self.kind();
+        Box::pin(async move {
+            Err(Error::unsupported(format!("{kind} streams can't be half-closed")))
+        })
+    }
 
     /// Change the terminal size. No-op by default (only meaningful for ptys and shell
     /// channels).
@@ -169,8 +190,19 @@ impl StreamRegistry {
             .ok_or_else(|| Error::not_found(format!("no stream with id {id}")))
     }
 
+    /// Write without waiting (see [`StreamBackend::write`]).
     pub fn write(&self, id: u32, data: &[u8]) -> Result<()> {
         self.get(id)?.write(data)
+    }
+
+    /// Write and wait until the backend took the data (see [`StreamBackend::write_async`]).
+    pub async fn write_async(&self, id: u32, data: Vec<u8>) -> Result<()> {
+        self.get(id)?.write_async(data).await
+    }
+
+    /// Half-close the write side (see [`StreamBackend::end`]).
+    pub async fn end(&self, id: u32) -> Result<()> {
+        self.get(id)?.end().await
     }
 
     pub fn resize(&self, id: u32, cols: u16, rows: u16) -> Result<()> {

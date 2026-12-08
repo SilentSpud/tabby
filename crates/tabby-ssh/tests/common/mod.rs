@@ -8,11 +8,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tabby_ssh::client::{ClientEvent, ClientEventEnvelope, ConnectConfig};
-use tabby_ssh::stream::{StreamEvent, StreamEventEnvelope};
 use tabby_ssh::transport::TransportSpec;
 use tabby_ssh::{Error, SshManager};
+pub use tabby_stream::{StreamEvent, StreamSink};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub const SSHD: &str = "/usr/sbin/sshd";
 pub const PASSPHRASE: &str = "correct horse";
@@ -275,45 +275,73 @@ pub async fn login(m: &SshManager, sshd: &Sshd) -> (u32, UnboundedReceiver<Clien
     (id, events)
 }
 
+/// A `tabby-stream` sink that forwards output and events to two channels.
+pub struct ChannelPair {
+    data: UnboundedSender<Vec<u8>>,
+    events: UnboundedSender<StreamEvent>,
+}
+
+impl StreamSink for ChannelPair {
+    fn send_data(&self, data: Vec<u8>) -> Result<(), String> {
+        self.data.send(data).map_err(|e| e.to_string())
+    }
+    fn send_event(&self, event: &StreamEvent) -> Result<(), String> {
+        self.events.send(event.clone()).map_err(|e| e.to_string())
+    }
+}
+
+pub fn stream_sink() -> (
+    Arc<dyn StreamSink>,
+    UnboundedReceiver<Vec<u8>>,
+    UnboundedReceiver<StreamEvent>,
+) {
+    let (data, data_rx) = unbounded_channel();
+    let (events, events_rx) = unbounded_channel();
+    (Arc::new(ChannelPair { data, events }), data_rx, events_rx)
+}
+
 /// An activated channel's output.
 pub struct TestStream {
     pub id: u32,
     pub data: UnboundedReceiver<Vec<u8>>,
-    pub events: UnboundedReceiver<StreamEventEnvelope>,
+    pub events: UnboundedReceiver<StreamEvent>,
     /// Output bytes received so far (events carry the same running count).
     pub received: usize,
 }
 
 impl TestStream {
     pub fn activate(m: &SshManager, channel: u32) -> Self {
-        let (data_sink, data) = sink();
-        let (event_sink, events) = sink();
-        let id = m.channel_activate(channel, data_sink, event_sink).unwrap();
+        let (sink, data, events) = stream_sink();
+        let id = m.channel_activate(channel, sink).unwrap();
         Self { id, data, events, received: 0 }
     }
 
-    /// Collects output and events until `closed`, acknowledging output as it comes.
+    /// Collects output and events until `closed`. Every event's `position` must equal the
+    /// output received before it.
     pub async fn finish(&mut self, m: &SshManager) -> (Vec<u8>, Vec<StreamEvent>) {
         let mut out = Vec::new();
         let mut events = Vec::new();
         let deadline = tokio::time::Instant::now() + TIMEOUT;
         loop {
             tokio::select! {
+                biased;
                 Some(d) = self.data.recv() => {
-                    let _ = m.stream_ack(self.id, d.len());
+                    m.streams().ack(self.id, d.len());
                     self.received += d.len();
                     out.extend(d);
                 }
                 Some(e) = self.events.recv() => {
-                    let closed = e.event == StreamEvent::Closed;
-                    events.push(e.event);
+                    // Output before an event is sent before it (chunks end at events).
+                    while self.received < e.position as usize {
+                        let Ok(d) = self.data.try_recv() else { break };
+                        m.streams().ack(self.id, d.len());
+                        self.received += d.len();
+                        out.extend(d);
+                    }
+                    assert_eq!(e.position as usize, self.received, "position of {e:?}");
+                    let closed = e.is_closed();
+                    events.push(e);
                     if closed {
-                        // Output is sent before the events that follow it.
-                        while let Ok(d) = self.data.try_recv() {
-                            self.received += d.len();
-                            out.extend(d);
-                        }
-                        assert_eq!(e.position as usize, self.received, "event position");
                         return (out, events);
                     }
                 }
@@ -333,7 +361,7 @@ impl TestStream {
                 .await
                 .unwrap_or_else(|_| panic!("timed out waiting for {needle:?} in {:?}", String::from_utf8_lossy(&out)))
                 .unwrap();
-            let _ = m.stream_ack(self.id, d.len());
+            m.streams().ack(self.id, d.len());
             self.received += d.len();
             out.extend(d);
         }

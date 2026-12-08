@@ -16,13 +16,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize, Serializer};
-use tabby_io_stream::{StreamId, StreamRegistry, StreamSink};
-use tabby_io_stream::StreamOptions;
+use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
 use tokio_serial::{DataBits, FlowControl, Parity, SerialPort, SerialPortBuilderExt, SerialPortType, StopBits};
 
-mod plugin;
+mod commands;
 
-pub use plugin::init;
+pub use commands::command_set;
+
+pub type StreamId = u32;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SerialError {
@@ -36,20 +37,23 @@ pub enum SerialError {
     Unsupported(String),
     #[error("no open serial port with id {0}")]
     NotFound(StreamId),
+    #[error(transparent)]
+    Stream(#[from] tabby_stream::Error),
 }
 
 impl SerialError {
-    pub fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &str {
         match self {
             SerialError::Serial(e) => match e.kind {
                 tokio_serial::ErrorKind::NoDevice => "noDevice",
-                tokio_serial::ErrorKind::InvalidInput => "invalidArgs",
+                tokio_serial::ErrorKind::InvalidInput => "invalidArgument",
                 _ => "io",
             },
             SerialError::Io(_) => "io",
-            SerialError::InvalidArgs(_) => "invalidArgs",
+            SerialError::InvalidArgs(_) => "invalidArgument",
             SerialError::Unsupported(_) => "unsupported",
             SerialError::NotFound(_) => "notFound",
+            SerialError::Stream(e) => &e.kind,
         }
     }
 }
@@ -225,17 +229,10 @@ impl SerialPorts {
         // The control handle shares the device: drop it with the stream, or the port stays
         // open (and exclusively locked) after it closes.
         let mut guard = self.controls.lock().unwrap();
-        let id = self.registry.spawn_with(
-            rd,
-            wr,
-            sink,
-            StreamOptions {
-                on_close: Some(Box::new(move |id| {
-                    controls.lock().unwrap().remove(&id);
-                })),
-                ..Default::default()
-            },
-        );
+        let options = IoOptions::new("serial").on_close(move |id| {
+            controls.lock().unwrap().remove(&id);
+        });
+        let (id, _) = self.registry.spawn_io(rd, wr, sink, options)?;
         guard.insert(id, control);
         Ok(id)
     }

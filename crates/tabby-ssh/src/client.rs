@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use bytes::Bytes;
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse, Msg};
 use russh::keys::agent::client::AgentClient;
 use russh::keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
@@ -25,8 +24,11 @@ use crate::error::{Error, Result};
 use crate::forward::{self, BridgeTarget, ForwardKind, ForwardStarted};
 use crate::keys::{self, PublicKeyInfo};
 use crate::sftp::{self, FileSlot, SftpDirEntry, SftpMetadata};
-use crate::stream::{ByteStream, DataSink, EventSink, IoStream, StreamEventEnvelope, StreamOutput};
 use crate::transport::{self, BoxedDuplex, TransportSpec};
+use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
+
+/// Receives JSON events (client and SFTP events; the app adapts a `tauri::ipc::Channel`).
+pub type EventSink<E> = Arc<dyn Fn(E) + Send + Sync>;
 
 /// A channel the server opened (or we opened) that the frontend has not yet
 /// activated is closed after this long: russh buffers its data meanwhile, and a
@@ -333,20 +335,6 @@ struct PendingChannel {
     channel: Channel<Msg>,
 }
 
-enum StreamEntry {
-    Channel(Arc<SshChannel>),
-    Io(Arc<IoStream>),
-}
-
-impl StreamEntry {
-    fn stream(&self) -> Arc<dyn ByteStream> {
-        match self {
-            StreamEntry::Channel(c) => c.clone(),
-            StreamEntry::Io(s) => s.clone(),
-        }
-    }
-}
-
 struct SftpEntry {
     client_id: u32,
     session: Arc<SftpSession>,
@@ -368,7 +356,8 @@ struct Inner {
     next_request: AtomicU64,
     clients: Mutex<HashMap<u32, Arc<Client>>>,
     pending: Mutex<HashMap<u32, PendingChannel>>,
-    streams: Mutex<HashMap<u32, StreamEntry>>,
+    /// Activated channels and agent connections live in the app-wide stream registry.
+    streams: StreamRegistry,
     replies: Mutex<HashMap<u64, oneshot::Sender<serde_json::Value>>>,
     keys: Mutex<HashMap<u32, Arc<PrivateKey>>>,
     sftp: Mutex<HashMap<u32, SftpEntry>>,
@@ -425,20 +414,10 @@ impl Inner {
             .ok_or_else(|| Error::not_found("pending channel", id))
     }
 
-    fn stream(&self, id: u32) -> Result<Arc<dyn ByteStream>> {
-        self.streams
-            .lock()
-            .unwrap()
-            .get(&id)
-            .map(StreamEntry::stream)
-            .ok_or_else(|| Error::not_found("stream", id))
-    }
-
     fn channel(&self, id: u32) -> Result<Arc<SshChannel>> {
-        match self.streams.lock().unwrap().get(&id) {
-            Some(StreamEntry::Channel(c)) => Ok(c.clone()),
-            _ => Err(Error::not_found("channel", id)),
-        }
+        self.streams
+            .get_as::<SshChannel>(id)
+            .map_err(|_| Error::not_found("channel", id))
     }
 
     fn sftp(&self, id: u32) -> Result<Arc<SftpSession>> {
@@ -489,7 +468,7 @@ impl Inner {
     }
 }
 
-/// The tabby-ssh state, managed by the Tauri plugin.
+/// The tabby-ssh state, managed by the app.
 #[derive(Clone, Default)]
 pub struct SshManager {
     inner: Arc<Inner>,
@@ -501,8 +480,24 @@ fn secs(v: Option<f64>) -> Option<Duration> {
 }
 
 impl SshManager {
+    /// A manager with its own stream registry (tests).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A manager whose channel and agent streams live in `streams`, the app-wide registry
+    /// that the `stream_*` commands use.
+    pub fn with_registry(streams: StreamRegistry) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                streams,
+                ..Default::default()
+            }),
+        }
+    }
+
+    pub fn streams(&self) -> &StreamRegistry {
+        &self.inner.streams
     }
 
     // ---- keys -------------------------------------------------------------
@@ -794,22 +789,17 @@ impl SshManager {
             .await?)
     }
 
-    /// `activateChannel`: the pending channel becomes a stream with the same id.
-    pub fn channel_activate(&self, channel: u32, data: DataSink, events: EventSink<StreamEventEnvelope>) -> Result<u32> {
+    /// `activateChannel`: the pending channel becomes a stream in the registry. Returns the
+    /// stream id, which the `ssh_channel_*` requests and the `stream_*` commands take.
+    pub fn channel_activate(&self, channel: u32, sink: Arc<dyn StreamSink>) -> Result<u32> {
         let pending = self.inner.take_pending(channel)?;
-        let output = StreamOutput::new(data, events);
-        let weak = Arc::downgrade(&self.inner);
-        let ch = SshChannel::spawn(pending.channel, output, move || {
-            if let Some(m) = weak.upgrade() {
-                m.streams.lock().unwrap().remove(&channel);
-            }
-        });
-        self.inner
+        let (id, _) = self
+            .inner
             .streams
-            .lock()
-            .unwrap()
-            .insert(channel, StreamEntry::Channel(ch));
-        Ok(channel)
+            .open(sink, crate::channel::stream_options(), move |output| {
+                Ok(SshChannel::spawn(pending.channel, output))
+            })?;
+        Ok(id)
     }
 
     /// Close a pending channel without activating it.
@@ -836,32 +826,6 @@ impl SshManager {
 
     pub fn channel(&self, id: u32) -> Result<Arc<SshChannel>> {
         self.inner.channel(id)
-    }
-
-    // ---- generic streams (CONTRACTS 2.1) ------------------------------------
-
-    pub async fn stream_write(&self, id: u32, data: Bytes) -> Result<()> {
-        self.inner.stream(id)?.write(data).await
-    }
-
-    pub fn stream_ack(&self, id: u32, bytes: usize) -> Result<()> {
-        self.inner.stream(id)?.ack(bytes);
-        Ok(())
-    }
-
-    pub async fn stream_eof(&self, id: u32) -> Result<()> {
-        self.inner.stream(id)?.eof().await
-    }
-
-    pub async fn stream_resize(&self, id: u32, cols: u32, rows: u32) -> Result<()> {
-        self.inner.stream(id)?.resize(cols, rows).await
-    }
-
-    pub async fn stream_close(&self, id: u32) -> Result<()> {
-        match self.inner.stream(id) {
-            Ok(s) => s.close().await,
-            Err(_) => Ok(()),
-        }
     }
 
     // ---- local forwards -----------------------------------------------------
@@ -925,25 +889,11 @@ impl SshManager {
     // ---- agent ----------------------------------------------------------------
 
     /// `SSHAgentStream.connect`: a raw stream to the local agent.
-    pub async fn agent_connect(
-        &self,
-        spec: &AgentSpec,
-        data: DataSink,
-        events: EventSink<StreamEventEnvelope>,
-    ) -> Result<u32> {
+    pub async fn agent_connect(&self, spec: &AgentSpec, sink: Arc<dyn StreamSink>) -> Result<u32> {
         let io = agent::connect(spec).await?;
-        let id = self.inner.id();
-        let weak = Arc::downgrade(&self.inner);
-        let stream = IoStream::spawn(io, StreamOutput::new(data, events), move || {
-            if let Some(m) = weak.upgrade() {
-                m.streams.lock().unwrap().remove(&id);
-            }
-        });
-        self.inner
-            .streams
-            .lock()
-            .unwrap()
-            .insert(id, StreamEntry::Io(stream));
+        let (reader, writer) = tokio::io::split(io);
+        let options = IoOptions::new("agent").stream_options(crate::channel::stream_options());
+        let (id, _) = self.inner.streams.spawn_io(reader, writer, sink, options)?;
         Ok(id)
     }
 

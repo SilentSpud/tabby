@@ -1,13 +1,12 @@
-//! Tauri command `plugin:tabby-dragout|drag_out_start`.
+//! The `drag_out_start` app command.
 
-use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Runtime, Window};
 use tokio::sync::oneshot;
 
 use crate::{DragMode, DragOutError, DragOutResult, DragOutcome, decode_icon, validate_paths};
 
 #[tauri::command]
-async fn drag_out_start<R: Runtime>(
+pub async fn drag_out_start<R: Runtime>(
     window: Window<R>,
     paths: Vec<String>,
     icon: Option<String>,
@@ -75,7 +74,7 @@ async fn drag_out_start<R: Runtime>(
     Ok(DragOutResult { result })
 }
 
-/// `.plugin(tabby_dragout::init())`.
-pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("tabby-dragout").invoke_handler(tauri::generate_handler![drag_out_start]).build()
+/// This crate's command.
+pub fn command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
+    tabby_stream::command_set!(crate::commands; drag_out_start)
 }

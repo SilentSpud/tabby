@@ -1,20 +1,25 @@
-//! Tauri commands, `plugin:tabby-serial|serial_*`.
+//! `serial_*` app commands (CONTRACTS 2.2). Writing, acking and closing ports use the generic
+//! `stream_*` commands from tabby-stream.
 
 use serde::Serialize;
-use tabby_io_stream::{ChannelSink, StreamEvent, StreamId};
+use tabby_stream::{ChannelSink, StreamEvent};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::plugin::{Builder, TauriPlugin};
-use tauri::{Manager, Runtime, State};
+use tauri::{Runtime, State};
 
-use crate::{PortInfo, SerialError, SerialOptions, SerialPorts};
+use crate::{PortInfo, SerialError, SerialOptions, SerialPorts, StreamId};
+
+/// This crate's commands. The app also manages a [`SerialPorts`] built on its `StreamRegistry`.
+pub fn command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
+    tabby_stream::command_set!(crate::commands; serial_list, serial_open, serial_update)
+}
 
 #[derive(Serialize)]
-struct Opened {
+pub struct Opened {
     id: StreamId,
 }
 
 #[tauri::command]
-async fn serial_list() -> Result<Vec<PortInfo>, SerialError> {
+pub async fn serial_list() -> Result<Vec<PortInfo>, SerialError> {
     tokio::task::spawn_blocking(crate::list)
         .await
         .map_err(|e| SerialError::Io(std::io::Error::other(e)))?
@@ -22,7 +27,7 @@ async fn serial_list() -> Result<Vec<PortInfo>, SerialError> {
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-async fn serial_open(
+pub async fn serial_open(
     path: String,
     baud_rate: u32,
     data_bits: Option<u8>,
@@ -47,22 +52,12 @@ async fn serial_open(
         xoff: xoff.unwrap_or(false),
         xany: xany.unwrap_or(false),
     };
-    let id = serial.open(&options, ChannelSink::new(on_data, on_event))?;
+    let id = serial.open(&options, ChannelSink::new(on_data, on_event).boxed())?;
     Ok(Opened { id })
 }
 
+/// Change the baud rate of an open port (`port.update({baudRate})` in Node `serialport`).
 #[tauri::command]
-async fn serial_update(id: StreamId, baud_rate: u32, serial: State<'_, SerialPorts>) -> Result<(), SerialError> {
+pub async fn serial_update(id: StreamId, baud_rate: u32, serial: State<'_, SerialPorts>) -> Result<(), SerialError> {
     serial.update(id, baud_rate)
-}
-
-/// `.plugin(tabby_serial::init())`. Also add `tabby_io_stream::init()` for `stream_*`.
-pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("tabby-serial")
-        .invoke_handler(tauri::generate_handler![serial_list, serial_open, serial_update])
-        .setup(|app, _| {
-            app.manage(SerialPorts::new(tabby_io_stream::registry(app)));
-            Ok(())
-        })
-        .build()
 }

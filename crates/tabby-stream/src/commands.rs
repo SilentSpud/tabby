@@ -53,11 +53,23 @@ pub fn parse_write_request(request: &Request<'_>) -> Result<(u32, Vec<u8>)> {
 }
 
 /// Write to a stream. Send the bytes as the raw request body (`Uint8Array`) with the id in the
-/// `x-stream-id` header, or as JSON `{ id, data: number[] }`.
+/// `x-stream-id` header, or as JSON `{ id, data: number[] }`. Resolves once the backend took
+/// the data (for sockets and SSH channels: once it was written). Concurrent invokes may run
+/// in any order, so the frontend serializes writes per stream.
 #[tauri::command]
-pub fn stream_write(request: Request<'_>, registry: State<'_, StreamRegistry>) -> Result<()> {
+pub async fn stream_write(
+    request: Request<'_>,
+    registry: State<'_, StreamRegistry>,
+) -> Result<()> {
     let (id, data) = parse_write_request(&request)?;
-    registry.write(id, &data)
+    registry.write_async(id, data).await
+}
+
+/// Half-close the write side after all earlier writes (sockets, SSH channels). Output keeps
+/// arriving until the remote side closes; `unsupported` for ptys and serial ports.
+#[tauri::command]
+pub async fn stream_end(id: u32, registry: State<'_, StreamRegistry>) -> Result<()> {
+    registry.end(id).await
 }
 
 /// Acknowledge `bytes` of consumed output (credit-based backpressure).
