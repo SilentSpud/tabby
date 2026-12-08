@@ -1,15 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Emulates the Rust plugins (`tabby-io-stream`, `tabby-net`, `tabby-serial`) on top of Node's
- * real `net`, following the same contract: raw output on the data channel, `{event, data}` on
- * the event channel with byte totals on `end`/`closed`, ids returned by the opening command.
+ * Emulates the app's `stream_*`, `tcp_*` and `serial_*` commands on top of Node's real `net`,
+ * following the same contract (CONTRACTS 2.1): raw output on the data channel, `{event, data,
+ * position}` on the event channel, ids returned by the opening command.
  *
  * `dataDelayMs` delays output relative to events, reproducing the cross-channel reordering
  * Tauri can produce for large raw messages. `writeJitterMs` processes `stream_write` calls after
  * a random delay, as concurrent Rust command handlers could.
  */
 import * as net from 'net'
-import type { ChannelLike, InvokeArgs, Transport } from '../src/io/transport'
+import type { IPCChannel, IPCChannelConstructor, InvokeOptionsLike, TauriIPC } from '../src/ipc'
+
+type ChannelLike<T> = Pick<IPCChannel<T>, 'onmessage'>
 
 interface MockStream {
     write (data: Uint8Array): Promise<void>
@@ -30,7 +32,7 @@ function rejectWith (kind: string, message: string): Promise<never> {
     return Promise.reject({ kind, message })
 }
 
-export class MockBackend implements Transport {
+export class MockBackend implements TauriIPC {
     calls: { cmd: string, args: any }[] = []
     streams = new Map<number, MockStream>()
     servers = new Map<number, { server: net.Server, events: ChannelLike<any> }>()
@@ -41,16 +43,18 @@ export class MockBackend implements Transport {
 
     constructor (public options: MockOptions = {}) { }
 
-    channel<T> (onmessage: (message: T) => void): ChannelLike<T> {
-        return { onmessage }
-    }
+    Channel = class {
+        static nextId = 1
+        id = (this.constructor as any).nextId++
+        constructor (public onmessage: (message: any) => void = () => undefined) { }
+    } as unknown as IPCChannelConstructor
 
-    async invoke<T> (cmd: string, args?: InvokeArgs, headers?: Record<string, string>): Promise<T> {
+    invoke = async <T>(cmd: string, args?: unknown, options?: InvokeOptionsLike): Promise<T> => {
         this.calls.push({ cmd, args })
         const a = args as any
         switch (cmd) {
-            case 'plugin:tabby-io-stream|stream_write': {
-                const id = Number(headers?.['x-stream-id'])
+            case 'stream_write': {
+                const id = Number(options?.headers['x-stream-id'])
                 const stream = this.streams.get(id)
                 if (!stream) {
                     return rejectWith('notFound', `no stream with id ${id}`)
@@ -61,24 +65,24 @@ export class MockBackend implements Transport {
                 await stream.write(args as Uint8Array)
                 return undefined as T
             }
-            case 'plugin:tabby-io-stream|stream_end':
+            case 'stream_end':
                 this.streams.get(a.id)?.end()
                 return undefined as T
-            case 'plugin:tabby-io-stream|stream_close':
+            case 'stream_close':
                 this.streams.get(a.id)?.destroy()
                 return undefined as T
-            case 'plugin:tabby-io-stream|stream_ack': {
+            case 'stream_ack': {
                 const stream = this.streams.get(a.id)
                 if (stream) {
                     stream.acked += a.bytes
                 }
                 return undefined as T
             }
-            case 'plugin:tabby-net|tcp_connect':
+            case 'tcp_connect':
                 return this.tcpConnect(a) as Promise<T>
-            case 'plugin:tabby-net|tcp_listen':
+            case 'tcp_listen':
                 return this.tcpListen(a) as Promise<T>
-            case 'plugin:tabby-net|tcp_accept': {
+            case 'tcp_accept': {
                 const socket = this.pending.get(a.pendingId)
                 if (!socket) {
                     return rejectWith('notFound', 'no pending connection')
@@ -88,22 +92,22 @@ export class MockBackend implements Transport {
                 socket.resume()
                 return { id } as T
             }
-            case 'plugin:tabby-net|tcp_reject':
+            case 'tcp_reject':
                 this.pending.get(a.pendingId)?.destroy()
                 this.pending.delete(a.pendingId)
                 return undefined as T
-            case 'plugin:tabby-net|tcp_unlisten': {
+            case 'tcp_unlisten': {
                 const entry = this.servers.get(a.listenerId)
                 this.servers.delete(a.listenerId)
                 entry?.server.close()
                 entry?.events.onmessage({ event: 'closed' })
                 return undefined as T
             }
-            case 'plugin:tabby-serial|serial_list':
+            case 'serial_list':
                 return this.serialPorts as T
-            case 'plugin:tabby-serial|serial_open':
+            case 'serial_open':
                 return this.serialOpen(a) as Promise<T>
-            case 'plugin:tabby-serial|serial_update':
+            case 'serial_update':
                 return (this.streams.has(a.id) ? undefined : rejectWith('notFound', 'no open serial port')) as T
             default:
                 return rejectWith('unknown', `unexpected command ${cmd}`)
@@ -133,11 +137,11 @@ export class MockBackend implements Transport {
         }
         this.streams.set(id, stream)
         socket.on('data', chunk => this.deliver(stream, chunk))
-        socket.on('end', () => events.onmessage({ event: 'end', data: { bytes: stream.sent } }))
-        socket.on('error', e => events.onmessage({ event: 'error', data: { message: e.message } }))
+        socket.on('end', () => events.onmessage({ event: 'end', position: stream.sent }))
+        socket.on('error', e => events.onmessage({ event: 'error', data: { message: e.message }, position: stream.sent }))
         socket.on('close', () => {
             this.streams.delete(id)
-            events.onmessage({ event: 'closed', data: { bytes: stream.sent } })
+            events.onmessage({ event: 'closed', position: stream.sent })
         })
         return id
     }
@@ -216,7 +220,7 @@ export class MockBackend implements Transport {
                 if (!closed) {
                     closed = true
                     this.streams.delete(id)
-                    setTimeout(() => stream.events.onmessage({ event: 'closed', data: { bytes: stream.sent } }), 5)
+                    setTimeout(() => stream.events.onmessage({ event: 'closed', position: stream.sent }), 5)
                 }
             },
         }

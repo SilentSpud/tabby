@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import * as nodeNet from 'net'
 import { MockBackend } from './mockBackend'
-import { setTransport } from '../src/io/transport'
+import { setIPC } from '../src/ipc'
 import { Socket, createServer, createSocksServer, createConnection } from '../src/net'
 
 function once<T = any> (emitter: { once (event: string, fn: (...args: any[]) => void): unknown }, event: string): Promise<T> {
@@ -20,11 +20,11 @@ function concat (chunks: Uint8Array[]): Buffer {
     return Buffer.concat(chunks.map(c => Buffer.from(c)))
 }
 
-afterEach(() => setTransport(null))
+afterEach(() => setIPC(null))
 
 test('telnet-style client: connect, write, receive, remote close', async () => {
     const backend = new MockBackend()
-    setTransport(backend)
+    setIPC(backend)
     const { port, server } = await nodeServer(s => {
         s.on('data', d => {
             s.write(Buffer.concat([Buffer.from('echo:'), d]))
@@ -53,7 +53,7 @@ test('telnet-style client: connect, write, receive, remote close', async () => {
 })
 
 test('end/close wait for data delivered late on the data channel', async () => {
-    setTransport(new MockBackend({ dataDelayMs: 30 }))
+    setIPC(new MockBackend({ dataDelayMs: 30 }))
     const payload = Buffer.alloc(200_000, 7)
     const { port, server } = await nodeServer(s => s.end(payload))
     const socket = createConnection(port, '127.0.0.1')
@@ -73,7 +73,7 @@ test('end/close wait for data delivered late on the data channel', async () => {
 })
 
 test('writes keep their order when the backend handles them concurrently', async () => {
-    setTransport(new MockBackend({ writeJitterMs: 5 }))
+    setIPC(new MockBackend({ writeJitterMs: 5 }))
     const received: Buffer[] = []
     let done!: () => void
     const finished = new Promise<void>(r => (done = r))
@@ -98,7 +98,7 @@ test('writes keep their order when the backend handles them concurrently', async
 
 test('paused sockets buffer data and acknowledge only what is consumed', async () => {
     const backend = new MockBackend()
-    setTransport(backend)
+    setIPC(backend)
     const { port, server } = await nodeServer(s => s.write('hello'))
     const socket = new Socket()
     socket.connect(port, '127.0.0.1')
@@ -119,7 +119,7 @@ test('paused sockets buffer data and acknowledge only what is consumed', async (
 })
 
 test('connection errors are reported as error then close', async () => {
-    setTransport(new MockBackend())
+    setIPC(new MockBackend())
     const { port, server } = await nodeServer(() => undefined)
     await new Promise<void>(r => server.close(() => r()))
     const socket = new Socket()
@@ -137,7 +137,7 @@ test('connection errors are reported as error then close', async () => {
 })
 
 test('half-open sockets keep writing after the remote end (forward bridge)', async () => {
-    setTransport(new MockBackend())
+    setIPC(new MockBackend())
     const replies: Buffer[] = []
     let remoteDone!: () => void
     const remoteFinished = new Promise<void>(r => (remoteDone = r))
@@ -159,7 +159,7 @@ test('half-open sockets keep writing after the remote end (forward bridge)', asy
 })
 
 test('server: accept connections, address(), close', async () => {
-    setTransport(new MockBackend())
+    setIPC(new MockBackend())
     const server = createServer(socket => {
         socket.on('data', d => socket.write(d))
         socket.on('end', () => socket.end())
@@ -185,7 +185,7 @@ test('server: accept connections, address(), close', async () => {
 })
 
 test('server: connection socket carries the remote address', async () => {
-    setTransport(new MockBackend())
+    setIPC(new MockBackend())
     const server = createServer()
     const connection = once<Socket>(server, 'connection')
     server.listen({ port: 0, host: '127.0.0.1' })
@@ -202,7 +202,7 @@ test('server: connection socket carries the remote address', async () => {
 
 test('SOCKS server hands targets to the handler; accept and reject', async () => {
     const backend = new MockBackend()
-    setTransport(backend)
+    setIPC(backend)
     backend.socksTargets.push({ host: 'example.org', port: 443 }, { host: '10.0.0.1', port: 22 })
     const seen: any[] = []
     const accepted: Socket[] = []
@@ -232,13 +232,13 @@ test('SOCKS server hands targets to the handler; accept and reject', async () =>
     assert.equal(accepted.length, 1)
     ok.destroy()
     server.close()
-    const rejects = backend.calls.filter(c => c.cmd === 'plugin:tabby-net|tcp_reject')
+    const rejects = backend.calls.filter(c => c.cmd === 'tcp_reject')
     assert.equal(rejects.length, 1)
 })
 
 test('connect forms map to tcp_connect arguments', async () => {
     const backend = new MockBackend()
-    setTransport(backend)
+    setIPC(backend)
     const { port, server } = await nodeServer(s => s.end())
     for (const s of [
         new Socket().connect(port, '127.0.0.1'),
@@ -248,7 +248,7 @@ test('connect forms map to tcp_connect arguments', async () => {
         s.on('data', () => undefined)
         await once(s, 'close')
     }
-    const connects = backend.calls.filter(c => c.cmd === 'plugin:tabby-net|tcp_connect')
+    const connects = backend.calls.filter(c => c.cmd === 'tcp_connect')
     assert.equal(connects.length, 3)
     for (const c of connects) {
         assert.equal(c.args.host, '127.0.0.1')
@@ -257,6 +257,6 @@ test('connect forms map to tcp_connect arguments', async () => {
     }
     new Socket().connect({ path: '/tmp/.X11-unix/X99-nonexistent' }).on('error', () => undefined)
     await new Promise(r => setTimeout(r, 20))
-    assert.equal(backend.calls.filter(c => c.cmd === 'plugin:tabby-net|tcp_connect').at(-1)!.args.path, '/tmp/.X11-unix/X99-nonexistent')
+    assert.equal(backend.calls.filter(c => c.cmd === 'tcp_connect').at(-1)!.args.path, '/tmp/.X11-unix/X99-nonexistent')
     server.close()
 })

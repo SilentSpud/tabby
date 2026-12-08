@@ -14,5 +14,5 @@
     "types": ["node"],
     "lib": ["DOM", "ES2021"]
   },
-  "include": ["src/russh", "test/russh.test.ts", "test/russhMock.ts"]
+  "include": ["src/russh", "src/ipc.ts", "src/streamClient.ts", "test/russh.test.ts", "test/russhMock.ts"]
 }

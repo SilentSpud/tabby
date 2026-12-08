@@ -7,7 +7,7 @@
  * (unprefixed `stream_*` commands), and writes a JSON report to `<file>`.
  * With `TABBY_BOOT_PROBE_QUIT=1` it then quits the app.
  */
-import { AppService, Backend, ConfigService, HostAppService, PLUGINS, type Injector } from 'tabby-core'
+import { AppService, Backend, ConfigService, HostAppService, PLUGINS, SplitTabComponent, TabsService, WelcomeTabComponent, type Injector } from 'tabby-core'
 import { TerminalColorSchemeProvider } from 'tabby-terminal'
 
 export interface BootProbeReport {
@@ -17,6 +17,8 @@ export interface BootProbeReport {
     configTabsLocation: unknown
     configLanguage: unknown
     rendered: { tabBar: boolean, tabView: boolean, tabs: string[] }
+    /** With TABBY_BOOT_PROBE_UI=1: app root chrome after opening more tabs and a split (ui-core) */
+    ui?: Record<string, unknown>
     pty: { output: string, exit: unknown } | { error: string }
     /** Started plugin ids */
     plugins: string[]
@@ -79,6 +81,14 @@ export async function runBootProbe (injector: Injector): Promise<void> {
     const tabBar = !!await waitFor(() => document.querySelector('[data-testid="tab-bar"]'))
     const tabView = !!await waitFor(() => document.querySelector('.tab-view'))
 
+    let ui: BootProbeReport['ui']
+    if (env.TABBY_BOOT_PROBE_UI) {
+        ui = await probeUI(injector).catch(error => {
+            errors.push(`ui: ${String(error)}`)
+            return undefined
+        })
+    }
+
     let pty: BootProbeReport['pty']
     try {
         pty = await probePty(backend)
@@ -97,12 +107,45 @@ export async function runBootProbe (injector: Injector): Promise<void> {
         pty,
         plugins: injector.get(PLUGINS).map(x => x.id),
         colorSchemes: (await Promise.all(injector.getAll(TerminalColorSchemeProvider).map(x => x.getSchemes().catch(() => [])))).flat().length,
+        ui,
         errors,
     }
     report.ok = tabBar && tabView && 'output' in pty && pty.output.includes('pty says 42')
     console.log('Boot probe:', report)
     await backend.fs.writeFile(target, JSON.stringify(report, null, 2))
+    if (env.TABBY_BOOT_PROBE_HOLD) {
+        // Time for an external screenshot
+        await new Promise(resolve => setTimeout(resolve, parseInt(env.TABBY_BOOT_PROBE_HOLD)))
+    }
     if (env.TABBY_BOOT_PROBE_QUIT) {
         injector.get(HostAppService).quit()
+    }
+}
+
+/** Opens two more tabs, splits the last one, and reports what the app root rendered */
+async function probeUI (injector: Injector): Promise<Record<string, unknown>> {
+    const app = injector.get(AppService)
+    const tabs = injector.get(TabsService)
+    app.openNewTab({ type: WelcomeTabComponent })
+    app.openNewTab({ type: WelcomeTabComponent })
+    const split = app.activeTab as SplitTabComponent
+    await waitFor(() => split.getAllTabs().length > 0)
+    const first = split.getAllTabs()[0]
+    await split.addTab(tabs.create({ type: WelcomeTabComponent }), first, 'r')
+    first.setProgress(60)
+    await new Promise(resolve => setTimeout(resolve, 500))
+    const q = (selector: string) => document.querySelectorAll(selector).length
+    return {
+        tabHeaders: q('.tab-bar tab-header'),
+        activeHeader: document.querySelector('.tab-bar tab-header.active .name')?.textContent ?? null,
+        toolbarButtons: q('.tab-bar .btn-tab-bar[data-command-id]'),
+        titleBar: q('title-bar'),
+        windowControls: q('window-controls'),
+        dragRegions: q('[data-tauri-drag-region]'),
+        splitPanes: split.getAllTabs().length,
+        spanners: q('split-tab-spanner'),
+        dropZones: q('split-tab-drop-zone'),
+        paneLabels: q('split-tab-pane-label'),
+        progressBars: q('tab-header .progressbar'),
     }
 }

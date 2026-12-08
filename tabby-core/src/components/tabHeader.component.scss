@@ -1,6 +1,6 @@
 $tabs-height: 38px;
 
-:host {
+tab-header {
     position: relative;
     cursor: pointer;
     box-sizing: border-box;
@@ -27,6 +27,15 @@ $tabs-height: 38px;
     &.vertical {
       flex: none;
       height: $tabs-height;
+    }
+
+    // Entering tabs grow from nothing (was the Angular `animateTab` trigger)
+    &.animate-enter {
+        animation: tab-header-enter 250ms ease-out;
+    }
+
+    &.dnd-placeholder {
+        opacity: 0.25;
     }
 
     .index {
@@ -92,7 +101,7 @@ $tabs-height: 38px;
             $button-size: 26px;
             width: $button-size;
             height: $button-size;
-            border-radius: $button-size / 6;
+            border-radius: calc($button-size / 6);
             line-height: $button-size;
             align-self: center;
 
@@ -179,4 +188,16 @@ $tabs-height: 38px;
 @keyframes progressbar-indeterminate {
     from { left: -30%; }
     to { left: 100%; }
+}
+
+@keyframes tab-header-enter {
+    from {
+        flex-basis: 1px;
+        width: 1px;
+    }
+}
+
+tab-header.dnd-preview {
+    opacity: 0.85;
+    background: var(--theme-bg-more);
 }
