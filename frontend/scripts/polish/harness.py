@@ -106,9 +106,9 @@ class Display:
             self.xdo('keyup', m)
         time.sleep(0.3)
 
-    def shot(self, path):
+    def shot(self, path, window='root'):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        subprocess.run(['import', '-window', 'root', path], env=self.env, check=True)
+        subprocess.run(['import', '-window', str(window), path], env=self.env, check=True)
 
     def close(self):
         for p in (self.wm, self.xvfb):

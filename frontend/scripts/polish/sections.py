@@ -10,7 +10,7 @@ def find(name):
     import importlib
     if name in globals():
         return globals()[name]
-    for mod in ('sec_ssh', 'sec_terminal', 'sec_app', 'sec_sidebar'):
+    for mod in ('sec_ssh', 'sec_terminal', 'sec_app', 'sec_sidebar', 'sec_visual'):
         try:
             m = importlib.import_module(mod)
         except ModuleNotFoundError:

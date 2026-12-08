@@ -66,7 +66,8 @@ def main():
         shots = os.path.abspath(args[i + 1])
         del args[i:i + 2]
     names = args or sections.ALL
-    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.work')
+    # Outside the repo (ESLint, short socket paths); POLISH_WORK overrides
+    base = os.environ.get('POLISH_WORK') or os.path.join(tempfile.gettempdir(), 'tabby-polish')
     os.makedirs(base, exist_ok=True)
     failed = False
     for name in names:

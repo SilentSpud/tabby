@@ -9,7 +9,8 @@ from harness import App, Display, Fixtures, echo_roundtrip, free_port  # noqa: E
 import time  # noqa: E402,F401
 import json  # noqa: E402,F401
 
-base = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.work')
+# Outside the repo (ESLint, short socket paths); POLISH_WORK overrides
+base = os.environ.get('POLISH_WORK') or os.path.join(tempfile.gettempdir(), 'tabby-polish')
 os.makedirs(base, exist_ok=True)
 work = tempfile.mkdtemp(dir=base)
 os.makedirs(f'{work}/cfg/tabby')
