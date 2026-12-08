@@ -18,11 +18,10 @@ const middleware = load('../../tabby-terminal/src/api/middleware.ts', name => na
 const matcher = load('../src/promptMatcher.ts', require)
 const bytes = load('../../tabby-core/src/bytes.ts', require)
 const { AutoSudoPasswordMiddleware } = load('../src/decorator.ts', name => {
-    if (name === '@angular/core') return { Injectable: () => value => value }
     if (name === 'tabby-terminal') return { ...middleware, TerminalDecorator: class {} }
     if (name === 'tabby-ssh') return {}
     if (name === './promptMatcher') return matcher
-    if (name === 'tabby-core') return bytes
+    if (name === 'tabby-core') return { ...bytes, Injectable: () => value => value }
     return require(name)
 })
 

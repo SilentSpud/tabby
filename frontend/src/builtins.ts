@@ -1,6 +1,8 @@
 import { coreUIPlugin, corePlugin, definePlugin, TranslateService, type PluginDefinition } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
 import { pickLanguage, poLoader } from './boot/locale'
+import linkifierPlugin from 'tabby-linkifier'
+import communityColorSchemesPlugin from 'tabby-community-color-schemes'
 
 /**
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
@@ -26,8 +28,8 @@ export const frontendPlugin = definePlugin({
  * Ported packages add their `definePlugin()` default export after core, e.g.
  * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
  * listed: tabby-terminal, tabby-local, tabby-ssh, tabby-serial, tabby-telnet,
- * tabby-settings, tabby-plugin-manager, tabby-linkifier, tabby-auto-sudo-password,
- * tabby-community-color-schemes, tabby-better-sidebar, and tabby-tauri's
+ * tabby-settings, tabby-plugin-manager, tabby-auto-sudo-password (needs tabby-ssh),
+ * tabby-better-sidebar, and tabby-tauri's
  * `tauriIntegrationsPlugin`.
  *
  * The order matters only for non-multi providers (the last one wins) and
@@ -39,5 +41,7 @@ export function builtinPlugins (platform: PluginDefinition): PluginDefinition[] 
         frontendPlugin,
         corePlugin,
         platform,
+        linkifierPlugin,
+        communityColorSchemesPlugin,
     ]
 }

@@ -1,8 +1,6 @@
-import { Injectable } from '@angular/core'
-import { HostAppService, Platform } from 'tabby-core'
+import { Injectable, HostAppService, Platform, type ViewComponent } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
-
-import { ShellSettingsTabComponent } from './components/shellSettingsTab.component'
+import { ShellSettingsTab } from './components/shellSettingsTab.component'
 
 /** @hidden */
 @Injectable()
@@ -15,9 +13,10 @@ export class ShellSettingsTabProvider extends SettingsTabProvider {
         super()
     }
 
-    getComponentType (): any {
+    getComponentType (): ViewComponent|null {
         if (this.hostApp.platform === Platform.Windows) {
-            return ShellSettingsTabComponent
+            return ShellSettingsTab
         }
+        return null
     }
 }

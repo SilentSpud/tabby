@@ -1,5 +1,5 @@
 import { Observable, Subject } from 'rxjs'
-import { Logger, asPlainBytes, bytesToString, concatBytes, stringToBytes } from 'tabby-core'
+import { Logger, Version, asPlainBytes, bytesToString, concatBytes, stringToBytes } from 'tabby-core'
 import { LoginScriptProcessor, LoginScriptsOptions } from './middleware/loginScriptProcessing'
 import { OSCProcessor } from './middleware/oscProcessing'
 import { SessionMiddlewareStack } from './api/middleware'
@@ -12,7 +12,20 @@ const MAX_INITIAL_DATA_BUFFER = 8 * 1024 * 1024
  * Extend this to implement custom I/O and process management for your terminal tab
  */
 export abstract class BaseSession {
-    open: boolean
+    /**
+     * Whether the session is running. Reactive: reading it inside a Solid
+     * computation (a view) re-runs when it changes.
+     */
+    get open (): boolean { this.openVersion.track(); return this._open }
+    set open (value: boolean) {
+        if (this._open !== value) {
+            this._open = value
+            this.openVersion.bump()
+        }
+    }
+
+    private _open = false
+    private openVersion = new Version('session.open')
     readonly oscProcessor = new OSCProcessor()
     readonly middleware = new SessionMiddlewareStack()
     protected output = new Subject<string>()

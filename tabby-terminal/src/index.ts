@@ -1,25 +1,10 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
-import { ToastrModule } from 'ngx-toastr'
-import { NgxColorsModule } from 'ngx-colors'
-
-import TabbyCorePlugin, { ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider } from 'tabby-core'
+/**
+ * tabby-terminal: terminal tabs, sessions and their middleware, the xterm.js
+ * frontend, terminal decorators and settings, as a `definePlugin()` module
+ * (was the Angular `TerminalModule`).
+ */
+import corePlugin, { ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider, definePlugin } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
-
-import { AppearanceSettingsTabComponent } from './components/appearanceSettingsTab.component'
-import { ColorSchemeSettingsTabComponent } from './components/colorSchemeSettingsTab.component'
-import { TerminalSettingsTabComponent } from './components/terminalSettingsTab.component'
-import { ColorPickerComponent } from './components/colorPicker.component'
-import { ColorSchemePreviewComponent } from './components/colorSchemePreview.component'
-import { SearchPanelComponent } from './components/searchPanel.component'
-import { StreamProcessingSettingsComponent } from './components/streamProcessingSettings.component'
-import { LoginScriptsSettingsComponent } from './components/loginScriptsSettings.component'
-import { TerminalToolbarComponent } from './components/terminalToolbar.component'
-import { ColorSchemeSelectorComponent } from './components/colorSchemeSelector.component'
-import { InputProcessingSettingsComponent } from './components/inputProcessingSettings.component'
-import { ColorSchemeSettingsForModeComponent } from './components/colorSchemeSettingsForMode.component'
 
 import { TerminalDecorator } from './api/decorator'
 import { TerminalContextMenuItemProvider } from './api/contextMenuProvider'
@@ -36,16 +21,17 @@ import { XTermFrontend, XTermWebGLFrontend } from './frontends/xtermFrontend'
 import { TerminalCLIHandler } from './cli'
 import { DefaultColorSchemes } from './colorSchemes'
 
-/** @hidden */
-@NgModule({
-    imports: [
-        CommonModule,
-        FormsModule,
-        NgbModule,
-        ToastrModule,
-        TabbyCorePlugin,
-        NgxColorsModule,
-    ],
+import { LoginScriptsSettings } from './components/loginScriptsSettings.component'
+import { StreamProcessingSettings } from './components/streamProcessingSettings.component'
+import { InputProcessingSettings } from './components/inputProcessingSettings.component'
+import { ColorSchemeSelector } from './components/colorSchemeSelector.component'
+import { ColorSchemePreview } from './components/colorSchemePreview.component'
+import { TerminalToolbar } from './components/terminalToolbar.component'
+import { SearchPanel } from './components/searchPanel.component'
+
+export const terminalPlugin = definePlugin({
+    id: 'tabby-terminal',
+    imports: [corePlugin],
     providers: [
         { provide: SettingsTabProvider, useClass: AppearanceSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: ColorSchemeSettingsTabProvider, multi: true },
@@ -61,35 +47,15 @@ import { DefaultColorSchemes } from './colorSchemes'
         { provide: CLIHandler, useClass: TerminalCLIHandler, multi: true },
         { provide: TerminalColorSchemeProvider, useClass: DefaultColorSchemes, multi: true },
     ],
-    declarations: [
-        ColorPickerComponent,
-        ColorSchemePreviewComponent,
-        ColorSchemeSelectorComponent,
-        AppearanceSettingsTabComponent,
-        ColorSchemeSettingsTabComponent,
-        TerminalSettingsTabComponent,
-        SearchPanelComponent,
-        StreamProcessingSettingsComponent,
-        LoginScriptsSettingsComponent,
-        TerminalToolbarComponent,
-        InputProcessingSettingsComponent,
-        ColorSchemeSettingsForModeComponent,
-    ],
-    exports: [
-        ColorPickerComponent,
-        ColorSchemeSelectorComponent,
-        SearchPanelComponent,
-        StreamProcessingSettingsComponent,
-        LoginScriptsSettingsComponent,
-        TerminalToolbarComponent,
-        InputProcessingSettingsComponent,
-    ],
 })
-export default class TerminalModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
+
+export default terminalPlugin
 
 export { TerminalDecorator, TerminalContextMenuItemProvider, TerminalColorSchemeProvider }
 export { Frontend, XTermFrontend, XTermWebGLFrontend }
+export type { SearchOptions, SearchState } from './frontends/frontend'
 export { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
+export type { ElementRefLike } from './api/baseTerminalTab.component'
 export { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'
 export * from './api/interfaces'
 export * from './middleware/streamProcessing'
@@ -99,6 +65,24 @@ export * from './middleware/utf8Splitter'
 export * from './middleware/inputProcessing'
 export * from './api/middleware'
 export * from './session'
-export { LoginScriptsSettingsComponent, StreamProcessingSettingsComponent }
 export { MultifocusService } from './services/multifocus.service'
-export { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
+export { DefaultColorSchemes }
+export type { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
+
+// Views and components (Solid). The `...Component` aliases keep the names the
+// Angular components were exported under.
+export { BaseTerminalTabView } from './components/baseTerminalTab.view'
+export type { BaseTerminalTabViewProps } from './components/baseTerminalTab.view'
+export { TerminalToolbar, TerminalToolbar as TerminalToolbarComponent }
+export type { TerminalToolbarProps } from './components/terminalToolbar.component'
+export { SearchPanel, SearchPanel as SearchPanelComponent }
+export { LoginScriptsSettings, LoginScriptsSettings as LoginScriptsSettingsComponent }
+export type { LoginScriptsSettingsProps } from './components/loginScriptsSettings.component'
+export { StreamProcessingSettings, StreamProcessingSettings as StreamProcessingSettingsComponent }
+export type { StreamProcessingSettingsProps } from './components/streamProcessingSettings.component'
+export { InputProcessingSettings, InputProcessingSettings as InputProcessingSettingsComponent }
+export type { InputProcessingSettingsProps } from './components/inputProcessingSettings.component'
+export { ColorSchemeSelector, ColorSchemeSelector as ColorSchemeSelectorComponent }
+export type { ColorSchemeSelectorProps } from './components/colorSchemeSelector.component'
+export { ColorSchemePreview, ColorSchemePreview as ColorSchemePreviewComponent }
+export { ColorPicker, ColorPicker as ColorPickerComponent } from 'tabby-core'

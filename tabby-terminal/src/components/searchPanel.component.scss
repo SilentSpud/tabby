@@ -1,4 +1,4 @@
-:host {
+.search-panel {
     position: fixed;
     width: 600px;
     max-width: 80vw;
@@ -11,18 +11,22 @@
     border-top: 0;
     display: flex;
 
+    &.d-none {
+        display: none;
+    }
+
     button {
         padding: 0 6px;
         margin: 4px 2px;
         flex-shrink: 0;
     }
-}
 
-.result-counter {
-    font-size: 0.7rem;
-    opacity: .5;
-}
+    .result-counter {
+        font-size: 0.7rem;
+        opacity: .5;
+    }
 
-:host ::ng-deep svg {
-    height: 16px;
+    svg {
+        height: 16px;
+    }
 }

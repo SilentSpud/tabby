@@ -15,7 +15,7 @@ const repoRoot = path.resolve(here, '..')
  */
 const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     root: here,
     base: './',
     plugins: [
@@ -29,6 +29,16 @@ export default defineConfig({
             { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/index.ts') },
             // the Tauri platform plugin (src/index.ts), loaded by entry.tsx inside the app
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
+            // the browser platform plugin for the tabby-web server (`--mode web`)
+            { find: /^tabby-web$/, replacement: path.join(repoRoot, 'tabby-web/src/index.ts') },
+            { find: /^tabby-linkifier$/, replacement: path.join(repoRoot, 'tabby-linkifier/src/index.ts') },
+            { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'tabby-community-color-schemes/src/index.ts') },
+            // ported built-in packages (definePlugin() modules)
+            { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
+            // TODO(ui-settings): point at src/index.ts once tabby-settings is a definePlugin() module;
+            // until then only its framework-free API (SettingsTabProvider) is reachable
+            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/api.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and
@@ -66,7 +76,8 @@ export default defineConfig({
     },
     build: {
         target: 'es2022',
-        outDir: 'dist',
+        // `vite build --mode web`: the Tabby Web flavour (no Tauri), see docs/migration/notes/ui-misc.md
+        outDir: mode === 'web' ? 'dist-web' : 'dist',
         emptyOutDir: true,
         sourcemap: true,
         chunkSizeWarningLimit: 4096,
@@ -86,7 +97,12 @@ export default defineConfig({
                 inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
             },
         },
+        // @xterm/addon-ligatures ships only `lib/*.mjs` while its `main` names a .js
+        // file; Vitest's resolver follows `main` (the app build uses `module`)
+        alias: [
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
+        ],
         setupFiles: [path.join(here, 'src/test/setup.ts')],
         globals: false,
     },
-})
+}))

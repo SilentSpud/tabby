@@ -1,0 +1,71 @@
+import { Show, onSettled } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { TabViewProps } from 'tabby-core'
+import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
+import { SearchPanel } from './searchPanel.component'
+import './baseTerminalTab.component.scss'
+
+export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any> = BaseTerminalTabComponent<any>> extends TabViewProps<T> {
+    /** Extra class on the root element (was the subclass' `:host` styles) */
+    class?: string
+    /**
+     * Rendered after the terminal: the toolbar (`<TerminalToolbar tab>`) and
+     * subclass panels. Was the subclass template appended to
+     * `BaseTerminalTabComponent.template`.
+     */
+    children?: JSX.Element
+}
+
+/**
+ * View of [[BaseTerminalTabComponent]] and the base of subclass views:
+ *
+ * ```tsx
+ * export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
+ *     return <BaseTerminalTabView tab={props.tab} class='ssh-tab'>
+ *         <TerminalToolbar tab={props.tab}>…</TerminalToolbar>
+ *         <Show when={props.tab.sftpPanelVisible}><SFTPPanel class='terminal-panel-slide' … /></Show>
+ *     </BaseTerminalTabView>
+ * }
+ * ```
+ *
+ * Renders the frontend's container (`.content`), the search panel and the
+ * toolbar pin button. The root element carries the classes the Angular host
+ * had (`toolbar-enabled`, `toolbar-pinned`, `toolbar-revealed`,
+ * `with-title-inset`) and the terminal background color.
+ */
+export function BaseTerminalTabView<T extends BaseTerminalTabComponent<any>> (props: BaseTerminalTabViewProps<T>): JSX.Element {
+    const tab = props.tab
+    let content!: HTMLDivElement
+
+    onSettled(() => {
+        tab.attachView(content)
+    })
+
+    return <div
+        class={['terminal-tab', props.class, {
+            'toolbar-enabled': tab.enableToolbar,
+            'toolbar-pinned': tab.pinToolbar,
+            'toolbar-revealed': tab.revealToolbar,
+            'with-title-inset': tab.hasTitleInset,
+            animated: !!tab.config.store.accessibility.animations,
+        }]}
+        style={{ 'background-color': tab.backgroundColor ?? undefined }}
+    >
+        <div class='terminal-tab-toolbar-spacer' />
+        <div class='content' ref={content} style={{ opacity: tab.frontendIsReady ? 1 : 0 }} />
+        <Show when={tab.showSearchPanel && tab.frontend}>
+            <SearchPanel tab={tab} class={tab.hasFocus ? undefined : 'd-none'} onClose={() => tab.hideSearch()} />
+        </Show>
+        <Show when={tab.enableToolbar && !tab.pinToolbar}>
+            <button
+                class='btn btn-sm btn-link toolbar-pin-button'
+                onClick={() => tab.togglePinToolbar()}
+                onMouseEnter={() => tab.showToolbar()}
+                onMouseLeave={() => tab.hideToolbar()}
+            >
+                <i class='fas fa-wrench' />
+            </button>
+        </Show>
+        {props.children}
+    </div>
+}
