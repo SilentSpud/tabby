@@ -24,18 +24,11 @@
     "deepmerge": "^4",
     "fuzzy-search": "^3",
     "js-yaml": "^4",
-    "messageformat": "^2",
-    "mixpanel": "^0.17.0",
-    "ngx-translate-messageformat-compiler": "^4",
     "uuid": "^9"
   },
   "peerDependencies": {
-    "@angular/animations": "^15",
-    "@angular/common": "^15",
-    "@angular/core": "^15",
-    "@angular/forms": "^15",
-    "@angular/platform-browser": "^15",
-    "@angular/platform-browser-dynamic": "^15",
-    "rxjs": "^7"
+    "@solidjs/web": "^2.0.5",
+    "rxjs": "^7",
+    "solid-js": "^2.0.5"
   }
 }

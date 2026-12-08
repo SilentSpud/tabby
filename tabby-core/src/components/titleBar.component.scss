@@ -1,6 +1,6 @@
 $titlebar-height: 30px;
 
-:host {
+title-bar {
     flex: 0 0 max($titlebar-height, env(titlebar-area-height, $titlebar-height));
     display: flex;
     background: var(--theme-bg-more-2);

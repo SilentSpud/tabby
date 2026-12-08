@@ -85,7 +85,6 @@ $input-placeholder-color: var(--theme-fg-more-2);
 $input-bg: var(--theme-bg-more-2);
 
 @import '~bootstrap/scss/bootstrap.scss';
-@import "./theme.vendor.scss";
 
 body {
     background: var(--body-bg);
@@ -402,17 +401,6 @@ search-panel {
     text-decoration: none;
 }
 
-ngx-colors-panel .opened {
-    background: var(--bs-body-bg) !important;
-
-    button {
-        color: var(--bs-body-color) !important;
-    }
-
-    .button svg {
-        fill: white;
-    }
-}
 
 .text-muted {
     opacity: .5;

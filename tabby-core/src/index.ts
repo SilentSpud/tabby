@@ -4,12 +4,12 @@
  */
 import { lastValueFrom } from 'rxjs'
 import { definePlugin, Injector, type Provider } from './di'
-import { ROOT_COMPONENT, NotificationsService, TranslateService } from './ui'
+import { ROOT_COMPONENT, TranslateService } from './ui'
 
 import {
     Theme, CLIHandler, TabRecoveryProvider, HotkeyProvider, ConfigProvider, PlatformService, FileProvider,
     ProfilesService, ProfileProvider, QuickConnectProfileProvider, Profile, SelectorOption, SelectorService,
-    CommandProvider, PartialProfileGroup, ProfileGroup, HostWindowService, UpdaterService,
+    CommandProvider, PartialProfileGroup, ProfileGroup, HostWindowService,
 } from './api'
 import { SplitTabRecoveryProvider } from './components/splitTab.component'
 import { WelcomeTabComponent } from './components/welcomeTab.component'
@@ -38,6 +38,17 @@ export { AppHotkeyProvider }
 export { WelcomeTabComponent }
 export { AppRoot }
 export { TabBody } from './components/tabBody.component.tsx'
+export type { TabBodyProps } from './components/tabBody.component.tsx'
+export { TabHeader, TAB_DRAG_GROUP, buildTabHeaderMenu } from './components/tabHeader.component'
+export type { TabHeaderProps } from './components/tabHeader.component'
+export { TitleBar } from './components/titleBar.component'
+export type { TitleBarProps } from './components/titleBar.component'
+export { WindowControls, maximizeOnDoubleClick, inTauri } from './components/windowControls.component'
+export { StartPage } from './components/startPage.component'
+export { SafeModeModal } from './components/safeModeModal.component'
+export type { SafeModeModalProps } from './components/safeModeModal.component'
+export { TransfersMenu } from './components/transfersMenu.component'
+export type { TransfersMenuProps } from './components/transfersMenu.component'
 export { SplitTabView } from './components/splitTab.view'
 export { WelcomeTabView } from './components/welcomeTab.view'
 export { RenameTabModal } from './components/renameTabModal.component.tsx'
@@ -191,20 +202,11 @@ function bootstrapCore (injector: Injector): void {
         app.closeWindow()
     })
 
-    const safeModeReason = (globalThis as any).safeModeReason
-    if (safeModeReason) {
-        // TODO(ui-core): SafeModeModal
-        injector.get(NotificationsService).error('Tabby is running in safe mode: a plugin failed to load', String(safeModeReason))
-    }
+    // The safe mode notice and the periodic update check (whose result shows
+    // in the tab bar) are in AppRoot
 
     lastValueFrom(config.ready$).then(() => {
         app.emitReady()
-        const updater = injector.get(UpdaterService, null)
-        setInterval(() => {
-            if (config.store.enableAutomaticUpdates) {
-                updater?.check()
-            }
-        }, 3600 * 12 * 1000)
     })
 
     // While the window is being resized, suppress the split-pane layout transition
