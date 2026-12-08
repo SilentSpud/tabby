@@ -3,8 +3,7 @@ import { translator } from '@solid-primitives/i18n'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { BehaviorSubject, Observable, Subject } from 'rxjs'
 import { distinctUntilChanged, map } from 'rxjs/operators'
-import { Injectable } from '../di'
-import { inject } from '../di'
+import { Injectable, inject } from '../di'
 
 export type TranslationTable = Record<string, string>
 export type TranslationLoader = (lang: string) => Promise<TranslationTable>

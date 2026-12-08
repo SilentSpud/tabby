@@ -25,7 +25,7 @@ export function SetVaultPassphraseModal (): JSX.Element {
                     value={passphrase()}
                     placeholder='Master passphrase'
                     onInput={e => setPassphrase(e.currentTarget.value)}
-                    onKeyUp={e => { if (e.key === 'Enter') ok() }}
+                    onKeyUp={e => { if (e.key === 'Enter') { ok() } }}
                     onKeyDown={e => {
                         if (e.key === 'Escape') {
                             e.preventDefault()

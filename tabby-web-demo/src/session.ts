@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-function */
 import { BaseSession } from 'tabby-terminal'
 import { Logger, bytesToString, posixPath, stringToBytes } from 'tabby-core'
 

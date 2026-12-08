@@ -1,15 +1,10 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, Backend, hostPath, resolveInsideBase, hostInfo } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, openPath, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { invoke } from '@tauri-apps/api/core'
 import { Menu, MenuItemOptions as TauriMenuItemOptions, SubmenuOptions, CheckMenuItemOptions, PredefinedMenuItemOptions } from '@tauri-apps/api/menu'
 import { LogicalPosition } from '@tauri-apps/api/dpi'
-import {
-    PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult,
-    DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService,
-    FileTransfer, PlatformTheme, Backend, hostPath, resolveInsideBase, hostInfo,
-} from 'tabby-core'
 import { TauriHostAppService } from './hostApp.service'
 import { TauriHostWindow } from './hostWindow.service'
 import { TauriShellIntegrationService } from './shellIntegration.service'
@@ -386,7 +381,6 @@ export class TauriFileUpload extends FileUpload {
         return chunk
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     close (): void { }
 }
 
@@ -422,7 +416,6 @@ export class TauriFileDownload extends FileDownload {
         }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     close (): void { }
 }
 
@@ -463,6 +456,5 @@ export class TauriDirectoryDownload extends DirectoryDownload {
         return fileDownload
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     close (): void { }
 }

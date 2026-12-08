@@ -52,6 +52,12 @@ interface PlatformChoice {
 const WEB_FLAVOUR = import.meta.env.MODE === 'web'
 
 /**
+ * `vite build --mode demo`: the tabby.sh website demo, the browser platform plus
+ * tabby-web-demo (a terminal on a v86 VM; the page sets `window.tabbyWebDemoDataPath`)
+ */
+const DEMO_FLAVOUR = import.meta.env.MODE === 'demo'
+
+/**
  * Tabby Web (tabby-web): in the web flavour, or when the page provides a
  * connector (`window.__connector__`), e.g. `vite dev` inside tabby-web.
  */
@@ -71,6 +77,11 @@ async function loadPlatform (): Promise<PlatformChoice> {
     const override = (globalThis as any).__TABBY_BACKEND__ as BootBackend|undefined
     if (WEB_FLAVOUR) {
         return loadWebPlatform(override)
+    }
+    if (DEMO_FLAVOUR) {
+        const browser = await import('./platform/browser')
+        const demo = await import('tabby-web-demo')
+        return { plugin: browser.browserPlatformPlugin, extras: [demo.default], backend: override ?? browser.browserBackend, inTauri: false }
     }
     if ((globalThis as any).__connector__) {
         return loadWebPlatform(override)
@@ -134,7 +145,7 @@ async function main () {
     for (const failure of result.failures) {
         console.warn(`Plugin ${failure.plugin.packageName} was not loaded:`, failure.error)
     }
-    if (!WEB_FLAVOUR && platform.inTauri) {
+    if (!WEB_FLAVOUR && !DEMO_FLAVOUR && platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
         })

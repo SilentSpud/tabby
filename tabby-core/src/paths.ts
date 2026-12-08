@@ -184,6 +184,7 @@ export const win32Path = makeFlavor(true)
 
 /** `path` for the host OS, like Node's default `path` export */
 export const hostPath: PathFlavor = new Proxy({} as PathFlavor, {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the flavours' functions do not use `this`
     get: (_, key) => (hostInfo.platform === 'win32' ? win32Path : posixPath)[key as keyof PathFlavor],
 })
 

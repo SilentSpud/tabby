@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { AppService, BaseTabComponent, HotkeyDescription, HotkeyProvider, HotkeysService, SplitTabComponent } from 'tabby-core'
+import { Injectable, AppService, BaseTabComponent, HotkeyDescription, HotkeyProvider, HotkeysService, SplitTabComponent } from 'tabby-core'
 import { BaseTerminalTabComponent } from './host'
 
 /** Id of the hotkey, shared between the provider, the defaults and the handler. */

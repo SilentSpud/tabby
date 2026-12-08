@@ -1,4 +1,3 @@
-/* eslint-disable quote-props */
 
 // Inline SVG markup of every bundled icon, keyed by file name
 const svgFiles = import.meta.glob<string>('./icons/*.svg', { query: '?raw', import: 'default', eager: true })

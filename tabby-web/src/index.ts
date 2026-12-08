@@ -28,7 +28,6 @@ export * from './connector'
 /** A browser tab has no screens to dock to */
 @Injectable()
 export class WebDockingService extends DockingService {
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     dock (): void { }
 
     getScreens (): Screen[] {

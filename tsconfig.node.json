@@ -1,5 +1,5 @@
 {
-  "//": "Node-side TypeScript: the Vite config and the `node --test` unit tests under tabby-*/test.",
+  "//": "Node-side TypeScript: the Vite config and the `node --test` unit tests under tabby-*/test, the real-app e2e pages under tabby-*/e2e.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
@@ -7,6 +7,7 @@
   },
   "include": [
     "frontend/vite.config.ts",
-    "tabby-*/test/**/*.ts"
+    "tabby-*/test/**/*.ts",
+    "tabby-*/e2e/**/*.ts"
   ]
 }

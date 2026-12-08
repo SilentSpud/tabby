@@ -1,6 +1,5 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, Backend, Command, CommandContext, CommandLocation, CommandProvider, NotificationsService, TranslateService } from 'tabby-core'
 import { save } from '@tauri-apps/plugin-dialog'
-import { Backend, Command, CommandContext, CommandLocation, CommandProvider, NotificationsService, TranslateService } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 /** @hidden */

@@ -150,6 +150,7 @@ export class ModalService {
             props: props ?? {},
             options,
             ref,
+            // eslint-disable-next-line @typescript-eslint/unbound-method -- both are arrow functions (see `ref` above)
             active: { close: ref.close, dismiss: ref.dismiss },
         }
         this.entries = [...this.entries, entry]

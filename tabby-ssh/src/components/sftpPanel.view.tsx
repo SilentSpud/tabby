@@ -1,3 +1,4 @@
+/* eslint-disable solid/no-innerhtml -- only bundled SVG icons (`?raw` imports) are inserted as HTML */
 import { For, Show } from 'solid-js'
 import { LocaleService, autofocus, dropZone, formatDate, formatFileSize, useService, useTranslate } from 'tabby-core'
 import timesIcon from '../../../tabby-core/src/icons/times.svg?raw'

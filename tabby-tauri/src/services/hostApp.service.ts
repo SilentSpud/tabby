@@ -1,11 +1,10 @@
-import { Injectable, Injector } from 'tabby-core'
+import { Injectable, Injector, HostAppService, Platform, CLIHandler, CLIEvent, Backend, hostInfo } from 'tabby-core'
 import { listen, emit } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getMatches } from '@tauri-apps/plugin-cli'
 import { getCurrent as getCurrentDeepLinks, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { invoke } from '@tauri-apps/api/core'
 import { relaunch } from '@tauri-apps/plugin-process'
-import { HostAppService, Platform, CLIHandler, CLIEvent, Backend, hostInfo } from 'tabby-core'
 import { CLIArgv, cliMatchesToArgv, parseCommandLine, parseTabbyURL } from '../cli'
 import { TauriHostWindow } from './hostWindow.service'
 

@@ -1,8 +1,7 @@
 import { filesize } from 'filesize'
-import { EventEmitter, Injectable } from 'tabby-core'
+import { EventEmitter, Injectable, ConfigService, FileDownload, FileTransfer, PlatformService } from 'tabby-core'
 import { ReactiveController } from './reactive'
 import { changeZone } from './zone'
-import { ConfigService, FileDownload, FileTransfer, PlatformService } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 
 export type TransferDirection = 'up'|'down'

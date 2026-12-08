@@ -4,7 +4,6 @@ import { BaseTabComponent } from '../components/baseTab.component'
 import { TabRecoveryService } from './tabRecovery.service'
 
 export interface TabComponentType<T extends BaseTabComponent> {
-    // eslint-disable-next-line @typescript-eslint/prefer-function-type
     new (...args: any[]): T
 }
 

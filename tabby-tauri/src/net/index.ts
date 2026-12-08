@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/unified-signatures, @typescript-eslint/init-declarations -- Node `net` overloads */
 /**
  * A Node `net`-like API over `crates/tabby-net`, covering what Tabby uses:
  * telnet (`tabby-telnet/src/session.ts`), SSH forwards, X11 and the forward bridge

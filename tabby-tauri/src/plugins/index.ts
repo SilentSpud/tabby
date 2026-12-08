@@ -19,7 +19,7 @@ export interface PluginInfo {
     path?: string
     isOfficial?: boolean
     searchScore?: number
-    info?: any // eslint-disable-line @typescript-eslint/no-explicit-any
+    info?: any
 }
 
 /** A `{ kind, message }` error from Rust */

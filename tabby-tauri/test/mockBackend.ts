@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Emulates the app's `stream_*`, `tcp_*` and `serial_*` commands on top of Node's real `net`,
  * following the same contract (CONTRACTS 2.1): raw output on the data channel, `{event, data,

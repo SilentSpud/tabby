@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
             // the browser platform plugin for the tabby-web server (`--mode web`)
             { find: /^tabby-web$/, replacement: path.join(repoRoot, 'tabby-web/src/index.ts') },
+            // the tabby.sh website demo (`--mode demo`)
+            { find: /^tabby-web-demo$/, replacement: path.join(repoRoot, 'tabby-web-demo/src/index.ts') },
             { find: /^tabby-linkifier$/, replacement: path.join(repoRoot, 'tabby-linkifier/src/index.ts') },
             { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'tabby-community-color-schemes/src/index.ts') },
             // ported built-in packages (definePlugin() modules)
@@ -85,8 +87,9 @@ export default defineConfig(({ mode }) => ({
     },
     build: {
         target: 'es2022',
-        // `vite build --mode web`: the Tabby Web flavour (no Tauri), see docs/migration/notes/ui-misc.md
-        outDir: mode === 'web' ? 'dist-web' : 'dist',
+        // `vite build --mode web`: the Tabby Web flavour (no Tauri), see docs/migration/notes/ui-misc.md;
+        // `--mode demo`: the tabby.sh website demo, see docs/migration/notes/w3-cleanup.md
+        outDir: ({ web: 'dist-web', demo: 'dist-demo' } as Record<string, string>)[mode] ?? 'dist',
         emptyOutDir: true,
         sourcemap: true,
         chunkSizeWarningLimit: 4096,

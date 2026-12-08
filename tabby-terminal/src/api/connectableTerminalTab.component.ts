@@ -1,9 +1,8 @@
-import { _, Injectable, Injector } from 'tabby-core'
+import { _, Injectable, Injector, GetRecoveryTokenOptions, ProfilesService, RecoveryToken } from 'tabby-core'
 import { first } from 'rxjs'
 
 import { ConnectableTerminalProfile } from './interfaces'
 import { BaseTerminalTabComponent } from './baseTerminalTab.component'
-import { GetRecoveryTokenOptions, ProfilesService, RecoveryToken } from 'tabby-core'
 
 
 /**

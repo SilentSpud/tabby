@@ -1,7 +1,6 @@
 import { Observable, Subject } from 'rxjs'
 import stripAnsi from 'strip-ansi'
-import { Injector } from 'tabby-core'
-import { LogService, asPlainBytes, stringToBytes } from 'tabby-core'
+import { Injector, LogService, asPlainBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, UTF8SplitterMiddleware, InputProcessor } from 'tabby-terminal'
 import { SSHSession } from './ssh'
 import { openShellChannelForProfile } from './shellChannel'
@@ -48,7 +47,7 @@ export class SSHShellSession extends BaseSession {
             if (err.toString().includes('Unable to request X11')) {
                 this.emitServiceMessage('    Make sure `xauth` is installed on the remote side')
             }
-            throw new Error(`Remote rejected opening a shell channel: ${err}`)
+            throw new Error(`Remote rejected opening a shell channel: ${err}`, { cause: err })
         }
 
         this.open = true

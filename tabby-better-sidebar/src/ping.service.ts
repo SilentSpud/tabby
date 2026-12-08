@@ -1,7 +1,6 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, ConfigService } from 'tabby-core'
 import { ReactiveController } from './reactive'
 import { changeZone } from './zone'
-import { ConfigService } from 'tabby-core'
 import { SSHTabComponent } from './host'
 
 /** What the dot next to a session shows. */

@@ -1,5 +1,4 @@
-import { Injectable } from 'tabby-core'
-import { Backend } from 'tabby-core'
+import { Injectable, Backend } from 'tabby-core'
 import { SerialPortInfo } from '../api'
 
 @Injectable({ providedIn: 'root' })

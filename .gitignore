@@ -50,3 +50,4 @@ src-tauri/gen/schemas
 frontend/node_modules
 frontend/dist
 frontend/dist-web
+frontend/dist-demo

@@ -29,7 +29,7 @@ export interface VaultSecret {
  * Identifies a secret within its type. A plugin's own secret type may include a `description` field, which the Vault
  * settings page shows as the secret's label (the key is otherwise shown as JSON).
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an open shape: each secret type defines its own key fields
 export interface VaultSecretKey { }
 
 export interface Vault {

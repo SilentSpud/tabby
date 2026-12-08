@@ -1,6 +1,5 @@
-import { Injectable } from 'tabby-core'
+import { Injectable, PartialProfile, ProfilesService } from 'tabby-core'
 import { SSHProfile } from '../api'
-import { PartialProfile, ProfilesService } from 'tabby-core'
 import { SSHSession } from '../session/ssh'
 
 @Injectable({ providedIn: 'root' })

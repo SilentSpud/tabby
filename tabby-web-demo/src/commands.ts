@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import { Injectable, CommandProvider, AppService, Command, CommandLocation } from 'tabby-core'
 import plusIcon from './icons/plus.svg?raw'
 import { DemoTerminalTabComponent } from './components/terminalTab.component'
