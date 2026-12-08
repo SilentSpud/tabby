@@ -1,5 +1,5 @@
-import { ConfigProvider, definePlugin } from 'tabby-core'
-import { TerminalDecorator } from 'tabby-terminal'
+import { ConfigProvider, corePlugin, definePlugin } from 'tabby-core'
+import terminalPlugin, { TerminalDecorator } from 'tabby-terminal'
 
 import { LinkHandler } from './api'
 import { UnixFileHandler, WindowsFileHandler, URLHandler, IPHandler } from './handlers'
@@ -8,6 +8,7 @@ import { ClickableLinksConfigProvider } from './config'
 
 export default definePlugin({
     id: 'tabby-linkifier',
+    imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: LinkHandler, useClass: URLHandler, multi: true },
         { provide: LinkHandler, useClass: IPHandler, multi: true },
