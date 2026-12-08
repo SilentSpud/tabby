@@ -11,13 +11,19 @@ Each workstream records its decisions, deviations from the contracts and anythin
 
 | Workstream | Branch | Scope | State |
 |---|---|---|---|
-| rust-core | `migration/ws-rust-core` | Cargo workspace, `src-tauri` app shell (multi-window, single instance, deep link, CLI, global shortcut, tray, window state, vibrancy, docking, updater config), `tabby-stream`, `tabby-pty`, `tabby-system` (config, keychain, fonts, shells, OS info, fs, process, portable mode) | pending |
+| rust-core | `migration/ws-rust-core` | Cargo workspace, `src-tauri` app shell (multi-window, single instance, deep link, CLI, global shortcut, tray, window state, vibrancy, docking, updater config), `tabby-stream`, `tabby-pty`, `tabby-system` (config, keychain, fonts, shells, OS info, fs, process, portable mode) | merged |
 | rust-ssh | `migration/ws-rust-ssh` | `crates/tabby-ssh` on russh + Tauri commands, TS `russh` API shim in `tabby-tauri/src/russh/` | merged |
 | rust-io | `migration/ws-rust-io` | `tabby-net` (TCP connect/listen), `tabby-serial`, `tabby-plugins` (registry, install, `tabby-plugin://` scheme), native drag-out | pending |
 | ts-backend | `migration/ws-ts-backend` | `Backend` API in tabby-core, `tabby-tauri` platform services, async platform API, Buffer→Uint8Array, vault on WebCrypto, sessions (local/serial/telnet/ssh) on `BackendStream` | merged |
-| solid-foundation | `migration/ws-solid-foundation` | DI container, `definePlugin`, Vite `frontend/`, Solid UI primitives (modal, dropdown, nav, tooltip, typeahead, toasts, i18n, drag and drop, directive refs), RxJS bridge, porting guide `docs/migration/SOLID_PORTING.md` | pending |
+| solid-foundation | `migration/ws-solid-foundation` | DI container, `definePlugin`, Vite `frontend/`, Solid UI primitives (modal, dropdown, nav, tooltip, typeahead, toasts, i18n, drag and drop, directive refs), RxJS bridge, porting guide `docs/migration/SOLID_PORTING.md` | merged |
 
-## Wave 2: Solid UI ports (after solid-foundation merges)
+## Wave 2a: core-api (critical path)
+
+| Workstream | Branch | Scope | State |
+|---|---|---|---|
+| core-api | `migration/ws-core-api` | DI swap of all non-component code, ConfigService on Solid 2, tab model and "Views and tabs" contract, `definePlugin` modules, frontend wiring of built-ins, real boot under Tauri | running |
+
+## Wave 2b: Solid UI ports (after core-api merges)
 
 | Workstream | Scope |
 |---|---|
@@ -38,3 +44,4 @@ Windows/macOS/Linux; CI; full test pass; docs.
 - 2026-12-08: Tauri build dependencies installed system-wide; Wave 1 launched as local agents.
 - 2026-12-08: integration branch created from `feature/builtin-better-sidebar` (built-in sidebar, commit 1125513c).
 - 2026-12-08: rust-ssh merged (56 ssh/sftp commands, russh shim; tabby-ssh imports `../russh`). ts-backend merged (Backend API, tabby-tauri services, Node removed outside tabby-electron). Open follow-ups: tabby-ssh forwards/X11/socket channel still use Node `net` (port to shim `bridge()`/`startForward()`); `ssh_stream_*` to move onto `stream_*` once tabby-stream lands; stream events should adopt `position`; app-shell commands `window_set_opacity`, `window_set_traffic_light_position`, `app_set_dock_menu`, `app_set_jump_list`, `drag_out_start` and the `cli`/`host:preferences-menu` events; `uac_spawn` contract mismatch; DI swap not done.
+- 2026-12-08: rust-core merged (workspace, tabby-stream/pty/system, app shell; tabby-ssh registered as a plugin). solid-foundation merged (DI, UI primitives, Vite frontend, porting guide). core-api launched ahead of the UI ports so they build against a settled tab/view contract.
