@@ -74,6 +74,13 @@ export default defineConfig({
         ],
         exclude: ['**/node_modules/**', '**/dist/**'],
         environment: 'jsdom',
+        // Solid libraries must go through Vite with the browser conditions;
+        // externalized, Node would load their server builds (and a second solid-js).
+        server: {
+            deps: {
+                inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
+            },
+        },
         setupFiles: [path.join(here, 'src/test/setup.ts')],
         globals: false,
     },
