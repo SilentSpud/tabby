@@ -9,5 +9,5 @@
     "types": ["node"],
     "esModuleInterop": true
   },
-  "include": ["src/io", "src/net", "src/serial", "src/plugins", "src/dragout", "test"]
+  "include": ["src/ipc.ts", "src/streamClient.ts", "src/net", "src/plugins", "test"]
 }

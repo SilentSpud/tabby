@@ -6,12 +6,18 @@
 //! * every stream has an `id: u32` in the app-wide [`StreamRegistry`] (managed Tauri state);
 //! * output goes to the frontend on a `Channel` as raw binary (`InvokeResponseBody::Raw`, an
 //!   `ArrayBuffer` in JS), coalesced to at most [`MAX_CHUNK`] (64 KiB) or [`FLUSH_INTERVAL`]
-//!   (16 ms) per message; events go on a second channel as JSON `{ event, data? }`
-//!   ([`StreamEvent`]);
+//!   (16 ms) per message; events go on a second channel as JSON `{ event, data?, position }`
+//!   ([`StreamEvent`]). `position` is the number of output bytes sent before the event: the
+//!   two channels aren't ordered relative to each other, so the frontend holds an event back
+//!   until it has received that many bytes;
 //! * credit-based backpressure: producers pause once more than [`MAX_UNACKED`] bytes are
 //!   unacknowledged and resume at [`LOW_WATER`] (port of `app/lib/pty.ts`);
-//! * generic commands `stream_write`, `stream_ack`, `stream_resize`, `stream_close`,
-//!   `stream_kill` (plus `stream_exists`, `stream_attach`).
+//! * generic commands `stream_write`, `stream_ack`, `stream_end` (half-close), `stream_resize`,
+//!   `stream_close`, `stream_kill` (plus `stream_exists`, `stream_attach`);
+//! * [`io`]: any `AsyncRead` + `AsyncWrite` pair as a stream (sockets, serial ports).
+//!
+//! Every backend crate (pty, ssh, net, serial, plugins, dragout) registers its commands as
+//! unprefixed app commands through [`CommandRouter`]; none is a Tauri plugin.
 //!
 //! ## Implementing a stream
 //!
@@ -70,6 +76,7 @@
 pub mod commands;
 mod error;
 pub mod flow;
+pub mod io;
 mod output;
 pub mod registration;
 mod registry;
@@ -80,14 +87,17 @@ pub use error::{Error, Result};
 pub use flow::{FlowConfig, FlowControl, LOW_WATER, MAX_UNACKED};
 pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, MAX_CHUNK, UTF8_FLUSH_DELAY};
 pub use registration::{CommandRouter, CommandSet};
-pub use registry::{StreamBackend, StreamRegistry};
+pub use io::{IoOptions, IoStream};
+pub use registry::{BoxFuture, StreamBackend, StreamRegistry};
 pub use sink::{ChannelSink, MemorySink, NullSink, StreamEvent, StreamSink};
 
 /// This crate's commands.
 pub fn command_set<R: tauri::Runtime>() -> CommandSet<R> {
-    command_set!(commands; stream_write, stream_ack, stream_resize, stream_close, stream_kill,
-        stream_exists, stream_attach)
+    command_set!(commands; stream_write, stream_ack, stream_end, stream_resize, stream_close,
+        stream_kill, stream_exists, stream_attach)
 }
 
+#[cfg(test)]
+mod io_tests;
 #[cfg(test)]
 mod tests;

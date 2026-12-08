@@ -1,6 +1,8 @@
 import { onSettled } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { BaseTabComponent } from './baseTab.component'
+import '../ui/elements'
+import './tabBody.component.scss'
 
 export interface TabBodyProps {
     tab: BaseTabComponent
@@ -15,7 +17,7 @@ export interface TabBodyProps {
  * itself is disposed when the tab is destroyed.
  */
 export function TabBody (props: TabBodyProps): JSX.Element {
-    let container!: HTMLDivElement
+    let container!: HTMLElement
     // After the first render, so the container is in the document when the
     // tab's view is created and `ngAfterViewInit()` runs. The tab is fixed for
     // this TabBody (the parent's <For> is keyed by tab).
@@ -28,5 +30,5 @@ export function TabBody (props: TabBodyProps): JSX.Element {
             }
         }
     })
-    return <div class={['tab-body', props.class, { active: props.active }]} ref={container} />
+    return <tab-body class={['tab-body', props.class, { active: props.active }]} ref={container} />
 }

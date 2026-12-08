@@ -185,14 +185,27 @@ struct Pump {
     options: StreamOptions,
     buf: Vec<u8>,
     splitter: Option<Utf8Splitter>,
+    /// The sink output went to last and how many bytes it got: the `position` of events.
+    /// Counting restarts when a new consumer attaches.
+    current: Option<Arc<dyn StreamSink>>,
+    position: u64,
 }
 
 impl Pump {
-    fn sink(&self) -> Arc<dyn StreamSink> {
-        self.shared.sink.lock().clone()
+    fn sink(&mut self) -> Arc<dyn StreamSink> {
+        let sink = self.shared.sink.lock().clone();
+        let same = self
+            .current
+            .as_ref()
+            .is_some_and(|c| std::ptr::addr_eq(Arc::as_ptr(c), Arc::as_ptr(&sink)));
+        if !same {
+            self.current = Some(sink.clone());
+            self.position = 0;
+        }
+        sink
     }
 
-    fn send_chunks(&self, mut data: Vec<u8>) {
+    fn send_chunks(&mut self, mut data: Vec<u8>) {
         if data.is_empty() {
             return;
         }
@@ -203,6 +216,7 @@ impl Pump {
             } else {
                 Vec::new()
             };
+            self.position += data.len() as u64;
             if let Err(e) = sink.send_data(data) {
                 log::debug!("stream {}: dropping output: {e}", self.shared.id);
             }
@@ -234,8 +248,11 @@ impl Pump {
             .is_some_and(|s| !s.pending().is_empty())
     }
 
-    fn send_event(&self, event: &StreamEvent) {
-        if let Err(e) = self.sink().send_event(event) {
+    fn send_event(&mut self, event: &StreamEvent) {
+        let sink = self.sink();
+        let mut event = event.clone();
+        event.position = self.position;
+        if let Err(e) = sink.send_event(&event) {
             log::debug!("stream {}: dropping event: {e}", self.shared.id);
         }
     }
@@ -272,6 +289,8 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
         options,
         buf: Vec::new(),
         splitter: options.utf8_split.then(Utf8Splitter::new),
+        current: None,
+        position: 0,
     };
 
     'outer: loop {

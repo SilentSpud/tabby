@@ -10,7 +10,7 @@ Worked examples, each with tests, live next to the originals:
 |---|---|---|---|
 | 1 | `tabby-core/src/components/promptModal.component.{ts,pug}` | `promptModal.component.tsx` | modal, `@Input`, `[(ngModel)]`, `@ViewChild` focus, `*ngIf`, key events |
 | 2 | `tabby-terminal/src/components/streamProcessingSettings.component.{ts,pug}` | `streamProcessingSettings.component.tsx` | settings form, dropdown + `*ngFor`, `<select>` with `null` values, translations, editing a store |
-| 3 | `tabby-core/src/components/transfersMenu.component.{ts,pug,scss}` | `transfersMenu.component.tsx` + `transfersMenu.solid.scss` | `*ngFor` over mutable objects, `@HostBinding`, two-way `@Output`, inline SVG, tooltip, progress bar, `filesize`, async confirm |
+| 3 | `tabby-core/src/components/transfersMenu.component.{ts,pug,scss}` (deleted) | `transfersMenu.component.tsx` + `transfersMenu.component.scss` | `*ngFor` over mutable objects, `@HostBinding`, two-way `@Output`, inline SVG, tooltip, progress bar, `filesize`, async confirm |
 
 Tests: `tabby-core/src/components/examples.test.tsx`, `tabby-terminal/src/components/streamProcessingSettings.test.tsx`.
 
@@ -73,7 +73,7 @@ scope the rules by a root class and replace `:host`:
 ```
 
 ```tsx
-import './transfersMenu.solid.scss'
+import './transfersMenu.component.scss'
 return <div class={['transfers-menu', { vibrant: props.vibrant }]}>…</div>
 ```
 
@@ -740,7 +740,7 @@ What changed (full file: `tabby-core/src/components/transfersMenu.component.tsx`
 - `@Input() transfers` + `@Output() transfersChange` (`[(transfers)]`) → `transfers` + `onTransfersChange`. Removing
   items emits a new array instead of reassigning the input.
 - `@HostBinding('class.vibrant')` → `class={['transfers-menu', { vibrant: props.vibrant }]}` on the root, with
-  `:host` replaced by `.transfers-menu` in `transfersMenu.solid.scss`.
+  `:host` replaced by `.transfers-menu` in `transfersMenu.component.scss`.
 - `!{require('../icons/times.svg')}` → `import timesIcon from '../icons/times.svg?raw'` and `innerHTML`.
 - `[ngbTooltip]='transfer.getName()'` → `ref={tooltip(() => transfer.getName())}`.
 - `ngb-progressbar` → Bootstrap `.progress > .progress-bar.bg-*`.

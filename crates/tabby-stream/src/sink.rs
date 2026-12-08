@@ -5,14 +5,28 @@ use serde_json::Value;
 use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
-/// A stream event, serialized as `{ event, data? }`:
-/// `{event:"exit", data:{code?, signal?}}`, `{event:"error", data:{message}}`, `{event:"closed"}`
-/// and kind-specific events such as `{event:"cwd", data:{path}}`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A stream event, serialized as `{ event, data?, position }`:
+/// `{event:"exit", data:{code?, signal?}}`, `{event:"error", data:{message}}`, `{event:"end"}`
+/// (the remote side half-closed), `{event:"closed"}` and kind-specific events such as
+/// `{event:"cwd", data:{path}}`.
+///
+/// `position` is the number of output bytes sent on the stream's data channel (to its current
+/// sink) before this event. Data and events travel on two IPC channels with no ordering between
+/// them, so the frontend holds an event back until it has received `position` bytes. The pump
+/// fills it in (whatever a producer sets is overwritten), and equality ignores it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StreamEvent {
     pub event: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
+    #[serde(default)]
+    pub position: u64,
+}
+
+impl PartialEq for StreamEvent {
+    fn eq(&self, other: &Self) -> bool {
+        self.event == other.event && self.data == other.data
+    }
 }
 
 impl StreamEvent {
@@ -20,7 +34,14 @@ impl StreamEvent {
         Self {
             event: event.into(),
             data,
+            position: 0,
         }
+    }
+
+    /// The remote side will send no more output (TCP FIN, SSH EOF); the stream may stay
+    /// writable.
+    pub fn end() -> Self {
+        Self::new("end", None)
     }
 
     /// The process / remote side exited.
@@ -184,19 +205,26 @@ mod tests {
     fn event_shapes_match_contract() {
         assert_eq!(
             serde_json::to_value(StreamEvent::exit(Some(1), None)).unwrap(),
-            json!({"event": "exit", "data": {"code": 1}})
+            json!({"event": "exit", "data": {"code": 1}, "position": 0})
         );
         assert_eq!(
             serde_json::to_value(StreamEvent::exit(None, Some("SIGTERM".into()))).unwrap(),
-            json!({"event": "exit", "data": {"signal": "SIGTERM"}})
+            json!({"event": "exit", "data": {"signal": "SIGTERM"}, "position": 0})
         );
+        let mut closed = StreamEvent::closed();
+        closed.position = 42;
         assert_eq!(
-            serde_json::to_value(StreamEvent::closed()).unwrap(),
-            json!({"event": "closed"})
+            serde_json::to_value(&closed).unwrap(),
+            json!({"event": "closed", "position": 42})
         );
+        assert_eq!(closed, StreamEvent::closed(), "equality ignores position");
         assert_eq!(
             serde_json::to_value(StreamEvent::error("boom")).unwrap(),
-            json!({"event": "error", "data": {"message": "boom"}})
+            json!({"event": "error", "data": {"message": "boom"}, "position": 0})
+        );
+        assert_eq!(
+            serde_json::to_value(StreamEvent::end()).unwrap(),
+            json!({"event": "end", "position": 0})
         );
     }
 

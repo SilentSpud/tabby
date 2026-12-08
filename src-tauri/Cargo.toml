@@ -34,7 +34,6 @@ tabby-net = { path = "../crates/tabby-net" }
 tabby-serial = { path = "../crates/tabby-serial" }
 tabby-plugins = { path = "../crates/tabby-plugins" }
 tabby-dragout = { path = "../crates/tabby-dragout" }
-tabby-io-stream = { path = "../crates/tabby-io-stream" }
 
 tauri = { workspace = true, features = ["tray-icon", "image-png", "macos-private-api", "devtools"] }
 serde = { workspace = true }

@@ -11,9 +11,9 @@ import {
     bytesToString, stringToBytes,
 } from 'tabby-core'
 import { IPCChannel, TauriIPC } from './ipc'
+import { StreamClient, StreamClosedError, StreamEventMessage } from './streamClient'
 
-/** Header carrying the stream id for raw-body `stream_write` calls */
-export const STREAM_ID_HEADER = 'x-stream-id'
+export { STREAM_ID_HEADER } from './streamClient'
 /** Headers for raw-body `fs_write_file` calls */
 export const FS_PATH_HEADER = 'x-path'
 export const FS_APPEND_HEADER = 'x-append'
@@ -49,21 +49,18 @@ export async function call<T> (ipc: TauriIPC, cmd: string, args?: Parameters<Tau
 }
 
 /**
- * A stream whose output arrives on a Tauri Channel.
+ * A `BackendStream` over {@link StreamClient}.
  *
  * Messages can arrive before the opening command resolves and before anyone subscribes, so
- * output and events are buffered until the first subscriber of each. Acknowledgements are
- * coalesced per microtask and held back until the stream id is known.
+ * output and events are buffered until the first subscriber of each. Events reach `events$`
+ * after the output that preceded them (`position`, CONTRACTS 2.1).
  */
 export class TauriStream implements BackendStream {
-    id = -1
-
     readonly output$: Observable<Uint8Array>
     readonly events$: Observable<StreamEvent>
     readonly closed$: Observable<void>
 
-    readonly dataChannel: IPCChannel<unknown>
-    readonly eventChannel: IPCChannel<StreamEvent>
+    protected client: StreamClient
 
     private output = new Subject<Uint8Array>()
     private events = new Subject<StreamEvent>()
@@ -71,12 +68,12 @@ export class TauriStream implements BackendStream {
     private pendingOutput: Uint8Array[]|null = []
     private pendingEvents: StreamEvent[]|null = []
     private isClosed = false
-    private unackedBytes = 0
-    private ackScheduled = false
 
     constructor (protected ipc: TauriIPC) {
-        this.dataChannel = new ipc.Channel<unknown>(message => this.onData(message))
-        this.eventChannel = new ipc.Channel<StreamEvent>(message => this.onEvent(message))
+        this.client = new StreamClient(ipc, {
+            data: data => this.onData(toUint8Array(data)),
+            event: event => this.onEvent(event as StreamEvent),
+        })
 
         this.output$ = new Observable<Uint8Array>(subscriber => {
             const subscription = this.output.subscribe(subscriber)
@@ -105,71 +102,77 @@ export class TauriStream implements BackendStream {
         this.closed$ = this.closed.asObservable()
     }
 
-    /** Called by the opener once the command returned the id */
-    setId (id: number): void {
-        this.id = id
-        this.scheduleAck()
+    get id (): number {
+        return this.client.id ?? -1
     }
 
+    get dataChannel (): IPCChannel<unknown> {
+        return this.client.dataChannel
+    }
+
+    get eventChannel (): IPCChannel<StreamEventMessage> {
+        return this.client.eventChannel
+    }
+
+    /** Called by the opener once the command returned the id */
+    setId (id: number): void {
+        this.client.attach(id)
+    }
+
+    /** Called by the opener if the command failed */
+    fail (): void {
+        this.client.fail()
+    }
+
+    /** Writes are serialized; writing to a closed stream is a no-op */
     async write (data: Uint8Array): Promise<void> {
-        if (this.isClosed) {
-            return
-        }
-        await call(this.ipc, 'stream_write', toUint8Array(data), { headers: { [STREAM_ID_HEADER]: String(this.id) } })
+        await this.ignoreClosed(this.client.write(toUint8Array(data)))
+    }
+
+    /**
+     * `stream_end`: half-closes the write side after queued writes (TCP FIN, SSH EOF).
+     * Rejects with kind `unsupported` for streams that cannot half-close, such as PTYs.
+     */
+    async end (): Promise<void> {
+        await this.ignoreClosed(this.client.end())
     }
 
     async resize (cols: number, rows: number): Promise<void> {
-        if (this.isClosed) {
-            return
-        }
-        await call(this.ipc, 'stream_resize', { id: this.id, cols, rows })
+        await this.mapError(this.client.resize(cols, rows))
     }
 
     ack (bytes: number): void {
-        if (this.isClosed || bytes <= 0) {
-            return
-        }
-        this.unackedBytes += bytes
-        this.scheduleAck()
+        this.client.ack(bytes)
     }
 
     async close (): Promise<void> {
-        if (this.isClosed) {
-            return
-        }
-        await call(this.ipc, 'stream_close', { id: this.id })
+        await this.mapError(this.client.close())
     }
 
     async kill (signal?: string): Promise<void> {
-        if (this.isClosed) {
-            return
-        }
-        await call(this.ipc, 'stream_kill', { id: this.id, signal: signal ?? null })
+        await this.mapError(this.client.kill(signal))
     }
 
-    private scheduleAck () {
-        if (this.ackScheduled || this.id < 0 || !this.unackedBytes) {
-            return
-        }
-        this.ackScheduled = true
-        queueMicrotask(() => {
-            this.ackScheduled = false
-            const bytes = this.unackedBytes
-            this.unackedBytes = 0
-            if (!bytes || this.isClosed) {
+    private async ignoreClosed (operation: Promise<void>): Promise<void> {
+        try {
+            await operation
+        } catch (error) {
+            if (error instanceof StreamClosedError) {
                 return
             }
-            call(this.ipc, 'stream_ack', { id: this.id, bytes }).catch(error => {
-                console.warn(`stream_ack(${this.id}) failed:`, error)
-            })
-        })
+            throw BackendError.from(error)
+        }
     }
 
-    private onData (message: unknown) {
-        const data = toUint8Array(message)
-        if (!data.length) {
-            return
+    private async mapError (operation: Promise<void>): Promise<void> {
+        try {
+            await operation
+        } catch (error) {
+            throw BackendError.from(error)
         }
+    }
+
+    private onData (data: Uint8Array) {
         if (this.pendingOutput) {
             this.pendingOutput.push(data)
         } else {
@@ -202,6 +205,18 @@ export class TauriStream implements BackendStream {
         }
         this.closed.next()
         this.closed.complete()
+    }
+}
+
+/** Runs the command that opens `stream`, then attaches the returned id (or fails the stream) */
+async function openStream<R extends { id: number }> (stream: TauriStream, opener: () => Promise<R>): Promise<R> {
+    try {
+        const result = await opener()
+        stream.setId(result.id)
+        return result
+    } catch (error) {
+        stream.fail()
+        throw error
     }
 }
 
@@ -243,7 +258,7 @@ export class TauriPtyStream extends TauriStream implements PtyStream {
     }
 }
 
-class TauriTcpConnection extends TauriStream implements TcpConnection {
+export class TauriTcpConnection extends TauriStream implements TcpConnection {
     remoteAddress?: string
     remotePort?: number
 }
@@ -253,7 +268,7 @@ interface ListenerEvent {
     data?: any
 }
 
-class TauriTcpListener implements TcpListener {
+export class TauriTcpListener implements TcpListener {
     listenerId = -1
     host = ''
     port = 0
@@ -294,12 +309,11 @@ class TauriTcpListener implements TcpListener {
                     const stream = new TauriTcpConnection(ipc)
                     stream.remoteAddress = info.remoteAddress
                     stream.remotePort = info.remotePort
-                    const result = await call<{ id: number }>(ipc, 'tcp_accept', {
+                    await openStream(stream, () => call<{ id: number }>(ipc, 'tcp_accept', {
                         pendingId: info.pendingId,
                         onData: stream.dataChannel,
                         onEvent: stream.eventChannel,
-                    })
-                    stream.setId(result.id)
+                    }))
                     return stream
                 },
                 async reject () {
@@ -324,12 +338,12 @@ class TauriTcpListener implements TcpListener {
     }
 }
 
-class TauriStreamsAPI implements StreamsAPI {
+export class TauriStreamsAPI implements StreamsAPI {
     constructor (private ipc: TauriIPC) { }
 
     async openPty (options: PtySpawnOptions): Promise<PtyStream> {
         const stream = new TauriPtyStream(this.ipc)
-        const result = await call<{ id: number, pid: number }>(this.ipc, 'pty_spawn', {
+        const result = await openStream(stream, () => call<{ id: number, pid: number }>(this.ipc, 'pty_spawn', {
             command: options.command,
             args: options.args,
             cwd: options.cwd ?? null,
@@ -339,9 +353,8 @@ class TauriStreamsAPI implements StreamsAPI {
             useConptyDll: options.useConptyDll ?? false,
             onData: stream.dataChannel,
             onEvent: stream.eventChannel,
-        })
+        }))
         stream.pid = result.pid
-        stream.setId(result.id)
         return stream
     }
 
@@ -367,14 +380,13 @@ class TauriStreamsAPI implements StreamsAPI {
 
     async openTcp (options: TcpConnectOptions): Promise<TcpConnection> {
         const stream = new TauriTcpConnection(this.ipc)
-        const result = await call<{ id: number, remoteAddress?: string, remotePort?: number }>(this.ipc, 'tcp_connect', {
+        const result = await openStream(stream, () => call<{ id: number, remoteAddress?: string, remotePort?: number }>(this.ipc, 'tcp_connect', {
             ...options,
             onData: stream.dataChannel,
             onEvent: stream.eventChannel,
-        })
+        }))
         stream.remoteAddress = result.remoteAddress
         stream.remotePort = result.remotePort
-        stream.setId(result.id)
         return stream
     }
 
@@ -398,12 +410,11 @@ class TauriStreamsAPI implements StreamsAPI {
 
     async openSerial (options: SerialOpenOptions): Promise<BackendStream> {
         const stream = new TauriStream(this.ipc)
-        const result = await call<{ id: number }>(this.ipc, 'serial_open', {
+        await openStream(stream, () => call<{ id: number }>(this.ipc, 'serial_open', {
             ...options,
             onData: stream.dataChannel,
             onEvent: stream.eventChannel,
-        })
-        stream.setId(result.id)
+        }))
         return stream
     }
 }
@@ -525,7 +536,7 @@ class TauriProcessAPI implements ProcessAPI {
     }
 }
 
-class TauriPluginsAPI implements PluginsAPI {
+export class TauriPluginsAPI implements PluginsAPI {
     constructor (private ipc: TauriIPC) { }
 
     listInstalled (): Promise<InstalledPluginInfo[]> { return call(this.ipc, 'plugins_list_installed') }
