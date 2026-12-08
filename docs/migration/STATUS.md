@@ -28,7 +28,7 @@ Each workstream records its decisions, deviations from the contracts and anythin
 
 | Workstream | Scope |
 |---|---|
-| ui-core | tabby-core components: app root, tab bar and headers, split layout, selector, modals, welcome, transfers |
+| ui-core | tabby-core components: app root, tab bar and headers, split layout, selector, modals, welcome, transfers | merged |
 | ui-terminal | tabby-terminal + tabby-local: base tab/session classes, xterm frontend, xterm frontend, decorators, color scheme editor, search |
 | ui-settings | tabby-settings, plugin manager |
 | ui-connections | tabby-ssh, tabby-telnet, tabby-serial, tabby-local UIs |
@@ -49,3 +49,4 @@ Windows/macOS/Linux; CI; full test pass; docs.
 - 2026-12-08: rust-io merged (net, serial, plugins + scheme, dragout; all registered as Tauri plugins in the app). Three stream registries and mismatched command names remain; stream-unify launched to fix that alongside core-api.
 - 2026-12-08: core-api merged (tabby-core/tabby-tauri on new DI, reactive config, CONTRACTS 3.6, real Tauri boot proof). Wave 2b launched: ui-core, ui-terminal, ui-settings, ui-connections, ui-sidebar, ui-misc, in parallel with stream-unify.
 - 2026-12-08: stream-unify (`migration/ws-stream-unify`): tabby-stream is the only stream registry (`position` on every event, `stream_end`, `io::spawn_io`); tabby-io-stream deleted; net/serial/ssh/plugins/dragout are unprefixed app commands; `ssh_stream_*` removed; one TS stream client (`tabby-tauri/src/streamClient.ts`). Fixed TauriBackend `fs_write_file` headers (`x-path`/`x-append`/`x-mode`). Real-app xvfb e2e (`tabby-tauri/e2e/run.sh`) passes. Still missing app commands: `window_set_opacity`, `window_set_traffic_light_position`, `app_set_dock_menu`, `app_set_jump_list`. See notes/stream-unify.md.
+- 2026-12-08: stream-unify merged (single tabby-stream registry with `position` ordering and `stream_end`; net/serial/ssh/plugins/dragout as unprefixed app commands; one TS stream client; real-app e2e `tabby-tauri/e2e/run.sh`). ui-core merged (real AppRoot, title bar, window buttons, tab headers, full split view, selector, start page; tabby-core free of Angular; `APP_ROOT_SLOT` for sidebar/docks). Open app-shell gaps: `window_set_opacity`, `window_set_traffic_light_position`, `app_set_dock_menu`, `app_set_jump_list`; os/process/cli/global-shortcut plugin permissions; relaunch; CLI args; tabby-plugins `invalidArgs` error kind.
