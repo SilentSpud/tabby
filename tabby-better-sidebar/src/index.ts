@@ -1,9 +1,9 @@
-import corePlugin, { ConfigProvider, definePlugin, HotkeyProvider } from 'tabby-core'
+import corePlugin, { APP_ROOT_SLOT, ConfigProvider, definePlugin, HotkeyProvider } from 'tabby-core'
 
 import { SidebarPlusSettingsTab } from './components/settingsTab.component'
 import { SidebarPlusConfigProvider } from './configProvider'
 import { SidebarPlusSettingsTabProvider } from './settings'
-import { SidebarPlusMountService } from './mount.service'
+import { SFTP_DOCK_SLOT, SIDEBAR_SLOT, SidebarPlusMountService } from './mount.service'
 import { SidebarPlusHotkeyProvider, SidebarPlusHotkeyService } from './hotkeys'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
 import { SidebarPlusI18nService } from './i18n'
@@ -35,11 +35,13 @@ export default definePlugin({
         { provide: SettingsTabProvider, useClass: SidebarPlusSettingsTabProvider, multi: true },
         { provide: HotkeyProvider, useClass: SidebarPlusHotkeyProvider, multi: true },
         { provide: SIDEBAR_PANEL_TOKEN, useValue: SIDEBAR_PANEL_CONTRIBUTION },
+        { provide: APP_ROOT_SLOT, useValue: SIDEBAR_SLOT, multi: true },
+        { provide: APP_ROOT_SLOT, useValue: SFTP_DOCK_SLOT, multi: true },
     ],
     bootstrap (injector) {
         // Instantiated for their constructors' work: translations, the hotkey
         // stream, purging what earlier runs left in the temp directory, and
-        // mounting the sidebar once the app is ready.
+        // deciding what the app root slots show once the app is ready.
         injector.get(SidebarPlusI18nService).install()
         injector.get(SidebarPlusHotkeyService)
         injector.get(SidebarPlusTempFilesService)

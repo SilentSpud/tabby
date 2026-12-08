@@ -3844,7 +3844,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * pointer crosses into it — not for the list the drag started in, only for
      * a genuine move into a different container — which is exactly "this
      * folder is about to receive it". `zone.run()` guards against CDK's
-     * pointer tracking running outside NgZone (piège #41): its own
+     * pointer tracking running outside the Angular zone (piège #41): its own
      * `dropped`/`started`/`ended` outputs already re-enter the zone and are
      * relied upon elsewhere in this file, but this pair is new here.
      */

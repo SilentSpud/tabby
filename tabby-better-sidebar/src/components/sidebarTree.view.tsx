@@ -1,7 +1,7 @@
 import { createEffect, For, onCleanup, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    dragState, draggable, dropList, useInjector, useTranslate,
+    AppChromeService, dragState, draggable, dropList, useInjector, useTranslate,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
@@ -46,6 +46,15 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     createEffect(() => ctrl.$version.track(), () => {
         ctrl.$quiet(() => ctrl.ngAfterViewChecked())
     })
+
+    // The top left corner: while the sidebar leaves room for the macOS
+    // traffic lights itself, the tab bar drops its own inset (was a
+    // `body:has(...)` CSS rule).
+    const chrome = injector.get(AppChromeService)
+    createEffect(() => ctrl.macInset && ctrl.hiddenAttr === null, owns => {
+        chrome.claimCorner('top-left', 'sidebar-plus-tree', owns)
+    })
+    onCleanup(() => chrome.claimCorner('top-left', 'sidebar-plus-tree', false))
 
     // @HostListener('document:…'). On window, so that a popup's own
     // stopPropagation() keeps its clicks from closing it, as before.

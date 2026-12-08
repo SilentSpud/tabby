@@ -1,7 +1,7 @@
 import type { DropEvent, DropListRef } from 'tabby-core'
 
 /**
- * The parts of `@angular/cdk`'s `CdkDragDrop` the tree's drop handlers read,
+ * The parts of the Angular CDK's drop event (`CdkDragDrop`) the tree's drop handlers read,
  * so that `onGroupDrop()`/`onProfileDrop()` keep their CDK-era logic over
  * tabby-core's `dropList`/`draggable` (which report a `DropEvent`).
  */

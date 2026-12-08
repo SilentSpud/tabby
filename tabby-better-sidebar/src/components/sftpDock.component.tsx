@@ -1,8 +1,8 @@
 import './sftpDock.component.scss'
 import '../jsxTags'
-import { onCleanup, Show } from 'solid-js'
+import { createEffect, onCleanup, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, HostAppService, HostWindowService, Platform, useService } from 'tabby-core'
+import { AppChromeService, ConfigService, HostAppService, HostWindowService, Platform, useService, WindowControls } from 'tabby-core'
 import { SidebarPlusSftpViewService } from '../sftpView.service'
 import { SidebarPlusI18nService } from '../i18n'
 import type { SidebarPlusSftpComponent } from './sftpPanel.component'
@@ -38,8 +38,8 @@ const writeWidth = (width: number): void => {
  * sidebar that keeps the profile tree. Only exists with
  * `sidebarPlus.sftpPlacement` set to `right`.
  *
- * Rendered by SidebarPlusMountService as the last child of the app root's
- * `.window` row, the mirror image of the sidebar, which is its first child.
+ * Rendered in the app root's `'end'` slot (APP_ROOT_SLOT), the mirror image
+ * of the sidebar in the `'start'` slot.
  *
  * Closed means hidden, not destroyed. The SFTP host inside goes inactive and
  * parks its panel, exactly like the sidebar's host does while the profiles
@@ -54,6 +54,7 @@ export function SidebarPlusSftpDock (): JSX.Element {
     const hostApp = useService(HostAppService)
     const hostWindow = useService(HostWindowService)
     const i18n = useService(SidebarPlusI18nService)
+    const chrome = useService(AppChromeService)
 
     let element!: HTMLElement
     let panel: SidebarPlusSftpComponent|null = null
@@ -66,14 +67,19 @@ export function SidebarPlusSftpDock (): JSX.Element {
     const showTransfers = () => config.store.sidebarPlus?.showTransfers ?? true
 
     /**
-     * Room for the Windows window buttons: with the "thin" frame and the tabs
-     * on top, Windows draws them over the top right corner, which is the
-     * dock's once it is open (hostChrome.scss drops the tab bar's spacer).
+     * The window buttons: with the "thin" frame and the tabs on top, Windows
+     * and Linux draw them at the right end of the tab bar, the top right
+     * corner of the window. Once the dock is open that corner is the dock's:
+     * it claims it from the app root (which then drops the tab bar's buttons)
+     * and draws them itself, in a strip as tall as the tab bar.
      */
-    const winInset = () => hostApp.platform === Platform.Windows
+    const winInset = () => (hostApp.platform === Platform.Windows || hostApp.platform === Platform.Linux)
         && !hostWindow.isFullscreen
         && config.store.appearance?.frame === 'thin'
         && config.store.appearance?.tabsLocation === 'top'
+    const ownsCorner = () => open() && winInset()
+    createEffect(ownsCorner, owns => chrome.claimCorner('top-right', 'sidebar-plus-sftp-dock', owns))
+    onCleanup(() => chrome.claimCorner('top-right', 'sidebar-plus-sftp-dock', false))
 
     const applyWidth = (w: number) => {
         width = w
@@ -152,6 +158,11 @@ export function SidebarPlusSftpDock (): JSX.Element {
         class={{ 'sidebar-plus-win-inset': winInset() }}
         hidden={!open()}
     >
+        <Show when={ownsCorner()}>
+            <div class='sftp-dock-window-controls' data-tauri-drag-region>
+                <WindowControls class='background' />
+            </div>
+        </Show>
         <div class='sftp-dock-rail' onMouseDown={startResize}>
             <button
                 class='sftp-dock-collapse'

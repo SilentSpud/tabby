@@ -3,6 +3,7 @@ import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
 import { pickLanguage, poLoader } from './boot/locale'
 import settingsPlugin from 'tabby-settings'
 import pluginManagerPlugin from 'tabby-plugin-manager'
+import betterSidebarPlugin from 'tabby-better-sidebar'
 
 /**
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
@@ -29,7 +30,7 @@ export const frontendPlugin = definePlugin({
  * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
  * listed: tabby-terminal, tabby-local, tabby-ssh, tabby-serial, tabby-telnet,
  * tabby-linkifier, tabby-auto-sudo-password,
- * tabby-community-color-schemes, tabby-better-sidebar, and tabby-tauri's
+ * tabby-community-color-schemes, and tabby-tauri's
  * `tauriIntegrationsPlugin`.
  *
  * The order matters only for non-multi providers (the last one wins) and
@@ -43,5 +44,6 @@ export function builtinPlugins (platform: PluginDefinition): PluginDefinition[] 
         platform,
         settingsPlugin,
         pluginManagerPlugin,
+        betterSidebarPlugin,
     ]
 }

@@ -13,14 +13,9 @@ import zh_CN from './zh-CN'
  * through an npm import. The hard-won rules it encodes (all measured on the
  * vault, see its src/i18n/index.ts for the full rationale):
  *
- * - Tabby already mounts `TranslateService` (ngx-translate) and re-exports it
- *   from `tabby-core` — verified in the compiled bundle there. The
- *   `| translate` pipe reaches our templates through TabbyCoreModule, which
- *   src/index.ts already imports. No dependency to add.
- * - `@ngx-translate/core` is NOT a dependency of this project and must never
- *   become one: it is bundled INSIDE tabby-core and does not exist as a
- *   resolvable module at runtime — an external import would be a dead
- *   `require` (the vault's #V8 family, inverted).
+ * - `TranslateService` comes from `tabby-core` (its own, since the Solid
+ *   port), and views translate through `useTranslate()`. No dependency to
+ *   add, and no translation library may be imported directly.
  * - THE ENGLISH SOURCE STRING IS THE KEY. Tabby's missing-translation
  *   handler compiles the key itself when no translation exists, so every UI
  *   string in this plugin's code is written in English and the tables below

@@ -1,5 +1,5 @@
 /**
- * What is left of `NgZone` in the ported code.
+ * What is left of Angular's change-detection zone in the ported code.
  *
  * Angular needed `zone.run()` around work that resumed outside its zone
  * (russh promises, timers started with `runOutsideAngular`) so that a change

@@ -1,0 +1,285 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flush } from 'solid-js'
+import { Subject } from 'rxjs'
+import {
+    AppChromeService, AppService, ConfigService, HostAppService, HostWindowService, HotkeysService, ModalHost,
+    NotificationsService, PlatformService, ProfileProvider, ProfilesService, TabsService,
+} from 'tabby-core'
+import { mount, Mounted, settle } from '../../../tabby-core/src/ui/test-utils'
+
+vi.mock('../host', () => ({
+    SSHTabComponent: class {},
+    SFTPSession: class {},
+    BaseTerminalTabComponent: class {},
+    SettingsTabProvider: class { getComponentType (): any { return null } },
+    PortForwardType: { Local: 'Local', Remote: 'Remote', Dynamic: 'Dynamic' },
+    editProfileModalComponent: () => null,
+}))
+
+import { SidebarTreeView } from './sidebarTree.view'
+import { SidebarPlusTreeComponent } from './sidebarTree.component'
+import { SidebarPlusMountService } from '../mount.service'
+import { SidebarPlusSftpViewService } from '../sftpView.service'
+
+/** Seeded tree: Prod (web-1, db-1) > Nested (deep-1); Staging (stage-1). */
+function seedGroups (): any[] {
+    return [
+        {
+            id: 'g-prod', name: 'Prod', editable: true,
+            profiles: [
+                { id: 'p-web', name: 'web-1', type: 'local', options: {}, weight: 0 },
+                { id: 'p-db', name: 'db-1', type: 'local', options: {}, weight: 1 },
+            ],
+        },
+        {
+            id: 'g-nested', name: 'Nested', editable: true, parentGroupId: 'g-prod',
+            profiles: [{ id: 'p-deep', name: 'deep-1', type: 'local', options: {}, weight: 0 }],
+        },
+        {
+            id: 'g-stage', name: 'Staging', editable: true,
+            profiles: [{ id: 'p-stage', name: 'stage-1', type: 'local', options: {}, weight: 0 }],
+        },
+    ]
+}
+
+function configStub (sidebarPlus: Record<string, any> = {}) {
+    const changed$ = new Subject<void>()
+    return {
+        store: {
+            sidebarPlus: { ...sidebarPlus },
+            appearance: { frame: 'thin', tabsLocation: 'top' },
+            terminal: { showBuiltinProfiles: false },
+            profileBlacklist: [],
+            profiles: [],
+            groups: [],
+            hotkeys: {},
+        },
+        changed$,
+        ready$: new Subject<void>(),
+        save: vi.fn(async () => undefined),
+    }
+}
+
+function profilesStub () {
+    return {
+        getProfileGroups: vi.fn(async () => structuredClone(seedGroups())),
+        getProfiles: vi.fn(async () => seedGroups().flatMap(g => g.profiles)),
+        buildGroupTree: ProfilesService.prototype.buildGroupTree,
+        launchProfile: vi.fn(async () => null),
+        openNewTabForProfile: vi.fn(async () => null),
+        writeProfile: vi.fn(async () => undefined),
+        writeProfileGroup: vi.fn(async () => undefined),
+        getProviderForProfile: () => null,
+        providerForProfile: () => null,
+        getDescription: () => '',
+    }
+}
+
+function appStub () {
+    return {
+        tabs: [],
+        activeTab: null,
+        ready$: new Subject<void>(),
+        tabsChanged$: new Subject<void>(),
+        tabOpened$: new Subject<any>(),
+        tabClosed$: new Subject<any>(),
+        tabRemoved$: new Subject<any>(),
+        activeTabChange$: new Subject<any>(),
+    }
+}
+
+let mounted: Mounted|null = null
+
+function setup (config = configStub(), profiles = profilesStub()) {
+    const app = appStub()
+    let ctrl!: SidebarPlusTreeComponent
+    mounted = mount(() => <>
+        <ModalHost />
+        <SidebarTreeView api={c => { ctrl = c }} />
+    </>, [
+        { provide: ConfigService, useValue: config },
+        { provide: ProfilesService, useValue: profiles },
+        { provide: AppService, useValue: app },
+        { provide: HotkeysService, useValue: { hotkey$: new Subject<string>(), unfilteredHotkey$: new Subject<string>(), getHotkeyDescriptions: async () => [] } },
+        { provide: PlatformService, useValue: { fileTransferStarted$: new Subject<any>(), supportsWindowControls: false, openExternal: vi.fn(), setClipboard: vi.fn(), readClipboard: () => '', popupContextMenu: vi.fn() } },
+        { provide: HostAppService, useValue: { platform: 'Linux' } },
+        { provide: HostWindowService, useValue: { isFullscreen: false } },
+        { provide: TabsService, useValue: { create: vi.fn() } },
+        { provide: NotificationsService, useValue: { info: vi.fn(), error: vi.fn(), notice: vi.fn() } },
+        { provide: ProfileProvider, useValue: { id: 'local', name: 'Local', getDescription: () => '' }, multi: true },
+    ])
+    return { config, profiles, app, ctrl: () => ctrl }
+}
+
+async function ready (): Promise<void> {
+    for (let i = 0; i < 5; i++) {
+        await settle(5)
+    }
+}
+
+const rowNames = () => [...document.querySelectorAll('[data-profile-row] .item-name')].map(e => e.textContent?.trim())
+const groupRow = (id: string) => document.querySelector<HTMLElement>(`[data-group-id="${id}"]`)
+const profileRow = (id: string) => document.querySelector<HTMLElement>(`[data-profile-row][data-profile-id="${id}"]`)
+
+beforeEach(() => {
+    window.localStorage.clear()
+})
+
+afterEach(() => {
+    mounted?.dispose()
+    mounted = null
+    document.body.innerHTML = ''
+})
+
+describe('sidebar tree view', () => {
+    it('renders the seeded groups and profiles, nested group included', async () => {
+        setup()
+        await ready()
+        expect(groupRow('g-prod')?.textContent).toContain('Prod')
+        expect(groupRow('g-stage')?.textContent).toContain('Staging')
+        expect(groupRow('g-nested')?.textContent).toContain('Nested')
+        // Nested inside Prod's children list
+        expect(document.querySelector('#groups-g-prod [data-group-id="g-nested"]')).toBeTruthy()
+        expect(rowNames()).toEqual(expect.arrayContaining(['web-1', 'db-1', 'deep-1', 'stage-1']))
+    })
+
+    it('typing in the filter narrows the rows, clearing restores the tree', async () => {
+        setup()
+        await ready()
+        const input = document.querySelector<HTMLInputElement>('input.form-control')!
+        expect(input).toBeTruthy()
+        input.value = 'stage'
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        await ready()
+        expect(rowNames()).toContain('stage-1')
+        expect(rowNames()).not.toContain('web-1')
+        expect(rowNames()).not.toContain('deep-1')
+
+        input.value = ''
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        await ready()
+        expect(rowNames()).toEqual(expect.arrayContaining(['web-1', 'db-1', 'deep-1', 'stage-1']))
+    })
+
+    it('collapsing a group hides its profiles and survives a remount', async () => {
+        setup()
+        await ready()
+        expect(profileRow('p-web')).toBeTruthy()
+        groupRow('g-prod')!.click()
+        await ready()
+        expect(profileRow('p-web')).toBeNull()
+        // Children folders fold with it
+        expect(groupRow('g-nested')).toBeNull()
+        expect(profileRow('p-stage')).toBeTruthy()
+        expect(JSON.parse(window.localStorage.sidebarPlusGroupCollapsed)).toMatchObject({ 'g-prod': true })
+
+        mounted!.dispose()
+        mounted = null
+        document.body.innerHTML = ''
+        setup()
+        await ready()
+        expect(groupRow('g-prod')).toBeTruthy()
+        expect(profileRow('p-web')).toBeNull()
+        expect(profileRow('p-stage')).toBeTruthy()
+
+        groupRow('g-prod')!.click()
+        await ready()
+        expect(profileRow('p-web')).toBeTruthy()
+        expect(JSON.parse(window.localStorage.sidebarPlusGroupCollapsed)).toMatchObject({ 'g-prod': false })
+    })
+
+    it('double-clicking a profile launches it, a click only selects it', async () => {
+        const { profiles, ctrl } = setup()
+        await ready()
+        const row = profileRow('p-db')!
+        row.click()
+        await ready()
+        expect(profiles.launchProfile).not.toHaveBeenCalled()
+        expect(ctrl().selectedProfileIds.has('p-db')).toBe(true)
+        expect(profileRow('p-db')!.classList.contains('selected')).toBe(true)
+
+        profileRow('p-db')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        await ready()
+        expect(profiles.launchProfile).toHaveBeenCalledTimes(1)
+        expect((profiles.launchProfile.mock.calls[0] as any[])[0]).toMatchObject({ id: 'p-db', name: 'db-1' })
+    })
+
+    it('the play action launches the profile too', async () => {
+        const { profiles } = setup()
+        await ready()
+        const play = profileRow('p-web')!.querySelector<HTMLElement>('.actions .action .fa-play')!.parentElement!
+        play.click()
+        await ready()
+        expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-web' }))
+    })
+})
+
+describe('SidebarPlusMountService', () => {
+    function setupMount (sidebarPlus: Record<string, any>) {
+        const config = configStub(sidebarPlus)
+        const app = appStub()
+        mounted = mount(() => null, [
+            { provide: ConfigService, useValue: config },
+            { provide: AppService, useValue: app },
+            { provide: NotificationsService, useValue: { info: vi.fn(), error: vi.fn(), notice: vi.fn() } },
+        ])
+        const service = mounted.injector.get(SidebarPlusMountService)
+        const chrome = mounted.injector.get(AppChromeService)
+        const view = mounted.injector.get(SidebarPlusSftpViewService)
+        return { config, app, service, chrome, view }
+    }
+
+    it('shows the tree and hides the native transfers menu by default, once ready', async () => {
+        const { app, service, chrome } = setupMount({})
+        expect(service.treeOn).toBe(false)
+        app.ready$.next()
+        app.ready$.complete()
+        await settle()
+        expect(service.treeOn).toBe(true)
+        expect(service.dockOn).toBe(false)
+        expect(chrome.hideNativeTransfers).toBe(true)
+    })
+
+    it('follows config changes: disabled, transfers shown natively, SFTP on the right', async () => {
+        const { app, config, service, chrome, view } = setupMount({})
+        app.ready$.next()
+        app.ready$.complete()
+        await settle()
+
+        config.store.sidebarPlus.hideNativeTransfersMenu = false
+        config.changed$.next()
+        expect(chrome.hideNativeTransfers).toBe(false)
+        expect(service.treeOn).toBe(true)
+
+        config.store.sidebarPlus.enabled = false
+        config.changed$.next()
+        expect(service.treeOn).toBe(false)
+        expect(service.dockOn).toBe(false)
+
+        config.store.sidebarPlus.enabled = true
+        config.store.sidebarPlus.sftpPlacement = 'right'
+        config.changed$.next()
+        expect(service.treeOn).toBe(true)
+        expect(service.dockOn).toBe(view.inDock)
+    })
+
+    it('treeOn is reactive for the slot', async () => {
+        const { app, config, service } = setupMount({})
+        app.ready$.next()
+        app.ready$.complete()
+        await settle()
+        let seen: boolean|null = null
+        const { createRoot, createEffect } = await import('solid-js')
+        const dispose = createRoot(d => {
+            createEffect(() => service.treeOn, v => { seen = v })
+            return d
+        })
+        flush()
+        expect(seen).toBe(true)
+        config.store.sidebarPlus.enabled = false
+        config.changed$.next()
+        await settle()
+        expect(seen).toBe(false)
+        dispose()
+    })
+})

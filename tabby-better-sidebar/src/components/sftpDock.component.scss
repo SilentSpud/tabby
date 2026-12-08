@@ -23,20 +23,25 @@ sidebar-plus-sftp-dock[hidden] {
     display: none;
 }
 
-// Room for the Windows window buttons (see `winInset` in the component). A
-// strip as tall as the tab bar on top, under the buttons Windows draws there,
-// and a drag region like the tab bar it continues.
+// The window buttons, while the dock owns the top right corner (`ownsCorner`
+// in the component). A strip as tall as the tab bar on top, buttons on its
+// right, and a drag region like the tab bar it continues.
 sidebar-plus-sftp-dock.sidebar-plus-win-inset {
     padding-top: var(--tabs-height);
+}
 
-    &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: var(--tabs-height);
-        -webkit-app-region: drag;
+sidebar-plus-sftp-dock .sftp-dock-window-controls {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--tabs-height);
+    display: flex;
+    justify-content: flex-end;
+    -webkit-app-region: drag;
+
+    > * {
+        -webkit-app-region: no-drag;
     }
 }
 

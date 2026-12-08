@@ -36,6 +36,9 @@ export default defineConfig({
             { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
             { find: /^tabby-ssh$/, replacement: path.join(repoRoot, 'tabby-ssh/src/index.ts') },
             { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'tabby-better-sidebar/src/index.ts') },
+            // @xterm/addon-ligatures 0.10 ships only its ESM build, but its
+            // `main` names a CommonJS file; Vitest's resolver follows `main`
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

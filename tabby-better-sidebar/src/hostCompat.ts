@@ -1,3 +1,4 @@
+import { APP_ROOT_SLOT, AppChromeService } from 'tabby-core'
 import { SSHTabComponent, SFTPSession } from './host'
 import { TranslatableMessage } from './i18nMessage'
 import { checkProfileModalInputs } from './profileModal'
@@ -7,8 +8,8 @@ import { checkProfileModalInputs } from './profileModal'
  *
  * The plugin reaches into Tabby well past its public API — it subclasses
  * `SFTPPanelComponent`, narrows tabs with `instanceof SSHTabComponent`, opens
- * `EditProfileModalComponent` (which the typings do not export), and inserts
- * its own root node into a container found by CSS selector. None of that is
+ * `EditProfileModalComponent` (which the typings do not export), and renders
+ * itself through the app root's slots. None of that is
  * contractual, and a Tabby update can take any of it away.
  *
  * The point of this file is *not* to make the plugin survive that — it cannot.
@@ -45,16 +46,14 @@ export interface HostPrecondition {
 /** Angular components and classes arrive as `undefined` when the host stops exporting them, never as a throw. */
 const isClass = (x: unknown): boolean => typeof x === 'function'
 
-/** The app root's window row (tabby-core's AppRoot), where the sidebar is inserted first. */
-export const MOUNT_CONTAINER_SELECTOR = '.app-root .window'
-
 export const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'mount-container',
         feature: { message: 'the sidebar itself' },
-        // The one host *DOM* dependency. `SidebarPlusMountService` inserts
-        // its root node at the start of the app root's `.window` row.
-        check: () => !!document.querySelector(MOUNT_CONTAINER_SELECTOR),
+        // The app root's slots (APP_ROOT_SLOT) and chrome service, which
+        // the sidebar and the SFTP dock are rendered through. Was a DOM
+        // selector for the app root's `.window` row before the Solid port.
+        check: () => !!APP_ROOT_SLOT &&isClass(AppChromeService),
         fatal: true,
     },
     {

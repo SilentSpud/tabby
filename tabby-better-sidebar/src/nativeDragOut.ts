@@ -2,7 +2,7 @@
  * Starts a native OS drag of local files that already exist on disk.
  *
  * Under Tauri this is `crates/tabby-dragout`'s command,
- * `plugin:tabby-dragout|drag_out_start({paths, icon?, mode?})`, which resolves
+ * the app command `drag_out_start({paths, icon?, mode?})`, which resolves
  * with `{result: 'dropped'|'cancelled'}` once the drag is over. It is reached
  * through the webview's IPC bridge rather than tabby-tauri's `dragOutStart()`
  * shim so that this package does not depend on a platform package; the
@@ -14,7 +14,7 @@
 /** A 32×32 sheet-of-paper PNG, the drag image. */
 const DRAG_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAASUlEQVR4nO3SMQoAIAwEwfz/kRZ2vkJbEe1kI7IHKe+YIhHm1ZTa+s0TgAFOXRSw6+OAdSMFMO9ggPQnFCBAgAABAgQI+AdgqAwQ3EkaXaJWzQAAAABJRU5ErkJggg=='
 
-export const DRAG_OUT_COMMAND = 'plugin:tabby-dragout|drag_out_start'
+export const DRAG_OUT_COMMAND = 'drag_out_start'
 
 export type NativeDragOutResult = 'dropped'|'cancelled'
 
