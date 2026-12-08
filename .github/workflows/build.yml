@@ -1,170 +1,27 @@
 name: Package-Build
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: 24
+  # Packages the Tauri build needs on Ubuntu (WebKitGTK 4.1, tray, SVG icons, keychain, fonts)
+  LINUX_BUILD_DEPS: >-
+    libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+    libfontconfig1-dev libsecret-1-dev libssl-dev build-essential file xdg-utils
+
 jobs:
   Lint:
     runs-on: ubuntu-24.04
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-
-    - name: Installing Node
-      uses: actions/setup-node@v4.4.0
-      with:
-        node-version: 22
-
-    - name: Install deps
-      run: |
-        sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libsecret-1-dev
-        npm i -g yarn
-        cd app
-        yarn
-        cd ..
-        rm app/node_modules/.yarn-integrity
-        yarn
-
-    - name: Test SSH TERM
-      run: yarn run test:ssh-term
-
-    - name: Unit tests
-      run: yarn run test:unit
-
-    - name: Build typings
-      run: yarn run build:typings
-
-    - name: Lint
-      run: yarn run lint
-
-  macOS-Build:
-    runs-on: macos-15
-    needs: Lint
-    strategy:
-      matrix:
-        include:
-          - arch: x86_64
-            rust_triple: x86_64-apple-darwin
-          - arch: arm64
-            rust_triple: aarch64-apple-darwin
-      fail-fast: false
-
-    env:
-      ARCH: ${{matrix.arch}}
-      RUST_TARGET_TRIPLE: ${{matrix.rust_triple}}
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-
-    - name: Installing Node
-      uses: actions/setup-node@v4.4.0
-      with:
-        node-version: 22
-
-    - run: rustup target add ${{matrix.rust_triple}}
-
-    - name: Install deps
-      run: |
-        yarn --network-timeout 1000000
-      env:
-        ARCH: ${{matrix.arch}}
-
-    - name: Webpack
-      run: yarn run build
-
-    - name: Prepackage plugins
-      run: scripts/prepackage-plugins.mjs
-      env:
-        ARCH: ${{matrix.arch}}
-
-    - run: sed -i '' 's/updateInfo = await/\/\/updateInfo = await/g' node_modules/app-builder-lib/out/targets/ArchiveTarget.js
-
-    # Work around electron-builder beta bug
-    - run: ln -s ../../node_modules/electron app/node_modules
-
-    - name: Build and sign packages
-      run: scripts/build-macos.mjs
-      if: github.event_name == 'push' && (github.ref_protected || startsWith(github.ref, 'refs/tags'))
-      env:
-        ARCH: ${{matrix.arch}}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        KEYGEN_TOKEN: ${{ secrets.KEYGEN_TOKEN }}
-        CSC_LINK: ${{ secrets.CSC_LINK }}
-        CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        APPSTORE_USERNAME: ${{ secrets.APPSTORE_USERNAME }}
-        APPSTORE_PASSWORD: ${{ secrets.APPSTORE_PASSWORD }}
-        USE_HARD_LINKS: false
-        # DEBUG: electron-builder,electron-builder:*
-
-    - name: Build packages without signing
-      run: scripts/build-macos.mjs
-      if: "! (github.event_name == 'push' && (github.ref_protected || startsWith(github.ref, 'refs/tags')))"
-      env:
-        ARCH: ${{matrix.arch}}
-        # DEBUG: electron-builder,electron-builder:*
-
-    - name: Upload symbols
-      run: |
-        sudo npm install -g @sentry/cli --unsafe-perm
-        ./scripts/sentry-upload.mjs
-      env:
-        SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-        SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-
-    - name: Package artifacts
-      run: |
-        mkdir artifact-dmg
-        mv dist/*.dmg artifact-dmg/
-        mkdir artifact-zip
-        mv dist/*.zip artifact-zip/
-
-    - uses: actions/upload-artifact@master
-      name: Upload DMG
-      with:
-        name: macOS .dmg (${{matrix.arch}})
-        path: artifact-dmg
-
-    - uses: actions/upload-artifact@master
-      name: Upload ZIP
-      with:
-        name: macOS .zip (${{matrix.arch}})
-        path: artifact-zip
-
-  Linux-Build:
-    runs-on: ${{matrix.os}}
-    needs: Lint
-    strategy:
-      matrix:
-        include:
-          - build-arch: x64
-            arch: amd64
-            rust_triple: x86_64-unknown-linux-gnu
-            os: ubuntu-24.04
-          - build-arch: arm64
-            arch: arm64
-            rust_triple: aarch64-unknown-linux-gnu
-            triplet: aarch64-linux-gnu-
-            os: ubuntu-24.04-arm
-          - build-arch: arm
-            arch: armhf
-            rust_triple: arm-unknown-linux-gnueabihf
-            triplet: arm-linux-gnueabihf-
-            os: ubuntu-24.04
-      fail-fast: false
-
-    env:
-      CC: ${{matrix.triplet}}gcc
-      CXX: ${{matrix.triplet}}g++
-      ARCH: ${{matrix.build-arch}}
-      npm_config_arch: ${{matrix.build-arch}}
-      npm_config_target_arch: ${{matrix.build-arch}}
-      RUST_TARGET_TRIPLE: ${{matrix.rust_triple}}
-
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -174,86 +31,138 @@ jobs:
     - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
-        node-version: 22
+        node-version: ${{ env.NODE_VERSION }}
 
-    - name: Install FPM
+    - name: Install deps
+      run: npx yarn@1.22.22 install --frozen-lockfile
+
+    - name: Version
+      run: node scripts/version.mjs --check
+
+    - name: Typecheck
+      run: npm run typecheck
+
+    - name: Lint
+      run: npm run lint
+
+    - name: Frontend tests
+      run: npm run test:frontend
+
+    - name: Unit tests
+      run: npm run test:unit
+
+    - name: Test SSH TERM
+      run: npm run test:ssh-term
+
+    - name: Packaging script tests
+      run: node --test scripts/test/*.test.mjs
+
+    - name: Build typings
+      run: npm run build:typings
+
+    - name: Build frontend
+      run: npm run build:frontend && npm run build:web
+
+  Rust:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Install system libraries
+      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }}
+
+    - name: Install Rust
       run: |
-        sudo gem install fpm
+        rustup toolchain install stable --profile minimal --component clippy
+        rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
 
-    - run: rustup target add ${{matrix.rust_triple}}
-
-    - name: Install dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install libfontconfig1-dev libarchive-tools zsh crossbuild-essential-${{matrix.arch}}
-
-    - name: Setup tar to run as root
-      run: sudo chmod u+s "$(command -v tar)"
-      if: matrix.build-arch == 'arm'
-
-    - name: Download cached sysroot
-      uses: actions/cache@v3
-      id: dl-cached-sysroot
-      if: matrix.build-arch == 'arm'
+    - name: Cache
+      uses: actions/cache@v4
       with:
-        key: sysroot-${{matrix.build-arch}}
-        path: /${{matrix.build-arch}}-sysroot
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: rust-${{ runner.os }}-
 
-    - name: Setup crossbuild sysroot
-      run: |
-        sudo apt-get update -y && sudo apt-get install debootstrap qemu-user-static binfmt-support -y
-        sudo qemu-debootstrap --include=libfontconfig1-dev,libsecret-1-dev,libnss3,libatk1.0-0,libatk-bridge2.0-0,libgdk-pixbuf2.0-0,libgtk-3-0,libgbm1 --variant=buildd --exclude=snapd --components=main,restricted,universe,multiverse --extractor=dpkg-deb --arch ${{matrix.arch}} bionic /${{matrix.build-arch}}-sysroot/ http://ports.ubuntu.com/ubuntu-ports/
-        sudo find /${{matrix.build-arch}}-sysroot -type l -lname '/*' -exec sh -c 'file="$0"; dir=$(dirname "$file"); target=$(readlink "$0"); prefix=$(dirname "$dir" | sed 's@[^/]*@\.\.@g'); newtarget="$prefix$target"; ln -snf $newtarget $file' {} \; ;
-      if: matrix.build-arch == 'arm' && steps.dl-cached-sysroot.outputs.cache-hit != 'true'
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
 
-    - name: Setup env to use ${{matrix.build-arch}} sysroot
-      run: |
-        echo "CFLAGS=--sysroot=/${{matrix.build-arch}}-sysroot/" >> $GITHUB_ENV
-        echo "CXXFLAGS=--sysroot=/${{matrix.build-arch}}-sysroot/" >> $GITHUB_ENV
-        echo "LDFLAGS=--sysroot=/${{matrix.build-arch}}-sysroot/" >> $GITHUB_ENV
+    - name: Install deps
+      run: npx yarn@1.22.22 install --frozen-lockfile
 
-        [[ ${npm_config_arch} == 'arm' ]] && echo "npm_config_arch=armv7l" >> $GITHUB_ENV
+    # tauri::generate_context! embeds frontend/dist
+    - name: Build frontend
+      run: npm run build:frontend
 
-        if [[ ${{matrix.arch}} == 'armhf' ]]; then
-          echo "PKG_CONFIG_PATH=/${{matrix.build-arch}}-sysroot/usr/lib/pkgconfig/:/${{matrix.build-arch}}-sysroot/usr/lib/arm-linux-gnueabihf/pkgconfig/" >> $GITHUB_ENV
-        elif [[ ${{matrix.arch}} == 'arm64' ]]; then
-          echo "PKG_CONFIG_PATH=/${{matrix.build-arch}}-sysroot/usr/lib/pkgconfig/:/${{matrix.build-arch}}-sysroot/usr/lib/aarch64-linux-gnu/pkgconfig/" >> $GITHUB_ENV
-        fi
-      if: matrix.build-arch == 'arm'
+    - name: Clippy
+      run: cargo clippy --workspace --all-targets -- -D warnings
 
-    - name: Install npm_modules (native)
-      run: |
-        npm i -g yarn node-gyp
-        yarn --network-timeout 1000000 --arch=${{matrix.build-arch}} --target-arch=${{matrix.build-arch}}
+    - name: Tests
+      run: cargo test --workspace
 
-    - name: Webpack (${{matrix.arch}})
-      run: yarn run build --arch=${{matrix.build-arch}} --target_arch=${{matrix.build-arch}}
+    - name: Platform modules (macOS, Windows)
+      run: scripts/check-platform-modules.sh
 
-    - name: Prepackage plugins (${{matrix.arch}})
-      run: scripts/prepackage-plugins.mjs
+    - name: Commands and permissions
+      run: npm run check:commands
 
-    - name: Build packages (${{matrix.arch}})
-      run: scripts/build-linux.mjs
+  Linux:
+    needs: [Lint, Rust]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Install system libraries
+      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }} xvfb dbus
+
+    - name: Install Rust
+      run: rustup toolchain install stable --profile minimal
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+
+    - name: Install deps
+      run: npx yarn@1.22.22 install --frozen-lockfile
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        KEYGEN_TOKEN: ${{ secrets.KEYGEN_TOKEN }}
-        USE_HARD_LINKS: false
-        USE_SYSTEM_FPM: true
-        # DEBUG: electron-builder,electron-builder:*
+        REV: ${{ github.run_number }}
 
-    - name: Build web resources (amd64 only)
-      run: zsh -c 'tar czf tabby-web.tar.gz (tabby-*|web)/dist'
-      if: matrix.build-arch == 'x64'
+    - name: Build packages
+      run: npm run tauri -- build --bundles deb,rpm,appimage --config "$(node scripts/tauri-ci-config.mjs)"
 
-    - name: Upload symbols (amd64 only)
-      run: |
-        sudo npm install -g @sentry/cli --unsafe-perm
-        ./scripts/sentry-upload.mjs
-      if: matrix.build-arch == 'x64'
-      env:
-        SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-        SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+    - name: Collect packages
+      run: node scripts/collect-artifacts.mjs --arch ${{ matrix.arch }} --out dist
+
+    - name: Boot probe (.deb)
+      run: scripts/probe-bundle.sh dist/*.deb
+
+    - name: Boot probe (AppImage)
+      run: scripts/probe-bundle.sh dist/*.AppImage
 
     - name: Upload packages to packagecloud.io
       uses: TykTechnologies/packagecloud-action@7add92bc6a06914be404cf7fa00a6ccb302e6ac5 # main
@@ -264,90 +173,144 @@ jobs:
         repo: 'eugeny/tabby'
         dir: 'dist'
         rpmvers: 'el/9 el/8 ol/6 ol/7'
-        debvers: 'ubuntu/bionic ubuntu/focal ubuntu/hirsute ubuntu/impish ubuntu/jammy ubuntu/kinetic ubuntu/noble ubuntu/oracular debian/jessie debian/stretch debian/buster debian/bullseye debian/bookworm debian/trixie debian/forky debian/duke debian/forky debian/sid'
+        debvers: 'ubuntu/bionic ubuntu/focal ubuntu/hirsute ubuntu/impish ubuntu/jammy ubuntu/kinetic ubuntu/noble ubuntu/oracular debian/jessie debian/stretch debian/buster debian/bullseye debian/bookworm debian/trixie debian/forky debian/duke debian/sid'
 
-    - uses: actions/upload-artifact@master
-      name: Upload AppImage (${{matrix.arch}})
+    - uses: actions/upload-artifact@v4
+      name: Upload AppImage
       with:
-        name: Linux AppImage (${{matrix.arch}})
-        path: dist/*.AppImage
+        name: Linux AppImage (${{ matrix.arch }})
+        path: dist/*.AppImage*
 
-    - uses: actions/upload-artifact@master
-      name: Upload DEB (${{matrix.arch}})
+    - uses: actions/upload-artifact@v4
+      name: Upload DEB
       with:
-        name: Linux DEB (${{matrix.arch}})
+        name: Linux DEB (${{ matrix.arch }})
         path: dist/*.deb
 
-    - uses: actions/upload-artifact@master
-      name: Upload RPM (${{matrix.arch}})
+    - uses: actions/upload-artifact@v4
+      name: Upload RPM
       with:
-        name: Linux RPM (${{matrix.arch}})
+        name: Linux RPM (${{ matrix.arch }})
         path: dist/*.rpm
 
-    - uses: actions/upload-artifact@master
-      name: Upload Pacman Package (${{matrix.arch}})
-      with:
-        name: Linux Pacman (${{matrix.arch}})
-        path: dist/*.pacman
-
-    - uses: actions/upload-artifact@master
-      name: Upload Linux tarball (${{matrix.arch}})
-      with:
-        name: Linux tarball (${{matrix.arch}})
-        path: dist/*.tar.gz
-
-    - uses: actions/upload-artifact@master
-      name: Upload web tarball (amd64 only)
-      with:
-        name: Web tarball
-        path: tabby-web.tar.gz
-      if: matrix.build-arch == 'x64'
-
-  Windows-Build:
-    runs-on: windows-2022
-    needs: Lint
+  macOS:
+    needs: [Lint, Rust]
+    runs-on: macos-15
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - arch: x64
-            rust_triple: x86_64-pc-windows-msvc
+          - arch: x86_64
+            rust_triple: x86_64-apple-darwin
           - arch: arm64
-            rust_triple: aarch64-pc-windows-msvc
-      fail-fast: false
-
+            rust_triple: aarch64-apple-darwin
     env:
-      RUST_TARGET_TRIPLE: ${{matrix.rust_triple}}
-      ARCH: ${{matrix.arch}}
-      # Branch name that enables DigiCert signing in PR builds for debugging.
-      # Change this value to match the feature branch you want to test signing on.
-      SIGN_ON_BRANCH: signing-debug
-
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+      # Signing and notarization: the Electron workflow's secrets under the names the Tauri
+      # CLI reads. Only on protected branches and tags, like before.
+      SIGN: ${{ github.event_name == 'push' && (github.ref_protected || startsWith(github.ref, 'refs/tags')) }}
     steps:
     - name: Checkout
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
 
-    - name: Add Windows SDK signtool to PATH
-      shell: powershell
+    - name: Install Rust
       run: |
-        $x64 = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64'
-        $arm64 = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\arm64'
-        $newPath = "$x64;$arm64;$env:PATH"
-        echo "PATH=$newPath" >> $env:GITHUB_ENV
+        rustup toolchain install stable --profile minimal
+        rustup target add ${{ matrix.rust_triple }}
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+
+    - name: Install deps
+      run: npx yarn@1.22.22 install --frozen-lockfile
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
+      env:
+        REV: ${{ github.run_number }}
+
+    - name: Build and sign packages
+      if: env.SIGN == 'true'
+      run: npm run tauri -- build --target ${{ matrix.rust_triple }} --config "$(node scripts/tauri-ci-config.mjs)"
+      env:
+        APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
+        APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        APPLE_ID: ${{ secrets.APPSTORE_USERNAME }}
+        APPLE_PASSWORD: ${{ secrets.APPSTORE_PASSWORD }}
+
+    - name: Build packages without signing
+      if: env.SIGN != 'true'
+      run: npm run tauri -- build --target ${{ matrix.rust_triple }} --config "$(node scripts/tauri-ci-config.mjs)"
+
+    - name: Collect packages
+      run: |
+        node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
+        # A .zip of the app for Squirrel.Mac: the Electron → Tauri handover through electron-updater
+        version=$(node scripts/version.mjs)
+        ditto -c -k --keepParent target/${{ matrix.rust_triple }}/release/bundle/macos/Tabby.app "dist/tabby-$version-macos-${{ matrix.arch }}.zip"
+
+    - name: Smoke test
+      if: matrix.arch == 'arm64'
+      run: target/${{ matrix.rust_triple }}/release/bundle/macos/Tabby.app/Contents/MacOS/tabby --version
+
+    - uses: actions/upload-artifact@v4
+      name: Upload DMG
+      with:
+        name: macOS .dmg (${{ matrix.arch }})
+        path: dist/*.dmg
+
+    - uses: actions/upload-artifact@v4
+      name: Upload ZIP and updater bundle
+      with:
+        name: macOS .zip (${{ matrix.arch }})
+        path: |
+          dist/*.zip
+          dist/*.app.tar.gz*
+
+  Windows:
+    needs: [Lint, Rust]
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            rust_triple: x86_64-pc-windows-msvc
+          - arch: arm64
+            rust_triple: aarch64-pc-windows-msvc
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+      # Code signing (DigiCert KeyLocker) only for tags, like before
+      SIGN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags') }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     - name: Decode certificate
-      if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags'))
+      if: env.SIGN == 'true'
       env:
         SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
+      shell: bash
       run: |
         SM_CLIENT_CERT_FILE=$RUNNER_TEMP/certificate.p12
-        echo "$SM_CLIENT_CERT_FILE_B64" | base64 --decode > $SM_CLIENT_CERT_FILE
+        echo "$SM_CLIENT_CERT_FILE_B64" | base64 --decode > "$SM_CLIENT_CERT_FILE"
         echo "SM_CLIENT_CERT_FILE=$SM_CLIENT_CERT_FILE" >> "$GITHUB_ENV"
-      shell: bash
 
     - name: Setup Software Trust Manager
-      if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags'))
+      if: env.SIGN == 'true'
       uses: digicert/code-signing-software-trust-action@cb502242630f8556eb815a4f9c1e8c64d2a2d2a3 # v1.0.0
       env:
         SM_HOST: ${{ vars.SM_HOST }}
@@ -355,61 +318,32 @@ jobs:
         SM_CLIENT_CERT_FILE: ${{ env.SM_CLIENT_CERT_FILE }}
         SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
 
-    - name: smctl diagnostics
-      if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags'))
+    - name: Sync certificate
+      if: env.SIGN == 'true'
       shell: powershell
       env:
-        SM_LOG_LEVEL: TRACE
-        SM_API_KEY: ${{ secrets.SM_API_KEY }}
         SM_HOST: ${{ vars.SM_HOST }}
-        SM_KEYPAIR_ALIAS: ${{ vars.SM_KEYPAIR_ALIAS }}
-        SM_CODE_SIGNING_CERT_SHA1_HASH: ${{ vars.SM_CODE_SIGNING_CERT_SHA1_HASH }}
-        SM_CLIENT_CERT_FILE: ${{ env.SM_CLIENT_CERT_FILE }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
         SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+        SM_KEYPAIR_ALIAS: ${{ vars.SM_KEYPAIR_ALIAS }}
       run: |
-        Write-Host "=== smctl version ==="
-        smctl.exe --version
-
-        Write-Host "=== smctl healthcheck ==="
         smctl.exe healthcheck
+        smctl windows certsync --keypair-alias $env:SM_KEYPAIR_ALIAS
+        smksp_cert_sync.exe
 
-        Write-Host "=== smctl healthcheck --tools ==="
-        smctl.exe healthcheck --tools
+    - name: Install Rust
+      run: |
+        rustup toolchain install stable --profile minimal
+        rustup target add ${{ matrix.rust_triple }}
 
-        Write-Host "=== smctl keypair ls ==="
-        smctl.exe keypair ls
-
-        Write-Host "=== smctl certificate ls ==="
-        smctl.exe certificate ls
-
-        Write-Host "=== Windows SDK signtool path(s) ==="
-        Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
-
-    - name: Installing Node
+    - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
-        node-version: 22
+        node-version: ${{ env.NODE_VERSION }}
 
-    - run: rustup target add ${{matrix.rust_triple}}
-
-    - name: Update node-gyp
-      run: |
-        npm install --global node-gyp@10.2.0
-        npm prefix -g | % {npm config set node_gyp "$_\node_modules\node-gyp\bin\node-gyp.js"}
-
-    - name: Download Visual C++ Redistributable
-      shell: bash
-      run: |
-        if [ "$ARCH" = "arm64" ]; then
-          curl -sSL -o build/vc_redist.exe "https://aka.ms/vs/17/release/vc_redist.arm64.exe"
-        else
-          curl -sSL -o build/vc_redist.exe "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-        fi
-        ls -la build/vc_redist.exe
     - name: Build UAC helper
       shell: powershell
       run: |
-        # extras/UAC.exe used to be a checked-in prebuilt, so source fixes never shipped.
         # The solution has no ARM64 config; the x64 binary runs under emulation on ARM64.
         $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
         $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
@@ -429,122 +363,95 @@ jobs:
           Where-Object { $_.FullName -match '\\Release\\' } |
           Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if (-not $built) { throw "UAC.exe not found after build" }
+        # Bundled as a resource at extras/UAC.exe (src-tauri/tauri.windows.conf.json),
+        # where tabby-system's uac_helper_candidates looks for it
         Copy-Item $built.FullName extras\UAC.exe -Force
         Get-Item extras\UAC.exe | Format-List FullName, Length, LastWriteTime
 
-    - name: Build
-      shell: powershell
-      run: |
-        npm i -g yarn node-gyp
-        yarn --network-timeout 1000000
-        yarn run build
-        node scripts/prepackage-plugins.mjs
+    - name: Sign UAC helper
+      if: env.SIGN == 'true'
+      run: node scripts/sign-windows.mjs extras\UAC.exe
       env:
-        ARCH: ${{matrix.arch}}
-
-    - name: Build packages without signing
-      run: node scripts/build-windows.mjs
-      if: "! (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags')))"
-      env:
-        ARCH: ${{matrix.arch}}
-
-    - name: Build and sign packages
-      if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags'))
-      shell: powershell
-      run: |
-        Get-FileHash $env:SM_CLIENT_CERT_FILE -Algorithm MD5
-        smksp_registrar.exe list
-        smctl.exe healthcheck
-        smctl.exe keypair ls
-        smctl windows certsync --keypair-alias $env:SM_KEYPAIR_ALIAS
-        smctl.exe certificate ls
-        C:\Windows\System32\certutil.exe -csp "DigiCert Signing Manager KSP" -key -user
-        smksp_cert_sync.exe
-
-        signtool.exe sign /sha1 $env:SM_CODE_SIGNING_CERT_SHA1_HASH `
-          /tr http://timestamp.digicert.com /td SHA256 /fd SHA256 `
-          extras\UAC.exe
-        if ($LASTEXITCODE -ne 0) { throw "UAC.exe signing failed" }
-        signtool.exe verify /pa extras\UAC.exe
-
-        # not used but necessary for electron-builder to run
-        $env:WIN_CSC_LINK=$env:SM_CLIENT_CERT_FILE
-        $env:WIN_CSC_KEY_PASSWORD=$env:SM_CLIENT_CERT_PASSWORD
-
-        node scripts/build-windows.mjs
-      env:
-        ARCH: ${{matrix.arch}}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        KEYGEN_TOKEN: ${{ secrets.KEYGEN_TOKEN }}
-        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
-        SM_PUBLISHER_NAME: ${{ secrets.SM_PUBLISHER_NAME }}
-        SM_API_KEY: ${{ secrets.SM_API_KEY }}
         SM_HOST: ${{ vars.SM_HOST }}
-        SM_CODE_SIGNING_CERT_SHA1_HASH: ${{ vars.SM_CODE_SIGNING_CERT_SHA1_HASH }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
+        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
         SM_KEYPAIR_ALIAS: ${{ vars.SM_KEYPAIR_ALIAS }}
-        SM_LOG_LEVEL: TRACE
-        # DEBUG: electron-builder,electron-builder:*
 
-    - name: Upload symbols
-      run: |
-        npm install @sentry/cli
-        node scripts/sentry-upload.mjs
+    - name: Install deps
+      run: npx yarn@1.22.22 install --frozen-lockfile --network-timeout 1000000
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
       env:
-        SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-        SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        REV: ${{ github.run_number }}
 
-    - name: Add VC Runtime to portable zip
-      shell: powershell
+    - name: Build packages
+      shell: bash
+      run: npm run tauri -- build --target ${{ matrix.rust_triple }} --bundles nsis --config "$(node scripts/tauri-ci-config.mjs)"
       env:
-        ARCH: ${{matrix.arch}}
+        # tauri-ci-config.mjs turns on scripts/sign-windows.mjs as the sign command when this is set
+        SM_KEYPAIR_ALIAS: ${{ env.SIGN == 'true' && vars.SM_KEYPAIR_ALIAS || '' }}
+        SM_HOST: ${{ vars.SM_HOST }}
+        SM_API_KEY: ${{ secrets.SM_API_KEY }}
+        SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+
+    - name: Collect packages
+      shell: bash
       run: |
-        # Copy VC Runtime DLLs from Visual Studio
-        mkdir "vc-runtime" -Force | Out-Null
+        node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
+        # Portable build: the executable and its resources. Like before, it runs portable once
+        # a `data` folder is created next to tabby.exe (README "Portable").
+        version=$(node scripts/version.mjs)
+        mkdir -p portable/Tabby
+        cp target/${{ matrix.rust_triple }}/release/tabby.exe portable/Tabby/
+        mkdir -p portable/Tabby/extras
+        cp -r extras/clink extras/UAC.exe portable/Tabby/extras/
+        (cd portable && 7z a -tzip "../dist/tabby-$version-portable-${{ matrix.arch }}.zip" Tabby)
 
-        $arch = if ("$env:ARCH" -eq "x64") { "x64" } else { "arm64" }
-        $crtDir = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\VC\Redist\MSVC\*\$arch\Microsoft.VC*.CRT" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($crtDir) {
-          @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") | ForEach-Object {
-            $src = Join-Path $crtDir.FullName $_
-            if (Test-Path $src) {
-              Copy-Item $src "vc-runtime/"
-              Write-Host "Copied $_ from $src"
-            }
-          }
-        }
+    - name: Smoke test
+      if: matrix.arch == 'x64'
+      shell: bash
+      run: target/${{ matrix.rust_triple }}/release/tabby.exe --version
 
-        # Add VC Runtime DLLs to portable zip
-        $portableZip = Get-ChildItem dist/*-portable-*.zip | Select-Object -First 1
-        if ($portableZip) {
-          Add-Type -AssemblyName System.IO.Compression
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-
-          # Open zip in update mode and add DLL files
-          $zip = [System.IO.Compression.ZipFile]::Open($portableZip.FullName, [System.IO.Compression.ZipArchiveMode]::Update)
-          Get-ChildItem "vc-runtime" -Filter "*.dll" | ForEach-Object {
-            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $_.Name) | Out-Null
-            Write-Host "Added $($_.Name) to portable zip"
-          }
-          $zip.Dispose()
-          Write-Host "Portable zip updated with VC Runtime"
-        }
-
-    - name: Package artifacts
-      run: |
-        mkdir artifact-setup
-        mv dist/*-setup-*.exe artifact-setup/
-        mkdir artifact-portable
-        mv dist/*-portable-*.zip artifact-portable/
-
-    - uses: actions/upload-artifact@master
+    - uses: actions/upload-artifact@v4
       name: Upload installer
       with:
-        name: Windows installer (${{matrix.arch}})
-        path: artifact-setup
+        name: Windows installer (${{ matrix.arch }})
+        path: dist/*-setup-*
 
-    - uses: actions/upload-artifact@master
+    - uses: actions/upload-artifact@v4
       name: Upload portable build
       with:
-        name: Windows portable build (${{matrix.arch}})
-        path: artifact-portable
+        name: Windows portable build (${{ matrix.arch }})
+        path: dist/*-portable-*.zip
+
+  Release:
+    needs: [Linux, macOS, Windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - uses: actions/download-artifact@v4
+      with:
+        path: artifacts
+        merge-multiple: true
+
+    - name: Updater manifest
+      if: env.TAURI_UPDATER_PUBKEY != ''
+      run: |
+        node scripts/updater-manifest.mjs --dir artifacts --version "${GITHUB_REF_NAME#v}" \
+          --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" \
+          --out artifacts/latest.json
+
+    - name: Draft release
+      run: |
+        gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || \
+          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --generate-notes
+        gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber

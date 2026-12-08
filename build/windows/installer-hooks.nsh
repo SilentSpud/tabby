@@ -15,6 +15,15 @@
 
 !include LogicLib.nsh
 
+; installMode "both": preselect "only for me" like electron-builder's assisted
+; installer did, also for administrators and silent installs (electron-updater
+; runs the handover installer with /S). /AllUsers on the command line or the
+; install mode page still choose a per-machine install. This file is included
+; before MultiUser.nsh, so the define reaches it. With it, the default folders
+; are electron-builder's: %LOCALAPPDATA%\Programs\Tabby (FOLDERID_UserProgramFiles)
+; per user and %ProgramFiles%\Tabby per machine.
+!define MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER
+
 ; electron-builder's registry keys: UUID v5 of the appId `org.tabby` in
 ; electron-builder's namespace 50e065bc-3134-11e6-9bab-38c9862bdaf3.
 !define TABBY_ELECTRON_GUID "71445fac-d6ef-5436-9da7-5a323762d7f5"
@@ -80,6 +89,24 @@
   Pop $R2
   Pop $R1
   Pop $R0
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; electron-updater runs the handover installer as `setup.exe --updated /S --force-run`
+  ; and expects it to start the app again; Tauri's installer only knows `/R`.
+  ${If} ${Silent}
+    Push $R0
+    ClearErrors
+    ${GetOptions} $CMDLINE "--force-run" $R0
+    ${IfNot} ${Errors}
+      !ifdef TABBY_HOOKS_TEST
+        DetailPrint "would start $INSTDIR\${MAINBINARYNAME}.exe"
+      !else
+        nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
+      !endif
+    ${EndIf}
+    Pop $R0
+  ${EndIf}
 !macroend
 
 !macro removeOwnedTabbyRegistration KEY COMMAND_KEY ARGUMENTS
