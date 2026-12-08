@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Subject, Observable } from 'rxjs'
-import { Injector } from '@angular/core'
+import { Injector } from 'tabby-core'
 import { FileDownload, FileUpload, Logger, LogService, asPlainBytes, bytesToHex, posixPath, randomBytes } from 'tabby-core'
 import * as russh from '../russh'
 import { publishUpload } from './sftpPublish'

@@ -1,0 +1,160 @@
+import { For, Show } from 'solid-js'
+import { LocaleService, autofocus, dropZone, formatDate, formatFileSize, useService, useTranslate } from 'tabby-core'
+import timesIcon from '../../../tabby-core/src/icons/times.svg?raw'
+import type { SFTPPanelComponent } from './sftpPanel.component'
+import './sftpPanel.component.scss'
+
+export interface SFTPPanelViewProps {
+    panel: SFTPPanelComponent
+    class?: string
+}
+
+/** View of [[SFTPPanelComponent]] (was `sftpPanel.component.pug`) */
+export function SFTPPanelView (props: SFTPPanelViewProps) {
+    const t = useTranslate()
+    const locale = useService(LocaleService)
+    const panel = props.panel
+    const filterActive = () => panel.showFilter && panel.filterText.trim() !== ''
+
+    return <div class={['sftp-panel', props.class]}>
+        <div class='header'>
+            <Show when={panel.editingPath !== null} fallback={
+                <div class='breadcrumb' onDblClick={() => panel.editPath()}>
+                    <a class='breadcrumb-item text-decoration-none' onClick={() => panel.navigate('/')}>SFTP</a>
+                    <For each={panel.pathSegments}>{segment =>
+                        <a class='breadcrumb-item text-decoration-none' onClick={() => panel.navigate(segment.path)}>{segment.name}</a>
+                    }</For>
+                </div>
+            }>
+                <input
+                    class='form-control flex-grow-1 w-0'
+                    type='text'
+                    ref={autofocus}
+                    value={panel.editingPath ?? ''}
+                    onInput={e => { panel.editingPath = e.currentTarget.value }}
+                    onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                            panel.editingPath = e.currentTarget.value
+                            panel.confirmPath()
+                        } else if (e.key === 'Escape') {
+                            panel.editingPath = null
+                        }
+                    }}
+                    onBlur={() => { panel.editingPath = null }}
+                />
+            </Show>
+
+            <div class='breadcrumb-spacer flex-grow-1 h-100' onDblClick={() => panel.editPath()} />
+
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.navigate(panel.path)}>
+                <i class='fas fa-sync-alt me-1' />
+                <div>{t('Refresh')}</div>
+            </button>
+
+            <Show when={!panel.showFilter}>
+                <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => { panel.showFilter = true }}>
+                    <i class='fas fa-filter me-1' />
+                    <div>{t('Filter')}</div>
+                </button>
+            </Show>
+
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.openCreateDirectoryModal()}>
+                <i class='fas fa-plus me-1' />
+                <div>{t('Create directory')}</div>
+            </button>
+
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.upload()}>
+                <i class='fas fa-upload me-1' />
+                <div>{t('Upload files')}</div>
+            </button>
+
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.uploadFolder()}>
+                <i class='fas fa-upload me-1' />
+                <div>{t('Upload folder')}</div>
+            </button>
+
+            <button class='btn btn-link text-decoration-none sftp-close' title={t('Close')} onClick={() => panel.close()} innerHTML={timesIcon} />
+        </div>
+
+        <Show when={panel.showFilter}>
+            <div class='filter-bar px-3 py-2 border-bottom'>
+                <div class='input-group'>
+                    <input
+                        class='form-control'
+                        type='text'
+                        placeholder='Filter...'
+                        ref={autofocus}
+                        value={panel.filterText}
+                        onInput={e => {
+                            panel.filterText = e.currentTarget.value
+                            panel.onFilterChange()
+                        }}
+                        onKeyDown={e => {
+                            if (e.key === 'Escape') {
+                                panel.clearFilter()
+                            }
+                        }}
+                    />
+                    <button class='btn btn-secondary' onClick={() => panel.clearFilter()}>
+                        <i class='fas fa-times' />
+                    </button>
+                </div>
+            </div>
+        </Show>
+
+        <div class='body' ref={dropZone({
+            startUpload: e => panel.platform.startUploadFromDragEvent(e, true),
+            onTransfer: upload => panel.uploadOneFolder(upload),
+        })}>
+            <Show when={panel.shouldShowCWDTip && !panel.cwdDetectionAvailable}>
+                <a class='alert alert-info d-flex align-items-center' onClick={() => panel.platform.openExternal('https://tabby.sh/go/cwd-detection')}>
+                    <div class='me-auto'>
+                        <strong>{t('Working directory detection')}</strong>
+                        <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>
+                    </div>
+                    <button class='close' onClick={e => {
+                        e.stopPropagation()
+                        panel.dismissCWDTip()
+                    }}>
+                        <i class='fas fa-close' />
+                    </button>
+                </a>
+            </Show>
+
+            <Show when={panel.sftp} fallback={<div>{t('Connecting')}</div>}>
+                <Show when={panel.fileList !== null} fallback={<div>{t('Loading')}</div>}>
+                    <div class='list-group list-group-light'>
+                        <Show when={panel.path !== '/' && !filterActive()}>
+                            <div class='list-group-item list-group-item-action d-flex align-items-center sftp-go-up' onClick={() => panel.goUp()}>
+                                <i class='fas fa-fw fa-level-up-alt' />
+                                <div>{t('Go up')}</div>
+                            </div>
+                        </Show>
+                        <For each={panel.filteredFileList}>{item =>
+                            <div
+                                class='list-group-item list-group-item-action d-flex align-items-center sftp-item'
+                                onContextMenu={e => panel.showContextMenu(item, e)}
+                                onClick={() => panel.open(item)}
+                            >
+                                <i class={['fa-fw', panel.getIcon(item)]} />
+                                <div class='name'>{item.name}</div>
+                                <div class='me-auto' />
+                                <Show when={!item.isDirectory}>
+                                    <div class='size'>{formatFileSize(item.size)}</div>
+                                </Show>
+                                <div class='date'>{formatDate(item.modified, locale.getLocale())}</div>
+                                <div class='mode'>{panel.getModeString(item)}</div>
+                            </div>
+                        }</For>
+                    </div>
+                    <Show when={filterActive() && panel.filteredFileList.length === 0}>
+                        <div class='alert alert-info text-center mt-3'>
+                            <i class='fas fa-search me-2' />
+                            <span>{t('No files match the filter "{filterText}"', { filterText: panel.filterText })}</span>
+                        </div>
+                    </Show>
+                </Show>
+            </Show>
+        </div>
+    </div>
+}

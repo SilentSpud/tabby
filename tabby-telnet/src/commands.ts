@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { CommandProvider, Command, CommandContext, TranslateService } from 'tabby-core'
 
 import { TelnetTabComponent } from './components/telnetTab.component'

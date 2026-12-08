@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { ConfigService } from 'tabby-core'
 
 export interface KnownHostSelector {

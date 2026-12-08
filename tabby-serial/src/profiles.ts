@@ -1,7 +1,7 @@
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { _ } from 'tabby-core'
 import slugify from 'slugify'
 import deepClone from 'clone-deep'
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, NotificationsService } from 'tabby-core'
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
@@ -71,7 +71,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
                 type: 'serial',
                 name: p.description ?
-                    this.translate.instant('Serial: {description}', p) :
+                    this.translate.instant('Serial: {description}', p as unknown as Record<string, unknown>) :
                     this.translate.instant('Serial'),
                 icon: 'fas fa-microchip',
                 isBuiltin: true,

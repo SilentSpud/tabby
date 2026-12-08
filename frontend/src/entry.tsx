@@ -16,6 +16,7 @@ import * as tabbyCore from 'tabby-core'
 import * as tabbyTerminal from 'tabby-terminal'
 import * as tabbyLocal from 'tabby-local'
 import * as tabbySettings from 'tabby-settings'
+import * as tabbySsh from 'tabby-ssh'
 import { version as solidVersion } from 'solid-js/package.json'
 
 import { AppShell, type PluginDefinition } from 'tabby-core'
@@ -36,6 +37,7 @@ registerSharedModule('tabby-core', tabbyCore)
 registerSharedModule('tabby-terminal', tabbyTerminal)
 registerSharedModule('tabby-local', tabbyLocal)
 registerSharedModule('tabby-settings', tabbySettings)
+registerSharedModule('tabby-ssh', tabbySsh)
 
 interface PlatformChoice {
     plugin: PluginDefinition
@@ -77,10 +79,11 @@ async function loadPlatform (): Promise<PlatformChoice> {
         const tauri = await import('tabby-tauri')
         tauri.forwardConsoleToLog()
         registerSharedModule('tabby-tauri', tauri)
-        const localIntegrations = await import('../../tabby-tauri/src/integrations.local')
+        // SSH importers, private key locator and SFTP "edit locally"; imports the tabby-local integrations
+        const integrations = await import('../../tabby-tauri/src/integrations')
         return {
             plugin: tauri.tauriPlugin,
-            extras: [localIntegrations.tauriLocalIntegrationsPlugin],
+            extras: [integrations.tauriIntegrationsPlugin],
             backend: override ?? tauri.tauriBackend,
             prepare: () => tauri.prepareTauriBoot(),
             inTauri: true,
@@ -134,6 +137,9 @@ async function main () {
     if (!WEB_FLAVOUR && platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
+        })
+        import('./connectionsProbe').then(probe => probe.runConnectionsProbe(result.injector)).catch(error => {
+            console.error('Connections probe failed:', error)
         })
         import('./terminalProbe').then(probe => probe.runTerminalProbe(result.injector)).catch(error => {
             console.error('Terminal probe failed:', error)

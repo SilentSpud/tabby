@@ -1,9 +1,7 @@
-import { Inject, Injectable, Optional } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, HostAppService, Platform } from 'tabby-core'
+import { Inject, Injectable, Optional, Command, CommandContext, CommandLocation, CommandProvider, ModalService, PlatformService, TranslateService, HostAppService, Platform } from 'tabby-core'
 import { SFTPSession, SFTPFile } from './session/sftp'
 import { SFTPContextMenuItemProvider } from './api'
-import { SFTPDeleteModalComponent } from './components/sftpDeleteModal.component'
+import { SFTPDeleteModal } from './components/sftpDeleteModal.component'
 
 
 /** @hidden */
@@ -11,7 +9,7 @@ import { SFTPDeleteModalComponent } from './components/sftpDeleteModal.component
 export class CommonSFTPContextMenu extends CommandProvider {
     constructor (
         private platform: PlatformService,
-        private ngbModal: NgbModal,
+        private modals: ModalService,
         private translate: TranslateService,
         private hostApp: HostAppService,
         @Optional() @Inject(SFTPContextMenuItemProvider) private legacyProviders: SFTPContextMenuItemProvider[]|null,
@@ -71,7 +69,7 @@ export class CommonSFTPContextMenu extends CommandProvider {
             run: async () => {
                 if ((await this.platform.showMessageBox({
                     type: 'warning',
-                    message: this.translate.instant('Delete {fullPath}?', item),
+                    message: this.translate.instant('Delete {fullPath}?', item as unknown as Record<string, unknown>),
                     defaultId: 0,
                     cancelId: 1,
                     buttons: [
@@ -101,9 +99,6 @@ export class CommonSFTPContextMenu extends CommandProvider {
     }
 
     async deleteItem (item: SFTPFile, session: SFTPSession): Promise<void> {
-        const modal = this.ngbModal.open(SFTPDeleteModalComponent)
-        modal.componentInstance.item = item
-        modal.componentInstance.sftp = session
-        await modal.result.catch(() => null)
+        await this.modals.open(SFTPDeleteModal, { item, sftp: session }).result.catch(() => null)
     }
 }

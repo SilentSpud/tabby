@@ -1,13 +1,11 @@
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
 import * as shellQuote from 'shell-quote'
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-import { Injector } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { Backend, ConfigService, FileProvidersService, NotificationsService, PromptModalComponent, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
+import { _, Injector, ModalService } from 'tabby-core'
+import { Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
 import { Socket } from '../../../tabby-tauri/src/net'
 import { Subject, Observable } from 'rxjs'
-import { HostKeyPromptModalComponent } from '../components/hostKeyPromptModal.component'
+import { HostKeyPromptModal, HostKeyPromptModalProps } from '../components/hostKeyPromptModal.component'
 import { PasswordStorageService } from '../services/passwordStorage.service'
 import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
 import { SFTPSession } from './sftp'
@@ -23,7 +21,7 @@ import { bridgeSocketToChannel } from './socketChannel'
 const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
 
 async function digest (algorithm: 'SHA-256'|'SHA-512', data: Uint8Array): Promise<Uint8Array> {
-    return new Uint8Array(await crypto.subtle.digest(algorithm, data))
+    return new Uint8Array(await crypto.subtle.digest(algorithm, data as BufferSource))
 }
 
 export interface Prompt {
@@ -123,7 +121,7 @@ export class SSHSession {
     private willDestroy = new Subject<void>()
 
     private passwordStorage: PasswordStorageService
-    private ngbModal: NgbModal
+    private modals: ModalService
     private hostApp: HostAppService
     private notifications: NotificationsService
     private fileProviders: FileProvidersService
@@ -146,7 +144,7 @@ export class SSHSession {
         this.logger = injector.get(LogService).create(`ssh-${profile.options.host}-${profile.options.port}`)
 
         this.passwordStorage = injector.get(PasswordStorageService)
-        this.ngbModal = injector.get(NgbModal)
+        this.modals = injector.get(ModalService)
         this.hostApp = injector.get(HostAppService)
         this.notifications = injector.get(NotificationsService)
         this.fileProviders = injector.get(FileProvidersService)
@@ -154,7 +152,7 @@ export class SSHSession {
         this.translate = injector.get(TranslateService)
         this.backend = injector.get(Backend)
         this.knownHosts = injector.get(SSHKnownHostsService)
-        this.privateKeyImporters = injector.get(AutoPrivateKeyLocator, [])
+        this.privateKeyImporters = injector.getAll(AutoPrivateKeyLocator)
 
         this.willDestroy$.subscribe(() => {
             for (const port of this.forwardedPorts) {
@@ -485,8 +483,7 @@ export class SSHSession {
 
         this.authUsername ??= this.profile.options.user
         if (!this.authUsername) {
-            const modal = this.ngbModal.open(PromptModalComponent)
-            modal.componentInstance.prompt = `Username for ${this.profile.options.host}`
+            const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, { prompt: `Username for ${this.profile.options.host}` })
             try {
                 const result = await modal.result.catch(() => null)
                 this.authUsername = result?.value ?? null
@@ -636,9 +633,7 @@ export class SSHSession {
 
         const knownHost = this.profile.options.host ? this.knownHosts.getFor(selector) : null
         if (!knownHost || knownHost.digest !== keyDigest) {
-            const modal = this.ngbModal.open(HostKeyPromptModalComponent)
-            modal.componentInstance.selector = selector
-            modal.componentInstance.digest = keyDigest
+            const modal = this.modals.open<HostKeyPromptModalProps, boolean>(HostKeyPromptModal, { selector, digest: keyDigest })
             return modal.result.catch(() => false)
         }
         return true
@@ -727,14 +722,13 @@ export class SSHSession {
                 updateAuthPlan(result)
             }
             if (method.type === 'prompt-password') {
-                const modal = this.ngbModal.open(PromptModalComponent)
-                modal.componentInstance.prompt = `Password for ${this.authUsername}@${this.profile.options.host}`
-                modal.componentInstance.password = true
-                modal.componentInstance.showRememberCheckbox = true
                 const prefilledPassword = await this.passwordStorage.loadPassword(this.profile, this.authUsername)
-                if (prefilledPassword != null) {
-                    modal.componentInstance.value = prefilledPassword
-                }
+                const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
+                    prompt: `Password for ${this.authUsername}@${this.profile.options.host}`,
+                    password: true,
+                    showRememberCheckbox: true,
+                    value: prefilledPassword ?? undefined,
+                })
 
                 try {
                     const promptResult = await modal.result.catch(() => null)
@@ -983,17 +977,18 @@ export class SSHSession {
                 ].includes(e.toString())) {
                     await this.passwordStorage.deletePrivateKeyPassword(keyHash)
 
-                    const modal = this.ngbModal.open(PromptModalComponent)
-                    modal.componentInstance.prompt = 'Private key passphrase'
-                    modal.componentInstance.password = true
-                    modal.componentInstance.showRememberCheckbox = true
+                    const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
+                        prompt: 'Private key passphrase',
+                        password: true,
+                        showRememberCheckbox: true,
+                    })
 
                     const result = await modal.result.catch(() => {
                         throw new Error('Passphrase prompt cancelled')
                     })
 
-                    passphrase = result?.value
-                    if (passphrase && result.remember) {
+                    passphrase = result?.value ?? null
+                    if (passphrase && result?.remember) {
                         this.passwordStorage.savePrivateKeyPassword(keyHash, passphrase)
                     }
                 } else {

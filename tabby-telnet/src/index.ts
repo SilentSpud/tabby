@@ -1,32 +1,17 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
-import { ToastrModule } from 'ngx-toastr'
-import { NgxFilesizeModule } from 'ngx-filesize'
-import TabbyCoreModule, { ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
-import TabbyTerminalModule from 'tabby-terminal'
-
-import { TelnetProfileSettingsComponent } from './components/telnetProfileSettings.component'
-import { TelnetTabComponent } from './components/telnetTab.component'
+import corePlugin, { definePlugin, ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
+import terminalPlugin from 'tabby-terminal'
 
 import { TelnetConfigProvider } from './config'
 import { RecoveryProvider } from './recoveryProvider'
 import { TelnetHotkeyProvider } from './hotkeys'
 import { TelnetCommandProvider } from './commands'
 import { TelnetProfilesService } from './profiles'
+import { TelnetTabComponent } from './components/telnetTab.component'
 
 /** @hidden */
-@NgModule({
-    imports: [
-        NgbModule,
-        NgxFilesizeModule,
-        CommonModule,
-        FormsModule,
-        ToastrModule,
-        TabbyCoreModule,
-        TabbyTerminalModule,
-    ],
+export default definePlugin({
+    id: 'tabby-telnet',
+    imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: ConfigProvider, useClass: TelnetConfigProvider, multi: true },
         { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
@@ -34,10 +19,10 @@ import { TelnetProfilesService } from './profiles'
         { provide: CommandProvider, useExisting: TelnetCommandProvider, multi: true },
         { provide: ProfileProvider, useExisting: TelnetProfilesService, multi: true },
     ],
-    declarations: [
-        TelnetProfileSettingsComponent,
-        TelnetTabComponent,
-    ],
 })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class
-export default class TelnetModule { }
+
+export { TelnetTabComponent }
+export { TelnetProfilesService }
+export { TelnetSession } from './session'
+export type { TelnetProfile, TelnetProfileOptions } from './session'
+export { TelnetProfileSettings } from './components/telnetProfileSettings.component'

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Backend, ConfigService, FileProvidersService, HostAppService, Platform, PlatformService, bytesToHex, bytesToString, hostPath, randomBytes, stringToBytes } from 'tabby-core'
 import { SSHSession } from '../session/ssh'
 import { SSHProfile } from '../api'
@@ -99,7 +99,7 @@ export class SSHService {
             const buffer = await this.fileProviders.retrieveFile(pk)
             privateKeyContent = bytesToString(buffer)
             await this.backend.fs.writeFile(tmpFile.path, privateKeyContent, { mode: 0o600 })
-            const keyHash = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-512', stringToBytes(privateKeyContent))))
+            const keyHash = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-512', stringToBytes(privateKeyContent) as BufferSource)))
             const savedPassphrase = await this.passwordStorage.loadPrivateKeyPassword(keyHash)
             // WinSCP's /keygen refuses PPK input with nothing to change ("No action specified"), so use PuTTY keys as-is
             if (privateKeyContent.trimStart().startsWith('PuTTY-User-Key-File-')) {

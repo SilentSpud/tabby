@@ -7,6 +7,10 @@ import linkifierPlugin from 'tabby-linkifier'
 import communityColorSchemesPlugin from 'tabby-community-color-schemes'
 import settingsPlugin from 'tabby-settings'
 import pluginManagerPlugin from 'tabby-plugin-manager'
+import sshPlugin from 'tabby-ssh'
+import telnetPlugin from 'tabby-telnet'
+import serialPlugin from 'tabby-serial'
+import autoSudoPasswordPlugin from 'tabby-auto-sudo-password'
 
 /**
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
@@ -31,9 +35,8 @@ export const frontendPlugin = definePlugin({
  *
  * Ported packages add their `definePlugin()` default export after core, e.g.
  * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
- * listed: tabby-ssh, tabby-serial, tabby-telnet,
- * tabby-auto-sudo-password (needs tabby-ssh), tabby-better-sidebar, and tabby-tauri's
- * `tauriIntegrationsPlugin`.
+ * listed: tabby-better-sidebar. tabby-tauri's `tauriIntegrationsPlugin` comes in
+ * through `platformExtras`.
  *
  * The order matters only for non-multi providers (the last one wins) and
  * for the order `bootstrap()` hooks run in. The frontend plugin comes first
@@ -50,6 +53,10 @@ export function builtinPlugins (platform: PluginDefinition, platformExtras: Plug
         communityColorSchemesPlugin,
         settingsPlugin,
         pluginManagerPlugin,
+        sshPlugin,
+        telnetPlugin,
+        serialPlugin,
+        autoSudoPasswordPlugin,
         ...platformExtras,
     ]
 }

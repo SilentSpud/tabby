@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-enum-comparison */
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
-import { Injector } from '@angular/core'
+import { Injector } from 'tabby-core'
 import { Backend, LogService, TcpConnection, concatBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor } from 'tabby-terminal'
 import { Subject, Observable, Subscription } from 'rxjs'

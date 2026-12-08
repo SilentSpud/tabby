@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { HotkeyDescription, HotkeyProvider, TranslateService } from 'tabby-core'
 
 /** @hidden */

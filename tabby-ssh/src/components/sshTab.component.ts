@@ -1,47 +1,66 @@
 import * as russh from '../russh'
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
-import { Component, Injector, HostListener } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { GetRecoveryTokenOptions, Platform, ProfilesService, RecoveryToken } from 'tabby-core'
-import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, Version } from 'tabby-core'
+import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
-import { SSHPortForwardingModalComponent } from './sshPortForwardingModal.component'
+import { SSHPortForwardingModal } from './sshPortForwardingModal.component'
+import { SSHTabView } from './sshTab.view'
 import { SSHProfile } from '../api'
 import { SSHShellSession } from '../session/shell'
 import { SSHMultiplexerService } from '../services/sshMultiplexer.service'
 
-/** @hidden */
-@Component({
-    selector: 'ssh-tab',
-    template: `${BaseTerminalTabComponent.template} ${require('./sshTab.component.pug')}`,
-    styles: [
-        ...BaseTerminalTabComponent.styles,
-        require('./sshTab.component.scss'),
-    ],
-    animations: BaseTerminalTabComponent.animations,
-})
+/**
+ * An SSH terminal tab. View: [[SSHTabView]].
+ * @hidden
+ */
+@Injectable()
 export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile> {
+    static view: TabView = SSHTabView as TabView
+    static hostTag = 'ssh-tab'
+
     Platform = Platform
     sshSession: SSHSession|null = null
     session: SSHShellSession|null = null
-    sftpPanelVisible = false
     sftpPath = '/'
-    enableToolbar = true
-    activeKIPrompt: KeyboardInteractivePrompt|null = null
+
+    private sshState = new Version('ssh-tab')
+    private _sftpPanelVisible = false
+    private _activeKIPrompt: KeyboardInteractivePrompt|null = null
+
+    get sftpPanelVisible (): boolean { this.sshState.track(); return this._sftpPanelVisible }
+    set sftpPanelVisible (value: boolean) { this._sftpPanelVisible = value; this.sshState.bump() }
+    get activeKIPrompt (): KeyboardInteractivePrompt|null { this.sshState.track(); return this._activeKIPrompt }
+    set activeKIPrompt (value: KeyboardInteractivePrompt|null) { this._activeKIPrompt = value; this.sshState.bump() }
 
     constructor (
         injector: Injector,
         public ssh: SSHService,
-        private ngbModal: NgbModal,
+        private modals: ModalService,
         private profilesService: ProfilesService,
         private sshMultiplexer: SSHMultiplexerService,
     ) {
         super(injector)
+        this.enableToolbar = true
         this.sessionChanged$.subscribe(() => {
             this.activeKIPrompt = null
         })
+    }
+
+    ngAfterViewInit (): void {
+        (super['ngAfterViewInit'] as (() => void)|undefined)?.call(this)
+        const host = this.hostElement
+        if (host) {
+            // Solid delegates the panel's own onClick to the document, so its
+            // stopPropagation() comes too late for this native listener
+            const listener = (event: MouseEvent) => {
+                if (!(event.target as Element|null)?.closest?.('.sftp-panel-container')) {
+                    this.onClick()
+                }
+            }
+            host.addEventListener('click', listener)
+            this.destroyed$.subscribe(() => host.removeEventListener('click', listener))
+        }
     }
 
     ngOnInit (): void {
@@ -204,8 +223,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     }
 
     showPortForwarding (): void {
-        const modal = this.ngbModal.open(SSHPortForwardingModalComponent).componentInstance as SSHPortForwardingModalComponent
-        modal.session = this.sshSession!
+        this.modals.open(SSHPortForwardingModal, { session: this.sshSession! }).result.catch(() => null)
     }
 
     async canClose (): Promise<boolean> {
@@ -236,7 +254,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         }, 100)
     }
 
-    @HostListener('click')
+    /** Clicks on the tab body close the SFTP panel (was a `@HostListener('click')`) */
     onClick (): void {
         this.sftpPanelVisible = false
     }

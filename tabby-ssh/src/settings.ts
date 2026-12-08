@@ -1,7 +1,7 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
 
-import { SSHSettingsTabComponent } from './components/sshSettingsTab.component'
+import { SSHSettingsTab } from './components/sshSettingsTab.component'
 
 /** @hidden */
 @Injectable()
@@ -11,6 +11,6 @@ export class SSHSettingsTabProvider extends SettingsTabProvider {
     title = 'SSH'
 
     getComponentType (): any {
-        return SSHSettingsTabComponent
+        return SSHSettingsTab
     }
 }

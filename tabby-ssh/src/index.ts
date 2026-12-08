@@ -1,22 +1,9 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
-import { ToastrModule } from 'ngx-toastr'
-import { NgxFilesizeModule } from 'ngx-filesize'
-import TabbyCoreModule, { ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
+import corePlugin, { definePlugin, ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
-import TabbyTerminalModule from 'tabby-terminal'
+import terminalPlugin from 'tabby-terminal'
 
-import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
-import { SSHPortForwardingModalComponent } from './components/sshPortForwardingModal.component'
-import { SSHPortForwardingConfigComponent } from './components/sshPortForwardingConfig.component'
-import { SSHSettingsTabComponent } from './components/sshSettingsTab.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { SFTPPanelComponent } from './components/sftpPanel.component'
-import { SFTPDeleteModalComponent } from './components/sftpDeleteModal.component'
-import { KeyboardInteractiveAuthComponent } from './components/keyboardInteractiveAuthPanel.component'
-import { HostKeyPromptModalComponent } from './components/hostKeyPromptModal.component'
 
 import { SSHConfigProvider } from './config'
 import { SSHSettingsTabProvider } from './settings'
@@ -24,20 +11,12 @@ import { RecoveryProvider } from './recoveryProvider'
 import { SSHHotkeyProvider } from './hotkeys'
 import { SSHProfilesService } from './profiles'
 import { CommonSFTPContextMenu } from './sftpContextMenu'
-import { SFTPCreateDirectoryModalComponent } from './components/sftpCreateDirectoryModal.component'
 import { SSHCommandProvider } from './commands'
 
 /** @hidden */
-@NgModule({
-    imports: [
-        NgbModule,
-        NgxFilesizeModule,
-        CommonModule,
-        FormsModule,
-        ToastrModule,
-        TabbyCoreModule,
-        TabbyTerminalModule,
-    ],
+export default definePlugin({
+    id: 'tabby-ssh',
+    imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: ConfigProvider, useClass: SSHConfigProvider, multi: true },
         { provide: SettingsTabProvider, useClass: SSHSettingsTabProvider, multi: true },
@@ -47,27 +26,28 @@ import { SSHCommandProvider } from './commands'
         { provide: ProfileProvider, useExisting: SSHProfilesService, multi: true },
         { provide: CommandProvider, useExisting: CommonSFTPContextMenu, multi: true },
     ],
-    declarations: [
-        SSHProfileSettingsComponent,
-        SFTPDeleteModalComponent,
-        SFTPCreateDirectoryModalComponent,
-        SSHPortForwardingModalComponent,
-        SSHPortForwardingConfigComponent,
-        SSHSettingsTabComponent,
-        SSHTabComponent,
-        SFTPPanelComponent,
-        KeyboardInteractiveAuthComponent,
-        HostKeyPromptModalComponent,
-    ],
-    exports: [
-        KeyboardInteractiveAuthComponent,
-    ],
 })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class
-export default class SSHModule { }
 
 export * from './api'
-export { SFTPFile, SFTPSession } from './session/sftp'
+export { SFTPSession } from './session/sftp'
+export type { SFTPFile } from './session/sftp'
 export { SFTPPanelComponent, SSHTabComponent }
+export { SFTPPanelView } from './components/sftpPanel.view'
+export { SFTPPanel } from './components/sftpPanelHost'
+export type { SFTPPanelProps } from './components/sftpPanelHost'
+export { SSHTabView } from './components/sshTab.view'
 export { PasswordStorageService } from './services/passwordStorage.service'
+export { SSHKnownHostsService } from './services/sshKnownHosts.service'
+export { SSHService } from './services/ssh.service'
+export { SSHProfilesService }
 export { SSHSession, KeyboardInteractivePrompt } from './session/ssh'
+export { SSHShellSession } from './session/shell'
+export { ForwardedPort } from './session/forwards'
+export { KeyboardInteractiveAuthPanel, KeyboardInteractiveAuthComponent } from './components/keyboardInteractiveAuthPanel.component'
+export { HostKeyPromptModal } from './components/hostKeyPromptModal.component'
+export { SFTPCreateDirectoryModal } from './components/sftpCreateDirectoryModal.component'
+export { SFTPDeleteModal } from './components/sftpDeleteModal.component'
+export { SSHPortForwardingModal } from './components/sshPortForwardingModal.component'
+export { SSHPortForwardingConfig } from './components/sshPortForwardingConfig.component'
+export { SSHProfileSettings } from './components/sshProfileSettings.component'
+export { SSHSettingsTab } from './components/sshSettingsTab.component'
