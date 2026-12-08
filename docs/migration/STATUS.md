@@ -1,8 +1,8 @@
 # Migration status
 
 Orchestrated from the coordinator session on branch `migration/tauri-solid`. Workstreams run as
-parallel cloud sessions, each on `migration/ws-<name>`, and the coordinator merges them into the
-integration branch. Contracts: `CONTRACTS.md`. Background: `PLAN.md`.
+parallel local agents in separate git worktrees (rules: `WORKER_RULES.md`), each on
+`migration/ws-<name>`, and the coordinator merges them into the integration branch. Contracts: `CONTRACTS.md`. Background: `PLAN.md`.
 
 Each workstream records its decisions, deviations from the contracts and anything left undone in
 `docs/migration/notes/<name>.md` on its branch.
@@ -35,4 +35,5 @@ Windows/macOS/Linux; CI; full test pass; docs.
 
 ## Log
 
+- 2026-12-08: Tauri build dependencies installed system-wide; Wave 1 launched as local agents.
 - 2026-12-08: integration branch created from `feature/builtin-better-sidebar` (built-in sidebar, commit 1125513c).
