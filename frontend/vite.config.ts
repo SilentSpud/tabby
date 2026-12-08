@@ -31,6 +31,8 @@ export default defineConfig({
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            // ships only an ESM build (lib/*.mjs) although its `main` names a .js file
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
             { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
             // TODO(ui-settings): point at src/index.ts once tabby-settings is a definePlugin() module;
             // until then only its framework-free API (SettingsTabProvider) is reachable
