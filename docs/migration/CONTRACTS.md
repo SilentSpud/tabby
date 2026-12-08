@@ -156,3 +156,90 @@ Angular DI is replaced by a small container with the same shapes, so services po
 - Third-party plugins: ESM bundles loaded at runtime from `tabby-plugin://`, sharing singletons via an
   import map generated at boot (`solid-js`, `@solidjs/web`, `rxjs`, `tabby-core`, `tabby-terminal`, `tabby-settings`, `tabby-ssh`, `tabby-local`).
 - Root `package.json` scripts at the end: `dev` (`tauri dev`), `build` (`tauri build`), `test`, `lint`.
+
+### 3.6 Views and tabs (core-api)
+
+Tabs keep their model classes; Angular templates become Solid *views* linked to them.
+
+**Files.** `x.component.ts` holds the tab class: state, logic, lifecycle, no DOM framework.
+`x.view.tsx` holds its Solid view. The class names the view and the host element tag:
+
+```ts
+// myTab.component.ts
+@Injectable()                                     // required: emits design:paramtypes
+export class MyTabComponent extends BaseTabComponent {
+    static view = MyTabView                       // TabView<MyTabComponent>
+    static hostTag = 'my-tab'                     // was the Angular selector; keep it for CSS
+    output = ''
+    private outputVersion = new Version('my-tab.output')
+
+    constructor (injector: Injector, private platform: PlatformService) {
+        super(injector)
+        this.setTitle('My tab')
+    }
+
+    ngOnInit () { /* before the first render; inputs are assigned */ }
+    ngAfterViewInit () { /* host element is in its container (in the document under TabBody) */ }
+
+    get text (): string { this.outputVersion.track(); return this.output }
+    append (s: string) { this.output += s; this.outputVersion.bump() }
+}
+
+// myTab.view.tsx
+export function MyTabView (props: TabViewProps<MyTabComponent>) {
+    const platform = useService(PlatformService)  // the root injector is provided to every view
+    return <div class='my-tab'>
+        <h1>{props.tab.title}</h1>                 {/* BaseTabComponent getters are reactive */}
+        <pre>{props.tab.text}</pre>
+    </div>
+}
+```
+
+**Rules.**
+- Tabs are created only by `TabsService.create({ type, inputs })` (or `AppService.openNewTab*`),
+  which calls `injector.instantiate(type)` and then assigns `inputs`. Constructors take the
+  `Injector` first when they extend `BaseTabComponent`, which has a protected constructor, so
+  subclasses declare their own public one.
+- A tab owns one host element (`static hostTag`, class `tab-view`). Its view is mounted once, in
+  its own Solid root with the root injector, on the first `insertIntoContainer(container)`. Later
+  calls move the same element. This replaces `hostView`/`ViewContainerRef.insert/detach`, so
+  terminals keep their DOM when moved between panes. `removeFromContainer()` detaches it.
+  The view is rendered with `insert`, not `render`: its DOM appears in the running flush (or the
+  next one), so code that needs the view's DOM belongs in the view (`ref`, `onSettled`), not in
+  `ngAfterViewInit`.
+- Lifecycle: `ngOnInit()` runs before the first render, and `ngAfterViewInit()` after the host is
+  first inserted. On `destroy()` the tab emits `destroyed$`, and `ngOnDestroy()` disposes the
+  view root and removes the element.
+- The app shows tabs with `<TabBody tab active />` (tabby-core), which inserts the tab in
+  `onSettled`. Split tabs insert child tabs into their own host
+  (`split-tab > .child`). The split view (`SplitTabView`) renders one overlay root element next
+  to them and must not replace the host's children.
+- Reactive state on plain classes uses `Version` (`track()` in getters, `bump()` after writes)
+  from tabby-core. `BaseTabComponent` already does this for `title`, `customTitle`, `color`,
+  `icon`, `hasActivity`, `hasFocus`, `pinned` and `parent`. RxJS subjects (`titleChange$`,
+  `progress$`, `destroyed$`, ...) are unchanged.
+- `AppService.tabs` and `activeTab` are reactive. The array is replaced, never mutated, on every
+  change. `SplitTabComponent.layoutVersion` bumps on every layout change.
+- `ConfigService.store` keeps mutation-style access (`config.store.a.b = x; config.save()`). Reads
+  inside computations are reactive per key, and `changed$`/`ready$`/`save()` keep their meaning.
+
+**Providers that referred to Angular components** now refer to Solid components (`Component<P>`,
+optionally `lazy()`), or to tab classes:
+
+| API | Value |
+| --- | --- |
+| `ProfileProvider.settingsComponent` | `Component<ProfileSettingsProps<P>>`, props `{ profile, update(fn), onSave(hook) }` |
+| `SettingsTabProvider.getComponentType()` (tabby-settings) | a Solid component with no props |
+| `SETTINGS_TAB` token (tabby-core) | the settings tab class, replaces `nodeRequire('tabby-settings')` |
+| `TabRecoveryProvider.recover()` | `NewTabParameters` with a tab class, as before |
+| Modals | `ModalService.open(Component, props)`; `RenameTabModal`, `UnlockVaultModal`, `SelectorModal`, `PromptModal` in tabby-core |
+| Root UI | `{ provide: ROOT_COMPONENT, useValue: AppRoot }` (tabby-core's `coreUIPlugin` provides the placeholder) |
+
+`ViewComponent<P>` (tabby-core) is the type to use for such fields in new provider APIs.
+
+**Plugins.** `tabby-core` exports `corePlugin` (default export) and `coreUIPlugin`. Platform
+plugins (`tauriPlugin` from tabby-tauri, `browserPlatformPlugin` in `frontend/src/platform`)
+import `corePlugin` and provide `Backend`, `PlatformService`, `HostWindowService`, `HostAppService`,
+`LogService`, `UpdaterService` and `DockingService`. Work that used to be in an NgModule constructor
+goes into `bootstrap(injector)`, usually as `injector.instantiate(SomeController)`. Host work that must
+finish before any service exists (`app_ready`) is the frontend's `boot({ prepare })`.
