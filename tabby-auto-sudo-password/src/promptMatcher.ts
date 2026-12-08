@@ -1,4 +1,3 @@
-import { StringDecoder } from 'string_decoder'
 
 const SUDO_PROMPT_MARKER = '[sudo'
 // Multi-language sudo prompt patterns
@@ -53,13 +52,13 @@ const MAX_PROMPT_LENGTH = 4096
 
 /** Match only the current output line, across transport and UTF-8 boundaries. */
 export class SudoPromptMatcher {
-    private decoder = new StringDecoder('utf8')
+    private decoder = new TextDecoder()
     private text = ''
     private overlongLine = false
     private lastMatchedPatternIndex = 0
 
-    push (data: Buffer): string|null {
-        const text = this.decoder.write(data)
+    push (data: Uint8Array): string|null {
+        const text = this.decoder.decode(data, { stream: true })
         const lineBreak = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'))
         const tail = lineBreak >= 0 ? text.slice(lineBreak + 1) : text
         if (lineBreak >= 0) {
@@ -88,7 +87,7 @@ export class SudoPromptMatcher {
     }
 
     reset (): void {
-        this.decoder = new StringDecoder('utf8')
+        this.decoder = new TextDecoder()
         this.text = ''
         this.overlongLine = false
     }

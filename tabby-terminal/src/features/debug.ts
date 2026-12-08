@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core'
-import { HotkeysService, PlatformService } from 'tabby-core'
+import { HotkeysService, PlatformService, bytesToString, stringToBytes } from 'tabby-core'
 import { TerminalDecorator } from '../api/decorator'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 
@@ -69,11 +69,11 @@ export class DebugDecorator extends TerminalDecorator {
         }
         const data = await transfer[0].readAll()
         transfer[0].close()
-        return data.toString()
+        return bytesToString(data)
     }
 
     private async saveFile (content: string, name: string) {
-        const data = Buffer.from(content)
+        const data = stringToBytes(content)
         const transfer = await this.platform.startDownload(name, 0o644, data.length)
         if (transfer) {
             transfer.write(data)

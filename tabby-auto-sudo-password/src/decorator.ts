@@ -1,5 +1,6 @@
 import colors from 'ansi-colors'
 import { Injectable } from '@angular/core'
+import { concatBytes, stringToBytes } from 'tabby-core'
 import { TerminalDecorator, BaseTerminalTabComponent, XTermFrontend, SessionMiddleware } from 'tabby-terminal'
 import { SSHProfile, SSHTabComponent, PasswordStorageService } from 'tabby-ssh'
 import { SudoPromptMatcher } from './promptMatcher'
@@ -17,7 +18,7 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
         private ps: PasswordStorageService,
     ) { super() }
 
-    feedFromSession (data: Buffer): void {
+    feedFromSession (data: Uint8Array): void {
         if (data.includes(10) || data.includes(13)) {
             this.promptGeneration++
             if (this.pendingPasswordToPaste) {
@@ -33,13 +34,13 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
         this.outputToTerminal.next(data)
     }
 
-    feedFromTerminal (data: Buffer): void {
+    feedFromTerminal (data: Uint8Array): void {
         this.promptGeneration++
         this.promptMatcher.reset()
         if (this.pendingPasswordToPaste) {
             this.clearPasteHint()
             if (data.length === 1 && data[0] === 13) { // Enter key
-                this.outputToSession.next(Buffer.from(this.pendingPasswordToPaste + '\n'))
+                this.outputToSession.next(stringToBytes(this.pendingPasswordToPaste + '\n'))
                 this.pendingPasswordToPaste = null
                 return
             } else {
@@ -50,9 +51,9 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     }
 
     private clearPasteHint (): void {
-        const backspaces = Buffer.alloc(this.pasteHintLength, 8) // backspace
-        const spaces = Buffer.alloc(this.pasteHintLength, 32) // space
-        this.outputToTerminal.next(Buffer.concat([backspaces, spaces, backspaces]))
+        const backspaces = new Uint8Array(this.pasteHintLength).fill(8) // backspace
+        const spaces = new Uint8Array(this.pasteHintLength).fill(32) // space
+        this.outputToTerminal.next(concatBytes([backspaces, spaces, backspaces]))
     }
 
     async handlePrompt (username: string): Promise<void> {
@@ -60,7 +61,7 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
         try {
             const pw = await this.ps.loadPassword(this.profile, username)
             if (!this.closed && generation === this.promptGeneration && pw) {
-                this.outputToTerminal.next(Buffer.from(this.pasteHint))
+                this.outputToTerminal.next(stringToBytes(this.pasteHint))
                 this.pendingPasswordToPaste = pw
             }
         } catch (error) {

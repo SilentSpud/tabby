@@ -1,9 +1,8 @@
 import { Observable, Subject, first, auditTime, debounce, interval } from 'rxjs'
-import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
 import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
 import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
-import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService } from 'tabby-core'
+import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, stringToBytes, bytesEqual } from 'tabby-core'
 
 import { BaseSession } from '../session'
 import { TerminalNotification } from '../middleware/oscProcessing'
@@ -21,11 +20,12 @@ import { TerminalDecorator } from './decorator'
 import { SearchPanelComponent } from '../components/searchPanel.component'
 import { MultifocusService } from '../services/multifocus.service'
 import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
+import { TerminalSpinner } from '../spinner'
 
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
-const OSC_FOCUS_IN = Buffer.from('\x1b[I')
-const OSC_FOCUS_OUT = Buffer.from('\x1b[O')
+const OSC_FOCUS_IN = stringToBytes('\x1b[I')
+const OSC_FOCUS_OUT = stringToBytes('\x1b[O')
 
 /**
  * A class to base your custom terminal tabs on
@@ -140,7 +140,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     protected logger: Logger
     protected output = new Subject<string>()
-    protected binaryOutput = new Subject<Buffer>()
+    protected binaryOutput = new Subject<Uint8Array>()
     protected sessionChanged = new Subject<BaseSession|null>()
     protected recentInputs = ''
     private bellPlayer: HTMLAudioElement
@@ -150,19 +150,15 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private closableNotifications = new Map<string, Notification>()
     private termContainerSubscriptions = new SubscriptionContainer()
     private sessionHandlers = new SubscriptionContainer()
-    private spinner = new Spinner({
-        stream: {
-            write: x => {
-                try {
-                    if (!this.frontend) {
-                        return
-                    }
-                    this.writeRaw(x)
-                } catch {
-                    this.spinner.stop()
-                }
-            },
-        },
+    private spinner = new TerminalSpinner(x => {
+        try {
+            if (!this.frontend) {
+                return
+            }
+            this.writeRaw(x)
+        } catch {
+            this.spinner.stop()
+        }
     })
 
     private spinnerActive = false
@@ -173,7 +169,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     private frontendWriteLock = Promise.resolve()
 
-    get input$ (): Observable<Buffer> {
+    get input$ (): Observable<Uint8Array> {
         if (!this.frontend) {
             throw new Error('Frontend not ready')
         }
@@ -181,7 +177,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     get output$ (): Observable<string> { return this.output }
-    get binaryOutput$ (): Observable<Buffer> { return this.binaryOutput }
+    get binaryOutput$ (): Observable<Uint8Array> { return this.binaryOutput }
 
     get resize$ (): Observable<ResizeEvent> {
         if (!this.frontend) {
@@ -433,12 +429,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     /**
      * Feeds input into the active session
      */
-    sendInput (data: string|Buffer): void {
-        if (!(data instanceof Buffer)) {
-            data = Buffer.from(data, 'utf-8')
+    sendInput (data: string|Uint8Array): void {
+        if (typeof data === 'string') {
+            data = stringToBytes(data)
         }
         this.session?.feedFromTerminal(data)
-        if (this.config.store.terminal.scrollOnInput && !data.equals(OSC_FOCUS_IN) && !data.equals(OSC_FOCUS_OUT)) {
+        if (this.config.store.terminal.scrollOnInput && !bytesEqual(data, OSC_FOCUS_IN) && !bytesEqual(data, OSC_FOCUS_OUT)) {
             this.frontend?.scrollToBottom()
         }
     }
@@ -899,7 +895,6 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         if (text) {
             this.spinner.text = text
         }
-        this.spinner.setSpinnerString(6)
         this.spinnerActive = true
         this.zone.runOutsideAngular(() => {
             this.spinner.start()

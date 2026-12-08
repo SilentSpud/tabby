@@ -13,6 +13,8 @@ export interface HostInfo {
     arch: string
     /** Kernel release as `os.release()` reports it, e.g. `10.0.22631` on Windows */
     release: string
+    /** The user's home directory (empty until the platform adapter knows it) */
+    homedir: string
 }
 
 function detectPlatform (): HostOSPlatform {
@@ -37,6 +39,7 @@ export const hostInfo: HostInfo = {
     platform: detectPlatform(),
     arch: '',
     release: '',
+    homedir: '',
 }
 
 export function setHostInfo (info: Partial<HostInfo>): void {

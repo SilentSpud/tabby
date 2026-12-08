@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { Injector, NgZone } from '@angular/core'
-import * as path from 'path'
 import { BaseSession } from 'tabby-terminal'
-import { Logger } from 'tabby-core'
+import { Logger, bytesToString, posixPath, stringToBytes } from 'tabby-core'
 
 const currentScript: any = document.currentScript
 
@@ -64,28 +63,28 @@ export class Session extends BaseSession {
             }, 2000)
         })
         this.vm.add_listener('download-progress', (e) => {
-            this.emitMessage(`\rDownloading ${path.basename(e.file_name)}: ${Math.floor(e.loaded / 1024)}/${Math.floor(e.total / 1024)} kB         `)
+            this.emitMessage(`\rDownloading ${posixPath.basename(e.file_name)}: ${Math.floor(e.loaded / 1024)}/${Math.floor(e.total / 1024)} kB         `)
         })
         this.vm.add_listener('download-error', (e) => {
             this.emitMessage(`\r\nDownload error: ${e}\r\n`)
         })
 
         this.vm.add_listener('serial0-output-char', char => {
-            this.emitOutput(Buffer.from(char))
+            this.emitOutput(stringToBytes(char))
         })
     }
 
     resize (_columns: number, _rows: number): void { }
 
-    write (data: Buffer): void {
-        this.vm.serial0_send(data.toString())
+    write (data: Uint8Array): void {
+        this.vm.serial0_send(bytesToString(data))
     }
 
     kill (_signal?: string): void {
     }
 
     emitMessage (msg: string): void {
-        this.emitOutput(Buffer.from(msg))
+        this.emitOutput(stringToBytes(msg))
     }
 
     async gracefullyKillProcess (): Promise<void> { }

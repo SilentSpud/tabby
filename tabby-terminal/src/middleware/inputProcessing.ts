@@ -1,3 +1,4 @@
+import { stringToBytes } from 'tabby-core'
 import { SessionMiddleware } from '../api/middleware'
 
 export interface InputProcessingOptions {
@@ -11,16 +12,16 @@ export class InputProcessor extends SessionMiddleware {
         super()
     }
 
-    feedFromTerminal (data: Buffer): void {
+    feedFromTerminal (data: Uint8Array): void {
         if (data.length === 1 && data[0] === 0x7f) {
             if (this.options.backspace === 'ctrl-h') {
-                data = Buffer.from('\x08')
+                data = stringToBytes('\x08')
             } else if (this.options.backspace === 'ctrl-?') {
-                data = Buffer.from('\x7f')
+                data = stringToBytes('\x7f')
             } else if (this.options.backspace === 'delete') {
-                data = Buffer.from('\x1b[3~')
+                data = stringToBytes('\x1b[3~')
             } else {
-                data = Buffer.from('\x7f')
+                data = stringToBytes('\x7f')
             }
         }
         this.outputToSession.next(data)
