@@ -1,9 +1,11 @@
+import { For, Match, Show, Switch } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { Toggle, useInjector } from 'tabby-core'
 import './settingsTab.component.scss'
 import './settingsNav.scss'
-import { Component, HostBinding, Inject, NgZone, Optional } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { ConfigService } from 'tabby-core'
-import { ConfirmModalComponent } from './confirmModal.component'
+import { Inject, Injectable, ModalService, Optional, ConfigService } from 'tabby-core'
+import { ConfirmModal } from './confirmModal.component'
+import { ReactiveController } from '../reactive'
 import { BETTER_PANEL_EMBEDDED } from '../betterPanel'
 import { SidebarSnippet } from '../configProvider'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
@@ -29,28 +31,27 @@ function readFeatureLayout (): 'grouped'|'flat' {
     }
 }
 
-@Component({
-    template: require('./settingsTab.component.pug'),
-})
-export class SidebarPlusSettingsTabComponent {
+/**
+ * The settings page's state and logic, as an Angular-free controller (see
+ * src/reactive.ts); `SidebarPlusSettingsTab` below renders it.
+ */
+@Injectable()
+export class SidebarPlusSettingsTabComponent extends ReactiveController {
     /**
      * Tabby's own settings pages carry it — it is what gives the page its
      * padding and max width. Dropped when this page is mounted as a tab of the
      * unified "Better Tabby" panel (BetterPanelEmbedded token present): the
      * host carries the layout then.
      */
-    @HostBinding('class.content-box') contentBox: boolean
-
-    /** Lifts the 600 px cap Tabby puts on `.content-box`, so the feature cards can sit on two columns (settingsNav.scss). */
-    @HostBinding('class.sidebar-plus-wide-page') widePage = true
+    contentBox: boolean
 
     /**
      * The page to open on, set by whoever is about to open this tab and read
      * once here.
      *
-     * Static because the component does not exist yet at that point: the
-     * sidebar's "Gérer la bibliothèque…" asks Tabby for the settings tab, and
-     * Angular builds this only once the tab is shown. Reset on read so it
+     * Static because the page does not exist yet at that point: the
+     * sidebar's "Manage the library…" asks Tabby for the settings tab, and
+     * the page is built only once the tab is shown. Reset on read so it
      * cannot pin the page for every later visit.
      */
     static requestedSection: 'general'|'features'|'snippets'|null = null
@@ -87,11 +88,11 @@ export class SidebarPlusSettingsTabComponent {
         private editors: SidebarPlusEditorService,
         private config: ConfigService,
         private snippetsService: SidebarPlusSnippetsService,
-        private ngbModal: NgbModal,
-        private zone: NgZone,
+        private modals: ModalService,
         private i18n: SidebarPlusI18nService,
         @Optional() @Inject(BETTER_PANEL_EMBEDDED) embedded: unknown,
     ) {
+        super()
         this.contentBox = !embedded
         this.editorPath = this.editors.editorPath
         if (SidebarPlusSettingsTabComponent.requestedSection) {
@@ -340,11 +341,12 @@ export class SidebarPlusSettingsTabComponent {
      */
     async deleteSnippet (snippet: SidebarSnippet): Promise<void> {
         const count = this.attachmentCount(snippet)
-        const modal = this.ngbModal.open(ConfirmModalComponent)
-        modal.componentInstance.message = count
-            ? this.i18n.t('Delete the snippet "{name}"? It is attached to {count} item(s), which will lose it.', { name: snippet.name, count })
-            : this.i18n.t('Delete the snippet "{name}"?', { name: snippet.name })
-        modal.componentInstance.confirmLabel = this.i18n.t('Delete')
+        const modal = this.modals.open(ConfirmModal, {
+            message: count
+                ? this.i18n.t('Delete the snippet "{name}"? It is attached to {count} item(s), which will lose it.', { name: snippet.name, count })
+                : this.i18n.t('Delete the snippet "{name}"?', { name: snippet.name }),
+            confirmLabel: this.i18n.t('Delete'),
+        })
         if (!await modal.result.catch(() => false)) {
             return
         }
@@ -587,20 +589,13 @@ export class SidebarPlusSettingsTabComponent {
         await this.editors.setEditorPath(this.editorPath.trim())
     }
 
-    /**
-     * `zone.run()` around the state change, not around the await: the picker
-     * resolves outside Angular's zone, so assigning `editorPath` on the way
-     * back updates the field without repainting it (piège #41).
-     */
     async browse (): Promise<void> {
         const picked = await this.editors.pickEditorPath()
         if (!picked) {
             return
         }
         await this.editors.setEditorPath(picked)
-        this.zone.run(() => {
-            this.editorPath = picked
-        })
+        this.editorPath = picked
     }
 
     async clear (): Promise<void> {
@@ -611,4 +606,349 @@ export class SidebarPlusSettingsTabComponent {
     get canOpenWith (): boolean {
         return this.editors.canOpenWith
     }
+}
+
+/** The page to open the settings tab on (`'general'|'features'|'snippets'`), read and reset once by the next page built. */
+export const settingsTabRequest = {
+    get section (): 'general'|'features'|'snippets'|null {
+        return SidebarPlusSettingsTabComponent.requestedSection
+    },
+    set section (value: 'general'|'features'|'snippets'|null) {
+        SidebarPlusSettingsTabComponent.requestedSection = value
+    },
+}
+
+type Ctrl = SidebarPlusSettingsTabComponent
+
+function Hint (props: { title: string }): JSX.Element {
+    return <i class='fas fa-info-circle info-hint' title={props.title} />
+}
+
+/** `.form-line`: a title (with optional hint), a description, and a control. */
+function FormLine (props: { title: JSX.Element, hint?: string, description?: JSX.Element, class?: string, extra?: JSX.Element, children: JSX.Element }): JSX.Element {
+    return <div class={['form-line', props.class]}>
+        <div class='header'>
+            <div class='title'>{props.title} <Show when={props.hint}><Hint title={props.hint!} /></Show></div>
+            <Show when={props.description !== undefined}>
+                <div class='description'>{props.description}</div>
+            </Show>
+            {props.extra}
+        </div>
+        <div class='control'>{props.children}</div>
+    </div>
+}
+
+/** A `<select>` over string values, written back through `onChange`. */
+function Select (props: { id?: string, value: string, options: [string, string][], onChange: (value: string) => void }): JSX.Element {
+    return <select id={props.id} class='form-control' onChange={e => props.onChange(e.currentTarget.value)}>
+        <For each={props.options}>{([value, label]) =>
+            <option value={value} selected={props.value === value}>{label}</option>
+        }</For>
+    </select>
+}
+
+function NumberInput (props: { id?: string, value: number, onChange: (value: string) => void }): JSX.Element {
+    return <input id={props.id} class='form-control' type='number' min='0' step='1'
+        value={props.value}
+        onChange={e => props.onChange(e.currentTarget.value)} />
+}
+
+/** One feature card: its block switch, and the options it owns while it is on. */
+function FeatureCard (props: {
+    title: JSX.Element, hint: string, description: JSX.Element,
+    on: boolean, onChange: (v: boolean) => void, disabled?: boolean, warning?: string|null,
+    wide?: boolean, bodyClass?: string, children?: JSX.Element,
+}): JSX.Element {
+    return <div class={['feature-card', { off: !props.on, wide: !!props.wide }]}>
+        <FormLine class='block-switch' title={props.title} hint={props.hint} description={props.description}
+            extra={<Show when={props.warning}><div class='description text-warning'>{props.warning}</div></Show>}>
+            <Toggle checked={props.on} disabled={props.disabled} onChange={props.onChange} />
+        </FormLine>
+        <Show when={props.on && props.children}>
+            <div class={['feature-card-body', props.bodyClass]}>{props.children}</div>
+        </Show>
+    </div>
+}
+
+function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
+    const c = props.ctrl
+    return <Switch>
+        <Match when={props.card === 'workspaces'}>
+            <FeatureCard title={c.lblWorkspaces} hint={c.lblWorkspacesHint} description={c.lblWorkspacesDesc} on={c.blockOn('showWorkspaces')} onChange={v => c.setBlock('showWorkspaces', v)}>
+                <FormLine title={c.lblPresentation} hint={c.lblPresentationHint} description={c.lblPresentationDesc}>
+                    <Select id='sidebar-plus-workspace-selector-mode' value={c.workspaceSelectorMode}
+                        options={[['tabs', c.lblModeTabs], ['dropdown', c.lblModeDropdown]]}
+                        onChange={v => c.setWorkspaceSelectorMode(v)} />
+                </FormLine>
+            </FeatureCard>
+        </Match>
+        <Match when={props.card === 'activeToggle'}>
+            <FeatureCard title={c.lblActiveToggle} hint={c.lblActiveToggleHint} description={c.lblActiveToggleDesc} on={c.blockOn('showActiveToggle')} onChange={v => c.setBlock('showActiveToggle', v)} />
+        </Match>
+        <Match when={props.card === 'filter'}>
+            <FeatureCard title={c.lblFilterBar} hint={c.lblFilterBarHint} description={<>{c.lblFilterBarDesc} <kbd>Ctrl+F</kbd>.</>} on={c.blockOn('showFilter')} onChange={v => c.setBlock('showFilter', v)}>
+                <FormLine title={c.lblSplitSide} hint={c.lblSplitSideHint} description={c.lblSplitSideDesc}>
+                    <Select id='sidebar-plus-search-split-side' value={c.searchSplitSide}
+                        options={[['r', c.lblSideRight], ['b', c.lblSideBelow], ['l', c.lblSideLeft], ['t', c.lblSideAbove]]}
+                        onChange={v => c.setSearchSplitSide(v)} />
+                </FormLine>
+                <FormLine title={c.lblClearOnLaunch} description={c.lblClearOnLaunchDesc}>
+                    <Toggle checked={c.searchClearOnLaunch} onChange={v => c.setSearchClearOnLaunch(v)} />
+                </FormLine>
+                <FormLine title={c.lblFuzzy} hint={c.lblFuzzyHint} description={c.lblFuzzyDesc}>
+                    <Toggle checked={c.searchFuzzy} onChange={v => c.setSearchFuzzy(v)} />
+                </FormLine>
+            </FeatureCard>
+        </Match>
+        <Match when={props.card === 'recent'}>
+            <FeatureCard title={c.lblRecentProfiles} hint={c.lblRecentProfilesHint} description={c.lblRecentProfilesDesc} on={c.blockOn('showRecentProfiles')} onChange={v => c.setBlock('showRecentProfiles', v)} />
+        </Match>
+        <Match when={props.card === 'notes'}>
+            <FeatureCard title={c.lblNotes} hint={c.lblNotesHint} description={c.lblNotesDesc} on={c.blockOn('showNotes')} onChange={v => c.setBlock('showNotes', v)} />
+        </Match>
+        <Match when={props.card === 'tags'}>
+            <FeatureCard title={c.lblTags} hint={c.lblTagsHint} description={c.lblTagsDesc} on={c.blockOn('showTags')} onChange={v => c.setBlock('showTags', v)} />
+        </Match>
+        <Match when={props.card === 'snippets'}>
+            <FeatureCard title='Snippets' hint={c.lblSnippetsHint} description={c.lblSnippetsDesc} on={c.blockOn('showSnippets')} onChange={v => c.setBlock('showSnippets', v)} />
+        </Match>
+        <Match when={props.card === 'sessions'}>
+            <FeatureCard title={c.lblActiveSessions} hint={c.lblActiveSessionsHint} description={c.lblActiveSessionsDesc}
+                on={c.blockOn('showActiveSessions', 'ssh-tab')} onChange={v => c.setBlock('showActiveSessions', v)}
+                disabled={!c.hostHas('ssh-tab')} warning={c.hostHas('ssh-tab') ? null : c.lblUnavailable}>
+                <FormLine title={c.lblSessionsPosition} description={c.lblSessionsPositionDesc}>
+                    <Select id='sidebar-plus-sessions-position' value={c.activeSessionsPosition}
+                        options={[['top', c.lblPositionTop], ['bottom', c.lblPositionBottom]]}
+                        onChange={v => c.setActiveSessionsPosition(v)} />
+                </FormLine>
+                <FormLine title={c.lblPing} hint={c.lblPingHint} description={c.lblPingDesc}>
+                    <NumberInput id='sidebar-plus-ping-interval' value={c.pingIntervalSeconds} onChange={v => c.setPingIntervalSeconds(v)} />
+                </FormLine>
+            </FeatureCard>
+        </Match>
+        <Match when={props.card === 'tunnels'}>
+            <FeatureCard title={c.lblTunnels} hint={c.lblTunnelsHint} description={c.lblTunnelsDesc}
+                on={c.blockOn('showTunnels', 'ssh-tab')} onChange={v => c.setBlock('showTunnels', v)}
+                disabled={!c.hostHas('ssh-tab')} warning={c.hostHas('ssh-tab') ? null : c.lblUnavailable} />
+        </Match>
+        <Match when={props.card === 'sftp'}>
+            <FeatureCard title={c.lblSftp} hint={c.lblSftpHint} description={c.lblSftpDesc} wide bodyClass='two-columns'
+                on={c.sftpOn} onChange={v => c.setBlock('showSftp', v)}
+                disabled={!c.hostHas('sftp-panel')} warning={c.hostHas('sftp-panel') ? null : c.lblUnavailable}>
+                <FormLine class='full-row' title={c.lblPlacement} hint={c.lblPlacementHint} description={c.lblPlacementDesc}>
+                    <Select id='sidebar-plus-sftp-placement' value={c.sftpPlacement}
+                        options={[['sidebar', c.lblPlacementSidebar], ['right', c.lblPlacementRight]]}
+                        onChange={v => c.setSftpPlacement(v)} />
+                </FormLine>
+                <FormLine class='stacked full-row' title={c.lblEditor} hint={c.lblEditorHint} description={c.lblEditorDesc}>
+                    <input id='sidebar-plus-editor-path' class='form-control' type='text'
+                        value={c.editorPath}
+                        title={c.editorPath}
+                        placeholder={c.lblEditorPlaceholder}
+                        onInput={e => { c.editorPath = e.currentTarget.value }}
+                        onChange={() => c.save()} />
+                    <button class='btn btn-primary' onClick={() => c.browse()}>
+                        <i class='fas fa-folder-open' />
+                        {c.lblBrowse}
+                    </button>
+                    <Show when={c.editorPath}>
+                        <button class='btn btn-secondary' onClick={() => c.clear()}>
+                            <i class='fas fa-times' />
+                            {c.lblClear}
+                        </button>
+                    </Show>
+                </FormLine>
+                <FormLine title={c.lblDragOut} hint={c.lblDragOutHint} description={c.lblDragOutDesc}>
+                    <Toggle checked={c.dragOutFolders} onChange={v => c.setDragOutFolders(v)} />
+                </FormLine>
+                <FormLine title={c.lblClipboard} hint={c.lblClipboardHint} description={c.lblClipboardDesc}>
+                    <Toggle checked={c.sftpClipboard} onChange={v => c.setSftpClipboard(v)} />
+                </FormLine>
+                <FormLine title={c.lblAutoRefresh} hint={c.lblAutoRefreshHint} description={c.lblAutoRefreshDesc}>
+                    <NumberInput id='sidebar-plus-auto-refresh' value={c.autoRefreshSeconds} onChange={v => c.setAutoRefreshSeconds(v)} />
+                </FormLine>
+                <FormLine title={c.lblAutoReturn} hint={c.lblAutoReturnHint} description={c.lblAutoReturnDesc}>
+                    <Toggle checked={c.autoReturnToProfiles} onChange={v => c.setAutoReturnToProfiles(v)} />
+                </FormLine>
+                <FormLine title={c.lblDeleteDefault} hint={c.lblDeleteDefaultHint}
+                    description={<>{c.lblDeleteApplies} <kbd>{c.lblKeyDel}</kbd> {c.lblDeleteRightClick} <kbd>{c.lblKeyEsc}</kbd> {c.lblDeleteEscape}</>}>
+                    <Select id='sidebar-plus-delete-default' value={c.deleteDefaultButton}
+                        options={[['cancel', c.lblOptionCancel], ['confirm', c.lblOptionConfirm]]}
+                        onChange={v => c.setDeleteDefaultButton(v)} />
+                </FormLine>
+                <FormLine title={c.lblDateFormat} hint={c.lblDateFormatHint} description={c.lblDateFormatDesc}>
+                    <Select id='sidebar-plus-date-format' value={c.dateFormat}
+                        options={[['locale', c.lblDateLocale], ['dmy', c.lblDateDmy], ['iso', c.lblDateIso]]}
+                        onChange={v => c.setDateFormat(v)} />
+                </FormLine>
+            </FeatureCard>
+        </Match>
+        <Match when={props.card === 'transfers'}>
+            <FeatureCard title={c.lblTransfers} hint={c.lblTransfersHint} description={c.lblTransfersDesc}
+                on={c.transfersOn} onChange={v => c.setBlock('showTransfers', v)}
+                disabled={!c.sftpOn} warning={c.sftpOn ? null : c.lblNeedsSftp} />
+        </Match>
+    </Switch>
+}
+
+function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
+    const c = props.ctrl
+    return <div class='settings-section'>
+        <div class='section-intro'>{c.lblSnippetsIntro}</div>
+        <Show when={c.draft} fallback={
+            <div class='snippet-library'>
+                <Show when={!c.snippets.length}>
+                    <div class='snippet-empty'>{c.lblNoSnippets}</div>
+                </Show>
+                <Show when={c.unusedCount}>
+                    <div class='snippet-unused-summary'><strong>{c.lblUnusedSummary}</strong> {c.lblUnusedDetail}</div>
+                </Show>
+                <For each={c.snippets}>{s =>
+                    <div class='snippet-item'>
+                        <div class='snippet-item-head'>
+                            <div class='snippet-item-name'>{s.name}</div>
+                            <Show when={c.attachmentCount(s)} fallback={<div class='snippet-item-uses unused'>{c.lblAttachedNowhere}</div>}>
+                                <div class='snippet-item-uses'>{c.attachedToLabel(s)}</div>
+                            </Show>
+                            <div class='snippet-item-actions'>
+                                <button class='btn btn-sm btn-secondary' onClick={() => c.editSnippet(s)}>{c.lblEdit}</button>
+                                <button class='btn btn-sm btn-danger' onClick={() => c.deleteSnippet(s)}>{c.lblDelete}</button>
+                            </div>
+                        </div>
+                        <pre class='snippet-item-command'>{s.command}</pre>
+                        <Show when={c.variablesOf(s).length}>
+                            <div class='snippet-item-vars'>
+                                <For each={c.variablesOf(s)}>{v =>
+                                    <span class={['snippet-var-chip', { required: v.required }]}>
+                                        {v.name}
+                                        <Show when={v.required}><span>{' *'}</span></Show>
+                                    </span>
+                                }</For>
+                            </div>
+                        </Show>
+                    </div>
+                }</For>
+                <button class='btn btn-primary mt-3' onClick={() => c.newSnippet()}>{c.lblNewSnippet}</button>
+            </div>
+        }>{draft =>
+            <div class='snippet-editor'>
+                <FormLine title={c.lblName} description={c.lblNameDesc}>
+                    <input class='form-control' type='text'
+                        value={draft().name}
+                        placeholder={c.lblNamePlaceholder}
+                        onInput={e => { draft().name = e.currentTarget.value; c.$changed() }} />
+                </FormLine>
+                <FormLine class='stacked' title={c.lblCommand}
+                    description={<>{c.lblCommandUse} <code>{'{{nom}}'}</code> {c.lblCommandRequired} <code>{'{{nom=valeur}}'}</code> {c.lblCommandDefault}</>}>
+                    <textarea class='form-control snippet-editor-command' rows='6'
+                        value={draft().command}
+                        placeholder='sudo systemctl restart nginx'
+                        onInput={e => { draft().command = e.currentTarget.value; c.$changed() }} />
+                </FormLine>
+                <div class='snippet-editor-actions'>
+                    <button class='btn btn-primary' onClick={() => c.saveDraft()}>{c.lblSave}</button>
+                    <button class='btn btn-secondary' onClick={() => c.cancelEdit()}>{c.lblCancel}</button>
+                    <Show when={c.w(draft()).id && c.attachmentCount(draft())}>
+                        <div class='snippet-editor-warning'>{c.lblDraftWarning}</div>
+                    </Show>
+                </div>
+            </div>
+        }</Show>
+    </div>
+}
+
+/**
+ * The plugin's page in Tabby's settings (no props): what
+ * `SidebarPlusSettingsTabProvider.getComponentType()` returns, and the
+ * sidebar's page inside the unified "Better Tabby" panel.
+ */
+export function SidebarPlusSettingsTab (): JSX.Element {
+    const c = useInjector().instantiate(SidebarPlusSettingsTabComponent)
+    const tab = (id: 'general'|'features'|'snippets', label: string) =>
+        <li class='nav-item'>
+            <a class={['nav-link', { active: c.section === id }]} href='#' onClick={e => c.setSection(id, e)}>{label}</a>
+        </li>
+
+    return <div class={['sidebar-plus-settings-page sidebar-plus-wide-page', { 'content-box': c.contentBox }]}>
+        <div class='sidebar-plus-settings'>
+            <h3 class='mb-1'>{c.lblPageTitle}</h3>
+            <div class='sidebar-plus-settings-subtitle mb-3'>{c.lblPageSubtitle}</div>
+            <ul class='nav nav-tabs sidebar-plus-settings-nav'>
+                {tab('general', c.lblGeneral)}
+                {tab('features', c.lblFeatures)}
+                <Show when={c.blockOn('showSnippets')}>{tab('snippets', 'Snippets')}</Show>
+            </ul>
+
+            <Show when={c.section === 'general'}>
+                <div class='feature-grid'>
+                    <div class='feature-card'>
+                        <FormLine class='block-switch' title={c.lblShowSidebar} hint={c.lblShowSidebarHint} description={c.lblShowSidebarDesc}>
+                            <Toggle checked={c.enabled} onChange={v => c.setEnabled(v)} />
+                        </FormLine>
+                    </div>
+                    <div class='feature-card'>
+                        <FormLine class='block-switch' title={c.lblHideTransfersMenu} hint={c.lblHideTransfersMenuHint} description={c.lblHideTransfersMenuDesc}>
+                            <Toggle checked={c.hideNativeTransfersMenu} onChange={v => c.setHideNativeTransfersMenu(v)} />
+                        </FormLine>
+                    </div>
+                    <div class='feature-card'>
+                        <FormLine class='block-switch' title={c.lblHideImportedSsh} hint={c.lblHideImportedSshHint} description={c.lblHideImportedSshDesc}>
+                            <Toggle checked={c.hideImportedSsh} onChange={v => c.setHideImportedSsh(v)} />
+                        </FormLine>
+                    </div>
+                    <div class='feature-card'>
+                        <FormLine class='block-switch' title={c.lblWrapNames} hint={c.lblWrapNamesHint} description={c.lblWrapNamesDesc}>
+                            <Select id='sidebar-plus-wrap-names' value={c.wrapMode}
+                                options={[['off', c.lblWrapOff], ['two', c.lblWrapTwo], ['all', c.lblWrapAll]]}
+                                onChange={v => c.setWrapMode(v)} />
+                        </FormLine>
+                    </div>
+                    <div class='feature-card'>
+                        <FormLine class='block-switch' title={c.lblCompactRows} hint={c.lblCompactRowsHint} description={c.lblCompactRowsDesc}>
+                            <Toggle checked={c.compactRows} onChange={v => c.setCompactRows(v)} />
+                        </FormLine>
+                    </div>
+                </div>
+            </Show>
+
+            <Show when={c.section === 'features'}>
+                <div class='feature-toolbar'>
+                    <div class='section-intro'>{c.lblFeaturesIntro}</div>
+                    <div class='btn-group feature-layout-switch'>
+                        <button type='button' class={['btn btn-sm', c.featureLayout === 'grouped' ? 'btn-primary' : 'btn-secondary']}
+                            onClick={() => c.setFeatureLayout('grouped')}>
+                            <i class='fas fa-layer-group' />
+                            {c.lblLayoutGrouped}
+                        </button>
+                        <button type='button' class={['btn btn-sm', c.featureLayout === 'flat' ? 'btn-primary' : 'btn-secondary']}
+                            onClick={() => c.setFeatureLayout('flat')}>
+                            <i class='fas fa-th-large' />
+                            {c.lblLayoutFlat}
+                        </button>
+                    </div>
+                </div>
+                <Show when={c.featureLayout === 'grouped'} fallback={
+                    <div class='feature-grid'>
+                        <For each={c.featureCards}>{card => <Card ctrl={c} card={card} />}</For>
+                    </div>
+                }>
+                    <For each={c.featureGroups}>{group =>
+                        <section class='feature-group'>
+                            <h4 class='feature-group-title'>
+                                <i class={['fas', group.icon]} />
+                                {c.groupTitle(group.id)}
+                            </h4>
+                            <div class='feature-grid'>
+                                <For each={group.cards}>{card => <Card ctrl={c} card={card} />}</For>
+                            </div>
+                        </section>
+                    }</For>
+                </Show>
+            </Show>
+
+            <Show when={c.section === 'snippets' && c.blockOn('showSnippets')}>
+                <SnippetLibrary ctrl={c} />
+            </Show>
+        </div>
+    </div>
 }

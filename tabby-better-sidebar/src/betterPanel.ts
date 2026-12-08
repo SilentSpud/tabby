@@ -1,4 +1,5 @@
-import { Injector, Type } from '@angular/core'
+import type { Component } from 'solid-js'
+import { Injector } from 'tabby-core'
 
 /**
  * The unified "Better Tabby" settings tab, shared with the other "Better *"
@@ -23,8 +24,8 @@ export interface BetterPanelContribution {
     title: string
     /** Election key, lowest wins; ties broken by `id` alphabetically. sidebar = 10, vault = 20. */
     hostWeight: number
-    /** The settings page to embed. The host mounts it through NgComponentOutlet. */
-    componentType: Type<any>
+    /** The settings page to embed. The host renders it with the injector of the panel. */
+    componentType: Component<any>
     /**
      * Mutable, reset-on-read: set to `true` by this plugin's own deep-link just
      * before opening the unified tab; the elected host panel — whichever plugin

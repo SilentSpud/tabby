@@ -36,7 +36,7 @@ body.sidebar-plus-hide-native-transfers {
 // hidden by the toggle hotkey, fullscreen, another frame) with nothing to keep
 // in step. Only the display is set, which Tabby's own encapsulated rule for
 // this element (width, height, drag region) never touches.
-body:has(sidebar-plus-tree.sidebar-plus-mac-inset:not([hidden])) .tab-bar > .inset {
+body:has(.sidebar-plus-tree-host.sidebar-plus-mac-inset:not([hidden])) .tab-bar > .inset {
     display: none;
 }
 

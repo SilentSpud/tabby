@@ -1,9 +1,10 @@
-import { ApplicationRef, ComponentRef, Injectable } from '@angular/core'
 import { Subject } from 'rxjs'
-import { SSHTabComponent } from './host'
+import { Injectable, Injector } from 'tabby-core'
+import type { SSHTabComponent } from './host'
 import type { SidebarPlusSftpBrowserComponent } from './components/sftpBrowser.component'
+import { createSftpBrowserPanel, type SftpPanelRef } from './components/sftpBrowser.view'
 
-type PanelRef = ComponentRef<SidebarPlusSftpBrowserComponent>
+type PanelRef = SftpPanelRef
 
 /**
  * The SFTP browsers of the SFTP view, one per SSH tab, shared by whichever
@@ -17,8 +18,9 @@ type PanelRef = ComponentRef<SidebarPlusSftpBrowserComponent>
  * the SSH session. Switching the placement back and forth would have opened
  * one more channel per browsed session each time, until OpenSSH's limit of 10
  * sessions per connection refused the next one. Held here, a browser outlives
- * its host. The old host detaches it, the new one attaches the same instance,
- * and the session keeps a single channel.
+ * its host. The old host detaches it, the new one attaches the same instance
+ * (its host element, with its Solid root still alive), and the session keeps
+ * a single channel.
  *
  * Ownership is explicit. A host only detaches a browser that is still inside
  * its own container, so a host on its way out can never pull a browser away
@@ -39,10 +41,18 @@ export class SidebarPlusSftpPanelCacheService {
     /** Emits after destroyAll(), so a host still alive forgets the browser it was showing. */
     readonly cleared = new Subject<void>()
 
-    /** Browsers currently attached to the application's change detection. */
-    private attached = new Set<PanelRef>()
+    /** Browsers whose `ngOnInit()` has run (it opens the SFTP channel, once). */
+    private initialized = new Set<PanelRef>()
 
-    constructor (private appRef: ApplicationRef) { }
+    constructor (private injector: Injector) { }
+
+    /**
+     * Builds a browser (was `createComponent()`): `init` sets its inputs
+     * before anything reads them. Not registered yet, see register().
+     */
+    create (init: (instance: SidebarPlusSftpBrowserComponent) => void): PanelRef {
+        return createSftpBrowserPanel(this.injector, init)
+    }
 
     /** Wires a freshly created browser into the cache. */
     register (tab: SSHTabComponent, ref: PanelRef): void {
@@ -52,41 +62,32 @@ export class SidebarPlusSftpPanelCacheService {
 
     /**
      * Puts a browser on screen inside `container`. Moving it from another
-     * container is a plain DOM move, and the view is attached to change
-     * detection only once whatever the number of moves.
+     * container is a plain DOM move. The first attach runs `ngOnInit()`,
+     * which is where Angular's first change detection pass ran it.
      */
     attach (ref: PanelRef, container: HTMLElement): void {
-        if (!this.attached.has(ref)) {
-            this.appRef.attachView(ref.hostView)
-            this.attached.add(ref)
+        container.appendChild(ref.element)
+        if (!this.initialized.has(ref)) {
+            this.initialized.add(ref)
+            void ref.instance.ngOnInit()
         }
-        container.appendChild(this.rootNodeOf(ref))
     }
 
     /**
-     * Takes a browser off the screen and out of change detection, without
-     * destroying it. A no-op when the browser is no longer in `container`,
-     * because another host holds it now.
+     * Takes a browser off the screen without destroying it. A no-op when the
+     * browser is no longer in `container`, because another host holds it now.
      */
     detach (ref: PanelRef, container: HTMLElement): void {
-        const node = this.rootNodeOf(ref)
-        if (node.parentElement !== container) {
+        if (ref.element.parentElement !== container) {
             return
         }
-        node.remove()
-        this.appRef.detachView(ref.hostView)
-        this.attached.delete(ref)
+        ref.element.remove()
     }
 
-    /**
-     * `.remove()` first, because `ComponentRef.destroy()` does not touch the
-     * DOM for a view built by `createComponent()` and inserted by hand.
-     */
+    /** Disposes the browser's view and controller and takes it out of the DOM. */
     destroyPanel (ref: PanelRef): void {
-        this.rootNodeOf(ref).remove()
-        this.appRef.detachView(ref.hostView)
-        this.attached.delete(ref)
-        ref.destroy()
+        this.initialized.delete(ref)
+        ref.dispose()
     }
 
     /** Releases every browser. Called when the plugin or the SFTP view is switched off. */
@@ -100,9 +101,5 @@ export class SidebarPlusSftpPanelCacheService {
         this.panels.clear()
         this.lastPaths.clear()
         this.cleared.next()
-    }
-
-    private rootNodeOf (ref: PanelRef): HTMLElement {
-        return (ref.hostView as unknown as { rootNodes: HTMLElement[] }).rootNodes[0]
     }
 }

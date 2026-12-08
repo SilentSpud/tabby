@@ -22,7 +22,7 @@ function load (file, stubs = {}) {
             if (name in stubs) {
                 return stubs[name]
             }
-            if (name === '@angular/core') {
+            if (name === 'tabby-core') {
                 return { Injectable: () => target => target }
             }
             return {}

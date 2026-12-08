@@ -1,6 +1,6 @@
 import './sftpBrowser.component.scss'
 import { filesize } from 'filesize'
-import { Backend, CommandService, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, ModalService, NotificationsService, PlatformService, PromptModal, hostInfo, hostPath, posixPath as posix } from 'tabby-core'
+import { Backend, CommandService, Injectable, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, ModalService, NotificationsService, PlatformService, PromptModal, hostInfo, hostPath, posixPath as posix } from 'tabby-core'
 import { SFTPFile } from '../host'
 import { SftpPanelBase } from '../sftpPanelBase'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
@@ -172,14 +172,17 @@ export interface SftpColumn {
  * grid with fixed column tracks, so a directory simply leaves its size track
  * empty and everything stays aligned at any width.
  */
+@Injectable()
 export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
     /**
-     * The view's root element (`sidebar-plus-sftp-browser`), set by
-     * SidebarPlusSftpBrowserView. It is focusable by script, never by Tab, and
-     * only with the clipboard option on (`tabindex` there), so that a click in
-     * the panel moves the keyboard into it (see `onPanelMousedown`).
+     * The panel's host element (`sidebar-plus-sftp-browser`), created with
+     * the controller so that the constructor can already listen on it (was
+     * the injected `ElementRef`). SidebarPlusSftpBrowserView renders into it.
+     * It is focusable by script, never by Tab, and only with the clipboard
+     * option on (`tabindex`, set by the view), so that a click in the panel
+     * moves the keyboard into it (see `onPanelMousedown`).
      */
-    element: HTMLElement
+    readonly element: HTMLElement = document.createElement('sidebar-plus-sftp-browser')
 
     private zone = changeZone(() => this.$changed())
 
