@@ -198,11 +198,11 @@ async fn socat_exit_closes_stream() {
     // The device goes away: the stream reports an error or EOF and ends up closed.
     let mut saw_closed = false;
     while let Ok(Some(out)) = tokio::time::timeout(Duration::from_secs(5), ra.recv()).await {
-        if out == Out::Event(StreamEvent::Closed) {
+        if matches!(out, Out::Event(StreamEvent::Closed { .. })) {
             saw_closed = true;
             break;
         }
-        if out == Out::Event(StreamEvent::End) {
+        if matches!(out, Out::Event(StreamEvent::End { .. })) {
             // EOF without error: closing our side finishes it.
             registry.end(a).await.ok();
         }

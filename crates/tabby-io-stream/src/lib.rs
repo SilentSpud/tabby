@@ -17,7 +17,7 @@
 //! bridge (`tabby-ssh/src/session/socketChannel.ts`) relies on.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use serde::{Serialize, Serializer};
@@ -52,9 +52,13 @@ pub enum StreamEvent {
         message: String,
     },
     /// The remote side will send no more data (TCP FIN). The stream stays writable.
-    End,
-    /// The stream is gone; no more events follow.
-    Closed,
+    /// `bytes` is the total output sent before it (see [`StreamEvent::Closed`]).
+    End { bytes: u64 },
+    /// The stream is gone; no more events follow. `bytes` is the total output sent on the data
+    /// channel: data and event channels are not ordered relative to each other (large raw
+    /// messages are fetched asynchronously), so the frontend holds this event back until it has
+    /// received that many bytes.
+    Closed { bytes: u64 },
 }
 
 /// Where a stream's output goes.
@@ -163,6 +167,8 @@ struct StreamEntry {
     id: StreamId,
     writer: mpsc::UnboundedSender<WriteCmd>,
     flow: Arc<Flow>,
+    /// Total output bytes handed to the sink.
+    sent: AtomicU64,
     sink: Arc<dyn StreamSink>,
     state: Mutex<State>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
@@ -186,7 +192,7 @@ impl StreamEntry {
         if let Some(message) = error {
             self.sink.event(StreamEvent::Error { message });
         }
-        self.sink.event(StreamEvent::Closed);
+        self.sink.event(StreamEvent::Closed { bytes: self.sent.load(Ordering::Acquire) });
         // Wakes a paused reader so it notices; then stop both tasks. A task aborting itself
         // here is fine: abort takes effect at its next await point.
         self.flow.notify.notify_one();
@@ -269,6 +275,7 @@ impl StreamRegistry {
             id,
             writer: tx,
             flow: Arc::new(Flow { unacked: AtomicUsize::new(0), notify: Notify::new(), config: self.0.flow }),
+            sent: AtomicU64::new(0),
             sink,
             state: Mutex::new(State::default()),
             tasks: Mutex::new(Vec::new()),
@@ -375,6 +382,7 @@ async fn read_loop<Rd: AsyncRead + Unpin>(entry: Arc<StreamEntry>, mut reader: R
             }
         }
         entry.flow.sent(filled);
+        entry.sent.fetch_add(filled as u64, Ordering::AcqRel);
         if !entry.sink.data(buf[..filled].to_vec()) {
             // Nobody listens any more (webview reloaded): drop the stream.
             return entry.finish(None);
@@ -386,7 +394,7 @@ async fn read_loop<Rd: AsyncRead + Unpin>(entry: Arc<StreamEntry>, mut reader: R
             break;
         }
     }
-    entry.sink.event(StreamEvent::End);
+    entry.sink.event(StreamEvent::End { bytes: entry.sent.load(Ordering::Acquire) });
     entry.mark(true);
 }
 

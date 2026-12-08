@@ -95,8 +95,8 @@ async fn tcp_echo() {
 
     // Half-close: the echo server sees EOF and closes its side, so the stream finishes.
     net.streams().end(c.id).await.unwrap();
-    assert_eq!(recv(&mut rx).await, Out::Event(StreamEvent::End));
-    assert_eq!(recv(&mut rx).await, Out::Event(StreamEvent::Closed));
+    assert!(matches!(recv(&mut rx).await, Out::Event(StreamEvent::End { .. })));
+    assert!(matches!(recv(&mut rx).await, Out::Event(StreamEvent::Closed { .. })));
     assert!(net.streams().is_empty());
 }
 

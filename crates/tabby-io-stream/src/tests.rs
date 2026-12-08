@@ -58,7 +58,7 @@ async fn round_trip() {
     assert_eq!(collect(&mut rx, 5).await, b"world");
 
     registry.close(id).unwrap();
-    assert_eq!(next(&mut rx).await, Out::Event(StreamEvent::Closed));
+    assert!(matches!(next(&mut rx).await, Out::Event(StreamEvent::Closed { .. })));
     assert!(registry.is_empty());
     assert!(matches!(registry.write(id, vec![1]).await, Err(StreamError::NotFound(_))));
 }
@@ -103,7 +103,7 @@ async fn half_close_both_ways() {
     remote.write_all(b"bye").await.unwrap();
     remote.shutdown().await.unwrap();
     assert_eq!(collect(&mut rx, 3).await, b"bye");
-    assert_eq!(next(&mut rx).await, Out::Event(StreamEvent::End));
+    assert_eq!(next(&mut rx).await, Out::Event(StreamEvent::End { bytes: 3 }));
     registry.write(id, b"still here".to_vec()).await.unwrap();
     let mut buf = [0u8; 10];
     remote.read_exact(&mut buf).await.unwrap();
@@ -112,7 +112,7 @@ async fn half_close_both_ways() {
     // Our end completes the close.
     registry.end(id).await.unwrap();
     assert_eq!(remote.read(&mut buf).await.unwrap(), 0);
-    assert_eq!(next(&mut rx).await, Out::Event(StreamEvent::Closed));
+    assert_eq!(next(&mut rx).await, Out::Event(StreamEvent::Closed { bytes: 3 }));
     assert!(!registry.contains(id));
 }
 
@@ -152,8 +152,8 @@ async fn large_output_is_chunked() {
 
 #[test]
 fn event_json_shape() {
-    assert_eq!(serde_json::to_string(&StreamEvent::Closed).unwrap(), r#"{"event":"closed"}"#);
-    assert_eq!(serde_json::to_string(&StreamEvent::End).unwrap(), r#"{"event":"end"}"#);
+    assert_eq!(serde_json::to_string(&StreamEvent::Closed { bytes: 5 }).unwrap(), r#"{"event":"closed","data":{"bytes":5}}"#);
+    assert_eq!(serde_json::to_string(&StreamEvent::End { bytes: 0 }).unwrap(), r#"{"event":"end","data":{"bytes":0}}"#);
     assert_eq!(
         serde_json::to_string(&StreamEvent::Error { message: "x".into() }).unwrap(),
         r#"{"event":"error","data":{"message":"x"}}"#
