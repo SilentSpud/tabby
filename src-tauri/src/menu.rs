@@ -54,7 +54,10 @@ pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
                         let _ = app.emit_to(label.as_str(), "host:preferences-menu", ());
                     }
                     None => {
-                        let _ = crate::windows::new_window(app, false, None);
+                        // The new window opens the settings once it booted (`app_ready`).
+                        if let Ok(w) = crate::windows::new_window(app, false, None) {
+                            state.inner.lock().pending_preferences.insert(w.label().to_string());
+                        }
                     }
                 }
             }
@@ -65,7 +68,9 @@ pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             "website" => {
                 let _ = tabby_system::process::open_path("https://eugeny.github.io/tabby");
             }
-            _ => {}
+            id => {
+                crate::platform::handle_dock_menu_event(app, id);
+            }
         });
         Ok(())
     };

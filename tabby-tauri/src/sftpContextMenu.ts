@@ -1,5 +1,4 @@
 import { Injectable } from 'tabby-core'
-import { openPath } from '@tauri-apps/plugin-opener'
 import { Backend, Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, bytesToHex, hostPath, randomBytes, resolveInsideBase } from 'tabby-core'
 import { SFTPFile, SFTPSession } from 'tabby-ssh'
 
@@ -55,7 +54,7 @@ export class TauriEditSFTPContextMenu extends CommandProvider {
             return
         }
         await sftp.download(item.fullPath, transfer)
-        await openPath(tempPath)
+        await this.backend.process.openPath(tempPath)
 
         let last = await this.fingerprint(tempPath)
         let pending: string|null = null

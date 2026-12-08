@@ -29,6 +29,10 @@ pub struct WindowFlags {
     pub drag_generation: u64,
     /// The page loaded at least once (the window may be shown).
     pub loaded: bool,
+    /// Last `window_set_opacity` value (`None`: never set, opaque).
+    pub opacity: Option<f64>,
+    /// Last `window_set_traffic_light_position` (macOS), re-applied after AppKit layouts.
+    pub traffic_light: Option<(f64, f64)>,
 }
 
 #[derive(Default)]
@@ -42,6 +46,9 @@ pub struct Inner {
     pub start_hidden: HashSet<String>,
     /// CLI arguments for a window, handed out by `app_ready`.
     pub pending_cli: HashMap<String, CliEvent>,
+    /// Windows opened by the macOS "Preferences" menu item while no window existed; `app_ready`
+    /// tells them to open the settings (Electron sent `host:preferences-menu` after creating it).
+    pub pending_preferences: HashSet<String>,
     pub flags: HashMap<String, WindowFlags>,
     pub counter: u32,
     pub last_hotkey: Option<Instant>,

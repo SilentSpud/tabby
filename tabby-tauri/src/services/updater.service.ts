@@ -1,6 +1,6 @@
 import { Injectable } from 'tabby-core'
 import { check as checkForUpdate, Update } from '@tauri-apps/plugin-updater'
-import { relaunch } from '@tauri-apps/plugin-process'
+import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { Logger, LogService, ConfigService, UpdaterService, PlatformService, TranslateService } from 'tabby-core'
 import { tauriHost } from '../host'
@@ -99,7 +99,8 @@ export class TauriUpdaterService extends UpdaterService {
                 return
             }
             await this.update_.install()
-            await relaunch()
+            // `app_relaunch` (src-tauri) instead of `@tauri-apps/plugin-process`
+            await invoke('app_relaunch')
         }
     }
 }

@@ -47,8 +47,10 @@ async function pty (): Promise<Check> {
     })
     client.attach(id)
     await new Promise(resolve => setTimeout(resolve, 300))
-    await client.write(enc.encode('hello\r'))
+    // Before the write: the shell exits right after reading the line, and `stream_end` on a
+    // stream that is already gone is `closed`/`notFound` instead of `unsupported`
     const end = await client.end().then(() => 'ok', (e: unknown) => (e as { kind?: string }).kind)
+    await client.write(enc.encode('hello\r'))
     await withTimeout(done, 10000, 'pty')
     const exit = events.find(e => e.event === 'exit')
     const ok = output.includes('got:hello') && exit?.data?.code === 3 && end === 'unsupported'

@@ -37,7 +37,6 @@
     "core:webview:allow-internal-toggle-devtools",
     "core:app:allow-set-app-theme",
     "core:tray:default",
-    "deep-link:default",
     "updater:default",
     "log:default",
     "opener:default",

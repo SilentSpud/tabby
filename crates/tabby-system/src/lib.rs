@@ -12,7 +12,7 @@
 //! * [`process`]: `process_spawn_detached`, `open_path`, `uac_spawn` / `uac_available`;
 //! * [`registry`]: `registry_*` (Windows registry, replaces `windows-native-registry`).
 //!
-//! The app must manage a [`ConfigState`] (and tabby-stream's `StreamRegistry` for `uac_spawn`).
+//! The app must manage a [`ConfigState`].
 
 pub mod commands;
 pub mod config;
