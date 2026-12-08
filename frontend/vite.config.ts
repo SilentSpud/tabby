@@ -25,8 +25,8 @@ export default defineConfig({
         alias: [
             // webpack-style `~package/...` imports in the existing SCSS
             { find: /^~(.+)$/, replacement: '$1' },
-            // Solid barrel of tabby-core until the whole package is ported (see SOLID_PORTING.md)
-            { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/solid.ts') },
+            // tabby-core is a definePlugin() module (src/index.ts)
+            { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

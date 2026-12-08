@@ -1,4 +1,4 @@
-import { Injectable, NgZone, Injector } from '@angular/core'
+import { Injectable, Injector } from 'tabby-core'
 import { listen, emit } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getMatches } from '@tauri-apps/plugin-cli'
@@ -37,20 +37,19 @@ export class TauriHostAppService extends HostAppService {
     private ready = false
 
     constructor (
-        private zone: NgZone,
         private hostWindow: TauriHostWindow,
         private backend: Backend,
         private injector: Injector,
     ) {
         super(injector)
 
-        listen(PREFERENCES_MENU_EVENT, () => this.zone.run(() => this.settingsUIRequest.next())).catch(() => null)
+        listen(PREFERENCES_MENU_EVENT, () => this.settingsUIRequest.next()).catch(() => null)
 
         listen<{ source?: string }>(CONFIG_CHANGE_EVENT, event => {
             if (event.payload?.source === this.hostWindow.window.label) {
                 return
             }
-            this.zone.run(() => this.configChangeBroadcast.next())
+            this.configChangeBroadcast.next()
         }).catch(() => null)
 
         if (this.hostWindow.isMainWindow) {
@@ -136,7 +135,7 @@ export class TauriHostAppService extends HostAppService {
     }
 
     private dispatchCLI (argv: CLIArgv, cwd: string, secondInstance: boolean) {
-        this.zone.run(async () => {
+        (async () => {
             const event: CLIEvent = { argv: argv as CLIEvent['argv'], cwd, secondInstance }
             this.logger.info('CLI arguments received:', event)
 
@@ -157,6 +156,6 @@ export class TauriHostAppService extends HostAppService {
                     handled = true
                 }
             }
-        })
+        })()
     }
 }

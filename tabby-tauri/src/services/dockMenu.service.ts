@@ -1,4 +1,4 @@
-import { NgZone, Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { ConfigService, HostAppService, Platform, ProfilesService, TranslateService, PartialProfile, Profile } from 'tabby-core'
@@ -19,13 +19,12 @@ export class TauriDockMenuService {
     private constructor (
         private configService: ConfigService,
         private hostApp: HostAppService,
-        private zone: NgZone,
         private profilesService: ProfilesService,
         private translate: TranslateService,
     ) {
         this.configService.changed$.subscribe(() => this.update())
         if (this.hostApp.platform === Platform.macOS) {
-            listen<{ id: string }>(DOCK_MENU_CLICK_EVENT, event => this.zone.run(() => {
+            listen<{ id: string }>(DOCK_MENU_CLICK_EVENT, event => {
                 const id = event.payload.id
                 if (id === NEW_WINDOW_ID) {
                     this.hostApp.newWindow()
@@ -35,7 +34,7 @@ export class TauriDockMenuService {
                 if (profile) {
                     this.profilesService.openNewTabForProfile(profile)
                 }
-            })).catch(() => null)
+            }).catch(() => null)
         }
     }
 

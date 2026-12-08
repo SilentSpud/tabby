@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { Backend, ConsoleLogger, Logger, hostPath } from 'tabby-core'
 import { tauriHost } from '../host'
 

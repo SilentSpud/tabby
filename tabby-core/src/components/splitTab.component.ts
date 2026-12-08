@@ -1,5 +1,7 @@
 import { Observable, Subject, takeWhile } from 'rxjs'
-import { Component, Injectable, ViewChild, ViewContainerRef, EmbeddedViewRef, AfterViewInit, OnDestroy, Injector } from '@angular/core'
+import { Injectable, Injector } from '../di'
+import { Version } from '../reactive'
+import { SplitTabView } from './splitTab.view'
 import { BaseTabComponent, BaseTabProcess, GetRecoveryTokenOptions } from './baseTab.component'
 import { TabRecoveryProvider, RecoveryToken } from '../api/tabRecovery'
 import { TabsService, NewTabParameters } from '../services/tabs.service'
@@ -166,42 +168,24 @@ export type SplitDropZoneInfo = {
 /**
  * Split tab is a tab that contains other tabs and allows further splitting them
  * You'll mainly encounter it inside [[AppService]].tabs
+ *
+ * The layout logic lives here; the view (`splitTab.view.tsx`) renders the
+ * spanners, drop zones and pane labels. Child tabs' host elements are
+ * inserted directly into this tab's host element and positioned by
+ * [[layout]], as before.
  */
-@Component({
-    selector: 'split-tab',
-    template: `
-        <ng-container #vc></ng-container>
-        <split-tab-spanner
-            *ngFor='let spanner of _spanners'
-            [container]='spanner.container'
-            [index]='spanner.index'
-            (change)='onSpannerAdjusted(spanner)'
-            (resizing)='onSpannerResizing($event)'
-        ></split-tab-spanner>
-        <split-tab-drop-zone
-            *ngFor='let dropZone of _dropZones'
-            [parent]='this'
-            [dropZone]='dropZone'
-            (tabDropped)='onTabDropped($event, dropZone)'
-        >
-        </split-tab-drop-zone>
-        <split-tab-pane-label
-            *ngFor='let tab of getAllTabs()'
-            cdkDropList
-            cdkAutoDropGroup='app-tabs'
-            [tab]='tab'
-            [parent]='this'
-            [geometry]='getPaneGeometry(tab)'
-        >
-        </split-tab-pane-label>
-    `,
-    styleUrls: ['./splitTab.component.scss'],
-})
-export class SplitTabComponent extends BaseTabComponent implements AfterViewInit, OnDestroy {
+@Injectable()
+export class SplitTabComponent extends BaseTabComponent {
     static DIRECTIONS: SplitDirection[] = ['t', 'r', 'b', 'l']
+    static hostTag = 'split-tab'
+    static view = SplitTabView
 
-    /** @hidden */
-    @ViewChild('vc', { read: ViewContainerRef }) viewContainer: ViewContainerRef
+    /**
+     * Bumped after every [[layout]]: views read [[_spanners]], [[_dropZones]],
+     * [[getAllTabs]] and [[getPaneGeometry]] after tracking it.
+     * @hidden
+     */
+    readonly layoutVersion = new Version('split-layout')
 
     /**
      * Top-level split container
@@ -237,7 +221,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     /** @hidden */
     private focusedTab: BaseTabComponent|null = null
     private maximizedTab: BaseTabComponent|null = null
-    private viewRefs: Map<BaseTabComponent, EmbeddedViewRef<any>> = new Map()
+    private viewRefs: Map<BaseTabComponent, HTMLElement> = new Map()
     private paneGeometries = new Map<BaseTabComponent, SplitPaneGeometry>()
 
     private tabAdded = new Subject<BaseTabComponent>()
@@ -285,6 +269,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
 
         this.subscribeUntilDestroyed(this.app.tabDragActive$, tab => {
             this._tabDragActive = !!tab
+            this.layoutVersion.bump()
         })
 
         this.focused$.subscribe(() => {
@@ -313,7 +298,11 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
         })
     }
 
-    /** @hidden */
+    /**
+     * Runs once the host element exists (first insertion into a container):
+     * child panes can be attached from now on.
+     * @hidden
+     */
     async ngAfterViewInit (): Promise<void> {
         if (this._recoveredState) {
             await this.recoverContainer(this.root, this._recoveredState)
@@ -587,8 +576,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     }
 
     private getPaneRect (pane: BaseTabComponent): DOMRect {
-        const viewRef = this.viewRefs.get(pane)!
-        const element = viewRef.rootNodes[0] as HTMLElement
+        const element = this.viewRefs.get(pane)!
         return element.getBoundingClientRect()
     }
 
@@ -706,6 +694,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     /** @hidden */
     onSpannerResizing (state: boolean): void {
         this._spannerResizing = state
+        this.layoutVersion.bump()
     }
 
     /** @hidden */
@@ -735,6 +724,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
         this._dropZones = []
         this.paneGeometries.clear()
         this.layoutInternal(this.root, 0, 0, 100, 100)
+        this.layoutVersion.bump()
     }
 
     clearActivity (): void {
@@ -783,11 +773,15 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     }
 
     private attachTabView (tab: BaseTabComponent) {
-        const ref = tab.insertIntoContainer(this.viewContainer)
-        this.viewRefs.set(tab, ref)
-        tab.addEventListenerUntilDestroyed(ref.rootNodes[0], 'click', () => this.focus(tab))
+        const host = this.hostElement
+        if (!host) {
+            throw new Error('SplitTabComponent: child attached before the split tab was rendered')
+        }
+        const element = tab.insertIntoContainer(host)
+        this.viewRefs.set(tab, element)
+        tab.addEventListenerUntilDestroyed(element, 'click', () => this.focus(tab))
         if (this.config.store.terminal.focusFollowsMouse) {
-            tab.addEventListenerUntilDestroyed(ref.rootNodes[0], 'mousemove', () => {
+            tab.addEventListenerUntilDestroyed(element, 'mousemove', () => {
                 if (this._spannerResizing || this._tabDragActive) {
                     return
                 }
@@ -848,7 +842,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     }
 
     private onAfterTabAdded (tab: BaseTabComponent) {
-        setImmediate(() => {
+        setTimeout(() => {
             this.layout()
             this.tabAdded.next(tab)
             this.focus(tab)
@@ -913,12 +907,11 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
                     ? { x: 5, y: 5, w: 90, h: 90 }
                     : { x: childX, y: childY, w: childW, h: childH }
                 this.paneGeometries.set(child, geometry)
-                const viewRef = this.viewRefs.get(child)
-                if (viewRef) {
-                    const element = viewRef.rootNodes[0]
+                const element = this.viewRefs.get(child)
+                if (element) {
                     element.classList.toggle('child', true)
                     element.classList.toggle('maximized', child === this.maximizedTab)
-                    element.classList.toggle('minimized', this.maximizedTab && child !== this.maximizedTab)
+                    element.classList.toggle('minimized', !!this.maximizedTab && child !== this.maximizedTab)
                     element.classList.toggle('focused', this._allFocusMode || child === this.focusedTab)
                     element.style.left = `${geometry.x}%`
                     element.style.top = `${geometry.y}%`

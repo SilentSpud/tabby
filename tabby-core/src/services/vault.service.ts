@@ -1,8 +1,8 @@
-import { Injectable, NgZone } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
+import { Injectable } from '../di'
 import { AsyncSubject, Subject, Observable } from 'rxjs'
-import { wrapPromise, serializeFunction } from '../utils'
-import { UnlockVaultModalComponent } from '../components/unlockVaultModal.component'
+import { serializeFunction } from '../utils'
+import { UnlockVaultModal, UnlockVaultResult } from '../components/unlockVaultModal.component.tsx'
+import { ModalService } from '../ui/modal'
 import { NotificationsService } from './notifications.service'
 import { SelectorService } from './selector.service'
 import { FileProvider } from '../api/fileProvider'
@@ -10,7 +10,8 @@ import { PlatformService } from '../api/platform'
 import { base64ToBytes, bytesToBase64, bytesToHex, randomBytes } from '../bytes'
 import { StoredVault, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError, decryptVault, encryptVault, migrateVaultContent } from './vault.crypto'
 
-export { StoredVault, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError }
+export { VaultDecryptionError }
+export type { StoredVault, Vault, VaultSecret, VaultSecretKey }
 
 export interface VaultFileSecret extends VaultSecret {
     key: {
@@ -37,9 +38,8 @@ export class VaultService {
 
     /** @hidden */
     private constructor (
-        private zone: NgZone,
         private notifications: NotificationsService,
-        private ngbModal: NgbModal,
+        private modals: ModalService,
     ) {
         this.getPassphrase = serializeFunction(this.getPassphrase.bind(this))
     }
@@ -68,7 +68,7 @@ export class VaultService {
             passphrase = await this.getPassphrase()
         }
         try {
-            return await wrapPromise(this.zone, decryptVault(storage, passphrase))
+            return await decryptVault(storage, passphrase)
         } catch (e) {
             this.forgetPassphrase()
             if (e instanceof VaultDecryptionError) {
@@ -92,7 +92,7 @@ export class VaultService {
         if (_rememberedPassphrase) {
             _rememberedPassphrase = passphrase
         }
-        return wrapPromise(this.zone, encryptVault(vault, passphrase))
+        return encryptVault(vault, passphrase)
     }
 
     async save (vault: Vault, passphrase?: string): Promise<void> {
@@ -103,7 +103,7 @@ export class VaultService {
 
     async getPassphrase (): Promise<string> {
         if (!_rememberedPassphrase) {
-            const modal = this.ngbModal.open(UnlockVaultModalComponent)
+            const modal = this.modals.open<Record<string, never>, UnlockVaultResult|null>(UnlockVaultModal, {})
             const result = await modal.result.catch(() => null)
             if (!result?.passphrase) {
                 throw new Error('Vault unlock cancelled')

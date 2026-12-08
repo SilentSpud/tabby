@@ -1,6 +1,7 @@
-import { Injectable, Inject } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
-import { NewTabParameters } from './tabs.service'
+import { Injectable, Inject, Optional } from '../di'
+import { SETTINGS_TAB } from '../api/views'
+import { TranslateService } from '../ui/i18n'
+import { NewTabParameters, TabComponentType } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider } from '../api/profileProvider'
 import { SelectorOption } from '../api/selector'
@@ -40,6 +41,7 @@ export class ProfilesService {
         private translate: TranslateService,
         private platform: PlatformService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
+        @Optional() @Inject(SETTINGS_TAB) private settingsTab: TabComponentType<BaseTabComponent>|null,
     ) { }
 
     /*
@@ -384,21 +386,21 @@ export class ProfilesService {
                     }
                 }
 
-                try {
-                    const { SettingsTabComponent } = window['nodeRequire']('tabby-settings')
+                const settingsTab = this.settingsTab
+                if (settingsTab) {
                     options.push({
                         name: this.translate.instant('Manage profiles'),
                         icon: 'fas fa-window-restore',
                         weight: 10,
                         callback: () => {
                             this.app.openNewTabRaw({
-                                type: SettingsTabComponent,
+                                type: settingsTab,
                                 inputs: { activeTab: 'profiles' },
                             })
                             resolve(null)
                         },
                     })
-                } catch { }
+                }
 
                 this.getProviders().forEach(provider => {
                     if (provider instanceof QuickConnectProfileProvider) {

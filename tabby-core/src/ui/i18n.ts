@@ -70,7 +70,7 @@ export class TranslateService {
     readonly defaultLang = 'en-US'
 
     constructor () {
-        const [version, setVersion] = createSignal(0)
+        const [version, setVersion] = createSignal(0, { ownedWrite: true })
         this.version = version
         this.setVersion = setVersion
         this.lookup = translator(

@@ -1,13 +1,15 @@
-import { Injectable, Inject } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { Observable, Subject, BehaviorSubject, AsyncSubject, takeUntil, debounceTime } from 'rxjs'
+import { Injectable, Inject } from '../di'
+import { Observable, Subject, BehaviorSubject, AsyncSubject, takeUntil, debounceTime, lastValueFrom } from 'rxjs'
 
 import { BaseTabComponent } from '../components/baseTab.component'
 import { SplitTabComponent } from '../components/splitTab.component'
-import { RenameTabModalComponent } from '../components/renameTabModal.component'
+import { RenameTabModal } from '../components/renameTabModal.component.tsx'
+import { ModalService } from '../ui/modal'
+import { Version } from '../reactive'
 import { SelectorOption } from '../api/selector'
 import { RecoveryToken } from '../api/tabRecovery'
-import { BootstrapData, BOOTSTRAP_DATA } from '../api/mainProcess'
+import { BOOTSTRAP_DATA } from '../api/mainProcess'
+import type { BootstrapData } from '../api/mainProcess'
 import { HostWindowService } from '../api/hostWindow'
 import { HostAppService } from '../api/hostApp'
 
@@ -43,14 +45,33 @@ class CompletionObserver {
     }
 }
 
+/**
+ * The window's top-level tabs. `tabs` and `activeTab` are reactive in Solid
+ * computations; `tabs` is replaced (never mutated in place) on every change,
+ * so `<For each={app.tabs}>` sees a new array.
+ */
 @Injectable({ providedIn: 'root' })
 export class AppService {
-    tabs: BaseTabComponent[] = []
+    get tabs (): BaseTabComponent[] {
+        this.version.track()
+        return this._tabs
+    }
 
-    get activeTab (): BaseTabComponent|null { return this._activeTab ?? null }
+    set tabs (value: BaseTabComponent[]) {
+        this._tabs = value
+        this.version.bump()
+    }
+
+    get activeTab (): BaseTabComponent|null {
+        this.version.track()
+        return this._activeTab ?? null
+    }
 
     /** Tabs ordered by last use, most-recent first */
     get mruTabs (): BaseTabComponent[] { return this._mruTabs }
+
+    private _tabs: BaseTabComponent[] = []
+    private version = new Version('app.tabs')
 
     private lastTabIndex = 0
     private _activeTab: BaseTabComponent | null = null
@@ -94,12 +115,14 @@ export class AppService {
         private tabRecovery: TabRecoveryService,
         private tabsService: TabsService,
         private selector: SelectorService,
-        private ngbModal: NgbModal,
+        private modals: ModalService,
         @Inject(BOOTSTRAP_DATA) private bootstrapData: BootstrapData,
     ) {
         this.tabsChanged$.subscribe(() => {
+            this.version.bump()
             this.recoveryStateChangedHint.next()
         })
+        this.activeTabChange$.subscribe(() => this.version.bump())
 
         setInterval(() => {
             this.recoveryStateChangedHint.next()
@@ -109,7 +132,7 @@ export class AppService {
             this.tabRecovery.saveTabs(this.tabs)
         })
 
-        config.ready$.toPromise().then(async () => {
+        lastValueFrom(config.ready$).then(async () => {
             if (this.bootstrapData.isMainWindow) {
                 if (config.store.recoverTabs) {
                     const tabs = await this.tabRecovery.recoverTabs()
@@ -137,11 +160,13 @@ export class AppService {
     }
 
     addTabRaw (tab: BaseTabComponent, index: number|null = null): void {
+        const tabs = [...this._tabs]
         if (index !== null) {
-            this.tabs.splice(index, 0, tab)
+            tabs.splice(index, 0, tab)
         } else {
-            this.tabs.push(tab)
+            tabs.push(tab)
         }
+        this.tabs = tabs
 
         this.selectTab(tab)
         this.tabsChanged.next()
@@ -259,7 +284,7 @@ export class AppService {
         }
         this._activeTab = tab
         this.activeTabChange.next(tab)
-        setImmediate(() => {
+        setTimeout(() => {
             this._activeTab?.emitFocused()
             this._activeTab?.emitVisibility(true)
         })
@@ -406,8 +431,10 @@ export class AppService {
         if (i1 === -1 || i2 === -1 || a.pinned !== b.pinned) {
             return
         }
-        this.tabs[i1] = b
-        this.tabs[i2] = a
+        const tabs = [...this._tabs]
+        tabs[i1] = b
+        tabs[i2] = a
+        this.tabs = tabs
         this.tabsChanged.next()
     }
 
@@ -470,14 +497,15 @@ export class AppService {
             this.tabsChanged.next()
             return
         }
-        this.tabs.splice(currentIndex, 1)
-        this.tabs.splice(targetIndex, 0, tab)
+        const tabs = [...this._tabs]
+        tabs.splice(currentIndex, 1)
+        tabs.splice(targetIndex, 0, tab)
+        this.tabs = tabs
         this.tabsChanged.next()
     }
 
     renameTab (tab: BaseTabComponent): void {
-        const modal = this.ngbModal.open(RenameTabModalComponent)
-        modal.componentInstance.value = tab.customTitle || tab.title
+        const modal = this.modals.open<{ value: string }, string>(RenameTabModal, { value: tab.customTitle || tab.title })
         modal.result.then(result => {
             tab.setCustomTitle(result)
             if (tab === this._activeTab) {

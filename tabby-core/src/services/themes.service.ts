@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@angular/core'
+import { Inject, Injectable } from '../di'
 import { Subject, Observable } from 'rxjs'
 import Color from 'color'
 import { ConfigService } from '../services/config.service'
@@ -221,12 +221,19 @@ export class ThemesService {
 
     applyTheme (theme: Theme): void {
         if (!this.styleElement) {
-            this.styleElement = document.createElement('style')
-            this.styleElement.setAttribute('id', 'theme')
-            document.querySelector('head')!.appendChild(this.styleElement)
+            // The frontend puts the default theme into #theme-css before boot; take it over
+            this.styleElement = document.getElementById('theme-css')
+            if (!this.styleElement) {
+                this.styleElement = document.createElement('style')
+                this.styleElement.setAttribute('id', 'theme-css')
+                document.querySelector('head')!.appendChild(this.styleElement)
+            }
         }
         this.styleElement.textContent = theme.css
-        document.querySelector('style#custom-css')!.innerHTML = this.getConfigStoreOrDefaults().appearance.css
+        const customCss = document.querySelector('style#custom-css')
+        if (customCss) {
+            customCss.innerHTML = this.getConfigStoreOrDefaults().appearance.css
+        }
         this.themeChanged.next(theme)
     }
 

@@ -3,18 +3,19 @@ import deepEqual from 'deep-equal'
 import { v4 as uuidv4 } from 'uuid'
 import * as yaml from 'js-yaml'
 import { Observable, Subject, AsyncSubject, lastValueFrom } from 'rxjs'
-import { Injectable, Inject } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
+import { Injectable, Inject, Optional, PluginRegistry } from '../di'
+import { TranslateService } from '../ui/i18n'
+import { Version } from '../reactive'
 import { ConfigProvider } from '../api/configProvider'
 import { PlatformService } from '../api/platform'
 import { HostAppService } from '../api/hostApp'
 import { Vault, VaultService } from './vault.service'
 import { serializeFunction } from '../utils'
 import { PartialProfileGroup, ProfileGroup } from '../api/profileProvider'
-const deepmerge = require('deepmerge')
+import deepmerge from 'deepmerge'
 
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-export const configMerge = (a, b) => deepmerge(a, b, { arrayMerge: (_d, s) => s }) // eslint-disable-line @typescript-eslint/no-var-requires
+export const configMerge = (a, b) => deepmerge(a, b, { arrayMerge: (_d, s) => s })
 
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 export const configMergeByDefault = (a, b) => deepmerge(a, b) // eslint-disable-line @typescript-eslint/no-var-requires
@@ -52,16 +53,27 @@ export type FullyDefined<T> = T extends object
     ? { [K in keyof T]-?: FullyDefined<T[K]> }
     : T
 
-/** @hidden */
+/**
+ * Live view of the config: reads fall back to defaults, writes go to the
+ * stored object (and drop values equal to the default).
+ *
+ * Reactive for Solid: reading a leaf inside a computation tracks that key and
+ * the store-wide `epoch`; assigning a leaf re-runs readers of that key;
+ * `ConfigService.save()`/`load()` bump `epoch`, which re-runs every reader
+ * (this also covers in-place mutations such as `store.profiles.push(p)`
+ * followed by `save()`).
+ * @hidden
+ */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ConfigProxy<T extends AnyRec> {
-    constructor (real: Partial<T>, defaults: T) {
+    constructor (real: Partial<T>, defaults: T, epoch: Version = new Version('config')) {
+        const versions = new Map<keyof T, Version>()
         for (const key in defaults) {
             if (isStructuralMember(defaults[key])) {
                 if (!real[key]) {
                     real[key] = {} as any
                 }
-                const proxy = new ConfigProxy(real[key] as any, defaults[key])
+                const proxy = new ConfigProxy(real[key] as any, defaults[key], epoch)
                 Object.defineProperty(
                     this,
                     key,
@@ -72,15 +84,22 @@ export class ConfigProxy<T extends AnyRec> {
                     },
                 )
             } else {
+                const version = new Version(`config.${key}`)
+                versions.set(key, version)
                 Object.defineProperty(
                     this,
                     key,
                     {
                         enumerable: true,
                         configurable: false,
-                        get: () => this.__getValue(key),
+                        get: () => {
+                            version.track()
+                            epoch.track()
+                            return this.__getValue(key)
+                        },
                         set: (value) => {
                             this.__setValue(key, value)
+                            version.bump()
                         },
                     },
                 )
@@ -154,9 +173,19 @@ export class ConfigProxy<T extends AnyRec> {
 @Injectable({ providedIn: 'root' })
 export class ConfigService {
     /**
-     * Contains the actual config values
+     * Contains the actual config values. Mutate it in place
+     * (`config.store.terminal.fontSize = 14`) and call `save()`.
+     * Reads inside Solid computations are reactive (see [[ConfigProxy]]).
      */
-    store: any
+    get store (): any {
+        this.epoch.track()
+        return this._proxy
+    }
+
+    set store (value: any) {
+        this._proxy = value
+        this.epoch.bump()
+    }
 
     /**
      * Whether an app restart is required due to recent changes
@@ -169,8 +198,10 @@ export class ConfigService {
     private ready = new AsyncSubject<boolean>()
     private changed = new Subject<void>()
     private _store: any
+    private _proxy: any
+    /** Bumped on load/save/change; tracked by every config read */
+    private epoch = new Version('config')
     private defaults: any
-    private servicesCache: Record<string, Function[]>|null = null // eslint-disable-line @typescript-eslint/ban-types
 
     get changed$ (): Observable<void> { return this.changed }
 
@@ -181,6 +212,7 @@ export class ConfigService {
         private vault: VaultService,
         private translate: TranslateService,
         @Inject(ConfigProvider) private configProviders: ConfigProvider[],
+        @Optional() private pluginRegistry: PluginRegistry,
     ) {
         this.defaults = this.mergeDefaults()
         setTimeout(() => this.init())
@@ -234,7 +266,7 @@ export class ConfigService {
         }
         this._store = await this.maybeDecryptConfig(this._store)
         this.migrate(this._store)
-        this.store = new ConfigProxy(this._store, this.defaults)
+        this.store = new ConfigProxy(this._store, this.defaults, this.epoch)
         this.vault.setStore(this.store.vault)
     }
 
@@ -246,6 +278,7 @@ export class ConfigService {
         // Scrub undefined values
         let cleanStore = JSON.parse(JSON.stringify(this._store))
         cleanStore = await this.maybeEncryptConfig(cleanStore)
+        this.epoch.bump()
         await this.platform.saveConfig(yaml.dump(cleanStore))
         this.emitChange()
     }
@@ -274,7 +307,7 @@ export class ConfigService {
     }
 
     /**
-     * Filters a list of Angular services to only include those provided
+     * Filters a list of services to only include those provided
      * by plugins that are enabled
      *
      * @typeparam T Base provider type
@@ -283,26 +316,14 @@ export class ConfigService {
         if (!services) {
             return []
         }
-        if (!this.servicesCache) {
-            this.servicesCache = {}
-            for (const imp of window['pluginModules']) {
-                const module = imp.ngModule || imp
-                if (module.ɵinj?.providers) {
-                    this.servicesCache[module.pluginName] = module.ɵinj.providers.map(provider => {
-                        return provider.useClass ?? provider.useExisting ?? provider
-                    })
-                }
-            }
-        }
         return services.filter(service => {
-            for (const pluginName in this.servicesCache) {
-                if (this.servicesCache[pluginName].includes(service.constructor)) {
-                    const id = `${pluginName}:${service.constructor.name}`
-                    return !this.store?.pluginBlacklist?.includes(pluginName)
-                        && !this.store?.providerBlacklist?.includes(id)
-                }
+            const pluginName = this.pluginRegistry?.pluginOf(service)
+            if (!pluginName) {
+                return true
             }
-            return true
+            const id = `${pluginName}:${service.constructor.name}`
+            return !this.store?.pluginBlacklist?.includes(pluginName)
+                && !this.store?.providerBlacklist?.includes(id)
         })
     }
 
@@ -318,6 +339,7 @@ export class ConfigService {
     }
 
     private emitChange (): void {
+        this.epoch.bump()
         this.vault.setStore(this.store.vault)
         this.changed.next()
     }

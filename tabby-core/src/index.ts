@@ -1,50 +1,28 @@
-import { NgModule, ModuleWithProviders, LOCALE_ID } from '@angular/core'
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule, NgbTooltipConfig } from '@ng-bootstrap/ng-bootstrap'
-import { NgxFilesizeModule } from 'ngx-filesize'
-import { DragDropModule } from '@angular/cdk/drag-drop'
-import { TranslateModule, TranslateCompiler, TranslateService, MissingTranslationHandler } from '@ngx-translate/core'
-import { TranslateMessageFormatCompiler, MESSAGE_FORMAT_CONFIG } from 'ngx-translate-messageformat-compiler'
+/**
+ * tabby-core: services, the tab model and the Solid UI layer, as a
+ * `definePlugin()` module (was the Angular `AppModule`).
+ */
+import { lastValueFrom } from 'rxjs'
+import { definePlugin, Injector, type Provider } from './di'
+import { ROOT_COMPONENT, NotificationsService, TranslateService } from './ui'
 
-import '@angular/localize/init'
-
-import { AppRootComponent } from './components/appRoot.component'
-import { CheckboxComponent } from './components/checkbox.component'
-import { TabBodyComponent } from './components/tabBody.component'
-import { PromptModalComponent } from './components/promptModal.component'
-import { SafeModeModalComponent } from './components/safeModeModal.component'
-import { StartPageComponent } from './components/startPage.component'
-import { TabHeaderComponent } from './components/tabHeader.component'
-import { TitleBarComponent } from './components/titleBar.component'
-import { ToggleComponent } from './components/toggle.component'
-import { WindowControlsComponent } from './components/windowControls.component'
-import { RenameTabModalComponent } from './components/renameTabModal.component'
-import { SelectorModalComponent } from './components/selectorModal.component'
-import { SplitTabComponent, SplitTabRecoveryProvider } from './components/splitTab.component'
-import { SplitTabSpannerComponent } from './components/splitTabSpanner.component'
-import { SplitTabDropZoneComponent } from './components/splitTabDropZone.component'
-import { SplitTabPaneLabelComponent } from './components/splitTabPaneLabel.component'
-import { UnlockVaultModalComponent } from './components/unlockVaultModal.component'
+import {
+    Theme, CLIHandler, TabRecoveryProvider, HotkeyProvider, ConfigProvider, PlatformService, FileProvider,
+    ProfilesService, ProfileProvider, QuickConnectProfileProvider, Profile, SelectorOption, SelectorService,
+    CommandProvider, PartialProfileGroup, ProfileGroup, HostWindowService, UpdaterService,
+} from './api'
+import { SplitTabRecoveryProvider } from './components/splitTab.component'
 import { WelcomeTabComponent } from './components/welcomeTab.component'
-import { TransfersMenuComponent } from './components/transfersMenu.component'
-import { ProfileIconComponent } from './components/profileIcon.component'
-
-import { AutofocusDirective } from './directives/autofocus.directive'
-import { AlwaysVisibleTypeaheadDirective } from './directives/alwaysVisibleTypeahead.directive'
-import { FastHtmlBindDirective } from './directives/fastHtmlBind.directive'
-import { DropZoneDirective } from './directives/dropZone.directive'
-import { CdkAutoDropGroup } from './directives/cdkAutoDropGroup.directive'
-
-import { Theme, CLIHandler, TabRecoveryProvider, HotkeyProvider, ConfigProvider, PlatformService, FileProvider, ProfilesService, ProfileProvider, QuickConnectProfileProvider, SelectorOption, Profile, SelectorService, CommandProvider, PartialProfileGroup, ProfileGroup } from './api'
+import { AppRoot } from './components/appRoot.component.tsx'
 
 import { AppService } from './services/app.service'
 import { ConfigService } from './services/config.service'
 import { VaultFileProvider } from './services/vault.service'
 import { HotkeysService } from './services/hotkeys.service'
-import { CustomMissingTranslationHandler, LocaleService, TabbyFormatedDatePipe } from './services/locale.service'
+import { LocaleService } from './services/locale.service'
 import { CommandService } from './services/commands.service'
+import { ThemesService } from './services/themes.service'
+import { LogService } from './services/log.service'
 
 import { NewTheme } from './theme'
 import { CoreConfigProvider } from './config'
@@ -53,11 +31,33 @@ import { LastCLIHandler, ProfileCLIHandler } from './cli'
 import { SplitLayoutProfilesService } from './profiles'
 import { CoreCommandProvider, TaskCompletionCommandProvider } from './commands'
 
-export function TranslateMessageFormatCompilerFactory (): TranslateMessageFormatCompiler {
-    return new TranslateMessageFormatCompiler()
-}
+export * from './di'
+export * from './ui'
+export * from './api'
+export { AppHotkeyProvider }
+export { WelcomeTabComponent }
+export { AppRoot }
+export { TabBody } from './components/tabBody.component.tsx'
+export { SplitTabView } from './components/splitTab.view'
+export { WelcomeTabView } from './components/welcomeTab.view'
+export { RenameTabModal } from './components/renameTabModal.component.tsx'
+export { UnlockVaultModal } from './components/unlockVaultModal.component.tsx'
+export type { UnlockVaultResult } from './components/unlockVaultModal.component.tsx'
 
-const PROVIDERS = [
+// Deprecations
+export type { ToolbarButton as IToolbarButton, HotkeyDescription as IHotkeyDescription } from './api'
+
+/**
+ * The Solid UI layer on its own (modal host, toasts, i18n): no providers,
+ * its services are `providedIn: 'root'`. Kept as a separate plugin for tests
+ * and for the frontend's dev shell.
+ */
+export const coreUIPlugin = definePlugin({
+    id: 'tabby-core-ui',
+    providers: [],
+})
+
+const PROVIDERS: Provider[] = [
     { provide: HotkeyProvider, useClass: AppHotkeyProvider, multi: true },
     { provide: Theme, useClass: NewTheme, multi: true },
     { provide: ConfigProvider, useClass: CoreConfigProvider, multi: true },
@@ -68,201 +68,168 @@ const PROVIDERS = [
     { provide: ProfileProvider, useExisting: SplitLayoutProfilesService, multi: true },
     { provide: CommandProvider, useExisting: CoreCommandProvider, multi: true },
     { provide: CommandProvider, useExisting: TaskCompletionCommandProvider, multi: true },
-    {
-        provide: LOCALE_ID,
-        deps: [LocaleService],
-        useFactory: locale => locale.getLocale(),
-    },
-    {
-        provide: MESSAGE_FORMAT_CONFIG,
-        useValue: LocaleService.allLanguages.map(x => x.code),
-    },
+    { provide: ROOT_COMPONENT, useValue: AppRoot },
 ]
 
-/** @hidden */
-@NgModule({
-    imports: [
-        BrowserAnimationsModule,
-        CommonModule,
-        FormsModule,
-        NgbModule,
-        NgxFilesizeModule,
-        DragDropModule,
-        TranslateModule.forRoot({
-            defaultLanguage: 'en',
-            compiler: {
-                provide: TranslateCompiler,
-                useFactory: TranslateMessageFormatCompilerFactory,
+/** Was `AppModule.showSelector()` */
+async function showProfileSelector (injector: Injector, provider: ProfileProvider<Profile>): Promise<void> {
+    const selector = injector.get(SelectorService)
+    const profilesService = injector.get(ProfilesService)
+    const translate = injector.get(TranslateService)
+    if (selector.active) {
+        return
+    }
+    const profiles = (await profilesService.getProfiles()).filter(x => !x.isTemplate && x.type === provider.id)
+    const options: SelectorOption<void>[] = profiles.map(p => ({
+        ...profilesService.selectorOptionForProfile(p),
+        callback: () => profilesService.openNewTabForProfile(p),
+    }))
+    if (provider instanceof QuickConnectProfileProvider) {
+        options.push({
+            name: translate.instant('Quick connect'),
+            freeInputPattern: translate.instant('Connect to "%s"...'),
+            icon: 'fas fa-arrow-right',
+            description: `(${provider.name.toUpperCase()})`,
+            callback: query => {
+                const p = provider.quickConnect(query)
+                if (p) {
+                    profilesService.openNewTabForProfile(p)
+                }
             },
-            missingTranslationHandler: {
-                provide: MissingTranslationHandler,
-                useClass: CustomMissingTranslationHandler,
-            },
-        }),
-    ],
-    declarations: [
-        AppRootComponent,
-        CheckboxComponent,
-        PromptModalComponent,
-        StartPageComponent,
-        TabBodyComponent,
-        TabHeaderComponent,
-        TitleBarComponent,
-        ToggleComponent,
-        WindowControlsComponent,
-        RenameTabModalComponent,
-        SafeModeModalComponent,
-        AutofocusDirective,
-        FastHtmlBindDirective,
-        AlwaysVisibleTypeaheadDirective,
-        SelectorModalComponent,
-        SplitTabComponent,
-        SplitTabSpannerComponent,
-        SplitTabDropZoneComponent,
-        SplitTabPaneLabelComponent,
-        UnlockVaultModalComponent,
-        WelcomeTabComponent,
-        TransfersMenuComponent,
-        DropZoneDirective,
-        CdkAutoDropGroup,
-        ProfileIconComponent,
-        TabbyFormatedDatePipe,
-    ],
-    exports: [
-        AppRootComponent,
-        CheckboxComponent,
-        ToggleComponent,
-        PromptModalComponent,
-        AutofocusDirective,
-        DropZoneDirective,
-        FastHtmlBindDirective,
-        AlwaysVisibleTypeaheadDirective,
-        DragDropModule,
-        TranslateModule,
-        CdkAutoDropGroup,
-        ProfileIconComponent,
-        TabbyFormatedDatePipe,
-    ],
-})
-export default class AppModule { // eslint-disable-line @typescript-eslint/no-extraneous-class
-    constructor (
-        app: AppService,
-        config: ConfigService,
-        platform: PlatformService,
-        hotkeys: HotkeysService,
-        commands: CommandService,
-        ngbTooltipConfig: NgbTooltipConfig,
-        public locale: LocaleService,
-        private translate: TranslateService,
-        private profilesService: ProfilesService,
-        private selector: SelectorService,
-    ) {
-        app.ready$.subscribe(() => {
-            config.ready$.toPromise().then(() => {
-                if (config.store.enableWelcomeTab) {
-                    app.openNewTabRaw({ type: WelcomeTabComponent })
-                }
-            })
         })
-
-        platform.setErrorHandler(err => {
-            console.error('Unhandled exception:', err)
-        })
-
-        hotkeys.hotkey$.subscribe(async hotkey => {
-            if (hotkey.startsWith('profile.')) {
-                const id = hotkey.substring(hotkey.indexOf('.') + 1)
-                const profiles = await profilesService.getProfiles()
-                const profile = profiles.find(x => ProfilesService.getProfileHotkeyName(x) === id)
-                if (profile) {
-                    profilesService.openNewTabForProfile(profile)
-                }
-            } else if (hotkey.startsWith('profile-selectors.')) {
-                const id = hotkey.substring(hotkey.indexOf('.') + 1)
-                const provider = profilesService.getProviders().find(x => x.id === id)
-                if (!provider) {
-                    return
-                }
-                this.showSelector(provider).catch(() => null)
-            } else if (hotkey.startsWith('group-selectors.')) {
-                const id = hotkey.substring(hotkey.indexOf('.') + 1)
-                const groups = await this.profilesService.getProfileGroups({ includeProfiles: true })
-                const group = groups.find(x => x.id === id)
-                if (!group) {
-                    return
-                }
-                this.showGroupSelector(group).catch(() => null)
-            } else if (hotkey === 'command-selector') {
-                commands.showSelector().catch(() => null)
-            }
-        })
-
-        ngbTooltipConfig.openDelay = 750
-        ngbTooltipConfig.placement = 'top bottom auto'
-        ngbTooltipConfig.container = 'body'
     }
-
-    async showSelector (provider: ProfileProvider<Profile>): Promise<void> {
-        if (this.selector.active) {
-            return
-        }
-
-        let profiles = await this.profilesService.getProfiles()
-
-        profiles = profiles.filter(x => !x.isTemplate && x.type === provider.id)
-
-        const options: SelectorOption<void>[] = profiles.map(p => ({
-            ...this.profilesService.selectorOptionForProfile(p),
-            callback: () => this.profilesService.openNewTabForProfile(p),
-        }))
-
-        if (provider instanceof QuickConnectProfileProvider) {
-            options.push({
-                name: this.translate.instant('Quick connect'),
-                freeInputPattern: this.translate.instant('Connect to "%s"...'),
-                icon: 'fas fa-arrow-right',
-                description: `(${provider.name.toUpperCase()})`,
-                callback: query => {
-                    const p = provider.quickConnect(query)
-                    if (p) {
-                        this.profilesService.openNewTabForProfile(p)
-                    }
-                },
-            })
-        }
-
-        await this.selector.show(this.translate.instant('Select profile'), options)
-    }
-
-    async showGroupSelector (group: PartialProfileGroup<ProfileGroup>): Promise<void> {
-        if (this.selector.active) {
-            return
-        }
-
-        const profiles = group.profiles ?? []
-
-        const options: SelectorOption<void>[] = profiles.map(p => ({
-            ...this.profilesService.selectorOptionForProfile(p),
-            callback: () => this.profilesService.openNewTabForProfile(p),
-        }))
-
-        await this.selector.show(this.translate.instant('Select profile'), options)
-    }
-
-    static forRoot (): ModuleWithProviders<AppModule> {
-        return {
-            ngModule: AppModule,
-            providers: [
-                ...PROVIDERS,
-            ],
-        }
-    }
+    await selector.show(translate.instant('Select profile'), options)
 }
 
-export { AppRootComponent as bootstrap }
-export * from './api'
-export { AppHotkeyProvider }
+/** Was `AppModule.showGroupSelector()` */
+async function showGroupSelector (injector: Injector, group: PartialProfileGroup<ProfileGroup>): Promise<void> {
+    const selector = injector.get(SelectorService)
+    const profilesService = injector.get(ProfilesService)
+    if (selector.active) {
+        return
+    }
+    const options: SelectorOption<void>[] = (group.profiles ?? []).map(p => ({
+        ...profilesService.selectorOptionForProfile(p),
+        callback: () => profilesService.openNewTabForProfile(p),
+    }))
+    await selector.show(injector.get(TranslateService).instant('Select profile'), options)
+}
 
-// Deprecations
-export { ToolbarButton as IToolbarButton } from './api'
-export { HotkeyDescription as IHotkeyDescription } from './api'
+/**
+ * Startup wiring that used to live in the `AppModule` constructor and in the
+ * non-visual parts of `AppRootComponent`.
+ */
+function bootstrapCore (injector: Injector): void {
+    const app = injector.get(AppService)
+    const config = injector.get(ConfigService)
+    const platform = injector.get(PlatformService)
+    const hotkeys = injector.get(HotkeysService)
+    const commands = injector.get(CommandService)
+    const profilesService = injector.get(ProfilesService)
+    const hostWindow = injector.get(HostWindowService)
+    const logger = injector.get(LogService).create('main')
+    // Eagerly created as before: they react to config changes on their own
+    injector.get(LocaleService)
+    injector.get(ThemesService)
+
+    logger.info('v', platform.getAppVersion())
+
+    app.ready$.subscribe(() => {
+        lastValueFrom(config.ready$).then(() => {
+            if (config.store.enableWelcomeTab) {
+                app.openNewTabRaw({ type: WelcomeTabComponent })
+            }
+        })
+    })
+
+    platform.setErrorHandler(err => {
+        console.error('Unhandled exception:', err)
+    })
+
+    hotkeys.hotkey$.subscribe(async hotkey => {
+        if (hotkey.startsWith('profile.')) {
+            const id = hotkey.substring(hotkey.indexOf('.') + 1)
+            const profiles = await profilesService.getProfiles()
+            const profile = profiles.find(x => ProfilesService.getProfileHotkeyName(x) === id)
+            if (profile) {
+                profilesService.openNewTabForProfile(profile)
+            }
+        } else if (hotkey.startsWith('profile-selectors.')) {
+            const id = hotkey.substring(hotkey.indexOf('.') + 1)
+            const provider = profilesService.getProviders().find(x => x.id === id)
+            if (provider) {
+                showProfileSelector(injector, provider).catch(() => null)
+            }
+        } else if (hotkey.startsWith('group-selectors.')) {
+            const id = hotkey.substring(hotkey.indexOf('.') + 1)
+            const groups = await profilesService.getProfileGroups({ includeProfiles: true })
+            const group = groups.find(x => x.id === id)
+            if (group) {
+                showGroupSelector(injector, group).catch(() => null)
+            }
+        } else if (hotkey === 'command-selector') {
+            commands.showSelector().catch(() => null)
+        } else if (hotkey.startsWith('tab-')) {
+            const index = parseInt(hotkey.split('-')[1])
+            if (index <= app.tabs.length) {
+                app.selectTab(app.tabs[index - 1])
+            }
+        }
+    })
+
+    // Commit an in-progress MRU traversal when a modifier key is released
+    hotkeys.keyEvent$.subscribe(event => {
+        if (!(event instanceof KeyboardEvent) || event.type !== 'keyup') {
+            return
+        }
+        if (['Control', 'Meta', 'Alt', 'Shift'].includes(event.key)) {
+            app.commitMRUTraversal()
+        }
+    })
+
+    hostWindow.windowCloseRequest$.subscribe(() => {
+        app.closeWindow()
+    })
+
+    const safeModeReason = (globalThis as any).safeModeReason
+    if (safeModeReason) {
+        // TODO(ui-core): SafeModeModal
+        injector.get(NotificationsService).error('Tabby is running in safe mode: a plugin failed to load', String(safeModeReason))
+    }
+
+    lastValueFrom(config.ready$).then(() => {
+        app.emitReady()
+        const updater = injector.get(UpdaterService, null)
+        setInterval(() => {
+            if (config.store.enableAutomaticUpdates) {
+                updater?.check()
+            }
+        }, 3600 * 12 * 1000)
+    })
+
+    // While the window is being resized, suppress the split-pane layout transition
+    let resizeEndTimeout: any = null
+    window.addEventListener('resize', () => {
+        document.body.classList.add('resizing')
+        if (resizeEndTimeout) {
+            clearTimeout(resizeEndTimeout)
+        }
+        resizeEndTimeout = setTimeout(() => {
+            document.body.classList.remove('resizing')
+        }, 200)
+    })
+}
+
+/**
+ * The tabby-core plugin. A platform plugin (tabby-tauri, tabby-web) must
+ * provide `PlatformService`, `HostAppService`, `HostWindowService`,
+ * `LogService`, `UpdaterService`, `DockingService` and `Backend`.
+ */
+export const corePlugin = definePlugin({
+    id: 'tabby-core',
+    imports: [coreUIPlugin],
+    providers: PROVIDERS,
+    bootstrap: bootstrapCore,
+})
+
+export default corePlugin
