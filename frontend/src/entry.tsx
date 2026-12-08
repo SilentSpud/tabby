@@ -106,6 +106,9 @@ async function main () {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
         })
+        import('./connectionsProbe').then(probe => probe.runConnectionsProbe(result.injector)).catch(error => {
+            console.error('Connections probe failed:', error)
+        })
     }
     if (import.meta.hot) {
         import.meta.hot.dispose(() => result.dispose())
