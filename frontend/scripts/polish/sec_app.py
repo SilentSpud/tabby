@@ -147,3 +147,114 @@ def vault(ctx):
         ctx.check('vault: no password prompt was needed', not app.js("return !!document.querySelector('.modal input[type=password]')"))
     finally:
         app.quit()
+
+
+FIXTURE_PLUGIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'tabby-polish-probe-plugin')
+NPM_PLUGIN = os.environ.get('POLISH_NPM_PLUGIN', 'tabby-quick-buttons')
+
+
+def open_settings_page(ctx, app, page):
+    app.focus()
+    ctx.display.key('ctrl+comma')
+    wait_js(app, "document.querySelector('.settings-tab')", 5)
+    time.sleep(0.5)
+    click_el(ctx, app, '.settings-tab .nav-link', page)
+    time.sleep(0.5)
+
+
+def plugins(ctx):
+    """Install a real npm plugin from Settings > Plugins, load a Solid plugin from the plugins folder, uninstall"""
+    import shutil
+    ctx.write_config('enableWelcomeTab: false\nsidebarPlus:\n  enabled: false\n')
+    app = ctx.start()
+    d = ctx.display
+    try:
+        wait_js(app, f'{TERM}?.session?.open')
+        plugins_dir = app.js('return h.get(h.core.BOOTSTRAP_DATA).userPluginsPath')
+        ctx.check('plugins: the user plugins folder is known', bool(plugins_dir), plugins_dir)
+        open_settings_page(ctx, app, 'Plugins')
+        ok = wait_js(app, "document.querySelector('[data-testid=search-available]')", 5)
+        ctx.check('plugins: the plugins page opens', ok)
+        click_el(ctx, app, '[data-testid=search-available]')
+        time.sleep(0.3)
+        d.type(NPM_PLUGIN.replace('tabby-', ''))
+        name = NPM_PLUGIN.replace('tabby-', '')
+        ok = wait_js(app, f"document.querySelector('[data-plugin=\"{name}\"]')", 30)
+        ctx.check(f'plugins: searching the npm registry lists {NPM_PLUGIN}', ok)
+        ctx.shot('plugins-available')
+        click_el(ctx, app, f'[data-plugin="{name}"]')
+        time.sleep(0.5)
+        click_el(ctx, app, '[data-testid=install]')
+        target = os.path.join(plugins_dir, 'node_modules', NPM_PLUGIN, 'package.json')
+        for _ in range(120):
+            if os.path.exists(target):
+                break
+            time.sleep(0.5)
+        ctx.check(f'plugins: Get installs {NPM_PLUGIN} into the plugins folder', os.path.exists(target), target)
+        ok = wait_js(app, f"h.get(h.core.BOOTSTRAP_DATA) && !document.querySelector('.alert-danger')", 5)
+        ctx.check('plugins: no install error is shown', ok, app.js("return document.querySelector('.alert-danger')?.textContent ?? null"))
+        shutil.copytree(FIXTURE_PLUGIN, os.path.join(plugins_dir, 'node_modules', 'tabby-polish-probe-plugin'))
+    finally:
+        app.quit()
+
+    app = ctx.start(log_name='app2.log')
+    try:
+        wait_js(app, f'{APP}.tabs.length > 0', 20)
+        ok = wait_js(app, f"[...document.querySelectorAll('body *')].some(e => e.childElementCount === 0 && e.textContent.includes('could not be loaded') && e.textContent.includes('{NPM_PLUGIN}'))", 10)
+        ctx.check(f'plugins: {NPM_PLUGIN} (Angular-era) is reported as not loaded, the app still runs', ok,
+                  [line for line in app.log_text().splitlines() if NPM_PLUGIN in line][-2:])
+        ctx.shot('plugins-after-restart')
+        ok = wait_js(app, "globalThis.__polishProbePlugin === 'loaded'", 10)
+        ctx.check('plugins: a Solid plugin in the plugins folder loads after a restart', ok, app.js('return globalThis.__polishProbePlugin ?? null'))
+        greeting = app.js('return h.get(h.core.ConfigService).store.polishProbePlugin?.greeting ?? null')
+        ctx.check("plugins: the plugin's config defaults apply", greeting == 'hello from a plugin', greeting)
+        ok = wait_js(app, "document.querySelector('[data-command-id=\"polish-probe:hello\"]')?.getClientRects().length", 5)
+        ctx.check("plugins: the plugin's toolbar button is shown", ok)
+        if ok:
+            click_el(ctx, app, '[data-command-id="polish-probe:hello"]')
+            ctx.check("plugins: clicking the plugin's button runs its command", wait_js(app, 'globalThis.__polishProbePluginRan === true', 5))
+        d.key('Escape')
+        open_settings_page(ctx, app, 'Plugins')
+        click_el(ctx, app, '.plugins-settings-tab .nav-link', 'Installed')
+        time.sleep(0.5)
+        name = NPM_PLUGIN.replace('tabby-', '')
+        click_el(ctx, app, '.plugins-settings-tab input[type=text]')
+        time.sleep(0.3)
+        d.type(name)
+        time.sleep(0.5)
+        ok = click_el(ctx, app, f'[data-plugin="{name}"]')
+        ctx.check(f'plugins: {NPM_PLUGIN} is listed as installed', ok)
+        time.sleep(0.5)
+        ctx.shot('plugins-installed')
+        click_el(ctx, app, '[data-testid=uninstall]')
+        gone = os.path.join(plugins_dir, 'node_modules', NPM_PLUGIN)
+        for _ in range(60):
+            if not os.path.exists(gone):
+                break
+            time.sleep(0.5)
+        ctx.check(f'plugins: Uninstall removes {NPM_PLUGIN} from the plugins folder', not os.path.exists(gone))
+        ok = wait_js(app, f"!document.querySelector('[data-plugin=\"{name}\"]')", 5)
+        ctx.check('plugins: the uninstalled plugin leaves the Installed list', ok)
+    finally:
+        app.quit()
+
+
+def network(ctx):
+    """Requests the webview makes to outside services: GitHub releases (release notes), config sync API"""
+    ctx.write_config('enableWelcomeTab: false\nsidebarPlus:\n  enabled: false\n')
+    app = ctx.start()
+    try:
+        wait_js(app, f'{APP}.tabs.length > 0', 20)
+        r = app.js("""try { const r = await fetch('https://api.github.com/repos/eugeny/tabby/releases?page=1');
+            const j = await r.json(); return { status: r.status, count: j.length } } catch (e) { return { error: String(e) } }""")
+        ctx.check('network: GitHub releases fetch works from the webview', r.get('status') == 200 and r.get('count', 0) > 0, r)
+        app.js("""const s = h.get(h.core.AppService); const comp = h.settings?.ReleaseNotesComponent;
+            if (comp) s.openNewTabRaw({ type: comp }); return !!comp""")
+        ok = wait_js(app, "document.querySelectorAll('.release-notes h1').length > 0", 20)
+        ctx.check('network: the release notes tab shows releases', ok)
+        ctx.shot('release-notes')
+        r = app.js("""try { const r = await fetch('https://api.tabby.sh/api/1/user', { headers: { Authorization: 'Bearer invalid' } });
+            return { status: r.status } } catch (e) { return { error: String(e) } }""")
+        ctx.check('network: config sync API answers (CORS)', 'status' in r, r)
+    finally:
+        app.quit()

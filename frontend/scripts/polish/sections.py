@@ -2,7 +2,7 @@
 import os
 import time
 
-ALL = ['keys', 'cli', 'ssh', 'terminal', 'toolbar', 'recovery', 'vault']
+ALL = ['keys', 'cli', 'ssh', 'terminal', 'toolbar', 'recovery', 'vault', 'plugins', 'network']
 
 
 def find(name):

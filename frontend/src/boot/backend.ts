@@ -6,8 +6,10 @@
  * run in a plain browser with `BrowserBootBackend`.
  */
 export interface InstalledPlugin {
-    /** npm package name, e.g. `tabby-docker` */
+    /** npm package name, e.g. `tabby-docker` (the Tauri backend's PluginInfo has the short name here) */
     name: string
+    /** npm package name, when `name` is the short one (`plugins_list_installed` returns PluginInfo) */
+    packageName?: string
     version: string
     description?: string
     author?: string | { name?: string }

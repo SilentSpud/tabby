@@ -134,6 +134,12 @@ async function main () {
     for (const failure of result.failures) {
         console.warn(`Plugin ${failure.plugin.packageName} was not loaded:`, failure.error)
     }
+    if (result.failures.length) {
+        // Tell the user too: an Angular-era plugin from npm installs fine but cannot load here
+        const names = result.failures.map(x => x.plugin.packageName).join(', ')
+        const details = result.failures.map(x => String((x.error as Error)?.message ?? x.error)).join('\n')
+        setTimeout(() => result.injector.get(tabbyCore.NotificationsService).error(`Some plugins could not be loaded: ${names}`, details), 1000)
+    }
     if (!WEB_FLAVOUR && platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
