@@ -31,6 +31,12 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
             // the browser platform plugin for the tabby-web server (`--mode web`)
             { find: /^tabby-web$/, replacement: path.join(repoRoot, 'tabby-web/src/index.ts') },
+            // ported built-in packages (definePlugin() modules)
+            { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
+            // TODO(ui-settings): point at src/index.ts once tabby-settings is a definePlugin() module;
+            // until then only its framework-free API (SettingsTabProvider) is reachable
+            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/api.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // While a component exists as both `x.component.ts` (Angular) and

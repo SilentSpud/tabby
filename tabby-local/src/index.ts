@@ -1,40 +1,27 @@
-import { NgModule } from '@angular/core'
-import { CommonModule } from '@angular/common'
-import { FormsModule } from '@angular/forms'
-import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
-import { ToastrModule } from 'ngx-toastr'
-
-import TabbyCorePlugin, { TabRecoveryProvider, ConfigProvider, HotkeyProvider, CLIHandler, ProfileProvider, CommandProvider } from 'tabby-core'
-import TabbyTerminalModule from 'tabby-terminal'
+/**
+ * tabby-local: local shell tabs, shell/profile providers, CLI handlers, as a
+ * `definePlugin()` module (was the Angular `LocalTerminalModule`).
+ */
+import corePlugin, { TabRecoveryProvider, ConfigProvider, HotkeyProvider, CLIHandler, ProfileProvider, CommandProvider, definePlugin } from 'tabby-core'
+import terminalPlugin from 'tabby-terminal'
 import { SettingsTabProvider } from 'tabby-settings'
 
 import { TerminalTabComponent } from './components/terminalTab.component'
-import { ShellSettingsTabComponent } from './components/shellSettingsTab.component'
-import { EnvironmentEditorComponent } from './components/environmentEditor.component'
-import { LocalProfileSettingsComponent } from './components/localProfileSettings.component'
-import { CommandLineEditorComponent } from './components/commandLineEditor.component'
-
 import { TerminalService } from './services/terminal.service'
-
 import { RecoveryProvider } from './recoveryProvider'
 import { ShellSettingsTabProvider } from './settings'
 import { TerminalConfigProvider } from './config'
 import { LocalTerminalHotkeyProvider } from './hotkeys'
-
 import { AutoOpenTabCLIHandler, OpenPathCLIHandler, TerminalCLIHandler } from './cli'
 import { LocalProfilesService } from './profiles'
 import { LocalCommandProvider } from './commands'
+import { EnvironmentEditor } from './components/environmentEditor.component'
+import { CommandLineEditor } from './components/commandLineEditor.component'
+import { LocalProfileSettings } from './components/localProfileSettings.component'
 
-/** @hidden */
-@NgModule({
-    imports: [
-        CommonModule,
-        FormsModule,
-        NgbModule,
-        ToastrModule,
-        TabbyCorePlugin,
-        TabbyTerminalModule,
-    ],
+export const localPlugin = definePlugin({
+    id: 'tabby-local',
+    imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: SettingsTabProvider, useClass: ShellSettingsTabProvider, multi: true },
 
@@ -43,27 +30,20 @@ import { LocalCommandProvider } from './commands'
         { provide: ConfigProvider, useClass: TerminalConfigProvider, multi: true },
         { provide: HotkeyProvider, useClass: LocalTerminalHotkeyProvider, multi: true },
 
-        { provide: ProfileProvider, useClass: LocalProfilesService, multi: true },
+        { provide: ProfileProvider, useExisting: LocalProfilesService, multi: true },
 
         { provide: CLIHandler, useClass: TerminalCLIHandler, multi: true },
         { provide: CLIHandler, useClass: OpenPathCLIHandler, multi: true },
         { provide: CLIHandler, useClass: AutoOpenTabCLIHandler, multi: true },
     ],
-    declarations: [
-        TerminalTabComponent,
-        ShellSettingsTabComponent,
-        EnvironmentEditorComponent,
-        CommandLineEditorComponent,
-        LocalProfileSettingsComponent,
-    ],
-    exports: [
-        TerminalTabComponent,
-        EnvironmentEditorComponent,
-        CommandLineEditorComponent,
-    ],
 })
-export default class LocalTerminalModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
+
+export default localPlugin
 
 export { TerminalTabComponent }
 export { TerminalService }
+export { LocalProfilesService }
+export { EnvironmentEditor, EnvironmentEditor as EnvironmentEditorComponent }
+export { CommandLineEditor, CommandLineEditor as CommandLineEditorComponent }
+export { LocalProfileSettings, LocalProfileSettings as LocalProfileSettingsComponent }
 export * from './api'

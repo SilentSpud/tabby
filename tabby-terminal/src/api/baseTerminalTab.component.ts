@@ -1,105 +1,73 @@
 import { Observable, Subject, first, auditTime, debounce, interval } from 'rxjs'
 import colors from 'ansi-colors'
-import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
-import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
-import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, stringToBytes, bytesEqual } from 'tabby-core'
+import {
+    AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
+    LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService,
+    ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, Injectable,
+    Injector, Version, stringToBytes, bytesEqual,
+} from 'tabby-core'
+import bellSound from '../bell.ogg?url'
 
 import { BaseSession } from '../session'
 import { TerminalNotification } from '../middleware/oscProcessing'
+import { Frontend } from '../frontends/frontend'
+import { XTermFrontend, XTermWebGLFrontend } from '../frontends/xtermFrontend'
+import { shouldUseWebGL } from '../frontends/webglSupport'
+import { ResizeEvent, BaseTerminalProfile } from './interfaces'
+import { TerminalDecorator } from './decorator'
+import { MultifocusService } from '../services/multifocus.service'
+import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
+import { TerminalSpinner } from '../spinner'
+import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
 
 /** Progress reported via OSC 9;4 is removed if the program doesn't update it for this long */
 const REPORTED_PROGRESS_TIMEOUT = 15000
 /** Most OSC 99 notifications kept around so that the program can close them */
 const MAX_CLOSABLE_NOTIFICATIONS = 16
 
-import { Frontend } from '../frontends/frontend'
-import { XTermFrontend, XTermWebGLFrontend } from '../frontends/xtermFrontend'
-import { shouldUseWebGL } from '../frontends/webglSupport'
-import { ResizeEvent, BaseTerminalProfile } from './interfaces'
-import { TerminalDecorator } from './decorator'
-import { SearchPanelComponent } from '../components/searchPanel.component'
-import { MultifocusService } from '../services/multifocus.service'
-import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
-import { TerminalSpinner } from '../spinner'
-
-
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
 const OSC_FOCUS_IN = stringToBytes('\x1b[I')
 const OSC_FOCUS_OUT = stringToBytes('\x1b[O')
 
+/** Angular's `ElementRef` shape, kept for code that reads `tab.element.nativeElement` / `tab.content.nativeElement` */
+export interface ElementRefLike<T extends HTMLElement = HTMLElement> {
+    readonly nativeElement: T
+}
+
 /**
- * A class to base your custom terminal tabs on
+ * A class to base your custom terminal tabs on.
+ *
+ * A plain tab class (CONTRACTS.md 3.6): state and logic live here, the DOM is
+ * rendered by [[BaseTerminalTabView]] (`static view`). Subclasses that add
+ * UI (a toolbar, side panels) set their own `static view`, which wraps
+ * `<BaseTerminalTabView tab={props.tab}>…</BaseTerminalTabView>`.
+ *
+ * Fields the view shows (`showSearchPanel`, `pinToolbar`, `revealToolbar`,
+ * `backgroundColor`, `frontendIsReady`, `zoom`, `liveSession`) are reactive.
+ * `enableToolbar` and `session` stay plain fields so that subclasses can
+ * redeclare them: set `enableToolbar` before the first render (a field
+ * initializer or `ngOnInit()`), and read the session reactively through
+ * [[liveSession]] (its `open` is reactive too, see [[BaseSession]]).
  */
-@Component({ template: '' })
-export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends BaseTabComponent implements OnInit, OnDestroy {
-    static template: string = require('../components/baseTerminalTab.component.pug')
-    static styles: string[] = [require('../components/baseTerminalTab.component.scss')]
-    static animations: AnimationTriggerMetadata[] = [
-        trigger('toolbarSlide', [
-            transition(':enter', [
-                style({
-                    transform: 'translateY(-25%)',
-                    opacity: '0',
-                }),
-                animate('100ms ease-out', style({
-                    transform: 'translateY(0%)',
-                    opacity: '1',
-                })),
-            ]),
-            transition(':leave', [
-                animate('100ms ease-out', style({
-                    transform: 'translateY(-25%)',
-                    opacity: '0',
-                })),
-            ]),
-        ]),
-        trigger('panelSlide', [
-            transition(':enter', [
-                style({
-                    transform: 'translateY(25%)',
-                    opacity: '0',
-                }),
-                animate('100ms ease-out', style({
-                    transform: 'translateY(0%)',
-                    opacity: '1',
-                })),
-            ]),
-            transition(':leave', [
-                animate('100ms ease-out', style({
-                    transform: 'translateY(25%)',
-                    opacity: '0',
-                })),
-            ]),
-        ]),
-    ]
+@Injectable()
+export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends BaseTabComponent {
+    static view = BaseTerminalTabView
+    static hostTag = 'terminal-tab'
 
     session: BaseSession|null = null
     savedState?: any
     savedStateIsLive = false
 
-    @Input() zoom = 0
-
-    @Input() showSearchPanel = false
-
-    /** @hidden */
-    @ViewChild('content') content
-
-    /** @hidden */
-    @HostBinding('style.background-color') backgroundColor: string|null = null
-
-    /** @hidden */
-    @HostBinding('class.toolbar-enabled') enableToolbar = false
-
-    /** @hidden */
-    @HostBinding('class.toolbar-pinned') pinToolbar = false
-
-    /** @hidden */
-    @HostBinding('class.toolbar-revealed') revealToolbar = false
+    /** Whether the tab shows a toolbar (subclasses set this before the first render) */
+    enableToolbar = false
 
     frontend?: Frontend
 
-    /** @hidden */
-    frontendIsReady = false
+    /**
+     * The element the frontend renders into, set by the view (was an Angular
+     * `@ViewChild('content')`).
+     */
+    content?: ElementRefLike
 
     frontendReady = new Subject<void>()
     size: ResizeEvent
@@ -118,12 +86,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     alternateScreenActive = false
 
-    @ViewChild(SearchPanelComponent, { 'static': false }) searchPanel?: SearchPanelComponent
-
     // Deps start
     config: ConfigService
-    element: ElementRef
-    protected zone: NgZone
     protected app: AppService
     protected hostApp: HostAppService
     protected hotkeys: HotkeysService
@@ -138,6 +102,9 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected commands: CommandService
     // Deps end
 
+    /** Version signal behind the reactive view state */
+    protected viewState = new Version('terminal-tab')
+
     protected logger: Logger
     protected output = new Subject<string>()
     protected binaryOutput = new Subject<Uint8Array>()
@@ -150,6 +117,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private closableNotifications = new Map<string, Notification>()
     private termContainerSubscriptions = new SubscriptionContainer()
     private sessionHandlers = new SubscriptionContainer()
+    private searchFocusRequested = new Subject<string>()
+    private viewAttached = false
     private spinner = new TerminalSpinner(x => {
         try {
             if (!this.frontend) {
@@ -168,6 +137,43 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }, 1000)
 
     private frontendWriteLock = Promise.resolve()
+
+    private _zoom = 0
+    private _showSearchPanel = false
+    private _backgroundColor: string|null = null
+    private _pinToolbar = false
+    private _revealToolbar = false
+    private _frontendIsReady = false
+
+    get zoom (): number { this.viewState.track(); return this._zoom }
+    set zoom (value: number) { this._zoom = value; this.viewState.bump() }
+
+    get showSearchPanel (): boolean { this.viewState.track(); return this._showSearchPanel }
+    set showSearchPanel (value: boolean) { this._showSearchPanel = value; this.viewState.bump() }
+
+    /** @hidden */
+    get backgroundColor (): string|null { this.viewState.track(); return this._backgroundColor }
+    set backgroundColor (value: string|null) {
+        if (value !== this._backgroundColor) {
+            this._backgroundColor = value
+            this.viewState.bump()
+        }
+    }
+
+    /** @hidden */
+    get pinToolbar (): boolean { this.viewState.track(); return this._pinToolbar }
+    set pinToolbar (value: boolean) { this._pinToolbar = value; this.viewState.bump() }
+
+    /** @hidden */
+    get revealToolbar (): boolean { this.viewState.track(); return this._revealToolbar }
+    set revealToolbar (value: boolean) { this._revealToolbar = value; this.viewState.bump() }
+
+    /** @hidden */
+    get frontendIsReady (): boolean { this.viewState.track(); return this._frontendIsReady }
+    set frontendIsReady (value: boolean) { this._frontendIsReady = value; this.viewState.bump() }
+
+    /** The current [[session]], reactive in Solid computations */
+    get liveSession (): BaseSession|null { this.viewState.track(); return this.session }
 
     get input$ (): Observable<Uint8Array> {
         if (!this.frontend) {
@@ -197,19 +203,46 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     get sessionChanged$ (): Observable<BaseSession|null> { return this.sessionChanged }
 
-    constructor (protected injector: Injector) {
+    /**
+     * Fires when the search panel should take focus, with the text to prefill
+     * (the current selection, may be empty).
+     * @hidden
+     */
+    get searchFocusRequested$ (): Observable<string> { return this.searchFocusRequested }
+
+    /**
+     * The tab's host element as an `ElementRef`-like object (was the
+     * component's injected `ElementRef`). Throws before the first render.
+     */
+    get element (): ElementRefLike {
+        const tab = this
+        return {
+            get nativeElement (): HTMLElement {
+                const host = tab.hostElement
+                if (!host) {
+                    throw new Error('The terminal tab has not been rendered yet')
+                }
+                return host
+            },
+        }
+    }
+
+    /** Was `@HostBinding('class.with-title-inset')`; reactive through the config store */
+    get hasTitleInset (): boolean {
+        return this.hostApp.platform === Platform.macOS && this.config.store.appearance.tabsLocation !== 'top' && this.config.store.appearance.frame === 'thin'
+    }
+
+    constructor (injector: Injector) {
         super(injector)
 
         this.config = injector.get(ConfigService)
-        this.element = injector.get(ElementRef)
-        this.zone = injector.get(NgZone)
         this.app = injector.get(AppService)
         this.hostApp = injector.get(HostAppService)
         this.hotkeys = injector.get(HotkeysService)
         this.platform = injector.get(PlatformService)
         this.notifications = injector.get(NotificationsService)
         this.log = injector.get(LogService)
-        this.decorators = injector.get<any>(TerminalDecorator, null, InjectFlags.Optional) as TerminalDecorator[]
+        this.decorators = injector.getAll(TerminalDecorator)
         this.hostWindow = injector.get(HostWindowService)
         this.translate = injector.get(TranslateService)
         this.multifocus = injector.get(MultifocusService)
@@ -292,11 +325,15 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.bellPlayer = document.createElement('audio')
-        this.bellPlayer.src = require('../bell.ogg')
-        this.bellPlayer.load()
+        this.bellPlayer.src = bellSound
+        this.bellPlayer.preload = 'auto'
     }
 
-    /** @hidden */
+    /**
+     * Runs before the first render, after the tab's inputs (`profile`, ...)
+     * are assigned. Creates the frontend; it is attached to the DOM once the
+     * view calls [[attachView]].
+     */
     ngOnInit (): void {
         this.pinToolbar = this.enableToolbar && (window.localStorage.pinTerminalToolbar ?? 'true') === 'true'
 
@@ -353,18 +390,6 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.alternateScreenActive = x
         })
 
-        setImmediate(async () => {
-            if (this.hasFocus) {
-                await this.frontend?.attach(this.content.nativeElement, this.profile)
-                this.frontend?.configure(this.profile)
-            } else {
-                this.focused$.pipe(first()).subscribe(async () => {
-                    await this.frontend?.attach(this.content.nativeElement, this.profile)
-                    this.frontend?.configure(this.profile)
-                })
-            }
-        })
-
         this.attachTermContainerHandlers()
 
         this.configure()
@@ -380,7 +405,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                 this.frontend?.visualBell()
             }
             if (this.config.store.terminal.bell === 'audible') {
-                this.bellPlayer.play()
+                this.bellPlayer.play().catch(() => null)
             }
             if (this.config.store.terminal.bellFlashFrame) {
                 this.hostWindow.flashFrame()
@@ -403,6 +428,32 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                     this.frontend.reactivate()
                 }
             })
+    }
+
+    /**
+     * Called by the view once its DOM is in the document (replaces the
+     * `setImmediate()` in the Angular `ngOnInit`): attaches the frontend to
+     * `content` now if the tab has focus, else on its first focus.
+     * @hidden
+     */
+    attachView (content: HTMLElement): void {
+        this.content = { nativeElement: content }
+        if (this.viewAttached) {
+            return
+        }
+        this.viewAttached = true
+        const attach = async () => {
+            if (!this.frontend || !this.content) {
+                return
+            }
+            await this.frontend.attach(this.content.nativeElement, this.profile)
+            this.frontend?.configure(this.profile)
+        }
+        if (this.hasFocus) {
+            attach()
+        } else {
+            this.focused$.pipe(first()).subscribe(() => attach())
+        }
     }
 
     protected onFrontendReady (): void {
@@ -541,16 +592,21 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     showSearch (): void {
         this.showSearchPanel = true
-        setImmediate(() => {
-            const input = this.element.nativeElement.querySelector('.search-input')
-            const selectedText = (this.frontend?.getSelection() ?? '').trim()
-            if (input && selectedText.length) {
-                input.value = selectedText
-            }
+        const selectedText = (this.frontend?.getSelection() ?? '').trim()
+        // The panel may not exist yet: it reads the request when it mounts
+        this.pendingSearchText = selectedText
+        this.searchFocusRequested.next(selectedText)
+    }
 
-            input?.focus()
-            input?.select()
-        })
+    /**
+     * Text to prefill when the search panel mounts, consumed by the panel.
+     * @hidden
+     */
+    pendingSearchText: string|null = null
+
+    hideSearch (): void {
+        this.showSearchPanel = false
+        this.frontend?.cancelSearch()
     }
 
     async copyCurrentPath (): Promise<void> {
@@ -573,10 +629,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     async destroy (): Promise<void> {
-        this.frontend?.detach(this.content.nativeElement)
+        if (this.content) {
+            this.frontend?.detach(this.content.nativeElement)
+        }
         this.frontend?.destroy()
         this.frontend = undefined
-        this.content.nativeElement.remove()
+        this.content?.nativeElement.remove()
         this.detachTermContainerHandlers()
         this.config.enabledServices(this.decorators).forEach(decorator => {
             try {
@@ -588,6 +646,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.output.complete()
         this.binaryOutput.complete()
         this.frontendReady.complete()
+        this.searchFocusRequested.complete()
 
         super.destroy()
         if (this.session?.open) {
@@ -656,11 +715,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             }
         }
 
-        this.termContainerSubscriptions.subscribe(this.frontend.title$, title => this.zone.run(() => {
+        this.termContainerSubscriptions.subscribe(this.frontend.title$, title => {
             if (!this.disableDynamicTitle) {
                 this.setTitle(title)
             }
-        }))
+        })
 
         this.termContainerSubscriptions.subscribe(this.focused$, () => this.frontend && (this.frontend.enableResizing = true))
         this.termContainerSubscriptions.subscribe(this.blurred$, () => this.frontend && (this.frontend.enableResizing = false))
@@ -722,11 +781,9 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.termContainerSubscriptions.subscribe(this.frontend.resize$.pipe(auditTime(100)), ({ columns, rows }) => {
             this.logger.debug(`Resizing to ${columns}x${rows}`)
             this.size = { columns, rows }
-            this.zone.run(() => {
-                if (this.session?.open) {
-                    this.session.resize(columns, rows)
-                }
-            })
+            if (this.session?.open) {
+                this.session.resize(columns, rows)
+            }
         })
 
         this.termContainerSubscriptions.subscribe(this.platform.displayMetricsChanged$, maybeConfigure)
@@ -745,6 +802,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.detachSessionHandlers()
             this.session = null
         }
+        this.viewState.bump()
         this.sessionChanged.next(session)
     }
 
@@ -760,10 +818,6 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     togglePinToolbar (): void {
         this.pinToolbar = !this.pinToolbar
         window.localStorage.pinTerminalToolbar = this.pinToolbar
-    }
-
-    @HostBinding('class.with-title-inset') get hasTitleInset (): boolean {
-        return this.hostApp.platform === Platform.macOS && this.config.store.appearance.tabsLocation !== 'top' && this.config.store.appearance.frame === 'thin'
     }
 
     protected attachSessionHandler <T> (observable: Observable<T>, handler: (v: T) => void): void {
@@ -828,6 +882,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             return
         }
         this.displayActivity()
+
+        if (typeof Notification === 'undefined') {
+            return
+        }
 
         const session = this.session
         const { id } = notification
@@ -896,9 +954,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.spinner.text = text
         }
         this.spinnerActive = true
-        this.zone.runOutsideAngular(() => {
-            this.spinner.start()
-        })
+        this.spinner.start()
     }
 
     protected stopSpinner (): void {
@@ -919,9 +975,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         } finally {
             this.spinnerPaused = false
             if (this.spinnerActive) {
-                this.zone.runOutsideAngular(() => {
-                    this.spinner.start()
-                })
+                this.spinner.start()
             }
         }
     }

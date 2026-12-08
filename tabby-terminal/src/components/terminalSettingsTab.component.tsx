@@ -1,0 +1,182 @@
+import { Show } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { ConfigService, HostAppService, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
+import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
+
+/** Settings > Terminal (was `TerminalSettingsTabComponent`) */
+export function TerminalSettingsTab (): JSX.Element {
+    const t = useTranslate()
+    const config = useService(ConfigService)
+    const hostApp = useService(HostAppService)
+    const platform = useService(PlatformService)
+    const terminal = () => config.store.terminal
+    const save = () => config.save()
+    const setTerminal = <K extends string>(key: K, value: unknown) => {
+        terminal()[key] = value
+        save()
+    }
+    const toggle = (key: string, title: string, description?: string) =>
+        <ToggleLine title={title} description={description} checked={!!terminal()[key]} onChange={v => setTerminal(key, v)} />
+
+    const isWeb = hostApp.platform === Platform.Web
+
+    const openWSLVolumeMixer = () => {
+        platform.openPath('sndvol.exe')
+        platform.exec('wsl.exe', ['tput', 'bel'])
+    }
+
+    return <div class='terminal-settings-tab content-box'>
+        <div>
+            <h3 class='mb-3'>{t('Rendering')}</h3>
+
+            <Show when={!isWeb}>
+                <FormLine title={t('Frontend')} description={t('Switches terminal frontend implementation (experimental)')}>
+                    <ValueSelect
+                        options={[
+                            { value: 'xterm-webgl', label: 'xterm (WebGL)' },
+                            { value: 'xterm', label: 'xterm (DOM)' },
+                        ]}
+                        value={terminal().frontend}
+                        onChange={v => setTerminal('frontend', v)}
+                    />
+                </FormLine>
+            </Show>
+
+            <FormLine title={t('Scrollback')} description={t('Number of lines kept in the buffer')}>
+                <input
+                    class='form-control'
+                    type='number'
+                    value={terminal().scrollbackLines}
+                    onInput={e => setTerminal('scrollbackLines', e.currentTarget.valueAsNumber)}
+                />
+            </FormLine>
+
+            {toggle('drawBoldTextInBrightColors', t('Draw bold text in bright colors'))}
+
+            <ToggleLine
+                title={t('Sixel graphics support (experimental)')}
+                description={t('Display images via Sixel escape sequences')}
+                checked={!!terminal().sixel}
+                onChange={v => { setTerminal('sixel', v); config.requestRestart() }}
+            />
+        </div>
+
+        <div class='mt-4'>
+            <h3>{t('Keyboard')}</h3>
+            {toggle('altIsMeta', t('Use {altKeyName} as the Meta key', { altKeyName }), t('Lets the shell handle Meta key instead of OS'))}
+            {toggle('scrollOnInput', t('Scroll on input'), t('Scrolls the terminal to the bottom on user input'))}
+        </div>
+
+        <div class='mt-4'>
+            <h3>{t('Mouse')}</h3>
+
+            <FormLine
+                title={t('Right click')}
+                description={terminal().rightClick === 'paste' ? t('Long-click for context menu') : undefined}
+            >
+                <ValueSelect
+                    options={[
+                        { value: 'off', label: t('Off') },
+                        { value: 'menu', label: t('Context menu') },
+                        { value: 'paste', label: t('Paste') },
+                        { value: 'clipboard', label: t('Paste if no selection, else copy') },
+                    ]}
+                    value={terminal().rightClick}
+                    onChange={v => setTerminal('rightClick', v)}
+                />
+            </FormLine>
+
+            <Show when={hostApp.platform === Platform.macOS}>
+                {toggle('rightClickSelectsWord', t('Select word on right click'))}
+            </Show>
+
+            {toggle('pasteOnMiddleClick', t('Paste on middle-click'))}
+
+            <FormLine title={t('Word separators')} description={t('Double-click selection will stop at these characters')}>
+                <input
+                    class='form-control'
+                    type='text'
+                    placeholder={' ()[]{}\'"'}
+                    value={terminal().wordSeparator}
+                    onInput={e => setTerminal('wordSeparator', e.currentTarget.value)}
+                />
+            </FormLine>
+
+            <Show when={config.store.clickableLinks}>
+                <FormLine title={t('Require a key to click links')} description={t('When enabled, links are only clickable while holding this key')}>
+                    <ValueSelect
+                        options={[
+                            { value: null, label: t('No modifier') },
+                            ...hostApp.platform !== Platform.macOS ? [{ value: 'ctrlKey', label: 'Ctrl' }] : [],
+                            { value: 'altKey', label: altKeyName },
+                            { value: 'shiftKey', label: 'Shift' },
+                            { value: 'metaKey', label: metaKeyName },
+                        ]}
+                        value={config.store.clickableLinks.modifier}
+                        onChange={v => { config.store.clickableLinks.modifier = v; save() }}
+                    />
+                </FormLine>
+            </Show>
+        </div>
+
+        <div class='mt-4'>
+            <h3>{t('Clipboard')}</h3>
+            {toggle('copyOnSelect', t('Copy on select'))}
+            {toggle('copyAsHTML', t('Copy with formatting'))}
+            {toggle('bracketedPaste', t('Bracketed paste (requires shell support)'), t('Prevents accidental execution of pasted commands'))}
+            {toggle('warnOnMultilinePaste', t('Warn on multi-line paste'), t('Show a confirmation box when pasting multiple lines'))}
+            {toggle('replaceNewlinesWithSpacesOnPaste', t('Replace line breaks with spaces'), t('Flatten pasted text into a single line for terminals that do not support multiline paste'))}
+            {toggle('trimWhitespaceOnPaste', t('Trim whitespace and newlines'), t('Remove whitespace and newlines around the copied text'))}
+        </div>
+
+        <div class='mt-4'>
+            <h3>{t('Sound')}</h3>
+
+            <FormLine title={t('Terminal bell')}>
+                <RadioGroup
+                    name='bell'
+                    options={[
+                        { value: 'off', id: 'bellOff', label: t('Off') },
+                        { value: 'visual', id: 'bellVisual', label: t('Visual') },
+                        { value: 'audible', id: 'bellAudible', label: t('Audible') },
+                    ]}
+                    value={terminal().bell}
+                    onChange={v => setTerminal('bell', v)}
+                />
+            </FormLine>
+
+            <Show when={!isWeb}>
+                {toggle('bellFlashFrame', t('Flash taskbar'), t('Flash the taskbar or dock icon when the terminal bell rings and the window is not focused'))}
+            </Show>
+
+            {toggle('desktopNotifications', t('Desktop notifications'), t('Show notifications sent by programs (OSC 9, 777 and 99) when their terminal is not focused'))}
+
+            <Show when={terminal().bell !== 'audible' && (terminal().profile || '').startsWith('wsl')}>
+                <div class='alert alert-info d-flex align-items-center'>
+                    <div class='me-auto'>{t('WSL terminal bell can only be muted via Volume Mixer')}</div>
+                    <button class='btn btn-secondary' onClick={openWSLVolumeMixer}>{t('Show Mixer')}</button>
+                </div>
+            </Show>
+        </div>
+
+        <div class='mt-4'>
+            <h3>{t('Startup')}</h3>
+            <Show when={!isWeb}>
+                {toggle('autoOpen', t('Auto-open a terminal on app start'))}
+            </Show>
+            <ToggleLine
+                title={t('Restore terminal tabs on app start')}
+                checked={!!config.store.recoverTabs}
+                onChange={v => { config.store.recoverTabs = v; save() }}
+            />
+        </div>
+
+        <Show when={hostApp.platform === Platform.Windows}>
+            <div class='mt-4'>
+                <h3>{t('Windows')}</h3>
+                {toggle('setComSpec', t('Set Tabby as %COMSPEC%'), t('Allows opening .bat files in tabs, but breaks some shells'))}
+                {toggle('windowsRefreshEnvironment', t('Refresh environment variables from registry'), t('Reload PATH and other variables from the Windows registry for each new session'))}
+            </div>
+        </Show>
+    </div>
+}

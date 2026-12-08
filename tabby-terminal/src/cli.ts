@@ -1,5 +1,5 @@
 import shellQuote from 'shell-quote'
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { CLIHandler, CLIEvent, AppService, HostWindowService, TranslateService, PlatformService } from 'tabby-core'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 

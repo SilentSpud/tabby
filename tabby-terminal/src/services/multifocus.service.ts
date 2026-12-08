@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { Subscription } from 'rxjs'
 import { SplitTabComponent, TranslateService, AppService } from 'tabby-core'

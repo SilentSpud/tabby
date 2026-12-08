@@ -1,9 +1,11 @@
-:host {
+// Root element of BaseTerminalTabView (was the Angular host, `:host`)
+.terminal-tab {
     flex: auto;
     display: flex;
     flex-direction: column;
-    // overflow: hidden;
     position: relative;
+    min-width: 0;
+    min-height: 0;
 
     &> .content {
         flex: auto;
@@ -22,7 +24,7 @@
 
     $toolbarHeight: 40px;
 
-    > terminal-toolbar {
+    > .terminal-toolbar {
         position: absolute;
         top: 0;
         left: 0;
@@ -30,7 +32,6 @@
         z-index: 4;
 
         opacity: 0;
-        transition: 0.25s opacity;
         will-change: transform;
         transform: translate(0, -100px);
         transition: 0.25s transform ease-out;
@@ -38,7 +39,7 @@
     }
 
     &.toolbar-revealed, &.toolbar-pinned {
-        > terminal-toolbar {
+        > .terminal-toolbar {
             opacity: 1;
             transform: translate(0, 0);
         }
@@ -52,16 +53,50 @@
         background: #00000047;
     }
 
-    &.toolbar-pinned > .terminal-toolbar-spacer {
+    &.toolbar-pinned > .terminal-tab-toolbar-spacer {
         width: 100%;
         height: $toolbarHeight;
+        flex: none;
+    }
+
+    &.with-title-inset {
+        padding-top: 20px;
+
+        > .terminal-toolbar {
+            padding-left: 90px;
+        }
+    }
+
+    // Was the Angular `toolbarSlide` animation
+    &.animated > .search-panel {
+        animation: terminal-search-panel-in 100ms ease-out;
     }
 }
 
-:host-context(.with-title-inset) {
-    padding-top: 20px;
+// Was the Angular `panelSlide` animation, for side panels that subclasses
+// render inside BaseTerminalTabView (e.g. the SFTP panel)
+.terminal-tab.animated > .terminal-panel-slide {
+    animation: terminal-panel-in 100ms ease-out;
+}
 
-    terminal-toolbar {
-        padding-left: 90px;
+@keyframes terminal-panel-in {
+    from {
+        transform: translateY(25%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0%);
+        opacity: 1;
+    }
+}
+
+@keyframes terminal-search-panel-in {
+    from {
+        transform: translateY(-25%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0%);
+        opacity: 1;
     }
 }
