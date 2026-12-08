@@ -2,7 +2,7 @@ import './tunnelsModal.component.scss'
 import { Component, Input } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap'
 import { ConfigService, NotificationsService, PartialProfile, Profile, ProfilesService } from 'tabby-core'
-import { ForwardedPortConfig, PortForwardType } from 'tabby-ssh'
+import { ForwardedPortConfig, PortForwardType } from '../host'
 import { formatTunnel } from '../tunnels'
 import { SidebarPlusI18nService } from '../i18n'
 

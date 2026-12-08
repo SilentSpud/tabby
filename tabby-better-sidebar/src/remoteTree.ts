@@ -1,5 +1,6 @@
 import { Backend, hostPath, posixPath } from 'tabby-core'
-import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
+import { SFTPFile } from './host'
+import { SftpPanelBase as SFTPPanelComponent } from './sftpPanelBase'
 import { readRemoteEntry } from './remoteEntry'
 
 /** The live SFTP transport, borrowed from the one member that publicly exposes its type. */

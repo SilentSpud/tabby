@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { ConfigService, PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
 import { SidebarSnippet, SidebarSnippetSettings } from './configProvider'
 import { SidebarPlusI18nService } from './i18n'

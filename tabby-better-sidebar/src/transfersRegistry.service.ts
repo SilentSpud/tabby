@@ -1,5 +1,7 @@
 import { filesize } from 'filesize'
-import { EventEmitter, Injectable, NgZone } from '@angular/core'
+import { EventEmitter, Injectable } from 'tabby-core'
+import { ReactiveController } from './reactive'
+import { changeZone } from './zone'
 import { ConfigService, FileDownload, FileTransfer, PlatformService } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 
@@ -194,7 +196,7 @@ function formatDuration (totalSeconds: number): string {
  * localStorage.
  */
 @Injectable({ providedIn: 'root' })
-export class SidebarPlusTransfersService {
+export class SidebarPlusTransfersService extends ReactiveController {
     entries: TransferEntry[] = []
     /** What the header badge shows — a field, not a getter, for the reason given above. */
     summary = ''
@@ -223,12 +225,14 @@ export class SidebarPlusTransfersService {
      */
     readonly changed = new EventEmitter<void>()
 
+    private zone = changeZone(() => this.$changed())
+
     constructor (
         platform: PlatformService,
         private config: ConfigService,
-        private zone: NgZone,
         private i18n: SidebarPlusI18nService,
     ) {
+        super()
         platform.fileTransferStarted$.subscribe(transfer => this.track(transfer))
     }
 

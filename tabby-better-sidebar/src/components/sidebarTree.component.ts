@@ -28,8 +28,8 @@ import {
     TAB_COLORS,
     TabsService,
 } from 'tabby-core'
-import { SettingsTabComponent } from 'tabby-settings'
-import { BaseTerminalTabComponent } from 'tabby-terminal'
+import { SettingsTabComponent } from '../host'
+import { BaseTerminalTabComponent } from '../host'
 import { SidebarPlusSettingsTabComponent } from './settingsTab.component'
 import { SidebarPlusSftpComponent } from './sftpPanel.component'
 import { SnippetsModalComponent, SnippetsModalResult } from './snippetsModal.component'
@@ -39,7 +39,7 @@ import { PasteGroupModalComponent, PasteResolution } from './pasteGroupModal.com
 import { FolderTransferDestination, FolderTransferModalComponent } from './folderTransferModal.component'
 import { TunnelsModalComponent } from './tunnelsModal.component'
 import { IconPickerModalComponent } from './iconPickerModal.component'
-import { ForwardedPortConfig, PortForwardType, SSHTabComponent } from 'tabby-ssh'
+import { ForwardedPortConfig, PortForwardType, SSHTabComponent } from '../host'
 
 /**
  * A live forward as the session holds it. The `ForwardedPort` class is not

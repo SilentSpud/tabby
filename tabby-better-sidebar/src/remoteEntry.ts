@@ -1,5 +1,6 @@
 import { posixPath } from 'tabby-core'
-import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
+import { SFTPFile } from './host'
+import { SftpPanelBase as SFTPPanelComponent } from './sftpPanelBase'
 
 /** The live SFTP transport, borrowed from the one member that publicly exposes its type. */
 type SftpSession = SFTPPanelComponent['sftp']

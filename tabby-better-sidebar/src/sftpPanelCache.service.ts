@@ -1,6 +1,6 @@
 import { ApplicationRef, ComponentRef, Injectable } from '@angular/core'
 import { Subject } from 'rxjs'
-import { SSHTabComponent } from 'tabby-ssh'
+import { SSHTabComponent } from './host'
 import type { SidebarPlusSftpBrowserComponent } from './components/sftpBrowser.component'
 
 type PanelRef = ComponentRef<SidebarPlusSftpBrowserComponent>

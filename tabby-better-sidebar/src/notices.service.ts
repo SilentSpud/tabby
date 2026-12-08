@@ -1,9 +1,9 @@
-import { Injectable } from '@angular/core'
-import { ToastrService } from 'ngx-toastr'
+import { toast } from 'solid-sonner'
+import { Injectable } from 'tabby-core'
 
 /**
  * How long a notice stays up. Tabby's own `notice()` hard-codes
- * `timeOut: 1000` — one second, which is fine for "copied to clipboard" and far
+ * a one-second duration, which is fine for "copied to clipboard" and far
  * too short for anything the user has to act on: "the file changed on the
  * server", "re-drag it to get the current version". Those were being missed.
  */
@@ -15,20 +15,19 @@ const ERROR_TIMEOUT = 15000
 /**
  * Notifications that last long enough to be read.
  *
- * Goes to `ToastrService` directly rather than to `NotificationsService`, whose
- * `notice()` fixes the duration and offers no way to change it. The service is
- * the very one Tabby injects — `ngx-toastr` is a webpack external — so these
- * toasts stack with Tabby's own and look identical; only the timing differs.
+ * Goes to solid-sonner's `toast()` directly rather than to
+ * `NotificationsService`, whose `notice()` fixes the duration and offers no
+ * way to change it. Same module instance and the same classes as Tabby's own
+ * toasts (`toast toast-info|error`), so they stack with them and look
+ * identical; only the timing differs.
  */
 @Injectable({ providedIn: 'root' })
 export class SidebarPlusNoticesService {
-    constructor (private toastr: ToastrService) { }
-
     notice (text: string, details?: string): void {
-        this.toastr.info(text, details, { timeOut: NOTICE_TIMEOUT })
+        toast(text, { description: details, duration: NOTICE_TIMEOUT, class: 'toast toast-info' })
     }
 
     error (text: string, details?: string): void {
-        this.toastr.error(text, details, { timeOut: ERROR_TIMEOUT })
+        toast(text, { description: details, duration: ERROR_TIMEOUT, class: 'toast toast-error' })
     }
 }

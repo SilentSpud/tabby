@@ -1,4 +1,4 @@
-import { ForwardedPortConfig, PortForwardType } from 'tabby-ssh'
+import { ForwardedPortConfig, PortForwardType } from './host'
 
 /**
  * Formatted here rather than through `ForwardedPort.toString()`: inheriting a

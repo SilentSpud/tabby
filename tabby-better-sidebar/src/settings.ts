@@ -1,5 +1,5 @@
-import { Injectable, Injector } from '@angular/core'
-import { SettingsTabProvider } from 'tabby-settings'
+import { Injectable, Injector } from 'tabby-core'
+import { SettingsTabProvider } from './host'
 
 import { SidebarPlusHostPanelComponent } from './components/hostPanel.component'
 import { SidebarPlusSettingsTabComponent } from './components/settingsTab.component'

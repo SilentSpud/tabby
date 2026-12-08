@@ -1,5 +1,4 @@
-import { Inject, Injectable } from '@angular/core'
-import { LocaleService, TranslateService } from 'tabby-core'
+import { Injectable, TranslateService } from 'tabby-core'
 
 import fr_FR from './fr-FR'
 import es_ES from './es-ES'
@@ -44,43 +43,23 @@ const TABLES: Record<string, Record<string, string>> = {
     'zh-CN': zh_CN,
 }
 
-/**
- * What this plugin uses of `TranslateService`, declared here for lack of
- * types: tabby-core re-exports the class from `@ngx-translate/core`, which is
- * not installed here, and `skipLibCheck` silently degenerates the type to
- * `any` (measured on the vault). This interface gives the three members we
- * use their checking back — notably `setTranslation()`'s third argument,
- * whose omission would ERASE all of Tabby's own translations.
- */
-interface TranslateApi {
-    langs: string[]
-    setTranslation (lang: string, translations: Record<string, string>, shouldMerge?: boolean): void
-    instant (key: string, params?: Record<string, any>): string
-}
-
 @Injectable({ providedIn: 'root' })
 export class SidebarPlusI18nService {
     constructor (
-        @Inject(TranslateService) private translate: TranslateApi,
-        private locale: LocaleService,
+        private translate: TranslateService,
     ) { }
 
     /**
-     * Hooks the tables onto Tabby's locale lifecycle. Called from the
-     * NgModule constructor — subscription only, nothing that can block the
+     * Hooks the tables onto Tabby's language lifecycle. Called from the
+     * plugin's bootstrap: subscription only, nothing that can block the
      * startup path.
+     *
+     * `lang$` replays the current language and emits after `use()` has
+     * loaded the language's own `.po` table, so merging here never runs
+     * ahead of Tabby's translations (see merge()).
      */
     install (): void {
-        this.locale.localeChanged$.subscribe((lang: string) => this.merge(lang))
-
-        // `localeChanged$` is a Subject, not a BehaviorSubject: it does not
-        // replay. If the locale was set before this service existed, nothing
-        // would arrive until the next language change — hence this catch-up,
-        // under the condition that makes it safe (see merge()).
-        const current = this.locale.getLocale()
-        if (this.translate.langs.includes(current)) {
-            this.merge(current)
-        }
+        this.translate.lang$.subscribe(lang => this.merge(lang))
     }
 
     /**
@@ -90,9 +69,9 @@ export class SidebarPlusI18nService {
      * `setTranslation()` REPLACES the language's table and the whole app
      * falls back to English. And never call this for a locale Tabby has not
      * loaded yet: `setTranslation()` registers the locale in
-     * `translate.langs`, and `LocaleService.setLocale()` only loads its .po
-     * `if (!translate.langs.includes(lang))` — registering first would skip
-     * Tabby's own translations for the session. Both measured on the vault.
+     * `translate.langs`, and `TranslateService.use()` only loads a .po for a
+     * language that has no table yet — registering first would skip
+     * Tabby's own translations for the session.
      */
     private merge (lang: string): void {
         const table = TABLES[lang]
@@ -109,11 +88,10 @@ export class SidebarPlusI18nService {
     }
 
     /**
-     * Translates in TypeScript code, where the `| translate` template pipe is
-     * not available: toasts, confirm dialogs, composed labels. Interpolation
-     * params use ngx-translate's `{{name}}` syntax in the source string.
+     * Translates a source string, with ICU `{name}` params. Reactive: read
+     * from a view, it re-renders when the language changes.
      */
     t (source: string, params?: Record<string, any>): string {
-        return this.translate.instant(source, params)
+        return this.translate.t(source, params)
     }
 }

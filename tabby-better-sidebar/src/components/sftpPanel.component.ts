@@ -14,7 +14,7 @@ import {
     createComponent,
 } from '@angular/core'
 import { AppService, BaseTabComponent, ConfigService, SplitTabComponent } from 'tabby-core'
-import { SSHTabComponent } from 'tabby-ssh'
+import { SSHTabComponent } from '../host'
 import { getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../tabs'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarPlusI18nService } from '../i18n'

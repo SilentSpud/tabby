@@ -1,5 +1,4 @@
-import { SSHTabComponent, SFTPPanelComponent, SFTPSession } from 'tabby-ssh'
-import { EditProfileModalComponent, SettingsTabComponent } from 'tabby-settings'
+import { SSHTabComponent, SFTPSession } from './host'
 import { TranslatableMessage } from './i18nMessage'
 import { checkProfileModalInputs } from './profileModal'
 
@@ -46,13 +45,16 @@ export interface HostPrecondition {
 /** Angular components and classes arrive as `undefined` when the host stops exporting them, never as a throw. */
 const isClass = (x: unknown): boolean => typeof x === 'function'
 
+/** The app root's window row (tabby-core's AppRoot), where the sidebar is inserted first. */
+export const MOUNT_CONTAINER_SELECTOR = '.app-root .window'
+
 export const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'mount-container',
         feature: { message: 'the sidebar itself' },
-        // The one host *DOM* dependency left after the profile edit route moved
-        // to the API. `SidebarPlusMountService` inserts its root node here.
-        check: () => !!document.querySelector('.window.h-100.d-flex'),
+        // The one host *DOM* dependency. `SidebarPlusMountService` inserts
+        // its root node at the start of the app root's `.window` row.
+        check: () => !!document.querySelector(MOUNT_CONTAINER_SELECTOR),
         fatal: true,
     },
     {
@@ -63,21 +65,14 @@ export const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'sftp-panel',
         feature: { message: 'the SFTP panel' },
-        check: () => isClass(SFTPPanelComponent) && isClass(SFTPSession),
+        // The browser itself is this package's own code since the Solid port
+        // (sftpPanelBase.ts); what it needs from tabby-ssh is the session.
+        check: () => isClass(SFTPSession),
     },
     {
         id: 'edit-profile-modal',
         feature: { message: 'profile creation and editing' },
-        // The class being there is not enough, and this was the one red point
-        // left after the 2026-08-03 pass: the two inputs the plugin assigns are
-        // declared in an augmentation that lies to TypeScript by construction
-        // (piège #17), so a rename in Tabby compiles clean here and opens an
-        // empty modal there. `checkProfileModalInputs()` asks Angular what the
-        // component really declares — and answers `unknown` rather than guess
-        // when it cannot tell, which is why only a settled `missing` fails.
-        check: () => isClass(EditProfileModalComponent)
-            && isClass(SettingsTabComponent)
-            && checkProfileModalInputs() !== 'missing',
+        check: () => checkProfileModalInputs() !== 'missing',
     },
 ]
 

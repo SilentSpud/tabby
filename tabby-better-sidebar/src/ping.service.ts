@@ -1,6 +1,8 @@
-import { Injectable, NgZone } from '@angular/core'
+import { Injectable } from 'tabby-core'
+import { ReactiveController } from './reactive'
+import { changeZone } from './zone'
 import { ConfigService } from 'tabby-core'
-import { SSHTabComponent } from 'tabby-ssh'
+import { SSHTabComponent } from './host'
 
 /** What the dot next to a session shows. */
 export type PingState = 'good'|'fair'|'poor'|'unknown'|'unavailable'
@@ -44,17 +46,20 @@ interface PingSample {
  * marked unavailable once and never probed again.
  */
 @Injectable({ providedIn: 'root' })
-export class SidebarPlusPingService {
+export class SidebarPlusPingService extends ReactiveController {
     private samples = new Map<SSHTabComponent, PingSample>()
     /** Probes in flight, so a slow answer cannot pile up behind itself. */
     private inFlight = new Set<SSHTabComponent>()
     /** Sessions whose server has no SFTP subsystem — asked once, never again. */
     private unavailable = new WeakSet<SSHTabComponent>()
 
+    private zone = changeZone(() => this.$changed())
+
     constructor (
         private config: ConfigService,
-        private zone: NgZone,
-    ) { }
+    ) {
+        super()
+    }
 
     /** 0 disables the whole thing, which is the default — see the settings tab. */
     get intervalMs (): number {
