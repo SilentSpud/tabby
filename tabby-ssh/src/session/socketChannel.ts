@@ -1,4 +1,4 @@
-import { Socket } from 'net'
+import type { Socket } from '../../../tabby-tauri/src/net'
 import { Subscription, Observable } from 'rxjs'
 import type { Channel } from 'russh'
 import type { Logger } from 'tabby-core'

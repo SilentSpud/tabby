@@ -1,10 +1,9 @@
 import stripAnsi from 'strip-ansi'
-import { SerialPortStream } from '@serialport/stream'
 import { LogService, NotificationsService } from 'tabby-core'
 import { Subject, Observable } from 'rxjs'
 import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
-import { SerialService } from './services/serial.service'
+import { SerialConnection, SerialService } from './services/serial.service'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
     options: SerialProfileOptions
@@ -42,7 +41,7 @@ class SlowFeedMiddleware extends SessionMiddleware {
 }
 
 export class SerialSession extends BaseSession {
-    serial: SerialPortStream|null
+    serial: SerialConnection|null
 
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
@@ -76,10 +75,8 @@ export class SerialSession extends BaseSession {
             this.profile.options.port = (await this.serialService.listPorts())[0].name
         }
 
-        const serial = this.serial = new SerialPortStream({
-            binding: this.serialService.detectBinding(),
+        const serial = this.serial = this.serialService.createConnection({
             path: this.profile.options.port,
-            autoOpen: false,
             baudRate: parseInt(this.profile.options.baudrate as any),
             dataBits: this.profile.options.databits,
             stopBits: this.profile.options.stopbits,
@@ -121,8 +118,8 @@ export class SerialSession extends BaseSession {
         this.open = true
         setTimeout(() => this.streamProcessor.start())
 
-        serial.on('readable', () => {
-            this.emitOutput(serial.read())
+        serial.on('data', data => {
+            this.emitOutput(data)
         })
 
         serial.on('end', () => {

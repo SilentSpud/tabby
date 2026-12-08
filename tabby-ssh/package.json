@@ -23,7 +23,6 @@
     "strip-ansi": "^7"
   },
   "dependencies": {
-    "@luminati-io/socksv5": "^0.0.7",
     "tmp-promise": "^3"
   },
   "peerDependencies": {

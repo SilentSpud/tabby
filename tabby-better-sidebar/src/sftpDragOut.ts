@@ -4,6 +4,7 @@ import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
 import { electronRemote } from './electronRemote'
+import { dragOutStart } from '../../tabby-tauri/src/dragout'
 import { readRemoteEntry } from './remoteEntry'
 import { downloadRemoteTree } from './remoteTree'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
@@ -149,8 +150,12 @@ export class SftpDragOut {
         const localPath = copy.localPath
         const remote = electronRemote()
         if (!remote) {
-            this.notifications.error(this.i18n.t('Dragging out to the OS is not available on this installation'))
-            return false
+            // Tauri: a native drag from Rust (crates/tabby-dragout). It starts asynchronously,
+            // while the button that began this gesture is still held.
+            dragOutStart([localPath], { icon: DRAG_ICON_DATA_URL }).catch(e => {
+                this.notifications.error(this.i18n.t('Could not start the drag'), String(e))
+            })
+            return true
         }
         try {
             remote.getCurrentWindow().webContents.startDrag({
