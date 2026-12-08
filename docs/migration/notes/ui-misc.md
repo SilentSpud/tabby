@@ -88,8 +88,12 @@ Merged `origin/migration/ws-ui-terminal` (b181e455, its public API commit).
   (were in the old pot): `Change tab color`, `Collapse group`, `Edit group`, `Edit profile`,
   `Expand group`, `Filter results` from tabby-better-sidebar, which passes them as plain strings — ui-sidebar
   should wrap them in `_()`/`t()`.
-- `npm run test:unit` 213/213; `cd frontend && npx vitest run` 138/138; `npm run typecheck`; `npx vite build`
-  and `npx vite build --mode web`.
+- **Tauri real app** (after merging tauri-solid with stream-unify and ui-core): `cargo build -p tabby-app
+  --features custom-protocol`, then the boot probe under xvfb reported `ok: true`, plugins
+  `tabby-core-ui, tabby-frontend, tabby-core, tabby-tauri, tabby-terminal, tabby-linkifier,
+  tabby-community-color-schemes`, `colorSchemes: 193` (from the community provider), PTY output, no errors.
+- `npm run test:unit` 212/212 (count after the merge); `cd frontend && npx vitest run` 153/153;
+  `npm run typecheck`; `npx vite build` and `npx vite build --mode web`; web e2e passes.
 
 ## How to test
 
