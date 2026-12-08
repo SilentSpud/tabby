@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../frontend",
+    
+    "paths": {
+      "tabby-core": ["../tabby-core/src/index.ts"],
+      "tabby-tauri": ["../tabby-tauri/src/index.ts"],
+      "tabby-ssh": ["../tabby-ssh/src/index.ts"],
+      "tabby-terminal": ["../tabby-terminal/src/index.ts"],
+      "tabby-settings": ["../tabby-settings/src/index.ts"]
+    }
+  },
+  "include": [
+    "./src/vite-env.d.ts",
+    "../tabby-better-sidebar/src/**/*.ts",
+    "../tabby-better-sidebar/src/**/*.tsx"
+  ]
+}
