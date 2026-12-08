@@ -1,19 +1,20 @@
-:host {
+split-tab-pane-label {
     position: absolute;
     pointer-events: none;
     z-index: 10;
     transition: .125s all;
 }
 
-:host:not(.positioned) {
+split-tab-pane-label:not(.positioned) {
     display: none;
 }
 
-:host-context(.no-animations),
-:host-context(.resizing) {
+.no-animations split-tab-pane-label,
+.resizing split-tab-pane-label {
     transition: none;
 }
 
+split-tab-pane-label {
 .custom-name {
     position: absolute;
     top: 6px;
@@ -32,7 +33,7 @@
     white-space: nowrap;
 }
 
-:host.minimized .custom-name {
+&.minimized .custom-name {
     display: none;
 }
 
@@ -59,7 +60,7 @@
     cursor: move;
 }
 
-:host.active {
+&.active {
     .custom-name {
         opacity: 0;
     }
@@ -76,4 +77,5 @@
 label {
     margin: 0;
     cursor: move;
+}
 }

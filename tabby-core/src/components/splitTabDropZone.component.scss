@@ -1,8 +1,9 @@
-:host {
+split-tab-drop-zone {
     position: absolute;
     display: flex;
     z-index: 5;
     padding: 15px;
+    pointer-events: auto;
     transition: all 125ms cubic-bezier(0, 0, 0.2, 1);
 
     > div {
@@ -16,7 +17,7 @@
         border: 1px solid rgba(255, 255, 255, .25);
         transition: all 125ms cubic-bezier(0, 0, 0.2, 1);
 
-        > ::ng-deep  * {
+        > * {
             display: none !important;
         }
     }
@@ -33,11 +34,6 @@
 
     &:not(.active) {
         pointer-events: none;
-        opacity: 0;
-    }
-
-    ::ng-deep tab-header {
-        // placeholders
         opacity: 0;
     }
 }

@@ -2,8 +2,10 @@ import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { firstBy } from 'thenby'
 import FuzzySearch from 'fuzzy-search'
 import type { SelectorOption } from '../api/selector'
-import { autofocus, useActiveModal } from '../ui'
-import './selectorModal.solid.scss'
+import { autofocus } from '../ui/refs'
+import { useActiveModal } from '../ui/modal'
+import { ProfileIcon } from './profileIcon.component'
+import './selectorModal.component.scss'
 
 export interface SelectorModalProps<T = unknown> {
     name: string
@@ -33,8 +35,6 @@ export function filterSelectorOptions<T> (options: SelectorOption<T>[], filter: 
  * Solid port of SelectorModalComponent (the profile / command selector).
  * Closes with the chosen option's `result` and then runs its `callback`;
  * Escape dismisses.
- *
- * TODO(ui-core): `profile-icon` for option icons (a plain `<i>` here).
  */
 export function SelectorModal<T> (props: SelectorModalProps<T>) {
     const modal = useActiveModal<T | undefined>()
@@ -123,7 +123,7 @@ export function SelectorModal<T> (props: SelectorModalProps<T>) {
                         ref={el => { items[i()] = el }}
                         onClick={() => select(option)}
                     >
-                        <i class={['icon', option.icon ?? '']} style={{ color: option.color ?? undefined }} />
+                        <ProfileIcon icon={option.icon} color={option.color} />
                         <div class='title me-2'>{optionText(option)}</div>
                         <Show when={option.description !== optionText(option)}>
                             <div class='description no-wrap text-muted'>{option.description}</div>
