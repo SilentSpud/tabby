@@ -2,6 +2,8 @@
   {"wait": 4, "shot": "web-boot.png",
    "js": "(() => { const w = document.getElementById('app').contentWindow; const d = w.document; return { requested: window.connectorRequested, bootError: d.querySelector('.boot-error')?.textContent ?? null, preload: !!d.querySelector('.preload-logo'), title: d.title, webPlugin: !!(w.__tabbyShared__ ?? {})['tabby-web'], welcome: d.body.innerText.includes('Thank you for downloading Tabby') } })()",
    "expect": {"requested": 1, "bootError": null, "preload": false, "title": "Welcome", "webPlugin": true, "welcome": true}},
+  {"js": "(() => { const core = document.getElementById('app').contentWindow.__tabbyShared__['tabby-core']; const inj = window.appInjector; const ids = inj.get(core.PLUGINS).map(p => p.id); const config = inj.get(core.ConfigService); return { plugins: ['tabby-core', 'tabby-web', 'tabby-terminal', 'tabby-linkifier', 'tabby-community-color-schemes'].every(id => ids.includes(id)), clickableLinks: config.store.clickableLinks.modifier === null, platform: inj.get(core.HostAppService).platform } })()",
+   "expect": {"plugins": true, "clickableLinks": true, "platform": "Web"}},
   {"js": "(() => { const w = document.getElementById('app').contentWindow; const web = w.__tabbyShared__['tabby-web']; w.__picked = []; web.showContextMenu([{ label: 'Copy', click: () => w.__picked.push('copy') }, { label: 'Paste', sublabel: 'Ctrl-Shift-V' }, { type: 'separator' }, { label: 'Disabled item', enabled: false }, { label: 'Word wrap', type: 'checkbox', checked: true }, { label: 'Split', submenu: [{ label: 'Right', click: () => w.__picked.push('right') }, { label: 'Down' }] }], { x: 1050, y: 600 }); return { shown: true } })()",
    "expect": {"shown": true}},
   {"wait": 0.5,

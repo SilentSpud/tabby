@@ -22,6 +22,8 @@ export interface WebConnector {
     saveConfig (content: string): Promise<void>|void
     getAppVersion (): string
     createSocket? (): WebConnectorSocket
+    /** Called with the root injector once all plugins have started (optional; used by tests and embedders) */
+    onAppStarted? (injector: unknown): void
     [key: string]: any
 }
 

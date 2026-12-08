@@ -15,6 +15,7 @@ const connector = {
     saveConfig: async content => { window.savedConfigs.push(content); localStorage.setItem('web-config', content) },
     getAppVersion: () => '1.0.0-web-test',
     createSocket: () => { throw new Error('no socket proxy in this test page') },
+    onAppStarted: injector => { window.appInjector = injector },
 }
 window.addEventListener('message', event => {
     if (event.data === 'request-connector') {

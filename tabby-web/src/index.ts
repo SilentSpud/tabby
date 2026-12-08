@@ -65,6 +65,10 @@ export function createWebPlatform (connector: WebConnector): WebPlatform {
             { provide: DockingService, useClass: WebDockingService },
             { provide: ConfigProvider, useClass: WebConfigProvider, multi: true },
         ],
+        bootstrap (injector) {
+            // bootstrap hooks run in plugin order; let the later ones finish first
+            queueMicrotask(() => connector.onAppStarted?.(injector))
+        },
     })
     return { plugin, backend }
 }

@@ -28,6 +28,8 @@
       "tabby-core": ["../tabby-core/src/index.ts"],
       "tabby-tauri": ["../tabby-tauri/src/index.ts"],
       "tabby-web": ["../tabby-web/src/index.ts"],
+      "tabby-linkifier": ["../tabby-linkifier/src/index.ts"],
+      "tabby-community-color-schemes": ["../tabby-community-color-schemes/src/index.ts"],
       "tabby-terminal": ["../tabby-terminal/src/index.ts"],
       "tabby-local": ["../tabby-local/src/index.ts"],
       "tabby-settings": ["../tabby-settings/src/api.ts"]

@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
             // the browser platform plugin for the tabby-web server (`--mode web`)
             { find: /^tabby-web$/, replacement: path.join(repoRoot, 'tabby-web/src/index.ts') },
+            { find: /^tabby-linkifier$/, replacement: path.join(repoRoot, 'tabby-linkifier/src/index.ts') },
+            { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'tabby-community-color-schemes/src/index.ts') },
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
             { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
@@ -95,6 +97,11 @@ export default defineConfig(({ mode }) => ({
                 inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
             },
         },
+        // @xterm/addon-ligatures ships only `lib/*.mjs` while its `main` names a .js
+        // file; Vitest's resolver follows `main` (the app build uses `module`)
+        alias: [
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
+        ],
         setupFiles: [path.join(here, 'src/test/setup.ts')],
         globals: false,
     },
