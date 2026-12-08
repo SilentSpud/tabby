@@ -29,13 +29,23 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
     })
 
     const emitUpdate = () => props.onChange(toModel(snapshot(state).vars))
+    /**
+     * Applies a structural edit and emits the result right away. Store writes
+     * are staged until the next flush, so the emitted model is computed from
+     * the edited copy rather than read back from the store.
+     */
+    const editAndEmit = (fn: (vars: Pair[]) => void) => {
+        const next = snapshot(state).vars.map(pair => ({ ...pair }))
+        fn(next)
+        setState(s => { fn(s.vars) })
+        props.onChange(toModel(next))
+    }
 
     const shouldShowExample = () => !state.vars.find(v => v.key.toLowerCase() === 'path')
 
     const addExample = () => {
         const value = hostInfo.platform === 'win32' ? 'C:\\Program Files\\Custom:%PATH%' : '/opt/custom:$PATH'
-        setState(s => { s.vars.push({ key: 'PATH', value }) })
-        emitUpdate()
+        editAndEmit(vars => { vars.push({ key: 'PATH', value }) })
     }
 
     return <div class='environment-editor' style={{ display: 'block' }}>
@@ -64,8 +74,7 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
                         onBlur={emitUpdate}
                     />
                     <button class='btn btn-secondary' onClick={() => {
-                        setState(s => { s.vars.splice(i, 1) })
-                        emitUpdate()
+                        editAndEmit(vars => { vars.splice(i, 1) })
                     }}>
                         <i class='fas fa-fw fa-trash' />
                     </button>

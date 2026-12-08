@@ -13,6 +13,8 @@ import * as solidWeb from '@solidjs/web'
 import * as rxjs from 'rxjs'
 import * as rxjsOperators from 'rxjs/operators'
 import * as tabbyCore from 'tabby-core'
+import * as tabbyTerminal from 'tabby-terminal'
+import * as tabbyLocal from 'tabby-local'
 import * as tabbySettings from 'tabby-settings'
 import { version as solidVersion } from 'solid-js/package.json'
 
@@ -31,10 +33,14 @@ registerSharedModule('@solidjs/web', solidWeb)
 registerSharedModule('rxjs', rxjs)
 registerSharedModule('rxjs/operators', rxjsOperators)
 registerSharedModule('tabby-core', tabbyCore)
+registerSharedModule('tabby-terminal', tabbyTerminal)
+registerSharedModule('tabby-local', tabbyLocal)
 registerSharedModule('tabby-settings', tabbySettings)
 
 interface PlatformChoice {
     plugin: PluginDefinition
+    /** Platform providers for built-in packages (tabby-terminal, tabby-local) */
+    extras?: PluginDefinition[]
     backend: BootBackend
     prepare?: () => Promise<Partial<BootstrapData>>
     inTauri: boolean
@@ -71,8 +77,10 @@ async function loadPlatform (): Promise<PlatformChoice> {
         const tauri = await import('tabby-tauri')
         tauri.forwardConsoleToLog()
         registerSharedModule('tabby-tauri', tauri)
+        const localIntegrations = await import('../../tabby-tauri/src/integrations.local')
         return {
             plugin: tauri.tauriPlugin,
+            extras: [localIntegrations.tauriLocalIntegrationsPlugin],
             backend: override ?? tauri.tauriBackend,
             prepare: () => tauri.prepareTauriBoot(),
             inTauri: true,
@@ -111,7 +119,7 @@ async function main () {
     const result = await boot({
         backend: platform.backend,
         prepare: platform.prepare,
-        builtins: builtinPlugins(platform.plugin),
+        builtins: builtinPlugins(platform.plugin, platform.extras),
         hostVersions: { 'solid-js': solidVersion, '@solidjs/web': solidVersion },
         onProgress: setProgress,
         mount: injector => {
@@ -126,6 +134,9 @@ async function main () {
     if (!WEB_FLAVOUR && platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
+        })
+        import('./terminalProbe').then(probe => probe.runTerminalProbe(result.injector)).catch(error => {
+            console.error('Terminal probe failed:', error)
         })
     }
     if (import.meta.hot) {

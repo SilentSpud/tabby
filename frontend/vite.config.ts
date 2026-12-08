@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'tabby-community-color-schemes/src/index.ts') },
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            // ships only an ESM build (lib/*.mjs) although its `main` names a .js file
+            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
             { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
             { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
             { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
