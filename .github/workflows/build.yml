@@ -112,6 +112,7 @@ jobs:
       run: npm run check:commands
 
   Linux:
+    name: Linux (${{ matrix.arch }})
     needs: [Lint, Rust]
     runs-on: ${{ matrix.os }}
     strategy:
@@ -194,6 +195,7 @@ jobs:
         path: dist/*.rpm
 
   macOS:
+    name: macOS (${{ matrix.arch }})
     needs: [Lint, Rust]
     runs-on: macos-15
     strategy:
@@ -276,6 +278,7 @@ jobs:
           dist/*.app.tar.gz*
 
   Windows:
+    name: Windows (${{ matrix.arch }})
     needs: [Lint, Rust]
     runs-on: windows-2022
     strategy:
