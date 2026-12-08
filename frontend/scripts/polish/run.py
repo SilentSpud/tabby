@@ -74,7 +74,7 @@ def main():
         ctx = Ctx(work, shots)
         print(f'== {name} ({work})', flush=True)
         try:
-            getattr(sections, name)(ctx)
+            sections.find(name)(ctx)
         except Exception as e:
             traceback.print_exc()
             ctx.check(f'{name}: no exception', False, str(e)[:500])
@@ -82,7 +82,7 @@ def main():
             ctx.fx.close()
             ctx.display.close()
         with open(f'{work}/report.json', 'w') as f:
-            json.dump(ctx.results, f, indent=2)
+            json.dump(ctx.results, f, indent=2, default=repr)
         failed = failed or not all(r['ok'] for r in ctx.results.values())
     sys.exit(1 if failed else 0)
 

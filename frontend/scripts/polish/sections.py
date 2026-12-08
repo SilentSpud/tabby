@@ -2,7 +2,22 @@
 import os
 import time
 
-ALL = ['keys', 'cli']
+ALL = ['keys', 'cli', 'ssh']
+
+
+def find(name):
+    """A section by name, from this module or a `sec_*` module"""
+    import importlib
+    if name in globals():
+        return globals()[name]
+    for mod in ('sec_ssh', 'sec_terminal', 'sec_app'):
+        try:
+            m = importlib.import_module(mod)
+        except ModuleNotFoundError:
+            continue
+        if hasattr(m, name):
+            return getattr(m, name)
+    raise KeyError(name)
 
 APP = 'h.get(h.core.AppService)'
 TERM = 'h.activeTerm()'

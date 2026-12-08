@@ -50,14 +50,19 @@ async def shell(process):
     user = process.get_extra_info('username')
     method = process.channel.get_connection().get_extra_info('method')
     process.stdout.write(f'auth-ok {user} via {method}\r\n')
-    try:
-        async for line in process.stdin:
-            line = line.rstrip('\r\n')
-            if line == 'exit':
-                break
-            process.stdout.write(f'echo: {line}\r\n')
-    except asyncssh.BreakReceived:
-        pass
+    while True:
+        try:
+            line = await process.stdin.readline()
+        except asyncssh.TerminalSizeChanged:
+            continue
+        except asyncssh.BreakReceived:
+            break
+        if not line:
+            break
+        line = line.rstrip('\r\n')
+        if line == 'exit':
+            break
+        process.stdout.write(f'echo: {line}\r\n')
     process.exit(0)
 
 

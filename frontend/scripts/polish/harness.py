@@ -286,7 +286,8 @@ Subsystem sftp internal-sftp
         return port
 
     def agent(self):
-        sock = f'{self.work}/agent.sock'
+        # unix socket paths are limited to ~107 bytes, the work dir can be longer
+        sock = os.path.join(tempfile.mkdtemp(prefix='tabby-agent-'), 'agent.sock')
         self.bg(['ssh-agent', '-D', '-a', sock])
         for _ in range(50):
             if os.path.exists(sock):
@@ -312,8 +313,9 @@ def echo_roundtrip(port, payload=b'ping', socks_target=None):
         reply = c.recv(10)
         assert reply[:2] == b'\x05\x00', f'socks connect reply {reply!r}'
     c.sendall(payload)
+    c.shutdown(socket.SHUT_WR)
     data = b''
-    while len(data) < len(payload) + 5:
+    while True:
         d = c.recv(65536)
         if not d:
             break
