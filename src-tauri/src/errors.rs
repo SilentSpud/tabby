@@ -39,13 +39,9 @@ impl Guard {
             .or_else(|| option_env!("SENTRY_DSN").map(str::to_string))
             .filter(|d| !d.is_empty());
         let guard = dsn.map(|dsn| {
-            sentry::init((
-                dsn,
-                sentry::ClientOptions {
-                    release: Some(env!("CARGO_PKG_VERSION").into()),
-                    ..Default::default()
-                },
-            ))
+            let mut options = sentry::ClientOptions::default();
+            options.release = Some(env!("CARGO_PKG_VERSION").into());
+            sentry::init((dsn, options))
         });
         Self { _sentry: guard }
     }
