@@ -227,9 +227,6 @@ describe('AppRoot', () => {
         expect(button.querySelector('svg.test-icon')).not.toBeNull()
         button.click()
         await settle()
-        console.log('DBG2', runToolbarCommand.mock.calls.length, button.isConnected)
-        await settle(100)
-        console.log('DBG3', runToolbarCommand.mock.calls.length)
         expect(runToolbarCommand).toHaveBeenCalled()
 
         const window = root.querySelector('.window')!
