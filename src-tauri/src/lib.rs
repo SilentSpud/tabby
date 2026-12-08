@@ -161,7 +161,11 @@ pub fn run() {
                     log::warn!("could not register the tabby:// scheme: {e}");
                 }
             }
+            // On Linux and Windows the URL arrives as an argument, through the startup argv or
+            // the single-instance callback; only macOS delivers it as an `open-url` event.
+            #[cfg(target_os = "macos")]
             let h = handle.clone();
+            #[cfg(target_os = "macos")]
             app.deep_link().on_open_url(move |event| {
                 let urls: Vec<String> = event.urls().iter().map(|u| u.to_string()).collect();
                 let cwd = std::env::current_dir()
