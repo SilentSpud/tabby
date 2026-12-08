@@ -74,7 +74,7 @@ export function WindowSettingsTab (): JSX.Element {
             />
         </FormLine>
 
-        <Show when={isPlatform(Platform.Web)}>
+        <Show when={isPlatform(Platform.Web) && store().web}>
             {toggleLine(t('Ask before closing the browser tab'), t('Prevents accidental closing'),
                 () => store().web.preventAccidentalTabClosure, v => { store().web.preventAccidentalTabClosure = v }, () => saveConfiguration())}
         </Show>

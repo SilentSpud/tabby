@@ -13,6 +13,8 @@ import * as solidWeb from '@solidjs/web'
 import * as rxjs from 'rxjs'
 import * as rxjsOperators from 'rxjs/operators'
 import * as tabbyCore from 'tabby-core'
+import * as tabbyTerminal from 'tabby-terminal'
+import * as tabbyLocal from 'tabby-local'
 import * as tabbySettings from 'tabby-settings'
 import * as tabbySsh from 'tabby-ssh'
 import { version as solidVersion } from 'solid-js/package.json'
@@ -32,28 +34,56 @@ registerSharedModule('@solidjs/web', solidWeb)
 registerSharedModule('rxjs', rxjs)
 registerSharedModule('rxjs/operators', rxjsOperators)
 registerSharedModule('tabby-core', tabbyCore)
+registerSharedModule('tabby-terminal', tabbyTerminal)
+registerSharedModule('tabby-local', tabbyLocal)
 registerSharedModule('tabby-settings', tabbySettings)
 registerSharedModule('tabby-ssh', tabbySsh)
 
 interface PlatformChoice {
     plugin: PluginDefinition
+    /** Platform providers for built-in packages (tabby-terminal, tabby-local) */
+    extras?: PluginDefinition[]
     backend: BootBackend
     prepare?: () => Promise<Partial<BootstrapData>>
     inTauri: boolean
 }
 
+/** `vite build --mode web` / `vite --mode web`: the Tabby Web flavour, without Tauri */
+const WEB_FLAVOUR = import.meta.env.MODE === 'web'
+
 /**
- * The Tauri platform inside the app, the browser stub platform under
- * `vite dev` in a browser. Both are split into their own chunks.
+ * Tabby Web (tabby-web): in the web flavour, or when the page provides a
+ * connector (`window.__connector__`), e.g. `vite dev` inside tabby-web.
+ */
+async function loadWebPlatform (override?: BootBackend): Promise<PlatformChoice> {
+    const web = await import('tabby-web')
+    const connector = await web.resolveWebConnector()
+    const { plugin, backend } = web.createWebPlatform(connector)
+    registerSharedModule('tabby-web', web)
+    return { plugin, backend: override ?? backend, inTauri: false }
+}
+
+/**
+ * The Tauri platform inside the app, Tabby Web with a connector, the browser
+ * stub platform under `vite dev` in a browser. Each is its own chunk.
  */
 async function loadPlatform (): Promise<PlatformChoice> {
     const override = (globalThis as any).__TABBY_BACKEND__ as BootBackend|undefined
+    if (WEB_FLAVOUR) {
+        return loadWebPlatform(override)
+    }
+    if ((globalThis as any).__connector__) {
+        return loadWebPlatform(override)
+    }
     if ((globalThis as any).__TAURI_INTERNALS__) {
         const tauri = await import('tabby-tauri')
         tauri.forwardConsoleToLog()
         registerSharedModule('tabby-tauri', tauri)
+        // SSH importers, private key locator and SFTP "edit locally"; imports the tabby-local integrations
+        const integrations = await import('../../tabby-tauri/src/integrations')
         return {
             plugin: tauri.tauriPlugin,
+            extras: [integrations.tauriIntegrationsPlugin],
             backend: override ?? tauri.tauriBackend,
             prepare: () => tauri.prepareTauriBoot(),
             inTauri: true,
@@ -92,7 +122,7 @@ async function main () {
     const result = await boot({
         backend: platform.backend,
         prepare: platform.prepare,
-        builtins: builtinPlugins(platform.plugin),
+        builtins: builtinPlugins(platform.plugin, platform.extras),
         hostVersions: { 'solid-js': solidVersion, '@solidjs/web': solidVersion },
         onProgress: setProgress,
         mount: injector => {
@@ -104,12 +134,15 @@ async function main () {
     for (const failure of result.failures) {
         console.warn(`Plugin ${failure.plugin.packageName} was not loaded:`, failure.error)
     }
-    if (platform.inTauri) {
+    if (!WEB_FLAVOUR && platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
         })
         import('./connectionsProbe').then(probe => probe.runConnectionsProbe(result.injector)).catch(error => {
             console.error('Connections probe failed:', error)
+        })
+        import('./terminalProbe').then(probe => probe.runTerminalProbe(result.injector)).catch(error => {
+            console.error('Terminal probe failed:', error)
         })
     }
     if (import.meta.hot) {

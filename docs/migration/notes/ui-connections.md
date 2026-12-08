@@ -32,6 +32,10 @@ Modals (Solid, open with `ModalService.open(C, props)`): `HostKeyPromptModal {se
   in tabby-ssh, tabby-telnet or tabby-serial (Angular peer dependencies removed from their package.json).
 - Each package's default export is `definePlugin()`, registered in `frontend/src/builtins.ts`.
   `tabby-ssh` is also a shared module in `entry.tsx`.
+- Registered at ui-misc's request: tabby-auto-sudo-password (its plugin now has
+  `imports: [corePlugin, terminalPlugin, sshPlugin]`). tabby-tauri's `tauriIntegrationsPlugin` (SSH importers,
+  private key locator, SFTP "edit locally") replaces `tauriLocalIntegrationsPlugin` in `entry.tsx`'s
+  platform extras; it imports the local plugin. In the app, all 16 plugins load (checked in the probe log).
 - Ported: the SSH, telnet and serial tab classes and Solid views (toolbar, SFTP panel slide, KI panel);
   host key, create-directory, delete and port forwarding modals; KI auth panel; SFTP panel; SSH settings
   tab; SSH, telnet and serial profile editors (with the serial port and baud typeaheads). The SSH session
@@ -40,7 +44,7 @@ Modals (Solid, open with `ModalService.open(C, props)`): `HostKeyPromptModal {se
   - `tabby-ssh/src/components/components.test.tsx` has 11 vitest cases.
   - `tabby-ssh/test/*.test.ts` (node) passes; the multiplexer test now stubs `tabby-core`.
   - frontend `tsc`, `vitest` and `vite build` are green.
-  - `npm run test:unit` is green except the known tabby-auto-sudo-password `ansi-colors` failure.
+  - `npm run test:unit` passes all 212 tests.
 - **Real app (`frontend/scripts/connectionsProbe.sh [screenshot-dir]`, report `ok: true`):**
   - **SSH:**
     - Connects to a non-root sshd on a random port with an ed25519 key and shows the host key modal.
@@ -78,21 +82,19 @@ don't own those crates. The probe passes only with that patch applied: `git appl
   comes too late.
 - Tab classes declare `static view: TabView`, so a subclass view's props type-check against the
   base's static side.
-- `frontend/vite.config.ts` has a test-only alias for `@xterm/addon-ligatures`. The package ships only
-  an `.mjs` behind `"module"`, which the vitest resolver ignores.
 
 ## Left
 
-- `tauriIntegrationsPlugin` (SSH importers, private key locator, SFTP "edit locally") is not in
-  builtins yet because it depends on tabby-local. ui-terminal or the coordinator should add it.
 - Port forwards and X11 or agent forwarding transport belong to stream-unify; the UI for them is
   ported but not exercised in the probe.
 - Password and keyboard-interactive auth are tested only with vitest. The probe uses key auth.
 
 ## Shared files I touched
 
-- `frontend/tsconfig.json` and `frontend/vite.config.ts`: aliases for tabby-ssh, tabby-telnet and
-  tabby-serial, plus the test alias.
-- `frontend/src/builtins.ts`: three plugins, plus the comment.
-- `frontend/src/entry.tsx`: the tabby-ssh shared module and the connections probe hook.
+- `frontend/tsconfig.json` and `frontend/vite.config.ts`: aliases for tabby-ssh, tabby-telnet,
+  tabby-serial and tabby-auto-sudo-password. The test alias for addon-ligatures is upstream's.
+- `frontend/src/builtins.ts`: four plugins, plus the comment.
+- `frontend/src/entry.tsx`: the tabby-ssh shared module, the connections probe hook, and
+  `tauriIntegrationsPlugin` in extras.
+- `tabby-auto-sudo-password/src/index.ts`: `imports` (ui-misc asked for this).
 - New: `frontend/src/connectionsProbe.ts` and `frontend/scripts/connectionsProbe.sh`.

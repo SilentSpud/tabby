@@ -1,14 +1,18 @@
-import colors from 'ansi-colors'
-import { Injectable } from '@angular/core'
-import { concatBytes, stringToBytes } from 'tabby-core'
+import { Injectable, concatBytes, stringToBytes } from 'tabby-core'
 import { TerminalDecorator, BaseTerminalTabComponent, XTermFrontend, SessionMiddleware } from 'tabby-terminal'
 import { SSHProfile, SSHTabComponent, PasswordStorageService } from 'tabby-ssh'
 import { SudoPromptMatcher } from './promptMatcher'
 
+const PASTE_HINT_LABEL = ' Tabby '
+const PASTE_HINT_TEXT = 'Press Enter to paste saved password'
+/** Black on bright black, then gray (what `ansi-colors` produced) */
+const PASTE_HINT = `\x1b[30m\x1b[100m${PASTE_HINT_LABEL}\x1b[49m\x1b[39m \x1b[90m${PASTE_HINT_TEXT}\x1b[39m`
+const PASTE_HINT_LENGTH = PASTE_HINT_LABEL.length + 1 + PASTE_HINT_TEXT.length
+
 export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     private pendingPasswordToPaste: string | null = null
-    private pasteHint = `${colors.black.bgBlackBright(' Tabby ')} ${colors.gray('Press Enter to paste saved password')}`
-    private pasteHintLength = colors.stripColor(this.pasteHint).length
+    private pasteHint = PASTE_HINT
+    private pasteHintLength = PASTE_HINT_LENGTH
     private promptMatcher = new SudoPromptMatcher()
     private promptGeneration = 0
     private closed = false

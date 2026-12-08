@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>tabby-web host (test)</title>
+<style>html, body, iframe { margin: 0; width: 100%; height: 100%; border: none; background: #111; }</style>
+</head>
+<body>
+<iframe id="app" src="app/index.html"></iframe>
+<script>
+// What the tabby-web server page provides to the app iframe
+window.savedConfigs = []
+const connector = {
+    loadConfig: async () => localStorage.getItem('web-config') ?? 'enableWelcomeTab: true\n',
+    saveConfig: async content => { window.savedConfigs.push(content); localStorage.setItem('web-config', content) },
+    getAppVersion: () => '1.0.0-web-test',
+    createSocket: () => { throw new Error('no socket proxy in this test page') },
+    onAppStarted: injector => { window.appInjector = injector },
+}
+window.addEventListener('message', event => {
+    if (event.data === 'request-connector') {
+        const frame = document.getElementById('app')
+        frame.contentWindow.__connector__ = connector
+        frame.contentWindow.postMessage('connector-ready', '*')
+        window.connectorRequested = (window.connectorRequested ?? 0) + 1
+    }
+})
+</script>
+</body>
+</html>

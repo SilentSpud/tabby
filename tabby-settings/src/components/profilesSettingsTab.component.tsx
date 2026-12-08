@@ -6,10 +6,10 @@ import {
     QuickConnectProfileProvider, SelectorService, Toggle, TranslateService, useService, useServices, useSubscription,
     useTranslate, _,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
+    ProfileIcon,
 } from 'tabby-core'
 import { EditProfileModal, type DefaultsMode } from './editProfileModal.component'
 import { EditProfileGroupModal, type EditProfileGroupModalComponentResult } from './editProfileGroupModal.component'
-import { ProfileIcon } from './profileIcon'
 import { FormLine, numberValue } from './settingsForm'
 import './profilesSettingsTab.component.scss'
 

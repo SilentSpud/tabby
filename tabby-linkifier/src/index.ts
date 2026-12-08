@@ -1,18 +1,14 @@
-/* eslint-disable @typescript-eslint/no-extraneous-class */
-import { NgModule } from '@angular/core'
-import { ToastrModule } from 'ngx-toastr'
-import { ConfigProvider } from 'tabby-core'
-import { TerminalDecorator } from 'tabby-terminal'
+import { ConfigProvider, corePlugin, definePlugin } from 'tabby-core'
+import terminalPlugin, { TerminalDecorator } from 'tabby-terminal'
 
 import { LinkHandler } from './api'
 import { UnixFileHandler, WindowsFileHandler, URLHandler, IPHandler } from './handlers'
 import { LinkHighlighterDecorator } from './decorator'
 import { ClickableLinksConfigProvider } from './config'
 
-@NgModule({
-    imports: [
-        ToastrModule,
-    ],
+export default definePlugin({
+    id: 'tabby-linkifier',
+    imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: LinkHandler, useClass: URLHandler, multi: true },
         { provide: LinkHandler, useClass: IPHandler, multi: true },
@@ -22,6 +18,7 @@ import { ClickableLinksConfigProvider } from './config'
         { provide: ConfigProvider, useClass: ClickableLinksConfigProvider, multi: true },
     ],
 })
-export default class LinkifierModule { }
 
 export * from './api'
+export { URLHandler, IPHandler, UnixFileHandler, WindowsFileHandler, BaseFileHandler } from './handlers'
+export { buildLinkRegex, dispatchLink, safeExternalUrl } from './links'

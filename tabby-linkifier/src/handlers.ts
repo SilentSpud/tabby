@@ -1,7 +1,5 @@
-import { Injectable, Optional } from '@angular/core'
-import { ToastrService } from 'ngx-toastr'
-import { Backend, PlatformService, hostPath } from 'tabby-core'
-import { BaseTerminalTabComponent } from 'tabby-terminal'
+import { Backend, Injectable, NotificationsService, Optional, PlatformService, hostPath } from 'tabby-core'
+import type { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { LinkHandler } from './api'
 
@@ -41,7 +39,7 @@ export class BaseFileHandler extends LinkHandler {
     private homedir: Promise<string|null>|null = null
 
     constructor (
-        protected toastr: ToastrService,
+        protected notifications: NotificationsService,
         protected platform: PlatformService,
         protected backend?: Backend,
     ) {
@@ -50,9 +48,9 @@ export class BaseFileHandler extends LinkHandler {
 
     async handle (uri: string): Promise<void> {
         try {
-            this.platform.openExternal('file://' + uri)
+            await this.platform.openExternal('file://' + uri)
         } catch (err) {
-            this.toastr.error(err.toString())
+            this.notifications.error(err.toString())
         }
     }
 
@@ -95,11 +93,11 @@ export class UnixFileHandler extends BaseFileHandler {
     regex = /[~]?(\/[\w\d.~-]{1,100})+/
 
     constructor (
-        protected toastr: ToastrService,
+        protected notifications: NotificationsService,
         protected platform: PlatformService,
         @Optional() protected backend?: Backend,
     ) {
-        super(toastr, platform, backend)
+        super(notifications, platform, backend)
     }
 }
 
@@ -109,11 +107,11 @@ export class WindowsFileHandler extends BaseFileHandler {
     regex = /(([a-zA-Z]:|\\|~)[\\/][\w\-()\\/.]{1,1024}|"([a-zA-Z]:|\\)[\\/][\w\s\-()\\/.]{1,1024}")/
 
     constructor (
-        protected toastr: ToastrService,
+        protected notifications: NotificationsService,
         protected platform: PlatformService,
         @Optional() protected backend?: Backend,
     ) {
-        super(toastr, platform, backend)
+        super(notifications, platform, backend)
     }
 
     convert (uri: string, tab?: BaseTerminalTabComponent<any>): Promise<string> {
