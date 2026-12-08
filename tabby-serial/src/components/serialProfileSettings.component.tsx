@@ -1,4 +1,5 @@
-import { createSignal, For, Show, type JSX } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { HostAppService, Nav, Platform, ProfileSettingsProps, Toggle, Typeahead, useService, useTranslate } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
 import { BAUD_RATES, SerialPortInfo, SerialProfile } from '../api'

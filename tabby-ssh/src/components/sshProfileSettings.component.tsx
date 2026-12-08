@@ -1,4 +1,5 @@
-import { createSignal, For, onCleanup, Show, untrack, type JSX } from 'solid-js'
+import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
     Checkbox, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, PartialProfile, Platform, PlatformService,
