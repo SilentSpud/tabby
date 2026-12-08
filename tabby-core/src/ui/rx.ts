@@ -15,6 +15,10 @@ type Source<T> = Observable<T> | (() => Observable<T> | null | undefined)
  * Pass a function to switch observables reactively:
  * `useObservable(() => service.status$(props.id), null)`.
  * The subscription is closed when the owner (component) is disposed.
+ *
+ * Note: Solid 2 `from()` is an AsyncIterable, so emissions after the first
+ * reach the accessor on a microtask, not synchronously inside `next()`. In
+ * tests, `await settle()` after pushing a value.
  */
 export function useObservable<T> (source: Source<T>, initial: T): Accessor<T>
 export function useObservable<T> (source: Source<T>): Accessor<T>

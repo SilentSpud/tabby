@@ -57,10 +57,8 @@ describe('parsePo', () => {
     })
 
     it('parses the real de-DE.po', async () => {
-        const fs = await import('node:fs')
-        const url = await import('node:url')
-        const path = url.fileURLToPath(new URL('../../../locale/de-DE.po', import.meta.url))
-        const table = parsePo(fs.readFileSync(path, 'utf-8'))
+        const text = (await import('../../../locale/de-DE.po?raw')).default
+        const table = parsePo(text)
         expect(Object.keys(table).length).toBeGreaterThan(500)
         expect(table['Abort all']).toBe('Alles abbrechen')
     })
@@ -140,7 +138,7 @@ describe('NotificationsService', () => {
 })
 
 describe('RxJS bridge', () => {
-    it('useObservable follows a BehaviorSubject and unsubscribes on dispose', () => {
+    it('useObservable follows a BehaviorSubject and unsubscribes on dispose', async () => {
         const subject = new BehaviorSubject('one')
         mounted = mount(() => {
             const value = useObservable(subject)
@@ -148,7 +146,7 @@ describe('RxJS bridge', () => {
         })
         expect(document.querySelector('span')!.textContent).toBe('one')
         subject.next('two')
-        flush()
+        await settle()
         expect(document.querySelector('span')!.textContent).toBe('two')
         expect(subject.observed).toBe(true)
         mounted.dispose()
@@ -156,7 +154,7 @@ describe('RxJS bridge', () => {
         expect(subject.observed).toBe(false)
     })
 
-    it('useObservable with an initial value does not suspend; accessor sources switch', () => {
+    it('useObservable with an initial value does not suspend; accessor sources switch', async () => {
         const a = new Subject<number>()
         const b = new BehaviorSubject(100)
         const [useB, setUseB] = createSignal(false)
@@ -166,10 +164,10 @@ describe('RxJS bridge', () => {
         })
         expect(document.querySelector('span')!.textContent).toBe('-1')
         a.next(5)
-        flush()
+        await settle()
         expect(document.querySelector('span')!.textContent).toBe('5')
         setUseB(true)
-        flush()
+        await settle()
         expect(document.querySelector('span')!.textContent).toBe('100')
         expect(a.observed).toBe(false)
     })
@@ -191,7 +189,8 @@ describe('RxJS bridge', () => {
 
 describe('formatFileSize', () => {
     it('matches the filesize pipe', () => {
-        expect(formatFileSize(1536)).toBe('1.5 KB')
+        expect(formatFileSize(1536)).toBe('1.54 kB')
+        expect(formatFileSize(1536, { base: 2, standard: 'jedec' })).toBe('1.5 KB')
         expect(formatFileSize(0)).toBe('0 B')
         expect(formatFileSize(undefined)).toBe('')
     })
