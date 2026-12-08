@@ -147,6 +147,9 @@ async function main () {
         import('./terminalProbe').then(probe => probe.runTerminalProbe(result.injector)).catch(error => {
             console.error('Terminal probe failed:', error)
         })
+        import('./polishProbe').then(probe => probe.runPolishProbe(result.injector)).catch(error => {
+            console.error('Polish probe failed:', error)
+        })
     }
     if (import.meta.hot) {
         import.meta.hot.dispose(() => result.dispose())

@@ -119,6 +119,12 @@ export class ModalService {
 
         let closed = false
         const id = this.nextId++
+        // Like NgbModal: give focus back to what had it (e.g. the terminal) once the
+        // modal is gone. The dialog unmounts instead of closing, so Kobalte's own
+        // restore never runs.
+        const previousFocus = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+            ? document.activeElement
+            : null
         const finish = () => {
             if (closed) {
                 return false
@@ -126,6 +132,14 @@ export class ModalService {
             closed = true
             this.entries = this.entries.filter(x => x.id !== id)
             this.stackSignal[1](this.entries)
+            if (previousFocus) {
+                setTimeout(() => {
+                    const active = document.activeElement
+                    if (previousFocus.isConnected && (!active || active === document.body || !active.isConnected)) {
+                        previousFocus.focus()
+                    }
+                })
+            }
             return true
         }
         const ref: ModalRef<R> = {

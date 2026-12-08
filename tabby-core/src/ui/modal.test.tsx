@@ -60,6 +60,21 @@ describe('ModalService', () => {
         expect(modals.hasOpenModals()).toBe(false)
     })
 
+    it('gives focus back to the element focused before it opened', async () => {
+        const { modals } = setup()
+        const outside = document.createElement('textarea')
+        document.body.append(outside)
+        outside.focus()
+        const ref = modals.open(NameModal, { name: 'x' })
+        await settle()
+        ;(document.querySelector('input[aria-label=name]') as HTMLElement).focus()
+        ref.dismiss('esc')
+        await settle()
+        await new Promise(resolve => setTimeout(resolve, 10))
+        expect(document.activeElement).toBe(outside)
+        outside.remove()
+    })
+
     it('rejects on dismiss', async () => {
         const { modals } = setup()
         const ref = modals.open(NameModal, { name: 'x' })
