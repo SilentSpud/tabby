@@ -5,8 +5,10 @@ import { TauriBackend } from '../backend'
 import { tauriHost } from '../host'
 
 /**
- * Elevated tabs run the bundled UAC helper as the PTY command (same as tabby-electron).
- * The helper's path comes from `app_info` (loaded by `prepareTauriHost` at boot).
+ * Elevated tabs run the bundled UAC helper as the PTY command through `pty_spawn` (same as
+ * tabby-electron). The helper's path comes from `app_info().uacHelperPath`, which the app shell
+ * resolves with the same lookup as `uac_available` / `uac_spawn` (loaded by `prepareTauriHost`
+ * at boot). `uac_spawn` itself is the detached `ProcessAPI.uacSpawn`, not used for tabs.
  */
 @Injectable()
 export class TauriUACService extends UACService {
@@ -30,6 +32,9 @@ export class TauriUACService extends UACService {
 
     private helperPath (): string {
         const info = tauriHost.appInfo
+        if (info?.uacHelperPath) {
+            return info.uacHelperPath
+        }
         if (info?.resourcesDir) {
             return hostPath.join(info.resourcesDir, 'extras', 'UAC.exe')
         }

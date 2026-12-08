@@ -2,6 +2,7 @@
 //! `app/lib/app.ts` that `@tauri-apps/api/window` does not cover).
 
 use crate::state::{AppState, CliEvent};
+use crate::platform::{self, DockMenuItem, JumpListCategory};
 use crate::{docking, hotkey, vibrancy, windows};
 use serde::Serialize;
 use serde_json::Value;
@@ -24,13 +25,18 @@ pub struct Bootstrap {
     /// CLI arguments this window was opened with (startup argv, or a second instance that
     /// found no window). Later invocations arrive as `cli` events.
     pub cli: Option<CliEvent>,
+    /// The window was opened by the macOS "Preferences" menu item: open the settings.
+    pub open_preferences: bool,
 }
 
 /// `app:ready`: the frontend booted; returns the bootstrap data.
 #[tauri::command]
 pub fn app_ready<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState>, config: State<'_, ConfigState>) -> Bootstrap {
     let label = window.label().to_string();
-    let cli = state.inner.lock().pending_cli.remove(&label);
+    let (cli, open_preferences) = {
+        let mut inner = state.inner.lock();
+        (inner.pending_cli.remove(&label), inner.pending_preferences.remove(&label))
+    };
     Bootstrap {
         config: config.snapshot(),
         executable: std::env::current_exe()
@@ -40,6 +46,7 @@ pub fn app_ready<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState
         window_id: label,
         user_plugins_path: config.paths().user_plugins_dir.to_string_lossy().into_owned(),
         cli,
+        open_preferences,
     }
 }
 
@@ -63,6 +70,38 @@ pub fn app_register_global_hotkey<R: Runtime>(app: AppHandle<R>, specs: Vec<Stri
 pub fn app_quit<R: Runtime>(app: AppHandle<R>) {
     app.state::<AppState>().inner.lock().quit_requested = true;
     app.exit(0);
+}
+
+/// Restart the app (`app.relaunch()` + `app.exit()` in Electron): settings that need a restart,
+/// plugin installs, updates. Replaces `@tauri-apps/plugin-process`'s `relaunch`.
+#[tauri::command]
+pub fn app_relaunch<R: Runtime>(app: AppHandle<R>) {
+    app.state::<AppState>().inner.lock().quit_requested = true;
+    app.restart();
+}
+
+/// `app.dock.setMenu` (macOS; a no-op elsewhere). Clicks arrive as the `dock-menu-click` event.
+#[tauri::command]
+pub fn app_set_dock_menu<R: Runtime>(app: AppHandle<R>, items: Vec<DockMenuItem>) -> Result<()> {
+    platform::set_dock_menu(&app, items)
+}
+
+/// `app.setJumpList` (Windows; a no-op elsewhere).
+#[tauri::command]
+pub fn app_set_jump_list<R: Runtime>(app: AppHandle<R>, categories: Vec<JumpListCategory>) -> Result<()> {
+    platform::set_jump_list(&app, categories)
+}
+
+/// `BrowserWindow.setOpacity`: 0..=1.
+#[tauri::command]
+pub fn window_set_opacity<R: Runtime>(window: WebviewWindow<R>, opacity: f64) -> Result<()> {
+    platform::set_opacity(&window, opacity)
+}
+
+/// `setTrafficLightPosition` (macOS; a no-op elsewhere), in points from the top-left corner.
+#[tauri::command]
+pub fn window_set_traffic_light_position<R: Runtime>(window: WebviewWindow<R>, x: f64, y: f64) -> Result<()> {
+    platform::set_traffic_light_position(&window, x, y)
 }
 
 /// `window-close`: the frontend confirmed closing this window.

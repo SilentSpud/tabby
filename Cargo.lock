@@ -6033,7 +6033,12 @@ dependencies = [
 name = "tabby-app"
 version = "1.0.0-alpha.1"
 dependencies = [
+ "gtk",
  "log",
+ "muda",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "parking_lot",
  "sentry",
  "serde",
@@ -6062,6 +6067,7 @@ dependencies = [
  "tokio",
  "url",
  "window-vibrancy",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -6201,7 +6207,6 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "sysinfo",
- "tabby-pty",
  "tabby-stream",
  "tauri",
  "tempfile",

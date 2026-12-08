@@ -34,7 +34,10 @@ export interface TauriBootstrap {
     windowID: string
     isMainWindow: boolean
     userPluginsPath: string
+    /** `CliEvent` (src-tauri `state.rs`): the command line this window was opened with */
     cli: unknown
+    /** Opened by the macOS "Preferences" menu item while no window existed */
+    openPreferences?: boolean
 }
 
 /**
@@ -42,7 +45,7 @@ export interface TauriBootstrap {
  * (replaces the Angular APP_INITIALIZER): fills in the synchronous host facts
  * and returns this window's part of `BootstrapData` from `app_ready`.
  */
-export async function prepareTauriBoot (backend: Backend = tauriBackend): Promise<Partial<BootstrapData> & { cli?: unknown }> {
+export async function prepareTauriBoot (backend: Backend = tauriBackend): Promise<Partial<BootstrapData> & { cli?: unknown, openPreferences?: boolean }> {
     await prepareTauriHost(backend)
     const ready = await tauriIPC.invoke<TauriBootstrap>('app_ready')
     return {
@@ -52,6 +55,7 @@ export async function prepareTauriBoot (backend: Backend = tauriBackend): Promis
         isMainWindow: ready.isMainWindow,
         userPluginsPath: ready.userPluginsPath,
         cli: ready.cli,
+        openPreferences: ready.openPreferences ?? false,
     }
 }
 

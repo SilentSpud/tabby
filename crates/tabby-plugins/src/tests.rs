@@ -151,7 +151,7 @@ fn install_list_upgrade_uninstall() {
     rt.block_on(store.uninstall("tabby-test-plugin")).unwrap();
     assert!(store.list_installed().unwrap().is_empty());
     assert_eq!(rt.block_on(store.uninstall("tabby-test-plugin")).unwrap_err().kind(), "notFound");
-    assert_eq!(rt.block_on(store.uninstall("../etc")).unwrap_err().kind(), "invalidArgs");
+    assert_eq!(rt.block_on(store.uninstall("../etc")).unwrap_err().kind(), "invalidArgument");
 }
 
 #[test]
@@ -322,9 +322,9 @@ async fn install_through_registry() {
     assert_eq!(store.install("tabby-test-plugin", "9.9.9").await.unwrap_err().kind(), "integrity");
     assert_eq!(store.list_installed().unwrap()[0].version, "1.2.3", "a failed install keeps the old version");
     assert_eq!(store.install("tabby-test-plugin", "4.0.0").await.unwrap_err().kind(), "notFound");
-    assert_eq!(store.install("tabby-test-plugin", "not-a-version").await.unwrap_err().kind(), "invalidArgs");
-    assert_eq!(store.install("tabby-better-sidebar-miller", "1.0.0").await.unwrap_err().kind(), "invalidArgs");
-    assert_eq!(store.install("lodash", "1.0.0").await.unwrap_err().kind(), "invalidArgs");
+    assert_eq!(store.install("tabby-test-plugin", "not-a-version").await.unwrap_err().kind(), "invalidArgument");
+    assert_eq!(store.install("tabby-better-sidebar-miller", "1.0.0").await.unwrap_err().kind(), "invalidArgument");
+    assert_eq!(store.install("lodash", "1.0.0").await.unwrap_err().kind(), "invalidArgument");
 }
 
 #[tokio::test]

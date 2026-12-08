@@ -1,7 +1,8 @@
 /**
- * Turns command lines, `tabby://` URLs and `tauri-plugin-cli` matches into the yargs-style
- * `argv` object Tabby's `CLIHandler`s expect (`{ _: [command], ...options }`), replacing the
- * yargs parser that ran in Electron's main process (app/lib/cli.ts, app/lib/urlHandler.ts).
+ * Turns command lines and `tabby://` URLs into the yargs-style `argv` object Tabby's
+ * `CLIHandler`s expect (`{ _: [command], ...options }`). The app shell already parses argv in
+ * Rust (src-tauri `cli.rs`); this TS port is the fallback for raw command lines and is used by
+ * tests and non-Tauri hosts.
  */
 import { parse as parseShellCommand } from 'shell-quote'
 
@@ -216,50 +217,26 @@ export function parseCommandLine (argv: string[], cwd: string): CLIArgv|null {
     return parseTabbyArgs(args, cwd)
 }
 
-/** Subset of `@tauri-apps/plugin-cli`'s `CliMatches` */
-export interface CliMatchesLike {
-    args: Record<string, { value: string|boolean|string[]|null, occurrences: number }>
-    subcommand: { name: string, matches: CliMatchesLike }|null
+/**
+ * A CLI event as the app shell sends it: the `cli` event payload or `app_ready().cli`.
+ * `argv` is normally the argv object src-tauri already parsed (`cli.rs`, `url_handler.rs`);
+ * a raw command line (`string[]`, `argv[0]` the executable) is parsed here.
+ */
+export interface RawCLIEvent {
+    argv: CLIArgv|string[]
+    cwd?: string
+    secondInstance?: boolean
 }
 
-/**
- * Converts `getMatches()` from `tauri-plugin-cli` (configured with the same subcommands, see
- * the notes) into yargs-style argv.
- */
-export function cliMatchesToArgv (matches: CliMatchesLike, cwd: string): CLIArgv {
-    const args: string[] = []
-    const push = (m: CliMatchesLike, spec?: CommandSpec) => {
-        for (const p of spec?.positionals ?? []) {
-            const v = m.args[p.name]?.value
-            if (Array.isArray(v)) {
-                args.push(...v)
-            } else if (typeof v === 'string') {
-                args.push(v)
-            }
-        }
-        for (const [name, { value }] of Object.entries(m.args)) {
-            if (spec?.positionals.some(p => p.name === name) || value === null || value === false) {
-                continue
-            }
-            if (value === true) {
-                args.push(`--${name}`)
-            } else if (Array.isArray(value)) {
-                args.push(...value.flatMap(v => [`--${name}`, v]))
-            } else {
-                args.push(`--${name}=${value}`)
-            }
-        }
+/** Turns a {@link RawCLIEvent} into the `CLIEvent` fields; null when there is nothing to do */
+export function normalizeCLIEvent (raw: RawCLIEvent|null|undefined, fallbackCwd: string, secondInstance: boolean): { argv: CLIArgv, cwd: string, secondInstance: boolean }|null {
+    if (!raw?.argv) {
+        return null
     }
-    const sub = matches.subcommand
-    const url = Object.values(matches.args).map(a => a.value).find((v): v is string => typeof v === 'string' && isTabbyURL(v))
-    if (url) {
-        return parseTabbyURL(url, cwd) ?? { _: [] }
+    const cwd = raw.cwd || fallbackCwd
+    const argv = Array.isArray(raw.argv) ? parseCommandLine(raw.argv, cwd) : raw.argv
+    if (!argv || !Array.isArray(argv._)) {
+        return null
     }
-    // Global flags first: everything after `run` belongs to its command
-    push({ args: matches.args, subcommand: null })
-    if (sub) {
-        args.push(sub.name)
-        push(sub.matches, findCommand(sub.name))
-    }
-    return parseTabbyArgs(args, cwd)
+    return { argv, cwd, secondInstance: raw.secondInstance ?? secondInstance }
 }

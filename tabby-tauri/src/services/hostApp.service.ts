@@ -1,15 +1,18 @@
-import { Injectable, Injector } from 'tabby-core'
+import { Injectable, Injector, Inject, Optional } from 'tabby-core'
 import { listen, emit } from '@tauri-apps/api/event'
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { getMatches } from '@tauri-apps/plugin-cli'
-import { getCurrent as getCurrentDeepLinks, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { invoke } from '@tauri-apps/api/core'
-import { relaunch } from '@tauri-apps/plugin-process'
-import { HostAppService, Platform, CLIHandler, CLIEvent, Backend, hostInfo } from 'tabby-core'
-import { CLIArgv, cliMatchesToArgv, parseCommandLine, parseTabbyURL } from '../cli'
+import { Subject, Observable } from 'rxjs'
+import { HostAppService, Platform, CLIHandler, CLIEvent, Backend, BOOTSTRAP_DATA, hostInfo } from 'tabby-core'
+import type { BootstrapData } from 'tabby-core'
+import { CLIArgv, normalizeCLIEvent, RawCLIEvent } from '../cli'
 import { TauriHostWindow } from './hostWindow.service'
 
-/** Emitted by the app shell's single-instance handler: `{ argv: string[], cwd: string }` */
+/**
+ * Emitted by the app shell (src-tauri `windows::handle_second_instance`) for a second instance,
+ * a `tabby://` URL opened while running, or a macOS `open-url`: `{ argv, cwd, secondInstance }`,
+ * with `argv` already parsed (see `normalizeCLIEvent`). The startup command line comes from
+ * `app_ready` instead (`BOOTSTRAP_DATA.cli`).
+ */
 export const CLI_EVENT = 'cli'
 /** Emitted by the app shell's macOS app menu */
 export const PREFERENCES_MENU_EVENT = 'host:preferences-menu'
@@ -36,11 +39,16 @@ export class TauriHostAppService extends HostAppService {
     }
 
     private ready = false
+    private cliEvent = new Subject<CLIEvent>()
+
+    /** Every CLI event this window dispatched to the `CLIHandler`s */
+    get cliEvent$ (): Observable<CLIEvent> { return this.cliEvent }
 
     constructor (
         private hostWindow: TauriHostWindow,
         private backend: Backend,
         private injector: Injector,
+        @Optional() @Inject(BOOTSTRAP_DATA) private bootstrapData: (BootstrapData & { cli?: unknown, openPreferences?: boolean })|null,
     ) {
         super(injector)
 
@@ -53,35 +61,13 @@ export class TauriHostAppService extends HostAppService {
             this.configChangeBroadcast.next()
         }).catch(() => null)
 
-        if (this.hostWindow.isMainWindow) {
-            // Second instances are forwarded by the single-instance plugin
-            listen<{ argv: string[], cwd: string }>(CLI_EVENT, event => {
-                const argv = parseCommandLine(event.payload.argv, event.payload.cwd)
-                if (argv) {
-                    this.dispatchCLI(argv, event.payload.cwd, true)
-                }
-            }).catch(() => null)
-
-            onOpenUrl(urls => {
-                for (const url of urls) {
-                    this.handleURL(url, true)
-                }
-            }).catch(() => null)
-        }
+        // The app shell sends CLI events to one window (the last one opened), like Electron
+        listen<RawCLIEvent>(CLI_EVENT, event => this.handleCLIEvent(event.payload, true)).catch(() => null)
     }
 
     newWindow (): void {
-        const label = `main-${Date.now()}`
-        const window = new WebviewWindow(label, {
-            url: 'index.html',
-            title: 'Tabby',
-            width: 1000,
-            height: 600,
-            decorations: this.platform !== Platform.Windows,
-            transparent: true,
-            visible: false,
-        })
-        window.once('tauri://error', event => this.logger.error('Could not open a new window:', event.payload)).catch(() => null)
+        // `app_new_window` (src-tauri): same window setup, labels and docking as the first one
+        invoke('app_new_window').catch(error => this.logger.error('Could not open a new window:', error))
     }
 
     async saveConfig (data: string): Promise<void> {
@@ -95,44 +81,30 @@ export class TauriHostAppService extends HostAppService {
         }
         this.ready = true
         this.hostWindow.show().catch(error => this.logger.error('Could not show the window:', error))
-        if (this.hostWindow.isMainWindow) {
-            this.handleLaunchArguments().catch(error => this.logger.error('Could not process the command line:', error))
+        // The command line this window was opened with (startup argv, or a second instance
+        // that found no window), from `app_ready`
+        if (this.bootstrapData?.cli) {
+            this.handleCLIEvent(this.bootstrapData.cli as RawCLIEvent, false)
+        }
+        if (this.bootstrapData?.openPreferences) {
+            this.settingsUIRequest.next()
         }
     }
 
     relaunch (): void {
-        relaunch().catch(error => this.logger.error('Relaunch failed:', error))
+        // `app_relaunch` (src-tauri) instead of `@tauri-apps/plugin-process`
+        invoke('app_relaunch').catch(error => this.logger.error('Relaunch failed:', error))
     }
 
     quit (): void {
         this.logger.info('Quitting')
-        // `app_quit` (src-tauri); tauri-plugin-process is not registered
         invoke('app_quit').catch(error => this.logger.error('Exit failed:', error))
     }
 
-    private async handleLaunchArguments (): Promise<void> {
-        const cwd = hostInfo.homedir || '/'
-        try {
-            const matches = await getMatches()
-            const argv = cliMatchesToArgv(matches as any, cwd)
-            this.dispatchCLI(argv, cwd, false)
-        } catch (error) {
-            this.logger.debug('No CLI matches:', error)
-        }
-        try {
-            for (const url of await getCurrentDeepLinks() ?? []) {
-                this.handleURL(url, false)
-            }
-        } catch (error) {
-            this.logger.debug('No deep links:', error)
-        }
-    }
-
-    private handleURL (url: string, secondInstance: boolean) {
-        const cwd = hostInfo.homedir || '/'
-        const argv = parseTabbyURL(url, cwd)
-        if (argv) {
-            this.dispatchCLI(argv, cwd, secondInstance)
+    private handleCLIEvent (raw: RawCLIEvent, secondInstance: boolean) {
+        const event = normalizeCLIEvent(raw, hostInfo.homedir || '/', secondInstance)
+        if (event) {
+            this.dispatchCLI(event.argv, event.cwd, event.secondInstance)
         }
     }
 
@@ -140,12 +112,13 @@ export class TauriHostAppService extends HostAppService {
         (async () => {
             const event: CLIEvent = { argv: argv as CLIEvent['argv'], cwd, secondInstance }
             this.logger.info('CLI arguments received:', event)
+            this.cliEvent.next(event)
 
             if (secondInstance) {
                 this.hostWindow.bringToFront()
             }
 
-            const cliHandlers = this.injector.get(CLIHandler) as unknown as CLIHandler[]
+            const cliHandlers = [...this.injector.getAll(CLIHandler)]
             cliHandlers.sort((a, b) => b.priority - a.priority)
 
             let handled = false

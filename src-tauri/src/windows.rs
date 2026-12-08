@@ -10,8 +10,7 @@
 
 use crate::cli::{self, Parsed};
 use crate::state::{AppState, CliEvent};
-use crate::url_handler::{is_tabby_url, parse_tabby_url};
-use crate::{docking, tray, vibrancy};
+use crate::{docking, platform, tray, vibrancy};
 use std::time::Duration;
 use tabby_system::ConfigState;
 use tauri::webview::PageLoadEvent;
@@ -22,12 +21,10 @@ pub const MIN_HEIGHT: f64 = 300.0;
 
 /// Parse argv (or a `tabby://` URL among it) for the frontend, as `passCliArguments` did.
 pub fn cli_event<R: Runtime>(app: &AppHandle<R>, argv: &[String], cwd: &str, second_instance: bool) -> CliEvent {
-    let parsed = match argv.iter().find(|a| is_tabby_url(a)) {
-        Some(url) => parse_tabby_url(url).unwrap_or_else(cli::empty_argv),
-        None => match cli::parse_args(argv, cwd, &app.package_info().version.to_string()) {
-            Parsed::Argv(v) => v,
-            _ => cli::empty_argv(),
-        },
+    let parsed = match cli::parse_args_or_url(argv, cwd, &app.package_info().version.to_string()) {
+        Parsed::Argv(v) => v,
+        // `--help` / `--version` in a second instance: nothing to do in the first one.
+        _ => cli::empty_argv(),
     };
     CliEvent {
         argv: parsed,
@@ -245,6 +242,7 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEven
             let _ = webview.request_user_attention(None);
             let _ = app.emit_to(label.as_str(), "host:window-focused", ());
             vibrancy::reapply_on_focus_change(&webview);
+            platform::reapply_traffic_lights(&webview);
         }
         WindowEvent::Focused(false) => {
             vibrancy::reapply_on_focus_change(&webview);
@@ -288,6 +286,7 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEven
                 let _ = app.emit_to(label.as_str(), name, ());
             }
             vibrancy::on_bounds_change(&webview);
+            platform::reapply_traffic_lights(&webview);
         }
         WindowEvent::ScaleFactorChanged { .. } => {
             let _ = app.emit("host:display-metrics-changed", ());
@@ -304,6 +303,7 @@ fn on_destroyed<R: Runtime>(app: &AppHandle<R>, label: &str) {
         inner.closing.remove(label);
         inner.flags.remove(label);
         inner.pending_cli.remove(label);
+        inner.pending_preferences.remove(label);
         inner.start_hidden.remove(label);
         if inner.main.as_deref() == Some(label) {
             inner.main = None;
