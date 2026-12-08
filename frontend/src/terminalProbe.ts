@@ -8,7 +8,7 @@
  * split layout on screen that long (for screenshots), and
  * `TABBY_TERMINAL_PROBE_QUIT=1` quits the app at the end.
  */
-import { AppService, Backend, HostAppService, SplitTabComponent, type Injector } from 'tabby-core'
+import { AppService, Backend, HostAppService, HostWindowService, SplitTabComponent, type Injector } from 'tabby-core'
 import { BaseTerminalTabComponent, XTermFrontend, XTermWebGLFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
 
@@ -39,6 +39,19 @@ function bufferText (tab: BaseTerminalTabComponent<any>): string {
     return lines.join('\n').trimEnd()
 }
 
+function layoutOf (tab: BaseTerminalTabComponent<any>): Record<string, unknown> {
+    const w = (el?: Element|null) => el ? Math.round(el.getBoundingClientRect().width) : null
+    const content = tab.content?.nativeElement
+    return {
+        host: w(tab.hostElement),
+        terminalTab: w(tab.hostElement?.querySelector('.terminal-tab')),
+        content: w(content),
+        xterm: w(content?.querySelector('.xterm')),
+        columns: tab.size?.columns,
+        xtermCols: (tab.frontend as any)?.xterm?.cols,
+    }
+}
+
 function rendererOf (tab: BaseTerminalTabComponent<any>): Record<string, unknown> {
     const frontend = tab.frontend as any
     const content = tab.content?.nativeElement
@@ -49,6 +62,9 @@ function rendererOf (tab: BaseTerminalTabComponent<any>): Record<string, unknown
         domRows: content?.querySelectorAll('.xterm-rows > div').length ?? 0,
         webgl2Available: !!document.createElement('canvas').getContext('webgl2'),
         ligaturesAddonLoaded: !!frontend?.ligaturesAddon,
+        // WebKitGTK has no Local Font Access API; the addon then uses its fallback ligature set
+        queryLocalFonts: 'queryLocalFonts' in window,
+        fontFamily: frontend?.xterm?.options?.fontFamily,
     }
 }
 
@@ -92,20 +108,18 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
         step('rendererA', rendererOf(tab))
         step('sizeBefore', { ...tab.size })
 
-        // Shrink the app root (the terminal only sees its own box via ResizeObserver)
-        const root = document.body
+        // Resize the native window (TauriHostWindowService.setBounds, logical px)
+        const hostWindow = injector.get(HostWindowService) as any
         const sizeMid = { ...tab.size }
-        root.style.width = '600px'
-        root.style.height = '400px'
+        await hostWindow.setBounds({ x: 0, y: 0, width: 600, height: 400 })
         const resized = await waitFor(() => tab.size.columns < sizeMid.columns ? { ...tab.size } : null, 5000)
         step('resize', { sizeMid, sizeAfter: resized ?? { ...tab.size } })
         // stty reports the size the shell sees
         tab.sendInput('stty size\r')
         await sleep(500)
         step('sttySize', bufferText(tab).split('\n').filter(l => /^\d+ \d+$/.test(l.trim())).pop() ?? null)
-        root.style.width = ''
-        root.style.height = ''
-        await sleep(500)
+        await hostWindow.setBounds({ x: 0, y: 0, width: 1000, height: 650 })
+        await sleep(1000)
 
         const split = app.getParentTab(tab)
         if (!(split instanceof SplitTabComponent)) {
@@ -115,7 +129,11 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
         step('splitCreated', second?.constructor.name ?? null)
         if (second instanceof TerminalTabComponent) {
             split.focus(second)
+            await sleep(1500)
+            step('layoutAfterSplit', { first: layoutOf(tab), second: layoutOf(second) })
             step('secondFrontendReady', !!await waitFor(() => second.frontendIsReady))
+            step('secondSessionOpen', !!await waitFor(() => second.session?.open))
+            await sleep(500)
             step('secondEcho', await typeAndRead(second, 'second'))
             step('panes', split.getAllTabs().length)
             step('rendererB', rendererOf(second))
@@ -123,6 +141,8 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
 
         const hold = parseInt(env.TABBY_TERMINAL_PROBE_HOLD ?? '0')
         if (hold) {
+            // a marker so an external tool can take a screenshot now
+            await backend.fs.writeFile(`${target}.hold`, JSON.stringify(report, null, 2))
             await sleep(hold)
         }
 
