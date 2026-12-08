@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { cliMatchesToArgv, parseCommandLine, parseTabbyArgs, parseTabbyURL } from '../src/cli'
+import { normalizeCLIEvent, parseCommandLine, parseTabbyArgs, parseTabbyURL } from '../src/cli'
 
 describe('parseTabbyArgs', () => {
     it('parses the Tabby subcommands like yargs did', () => {
@@ -48,24 +48,26 @@ describe('parseTabbyURL', () => {
     })
 })
 
-describe('cliMatchesToArgv', () => {
-    it('converts tauri-plugin-cli matches', () => {
-        const argv = cliMatchesToArgv({
-            args: { debug: { value: true, occurrences: 1 }, hidden: { value: false, occurrences: 0 } },
-            subcommand: { name: 'run', matches: { args: { command: { value: ['vim', '-R', 'f'], occurrences: 3 } }, subcommand: null } },
-        }, '/')
-        assert.deepEqual(argv._, ['run'])
-        assert.deepEqual(argv.command, ['vim', '-R', 'f'])
-        assert.equal(argv.debug, true)
+describe('normalizeCLIEvent', () => {
+    it('passes through argv the app shell already parsed (cli event, app_ready)', () => {
+        // Payload of src-tauri `CliEvent` for `tabby open /tmp` started from /home/me
+        const event = normalizeCLIEvent({ argv: { _: ['open'], $0: 'tabby', directory: '/tmp' }, cwd: '/home/me', secondInstance: true }, '/', false)
+        assert.deepEqual(event, { argv: { _: ['open'], $0: 'tabby', directory: '/tmp' }, cwd: '/home/me', secondInstance: true })
+    })
 
-        const paste = cliMatchesToArgv({
-            args: {},
-            subcommand: { name: 'paste', matches: { args: { text: { value: 'hi', occurrences: 1 }, escape: { value: true, occurrences: 1 } }, subcommand: null } },
-        }, '/')
-        assert.equal(paste.text, 'hi')
-        assert.equal(paste.escape, true)
+    it('parses a raw command line, URLs included', () => {
+        const event = normalizeCLIEvent({ argv: ['/usr/bin/tabby', 'run', 'htop'], cwd: '/srv' }, '/', true)!
+        assert.deepEqual(event.argv.command, ['htop'])
+        assert.equal(event.cwd, '/srv')
+        assert.equal(event.secondInstance, true)
+        const url = normalizeCLIEvent({ argv: ['/usr/bin/tabby', 'tabby://profile?profileName=X'] }, '/home', false)!
+        assert.deepEqual(url.argv, { _: ['profile'], profileName: 'X' })
+        assert.equal(url.cwd, '/home')
+    })
 
-        assert.deepEqual(cliMatchesToArgv({ args: {}, subcommand: null }, '/')._, [])
-        assert.deepEqual(cliMatchesToArgv({ args: { url: { value: 'tabby://profile?profileName=X', occurrences: 1 } }, subcommand: null }, '/'), { _: ['profile'], profileName: 'X' })
+    it('ignores empty and unknown events', () => {
+        assert.equal(normalizeCLIEvent(null, '/', false), null)
+        assert.equal(normalizeCLIEvent({ argv: ['/usr/bin/tabby', 'tabby://nope'] }, '/', true), null)
+        assert.equal(normalizeCLIEvent({ argv: {} as any }, '/', true), null)
     })
 })

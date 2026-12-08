@@ -37,6 +37,14 @@ Each workstream records its decisions, deviations from the contracts and anythin
 
 ## Wave 3: integration
 
+| Workstream | Branch | Scope | State |
+|---|---|---|---|
+| app-shell | `migration/ws-app-shell` | Missing window/app commands, plugin permissions, CLI args, relaunch, UAC design, command-name checker | merged |
+| w3-cleanup | `migration/ws-w3-cleanup` | Delete Electron/Angular/webpack/old web entry; single workspace install; TS 5.9 everywhere; lint; root scripts; Tauri CLI; plugin typings | running |
+| w3-polish | `migration/ws-w3-polish` | Fix open UI bugs; exercise forwarding, auth, context menus, zmodem, drop, links, plugin install, vault, sync, recovery in the real app; hotkeys in WebKitGTK; visual parity | running |
+| w3-packaging | `migration/ws-w3-packaging` | Bundles for Windows/macOS/Linux, identity and data-path continuity, UAC.exe, updater, CI workflows, docs | after app-shell |
+
+
 Remove Electron, Angular and Webpack; wire built-ins into `frontend/`; Tauri bundling for
 Windows/macOS/Linux; CI; full test pass; docs.
 
@@ -54,3 +62,4 @@ Windows/macOS/Linux; CI; full test pass; docs.
 - 2026-12-08: ui-settings merged (tabby-settings + plugin manager on Solid; per-profile settings components get `{ profile, update, onSave }`; reactive `restartRequested`; screenshots). Saving keeps unknown keys already in config.yaml (raw store is written); only new writes to keys of unloaded packages are dropped. Open: real plugin install untested in the app; config sync/release notes fetch may hit CORS; an unhandled "Injector(root) has been destroyed" from coreBoot.test.tsx teardown.
 - 2026-12-08: ui-terminal merged (tabby-terminal + tabby-local on Solid; xterm WebGL works in WebKitGTK; ligatures addon loads without Node). Coordinator re-ran the terminal probe on the integration branch (core + terminal + local + settings + misc together): ok (type/read back, resize, split, close). Open: DOM renderer pane background black; context menus, zmodem and file drop not exercised in the real app.
 - 2026-12-08: ui-connections merged (ssh/telnet/serial on Solid, all registered incl. auto-sudo-password and tauriIntegrationsPlugin) plus its two Rust fixes (async `ssh_channel_activate`; ranged `fs_read_file`, with a test). ui-sidebar merged (APP_ROOT_SLOT/AppChromeService mount, plain `drag_out_start`). Wave 2b complete. Coordinator re-ran on the integration branch: frontend vitest 210/210, unit 212/212, ssh-term 31/31, connections probe ok (SSH key auth + host key modal, SFTP list/upload/download/mkdir, telnet, serial), sidebar probe ok (steps 1 and 2), terminal probe ok. Every `tabby-*` package needs `yarn install --ignore-scripts` before frontend checks. Open: ui-core `.content` rule leaks into the terminal toolbar; DOM renderer black background; port/X11/agent forwarding not exercised in the real app; dropped sidebar features (OS clipboard paste, drag-out moving files in panel, editor picker output).
+- 2026-12-08: app-shell merged (opacity, traffic lights, dock menu, jump list, `app_relaunch`; unused Tauri JS plugins dropped in favour of Rust commands; one CLI path for startup argv and `cli` events, `tabby://` at startup; UAC via `pty_spawn` + detached `uac_spawn`; `npm run check:commands` passes). Not run on macOS/Windows. Open: CLI open/run/paste handlers not wired to tabs in the Solid build; `tabby run htop -d` needs `--`.

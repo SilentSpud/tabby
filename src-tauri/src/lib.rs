@@ -9,6 +9,7 @@ pub mod docking;
 pub mod errors;
 pub mod hotkey;
 pub mod menu;
+pub mod platform;
 pub mod state;
 pub mod tray;
 pub mod url_handler;
@@ -39,8 +40,9 @@ pub fn router<R: Runtime>() -> CommandRouter<R> {
 /// Commands defined in this crate ([`commands`]).
 pub fn app_command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
     tabby_stream::command_set!(commands;
-        app_ready, app_new_window, app_register_global_hotkey, app_quit,
-        window_close, window_set_vibrancy, window_set_disable_vibrancy_while_dragging,
+        app_ready, app_new_window, app_register_global_hotkey, app_quit, app_relaunch,
+        app_set_dock_menu, app_set_jump_list,
+        window_close, window_set_opacity, window_set_traffic_light_position, window_set_vibrancy, window_set_disable_vibrancy_while_dragging,
         window_set_dark_mode, window_set_progress, window_flash, window_bring_to_front,
         docking_dock, docking_get_screens, docking_reposition)
 }
@@ -74,7 +76,7 @@ pub fn run() {
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     let version = env!("CARGO_PKG_VERSION");
-    let startup_argv = match cli::parse_args(&args, &cwd, version) {
+    let startup_argv = match cli::parse_args_or_url(&args, &cwd, version) {
         cli::Parsed::Help(text) => {
             println!("{text}");
             return;
@@ -233,6 +235,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    /// Prints every registered command, one `COMMAND <name>` line each, for
+    /// `scripts/check-commands.mjs`: `cargo test -p tabby-app --lib -- --ignored --exact
+    /// tests::print_registered_commands --nocapture`.
+    #[test]
+    #[ignore]
+    fn print_registered_commands() {
+        for name in super::router::<tauri::test::MockRuntime>().names() {
+            println!("COMMAND {name}");
+        }
+    }
+
     #[test]
     fn router_has_every_contract_command_once() {
         // `CommandRouter::with` panics on duplicate names.
@@ -251,7 +264,8 @@ mod tests {
             "os_info", "fonts_list", "shells_detect", "env_vars", "app_info",
             "fs_stat", "fs_read_dir", "fs_read_file", "fs_write_file", "fs_mkdir", "fs_remove",
             "fs_exists", "temp_dir", "process_spawn_detached", "open_path", "uac_spawn",
-            "app_ready", "app_new_window", "window_set_vibrancy", "window_set_progress",
+            "app_ready", "app_new_window", "app_relaunch", "app_set_dock_menu", "app_set_jump_list",
+            "window_set_opacity", "window_set_traffic_light_position", "window_set_vibrancy", "window_set_progress",
             "window_flash", "docking_dock", "docking_get_screens",
         ] {
             assert!(router.contains(name), "{name} is not registered");

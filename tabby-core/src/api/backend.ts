@@ -251,6 +251,8 @@ export interface AppInfo {
     executable?: string
     /** Directory with bundled resources (`extras/` lives here) */
     resourcesDir?: string
+    /** The installed UAC helper (`UAC.exe`, Windows), used to run elevated tabs */
+    uacHelperPath?: string
     /** Directory for logs and caches (`userData` in Electron) */
     dataDir?: string
     dev?: boolean
