@@ -1,0 +1,12 @@
+{
+  "//": "Node-side TypeScript: the Vite config and the `node --test` unit tests under tabby-*/test.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "frontend/vite.config.ts",
+    "tabby-*/test/**/*.ts"
+  ]
+}

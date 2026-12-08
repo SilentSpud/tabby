@@ -5,21 +5,17 @@
   "keywords": [
     "tabby-builtin-plugin"
   ],
-  "main": "dist/index.js",
-  "typings": "typings/index.d.ts",
-  "scripts": {
-    "build": "webpack --progress --color",
-    "watch": "webpack --progress --color --watch"
-  },
-  "files": [
-    "dist",
-    "typings"
-  ],
   "author": "Tabby Developers",
   "license": "MIT",
-  "devDependencies": {
-    "@types/node": "22",
-    "ansi-colors": "^4"
+  "types": "typings/index.d.ts",
+  "files": [
+    "typings"
+  ],
+  "dependencies": {
+    "ansi-colors": "^4",
+    "clone-deep": "^4",
+    "slugify": "^1",
+    "strip-ansi": "^7"
   },
   "peerDependencies": {
     "rxjs": "^7",

@@ -7,6 +7,9 @@ import solid from '@solidjs/vite-plugin'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
 
+/** @xterm/addon-ligatures ships only an ESM build (lib/*.mjs) although its `main` names a .js file */
+const LIGATURES_ESM = path.join(repoRoot, 'node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs')
+
 /**
  * Packages that must exist exactly once in the page. Two copies of solid-js
  * silently break reactivity; two copies of rxjs break `instanceof` checks.
@@ -36,7 +39,7 @@ export default defineConfig(({ mode }) => ({
             // ported built-in packages (definePlugin() modules)
             { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
             // ships only an ESM build (lib/*.mjs) although its `main` names a .js file
-            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
+            { find: /^@xterm\/addon-ligatures$/, replacement: LIGATURES_ESM },
             { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
             { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
             { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
@@ -106,7 +109,7 @@ export default defineConfig(({ mode }) => ({
         // @xterm/addon-ligatures ships only `lib/*.mjs` while its `main` names a .js
         // file; Vitest's resolver follows `main` (the app build uses `module`)
         alias: [
-            { find: /^@xterm\/addon-ligatures$/, replacement: path.join(repoRoot, 'tabby-terminal/node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs') },
+            { find: /^@xterm\/addon-ligatures$/, replacement: LIGATURES_ESM },
         ],
         setupFiles: [path.join(here, 'src/test/setup.ts')],
         globals: false,

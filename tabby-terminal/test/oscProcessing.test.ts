@@ -6,8 +6,8 @@ const MB = 1024 * 1024
 
 function setup () {
     const processor = new OSCProcessor()
-    const terminal: Buffer[] = []
-    const session: Buffer[] = []
+    const terminal: Uint8Array[] = []
+    const session: Uint8Array[] = []
     const notifications: TerminalNotification[] = []
     const progress: (TerminalProgress|null)[] = []
     const closed: string[] = []

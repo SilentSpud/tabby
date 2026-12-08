@@ -1,42 +1,46 @@
-/* eslint-disable quote-props, @typescript-eslint/no-var-requires */
+/* eslint-disable quote-props */
 
-// webpack resolves these (svg-inline-loader); module-scoped so no Node typings are needed
-declare const require: (path: string) => string
+// Inline SVG markup of every bundled icon, keyed by file name
+const svgFiles = import.meta.glob<string>('./icons/*.svg', { query: '?raw', import: 'default', eager: true })
+
+function svg (name: string): string {
+    return svgFiles[`./icons/${name}.svg`]
+}
 
 /** Icon keys from `shells_detect` (see crates/tabby-system/src/shells.rs) */
 const iconMap: Record<string, string> = {
-    'clink': require('./icons/clink.svg'),
-    'cmd': require('./icons/cmd.svg'),
-    'cmder': require('./icons/cmder.svg'),
-    'cmder-powershell': require('./icons/cmder-powershell.svg'),
-    'cygwin': require('./icons/cygwin.svg'),
-    'git-bash': require('./icons/git-bash.svg'),
-    'msys2': require('./icons/msys2.svg'),
-    'powershell': require('./icons/powershell.svg'),
-    'powershell-core': require('./icons/powershell-core.svg'),
-    'vs2017': require('./icons/vs2017.svg'),
-    'vs2019': require('./icons/vs2019.svg'),
-    'vs2022': require('./icons/vs2022.svg'),
+    'clink': svg('clink'),
+    'cmd': svg('cmd'),
+    'cmder': svg('cmder'),
+    'cmder-powershell': svg('cmder-powershell'),
+    'cygwin': svg('cygwin'),
+    'git-bash': svg('git-bash'),
+    'msys2': svg('msys2'),
+    'powershell': svg('powershell'),
+    'powershell-core': svg('powershell-core'),
+    'vs2017': svg('vs2017'),
+    'vs2019': svg('vs2019'),
+    'vs2022': svg('vs2022'),
 }
 
-/** `wsl:<distro>` keys, same table as tabby-electron's WSL provider */
+/** `wsl:<distro>` keys, same table as the old Electron WSL provider */
 const wslIconMap: Record<string, string> = {
-    'Alpine': require('./icons/alpine.svg'),
-    'Debian': require('./icons/debian.svg'),
-    'kali-linux': require('./icons/kali.svg'),
-    'SLES-12': require('./icons/suse.svg'),
-    'openSUSE-Leap-15-1': require('./icons/suse.svg'),
-    'Ubuntu-16.04': require('./icons/ubuntu.svg'),
-    'Ubuntu-18.04': require('./icons/ubuntu.svg'),
-    'Ubuntu-22.04': require('./icons/ubuntu.svg'),
-    'Ubuntu': require('./icons/ubuntu.svg'),
-    'AlmaLinux-8': require('./icons/alma.svg'),
-    'OracleLinux_7_9': require('./icons/oracle-linux.svg'),
-    'OracleLinux_8_5': require('./icons/oracle-linux.svg'),
-    'openEuler': require('./icons/open-euler.svg'),
-    'Linux': require('./icons/linux.svg'),
-    'docker-desktop': require('./icons/docker.svg'),
-    'docker-desktop-data': require('./icons/docker.svg'),
+    'Alpine': svg('alpine'),
+    'Debian': svg('debian'),
+    'kali-linux': svg('kali'),
+    'SLES-12': svg('suse'),
+    'openSUSE-Leap-15-1': svg('suse'),
+    'Ubuntu-16.04': svg('ubuntu'),
+    'Ubuntu-18.04': svg('ubuntu'),
+    'Ubuntu-22.04': svg('ubuntu'),
+    'Ubuntu': svg('ubuntu'),
+    'AlmaLinux-8': svg('alma'),
+    'OracleLinux_7_9': svg('oracle-linux'),
+    'OracleLinux_8_5': svg('oracle-linux'),
+    'openEuler': svg('open-euler'),
+    'Linux': svg('linux'),
+    'docker-desktop': svg('docker'),
+    'docker-desktop-data': svg('docker'),
 }
 
 /** Maps an icon key to inline SVG; anything else (e.g. `fas fa-terminal`) passes through */
