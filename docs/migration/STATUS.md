@@ -37,6 +37,14 @@ Each workstream records its decisions, deviations from the contracts and anythin
 
 ## Wave 3: integration
 
+| Workstream | Branch | Scope | State |
+|---|---|---|---|
+| app-shell | `migration/ws-app-shell` | Missing window/app commands, plugin permissions, CLI args, relaunch, UAC design, command-name checker | running |
+| w3-cleanup | `migration/ws-w3-cleanup` | Delete Electron/Angular/webpack/old web entry; single workspace install; TS 5.9 everywhere; lint; root scripts; Tauri CLI; plugin typings | running |
+| w3-polish | `migration/ws-w3-polish` | Fix open UI bugs; exercise forwarding, auth, context menus, zmodem, drop, links, plugin install, vault, sync, recovery in the real app; hotkeys in WebKitGTK; visual parity | running |
+| w3-packaging | `migration/ws-w3-packaging` | Bundles for Windows/macOS/Linux, identity and data-path continuity, UAC.exe, updater, CI workflows, docs | after app-shell |
+
+
 Remove Electron, Angular and Webpack; wire built-ins into `frontend/`; Tauri bundling for
 Windows/macOS/Linux; CI; full test pass; docs.
 
