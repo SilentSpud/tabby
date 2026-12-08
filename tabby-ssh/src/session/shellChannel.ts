@@ -1,4 +1,4 @@
-import type { Channel } from 'russh'
+import type { Channel } from '../russh'
 
 export const DEFAULT_SSH_TERMINAL_TYPE = 'xterm-256color'
 

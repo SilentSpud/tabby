@@ -6,7 +6,7 @@ import { BaseSession, UTF8SplitterMiddleware, InputProcessor } from 'tabby-termi
 import { SSHSession } from './ssh'
 import { openShellChannelForProfile } from './shellChannel'
 import { SSHProfile } from '../api'
-import * as russh from 'russh'
+import * as russh from '../russh'
 
 
 export class SSHShellSession extends BaseSession {

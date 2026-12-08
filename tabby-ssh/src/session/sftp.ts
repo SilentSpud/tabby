@@ -4,7 +4,7 @@ import { posix as posixPath } from 'path'
 import * as crypto from 'crypto'
 import { Injector } from '@angular/core'
 import { FileDownload, FileUpload, Logger, LogService } from 'tabby-core'
-import * as russh from 'russh'
+import * as russh from '../russh'
 import { publishUpload } from './sftpPublish'
 
 // SSH_FXF_EXCL in SFTP v3. russh accepts this flag but does not export it.
