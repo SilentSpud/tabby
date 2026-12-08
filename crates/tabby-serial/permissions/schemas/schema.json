@@ -319,10 +319,22 @@
           "markdownDescription": "Denies the serial_open command without any pre-configured scope."
         },
         {
-          "description": "Allows listing and opening serial ports.\n#### This default permission set includes:\n\n- `allow-serial-list`\n- `allow-serial-open`",
+          "description": "Enables the serial_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-serial-update",
+          "markdownDescription": "Enables the serial_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the serial_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-serial-update",
+          "markdownDescription": "Denies the serial_update command without any pre-configured scope."
+        },
+        {
+          "description": "Allows listing and opening serial ports.\n#### This default permission set includes:\n\n- `allow-serial-list`\n- `allow-serial-open`\n- `allow-serial-update`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Allows listing and opening serial ports.\n#### This default permission set includes:\n\n- `allow-serial-list`\n- `allow-serial-open`"
+          "markdownDescription": "Allows listing and opening serial ports.\n#### This default permission set includes:\n\n- `allow-serial-list`\n- `allow-serial-open`\n- `allow-serial-update`"
         }
       ]
     }

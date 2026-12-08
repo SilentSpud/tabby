@@ -174,7 +174,10 @@ struct StreamEntry {
     tasks: Mutex<Vec<JoinHandle<()>>>,
     registry: Weak<RegistryInner>,
     resize: Option<Box<dyn Fn(u16, u16) + Send + Sync>>,
+    on_close: Mutex<Option<OnClose>>,
 }
+
+type OnClose = Box<dyn FnOnce(StreamId) + Send + Sync>;
 
 impl StreamEntry {
     /// Tears the stream down once. `error` is reported before `closed`.
@@ -192,13 +195,25 @@ impl StreamEntry {
         if let Some(message) = error {
             self.sink.event(StreamEvent::Error { message });
         }
-        self.sink.event(StreamEvent::Closed { bytes: self.sent.load(Ordering::Acquire) });
-        // Wakes a paused reader so it notices; then stop both tasks. A task aborting itself
-        // here is fine: abort takes effect at its next await point.
-        self.flow.notify.notify_one();
-        for task in self.tasks.lock().unwrap().drain(..) {
+        // Stop both tasks (a task aborting itself is fine: it takes effect at its next await
+        // point), and report `closed` only once they are gone and the underlying handle is
+        // dropped, so that reopening an exclusive device right after `closed` succeeds.
+        let tasks: Vec<JoinHandle<()>> = self.tasks.lock().unwrap().drain(..).collect();
+        for task in &tasks {
             task.abort();
         }
+        let on_close = self.on_close.lock().unwrap().take();
+        let sink = self.sink.clone();
+        let (id, bytes) = (self.id, self.sent.load(Ordering::Acquire));
+        tokio::spawn(async move {
+            for task in tasks {
+                let _ = task.await;
+            }
+            if let Some(on_close) = on_close {
+                on_close(id);
+            }
+            sink.event(StreamEvent::Closed { bytes });
+        });
     }
 
     fn mark(&self, read: bool) {
@@ -238,6 +253,9 @@ impl Default for StreamRegistry {
 pub struct StreamOptions {
     /// Called by `stream_resize`; streams without it ignore resizes.
     pub resize: Option<Box<dyn Fn(u16, u16) + Send + Sync>>,
+    /// Called once the stream is closed and its reader and writer are dropped, before the
+    /// `closed` event is sent.
+    pub on_close: Option<OnClose>,
 }
 
 impl StreamRegistry {
@@ -281,19 +299,16 @@ impl StreamRegistry {
             tasks: Mutex::new(Vec::new()),
             registry: Arc::downgrade(&self.0),
             resize: options.resize,
+            on_close: Mutex::new(options.on_close),
         });
         self.0.streams.lock().unwrap().insert(id, entry.clone());
 
-        let read_task = tokio::spawn(read_loop(entry.clone(), reader));
-        let write_task = tokio::spawn(write_loop(entry.clone(), writer, rx));
+        // Held while spawning, so a task that finishes the stream right away waits in
+        // `finish()` until both handles are registered (and get awaited there).
         let mut tasks = entry.tasks.lock().unwrap();
-        if entry.state.lock().unwrap().closed {
-            read_task.abort();
-            write_task.abort();
-        } else {
-            tasks.push(read_task);
-            tasks.push(write_task);
-        }
+        tasks.push(tokio::spawn(read_loop(entry.clone(), reader)));
+        tasks.push(tokio::spawn(write_loop(entry.clone(), writer, rx)));
+        drop(tasks);
         id
     }
 

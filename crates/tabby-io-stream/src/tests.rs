@@ -163,3 +163,33 @@ fn event_json_shape() {
         r#"{"kind":"notFound","message":"no stream with id 3"}"#
     );
 }
+
+#[tokio::test]
+async fn on_close_runs_after_io_is_dropped_and_before_closed() {
+    use std::sync::atomic::AtomicBool;
+    let registry = StreamRegistry::default();
+    let (local, mut remote) = duplex(1024);
+    let (rd, wr) = tokio::io::split(local);
+    let (sink, mut rx) = sink();
+    let called = Arc::new(AtomicBool::new(false));
+    let called2 = called.clone();
+    let id = registry.spawn_with(
+        rd,
+        wr,
+        sink,
+        StreamOptions {
+            on_close: Some(Box::new(move |closed_id| {
+                assert_eq!(closed_id, 1);
+                called2.store(true, Ordering::SeqCst);
+            })),
+            ..Default::default()
+        },
+    );
+    assert_eq!(id, 1);
+    registry.close(id).unwrap();
+    assert!(matches!(next(&mut rx).await, Out::Event(StreamEvent::Closed { .. })));
+    assert!(called.load(Ordering::SeqCst), "on_close runs before closed is reported");
+    // Both halves are dropped by then: the peer sees EOF.
+    let mut buf = [0u8; 1];
+    assert_eq!(remote.read(&mut buf).await.unwrap(), 0);
+}

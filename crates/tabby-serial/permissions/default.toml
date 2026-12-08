@@ -2,4 +2,4 @@
 
 [default]
 description = "Allows listing and opening serial ports."
-permissions = ["allow-serial-list", "allow-serial-open"]
+permissions = ["allow-serial-list", "allow-serial-open", "allow-serial-update"]

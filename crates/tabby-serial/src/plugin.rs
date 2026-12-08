@@ -1,14 +1,12 @@
 //! Tauri commands, `plugin:tabby-serial|serial_*`.
 
 use serde::Serialize;
-use tabby_io_stream::{ChannelSink, StreamEvent, StreamId, StreamRegistry};
+use tabby_io_stream::{ChannelSink, StreamEvent, StreamId};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Manager, Runtime, State};
 
-use crate::{PortInfo, SerialError, SerialOptions};
-
-struct Serial(StreamRegistry);
+use crate::{PortInfo, SerialError, SerialOptions, SerialPorts};
 
 #[derive(Serialize)]
 struct Opened {
@@ -36,7 +34,7 @@ async fn serial_open(
     xany: Option<bool>,
     on_data: Channel<InvokeResponseBody>,
     on_event: Channel<StreamEvent>,
-    serial: State<'_, Serial>,
+    serial: State<'_, SerialPorts>,
 ) -> Result<Opened, SerialError> {
     let options = SerialOptions {
         path,
@@ -49,16 +47,21 @@ async fn serial_open(
         xoff: xoff.unwrap_or(false),
         xany: xany.unwrap_or(false),
     };
-    let id = crate::open(&serial.0, &options, ChannelSink::new(on_data, on_event))?;
+    let id = serial.open(&options, ChannelSink::new(on_data, on_event))?;
     Ok(Opened { id })
+}
+
+#[tauri::command]
+async fn serial_update(id: StreamId, baud_rate: u32, serial: State<'_, SerialPorts>) -> Result<(), SerialError> {
+    serial.update(id, baud_rate)
 }
 
 /// `.plugin(tabby_serial::init())`. Also add `tabby_io_stream::init()` for `stream_*`.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tabby-serial")
-        .invoke_handler(tauri::generate_handler![serial_list, serial_open])
+        .invoke_handler(tauri::generate_handler![serial_list, serial_open, serial_update])
         .setup(|app, _| {
-            app.manage(Serial(tabby_io_stream::registry(app)));
+            app.manage(SerialPorts::new(tabby_io_stream::registry(app)));
             Ok(())
         })
         .build()

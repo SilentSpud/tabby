@@ -1,4 +1,5 @@
-//! Serial ports as streams: `serial_list()` and `serial_open({...})`.
+//! Serial ports as streams: `serial_list()`, `serial_open({...})` and
+//! `serial_update({id, baudRate})` (the serial tab's baud-rate picker; Node's `port.update()`).
 //!
 //! Options mirror what `tabby-serial/src/api.ts` passes to Node's `SerialPortStream`:
 //! `path, baudRate, dataBits (5-8), stopBits (1 | 1.5 | 2), parity, rtscts, xon, xoff, xany`.
@@ -11,11 +12,13 @@
 //! On Windows the `serialport` crate only has a combined XON/XOFF mode, used when either is set;
 //! `xany` is ignored there (as in Node).
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize, Serializer};
 use tabby_io_stream::{StreamId, StreamRegistry, StreamSink};
-use tokio_serial::{DataBits, FlowControl, Parity, SerialPortBuilderExt, SerialPortType, StopBits};
+use tabby_io_stream::StreamOptions;
+use tokio_serial::{DataBits, FlowControl, Parity, SerialPort, SerialPortBuilderExt, SerialPortType, StopBits};
 
 mod plugin;
 
@@ -31,6 +34,8 @@ pub enum SerialError {
     InvalidArgs(String),
     #[error("{0}")]
     Unsupported(String),
+    #[error("no open serial port with id {0}")]
+    NotFound(StreamId),
 }
 
 impl SerialError {
@@ -44,6 +49,7 @@ impl SerialError {
             SerialError::Io(_) => "io",
             SerialError::InvalidArgs(_) => "invalidArgs",
             SerialError::Unsupported(_) => "unsupported",
+            SerialError::NotFound(_) => "notFound",
         }
     }
 }
@@ -184,19 +190,91 @@ impl SerialOptions {
     }
 }
 
-/// Opens the port and registers it as a stream.
-pub fn open(registry: &StreamRegistry, options: &SerialOptions, sink: Arc<dyn StreamSink>) -> Result<StreamId, SerialError> {
-    let s = options.settings()?;
-    let port = tokio_serial::new(&options.path, s.baud_rate)
-        .data_bits(s.data_bits)
-        .stop_bits(s.stop_bits)
-        .parity(s.parity)
-        .flow_control(s.flow_control)
-        .open_native_async()?;
-    #[cfg(unix)]
-    set_software_flow_flags(&port, options)?;
-    let (rd, wr) = tokio::io::split(port);
-    Ok(registry.spawn(rd, wr, sink))
+type Controls = Arc<Mutex<HashMap<StreamId, Box<dyn SerialPort>>>>;
+
+/// Open ports: streams in the registry, plus a cloned handle per port for settings changes.
+#[derive(Clone)]
+pub struct SerialPorts {
+    registry: StreamRegistry,
+    controls: Controls,
+}
+
+impl SerialPorts {
+    pub fn new(registry: StreamRegistry) -> Self {
+        Self { registry, controls: Arc::default() }
+    }
+
+    pub fn registry(&self) -> &StreamRegistry {
+        &self.registry
+    }
+
+    /// Opens the port and registers it as a stream.
+    pub fn open(&self, options: &SerialOptions, sink: Arc<dyn StreamSink>) -> Result<StreamId, SerialError> {
+        let s = options.settings()?;
+        let port = tokio_serial::new(&options.path, s.baud_rate)
+            .data_bits(s.data_bits)
+            .stop_bits(s.stop_bits)
+            .parity(s.parity)
+            .flow_control(s.flow_control)
+            .open_native_async()?;
+        #[cfg(unix)]
+        set_software_flow_flags(&port, options)?;
+        let control = control_handle(&port)?;
+        let (rd, wr) = tokio::io::split(port);
+        let controls = self.controls.clone();
+        // The control handle shares the device: drop it with the stream, or the port stays
+        // open (and exclusively locked) after it closes.
+        let mut guard = self.controls.lock().unwrap();
+        let id = self.registry.spawn_with(
+            rd,
+            wr,
+            sink,
+            StreamOptions {
+                on_close: Some(Box::new(move |id| {
+                    controls.lock().unwrap().remove(&id);
+                })),
+                ..Default::default()
+            },
+        );
+        guard.insert(id, control);
+        Ok(id)
+    }
+
+    /// Changes the baud rate of an open port.
+    pub fn update(&self, id: StreamId, baud_rate: u32) -> Result<(), SerialError> {
+        if baud_rate == 0 {
+            return Err(SerialError::InvalidArgs("baudRate must be positive".into()));
+        }
+        let mut controls = self.controls.lock().unwrap();
+        let control = controls.get_mut(&id).ok_or(SerialError::NotFound(id))?;
+        control.set_baud_rate(baud_rate)?;
+        Ok(())
+    }
+
+    pub fn open_count(&self) -> usize {
+        self.controls.lock().unwrap().len()
+    }
+}
+
+/// A second handle to the open port, for settings changes while the stream owns the port.
+/// `SerialStream::try_clone` refuses ("Cannot clone Tokio handles"), so the OS handle is
+/// duplicated and wrapped as a blocking native port; dropping it closes only the duplicate.
+#[cfg(unix)]
+fn control_handle(port: &tokio_serial::SerialStream) -> Result<Box<dyn SerialPort>, SerialError> {
+    use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, IntoRawFd};
+    // SAFETY: the fd belongs to `port`, which is alive here; the duplicate is owned below.
+    let owned = unsafe { BorrowedFd::borrow_raw(port.as_raw_fd()) }.try_clone_to_owned()?;
+    // SAFETY: `owned` is a fresh descriptor whose ownership moves into the TTYPort.
+    Ok(Box::new(unsafe { serialport::TTYPort::from_raw_fd(owned.into_raw_fd()) }))
+}
+
+#[cfg(windows)]
+fn control_handle(port: &tokio_serial::SerialStream) -> Result<Box<dyn SerialPort>, SerialError> {
+    use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, IntoRawHandle};
+    // SAFETY: the handle belongs to `port`, which is alive here; the duplicate is owned below.
+    let owned = unsafe { BorrowedHandle::borrow_raw(port.as_raw_handle()) }.try_clone_to_owned()?;
+    // SAFETY: `owned` is a fresh handle whose ownership moves into the COMPort.
+    Ok(Box::new(unsafe { serialport::COMPort::from_raw_handle(owned.into_raw_handle()) }))
 }
 
 #[cfg(unix)]

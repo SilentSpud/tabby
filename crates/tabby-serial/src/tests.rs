@@ -100,11 +100,12 @@ fn list_does_not_fail() {
 
 #[tokio::test]
 async fn open_missing_port_fails() {
-    let registry = StreamRegistry::default();
+    let ports = SerialPorts::new(StreamRegistry::default());
     let (s, _rx) = sink();
-    let err = open(&registry, &options("/dev/does-not-exist-tabby"), s).unwrap_err();
+    let err = ports.open(&options("/dev/does-not-exist-tabby"), s).unwrap_err();
     assert_eq!(serde_json::to_value(&err).unwrap()["kind"], err.kind());
-    assert!(registry.is_empty());
+    assert!(ports.registry().is_empty());
+    assert_eq!(ports.update(42, 9600).unwrap_err().kind(), "notFound");
 }
 
 /// A connected pty pair from `socat`, killed on drop.
@@ -156,19 +157,21 @@ async fn socat_pty_round_trip() {
         eprintln!("socat not found; skipping");
         return;
     };
-    let registry = StreamRegistry::default();
+    let ports = SerialPorts::new(StreamRegistry::default());
+    let registry = ports.registry().clone();
     let (sa, mut ra) = sink();
     let (sb, mut rb) = sink();
     let mut oa = options(pair.a.to_str().unwrap());
     oa.xon = true;
     oa.xoff = true;
     oa.xany = true;
-    let a = open(&registry, &oa, sa).unwrap();
+    let a = ports.open(&oa, sa).unwrap();
     let mut ob = options(pair.b.to_str().unwrap());
     ob.baud_rate = 9600;
     ob.parity = Some("odd".into());
     ob.data_bits = Some(7);
-    let b = open(&registry, &ob, sb).unwrap();
+    let b = ports.open(&ob, sb).unwrap();
+    assert_eq!(ports.open_count(), 2);
 
     registry.write(a, b"AT\r\n".to_vec()).await.unwrap();
     assert_eq!(collect(&mut rb, 4).await, b"AT\r\n");
@@ -180,9 +183,29 @@ async fn socat_pty_round_trip() {
     registry.write(b, payload.clone()).await.unwrap();
     assert_eq!(collect(&mut ra, payload.len()).await, payload);
 
+    // Change the baud rate of a live port; it keeps working.
+    ports.update(a, 9600).unwrap();
+    assert_eq!(ports.update(a, 0).unwrap_err().kind(), "invalidArgs");
+    registry.write(a, b"after".to_vec()).await.unwrap();
+    assert_eq!(collect(&mut rb, 5).await, b"after");
+
     registry.close(a).unwrap();
     registry.close(b).unwrap();
     assert!(registry.is_empty());
+    // `closed` is reported once the port handles are gone, so the port can be reopened at once.
+    for rx in [&mut ra, &mut rb] {
+        loop {
+            match tokio::time::timeout(Duration::from_secs(5), rx.recv()).await.unwrap().unwrap() {
+                Out::Event(StreamEvent::Closed { .. }) => break,
+                _ => continue,
+            }
+        }
+    }
+    assert_eq!(ports.open_count(), 0);
+    assert_eq!(ports.update(a, 9600).unwrap_err().kind(), "notFound");
+    let (sa2, _ra2) = sink();
+    let again = ports.open(&options(pair.a.to_str().unwrap()), sa2).unwrap();
+    registry.close(again).unwrap();
 }
 
 #[tokio::test]
@@ -191,9 +214,10 @@ async fn socat_exit_closes_stream() {
         eprintln!("socat not found; skipping");
         return;
     };
-    let registry = StreamRegistry::default();
+    let ports = SerialPorts::new(StreamRegistry::default());
+    let registry = ports.registry().clone();
     let (sa, mut ra) = sink();
-    let a = open(&registry, &options(pair.a.to_str().unwrap()), sa).unwrap();
+    let a = ports.open(&options(pair.a.to_str().unwrap()), sa).unwrap();
     drop(pair);
     // The device goes away: the stream reports an error or EOF and ends up closed.
     let mut saw_closed = false;
