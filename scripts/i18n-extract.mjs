@@ -30,7 +30,11 @@ const tempHtml = 'locale/tmp-html'
         JsExtractors.callExpression('_', {
             arguments: { text: 0 },
         }),
-    ]).parseFilesGlob('./tabby-*/src/**/*.ts')
+        // Solid components: `const t = useTranslate()` ... `t('...')`
+        JsExtractors.callExpression('t', {
+            arguments: { text: 0 },
+        }),
+    ]).parseFilesGlob('./tabby-*/src/**/*.{ts,tsx}', { ignore: './tabby-*/src/**/*.test.{ts,tsx}' })
 
     log.info('extract-pug')
     const options = {
