@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "resources": {
+      "../extras/clink/": "extras/clink/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+//! App and window commands (the `app:*` / `window-*` IPC of `app/lib/window.ts` and
+//! `app/lib/app.ts` that `@tauri-apps/api/window` does not cover).
+
+use crate::state::{AppState, CliEvent};
+use crate::{docking, hotkey, vibrancy, windows};
+use serde::Serialize;
+use serde_json::Value;
+use tabby_stream::{Error, Result};
+use tabby_system::ConfigState;
+use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
+
+/// Payload of `app_ready`, Electron's `start` message.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bootstrap {
+    /// Parsed config (the frontend re-reads the raw text through `config_read`).
+    pub config: Value,
+    pub executable: String,
+    /// Window label (Electron sent a numeric id).
+    #[serde(rename = "windowID")]
+    pub window_id: String,
+    pub is_main_window: bool,
+    pub user_plugins_path: String,
+    /// CLI arguments this window was opened with (startup argv, or a second instance that
+    /// found no window). Later invocations arrive as `cli` events.
+    pub cli: Option<CliEvent>,
+}
+
+/// `app:ready`: the frontend booted; returns the bootstrap data.
+#[tauri::command]
+pub fn app_ready<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState>, config: State<'_, ConfigState>) -> Bootstrap {
+    let label = window.label().to_string();
+    let cli = state.inner.lock().pending_cli.remove(&label);
+    Bootstrap {
+        config: config.snapshot(),
+        executable: std::env::current_exe()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        is_main_window: state.is_main(&label),
+        window_id: label,
+        user_plugins_path: config.paths().user_plugins_dir.to_string_lossy().into_owned(),
+        cli,
+    }
+}
+
+/// `app:new-window`. Returns the new window's label.
+#[tauri::command]
+pub fn app_new_window<R: Runtime>(app: AppHandle<R>, hidden: Option<bool>) -> Result<String> {
+    // Window creation must not happen on the IPC thread on Windows (WebView2 deadlock), so the
+    // command is sync and Tauri runs it on the main thread.
+    let w = windows::new_window(&app, hidden.unwrap_or(false), None)?;
+    Ok(w.label().to_string())
+}
+
+/// `app:register-global-hotkey`. Returns the specs that failed to register.
+#[tauri::command]
+pub fn app_register_global_hotkey<R: Runtime>(app: AppHandle<R>, specs: Vec<String>) -> Vec<String> {
+    hotkey::register(&app, &specs)
+}
+
+/// Quit the application (closes every window without asking).
+#[tauri::command]
+pub fn app_quit<R: Runtime>(app: AppHandle<R>) {
+    app.state::<AppState>().inner.lock().quit_requested = true;
+    app.exit(0);
+}
+
+/// `window-close`: the frontend confirmed closing this window.
+#[tauri::command]
+pub fn window_close<R: Runtime>(window: WebviewWindow<R>) -> Result<()> {
+    windows::close(&window)?;
+    Ok(())
+}
+
+/// `window-set-vibrancy`.
+#[tauri::command]
+pub fn window_set_vibrancy<R: Runtime>(window: WebviewWindow<R>, enabled: bool, kind: Option<String>) {
+    vibrancy::apply(&window, enabled, kind.as_deref());
+}
+
+/// `window-set-disable-vibrancy-while-dragging`.
+#[tauri::command]
+pub fn window_set_disable_vibrancy_while_dragging<R: Runtime>(window: WebviewWindow<R>, value: bool) {
+    window
+        .app_handle()
+        .state::<AppState>()
+        .with_flags(window.label(), |f| f.disable_vibrancy_while_dragging = value);
+}
+
+/// `window-set-dark-mode` (`light`, `dark` or `auto`).
+#[tauri::command]
+pub fn window_set_dark_mode<R: Runtime>(window: WebviewWindow<R>, mode: String) {
+    windows::set_dark_mode(&window, &mode);
+}
+
+/// `window-set-progress-bar`: `value` in 0..=1, negative to remove.
+#[tauri::command]
+pub fn window_set_progress<R: Runtime>(window: WebviewWindow<R>, value: f64) -> Result<()> {
+    use tauri::window::{ProgressBarState, ProgressBarStatus};
+    let state = if value < 0.0 {
+        ProgressBarState {
+            status: Some(ProgressBarStatus::None),
+            progress: None,
+        }
+    } else {
+        ProgressBarState {
+            status: Some(ProgressBarStatus::Normal),
+            progress: Some((value.clamp(0.0, 1.0) * 100.0).round() as u64),
+        }
+    };
+    window.set_progress_bar(state)?;
+    Ok(())
+}
+
+/// `window-flash-frame`: request attention when the window isn't focused; cleared on focus.
+#[tauri::command]
+pub fn window_flash<R: Runtime>(window: WebviewWindow<R>) -> Result<()> {
+    if !window.is_focused().unwrap_or(false) {
+        window.request_user_attention(Some(tauri::UserAttentionType::Informational))?;
+    }
+    Ok(())
+}
+
+/// `window-bring-to-front`.
+#[tauri::command]
+pub fn window_bring_to_front<R: Runtime>(window: WebviewWindow<R>) {
+    windows::present(&window);
+}
+
+/// `DockingService.dock`: apply the docking settings from the config to this window.
+#[tauri::command]
+pub fn docking_dock<R: Runtime>(window: WebviewWindow<R>) -> Result<()> {
+    docking::dock(&window).map_err(Error::from)
+}
+
+/// `DockingService.getScreens`.
+#[tauri::command]
+pub fn docking_get_screens<R: Runtime>(window: WebviewWindow<R>) -> Vec<docking::Screen> {
+    docking::screens(&window)
+}
+
+/// Move the window back on screen if it is outside every display.
+#[tauri::command]
+pub fn docking_reposition<R: Runtime>(window: WebviewWindow<R>) {
+    docking::reposition_if_offscreen(&window);
+}
