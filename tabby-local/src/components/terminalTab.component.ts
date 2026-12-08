@@ -1,25 +1,21 @@
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-import { Component, Input, Injector, Inject, Optional } from '@angular/core'
-import { BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions } from 'tabby-core'
+import { _, Injectable, Injector, Inject, Optional, BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 import { LocalProfile, SessionOptions, UACService } from '../api'
 import { Session } from '../session'
 
 /** @hidden */
-@Component({
-    selector: 'terminalTab',
-    template: BaseTerminalTabComponent.template,
-    styles: BaseTerminalTabComponent.styles,
-    animations: BaseTerminalTabComponent.animations,
-})
+@Injectable()
 export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile> {
-    @Input() sessionOptions: SessionOptions // Deprecated
+    /** Was the Angular selector `terminalTab` */
+    static hostTag = 'terminaltab'
+
+    sessionOptions: SessionOptions // Deprecated
     session: Session|null = null
 
     // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
         injector: Injector,
-        @Optional() @Inject(UACService) private uac: UACService|undefined,
+        @Optional() @Inject(UACService) private uac: UACService|null,
     ) {
         super(injector)
     }
@@ -111,7 +107,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
                 type: 'warning',
                 message: this.translate.instant(
                     _('"{command}" is still running. Close?'),
-                    children[0],
+                    { command: children[0].command },
                 ),
                 buttons: [
                     this.translate.instant(_('Kill')),

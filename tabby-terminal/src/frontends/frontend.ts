@@ -1,4 +1,4 @@
-import { Injector } from '@angular/core'
+import type { Injector } from 'tabby-core'
 import { Observable, Subject, AsyncSubject, ReplaySubject, BehaviorSubject } from 'rxjs'
 import { BaseTerminalProfile, ResizeEvent } from '../api/interfaces'
 
