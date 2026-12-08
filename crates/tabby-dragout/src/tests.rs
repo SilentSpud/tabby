@@ -8,8 +8,8 @@ fn validates_paths() {
     let ok = validate_paths(&[file.to_string_lossy().into_owned(), dir.path().to_string_lossy().into_owned()]).unwrap();
     assert_eq!(ok.len(), 2);
 
-    assert_eq!(validate_paths(&[]).unwrap_err().kind(), "invalidArgs");
-    assert_eq!(validate_paths(&["relative/a.txt".into()]).unwrap_err().kind(), "invalidArgs");
+    assert_eq!(validate_paths(&[]).unwrap_err().kind(), "invalidArgument");
+    assert_eq!(validate_paths(&["relative/a.txt".into()]).unwrap_err().kind(), "invalidArgument");
     let missing = dir.path().join("missing.txt").to_string_lossy().into_owned();
     assert_eq!(validate_paths(&[missing]).unwrap_err().kind(), "notFound");
 }
@@ -20,8 +20,8 @@ fn icons() {
     assert_eq!(&default[..8], b"\x89PNG\r\n\x1a\n");
     let custom = decode_icon(Some("data:image/png;base64,iVBORw0KGgo=")).unwrap();
     assert_eq!(&custom[..4], b"\x89PNG");
-    assert_eq!(decode_icon(Some("data:image/jpeg;base64,AAAA")).unwrap_err().kind(), "invalidArgs");
-    assert_eq!(decode_icon(Some("data:image/png;base64,!!!")).unwrap_err().kind(), "invalidArgs");
+    assert_eq!(decode_icon(Some("data:image/jpeg;base64,AAAA")).unwrap_err().kind(), "invalidArgument");
+    assert_eq!(decode_icon(Some("data:image/png;base64,!!!")).unwrap_err().kind(), "invalidArgument");
 }
 
 #[test]

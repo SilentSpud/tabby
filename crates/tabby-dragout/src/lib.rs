@@ -37,7 +37,7 @@ pub enum DragOutError {
 impl DragOutError {
     pub fn kind(&self) -> &'static str {
         match self {
-            DragOutError::InvalidArgs(_) => "invalidArgs",
+            DragOutError::InvalidArgs(_) => "invalidArgument",
             DragOutError::NotFound(_) => "notFound",
             DragOutError::Drag(_) => "drag",
             DragOutError::Tauri(_) => "tauri",

@@ -205,6 +205,17 @@ pub fn parse_args(argv: &[String], cwd: &str, version: &str) -> Parsed {
     parse(args, cwd, version)
 }
 
+/// Like [`parse_args`], but a `tabby://` URL anywhere in argv wins (a URL handler launch, or a
+/// second instance started by `xdg-open` / the Windows protocol handler). An unknown URL gives
+/// an empty argv.
+pub fn parse_args_or_url(argv: &[String], cwd: &str, version: &str) -> Parsed {
+    let skip = usize::from(!argv.is_empty());
+    match argv.iter().skip(skip).find(|a| crate::url_handler::is_tabby_url(a)) {
+        Some(url) => Parsed::Argv(crate::url_handler::parse_tabby_url(url).unwrap_or_else(empty_argv)),
+        None => parse_args(argv, cwd, version),
+    }
+}
+
 /// Parse arguments (without the executable).
 pub fn parse(args: &[String], cwd: &str, version: &str) -> Parsed {
     let cmds = commands();
@@ -467,6 +478,23 @@ mod tests {
         assert!(matches!(parse(&args, "/", "1"), Parsed::Help(h) if h.contains("quickConnect <providerId> <query>")));
         let args = vec!["--version".to_string()];
         assert_eq!(parse(&args, "/", "1"), Parsed::Version);
+    }
+
+    #[test]
+    fn urls_win_over_arguments() {
+        let args: Vec<String> = ["/usr/bin/tabby", "tabby://profile?profileName=Prod"].iter().map(|s| s.to_string()).collect();
+        match parse_args_or_url(&args, "/", "1") {
+            Parsed::Argv(v) => {
+                assert_eq!(v["_"], json!(["profile"]));
+                assert_eq!(v["profileName"], "Prod");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let args: Vec<String> = ["/usr/bin/tabby", "tabby://nope"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(parse_args_or_url(&args, "/", "1"), Parsed::Argv(empty_argv()));
+        // The executable itself is never taken for a URL.
+        let args = vec!["tabby://run".to_string()];
+        assert_eq!(parse_args_or_url(&args, "/", "1"), Parsed::Argv(empty_argv()));
     }
 
     #[test]

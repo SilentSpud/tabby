@@ -8,8 +8,8 @@ use crate::{fonts, fs, info, keychain, process, shells};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use tabby_stream::{ChannelSink, Error, Result, StreamEvent, StreamRegistry};
-use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
+use tabby_stream::{Error, Result};
+use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, State, Webview};
 
 /// Event sent to the other windows after one of them saved the config
@@ -102,6 +102,12 @@ pub struct AppInfo {
     pub arch: String,
     /// Development build (`TABBY_DEV` or a debug build).
     pub dev: bool,
+    /// Bundled resources (`extras/` lives here), when Tauri knows the directory.
+    pub resources_dir: Option<String>,
+    /// Directory for logs and caches (Electron's `userData`), same as `user_data_dir`.
+    pub data_dir: String,
+    /// `UAC.exe` if it is installed (Windows), for elevated tabs.
+    pub uac_helper_path: Option<String>,
 }
 
 #[tauri::command]
@@ -120,6 +126,9 @@ pub fn app_info<R: Runtime>(app: AppHandle<R>, config: State<'_, ConfigState>) -
         platform: info::node_platform().into(),
         arch: info::node_arch().into(),
         dev: cfg!(debug_assertions) || std::env::var_os("TABBY_DEV").is_some_and(|v| !v.is_empty()),
+        resources_dir: app.path().resource_dir().ok().map(|p| s(&p)),
+        data_dir: s(&paths.user_data_dir),
+        uac_helper_path: if cfg!(windows) { uac_helper(&app).map(|p| s(&p)) } else { None },
     }
 }
 
@@ -300,44 +309,24 @@ pub fn uac_available<R: Runtime>(app: AppHandle<R>) -> bool {
         && uac_helper(&app).is_some()
 }
 
-/// Like `pty_spawn`, but runs the command elevated through the UAC helper (Windows only).
-#[allow(clippy::too_many_arguments)]
+/// `ProcessAPI.uacSpawn`: start `command` elevated through the UAC helper, detached (Windows
+/// only). Returns the helper's pid.
+///
+/// Elevated *tabs* do not use this: tabby-tauri's `TauriUACService` runs the helper as the PTY
+/// command through `pty_spawn` (as Electron did), with the path from `app_info().uacHelperPath`.
 #[tauri::command]
 pub async fn uac_spawn<R: Runtime>(
     app: AppHandle<R>,
     command: String,
     args: Option<Vec<String>>,
     cwd: Option<String>,
-    env: Option<HashMap<String, String>>,
-    cols: Option<u16>,
-    rows: Option<u16>,
-    on_data: Channel<InvokeResponseBody>,
-    on_event: Channel<StreamEvent>,
-    registry: State<'_, StreamRegistry>,
-) -> Result<tabby_pty::Spawned> {
+) -> Result<u32> {
     if !cfg!(windows) {
-        return Err(Error::unsupported("elevated tabs are only available on Windows"));
+        return Err(Error::unsupported("elevated processes are only available on Windows"));
     }
     let helper = uac_helper(&app).ok_or_else(|| Error::unsupported("the UAC helper (UAC.exe) is missing"))?;
     let (command, args) = process::uac_wrap(&helper, &command, &args.unwrap_or_default());
-    let options = tabby_pty::SpawnOptions {
-        command,
-        args,
-        cwd,
-        env,
-        cols,
-        rows,
-    };
-    let registry = registry.inner().clone();
-    let sink = ChannelSink::new(on_data, on_event).boxed();
-    blocking(move || {
-        let (id, stream) = tabby_pty::spawn(&registry, sink, options)?;
-        Ok(tabby_pty::Spawned {
-            id,
-            pid: stream.pid(),
-        })
-    })
-    .await
+    blocking(move || process::spawn_detached(&command, &args, cwd.as_deref(), None)).await
 }
 
 // --- registry (Windows) ----------------------------------------------------------------------

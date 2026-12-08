@@ -85,7 +85,7 @@ impl PluginError {
         match self {
             PluginError::Io(_) => "io",
             PluginError::Network(_) => "network",
-            PluginError::InvalidArgs(_) => "invalidArgs",
+            PluginError::InvalidArgs(_) => "invalidArgument",
             PluginError::NotFound(_) => "notFound",
             PluginError::Integrity(_) => "integrity",
             PluginError::InvalidPackage(_) => "invalidPackage",

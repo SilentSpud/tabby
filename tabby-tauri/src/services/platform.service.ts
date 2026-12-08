@@ -1,7 +1,7 @@
 import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, Backend, hostPath, resolveInsideBase, hostInfo } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
-import { openUrl, openPath, revealItemInDir } from '@tauri-apps/plugin-opener'
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { invoke } from '@tauri-apps/api/core'
 import { Menu, MenuItemOptions as TauriMenuItemOptions, SubmenuOptions, CheckMenuItemOptions, PredefinedMenuItemOptions } from '@tauri-apps/api/menu'
 import { LogicalPosition } from '@tauri-apps/api/dpi'
@@ -165,12 +165,14 @@ export class TauriPlatformService extends PlatformService {
         })
 
         if (result.response === 0) {
-            await openUrl(url)
+            // opener's URL scope only allows http(s)/mailto/tel; `open_path` hands any URL to the OS
+            await this.backend.process.openPath(url)
         }
     }
 
     openPath (p: string): void {
-        openPath(p).catch(() => this.backend.process.openPath(p)).catch(error => console.error('Could not open', p, error))
+        // `open_path` (tabby-system) rather than the opener plugin, whose path scope would need widening
+        this.backend.process.openPath(p).catch(error => console.error('Could not open', p, error))
     }
 
     getOSRelease (): string {
