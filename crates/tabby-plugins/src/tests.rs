@@ -91,6 +91,17 @@ fn names() {
     assert!(is_host_provided("rxjs"));
     assert!(!is_host_provided("rxjs-compat"));
     assert!(!is_host_provided("left-pad"));
+    assert!(is_blacklisted("tabby-fig"));
+    assert!(!is_blacklisted("tabby-docker"));
+}
+
+#[tokio::test]
+async fn blacklisted_install_is_refused_before_any_request() {
+    // The registry points at a closed port: refusing must not need the network.
+    let tmp = tempfile::tempdir().unwrap();
+    let store = test_store(tmp.path(), 1);
+    let err = store.install("tabby-fig", "1.0.0").await.unwrap_err();
+    assert!(err.to_string().contains("disallowed"), "{err}");
 }
 
 #[test]
