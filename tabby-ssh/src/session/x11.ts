@@ -1,4 +1,4 @@
-import { Socket, SocketConnectOpts } from 'net'
+import { Socket, SocketConnectOpts } from '../../../tabby-tauri/src/net'
 import { Subject } from 'rxjs'
 import { Backend, hostInfo } from 'tabby-core'
 

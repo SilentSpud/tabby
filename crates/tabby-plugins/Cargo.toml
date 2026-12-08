@@ -1,0 +1,32 @@
+[package]
+name = "tabby-plugins"
+version = "0.1.0"
+description = "Plugin store: npm registry search, install/uninstall of pre-bundled plugins, and the tabby-plugin:// scheme"
+edition = "2024"
+license.workspace = true
+rust-version = "1.92"
+links = "tabby-plugins"
+
+[dependencies]
+tauri = { version = "2.13", default-features = false }
+tokio = { version = "1.48", features = ["rt", "macros", "fs"] }
+reqwest = { version = "0.13", features = ["json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+log = "0.4"
+flate2 = "1.1"
+tar = "0.4.44"
+sha2 = "0.10"
+sha1 = "0.10"
+base64 = "0.22"
+semver = "1"
+percent-encoding = "2.3"
+mime_guess = "2.0.5"
+
+[dev-dependencies]
+tokio = { version = "1.48", features = ["full"] }
+tempfile = "3"
+
+[build-dependencies]
+tauri-plugin = { version = "2.8", features = ["build"] }

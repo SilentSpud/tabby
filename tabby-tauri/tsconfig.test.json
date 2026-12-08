@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "noEmit": false,
+    "outDir": "build-test",
+    "rootDir": ".",
+    "types": ["node"],
+    "esModuleInterop": true
+  },
+  "include": ["src/io", "src/net", "src/serial", "src/plugins", "src/dragout", "test"]
+}

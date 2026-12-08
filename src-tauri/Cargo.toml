@@ -29,12 +29,12 @@ sentry = ["dep:sentry"]
 tabby-stream = { workspace = true }
 tabby-pty = { workspace = true }
 tabby-system = { workspace = true }
-# Registration points for crates other workstreams own (uncomment when they land):
 tabby-ssh = { path = "../crates/tabby-ssh" }
-# tabby-net = { path = "../crates/tabby-net" }
-# tabby-serial = { path = "../crates/tabby-serial" }
-# tabby-plugins = { path = "../crates/tabby-plugins" }
-# tabby-dragout = { path = "../crates/tabby-dragout" }
+tabby-net = { path = "../crates/tabby-net" }
+tabby-serial = { path = "../crates/tabby-serial" }
+tabby-plugins = { path = "../crates/tabby-plugins" }
+tabby-dragout = { path = "../crates/tabby-dragout" }
+tabby-io-stream = { path = "../crates/tabby-io-stream" }
 
 tauri = { workspace = true, features = ["tray-icon", "image-png", "macos-private-api", "devtools"] }
 serde = { workspace = true }

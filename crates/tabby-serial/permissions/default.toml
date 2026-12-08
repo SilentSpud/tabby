@@ -1,0 +1,5 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Allows listing and opening serial ports."
+permissions = ["allow-serial-list", "allow-serial-open", "allow-serial-update"]

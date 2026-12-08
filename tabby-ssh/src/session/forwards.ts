@@ -1,5 +1,4 @@
-import socksv5 from '@luminati-io/socksv5'
-import { Server, Socket, createServer } from 'net'
+import { Server, Socket, createServer, createSocksServer } from '../../../tabby-tauri/src/net'
 
 import { ForwardedPortConfig, PortForwardType } from '../api'
 
@@ -30,19 +29,19 @@ export class ForwardedPort implements ForwardedPortConfig {
             })
         } else if (this.type === PortForwardType.Dynamic) {
             return new Promise((resolve, reject) => {
-                this.listener = socksv5.createServer((info, acceptConnection, rejectConnection) => {
+                // SOCKS5 without authentication; the handshake runs in Rust (crates/tabby-net).
+                const listener = this.listener = createSocksServer((info, acceptConnection, rejectConnection) => {
                     callback(
-                        () => acceptConnection(true),
+                        () => acceptConnection(),
                         () => rejectConnection(),
                         null,
                         null,
                         info.dstAddr,
                         info.dstPort,
                     )
-                }) as Server
-                this.listener.on('error', reject)
-                this.listener.listen(this.port, this.host, resolve)
-                this.listener['useAuth'](socksv5.auth.None())
+                })
+                listener.on('error', reject)
+                listener.listen(this.port, this.host, resolve)
             })
         } else {
             throw new Error('Invalid forward type for a local listener')

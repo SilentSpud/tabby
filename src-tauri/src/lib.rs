@@ -29,10 +29,8 @@ pub fn router<R: Runtime>() -> CommandRouter<R> {
         .with(app_command_set())
     // Registration points for crates other workstreams own (also uncomment them in Cargo.toml):
     // tabby-ssh is a Tauri plugin (plugin:tabby-ssh|...), registered in run()
-    // .with(tabby_net::command_set())
-    // .with(tabby_serial::command_set())
-    // .with(tabby_plugins::command_set())
-    // .with(tabby_dragout::command_set())
+    // tabby-net, tabby-serial, tabby-plugins, tabby-dragout and tabby-io-stream are Tauri
+    // plugins too (plugin:<name>|<cmd>), registered in run().
 }
 
 /// Commands defined in this crate ([`commands`]).
@@ -111,6 +109,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tabby_ssh::init())
+        .plugin(tabby_io_stream::init())
+        .plugin(tabby_net::init())
+        .plugin(tabby_serial::init())
+        .plugin(tabby_plugins::init(paths.user_plugins_dir.clone()))
+        .plugin(tabby_dragout::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| hotkey::on_shortcut(app, event.state()))

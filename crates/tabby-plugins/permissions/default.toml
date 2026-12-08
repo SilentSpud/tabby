@@ -1,0 +1,10 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Allows searching, listing, installing and uninstalling plugins."
+permissions = [
+  "allow-plugins-search",
+  "allow-plugins-list-installed",
+  "allow-plugin-install",
+  "allow-plugin-uninstall",
+]
