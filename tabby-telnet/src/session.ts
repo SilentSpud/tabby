@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unsafe-enum-comparison */
-import { Socket } from 'net'
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
 import { Injector } from '@angular/core'
-import { LogService } from 'tabby-core'
+import { Backend, LogService, TcpConnection, concatBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor } from 'tabby-terminal'
-import { Subject, Observable } from 'rxjs'
+import { Subject, Observable, Subscription } from 'rxjs'
 
 
 export interface TelnetProfile extends ConnectableTerminalProfile {
@@ -44,14 +43,14 @@ enum TelnetOptions {
 }
 
 class UnescapeFFMiddleware extends SessionMiddleware {
-    feedFromSession (data: Buffer): void {
+    feedFromSession (data: Uint8Array): void {
         while (data.includes(0xff)) {
             const pos = data.indexOf(0xff)
 
-            this.outputToTerminal.next(data.slice(0, pos))
-            this.outputToTerminal.next(Buffer.from([0xff, 0xff]))
+            this.outputToTerminal.next(data.subarray(0, pos))
+            this.outputToTerminal.next(Uint8Array.of(0xff, 0xff))
 
-            data = data.slice(pos + 1)
+            data = data.subarray(pos + 1)
         }
 
         this.outputToTerminal.next(data)
@@ -62,7 +61,9 @@ export class TelnetSession extends BaseSession {
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
 
     private serviceMessage = new Subject<string>()
-    private socket: Socket
+    private socket: TcpConnection|null = null
+    private socketSubscriptions: Subscription[] = []
+    private backend: Backend
     private streamProcessor: TerminalStreamProcessor
     private telnetProtocol = false
     private lastWidth = 0
@@ -75,6 +76,7 @@ export class TelnetSession extends BaseSession {
         public profile: TelnetProfile,
     ) {
         super(injector.get(LogService).create(`telnet-${profile.options.host}-${profile.options.port}`))
+        this.backend = injector.get(Backend)
         this.streamProcessor = new TerminalStreamProcessor(profile.options)
         this.middleware.push(this.streamProcessor)
         this.middleware.push(new InputProcessor(profile.options.input))
@@ -82,28 +84,38 @@ export class TelnetSession extends BaseSession {
     }
 
     async start (): Promise<void> {
-        this.socket = new Socket()
         this.emitServiceMessage(`Connecting to ${this.profile.options.host}`)
 
-        return new Promise((resolve, reject) => {
-            this.socket.on('error', err => {
-                this.emitServiceMessage(colors.bgRed.black(' X ') + ` Socket error: ${err as any}`)
-                reject(err)
-                this.destroy()
+        let socket: TcpConnection
+        try {
+            socket = this.socket = await this.backend.streams.openTcp({
+                host: this.profile.options.host,
+                port: this.profile.options.port ?? 23,
             })
-            this.socket.on('close', () => {
+        } catch (err) {
+            this.emitServiceMessage(colors.bgRed.black(' X ') + ` Socket error: ${err.message ?? err}`)
+            this.destroy()
+            throw err
+        }
+
+        this.socketSubscriptions.push(socket.output$.subscribe(data => {
+            this.onData(data)
+            socket.ack(data.length)
+        }))
+        this.socketSubscriptions.push(socket.events$.subscribe(event => {
+            if (event.event === 'error') {
+                this.emitServiceMessage(colors.bgRed.black(' X ') + ` Socket error: ${event.data?.message}`)
+                this.destroy()
+            } else if (event.event === 'closed') {
                 this.emitServiceMessage('Connection closed')
                 this.destroy()
-            })
-            this.socket.on('data', data => this.onData(data))
-            this.socket.connect(this.profile.options.port ?? 23, this.profile.options.host, () => {
-                this.emitServiceMessage('Connected')
-                this.open = true
-                setTimeout(() => this.streamProcessor.start())
-                this.loginScriptProcessor?.executeUnconditionalScripts()
-                resolve()
-            })
-        })
+            }
+        }))
+
+        this.emitServiceMessage('Connected')
+        this.open = true
+        setTimeout(() => this.streamProcessor.start())
+        this.loginScriptProcessor?.executeUnconditionalScripts()
     }
 
     requestOption (cmd: TelnetCommands, option: TelnetOptions): void {
@@ -116,7 +128,7 @@ export class TelnetSession extends BaseSession {
         this.logger.info(stripAnsi(msg))
     }
 
-    onData (data: Buffer): void {
+    onData (data: Uint8Array): void {
         if (!this.telnetProtocol && data[0] === TelnetCommands.IAC) {
             this.telnetProtocol = true
             this.middleware.push(new UnescapeFFMiddleware())
@@ -132,12 +144,12 @@ export class TelnetSession extends BaseSession {
 
     emitTelnet (command: TelnetCommands, option: TelnetOptions): void {
         this.logger.debug('>', TelnetCommands[command], TelnetOptions[option] || option)
-        this.socket.write(Buffer.from([TelnetCommands.IAC, command, option]))
+        this.socketWrite(Uint8Array.of(TelnetCommands.IAC, command, option))
     }
 
-    emitTelnetSuboption (option: TelnetOptions, value: Buffer): void {
+    emitTelnetSuboption (option: TelnetOptions, value: Uint8Array): void {
         this.logger.debug('>', 'SUBOPTION', TelnetOptions[option], value)
-        this.socket.write(Buffer.from([
+        this.socketWrite(Uint8Array.from([
             TelnetCommands.IAC,
             TelnetCommands.SUBOPTION,
             option,
@@ -147,7 +159,7 @@ export class TelnetSession extends BaseSession {
         ]))
     }
 
-    processTelnetProtocol (data: Buffer): Buffer {
+    processTelnetProtocol (data: Uint8Array): Uint8Array {
         while (data.length) {
             if (data[0] === TelnetCommands.IAC) {
                 const command = data[1]
@@ -156,11 +168,11 @@ export class TelnetSession extends BaseSession {
                 const optionName = TelnetOptions[option]
 
                 if (command === TelnetCommands.IAC) {
-                    data = data.slice(1)
+                    data = data.subarray(1)
                     break
                 }
 
-                data = data.slice(3)
+                data = data.subarray(3)
                 this.logger.debug('<', commandName || command, optionName || option)
 
                 if (command === TelnetCommands.WILL || command === TelnetCommands.WONT || command === TelnetCommands.DONT) {
@@ -225,14 +237,14 @@ export class TelnetSession extends BaseSession {
                 }
                 if (command === TelnetCommands.SUBOPTION) {
                     const endIndex = data.indexOf(TelnetCommands.IAC)
-                    const optionValue = data.slice(0, endIndex)
+                    const optionValue = data.subarray(0, endIndex)
                     this.logger.debug('<', commandName || command, optionName || option, optionValue)
 
                     if (option === TelnetOptions.TERMINAL_TYPE && optionValue[0] === TelnetCommands.SUBOPTION_SEND) {
-                        this.emitTelnetSuboption(option, Buffer.from([0, ...Buffer.from('XTERM-256COLOR')]))
+                        this.emitTelnetSuboption(option, concatBytes([Uint8Array.of(0), stringToBytes('XTERM-256COLOR')]))
                     }
 
-                    data = data.slice(endIndex + 2)
+                    data = data.subarray(endIndex + 2)
                 }
             } else {
                 return data
@@ -254,7 +266,7 @@ export class TelnetSession extends BaseSession {
 
     private emitSize () {
         if (this.lastWidth && this.lastHeight) {
-            this.emitTelnetSuboption(TelnetOptions.NEGO_WINDOW_SIZE, Buffer.from([
+            this.emitTelnetSuboption(TelnetOptions.NEGO_WINDOW_SIZE, Uint8Array.from([
                 this.lastWidth >> 8, this.lastWidth & 0xff,
                 this.lastHeight >> 8, this.lastHeight & 0xff,
             ]))
@@ -263,12 +275,21 @@ export class TelnetSession extends BaseSession {
         }
     }
 
-    write (data: Buffer): void {
-        this.socket.write(data)
+    write (data: Uint8Array): void {
+        this.socketWrite(data)
     }
 
     kill (_signal?: string): void {
-        this.socket.destroy()
+        for (const s of this.socketSubscriptions) {
+            s.unsubscribe()
+        }
+        this.socketSubscriptions = []
+        this.socket?.close().catch(() => null)
+        this.socket = null
+    }
+
+    private socketWrite (data: Uint8Array): void {
+        this.socket?.write(data).catch(error => this.logger.warn('Write failed:', error))
     }
 
     async destroy (): Promise<void> {

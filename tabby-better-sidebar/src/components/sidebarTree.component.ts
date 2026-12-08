@@ -1822,7 +1822,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      * same as any workspace created by hand.
      */
     async importWorkspaceFromClipboard (): Promise<void> {
-        const { payload, error } = parseWorkspacePayload(this.platform.readClipboard())
+        const { payload, error } = parseWorkspacePayload(await this.platform.readClipboard())
         if (!payload) {
             this.notices.error(error ? this.tMsg(error) : this.i18n.t('The clipboard does not hold an exported workspace.'))
             return
@@ -5570,7 +5570,7 @@ export class SidebarPlusTreeComponent implements OnInit, OnDestroy, AfterViewChe
      */
     async pasteGroup (): Promise<void> {
         this.closeContextMenu()
-        const { payload, error } = parsePayload(this.platform.readClipboard())
+        const { payload, error } = parsePayload(await this.platform.readClipboard())
         if (!payload) {
             this.notices.error(error ? this.tMsg(error) : this.i18n.t('The clipboard does not hold a shared folder.'))
             return

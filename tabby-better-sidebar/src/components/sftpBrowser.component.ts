@@ -1,17 +1,13 @@
 import './sftpBrowser.component.scss'
-import * as fs from 'fs'
-import { basename, join, posix } from 'path'
 import { filesize } from 'filesize'
 import { AfterViewChecked, Component, ElementRef, HostListener, NgZone, OnDestroy, ViewChild } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { CommandService, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, NotificationsService, PlatformService, PromptModalComponent } from 'tabby-core'
+import { Backend, CommandService, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, NotificationsService, PlatformService, PromptModalComponent, hostInfo, hostPath, posixPath as posix } from 'tabby-core'
 import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
-import { electronRemote } from '../electronRemote'
 import { EmptyFileUpload } from '../sftpLocalTransfer'
 import { DirectoryWeight, SftpDragOut } from '../sftpDragOut'
 import { OpenMode, SftpRemoteEditor } from '../sftpRemoteEdit'
-import { SidebarPlusDragOutServer } from '../dragOutServer.service'
 import { freeLocalName } from '../localNames'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarPlusI18nService } from '../i18n'
@@ -365,6 +361,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
     // redeclaring one in a subclass is a type error — so the injected
     // instances have to be kept under names of our own to stay reachable.
     constructor (
+        private backend: Backend,
         private config: ConfigService,
         private locale: LocaleService,
         private notify: NotificationsService,
@@ -376,7 +373,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         private temp: SidebarPlusTempFilesService,
         private notices: SidebarPlusNoticesService,
         private i18n: SidebarPlusI18nService,
-        private dragServer: SidebarPlusDragOutServer,
         private registry: SidebarPlusTransfersService,
         private visibility: SidebarPlusVisibilityService,
         private clipboard: SidebarPlusSftpClipboardService,
@@ -384,11 +380,11 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         commands: CommandService,
     ) {
         super(ngbModalService, notify, platform, commands)
-        const transfers = new SftpTransfers(platform, notices, registry, i18n)
+        const transfers = new SftpTransfers(backend, platform, notices, registry, i18n)
         this.fileTransfers = transfers
         this.platformSvc = platform
-        this.editor = new SftpRemoteEditor(notices, editors, transfers, temp, (message, confirmLabel) => this.ask(message, confirmLabel), zone, i18n)
-        this.dragOut = new SftpDragOut(notices, zone, transfers, temp, i18n)
+        this.editor = new SftpRemoteEditor(backend, notices, editors, transfers, temp, (message, confirmLabel) => this.ask(message, confirmLabel), zone, i18n)
+        this.dragOut = new SftpDragOut(backend, notices, zone, transfers, temp, i18n)
         // Read now and on every config change, since the settings tab can
         // switch the option on or off while this panel is open.
         this.syncClipboardOption()
@@ -489,63 +485,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
     }
 
     /**
-     * Serves the file ourselves and lets Chromium write it, instead of the
-     * inherited `platform.startDownload()` path.
-     *
-     * The inherited one calls `this.sftp.download(...)` **without awaiting
-     * it** (`sftpPanel.component.ts:252` of the installed app), so a transport
-     * that dies mid-transfer rejects a promise nobody holds: the failure never
-     * reaches us, and all the panel sees is the `transfer.cancel()` tabby-ssh
-     * makes on its way out — a line reading "annulé" for something the user
-     * never cancelled. Going through our own HTTP offer puts the rejection back
-     * in a catch we own, which is what tells a dead transfer apart from a
-     * cancelled one.
-     *
-     * **Overriding `download()` and not `downloadItem()` is the point.** This
-     * used to hook the latter, which left the whole thing resting on an
-     * unwritten assumption: that the context menu entry calls
-     * `panel.downloadItem(item)` (it does, in `sftpContextMenu.ts`). If Tabby
-     * ever pointed that entry at `download()` instead, the override would have
-     * stopped being reached — no error, no sign, just the "annulé" label
-     * quietly back. `download()` is where both routes end up, `open()`
-     * included, so which one the host picks stops mattering. That is one
-     * unverifiable assumption removed rather than watched.
-     *
-     * Chromium does the writing, so what is given up is the native transfers
-     * menu's progress bar — a trade the user made knowingly on 2026-08-02, this
-     * plugin hiding that menu by default and its own panel saying more
-     * (percentage, speed, ETA).
-     *
-     * Directories and symlinks stay on the inherited path, as before: a
-     * `DownloadURL` offer serves exactly one file, and a link is only ever
-     * resolved through the `stat()` piège #50 warns against — its `size` is
-     * sound but its mode is not, and there is nothing here worth that risk.
-     * `downloadFolder()` never comes through here at all.
-     */
-    override async download (itemPath: string, mode: number, size: number): Promise<void> {
-        // The listing, never `stat()` (piège #50): it comes from `readdir`, so
-        // its size and mode are the real ones. An entry that is not in it —
-        // nothing reaches this method today with such a path — falls back.
-        const item = this.fileList?.find(f => f.fullPath === itemPath)
-        if (!item || item.isDirectory || item.isSymlink || !this.dragServer.ready || this.downloadsAreIntercepted()) {
-            await super.download(itemPath, mode, size)
-            return
-        }
-        const url = this.dragServer.offer(this.sftp, item, this._sessionLabel ?? undefined, this.sessionKey)
-        if (!url) {
-            await super.download(itemPath, mode, size)
-            return
-        }
-        // A detached anchor is enough — the offer answers with
-        // `Content-Disposition: attachment`, so Chromium downloads rather than
-        // navigates, and the transfer registers itself when the request lands.
-        const link = document.createElement('a')
-        link.href = url
-        link.download = item.name
-        link.click()
-    }
-
-    /**
      * Sends « Download directory » down this plugin's own route instead of the
      * inherited one.
      *
@@ -558,8 +497,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      * route is the one place where the destination is a path we chose, so
      * « le fichier est-il bien arrivé ? » is actually answerable here.
      *
-     * Same shape as the marker delivery in `SidebarPlusDragOutServer.deliver()`:
-     * pick a folder, avoid collisions the Explorer way, then walk and fetch
+     * Pick a folder, avoid collisions the Explorer way, then walk and fetch
      * four files at a time. The directory dialog is ours to raise since the
      * inherited `startDownloadDirectory()` is never called — `pickDirectory()`
      * answers null on cancel, which ends the gesture without a word, like the
@@ -579,10 +517,10 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         if (!base) {
             return
         }
-        const target = freeLocalName(base, folder.name)
+        const target = await freeLocalName(this.backend, base, folder.name)
         try {
             await downloadRemoteTree(
-                this.sftp, folder.fullPath, target,
+                this.backend, this.sftp, folder.fullPath, target,
                 (remote, local, item) => this.fileTransfers.download(this.sftp, remote, local, item.name, item.size, item.mode),
             )
             this.notices.notice(this.i18n.t('{name} downloaded to {base}', { name: folder.name, base }))
@@ -593,33 +531,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
                 this.i18n.t('{name}: incomplete download', { name: folder.name }),
                 String((error as Error)?.message ?? error),
             )
-        }
-    }
-
-    /**
-     * Whether something now decides where downloads land.
-     *
-     * The second thing our route rests on: Tabby installs **no**
-     * `will-download` handler, which is what leaves Electron free to raise its
-     * own "Save as" dialog — the same prompt the inherited path used to raise.
-     * A handler appearing there would silently change what the user gets, and
-     * could cancel the download outright, which would be a click that does
-     * nothing at all.
-     *
-     * Rather than document that as a thing to re-check after a Tabby update,
-     * it is asked. `listenerCount` is an EventEmitter method, i.e. actually
-     * contractual, unlike everything else in this file's neighbourhood.
-     * Measured at 0 on the installed app. When it is not, the inherited route
-     * is the honest answer: `platform.startDownload()` is what Tabby would
-     * expect to be handling.
-     */
-    private downloadsAreIntercepted (): boolean {
-        try {
-            return (electronRemote()?.session?.defaultSession?.listenerCount('will-download') ?? 0) > 0
-        } catch {
-            // Unreachable remote is not evidence of interception, and this is a
-            // fallback, not a gate: keep the route that works.
-            return false
         }
     }
 
@@ -1177,11 +1088,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
      */
     private gestureHeld = false
 
-    /** Whether a directory may leave for the OS at all. Off by default; files are always draggable. */
-    private get canDragOutFolders (): boolean {
-        return !!this.config.store.sidebarPlus?.sftpDragOutFolders
-    }
-
     onDragStart (item: SFTPFile, event: DragEvent): void {
         const isDirectory = this.isDirectoryEntry(item)
 
@@ -1204,7 +1110,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         // is the one place selection size decides what a drag carries, and it
         // is deliberately read-only here: grabbing a row outside the selection
         // does not change what is selected, only what this one gesture moves.
-        // The outbound OS drag below (`DownloadURL`/`startDrag`) stays strictly
+        // The outbound OS drag below (`startNativeDragOut`) stays strictly
         // single-element regardless — pièges #58/#65 — and keeps reading `item`
         // directly, never this set.
         const dragSources = this.selection.size > 1 && this.selection.has(item.fullPath)
@@ -1212,44 +1118,6 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             : [item]
         this.internalDragSources = dragSources
         event.dataTransfer?.setData(INTERNAL_DRAG_TYPE, JSON.stringify(dragSources.map(f => f.fullPath)))
-
-        // The real drag-and-drop path: announce the file and let Chromium claim
-        // its content when — and only when — the drop lands. `preventDefault()`
-        // is deliberately *not* called here, since the browser's own drag is the
-        // one doing the work.
-        //
-        // Files only: a `DownloadURL` announces exactly one file, so a
-        // directory cannot be offered this way and takes the route below.
-        if (!isDirectory && this.dragServer.ready && event.dataTransfer) {
-            const url = this.dragServer.offer(this.sftp, item, this._sessionLabel ?? undefined, this.sessionKey)
-            if (url) {
-                // Both, because both are on offer: copy towards the OS, move
-                // inside the panel. `effectAllowed` is the gate `dropEffect`
-                // has to fit through — leaving it at `copy` would have the
-                // engine veto the move rather than merely mislabel it.
-                event.dataTransfer.effectAllowed = 'copyMove'
-                event.dataTransfer.setData('DownloadURL', `application/octet-stream:${item.name}:${url}`)
-                return
-            }
-        }
-
-        // A directory leaves through a *marker*: an empty file under a unique
-        // name, announced in its place. The shell writes it at the drop site,
-        // which is what reveals where the drop landed — and the entry is then
-        // delivered there by us (see `SidebarPlusDragOutServer.serveMarker`).
-        //
-        // What this buys over `startDrag()`, beyond knowing the destination: the
-        // gesture stays a plain HTML drag, so the internal move keeps working on
-        // the same drag and the copy no longer takes a gesture of its own. The
-        // two-step shape below is only reached when the server never started.
-        if (isDirectory && this.canDragOutFolders && this.dragServer.ready && event.dataTransfer) {
-            const marker = this.dragServer.offerMarker(this.sftp, item, this._sessionLabel ?? undefined, this.sessionKey)
-            if (marker) {
-                event.dataTransfer.effectAllowed = 'copyMove'
-                event.dataTransfer.setData('DownloadURL', `application/octet-stream:${marker.markerName}:${marker.url}`)
-                return
-            }
-        }
 
         // A directory keeps its HTML drag: this gesture is the move's, and
         // `preventDefault()` would take that away. Leaving the window without
@@ -1263,8 +1131,15 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             return
         }
 
-        // A file with no HTTP offer to announce — the drag-out server failed to
-        // start. Falls back to the local copy, which needs the whole gesture.
+        // A file goes out through a native drag of its local copy, which needs
+        // the whole gesture.
+        //
+        // TODO(migration): a file used to ride along with the HTML drag as a
+        // `DownloadURL` served by a local HTTP server, which kept the internal
+        // move available on the same gesture. That server is gone with Node;
+        // until the native drag can be combined with the HTML one, a file
+        // dragged here is copied out and cannot be moved inside the panel by
+        // dragging.
         event.preventDefault()
         // No HTML drag from here on, so there is no internal move to be had
         // either — and no `dragend` coming to clear this.
@@ -2316,7 +2191,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             return
         }
         const action = routePanelKey(event, {
-            platform: process.platform,
+            platform: hostInfo.platform,
             inPanel: true,
             inField: !!target.closest('input, textarea, select, [contenteditable]'),
             onControl: !!target.closest('button, a[href]'),
@@ -2405,7 +2280,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         for (const item of items) {
             entries.push(await this.clipboardEntryOf(item))
         }
-        this.clipboard.set(entries, cut, this.sftp, osClipboardFingerprint(readOsClipboardFiles()))
+        this.clipboard.set(entries, cut, this.sftp, osClipboardFingerprint(await readOsClipboardFiles(this.backend)))
         this.notify.notice(cut
             ? this.i18n.t('{count, plural, one {# item cut} other {# items cut}}', { count: entries.length })
             : this.i18n.t('{count, plural, one {# item copied} other {# items copied}}', { count: entries.length }))
@@ -2434,7 +2309,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         }
         this.pasteInFlight = true
         try {
-            const os = readOsClipboardFiles()
+            const os = await readOsClipboardFiles(this.backend)
             const fingerprint = osClipboardFingerprint(os)
             const source = pickPasteSource({
                 os: fingerprint,
@@ -2635,18 +2510,18 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             for (const [index, job] of jobs.entries()) {
                 const entry = job.item.entry
                 // One subdirectory per entry, since two entries may share a name.
-                const jobDir = join(tempDir, String(index))
-                const local = join(jobDir, entry.name)
+                const jobDir = hostPath.join(tempDir, String(index))
+                const local = hostPath.join(jobDir, entry.name)
                 const target = posix.join(destination, job.name)
                 try {
-                    await fs.promises.mkdir(jobDir, { recursive: true })
+                    await this.backend.fs.mkdir(jobDir, { recursive: true })
                     if (entry.isDirectory) {
                         const modes = new Map<string, number>()
-                        await downloadRemoteTree(source, entry.path, local, (remote, localPath, item) => {
+                        await downloadRemoteTree(this.backend, source, entry.path, local, (remote, localPath, item) => {
                             modes.set(localPath, item.isSymlink ? 0 : item.mode)
                             return this.fileTransfers.download(source, remote, localPath, item.name, item.size, item.mode)
                         })
-                        await uploadLocalTree(this.sftp, local, target, (localPath, remotePath, size) =>
+                        await uploadLocalTree(this.backend, this.sftp, local, target, (localPath, remotePath, size) =>
                             this.fileTransfers.upload(this.sftp, remotePath, localPath, posix.basename(remotePath), size, modes.get(localPath) ?? 0))
                     } else {
                         await this.fileTransfers.download(source, entry.path, local, entry.name, entry.size, entry.mode)
@@ -2697,13 +2572,13 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         let firstError: string|null = null
         const incoming: { local: string, name: string, isDirectory: boolean, size: number }[] = []
         for (const local of os.existing) {
-            const name = basename(local)
+            const name = hostPath.basename(local)
             try {
-                const stats = await fs.promises.stat(local)
-                if (!name || (!stats.isFile() && !stats.isDirectory())) {
+                const stats = await this.backend.fs.stat(local)
+                if (!name || (!stats.isFile && !stats.isDirectory)) {
                     throw new Error(this.i18n.t('neither a file nor a folder'))
                 }
-                incoming.push({ local, name, isDirectory: stats.isDirectory(), size: stats.size })
+                incoming.push({ local, name, isDirectory: stats.isDirectory, size: stats.size })
             } catch (e) {
                 failed++
                 firstError = firstError ?? this.i18n.t('Could not upload {name}: {error}', { name: name || local, error: String((e as Error)?.message ?? e) })
@@ -2720,7 +2595,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
             const target = posix.join(destination, job.name)
             try {
                 if (job.item.isDirectory) {
-                    await uploadLocalTree(this.sftp, job.item.local, target, (localPath, remotePath, size) =>
+                    await uploadLocalTree(this.backend, this.sftp, job.item.local, target, (localPath, remotePath, size) =>
                         this.fileTransfers.upload(this.sftp, remotePath, localPath, posix.basename(remotePath), size, 0))
                 } else {
                     await this.fileTransfers.upload(this.sftp, target, job.item.local, job.name, job.item.size, 0)
@@ -2736,7 +2611,7 @@ export class SidebarPlusSftpBrowserComponent extends SFTPPanelComponent implemen
         }
         this.reportPaste({
             kind: 'uploaded',
-            single: os.existing.length === 1 ? settled[0]?.name ?? basename(os.existing[0]) : null,
+            single: os.existing.length === 1 ? settled[0]?.name ?? hostPath.basename(os.existing[0]) : null,
             destination,
             done,
             skipped: skipped.length,

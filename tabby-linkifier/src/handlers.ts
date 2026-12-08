@@ -1,9 +1,6 @@
-import * as fs from 'fs/promises'
-import * as path from 'path'
-import untildify from 'untildify'
-import { Injectable } from '@angular/core'
+import { Injectable, Optional } from '@angular/core'
 import { ToastrService } from 'ngx-toastr'
-import { PlatformService } from 'tabby-core'
+import { Backend, PlatformService, hostPath } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { LinkHandler } from './api'
@@ -41,9 +38,12 @@ export class IPHandler extends LinkHandler {
 }
 
 export class BaseFileHandler extends LinkHandler {
+    private homedir: Promise<string|null>|null = null
+
     constructor (
         protected toastr: ToastrService,
         protected platform: PlatformService,
+        protected backend?: Backend,
     ) {
         super()
     }
@@ -57,23 +57,35 @@ export class BaseFileHandler extends LinkHandler {
     }
 
     async verify (uri: string): Promise<boolean> {
+        if (!this.backend) {
+            return false
+        }
         try {
-            await fs.access(uri)
-            return true
+            return await this.backend.fs.exists(uri)
         } catch {
             return false
         }
     }
 
     async convert (uri: string, tab?: BaseTerminalTabComponent<any>): Promise<string> {
-        let p = untildify(uri)
-        if (!path.isAbsolute(p) && tab) {
+        let p = await this.untildify(uri)
+        if (!hostPath.isAbsolute(p) && tab) {
             const cwd = await tab.session?.getWorkingDirectory()
             if (cwd) {
-                p = path.resolve(cwd, p)
+                p = hostPath.resolve(cwd, p)
             }
         }
         return p
+    }
+
+    /** Expands a leading `~` like the `untildify` package */
+    private async untildify (p: string): Promise<string> {
+        if (!/^~(?=$|[\\/])/.test(p) || !this.backend) {
+            return p
+        }
+        this.homedir ??= this.backend.system.osInfo().then(info => info.homedir, () => null)
+        const homedir = await this.homedir
+        return homedir ? homedir + p.substring(1) : p
     }
 }
 
@@ -85,8 +97,9 @@ export class UnixFileHandler extends BaseFileHandler {
     constructor (
         protected toastr: ToastrService,
         protected platform: PlatformService,
+        @Optional() protected backend?: Backend,
     ) {
-        super(toastr, platform)
+        super(toastr, platform, backend)
     }
 }
 
@@ -98,8 +111,9 @@ export class WindowsFileHandler extends BaseFileHandler {
     constructor (
         protected toastr: ToastrService,
         protected platform: PlatformService,
+        @Optional() protected backend?: Backend,
     ) {
-        super(toastr, platform)
+        super(toastr, platform, backend)
     }
 
     convert (uri: string, tab?: BaseTerminalTabComponent<any>): Promise<string> {

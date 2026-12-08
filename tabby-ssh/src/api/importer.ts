@@ -6,5 +6,5 @@ export abstract class SSHProfileImporter {
 }
 
 export abstract class AutoPrivateKeyLocator {
-    abstract getKeys (): Promise<[string, Buffer][]>
+    abstract getKeys (): Promise<[string, Uint8Array][]>
 }

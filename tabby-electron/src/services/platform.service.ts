@@ -76,7 +76,7 @@ export class ElectronPlatformService extends PlatformService {
         return root
     }
 
-    readClipboard (): string {
+    async readClipboard (): Promise<string> {
         return this.electron.clipboard.readText()
     }
 

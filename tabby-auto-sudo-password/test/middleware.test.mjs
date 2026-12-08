@@ -16,11 +16,13 @@ function load (file, dependencies) {
 }
 const middleware = load('../../tabby-terminal/src/api/middleware.ts', name => name === 'tabby-core' ? {} : require(name))
 const matcher = load('../src/promptMatcher.ts', require)
+const bytes = load('../../tabby-core/src/bytes.ts', require)
 const { AutoSudoPasswordMiddleware } = load('../src/decorator.ts', name => {
     if (name === '@angular/core') return { Injectable: () => value => value }
     if (name === 'tabby-terminal') return { ...middleware, TerminalDecorator: class {} }
     if (name === 'tabby-ssh') return {}
     if (name === './promptMatcher') return matcher
+    if (name === 'tabby-core') return bytes
     return require(name)
 })
 
@@ -30,8 +32,8 @@ for (const interaction of ['input', 'output', 'close']) {
         const password = new Promise(resolve => { resolvePassword = resolve })
         const instance = new AutoSudoPasswordMiddleware({ options: { user: 'test' } }, { loadPassword: () => password })
         let terminal = '', sent = ''
-        instance.outputToTerminal$.subscribe(data => { terminal += data.toString() })
-        instance.outputToSession$.subscribe(data => { sent += data.toString() })
+        instance.outputToTerminal$.subscribe(data => { terminal += new TextDecoder().decode(data) })
+        instance.outputToSession$.subscribe(data => { sent += new TextDecoder().decode(data) })
         instance.feedFromSession(Buffer.from('[sudo] password for test: '))
         if (interaction === 'input') instance.feedFromTerminal(Buffer.from('x'))
         if (interaction === 'output') instance.feedFromSession(Buffer.from('\r\nnormal prompt'))
@@ -51,8 +53,8 @@ test('only the latest prompt lookup can offer a password', async () => {
         loadPassword: () => new Promise(resolve => { requests.push(resolve) }),
     })
     let terminal = '', sent = ''
-    instance.outputToTerminal$.subscribe(data => { terminal += data.toString() })
-    instance.outputToSession$.subscribe(data => { sent += data.toString() })
+    instance.outputToTerminal$.subscribe(data => { terminal += new TextDecoder().decode(data) })
+    instance.outputToSession$.subscribe(data => { sent += new TextDecoder().decode(data) })
     instance.feedFromSession(Buffer.from('[sudo] password for test: '))
     instance.feedFromSession(Buffer.from('\n[sudo] password for test: '))
     requests[0]('OLD_FIXTURE')
@@ -67,8 +69,8 @@ test('only the latest prompt lookup can offer a password', async () => {
 test('withdraws the offer when new output makes it stale', async () => {
     const instance = new AutoSudoPasswordMiddleware({ options: { user: 'test' } }, { loadPassword: async () => 'FIXTURE_SECRET' })
     let terminal = '', sent = ''
-    instance.outputToTerminal$.subscribe(data => { terminal += data.toString() })
-    instance.outputToSession$.subscribe(data => { sent += data.toString() })
+    instance.outputToTerminal$.subscribe(data => { terminal += new TextDecoder().decode(data) })
+    instance.outputToSession$.subscribe(data => { sent += new TextDecoder().decode(data) })
     instance.feedFromSession(Buffer.from('[sudo] password for test: '))
     await setImmediate()
     assert.match(terminal, /Press Enter/)

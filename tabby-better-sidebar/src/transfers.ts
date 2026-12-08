@@ -1,5 +1,4 @@
-import * as fs from 'fs'
-import { FileDownload, FileTransfer, FileUpload, PlatformService } from 'tabby-core'
+import { Backend, FileDownload, FileTransfer, FileUpload, PlatformService } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SidebarPlusTransfersService, TransferContext } from './transfersRegistry.service'
@@ -46,6 +45,7 @@ export class SftpTransfers {
     sessionKey = 0
 
     constructor (
+        private backend: Backend,
         private platform: PlatformService,
         private notifications: SidebarPlusNoticesService,
         private registry: SidebarPlusTransfersService,
@@ -100,7 +100,7 @@ export class SftpTransfers {
             await this.verifyArrival(sftp, remotePath, localPath, name, size, transfer)
             return
         }
-        const fallback: FileDownload = new LocalFileDownload(localPath, name, size, mode)
+        const fallback: FileDownload = new LocalFileDownload(this.backend, localPath, name, size, mode)
         await (fallback as LocalFileDownload).openForWriting()
         await sftp.download(remotePath, fallback)
         await this.verifyArrival(sftp, remotePath, localPath, name, size, null)
@@ -110,8 +110,7 @@ export class SftpTransfers {
      * Confirms that what `download()` wrote is actually at `localPath`, whole.
      *
      * This is the one route where the question is answerable at all: the
-     * destination is a path this plugin chose. A drag-out served over HTTP has
-     * no destination to inspect — that is what the `handover` state is for.
+     * destination is a path this plugin chose.
      *
      * The expected size comes from the caller's `readdir` listing, which can be
      * legitimately stale: a file rewritten remotely between the listing and the
@@ -133,7 +132,7 @@ export class SftpTransfers {
             if (attempt > 0) {
                 await new Promise(resolve => setTimeout(resolve, ARRIVAL_SETTLE_DELAY_MS))
             }
-            localSize = await fs.promises.stat(localPath).then(st => st.size).catch(() => null)
+            localSize = await this.backend.fs.stat(localPath).then(st => st.size).catch(() => null)
             if (localSize === expectedSize) {
                 return
             }
@@ -188,7 +187,7 @@ export class SftpTransfers {
             })
             await this.report(transfer, () => sftp.upload(remotePath, transfer))
         } else {
-            const fallback = new LocalFileUpload(localPath, name, size, mode)
+            const fallback = new LocalFileUpload(this.backend, localPath, name, size, mode)
             await fallback.openForReading()
             try {
                 await sftp.upload(remotePath, fallback as FileUpload)

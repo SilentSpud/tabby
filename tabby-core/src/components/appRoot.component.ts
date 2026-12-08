@@ -17,6 +17,7 @@ import { SafeModeModalComponent } from './safeModeModal.component'
 import { TabBodyComponent } from './tabBody.component'
 import { SplitTabComponent } from './splitTab.component'
 import { AppService, Command, CommandLocation, FileTransfer, HostWindowService, PlatformService } from '../api'
+import { hostInfo } from '../hostInfo'
 
 function makeTabAnimation (dimension: string, size: number) {
     return [
@@ -66,9 +67,9 @@ export class AppRootComponent {
     @Input() ready = false
     @Input() leftToolbarButtons: Command[]
     @Input() rightToolbarButtons: Command[]
-    @HostBinding('class.platform-win32') platformClassWindows = process.platform === 'win32'
-    @HostBinding('class.platform-darwin') platformClassMacOS = process.platform === 'darwin'
-    @HostBinding('class.platform-linux') platformClassLinux = process.platform === 'linux'
+    @HostBinding('class.platform-win32') platformClassWindows = hostInfo.platform === 'win32'
+    @HostBinding('class.platform-darwin') platformClassMacOS = hostInfo.platform === 'darwin'
+    @HostBinding('class.platform-linux') platformClassLinux = hostInfo.platform === 'linux'
     @HostBinding('class.no-tabs') noTabs = true
     @ViewChildren(TabBodyComponent) tabBodies: TabBodyComponent[]
     @ViewChild('activeTransfersDropdown') activeTransfersDropdown: NgbDropdown

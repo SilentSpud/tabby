@@ -42,8 +42,14 @@ export const packagesWithDocs = [
     ['settings', 'tabby-settings'],
 ]
 
+/** Built for the Tauri shell only; never packaged with Electron */
+export const tauriPlugins = [
+    'tabby-tauri',
+]
+
 export const allPackages = [
     ...builtinPlugins,
+    ...tauriPlugins,
     'web',
     'tabby-web-demo',
 ]

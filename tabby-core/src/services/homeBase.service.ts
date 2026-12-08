@@ -1,13 +1,31 @@
 import { Injectable, Inject } from '@angular/core'
-import * as mixpanel from 'mixpanel'
 import { v4 as uuidv4 } from 'uuid'
 import { ConfigService } from './config.service'
 import { PlatformService, BOOTSTRAP_DATA, BootstrapData, HostAppService } from '../api'
+import { hostInfo } from '../hostInfo'
+import { bytesToBase64, stringToBytes } from '../bytes'
+
+/** Minimal Mixpanel client over `fetch` (the `mixpanel` npm package needs Node's `https`) */
+class MixpanelClient {
+    constructor (private token: string) { }
+
+    track (event: string, properties: Record<string, string>): void {
+        const data = bytesToBase64(stringToBytes(JSON.stringify({
+            event,
+            properties: { token: this.token, ...properties },
+        })))
+        fetch('https://api.mixpanel.com/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `data=${encodeURIComponent(data)}`,
+        }).catch(() => null)
+    }
+}
 
 @Injectable({ providedIn: 'root' })
 export class HomeBaseService {
     appVersion: string
-    mixpanel: any
+    mixpanel: MixpanelClient
 
     /** @hidden */
     private constructor (
@@ -37,7 +55,7 @@ export class HomeBaseService {
 
     reportBug (): void {
         let body = `Version: ${this.appVersion}\n`
-        body += `Platform: ${this.hostApp.platform} ${process.arch} ${this.platform.getOSRelease()}\n`
+        body += `Platform: ${this.hostApp.platform} ${hostInfo.arch} ${this.platform.getOSRelease()}\n`
         const plugins = this.bootstrapData.installedPlugins.filter(x => !x.isBuiltin).map(x => x.name)
         body += `Plugins: ${plugins.join(', ') || 'none'}\n`
         body += `Frontend: ${this.config.store.terminal?.frontend}\n\n`
@@ -48,7 +66,7 @@ export class HomeBaseService {
         if (!window.localStorage.analyticsUserID) {
             window.localStorage.analyticsUserID = uuidv4()
         }
-        this.mixpanel = (mixpanel as any).init('bb4638b0860eef14c04d4fbc5eb365fa')
+        this.mixpanel = new MixpanelClient('bb4638b0860eef14c04d4fbc5eb365fa')
         if (!window.localStorage.installEventSent) {
             this.mixpanel.track('freshInstall', this.getAnalyticsProperties())
             window.localStorage.installEventSent = true
@@ -59,7 +77,7 @@ export class HomeBaseService {
     getAnalyticsProperties (): Record<string, string> {
         return {
             distinct_id: window.localStorage.analyticsUserID,
-            platform: process.platform,
+            platform: hostInfo.platform,
             os: this.platform.getOSRelease(),
             version: this.appVersion,
         }

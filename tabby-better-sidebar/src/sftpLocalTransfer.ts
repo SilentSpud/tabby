@@ -1,5 +1,4 @@
-import * as fs from 'fs'
-import { FileDownload, FileUpload } from 'tabby-core'
+import { Backend, FileDownload, FileUpload } from 'tabby-core'
 
 /**
  * Adapters letting `SFTPSession.download()`/`.upload()` read and write a plain
@@ -17,28 +16,18 @@ import { FileDownload, FileUpload } from 'tabby-core'
  * directly is deliberate: it writes to `<path>.tabby-upload` first, so a
  * transfer interrupted halfway never leaves a truncated file on the server.
  *
- * It is not, however, atomic, and the difference matters: the sequence is
- * `unlink(path)` *then* `rename(temp, path)`, so a break between the two leaves
- * nothing at all, and the target's identity is replaced on every save — which
- * is what destroys a symlink rather than writing through it (see the roadmap's
- * chantier on editing through a symlink).
+ * Local I/O goes through `Backend.fs`: a download truncates the file on open
+ * and appends each chunk, an upload reads by offset.
  */
 
 /** Chunk size matching SFTPFileHandle.read()'s own, so neither side re-buffers. */
 const CHUNK_SIZE = 256 * 1024
 
-// Both classes stick to the members common to the npm typings and the app
-// actually installed, which disagree here (piège #6): npm declares `getMode()`
-// abstract on `FileTransfer`, so on downloads too, and knows nothing of
-// `setTotalSize()`/`setStatus()`. Implementing the union and calling none of
-// the newer helpers compiles against the old typings and runs against the new
-// class. The progress helpers are no loss anyway — these transfers are not
-// registered with any Tabby UI, so nothing would read them.
-
 export class LocalFileDownload extends FileDownload {
-    private handle: fs.promises.FileHandle|null = null
+    private opened = false
 
     constructor (
+        private backend: Backend,
         private localPath: string,
         private name: string,
         private size: number,
@@ -48,7 +37,8 @@ export class LocalFileDownload extends FileDownload {
     }
 
     async openForWriting (): Promise<void> {
-        this.handle = await fs.promises.open(this.localPath, 'w')
+        await this.backend.fs.writeFile(this.localPath, new Uint8Array(0), { mode: this.mode & 0o7777 || undefined })
+        this.opened = true
     }
 
     getName (): string {
@@ -65,16 +55,15 @@ export class LocalFileDownload extends FileDownload {
     }
 
     async write (buffer: Uint8Array): Promise<void> {
-        if (!this.handle) {
+        if (!this.opened) {
             throw new Error('The local file is not open for writing')
         }
-        await this.handle.write(buffer)
+        await this.backend.fs.writeFile(this.localPath, buffer, { append: true })
         this.increaseProgress(buffer.length)
     }
 
     close (): void {
-        void this.handle?.close().catch(() => null)
-        this.handle = null
+        this.opened = false
     }
 
     override cancel (): void {
@@ -86,11 +75,9 @@ export class LocalFileDownload extends FileDownload {
 /**
  * A zero-byte upload, used to create an empty remote file.
  *
- * `SFTPSession` has no "create file" of its own, and `open()` would need
- * russh's OPEN_WRITE/OPEN_CREATE flags — russh being a native module this
- * plugin cannot import. Handing an empty transfer to `upload()` gets there
- * through the public API instead: it opens the temp path with those flags
- * itself, reads one empty chunk, and renames into place.
+ * `SFTPSession` has no "create file" of its own. Handing an empty transfer to
+ * `upload()` gets there through the public API instead: it opens the temp path
+ * with the create flags itself, reads one empty chunk, and renames into place.
  */
 export class EmptyFileUpload extends FileUpload {
     constructor (private name: string, private mode: number) {
@@ -120,10 +107,11 @@ export class EmptyFileUpload extends FileUpload {
 }
 
 export class LocalFileUpload extends FileUpload {
-    private handle: fs.promises.FileHandle|null = null
-    private buffer = Buffer.alloc(CHUNK_SIZE)
+    private opened = false
+    private offset = 0
 
     constructor (
+        private backend: Backend,
         private localPath: string,
         private name: string,
         private size: number,
@@ -133,7 +121,9 @@ export class LocalFileUpload extends FileUpload {
     }
 
     async openForReading (): Promise<void> {
-        this.handle = await fs.promises.open(this.localPath, 'r')
+        await this.backend.fs.stat(this.localPath)
+        this.opened = true
+        this.offset = 0
     }
 
     getName (): string {
@@ -150,22 +140,20 @@ export class LocalFileUpload extends FileUpload {
 
     /** An empty chunk is how SFTPSession.upload() detects the end of the stream. */
     async read (): Promise<Uint8Array> {
-        if (!this.handle) {
+        if (!this.opened) {
             throw new Error('The local file is not open for reading')
         }
-        const { bytesRead } = await this.handle.read(this.buffer, 0, CHUNK_SIZE, null)
-        if (bytesRead === 0) {
+        const chunk = await this.backend.fs.readFile(this.localPath, { offset: this.offset, length: CHUNK_SIZE })
+        if (chunk.length === 0) {
             return new Uint8Array(0)
         }
-        this.increaseProgress(bytesRead)
-        // A copy, not a subarray: the caller keeps the chunk while the next
-        // read() overwrites this.buffer in place.
-        return new Uint8Array(this.buffer.subarray(0, bytesRead))
+        this.offset += chunk.length
+        this.increaseProgress(chunk.length)
+        return chunk
     }
 
     close (): void {
-        void this.handle?.close().catch(() => null)
-        this.handle = null
+        this.opened = false
     }
 
     override cancel (): void {

@@ -32,7 +32,7 @@ export function bridgeSocketToChannel (
         socket.destroy()
     }
     const onError = (error: Error) => fail(error)
-    const onData = (data: Buffer) => {
+    const onData = (data: Uint8Array) => {
         socket.pause()
         writing = writing.then(async () => {
             if (!state.stopped && !state.channelClosed) {

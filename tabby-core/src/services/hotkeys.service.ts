@@ -4,7 +4,18 @@ import { HotkeyDescription, HotkeyProvider } from '../api/hotkeyProvider'
 import { KeyEventData, getKeyName, Keystroke, KeyName, getKeystrokeName, metaKeyName, altKeyName } from './hotkeys.util'
 import { ConfigService } from './config.service'
 import { HostAppService, Platform } from '../api/hostApp'
-import { deprecate } from 'util'
+import { hostInfo } from '../hostInfo'
+
+function deprecate<T extends (...args: any[]) => any> (fn: T, message: string): T {
+    let warned = false
+    return function (this: any, ...args: any[]) {
+        if (!warned) {
+            warned = true
+            console.warn(`DeprecationWarning: ${message}`)
+        }
+        return fn.apply(this, args)
+    } as T
+}
 
 export interface PartialHotkeyMatch {
     id: string
@@ -232,7 +243,7 @@ export class HotkeysService {
             this._key.next(getKeyName(eventData))
         })
 
-        if (process.platform === 'darwin' && eventData.metaKey && eventName === 'keydown' && !['Ctrl', 'Shift', altKeyName, metaKeyName, 'Enter'].includes(keyName)) {
+        if (hostInfo.platform === 'darwin' && eventData.metaKey && eventName === 'keydown' && !['Ctrl', 'Shift', altKeyName, metaKeyName, 'Enter'].includes(keyName)) {
             // macOS will swallow non-modified keyups if Cmd is held down
             this.pushKeyEvent('keyup', nativeEvent)
         }

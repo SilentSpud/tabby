@@ -1,4 +1,4 @@
-import * as path from 'path'
+import { posixPath } from 'tabby-core'
 import { SFTPFile, SFTPPanelComponent } from 'tabby-ssh'
 
 /** The live SFTP transport, borrowed from the one member that publicly exposes its type. */
@@ -22,8 +22,8 @@ type SftpSession = SFTPPanelComponent['sftp']
  * must be restored after an upload.
  */
 export async function readRemoteEntry (sftp: SftpSession, remotePath: string): Promise<SFTPFile|null> {
-    const parent = path.posix.dirname(remotePath)
-    const name = path.posix.basename(remotePath)
+    const parent = posixPath.dirname(remotePath)
+    const name = posixPath.basename(remotePath)
     const entries = await sftp.readdir(parent).catch(() => [] as SFTPFile[])
     return entries.find(entry => entry.name === name) ?? null
 }
@@ -54,7 +54,7 @@ export async function resolveRemoteSymlink (sftp: SftpSession, item: SFTPFile): 
             const raw = await sftp.readlink(current.fullPath)
             const absolute = raw.startsWith('/')
                 ? raw
-                : path.posix.resolve(path.posix.dirname(current.fullPath), raw)
+                : posixPath.resolve(posixPath.dirname(current.fullPath), raw)
             next = await readRemoteEntry(sftp, absolute)
         } catch {
             return null

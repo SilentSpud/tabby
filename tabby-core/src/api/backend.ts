@@ -1,0 +1,424 @@
+/**
+ * Native backend API (see docs/migration/CONTRACTS.md, sections 2 and 3.1).
+ *
+ * Everything outside the platform adapters (`tabby-tauri`, `tabby-electron`, `tabby-web`) talks to
+ * the operating system only through this interface. The Tauri implementation maps every method
+ * onto a `#[tauri::command]` of the same group; the command names are given next to each method.
+ */
+import { Observable } from 'rxjs'
+
+/** Errors returned by backend commands: `{ kind, message }` on the Rust side */
+export class BackendError extends Error {
+    constructor (public kind: string, message: string) {
+        super(message)
+        this.name = 'BackendError'
+    }
+
+    /** Wraps anything a backend call rejected with into a `BackendError` */
+    static from (error: unknown): BackendError {
+        if (error instanceof BackendError) {
+            return error
+        }
+        if (error && typeof error === 'object' && 'message' in error) {
+            const e = error as { kind?: unknown, message: unknown, code?: unknown }
+            const kind = typeof e.kind === 'string' ? e.kind : typeof e.code === 'string' ? e.code : 'unknown'
+            return new BackendError(kind, String(e.message))
+        }
+        return new BackendError('unknown', String(error))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Streams (2.1)
+// ---------------------------------------------------------------------------------------------
+
+export interface StreamExitEvent { event: 'exit', data: { code?: number|null, signal?: string|null } }
+export interface StreamErrorEvent { event: 'error', data: { message: string } }
+export interface StreamClosedEvent { event: 'closed', data?: undefined }
+export interface StreamCwdEvent { event: 'cwd', data: { path: string } }
+/** Kind-specific events not known to tabby-core */
+export interface StreamCustomEvent { event: string, data?: any }
+
+export type StreamEvent = StreamExitEvent | StreamErrorEvent | StreamClosedEvent | StreamCwdEvent | StreamCustomEvent
+
+export interface BackendStream {
+    readonly id: number
+
+    /** Output bytes. Call `ack(bytes)` once each chunk has been consumed */
+    readonly output$: Observable<Uint8Array>
+
+    /** `exit`, `error`, `closed` and kind-specific events. Completes after `closed` */
+    readonly events$: Observable<StreamEvent>
+
+    /** Fires once with the stream's `closed` event (or immediately if already closed) */
+    readonly closed$: Observable<void>
+
+    /** `stream_write` */
+    write (data: Uint8Array): Promise<void>
+
+    /** `stream_resize`; a no-op for streams without a size */
+    resize (cols: number, rows: number): Promise<void>
+
+    /** `stream_ack`: credit-based backpressure, see CONTRACTS 2.1 */
+    ack (bytes: number): void
+
+    /** `stream_close` */
+    close (): Promise<void>
+
+    /** `stream_kill`: for process-backed streams; closes other streams */
+    kill (signal?: string): Promise<void>
+}
+
+export interface PtySpawnOptions {
+    command: string
+    args: string[]
+    cwd?: string|null
+    env: Record<string, string>
+    cols: number
+    rows: number
+    /** Windows: use the ConPTY DLL bundled with the app instead of the system one */
+    useConptyDll?: boolean
+}
+
+export interface ChildProcessInfo {
+    pid: number
+    ppid: number
+    command: string
+}
+
+export interface PtyStream extends BackendStream {
+    readonly pid: number
+
+    /** Pass to `StreamsAPI.restorePty` to re-attach after a window reload */
+    readonly restoreToken: string
+
+    /** `pty_get_pid`: the PID of the shell (may change on Windows once ConPTY is connected) */
+    getPid (): Promise<number>
+
+    /** `pty_get_cwd` */
+    getCwd (): Promise<string|null>
+
+    /** `pty_has_children` */
+    hasChildren (): Promise<boolean>
+
+    /**
+     * Direct child processes of the shell, where the backend can list them.
+     * Backends that only know whether children exist return a single entry with an empty command.
+     */
+    getChildProcesses (): Promise<ChildProcessInfo[]>
+}
+
+export type TcpConnectOptions = {
+    host: string
+    port: number
+} | {
+    /** Unix-domain socket (X11 `/tmp/.X11-unix/X0`); Unix only */
+    path: string
+}
+
+export interface TcpListenOptions {
+    host: string
+    port: number
+    /** `socks5`: the backend runs a SOCKS5 server (no auth, CONNECT) and reports the requested target */
+    protocol?: 'tcp'|'socks5'
+}
+
+export interface TcpConnection extends BackendStream {
+    readonly remoteAddress?: string
+    readonly remotePort?: number
+}
+
+/**
+ * An incoming connection on a [[TcpListener]]. It becomes a stream once accepted
+ * (`tcp_accept({pendingId,onData,onEvent}) -> {id}`) or is dropped by `tcp_reject(pendingId)`.
+ */
+export interface PendingTcpConnection {
+    readonly pendingId: number
+    readonly remoteAddress: string
+    readonly remotePort: number
+    /** SOCKS5 listeners: the destination the client asked for */
+    readonly targetAddress?: string
+    readonly targetPort?: number
+    accept (): Promise<TcpConnection>
+    reject (): Promise<void>
+}
+
+export interface TcpListener {
+    readonly listenerId: number
+    /** Bound address (port is useful when listening on port 0) */
+    readonly host: string
+    readonly port: number
+    readonly connection$: Observable<PendingTcpConnection>
+    /** Listener errors; completes when the listener closes */
+    readonly error$: Observable<string>
+    /** `tcp_unlisten(listenerId)` */
+    close (): Promise<void>
+}
+
+export interface SerialPortInfo {
+    path: string
+    manufacturer?: string|null
+    serialNumber?: string|null
+    vendorId?: string|null
+    productId?: string|null
+    description?: string|null
+}
+
+export type SerialParity = 'none'|'even'|'odd'|'mark'|'space'
+
+export interface SerialOpenOptions {
+    path: string
+    baudRate: number
+    dataBits: 5|6|7|8
+    stopBits: 1|1.5|2
+    parity: SerialParity|string
+    rtscts: boolean
+    xon: boolean
+    xoff: boolean
+    xany: boolean
+}
+
+export interface StreamsAPI {
+    /** `pty_spawn({command,args,cwd,env,cols,rows,onData,onEvent}) -> {id,pid}` */
+    openPty (options: PtySpawnOptions): Promise<PtyStream>
+
+    /**
+     * Re-attaches to a PTY that outlived its window (tab recovery after a reload).
+     * Returns null when the PTY is gone or the backend can't re-attach.
+     */
+    restorePty (restoreToken: string): Promise<PtyStream|null>
+
+    /** `tcp_connect({host,port,onData,onEvent}) -> {id}` */
+    openTcp (options: TcpConnectOptions): Promise<TcpConnection>
+
+    /** `tcp_listen({host,port,onConnection}) -> {listenerId}` */
+    listenTcp (options: TcpListenOptions): Promise<TcpListener>
+
+    /** `serial_list()` */
+    listSerialPorts (): Promise<SerialPortInfo[]>
+
+    /** `serial_open({...,onData,onEvent}) -> {id}` */
+    openSerial (options: SerialOpenOptions): Promise<BackendStream>
+}
+
+// ---------------------------------------------------------------------------------------------
+// Config, keychain
+// ---------------------------------------------------------------------------------------------
+
+export interface ConfigAPI {
+    /** `config_path()`: full path of config.yaml */
+    path (): Promise<string>
+    /** `config_dir()` */
+    dir (): Promise<string>
+    /** `config_read()`: empty string if the file doesn't exist */
+    read (): Promise<string>
+    /** `config_write(content)`: atomic */
+    write (content: string): Promise<void>
+}
+
+export interface KeychainAPI {
+    /** `keychain_get(service,account)` */
+    get (service: string, account: string): Promise<string|null>
+    /** `keychain_set(service,account,password)` */
+    set (service: string, account: string, password: string): Promise<void>
+    /** `keychain_delete(service,account)` */
+    delete (service: string, account: string): Promise<boolean>
+}
+
+// ---------------------------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------------------------
+
+export type OSPlatform = 'linux'|'macos'|'windows'|'web'|string
+
+export interface OSInfo {
+    /** `linux`, `macos`, `windows` (Rust naming) */
+    platform: OSPlatform
+    arch: string
+    /** Kernel release, e.g. `10.0.22631` on Windows, `6.8.0-45-generic` on Linux */
+    release: string
+    version: string
+    hostname: string
+    homedir: string
+}
+
+export interface AppInfo {
+    version: string
+    portable: boolean
+    configDir: string
+    userPluginsDir: string
+    /** Absolute path of the app executable */
+    executable?: string
+    /** Directory with bundled resources (`extras/` lives here) */
+    resourcesDir?: string
+    /** Directory for logs and caches (`userData` in Electron) */
+    dataDir?: string
+    dev?: boolean
+}
+
+/** A shell found by `shells_detect`. Same fields as tabby-local's `Shell`, icons are resolved in TS */
+export interface DetectedShell {
+    id: string
+    name: string
+    command: string
+    args?: string[]
+    env?: Record<string, string>
+    cwd?: string
+    fsBase?: string
+    homeDirArgs?: string[]
+    /** Icon key (e.g. `ubuntu`, `powershell`, `git-bash`); the frontend maps it to an SVG */
+    icon?: string
+    shellType?: 'unix'|'powershell'|'cmd'
+    hidden?: boolean
+}
+
+export interface EnvVarsOptions {
+    /** Windows: rebuild the block from the registry (like Windows Terminal) */
+    refresh?: boolean
+}
+
+export interface SystemAPI {
+    /** `os_info()` */
+    osInfo (): Promise<OSInfo>
+    /** `fonts_list()`: monospace first */
+    listFonts (): Promise<string[]>
+    /** `shells_detect()` */
+    detectShells (): Promise<DetectedShell[]>
+    /** `env_vars()` */
+    envVars (options?: EnvVarsOptions): Promise<Record<string, string>>
+    /** `app_info()` */
+    appInfo (): Promise<AppInfo>
+}
+
+// ---------------------------------------------------------------------------------------------
+// Filesystem
+// ---------------------------------------------------------------------------------------------
+
+export interface FileStat {
+    isFile: boolean
+    isDirectory: boolean
+    isSymlink: boolean
+    size: number
+    /** Unix permission bits (0 where unknown) */
+    mode: number
+    /** Milliseconds since the epoch */
+    mtime: number
+}
+
+export interface DirEntry {
+    name: string
+    isFile: boolean
+    isDirectory: boolean
+    isSymlink: boolean
+}
+
+export interface ReadFileOptions {
+    /** Read only part of the file */
+    offset?: number
+    length?: number
+}
+
+export interface WriteFileOptions {
+    append?: boolean
+    /** Unix permission bits for a newly created file */
+    mode?: number
+}
+
+export interface FsAPI {
+    /** `fs_stat` */
+    stat (path: string): Promise<FileStat>
+    /** `fs_read_dir` */
+    readDir (path: string): Promise<DirEntry[]>
+    /** `fs_read_file`: raw bytes */
+    readFile (path: string, options?: ReadFileOptions): Promise<Uint8Array>
+    /** `fs_read_file`, decoded as UTF-8 */
+    readTextFile (path: string): Promise<string>
+    /** `fs_write_file` */
+    writeFile (path: string, data: Uint8Array|string, options?: WriteFileOptions): Promise<void>
+    /** `fs_mkdir` */
+    mkdir (path: string, options?: { recursive?: boolean }): Promise<void>
+    /** `fs_remove` */
+    remove (path: string, options?: { recursive?: boolean }): Promise<void>
+    /** `fs_exists` */
+    exists (path: string): Promise<boolean>
+    /** `temp_dir()` */
+    tempDir (): Promise<string>
+}
+
+// ---------------------------------------------------------------------------------------------
+// Processes
+// ---------------------------------------------------------------------------------------------
+
+export interface SpawnDetachedOptions {
+    command: string
+    args?: string[]
+    cwd?: string|null
+}
+
+export interface ProcessAPI {
+    /** `process_spawn_detached({command,args,cwd})` */
+    spawnDetached (options: SpawnDetachedOptions): Promise<void>
+    /** `open_path` */
+    openPath (path: string): Promise<void>
+    /**
+     * `uac_spawn` (Windows): starts `command` elevated through the bundled UAC helper, detached.
+     * Elevated terminal tabs don't use this: they run the helper as the PTY command instead
+     * (see `UACService.patchSessionOptionsForUAC`).
+     */
+    uacSpawn (options: SpawnDetachedOptions): Promise<void>
+}
+
+// ---------------------------------------------------------------------------------------------
+// Plugins
+// ---------------------------------------------------------------------------------------------
+
+export interface InstalledPluginInfo {
+    name: string
+    version: string
+    description?: string
+    path?: string
+    author?: string
+    homepage?: string
+    [key: string]: any
+}
+
+export interface PluginSearchResult {
+    name: string
+    version: string
+    description?: string
+    author?: string
+    homepage?: string
+    [key: string]: any
+}
+
+export interface PluginsAPI {
+    /** `plugins_list_installed()` */
+    listInstalled (): Promise<InstalledPluginInfo[]>
+    /** `plugins_search(query)` */
+    search (query: string): Promise<PluginSearchResult[]>
+    /** `plugin_install(name,version)` */
+    install (name: string, version: string): Promise<void>
+    /** `plugin_uninstall(name)` */
+    uninstall (name: string): Promise<void>
+}
+
+/**
+ * The native backend. Provided by the platform adapter plugin
+ * (`tabby-tauri`, `tabby-electron`, `tabby-web`).
+ */
+export abstract class Backend {
+    abstract streams: StreamsAPI
+    abstract config: ConfigAPI
+    abstract keychain: KeychainAPI
+    abstract system: SystemAPI
+    abstract fs: FsAPI
+    abstract process: ProcessAPI
+    abstract plugins: PluginsAPI
+}
+
+/** Thrown by backends for capabilities they don't have (e.g. serial ports in the browser) */
+export class BackendNotSupportedError extends BackendError {
+    constructor (what: string) {
+        super('not_supported', `${what} is not supported by this backend`)
+    }
+}

@@ -1,0 +1,173 @@
+import { Injectable, Inject, NgZone, Optional } from '@angular/core'
+import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
+import { invoke } from '@tauri-apps/api/core'
+import { BootstrapData, BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
+
+export interface Bounds {
+    x: number
+    y: number
+    width: number
+    height: number
+}
+
+/** Label of the first window; other windows are `main-<n>` */
+export const MAIN_WINDOW_LABEL = 'main'
+
+@Injectable({ providedIn: 'root' })
+export class TauriHostWindow extends HostWindowService {
+    get isFullscreen (): boolean { return this._isFullscreen }
+
+    /** Whether this is the window that owns the global hotkey, docking and the dock menu */
+    get isMainWindow (): boolean {
+        return this.bootstrapData?.isMainWindow ?? this.window.label === MAIN_WINDOW_LABEL
+    }
+
+    readonly window: TauriWindow
+
+    private _isFullscreen = false
+    private shown = false
+
+    constructor (
+        private zone: NgZone,
+        @Optional() @Inject(BOOTSTRAP_DATA) private bootstrapData: BootstrapData|null,
+    ) {
+        super()
+        this.window = getCurrentWindow()
+
+        this.window.onCloseRequested(event => {
+            // The app decides (unsaved tabs, confirmation) and calls close() itself
+            event.preventDefault()
+            this.zone.run(() => this.windowCloseRequest.next())
+        })
+        this.window.onMoved(() => this.zone.run(() => this.windowMoved.next()))
+        this.window.onFocusChanged(({ payload: focused }) => {
+            if (focused) {
+                this.zone.run(() => this.windowFocused.next())
+            }
+        })
+        this.window.onResized(() => this.refreshState())
+        this.window.listen('host:became-main-window', () => this.zone.run(() => {
+            if (this.bootstrapData) {
+                this.bootstrapData.isMainWindow = true
+            }
+        }))
+
+        this.refreshState()
+        this.window.isVisible().then(visible => {
+            if (visible) {
+                this.markShown()
+            }
+        }).catch(() => null)
+    }
+
+    /** Emits windowShown$ the first time the window becomes visible */
+    markShown (): void {
+        if (this.shown) {
+            return
+        }
+        this.shown = true
+        this.zone.run(() => this.windowShown.next())
+    }
+
+    async show (): Promise<void> {
+        await this.window.show()
+        this.markShown()
+    }
+
+    async isMaximized (): Promise<boolean> {
+        this._maximized = await this.window.isMaximized()
+        return this._maximized
+    }
+
+    openDevTools (): void {
+        // Only available in debug builds or with the `devtools` feature
+        invoke('plugin:webview|internal_toggle_devtools').catch(error => console.warn('Devtools unavailable:', error))
+    }
+
+    reload (): void {
+        location.reload()
+    }
+
+    setTitle (title?: string): void {
+        this.window.setTitle(title ?? 'Tabby').catch(() => null)
+    }
+
+    toggleFullscreen (): void {
+        this.window.setFullscreen(!this._isFullscreen).then(() => this.refreshState()).catch(() => null)
+    }
+
+    minimize (): void {
+        this.window.minimize().catch(() => null)
+    }
+
+    toggleMaximize (): void {
+        this.window.toggleMaximize().then(() => this.refreshState()).catch(() => null)
+    }
+
+    close (): void {
+        this.window.destroy().catch(() => null)
+    }
+
+    /** Bounds are in logical pixels, like Electron's */
+    async setBounds (bounds: Bounds): Promise<void> {
+        await this.window.setSize(new LogicalSize(bounds.width, bounds.height))
+        await this.window.setPosition(new LogicalPosition(bounds.x, bounds.y))
+    }
+
+    setAlwaysOnTop (flag: boolean): void {
+        this.window.setAlwaysOnTop(flag).catch(() => null)
+    }
+
+    setTrafficLightPosition (x: number, y: number): void {
+        // No JS API in Tauri 2; provided by the app shell (macOS only)
+        invoke('window_set_traffic_light_position', { x, y }).catch(() => null)
+    }
+
+    setOpacity (opacity: number): void {
+        // No JS API in Tauri 2; provided by the app shell
+        invoke('window_set_opacity', { opacity }).catch(() => null)
+    }
+
+    /**
+     * Electron semantics: a value in 0..1 is a fraction, > 1 is indeterminate, < 0 hides the bar
+     */
+    setProgressBar (value: number): void {
+        let state: { status: ProgressBarStatus, progress?: number }
+        if (value < 0) {
+            state = { status: ProgressBarStatus.None }
+        } else if (value > 1) {
+            state = { status: ProgressBarStatus.Indeterminate }
+        } else {
+            state = { status: ProgressBarStatus.Normal, progress: Math.round(value * 100) }
+        }
+        this.window.setProgressBar(state).catch(() => null)
+    }
+
+    bringToFront (): void {
+        (async () => {
+            await this.window.show()
+            await this.window.unminimize()
+            await this.window.setFocus()
+            this.markShown()
+        })().catch(() => null)
+    }
+
+    flashFrame (): void {
+        this.window.isFocused().then(async focused => {
+            if (!focused) {
+                await this.window.requestUserAttention(UserAttentionType.Informational)
+            }
+        }).catch(() => null)
+    }
+
+    private refreshState (): void {
+        Promise.all([this.window.isMaximized(), this.window.isFullscreen()]).then(([maximized, fullscreen]) => {
+            if (maximized !== this._maximized || fullscreen !== this._isFullscreen) {
+                this.zone.run(() => {
+                    this._maximized = maximized
+                    this._isFullscreen = fullscreen
+                })
+            }
+        }).catch(() => null)
+    }
+}

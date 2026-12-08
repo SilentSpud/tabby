@@ -1,8 +1,9 @@
+import * as os from 'os'
 import { NgModule } from '@angular/core'
-import { PlatformService, LogService, UpdaterService, DockingService, HostAppService, ThemesService, Platform, AppService, ConfigService, WIN_BUILD_FLUENT_BG_SUPPORTED, isWindowsBuild, HostWindowService, HotkeyProvider, ConfigProvider, FileProvider, TabProgress, CommandProvider } from 'tabby-core'
+import { PlatformService, LogService, UpdaterService, DockingService, HostAppService, ThemesService, Platform, AppService, ConfigService, WIN_BUILD_FLUENT_BG_SUPPORTED, isWindowsBuild, HostWindowService, HotkeyProvider, Backend, setHostInfo, ConfigProvider, FileProvider, TabProgress, CommandProvider } from 'tabby-core'
 import { TerminalColorSchemeProvider, TerminalDecorator } from 'tabby-terminal'
 import { SSHProfileImporter, AutoPrivateKeyLocator } from 'tabby-ssh'
-import { PTYInterface, ShellProvider, UACService } from 'tabby-local'
+import { ShellProvider, UACService } from 'tabby-local'
 import { auditTime } from 'rxjs'
 
 import { HyperColorSchemes } from './colorSchemes'
@@ -24,7 +25,7 @@ import { ElectronConfigProvider } from './config'
 import { EditSFTPContextMenu } from './sftpContextMenu'
 import { ExportTerminalContextMenu } from './terminalContextMenu'
 import { OpenSSHImporter, PrivateKeyLocator, StaticFileImporter } from './sshImporters'
-import { ElectronPTYInterface } from './pty'
+import { ElectronBackend } from './backend'
 import { PathDropDecorator } from './pathDrop'
 
 import { CmderShellProvider } from './shells/cmder'
@@ -40,6 +41,13 @@ import { WindowsDefaultShellProvider } from './shells/winDefault'
 import { WindowsStockShellsProvider } from './shells/windowsStock'
 import { WSLShellProvider } from './shells/wsl'
 import { VSDevToolsProvider } from './shells/vs'
+
+setHostInfo({
+    platform: process.platform as 'win32'|'darwin'|'linux',
+    arch: process.arch,
+    release: os.release(),
+    homedir: os.homedir(),
+})
 
 @NgModule({
     providers: [
@@ -74,7 +82,7 @@ import { VSDevToolsProvider } from './shells/vs'
 
         { provide: UACService, useClass: ElectronUACService },
 
-        { provide: PTYInterface, useClass: ElectronPTYInterface },
+        { provide: Backend, useClass: ElectronBackend },
 
         { provide: TerminalDecorator, useClass: PathDropDecorator, multi: true },
 

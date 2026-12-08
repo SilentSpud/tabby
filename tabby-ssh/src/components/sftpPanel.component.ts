@@ -1,11 +1,17 @@
-import * as C from 'constants'
-import { posix as path } from 'path'
 import { Component, Input, Output, EventEmitter } from '@angular/core'
-import { FileUpload, DirectoryUpload, DirectoryDownload, MenuItemOptions, NotificationsService, PlatformService, CommandService, CommandLocation } from 'tabby-core'
+import { FileUpload, DirectoryUpload, DirectoryDownload, MenuItemOptions, NotificationsService, PlatformService, CommandService, CommandLocation, posixPath as path } from 'tabby-core'
 import { SFTPSession, SFTPFile } from '../session/sftp'
 import { SSHSession } from '../session/ssh'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { SFTPCreateDirectoryModalComponent } from './sftpCreateDirectoryModal.component'
+
+/** POSIX file mode bits (Node's `constants`) */
+const C = {
+    S_IFDIR: 0o40000,
+    S_IRUSR: 0o400, S_IWUSR: 0o200, S_IXUSR: 0o100,
+    S_IRGRP: 0o40, S_IWGRP: 0o20, S_IXGRP: 0o10,
+    S_IROTH: 0o4, S_IWOTH: 0o2, S_IXOTH: 0o1,
+}
 
 interface PathSegment {
     name: string
@@ -232,13 +238,13 @@ export class SFTPPanelComponent {
         for(const t of transfer.getChildrens()) {
             if (t instanceof DirectoryUpload) {
                 try {
-                    await this.sftp.mkdir(path.posix.join(this.path, accumPath, t.getName()))
+                    await this.sftp.mkdir(path.join(this.path, accumPath, t.getName()))
                 } catch {
                     // Intentionally ignoring errors from making duplicate dirs.
                 }
-                await this.uploadOneFolder(t, path.posix.join(accumPath, t.getName()))
+                await this.uploadOneFolder(t, path.join(accumPath, t.getName()))
             } else {
-                await this.sftp.upload(path.posix.join(this.path, accumPath, t.getName()), t)
+                await this.sftp.upload(path.join(this.path, accumPath, t.getName()), t)
             }
         }
         if (this.path === savedPath) {

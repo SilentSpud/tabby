@@ -1,7 +1,6 @@
 import stripAnsi from 'strip-ansi'
-import { SerialPortStream } from '@serialport/stream'
-import { LogService, NotificationsService } from 'tabby-core'
-import { Subject, Observable } from 'rxjs'
+import { Backend, BackendStream, LogService, NotificationsService } from 'tabby-core'
+import { Subject, Observable, Subscription } from 'rxjs'
 import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
@@ -34,15 +33,15 @@ export interface SerialPortInfo {
 }
 
 class SlowFeedMiddleware extends SessionMiddleware {
-    feedFromTerminal (data: Buffer): void {
+    feedFromTerminal (data: Uint8Array): void {
         for (const byte of data) {
-            this.outputToSession.next(Buffer.from([byte]))
+            this.outputToSession.next(Uint8Array.of(byte))
         }
     }
 }
 
 export class SerialSession extends BaseSession {
-    serial: SerialPortStream|null
+    serial: BackendStream|null = null
 
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
@@ -50,10 +49,13 @@ export class SerialSession extends BaseSession {
     private zone: NgZone
     private notifications: NotificationsService
     private serialService: SerialService
+    private backend: Backend
+    private serialSubscriptions: Subscription[] = []
 
     constructor (injector: Injector, public profile: SerialProfile) {
         super(injector.get(LogService).create(`serial-${profile.options.port}`))
         this.serialService = injector.get(SerialService)
+        this.backend = injector.get(Backend)
 
         this.zone = injector.get(NgZone)
         this.notifications = injector.get(NotificationsService)
@@ -69,74 +71,50 @@ export class SerialSession extends BaseSession {
         this.middleware.push(new InputProcessor(profile.options.input))
 
         this.setLoginScriptsOptions(profile.options)
+
+        this.destroyed$.subscribe(() => this.detach())
     }
 
     async start (): Promise<void> {
         if (!this.profile.options.port) {
-            this.profile.options.port = (await this.serialService.listPorts())[0].name
+            const ports = await this.serialService.listPorts()
+            if (!ports.length) {
+                throw new Error('No serial ports found')
+            }
+            this.profile.options.port = ports[0].name
         }
 
-        const serial = this.serial = new SerialPortStream({
-            binding: this.serialService.detectBinding(),
-            path: this.profile.options.port,
-            autoOpen: false,
-            baudRate: parseInt(this.profile.options.baudrate as any),
-            dataBits: this.profile.options.databits,
-            stopBits: this.profile.options.stopbits,
-            parity: this.profile.options.parity,
-            rtscts: this.profile.options.rtscts,
-            xon: this.profile.options.xon,
-            xoff: this.profile.options.xoff,
-            xany: this.profile.options.xany,
-        })
-        let connected = false
-        await new Promise(async (resolve, reject) => {
-            serial.on('open', () => {
-                connected = true
-                this.zone.run(resolve)
-            })
-            serial.on('error', error => {
-                this.zone.run(() => {
-                    if (connected) {
-                        this.notifications.error(error.message)
-                    } else {
-                        reject(error)
-                    }
-                    this.destroy()
-                })
-            })
-            serial.on('close', () => {
-                this.emitServiceMessage('Port closed')
-                this.destroy()
-            })
-
-            try {
-                serial.open()
-            } catch (e) {
-                this.notifications.error(e.message)
-                reject(e)
-            }
-        })
+        await this.openPort()
 
         this.open = true
         setTimeout(() => this.streamProcessor.start())
 
-        serial.on('readable', () => {
-            this.emitOutput(serial.read())
-        })
-
-        serial.on('end', () => {
-            this.logger.info('Shell session ended')
-            if (this.open) {
-                this.destroy()
-            }
-        })
-
         this.loginScriptProcessor?.executeUnconditionalScripts()
     }
 
-    write (data: Buffer): void {
-        this.serial?.write(data)
+    /**
+     * There is no command to reconfigure an open port, so a new baud rate reopens it.
+     */
+    async setBaudRate (rate: number): Promise<void> {
+        this.profile.options.baudrate = rate
+        if (!this.open || !this.serial) {
+            return
+        }
+        const old = this.serial
+        this.detach()
+        await old.close().catch(() => null)
+        try {
+            await this.openPort()
+        } catch (error) {
+            this.notifications.error(error.message)
+            this.destroy()
+        }
+    }
+
+    write (data: Uint8Array): void {
+        this.serial?.write(data).catch(error => {
+            this.logger.warn('Write failed:', error)
+        })
     }
 
     async destroy (): Promise<void> {
@@ -150,7 +128,7 @@ export class SerialSession extends BaseSession {
     }
 
     kill (_?: string): void {
-        this.serial?.close()
+        this.serial?.close().catch(() => null)
     }
 
     emitServiceMessage (msg: string): void {
@@ -172,5 +150,45 @@ export class SerialSession extends BaseSession {
 
     async getWorkingDirectory (): Promise<string|null> {
         return null
+    }
+
+    private async openPort (): Promise<void> {
+        const serial = this.serial = await this.backend.streams.openSerial({
+            path: this.profile.options.port,
+            baudRate: parseInt(this.profile.options.baudrate as any),
+            dataBits: this.profile.options.databits,
+            stopBits: this.profile.options.stopbits,
+            parity: this.profile.options.parity,
+            rtscts: this.profile.options.rtscts,
+            xon: this.profile.options.xon,
+            xoff: this.profile.options.xoff,
+            xany: this.profile.options.xany,
+        })
+
+        this.serialSubscriptions.push(serial.output$.subscribe(data => {
+            this.emitOutput(data)
+            serial.ack(data.length)
+        }))
+
+        this.serialSubscriptions.push(serial.events$.subscribe(event => {
+            this.zone.run(() => {
+                if (event.event === 'error') {
+                    this.notifications.error(event.data?.message ?? 'Serial port error')
+                    this.destroy()
+                } else if (event.event === 'closed' || event.event === 'eof') {
+                    this.emitServiceMessage('Port closed')
+                    if (this.open) {
+                        this.destroy()
+                    }
+                }
+            })
+        }))
+    }
+
+    private detach (): void {
+        for (const s of this.serialSubscriptions) {
+            s.unsubscribe()
+        }
+        this.serialSubscriptions = []
     }
 }

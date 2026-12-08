@@ -1,19 +1,47 @@
 {
   "name": "tabby-tauri",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Tauri frontend glue for Tabby. src/russh/ is the npm `russh` API over the tabby-ssh plugin.",
-  "license": "MIT",
+  "version": "1.0.231-nightly.0",
+  "description": "Tauri platform bindings and Backend implementation",
+  "keywords": [
+    "tabby-builtin-plugin"
+  ],
+  "main": "dist/index.js",
+  "typings": "typings/index.d.ts",
   "scripts": {
-    "typecheck": "tsc -p . --noEmit",
+    "build": "webpack --progress --color",
+    "watch": "webpack --progress --color --watch",
+    "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.russh.json",
     "test": "node --import ../scripts/test-register.mjs --test \"test/*.test.ts\""
   },
-  "dependencies": {
-    "@tauri-apps/api": "^2.13.0",
-    "rxjs": "^7.8.0"
+  "files": [
+    "dist",
+    "typings"
+  ],
+  "author": "Tabby Developers",
+  "license": "MIT",
+  "peerDependencies": {
+    "@angular/core": "^15",
+    "rxjs": "^7",
+    "tabby-core": "*",
+    "tabby-local": "*",
+    "tabby-ssh": "*",
+    "tabby-terminal": "*"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "4.9.5"
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-cli": "^2",
+    "@tauri-apps/plugin-clipboard-manager": "^2",
+    "@tauri-apps/plugin-deep-link": "^2",
+    "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-global-shortcut": "^2",
+    "@tauri-apps/plugin-notification": "^2",
+    "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-os": "^2",
+    "@tauri-apps/plugin-process": "^2",
+    "@tauri-apps/plugin-updater": "^2",
+    "@tauri-apps/plugin-window-state": "^2",
+    "js-yaml": "^4",
+    "ssh-config": "^5",
+    "@types/node": "^22.0.0"
   }
 }

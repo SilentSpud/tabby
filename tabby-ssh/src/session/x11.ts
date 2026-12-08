@@ -1,14 +1,25 @@
 import { Socket, SocketConnectOpts } from 'net'
 import { Subject } from 'rxjs'
+import { Backend, hostInfo } from 'tabby-core'
 
 export class X11Socket {
     error$ = new Subject<Error>()
     private socket: Socket | null = null
 
+    /** The local `DISPLAY` environment variable, if any */
+    static async getEnvironmentDisplay (backend: Backend): Promise<string|null> {
+        try {
+            return (await backend.system.envVars()).DISPLAY || null
+        } catch {
+            return null
+        }
+    }
+
+    /** Resolves an X11 display spec (`host:display.screen`, `:0`, a socket path); defaults to `localhost:0` */
     static resolveDisplaySpec (spec?: string|null): SocketConnectOpts {
         // eslint-disable-next-line prefer-const, @typescript-eslint/no-unused-vars
-        let [_, xHost, xDisplay] = /^(.+)?:(\d+)(?:\.(\d+))?$/.exec(spec ?? process.env.DISPLAY ?? 'localhost:0') ?? [undefined, undefined, undefined]
-        if (process.platform === 'win32') {
+        let [_, xHost, xDisplay] = /^(.+)?:(\d+)(?:\.(\d+))?$/.exec(spec ?? 'localhost:0') ?? [undefined, undefined, undefined]
+        if (hostInfo.platform === 'win32') {
             xHost ??= 'localhost'
         } else {
             xHost ??= 'unix'

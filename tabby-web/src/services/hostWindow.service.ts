@@ -10,6 +10,7 @@ export class WebHostWindow extends HostWindowService {
         translate: TranslateService,
     ) {
         super()
+        this._maximized = true
         this.windowShown.next()
         this.windowFocused.next()
 
@@ -42,10 +43,6 @@ export class WebHostWindow extends HostWindowService {
 
     minimize (): void {
         throw new Error('Unavailable')
-    }
-
-    isMaximized (): boolean {
-        return true
     }
 
     toggleMaximize (): void {

@@ -5,7 +5,7 @@ import { EnvironmentInjector, inject, Injectable } from '@angular/core'
 import { TerminalDecorator } from '../api/decorator'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SessionMiddleware } from '../api/middleware'
-import { LogService, Logger, PlatformService, FileUpload, TranslateService } from 'tabby-core'
+import { LogService, Logger, PlatformService, FileUpload, TranslateService, stringToBytes } from 'tabby-core'
 
 const SPACER = '            '
 
@@ -21,7 +21,7 @@ class ZModemMiddleware extends SessionMiddleware {
     // bytes (the shell prompt redrawn after sz exits) until after the final
     // "Received"/"Complete" messages have been printed, so the prompt is not
     // overwritten by showMessage()'s leading "\r".
-    private trailingBuffer: Buffer[] | null = null
+    private trailingBuffer: Uint8Array[] | null = null
 
     private flushTrailingBuffer () {
         const buffered = this.trailingBuffer
@@ -56,12 +56,12 @@ class ZModemMiddleware extends SessionMiddleware {
             // status messages can be printed first; otherwise forward directly.
             to_terminal: data => {
                 if (this.trailingBuffer) {
-                    this.trailingBuffer.push(Buffer.from(data))
+                    this.trailingBuffer.push(Uint8Array.from(data))
                 } else {
-                    this.outputToTerminal.next(Buffer.from(data))
+                    this.outputToTerminal.next(Uint8Array.from(data))
                 }
             },
-            sender: data => this.outputToSession.next(Buffer.from(data)),
+            sender: data => this.outputToSession.next(Uint8Array.from(data)),
             on_detect: async detection => {
                 if ((await this.platform.showMessageBox({
                     type: 'warning',
@@ -101,7 +101,7 @@ class ZModemMiddleware extends SessionMiddleware {
         })
     }
 
-    feedFromSession (data: Buffer): void {
+    feedFromSession (data: Uint8Array): void {
         if (this.isActive || this.activeSession) {
             try {
                 this.sentry.consume(data)
@@ -237,7 +237,7 @@ class ZModemMiddleware extends SessionMiddleware {
                         }
 
                         writeQueue = writeQueue
-                            .then(() => transfer.write(Buffer.from(chunk)))
+                            .then(() => transfer.write(Uint8Array.from(chunk)))
                             .catch(err => {
                                 this.logger.error('Zmodem write error', err)
                             })
@@ -317,9 +317,9 @@ class ZModemMiddleware extends SessionMiddleware {
     }
 
     private showMessage (msg: string, overwrite = false) {
-        this.outputToTerminal.next(Buffer.from(`\r${msg}${SPACER}`))
+        this.outputToTerminal.next(stringToBytes(`\r${msg}${SPACER}`))
         if (!overwrite) {
-            this.outputToTerminal.next(Buffer.from('\r\n'))
+            this.outputToTerminal.next(stringToBytes('\r\n'))
         }
     }
 }

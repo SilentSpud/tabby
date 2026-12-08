@@ -1,18 +1,7 @@
 {
+  "extends": "../tsconfig.json",
+  "exclude": ["node_modules", "dist", "test"],
   "compilerOptions": {
-    "module": "es2020",
-    "target": "es2020",
-    "moduleResolution": "node",
-    "strict": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "noUnusedLocals": true,
-    "isolatedModules": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "types": ["node"],
-    "lib": ["DOM", "ES2021"]
-  },
-  "include": ["src", "test"]
+    "baseUrl": "src"
+  }
 }

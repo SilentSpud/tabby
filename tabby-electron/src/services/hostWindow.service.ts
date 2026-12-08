@@ -15,7 +15,6 @@ export class ElectronHostWindow extends HostWindowService {
     get isFullscreen (): boolean { return this._isFullscreen }
 
     private _isFullscreen = false
-    private _isMaximized = false
 
     constructor (
         zone: NgZone,
@@ -50,14 +49,14 @@ export class ElectronHostWindow extends HostWindowService {
         }))
 
         electron.ipcRenderer.on('host:window-maximized', () => zone.run(() => {
-            this._isMaximized = true
+            this._maximized = true
         }))
 
         electron.ipcRenderer.on('host:window-unmaximized', () => zone.run(() => {
-            this._isMaximized = false
+            this._maximized = false
         }))
 
-        this._isMaximized = this.getWindow().isMaximized()
+        this._maximized = this.getWindow().isMaximized()
     }
 
     getWindow (): BrowserWindow {
@@ -82,10 +81,6 @@ export class ElectronHostWindow extends HostWindowService {
 
     minimize (): void {
         this.electron.ipcRenderer.send('window-minimize')
-    }
-
-    isMaximized (): boolean {
-        return this._isMaximized
     }
 
     toggleMaximize (): void {

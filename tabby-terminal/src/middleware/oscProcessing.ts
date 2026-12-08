@@ -1,4 +1,4 @@
-import * as os from 'os'
+import { base64ToBytes, bytesToString, concatBytes, hostInfo, stringToBytes } from 'tabby-core'
 import { Subject, Observable } from 'rxjs'
 import { SessionMiddleware } from '../api/middleware'
 
@@ -9,9 +9,9 @@ const SUB = 0x1a
 const OSC_INTRODUCER = 0x5d // ESC ]
 const ST_FINAL = 0x5c // ESC \
 
-const ESC_BUFFER = Buffer.from([ESC])
-const BEL_BUFFER = Buffer.from([BEL])
-const OSC_PREFIX = Buffer.from([ESC, OSC_INTRODUCER])
+const ESC_BUFFER = new Uint8Array([ESC])
+const BEL_BUFFER = new Uint8Array([BEL])
+const OSC_PREFIX = new Uint8Array([ESC, OSC_INTRODUCER])
 
 /** OSC codes handled here - all other sequences stream straight through to the frontend */
 const HANDLED_OSC_CODES = new Set([9, 52, 99, 777, 1337])
@@ -75,7 +75,7 @@ export class OSCProcessor extends SessionMiddleware {
     private escapeHeld = false
     /** A handled OSC ended with ESC, so a following `\` completes its ST and is dropped too */
     private swallowST = false
-    private oscChunks: Buffer[] = []
+    private oscChunks: Uint8Array[] = []
     private oscLength = 0
     private oscCodeDigits = ''
     private oscCode: number | null = null
@@ -84,11 +84,11 @@ export class OSCProcessor extends SessionMiddleware {
      * Streams the output through a minimal VT parser that only buffers the payload of the OSC sequences it handles.
      * Like xterm.js, an OSC ends at BEL or ESC (normally the start of `ESC \`) and is aborted by CAN or SUB.
      */
-    feedFromSession (data: Buffer): void {
+    feedFromSession (data: Uint8Array): void {
         if (!data.length) {
             return
         }
-        const output: Buffer[] = []
+        const output: Uint8Array[] = []
         // Start of the data that is passed through as is
         let passStart = 0
         let i = 0
@@ -174,13 +174,13 @@ export class OSCProcessor extends SessionMiddleware {
 
         const processed = output.filter(x => x.length)
         if (processed.length > 0) {
-            super.feedFromSession(processed.length === 1 ? processed[0] : Buffer.concat(processed))
+            super.feedFromSession(processed.length === 1 ? processed[0] : concatBytes(processed))
         }
     }
 
     /** Tells the program that its OSC 99 notification was clicked */
     reportNotificationClick (id: string|undefined): void {
-        this.outputToSession.next(Buffer.from(`\x1b]99;i=${id ?? '0'};\x1b\\`))
+        this.outputToSession.next(stringToBytes(`\x1b]99;i=${id ?? '0'};\x1b\\`))
     }
 
     close (): void {
@@ -192,7 +192,7 @@ export class OSCProcessor extends SessionMiddleware {
         super.close()
     }
 
-    private collectOSC (chunk: Buffer): void {
+    private collectOSC (chunk: Uint8Array): void {
         if (!chunk.length) {
             return
         }
@@ -209,14 +209,14 @@ export class OSCProcessor extends SessionMiddleware {
         }
     }
 
-    private endOSC (terminator: number, output: Buffer[]): void {
+    private endOSC (terminator: number, output: Uint8Array[]): void {
         const chunks = this.oscChunks
         this.oscChunks = []
         if (terminator === CAN || terminator === SUB) {
             return
         }
-        const payload = Buffer.concat(chunks)
-        if (this.handleOSC(payload.toString())) {
+        const payload = concatBytes(chunks)
+        if (this.handleOSC(bytesToString(payload))) {
             this.swallowST = terminator === ESC
         } else {
             output.push(OSC_PREFIX, payload)
@@ -246,8 +246,9 @@ export class OSCProcessor extends SessionMiddleware {
             const paramString = oscParams.join(';')
             if (paramString.startsWith('CurrentDir=')) {
                 let reportedCWD = paramString.split('=', 2)[1]
-                if (reportedCWD.startsWith('~')) {
-                    reportedCWD = os.homedir() + reportedCWD.substring(1)
+                const homedir = hostInfo.homedir
+                if (reportedCWD.startsWith('~') && homedir) {
+                    reportedCWD = homedir + reportedCWD.substring(1)
                 }
                 this.cwdReported.next(reportedCWD)
             } else {
@@ -256,8 +257,8 @@ export class OSCProcessor extends SessionMiddleware {
         } else if (oscCode === 52) {
             // `?` asks for the clipboard contents, which programs aren't allowed to read
             if ((oscParams[0] === 'c' || oscParams[0] === '') && oscParams[1] !== '?') {
-                const content = Buffer.from(oscParams[1] ?? '', 'base64')
-                this.copyRequested.next(content.toString())
+                const content = base64ToBytes(oscParams[1] ?? '')
+                this.copyRequested.next(bytesToString(content))
             }
         } else if (oscCode === 9) {
             return this.handleOSC9(oscParams)
@@ -346,7 +347,7 @@ export class OSCProcessor extends SessionMiddleware {
 
         if (payloadType === '?') {
             const idKey = id ? `i=${id}:` : ''
-            this.outputToSession.next(Buffer.from(`\x1b]99;${idKey}p=?;a=focus,report:o=unfocused,invisible:p=title,body,close,?\x1b\\`))
+            this.outputToSession.next(stringToBytes(`\x1b]99;${idKey}p=?;a=focus,report:o=unfocused,invisible:p=title,body,close,?\x1b\\`))
             return
         }
         if (payloadType === 'close') {
@@ -361,7 +362,7 @@ export class OSCProcessor extends SessionMiddleware {
             return
         }
         if (options.get('e') === '1') {
-            payload = Buffer.from(payload, 'base64').toString()
+            payload = bytesToString(base64ToBytes(payload))
         }
 
         let notification = this.pendingKittyNotifications.get(id)

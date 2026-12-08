@@ -1,5 +1,5 @@
 import { Observable, Subject } from 'rxjs'
-import { Logger } from 'tabby-core'
+import { Logger, asPlainBytes, bytesToString, concatBytes, stringToBytes } from 'tabby-core'
 import { LoginScriptProcessor, LoginScriptsOptions } from './middleware/loginScriptProcessing'
 import { OSCProcessor } from './middleware/oscProcessing'
 import { SessionMiddlewareStack } from './api/middleware'
@@ -16,18 +16,18 @@ export abstract class BaseSession {
     readonly oscProcessor = new OSCProcessor()
     readonly middleware = new SessionMiddlewareStack()
     protected output = new Subject<string>()
-    protected binaryOutput = new Subject<Buffer>()
+    protected binaryOutput = new Subject<Uint8Array>()
     protected closed = new Subject<void>()
     protected destroyed = new Subject<void>()
     protected loginScriptProcessor: LoginScriptProcessor | null = null
     protected reportedCWD?: string
-    private initialDataBuffer: Buffer[] = []
+    private initialDataBuffer: Uint8Array[] = []
     private initialDataBufferLength = 0
     private initialDataBufferTruncated = false
     private initialDataBufferReleased = false
 
     get output$ (): Observable<string> { return this.output }
-    get binaryOutput$ (): Observable<Buffer> { return this.binaryOutput }
+    get binaryOutput$ (): Observable<Uint8Array> { return this.binaryOutput }
     get closed$ (): Observable<void> { return this.closed }
     get destroyed$ (): Observable<void> { return this.destroyed }
 
@@ -39,7 +39,7 @@ export abstract class BaseSession {
 
         this.middleware.outputToTerminal$.subscribe(data => {
             if (!this.initialDataBufferReleased) {
-                // Collect chunks instead of Buffer.concat per chunk (O(n^2), and unbounded for a
+                // Collect chunks instead of concatenating per chunk (O(n^2), and unbounded for a
                 // tab that is never focused). Keep only the newest output - the terminal keeps
                 // just its scrollback anyway. PTY chunks start on UTF-8 boundaries, so dropping
                 // whole chunks from the front can't split a character.
@@ -50,7 +50,7 @@ export abstract class BaseSession {
                     this.initialDataBufferTruncated = true
                 }
             } else {
-                this.output.next(data.toString())
+                this.output.next(bytesToString(data))
                 this.binaryOutput.next(data)
             }
         })
@@ -58,12 +58,12 @@ export abstract class BaseSession {
         this.middleware.outputToSession$.subscribe(data => this.write(data))
     }
 
-    feedFromTerminal (data: Buffer): void {
+    feedFromTerminal (data: Uint8Array): void {
         this.middleware.feedFromTerminal(data)
     }
 
-    protected emitOutput (data: Buffer): void {
-        this.middleware.feedFromSession(data)
+    protected emitOutput (data: Uint8Array): void {
+        this.middleware.feedFromSession(asPlainBytes(data))
     }
 
     releaseInitialDataBuffer (): void {
@@ -74,13 +74,13 @@ export abstract class BaseSession {
         if (this.initialDataBufferTruncated) {
             this.logger.warn(`Output buffered before the terminal was shown exceeded ${MAX_INITIAL_DATA_BUFFER} bytes; older output was dropped`)
         }
-        const data = Buffer.concat([
-            ...this.initialDataBufferTruncated ? [Buffer.from('\x1b[0m[... earlier output dropped ...]\r\n')] : [],
+        const data = concatBytes([
+            ...this.initialDataBufferTruncated ? [stringToBytes('\x1b[0m[... earlier output dropped ...]\r\n')] : [],
             ...this.initialDataBuffer,
         ])
         this.initialDataBuffer = []
         this.initialDataBufferLength = 0
-        this.output.next(data.toString())
+        this.output.next(bytesToString(data))
         this.binaryOutput.next(data)
     }
 
@@ -122,7 +122,7 @@ export abstract class BaseSession {
 
     abstract start (options: unknown): Promise<void>
     abstract resize (columns: number, rows: number): void
-    abstract write (data: Buffer): void
+    abstract write (data: Uint8Array): void
     abstract kill (signal?: string): void
     abstract gracefullyKillProcess (): Promise<void>
     abstract supportsWorkingDirectory (): boolean

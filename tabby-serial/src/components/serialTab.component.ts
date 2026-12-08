@@ -92,8 +92,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
                 name: x.toString(), result: x, weight: x,
             })),
         )
-        this.session?.serial?.update({ baudRate: rate })
         this.profile.options.baudrate = rate
+        await this.session?.setBaudRate(rate)
     }
 
     protected isSessionExplicitlyTerminated (): boolean {

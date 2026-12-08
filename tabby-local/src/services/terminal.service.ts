@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core'
-import { Logger, LogService, ConfigService, ProfilesService, PartialProfile } from 'tabby-core'
+import { Logger, LogService, ConfigService, ProfilesService, PartialProfile, Backend } from 'tabby-core'
 import { TerminalTabComponent } from '../components/terminalTab.component'
 import { LocalProfile } from '../api'
 import { resolveGuestCWD } from '../wslPath'
-import { isDirectorySync } from '../util'
+import { isDirectory } from '../util'
 
 @Injectable({ providedIn: 'root' })
 export class TerminalService {
@@ -13,6 +13,7 @@ export class TerminalService {
     private constructor (
         private profilesService: ProfilesService,
         private config: ConfigService,
+        private backend: Backend,
         log: LogService,
     ) {
         this.logger = log.create('terminal')
@@ -40,7 +41,7 @@ export class TerminalService {
 
         cwd = resolveGuestCWD(cwd ?? fullProfile.options.cwd, fullProfile.options.fsBase)
 
-        if (cwd && !isDirectorySync(cwd)) {
+        if (cwd && !await isDirectory(this.backend, cwd)) {
             console.warn('Ignoring invalid CWD:', cwd)
             cwd = null
         }

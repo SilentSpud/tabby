@@ -1,4 +1,12 @@
-import { posix as posixPath } from 'path'
+// Kept free of imports so that the test runs without module hooks
+function splitRemotePath (path: string): [string, string] {
+    const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path
+    const slash = trimmed.lastIndexOf('/')
+    if (slash < 0) {
+        return ['.', trimmed]
+    }
+    return [trimmed.substring(0, slash) || '/', trimmed.substring(slash + 1)]
+}
 
 /** The SFTP operations publishing needs - kept minimal so that it can be tested without a server */
 export interface PublishTarget {
@@ -48,8 +56,9 @@ export async function publishUpload (
         // A second client may have created the destination, or the rename may have
         // succeeded before its reply was lost. Only restore the original when the
         // destination is known to be free; otherwise leave both recovery paths untouched.
-        const entries = await fs.readdir(posixPath.dirname(path)).catch(() => null)
-        if (entries && !entries.some(entry => entry.name === posixPath.basename(path))) {
+        const [directory, name] = splitRemotePath(path)
+        const entries = await fs.readdir(directory).catch(() => null)
+        if (entries && !entries.some(entry => entry.name === name)) {
             try {
                 await fs.rename(backupPath, path)
             } catch (restoreError) {

@@ -1,0 +1,319 @@
+import { describe, it, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { firstValueFrom, toArray } from 'rxjs'
+import { BackendError } from 'tabby-core'
+import { TauriBackend, toUint8Array } from '../src/backend'
+
+interface Call { cmd: string, args: any, options?: any }
+
+/** A fake of `@tauri-apps/api/core`: records invokes, lets tests push Channel messages */
+class MockIPC {
+    calls: Call[] = []
+    channels: MockChannel[] = []
+    handlers: Record<string, (args: any, call: Call) => any> = {}
+
+    Channel = (() => {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        const ipc = this
+        return class {
+            id: number
+            onmessage: (message: any) => void
+            constructor (onmessage?: (message: any) => void) {
+                this.id = ipc.channels.length
+                this.onmessage = onmessage ?? (() => null)
+                ipc.channels.push(this as MockChannel)
+            }
+        }
+    })()
+
+    invoke = async (cmd: string, args?: any, options?: any): Promise<any> => {
+        const c = { cmd, args, options }
+        this.calls.push(c)
+        const handler = this.handlers[cmd] as ((args: any, call: Call) => any)|undefined
+        return handler ? handler(args, c) : null
+    }
+
+    callsTo (cmd: string): Call[] {
+        return this.calls.filter(c => c.cmd === cmd)
+    }
+}
+
+interface MockChannel { id: number, onmessage: (message: any) => void }
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+const bytes = (...values: number[]) => new Uint8Array(values)
+const ab = (...values: number[]) => new Uint8Array(values).buffer
+
+describe('TauriBackend streams', () => {
+    let ipc: MockIPC
+    let backend: TauriBackend
+
+    beforeEach(() => {
+        ipc = new MockIPC()
+        backend = new TauriBackend(ipc as any)
+    })
+
+    it('spawns a PTY with the contract payload and channels', async () => {
+        ipc.handlers.pty_spawn = () => ({ id: 7, pid: 1234 })
+        const pty = await backend.streams.openPty({ command: '/bin/sh', args: ['-l'], cwd: '/tmp', env: { A: 'b' }, cols: 80, rows: 24 })
+        assert.equal(pty.id, 7)
+        assert.equal(pty.pid, 1234)
+        const [spawn] = ipc.callsTo('pty_spawn')
+        assert.deepEqual(
+            { ...spawn.args, onData: undefined, onEvent: undefined },
+            { command: '/bin/sh', args: ['-l'], cwd: '/tmp', env: { A: 'b' }, cols: 80, rows: 24, useConptyDll: false, onData: undefined, onEvent: undefined },
+        )
+        assert.equal(spawn.args.onData, ipc.channels[0])
+        assert.equal(spawn.args.onEvent, ipc.channels[1])
+    })
+
+    it('delivers output that arrived before anyone subscribed, as Uint8Array', async () => {
+        ipc.handlers.pty_spawn = () => {
+            // Output can race the command's reply
+            ipc.channels[0].onmessage(ab(1, 2))
+            ipc.channels[1].onmessage({ event: 'cwd', data: { path: '/x' } })
+            return { id: 1, pid: 2 }
+        }
+        const pty = await backend.streams.openPty({ command: 'sh', args: [], env: {}, cols: 1, rows: 1 })
+        ipc.channels[0].onmessage(ab(3))
+        ipc.channels[0].onmessage([4, 5]) // JSON fallback
+
+        const received: Uint8Array[] = []
+        pty.output$.subscribe(x => received.push(x))
+        const events: any[] = []
+        pty.events$.subscribe(x => events.push(x))
+        ipc.channels[0].onmessage(ab(6))
+
+        assert.deepEqual(received.map(x => [...x]), [[1, 2], [3], [4, 5], [6]])
+        for (const chunk of received) {
+            assert.equal(Object.getPrototypeOf(chunk), Uint8Array.prototype)
+        }
+        assert.deepEqual(events, [{ event: 'cwd', data: { path: '/x' } }])
+    })
+
+    it('coalesces acknowledgements per tick', async () => {
+        ipc.handlers.pty_spawn = () => ({ id: 3, pid: 1 })
+        const pty = await backend.streams.openPty({ command: 'sh', args: [], env: {}, cols: 1, rows: 1 })
+        pty.ack(100)
+        pty.ack(50)
+        pty.ack(0)
+        assert.equal(ipc.callsTo('stream_ack').length, 0)
+        await tick()
+        assert.deepEqual(ipc.callsTo('stream_ack').map(c => c.args), [{ id: 3, bytes: 150 }])
+        pty.ack(10)
+        await tick()
+        assert.deepEqual(ipc.callsTo('stream_ack').map(c => c.args), [{ id: 3, bytes: 150 }, { id: 3, bytes: 10 }])
+    })
+
+    it('writes raw bytes with the stream id header, and maps resize/kill/close', async () => {
+        ipc.handlers.serial_open = () => ({ id: 9 })
+        const stream = await backend.streams.openSerial({
+            path: '/dev/ttyUSB0', baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', rtscts: false, xon: false, xoff: false, xany: false,
+        })
+        const payload = Buffer.from('hi')
+        await stream.write(payload)
+        const [write] = ipc.callsTo('stream_write')
+        assert.ok(write.args instanceof Uint8Array)
+        assert.deepEqual([...write.args], [104, 105])
+        assert.deepEqual(write.options, { headers: { 'x-stream-id': '9' } })
+
+        await stream.resize(100, 30)
+        await stream.kill('SIGTERM')
+        await stream.kill()
+        await stream.close()
+        assert.deepEqual(ipc.calls.slice(-4).map(c => [c.cmd, c.args]), [
+            ['stream_resize', { id: 9, cols: 100, rows: 30 }],
+            ['stream_kill', { id: 9, signal: 'SIGTERM' }],
+            ['stream_kill', { id: 9, signal: null }],
+            ['stream_close', { id: 9 }],
+        ])
+        assert.equal(ipc.callsTo('serial_open')[0].args.baudRate, 115200)
+    })
+
+    it('completes output, events and closed$ on the closed event', async () => {
+        ipc.handlers.tcp_connect = () => ({ id: 5, remoteAddress: '127.0.0.1', remotePort: 23 })
+        const stream = await backend.streams.openTcp({ host: 'localhost', port: 23 })
+        assert.equal(stream.remoteAddress, '127.0.0.1')
+        const output = firstValueFrom(stream.output$.pipe(toArray()))
+        const events = firstValueFrom(stream.events$.pipe(toArray()))
+        const closed = firstValueFrom(stream.closed$, { defaultValue: 'done' })
+        ipc.channels[0].onmessage(ab(65))
+        ipc.channels[1].onmessage({ event: 'exit', data: { code: 0 } })
+        ipc.channels[1].onmessage({ event: 'closed' })
+        assert.deepEqual((await output).map(x => [...x]), [[65]])
+        assert.deepEqual(await events, [{ event: 'exit', data: { code: 0 } }, { event: 'closed' }])
+        await closed
+
+        // No IPC after close
+        const before = ipc.calls.length
+        await stream.write(bytes(1))
+        stream.ack(5)
+        await tick()
+        assert.equal(ipc.calls.length, before)
+    })
+
+    it('replays buffered output to a subscriber that joins after close', async () => {
+        ipc.handlers.tcp_connect = () => ({ id: 6 })
+        const stream = await backend.streams.openTcp({ path: '/tmp/.X11-unix/X0' })
+        assert.equal(ipc.callsTo('tcp_connect')[0].args.path, '/tmp/.X11-unix/X0')
+        ipc.channels[0].onmessage(ab(1))
+        ipc.channels[1].onmessage({ event: 'closed' })
+        assert.deepEqual((await firstValueFrom(stream.output$.pipe(toArray()))).map(x => [...x]), [[1]])
+    })
+
+    it('reports child processes from a boolean or a list', async () => {
+        ipc.handlers.pty_spawn = () => ({ id: 1, pid: 10 })
+        const pty = await backend.streams.openPty({ command: 'sh', args: [], env: {}, cols: 1, rows: 1 })
+        ipc.handlers.pty_has_children = () => false
+        assert.deepEqual(await pty.getChildProcesses(), [])
+        assert.equal(await pty.hasChildren(), false)
+        ipc.handlers.pty_has_children = () => true
+        assert.deepEqual(await pty.getChildProcesses(), [{ pid: 0, ppid: 10, command: '' }])
+        ipc.handlers.pty_has_children = () => [{ pid: 11, ppid: 10, command: 'vim' }]
+        assert.deepEqual(await pty.getChildProcesses(), [{ pid: 11, ppid: 10, command: 'vim' }])
+        ipc.handlers.pty_get_cwd = args => `/proc/${args.id}`
+        assert.equal(await pty.getCwd(), '/proc/1')
+        ipc.handlers.pty_get_pid = () => 42
+        assert.equal(await pty.getPid(), 42)
+        assert.equal(pty.pid, 42)
+    })
+
+    it('re-attaches to a live PTY and returns null for a dead one', async () => {
+        ipc.handlers.stream_exists = args => args.id === 4
+        ipc.handlers.pty_get_pid = () => 99
+        assert.equal(await backend.streams.restorePty('3'), null)
+        assert.equal(await backend.streams.restorePty('not-a-number'), null)
+        const pty = await backend.streams.restorePty('4')
+        assert.ok(pty)
+        assert.equal(pty.id, 4)
+        assert.equal(pty.pid, 99)
+        assert.equal(pty.restoreToken, '4')
+        const [attach] = ipc.callsTo('stream_attach')
+        assert.equal(attach.args.id, 4)
+        assert.ok(attach.args.onData && attach.args.onEvent)
+    })
+
+    it('accepts and rejects incoming TCP connections', async () => {
+        ipc.handlers.tcp_listen = () => ({ listenerId: 2, host: '127.0.0.1', port: 40000 })
+        ipc.handlers.tcp_accept = () => ({ id: 77 })
+        const listener = await backend.streams.listenTcp({ host: '127.0.0.1', port: 0, protocol: 'socks5' })
+        assert.equal(listener.port, 40000)
+        assert.equal(ipc.callsTo('tcp_listen')[0].args.protocol, 'socks5')
+        const listenChannel = ipc.channels[0]
+
+        listenChannel.onmessage({ event: 'connection', data: { pendingId: 1, remoteAddress: '127.0.0.1', remotePort: 5000, targetAddress: 'example.org', targetPort: 80 } })
+        const pendings: any[] = []
+        listener.connection$.subscribe(p => pendings.push(p))
+        listenChannel.onmessage({ event: 'connection', data: { pendingId: 2, remoteAddress: '127.0.0.1', remotePort: 5001 } })
+        assert.equal(pendings.length, 2)
+        assert.equal(pendings[0].targetAddress, 'example.org')
+
+        const conn = await pendings[0].accept()
+        assert.equal(conn.id, 77)
+        assert.equal(conn.remotePort, 5000)
+        const [accept] = ipc.callsTo('tcp_accept')
+        assert.equal(accept.args.pendingId, 1)
+        assert.ok(accept.args.onData && accept.args.onEvent)
+
+        await pendings[1].reject()
+        assert.deepEqual(ipc.callsTo('tcp_reject')[0].args, { pendingId: 2 })
+
+        const errors: string[] = []
+        listener.error$.subscribe(e => errors.push(e))
+        listenChannel.onmessage({ event: 'error', data: { message: 'boom' } })
+        assert.deepEqual(errors, ['boom'])
+
+        await listener.close()
+        assert.deepEqual(ipc.callsTo('tcp_unlisten')[0].args, { listenerId: 2 })
+    })
+})
+
+describe('TauriBackend commands', () => {
+    let ipc: MockIPC
+    let backend: TauriBackend
+
+    beforeEach(() => {
+        ipc = new MockIPC()
+        backend = new TauriBackend(ipc as any)
+    })
+
+    it('maps rejections to BackendError', async () => {
+        ipc.handlers.config_read = () => { throw { kind: 'io', message: 'permission denied' } }
+        await assert.rejects(backend.config.read(), (e: any) => e instanceof BackendError && e.kind === 'io' && e.message === 'permission denied')
+        ipc.handlers.config_read = () => { throw 'plain string' }
+        await assert.rejects(backend.config.read(), (e: any) => e instanceof BackendError && e.kind === 'unknown' && e.message === 'plain string')
+    })
+
+    it('reads and writes files as raw bytes', async () => {
+        ipc.handlers.fs_read_file = () => ab(104, 105)
+        const data = await backend.fs.readFile('/a', { offset: 10, length: 2 })
+        assert.deepEqual([...data], [104, 105])
+        assert.deepEqual(ipc.callsTo('fs_read_file')[0].args, { path: '/a', offset: 10, length: 2 })
+        assert.equal(await backend.fs.readTextFile('/a'), 'hi')
+
+        await backend.fs.writeFile('/tmp/ä b', 'xy', { append: true, mode: 0o600 })
+        const [write] = ipc.callsTo('fs_write_file')
+        assert.deepEqual([...write.args], [120, 121])
+        assert.deepEqual(write.options.headers, { 'x-fs-path': encodeURIComponent('/tmp/ä b'), 'x-fs-append': '1', 'x-fs-mode': '384' })
+        await backend.fs.writeFile('/b', bytes(1, 2))
+        assert.deepEqual(ipc.callsTo('fs_write_file')[1].options.headers, { 'x-fs-path': '%2Fb' })
+    })
+
+    it('passes camelCase arguments to the contract commands', async () => {
+        ipc.handlers.config_read = () => null
+        ipc.handlers.fs_exists = () => true
+        ipc.handlers.keychain_get = () => 'secret'
+        ipc.handlers.os_info = () => ({ platform: 'linux', arch: 'x86_64', release: '6.8', version: '', hostname: 'h', homedir: '/home/u' })
+        ipc.handlers.app_info = () => ({ version: '2.0.0', portable: false, configDir: '/c', userPluginsDir: '/p' })
+
+        assert.equal(await backend.config.read(), '')
+        await backend.config.write('a: 1')
+        assert.equal(await backend.fs.exists('/x'), true)
+        await backend.fs.mkdir('/d', { recursive: true })
+        await backend.fs.remove('/d')
+        assert.equal(await backend.keychain.get('Tabby', 'ssh@host'), 'secret')
+        await backend.keychain.set('Tabby', 'ssh@host', 'pw')
+        assert.equal(await backend.keychain.delete('Tabby', 'ssh@host'), false)
+        await backend.system.envVars({ refresh: true })
+        await backend.process.spawnDetached({ command: 'code', args: ['/f'] })
+        await backend.process.openPath('/f')
+        await backend.plugins.install('tabby-foo', '1.0.0')
+        await backend.plugins.uninstall('tabby-foo')
+        await backend.plugins.search('foo')
+        assert.equal((await backend.system.osInfo()).homedir, '/home/u')
+        await backend.system.osInfo()
+        assert.equal((await backend.system.appInfo()).version, '2.0.0')
+        await backend.system.appInfo()
+
+        assert.deepEqual(ipc.calls.map(c => [c.cmd, c.args]), [
+            ['config_read', undefined],
+            ['config_write', { content: 'a: 1' }],
+            ['fs_exists', { path: '/x' }],
+            ['fs_mkdir', { path: '/d', recursive: true }],
+            ['fs_remove', { path: '/d', recursive: false }],
+            ['keychain_get', { service: 'Tabby', account: 'ssh@host' }],
+            ['keychain_set', { service: 'Tabby', account: 'ssh@host', password: 'pw' }],
+            ['keychain_delete', { service: 'Tabby', account: 'ssh@host' }],
+            ['env_vars', { refresh: true }],
+            ['process_spawn_detached', { command: 'code', args: ['/f'], cwd: null }],
+            ['open_path', { path: '/f' }],
+            ['plugin_install', { name: 'tabby-foo', version: '1.0.0' }],
+            ['plugin_uninstall', { name: 'tabby-foo' }],
+            ['plugins_search', { query: 'foo' }],
+            // cached after the first call
+            ['os_info', undefined],
+            ['app_info', undefined],
+        ])
+    })
+})
+
+describe('toUint8Array', () => {
+    it('accepts the payload shapes Tauri can deliver', () => {
+        assert.deepEqual([...toUint8Array(ab(1, 2))], [1, 2])
+        assert.deepEqual([...toUint8Array([3])], [3])
+        assert.deepEqual([...toUint8Array('A')], [65])
+        const fromBuffer = toUint8Array(Buffer.from([9]))
+        assert.equal(Object.getPrototypeOf(fromBuffer), Uint8Array.prototype)
+        assert.throws(() => toUint8Array({}), BackendError)
+    })
+})

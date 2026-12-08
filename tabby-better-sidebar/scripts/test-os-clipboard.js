@@ -25,19 +25,14 @@ function load ({ platform = 'linux', existing = [], formats = {} } = {}) {
     }
     const context = {
         exports,
-        Buffer,
         URL,
-        process: { platform },
+        TextDecoder,
+        DataView,
+        String,
         window: { require: name => name === 'electron' ? { clipboard } : null },
         require: name => {
-            if (name === 'fs') {
-                return { existsSync: p => disk.has(p) }
-            }
-            if (name === 'path') {
-                return platform === 'win32' ? nodePath.win32 : nodePath.posix
-            }
-            if (name === './electronRemote') {
-                return { electronRemote: () => null }
+            if (name === 'tabby-core') {
+                return { hostInfo: { platform }, posixPath: nodePath.posix, win32Path: nodePath.win32 }
             }
             return {}
         },
@@ -47,6 +42,7 @@ function load ({ platform = 'linux', existing = [], formats = {} } = {}) {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
     }).outputText
     vm.runInNewContext(js, context)
+    exports.backend = { fs: { exists: async p => disk.has(p) } }
     return exports
 }
 
@@ -114,19 +110,19 @@ test('a file URI keeps its path, a Windows drive loses the leading slash, others
     assert.equal(localPathFromUri('file:///%E0%A4%A'), null)
 })
 
-test('only absolute paths that exist are kept, each once', () => {
+test('only absolute paths that exist are kept, each once', async () => {
     const { usablePaths } = load()
     const exists = p => p !== '/gone'
-    assert.deepEqual(plain(usablePaths(['/a', 'relative/b', '/gone', '/a', '', '/c'], exists)), ['/a', '/c'])
-    assert.deepEqual(plain(usablePaths(['/a'], () => { throw new Error('EACCES') })), [])
+    assert.deepEqual(plain(await usablePaths(['/a', 'relative/b', '/gone', '/a', '', '/c'], exists)), ['/a', '/c'])
+    assert.deepEqual(plain(await usablePaths(['/a'], () => { throw new Error('EACCES') })), [])
 })
 
-test('Linux: a file manager copy is read from text/uri-list, the listed paths make the fingerprint', () => {
-    const { readOsClipboardFiles, osClipboardFingerprint } = load({
+test('Linux: a file manager copy is read from text/uri-list, the listed paths make the fingerprint', async () => {
+    const { readOsClipboardFiles, osClipboardFingerprint, backend } = load({
         existing: ['/home/me/a.txt'],
         formats: { 'text/uri-list': 'file:///home/me/a.txt\r\nfile:///home/me/deleted.txt\r\n' },
     })
-    const files = readOsClipboardFiles()
+    const files = (await readOsClipboardFiles(backend))
     assert.deepEqual(plain(files.existing), ['/home/me/a.txt'])
     assert.equal(files.copiedCount, null)
     // The deleted file still counts in the fingerprint, because deleting it
@@ -134,51 +130,51 @@ test('Linux: a file manager copy is read from text/uri-list, the listed paths ma
     assert.equal(osClipboardFingerprint(files), '/home/me/a.txt\n/home/me/deleted.txt')
 })
 
-test('GNOME Files: x-special/gnome-copied-files is read, its "copy" line dropped', () => {
-    const { readOsClipboardFiles } = load({
+test('GNOME Files: x-special/gnome-copied-files is read, its "copy" line dropped', async () => {
+    const { readOsClipboardFiles, backend } = load({
         existing: ['/home/me/a.txt'],
         formats: { 'x-special/gnome-copied-files': 'copy\nfile:///home/me/a.txt' },
     })
-    assert.deepEqual(plain(readOsClipboardFiles().existing), ['/home/me/a.txt'])
+    assert.deepEqual(plain((await readOsClipboardFiles(backend)).existing), ['/home/me/a.txt'])
 })
 
-test('plain text is never read as a file, even when it looks like a path', () => {
-    const { readOsClipboardFiles } = load({
+test('plain text is never read as a file, even when it looks like a path', async () => {
+    const { readOsClipboardFiles, backend } = load({
         existing: ['/etc/passwd'],
         formats: { 'text/plain': 'file:///etc/passwd', text: '/etc/passwd' },
     })
-    const files = readOsClipboardFiles()
+    const files = (await readOsClipboardFiles(backend))
     assert.deepEqual(plain(files.listed), [])
     assert.deepEqual(plain(files.existing), [])
 })
 
-test('Windows: one file copied in Explorer is read from FileNameW', () => {
-    const { readOsClipboardFiles } = load({
+test('Windows: one file copied in Explorer is read from FileNameW', async () => {
+    const { readOsClipboardFiles, backend } = load({
         platform: 'win32',
         existing: ['C:\\Users\\me\\a.txt'],
         formats: { FileNameW: fileNameW('C:\\Users\\me\\a.txt'), 'Shell IDList Array': cida(1) },
     })
-    const files = readOsClipboardFiles()
+    const files = (await readOsClipboardFiles(backend))
     assert.deepEqual(plain(files.existing), ['C:\\Users\\me\\a.txt'])
     assert.equal(files.copiedCount, null)
 })
 
-test('Windows: several files copied in Explorer are detected, since FileNameW only names the first', () => {
-    const { readOsClipboardFiles } = load({
+test('Windows: several files copied in Explorer are detected, since FileNameW only names the first', async () => {
+    const { readOsClipboardFiles, backend } = load({
         platform: 'win32',
         existing: ['C:\\Users\\me\\a.txt'],
         formats: { FileNameW: fileNameW('C:\\Users\\me\\a.txt'), 'Shell IDList Array': cida(3) },
     })
-    assert.equal(readOsClipboardFiles().copiedCount, 3)
+    assert.equal((await readOsClipboardFiles(backend)).copiedCount, 3)
 })
 
-test('Windows: without FileNameW the ANSI FileName is used, and nothing at all gives no files', () => {
+test('Windows: without FileNameW the ANSI FileName is used, and nothing at all gives no files', async () => {
     const ansi = load({
         platform: 'win32',
         existing: ['C:\\a.txt'],
         formats: { FileName: Buffer.from('C:\\a.txt\u0000\u0000', 'latin1') },
     })
-    assert.deepEqual(plain(ansi.readOsClipboardFiles().existing), ['C:\\a.txt'])
+    assert.deepEqual(plain((await ansi.readOsClipboardFiles(ansi.backend)).existing), ['C:\\a.txt'])
     const empty = load({ platform: 'win32' })
-    assert.deepEqual(plain(empty.readOsClipboardFiles()), { listed: [], existing: [], copiedCount: null })
+    assert.deepEqual(plain((await empty.readOsClipboardFiles(empty.backend))), { listed: [], existing: [], copiedCount: null })
 })

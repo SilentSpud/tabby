@@ -150,7 +150,8 @@ export abstract class PlatformService {
     protected displayMetricsChanged = new Subject<void>()
     protected themeChanged = new Subject<PlatformTheme>()
 
-    abstract readClipboard (): string
+    /** Async since Tauri has no synchronous IPC */
+    abstract readClipboard (): Promise<string>
     abstract setClipboard (content: ClipboardContent): void
     abstract loadConfig (): Promise<string>
     abstract saveConfig (content: string): Promise<void>
@@ -266,7 +267,9 @@ export abstract class PlatformService {
         return 'dark'
     }
 
+    /** Cached by the platform adapter at boot, so it can stay synchronous */
     abstract getOSRelease (): string
+    /** Cached by the platform adapter at boot, so it can stay synchronous */
     abstract getAppVersion (): string
     abstract openExternal (url: string): Promise<void>
     abstract listFonts (): Promise<string[]>

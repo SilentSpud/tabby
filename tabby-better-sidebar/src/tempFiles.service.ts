@@ -1,121 +1,116 @@
-import * as fs from 'fs'
-import * as os from 'os'
-import * as path from 'path'
 import { Injectable } from '@angular/core'
+import { Backend, bytesToHex, hostPath, randomBytes } from 'tabby-core'
 
-/** Everything this plugin writes to the temp directory lives under here. */
-const ROOT = path.join(os.tmpdir(), 'tabby-better-sidebar')
+/** Name of the directory under the system temp directory that holds everything this plugin writes. */
+const ROOT_NAME = 'tabby-better-sidebar'
+
+/** File inside a session directory whose mtime says the owning window is still alive. */
+const HEARTBEAT_FILE = '.alive'
+
+/** How often a live window touches its heartbeat. */
+const HEARTBEAT_INTERVAL_MS = 60 * 1000
+
+/**
+ * A session directory whose heartbeat is older than this belongs to a window
+ * that is gone. Several missed beats, so a briefly suspended machine or a
+ * busy event loop does not get its copies deleted from under it.
+ */
+const STALE_AFTER_MS = 10 * HEARTBEAT_INTERVAL_MS
 
 /**
  * Temporary copies: where they go, and when they are removed.
  *
  * Both the remote editor and the drag-out keep local copies of remote files.
- * Until now they were only removed when the SFTP panel was destroyed, so
- * anything left by a crash, a `taskkill` or a plain window close stayed on disk
- * for good.
- *
  * Two mechanisms, deliberately unequal:
  *
- *   - **On startup**, anything older than this process is deleted. This is the
- *     one that matters: it is the only one that catches a run which ended
- *     without executing a single line of our code.
+ *   - **On startup**, anything left by a window that is no longer running is
+ *     deleted. This is the one that matters: it is the only one that catches a
+ *     run which ended without executing a single line of our code.
  *   - **On `beforeunload`**, this window's own directory goes. Not on
  *     `windowCloseRequest$`, which fires *before* the close is confirmed — a
  *     cancelled close would have deleted the copy of a file still open in the
  *     user's editor.
  *
- * Per-window directories keep one window's copies apart from another's, and the
- * purge decides what to delete by asking whether the process that owns a
- * directory is **still running** — its pid is right there in the name.
- *
- * That question replaced a boot-time cutoff, which was wrong as soon as a second
- * window existed: `process.uptime()` is the age of the *current renderer*, not
- * of the application, so a window opened at 10:30 treated the 10:00 window's
- * directory as predating "boot" and deleted it — including a file being edited
- * right then, after which the watcher had nothing left to send and every save
- * went silently nowhere.
- *
- * A pid can be recycled by an unrelated process, which would make us keep a
- * directory one run too long. That is the harmless side of the trade: this
- * class exists to avoid leaving copies behind, never to risk deleting one that
- * is in use.
+ * Per-window directories keep one window's copies apart from another's. The
+ * purge used to ask whether the pid named in a directory was still running,
+ * which needs a pid liveness probe; without Node in the frontend, each
+ * window instead touches a heartbeat file in its own directory, and a directory
+ * whose heartbeat stopped long ago is the one that is fair game. The trade is
+ * the same as before: errs towards keeping a directory one run too long, never
+ * towards deleting one in use.
  */
 @Injectable({ providedIn: 'root' })
 export class SidebarPlusTempFilesService {
-    private sessionDir = path.join(ROOT, `${process.pid}-${Date.now()}`)
+    private sessionName = `${Date.now()}-${bytesToHex(randomBytes(6))}`
+    private root: Promise<string>
+    private sessionDir: Promise<string>
     private counter = 0
 
-    constructor () {
-        void this.purgeStale()
-        window.addEventListener('beforeunload', () => this.purgeSession())
+    constructor (private backend: Backend) {
+        this.root = backend.fs.tempDir().then(tmp => hostPath.join(tmp, ROOT_NAME))
+        this.sessionDir = this.root.then(root => hostPath.join(root, this.sessionName))
+        // Swallowed: a missing temp directory only means nothing to clean up yet.
+        void this.purgeStale().catch(() => null)
+        void this.heartbeat().catch(() => null)
+        const timer = setInterval(() => void this.heartbeat().catch(() => null), HEARTBEAT_INTERVAL_MS)
+        window.addEventListener('beforeunload', () => {
+            clearInterval(timer)
+            this.purgeSession()
+        })
     }
 
     /** A fresh, empty directory for one file, one drag-out copy, or one remote to remote paste. */
     async makeDir (kind: 'drag'|'edit'|'copy'): Promise<string> {
-        const dir = path.join(this.sessionDir, kind, String(this.counter++))
-        await fs.promises.mkdir(dir, { recursive: true })
+        const dir = hostPath.join(await this.sessionDir, kind, String(this.counter++))
+        await this.backend.fs.mkdir(dir, { recursive: true })
         return dir
     }
 
     /** Drops a directory handed out by `makeDir()`; missing is not an error. */
     async remove (dir: string): Promise<void> {
-        await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => null)
+        await this.backend.fs.remove(dir, { recursive: true }).catch(() => null)
+    }
+
+    private async heartbeat (): Promise<void> {
+        const dir = await this.sessionDir
+        await this.backend.fs.mkdir(dir, { recursive: true })
+        await this.backend.fs.writeFile(hostPath.join(dir, HEARTBEAT_FILE), String(Date.now()))
     }
 
     /**
      * Removes what runs that are over left behind.
      *
-     * A directory is fair game only when the process named in it is gone. Our
-     * own is skipped explicitly rather than relying on it looking alive: it is
-     * the one case where being wrong would delete the copies of the window
-     * doing the deleting.
+     * Our own directory is skipped explicitly rather than relying on its
+     * heartbeat looking fresh: it is the one case where being wrong would
+     * delete the copies of the window doing the deleting.
      */
     private async purgeStale (): Promise<void> {
-        const entries = await fs.promises.readdir(ROOT, { withFileTypes: true }).catch(() => [])
+        const root = await this.root
+        const entries = await this.backend.fs.readDir(root).catch(() => [])
+        const now = Date.now()
         for (const entry of entries) {
-            const dir = path.join(ROOT, entry.name)
-            if (dir === this.sessionDir) {
+            if (!entry.isDirectory || entry.name === this.sessionName) {
                 continue
             }
-            const pid = Number(entry.name.split('-')[0])
-            // A name we did not write: no owner can be read from it, so leave it
-            // alone rather than guess.
-            if (!Number.isInteger(pid) || pid <= 0) {
-                continue
-            }
-            if (!SidebarPlusTempFilesService.isProcessAlive(pid)) {
+            const dir = hostPath.join(root, entry.name)
+            // A directory without a heartbeat was written by a version that
+            // named directories after a pid; its age stands in for the beat.
+            const beat = await this.backend.fs.stat(hostPath.join(dir, HEARTBEAT_FILE))
+                .catch(() => this.backend.fs.stat(dir))
+                .catch(() => null)
+            if (beat && now - beat.mtime > STALE_AFTER_MS) {
                 await this.remove(dir)
             }
         }
     }
 
     /**
-     * Whether a pid still belongs to a running process.
-     *
-     * Signal 0 performs the permission and existence checks without delivering
-     * anything. `EPERM` means the process is there but out of reach — alive for
-     * our purposes, and the answer that errs towards keeping a directory.
-     */
-    private static isProcessAlive (pid: number): boolean {
-        try {
-            process.kill(pid, 0)
-            return true
-        } catch (e) {
-            return (e as NodeJS.ErrnoException).code === 'EPERM'
-        }
-    }
-
-    /**
-     * Synchronous on purpose: `beforeunload` does not wait for a promise, so an
-     * async removal would simply not happen. A copy still held open by an
-     * external editor raises EBUSY on Windows — ignored, the startup purge will
-     * get it next time.
+     * `beforeunload` does not wait for a promise, so this is fire and forget:
+     * the request is handed to the backend before the window goes, and a copy
+     * still held open by an external editor (EBUSY on Windows) is left for the
+     * next startup purge.
      */
     private purgeSession (): void {
-        try {
-            fs.rmSync(this.sessionDir, { recursive: true, force: true })
-        } catch {
-            // Left for the next startup purge.
-        }
+        void this.sessionDir.then(dir => this.remove(dir))
     }
 }

@@ -5,6 +5,7 @@ import {
     ConfigService, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
+    binaryStringToBytes, stringToBytes, hostInfo,
 } from 'tabby-core'
 import { Frontend, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
@@ -152,7 +153,7 @@ export class XTermFrontend extends Frontend {
             allowTransparency: true,
             allowProposedApi: true,
             overviewRuler: { width: 8 },
-            windowsPty: process.platform === 'win32' ? {
+            windowsPty: hostInfo.platform === 'win32' ? {
                 backend: this.configService.store.terminal.useConPTY ? 'conpty' : 'winpty',
                 buildNumber: this.configService.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
                     ? WIN_BUILD_CONPTY_REFLOW_SUPPORTED
@@ -180,10 +181,10 @@ export class XTermFrontend extends Frontend {
         }
 
         this.xterm.onBinary(data => {
-            this.input.next(Buffer.from(data, 'binary'))
+            this.input.next(binaryStringToBytes(data))
         })
         this.xterm.onData(data => {
-            this.input.next(Buffer.from(data, 'utf-8'))
+            this.input.next(stringToBytes(data))
         })
         this.xterm.onResize(({ cols, rows }) => {
             this.resize.next({ rows, columns: cols })
@@ -226,13 +227,13 @@ export class XTermFrontend extends Frontend {
 
             // Ctrl-/
             if (event.type === 'keydown' && event.key === '/' && event.ctrlKey) {
-                this.input.next(Buffer.from('\u001f', 'binary'))
+                this.input.next(binaryStringToBytes('\u001f'))
                 return false
             }
 
             // Ctrl-@
             if (event.type === 'keydown' && event.key === '@' && event.ctrlKey) {
-                this.input.next(Buffer.from('\u0000', 'binary'))
+                this.input.next(binaryStringToBytes('\u0000'))
                 return false
             }
 
@@ -278,7 +279,7 @@ export class XTermFrontend extends Frontend {
             ) {
                 const left = event.key === 'ArrowLeft'
                 const seq = this.hostApp.platform === Platform.macOS ? left ? '\x1bb' : '\x1bf' : left ? '\x1b[1;5D' : '\x1b[1;5C'
-                this.input.next(Buffer.from(seq, 'binary'))
+                this.input.next(binaryStringToBytes(seq))
                 return false
             }
 
