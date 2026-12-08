@@ -22,6 +22,8 @@ export function autofocus (arg: HTMLElement | { select?: boolean, when?: () => b
 }
 
 function focusLater (el: HTMLElement, select: boolean, attempt = 0) {
+    // Lets a modal's initial focus pick this element instead of its first tabbable one
+    el.dataset.autofocus = ''
     // Refs run before the element is attached (the original directive used
     // setTimeout too); content in portals and dialogs may attach a bit later.
     setTimeout(() => {

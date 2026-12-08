@@ -262,6 +262,15 @@ function ModalWindow (props: { entry: ModalEntry, index: number, hostInjector: I
                             }
                         }}
                         onFocusOutside={event => event.preventDefault()}
+                        onOpenAutoFocus={(event: Event) => {
+                            // Kobalte focuses the first tabbable element (e.g. a dropdown toggle in the
+                            // header); prefer an element marked by the `autofocus` ref, like NgbModal did
+                            const target = (event.currentTarget as HTMLElement|null)?.querySelector<HTMLElement>('[data-autofocus]')
+                            if (target) {
+                                event.preventDefault()
+                                target.focus()
+                            }
+                        }}
                     >
                         <InjectorProvider value={injector}>
                             <ActiveModalContext value={entry.active}>
