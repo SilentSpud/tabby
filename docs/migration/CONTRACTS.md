@@ -90,6 +90,7 @@ The TS client of this protocol is `tabby-tauri/src/streamClient.ts`, used by `Ta
 | system | `os_info() -> {platform,arch,release,version,hostname,homedir}`, `fonts_list() -> string[]` (monospace first), `shells_detect() -> Shell[]`, `env_vars()`, `app_info() -> {version,portable,configDir,userPluginsDir}` |
 | fs | `fs_stat`, `fs_read_dir`, `fs_read_file`, `fs_write_file`, `fs_mkdir`, `fs_remove`, `fs_exists`, `temp_dir()`: used by SFTP transfers, linkifier, drag-out, editor launcher |
 | process | `process_spawn_detached({command,args,cwd})` (external editor), `open_path`, `uac_spawn({command,args,cwd})` (Windows, detached; elevated tabs run `app_info().uacHelperPath` through `pty_spawn` instead) |
+| http | `http_request({request:{method,url,headers,body?,timeoutMs?}}) -> {status,statusText,headers,body}` (tabby-system; text bodies; error statuses resolve, network failures reject with kind `network`/`timeout`/`invalidArgument`). Sent from Rust, so not subject to the web view's CORS rules: config sync, release notes |
 | dragout | `drag_out_start({paths})`: native drag of local files to the OS |
 | plugins | `plugins_list_installed()`, `plugins_search(query)`, `plugin_install(name,version)`, `plugin_uninstall(name)`; scheme `tabby-plugin://<package>/<path>` |
 | window | Use `@tauri-apps/api/window` from TS wherever possible; Rust adds `window_set_vibrancy`, `window_set_progress`, `window_flash`, `docking_*` only where JS APIs are missing; app shell: `window_set_opacity({opacity})`, `window_set_traffic_light_position({x,y})` (macOS), `app_set_dock_menu({items})` (macOS, clicks as event `dock-menu-click {id}`), `app_set_jump_list({categories})` (Windows), `app_new_window`, `app_relaunch`, `app_quit`; no-ops succeed on other OSes |
@@ -126,6 +127,7 @@ export abstract class Backend {
   abstract fs: FsAPI
   abstract process: ProcessAPI
   abstract plugins: PluginsAPI
+  http: HttpAPI = fetchHttpAPI       // request({method,url,headers,body,timeoutMs}) -> {status,statusText,headers,body}
 }
 export interface BackendStream {
   readonly id: number
@@ -138,7 +140,7 @@ export interface BackendStream {
   kill (signal?: string): Promise<void>
 }
 ```
-`tabby-tauri` implements it over `invoke` + `Channel`. `tabby-web` may implement it over WebSocket.
+`tabby-tauri` implements it over `invoke` + `Channel` (`http` over `http_request`). `tabby-web` may implement it over WebSocket; it keeps the `fetch`-based default `http`, so CORS applies there.
 
 ### 3.2 Async platform API
 

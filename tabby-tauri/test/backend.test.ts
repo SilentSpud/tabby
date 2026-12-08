@@ -430,3 +430,25 @@ describe('toUint8Array', () => {
         assert.throws(() => toUint8Array({}), BackendError)
     })
 })
+
+describe('TauriBackend http', () => {
+    it('sends requests through http_request with defaults filled in', async () => {
+        const ipc = new MockIPC()
+        const backend = new TauriBackend(ipc as any)
+        ipc.handlers.http_request = () => ({ status: 204, statusText: 'No Content', headers: {}, body: '' })
+        const response = await backend.http.request({ url: 'https://example.invalid/x' })
+        assert.equal(response.status, 204)
+        assert.deepEqual(ipc.callsTo('http_request')[0].args, {
+            request: { method: 'GET', url: 'https://example.invalid/x', headers: {}, body: null, timeoutMs: null },
+        })
+        await backend.http.request({ method: 'PATCH', url: 'https://h/a', headers: { A: 'b' }, body: '{}', timeoutMs: 5 })
+        assert.deepEqual(ipc.callsTo('http_request')[1].args.request, { method: 'PATCH', url: 'https://h/a', headers: { A: 'b' }, body: '{}', timeoutMs: 5 })
+    })
+
+    it('maps command errors to BackendError', async () => {
+        const ipc = new MockIPC()
+        const backend = new TauriBackend(ipc as any)
+        ipc.handlers.http_request = () => { throw { kind: 'network', message: 'refused' } }
+        await assert.rejects(backend.http.request({ url: 'https://h/' }), (e: any) => e instanceof BackendError && e.kind === 'network')
+    })
+})

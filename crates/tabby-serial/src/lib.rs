@@ -91,6 +91,7 @@ pub struct PortInfo {
 pub fn list() -> Result<Vec<PortInfo>, SerialError> {
     Ok(tokio_serial::available_ports()?
         .into_iter()
+        .filter(|p| !is_absent_uart(std::path::Path::new("/sys/class/tty"), &p.port_name))
         .map(|p| {
             let mut info = PortInfo {
                 path: p.port_name,
@@ -117,6 +118,20 @@ pub fn list() -> Result<Vec<PortInfo>, SerialError> {
             info
         })
         .collect())
+}
+
+/// Linux registers `ttyS0`..`ttyS31` (8250 driver) whether or not a UART is there; the ones
+/// without hardware have `type` 0 (`PORT_UNKNOWN`) in sysfs and fail to open. Listing them gave
+/// dozens of dead "Serial" profiles. Other OSes and other port kinds are never skipped.
+pub fn is_absent_uart(sys_class_tty: &std::path::Path, port_name: &str) -> bool {
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Some(name) = port_name.strip_prefix("/dev/") else {
+        return false;
+    };
+    std::fs::read_to_string(sys_class_tty.join(name).join("type"))
+        .is_ok_and(|t| t.trim() == "0")
 }
 
 /// `serial_open` options; defaults match Node `serialport`.

@@ -68,9 +68,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             ...(await this.serial.listPorts()).map(p => ({
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
                 type: 'serial',
-                name: p.description ?
-                    this.translate.instant('Serial: {description}', p as unknown as Record<string, unknown>) :
-                    this.translate.instant('Serial'),
+                // Without a description, name the device: several ports all called "Serial" can't be told apart
+                name: this.translate.instant('Serial: {description}', { description: p.description ?? p.name }),
                 icon: 'fas fa-microchip',
                 isBuiltin: true,
                 options: {

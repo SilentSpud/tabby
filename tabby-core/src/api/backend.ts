@@ -404,6 +404,62 @@ export interface PluginsAPI {
     uninstall (name: string): Promise<void>
 }
 
+// ---------------------------------------------------------------------------------------------
+// HTTP
+// ---------------------------------------------------------------------------------------------
+
+export interface HttpRequestOptions {
+    /** Default `GET` */
+    method?: string
+    url: string
+    headers?: Record<string, string>
+    /** Text body (callers send JSON) */
+    body?: string
+    /** Default 30 s */
+    timeoutMs?: number
+}
+
+export interface HttpResponse {
+    status: number
+    statusText: string
+    /** Lower-case header names */
+    headers: Record<string, string>
+    /** The body decoded as UTF-8 */
+    body: string
+}
+
+export interface HttpAPI {
+    /**
+     * `http_request({method,url,headers,body,timeoutMs})`: an HTTP(S) request that is not subject to the
+     * web view's CORS rules where the backend can avoid them (Tauri sends it from Rust). Error statuses
+     * resolve; network failures reject with a `BackendError` (`network`, `timeout`, `invalidArgument`).
+     */
+    request (options: HttpRequestOptions): Promise<HttpResponse>
+}
+
+/** `HttpAPI` on the browser's `fetch`, so CORS applies. The default for backends without a native path. */
+export const fetchHttpAPI: HttpAPI = {
+    async request (options: HttpRequestOptions): Promise<HttpResponse> {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30000)
+        try {
+            const response = await fetch(options.url, {
+                method: options.method ?? 'GET',
+                headers: options.headers,
+                body: options.body,
+                signal: controller.signal,
+            })
+            const headers: Record<string, string> = {}
+            response.headers.forEach((value, name) => { headers[name.toLowerCase()] = value })
+            return { status: response.status, statusText: response.statusText, headers, body: await response.text() }
+        } catch (error) {
+            throw new BackendError(controller.signal.aborted ? 'timeout' : 'network', String((error as Error | undefined)?.message ?? error))
+        } finally {
+            clearTimeout(timer)
+        }
+    },
+}
+
 /**
  * The native backend. Provided by the platform adapter plugin
  * (`tabby-tauri`, `tabby-web`).
@@ -416,6 +472,8 @@ export abstract class Backend {
     abstract fs: FsAPI
     abstract process: ProcessAPI
     abstract plugins: PluginsAPI
+    /** Defaults to `fetch`; native backends override it to avoid CORS */
+    http: HttpAPI = fetchHttpAPI
 }
 
 /** Thrown by backends for capabilities they don't have (e.g. serial ports in the browser) */

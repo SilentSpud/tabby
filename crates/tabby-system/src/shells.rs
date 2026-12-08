@@ -72,6 +72,10 @@ pub trait Probe {
     fn windows_build(&self) -> Option<u32>;
     /// Run a command and return its stdout (macOS `dscl`).
     fn run(&self, program: &str, args: &[&str]) -> Option<String>;
+    /// The path with every symlink resolved (`None` if it can't be resolved).
+    fn canonicalize(&self, _path: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Everything the providers need besides the OS.
@@ -434,10 +438,24 @@ fn posix(ctx: &Context) -> Vec<Shell> {
         // Solus Linux
         .or_else(|| ctx.probe.read_to_string("/usr/share/defaults/etc/shells"))
         .unwrap_or_default();
+    let mut seen = std::collections::HashSet::new();
     content
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        // With merged /usr, `/bin/bash` and `/usr/bin/bash` are the same file and `/etc/shells`
+        // lists both. Keep the first. Only the folder is resolved: `rbash` or `sh` may be links
+        // to another shell, but they behave differently and stay separate entries.
+        .filter(|path| {
+            let key = match path.rsplit_once('/') {
+                Some((dir, name)) if !dir.is_empty() => ctx
+                    .probe
+                    .canonicalize(dir)
+                    .map_or_else(|| path.to_string(), |dir| format!("{dir}/{name}")),
+                _ => path.to_string(),
+            };
+            seen.insert(key)
+        })
         .map(|path| Shell {
             id: slugify(path, &[]),
             name: path.rsplit('/').next().unwrap_or(path).to_string(),
@@ -663,6 +681,11 @@ impl Probe for SystemProbe {
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     }
+    fn canonicalize(&self, path: &str) -> Option<String> {
+        std::fs::canonicalize(path)
+            .ok()
+            .map(|p| p.to_string_lossy().into_owned())
+    }
 }
 
 /// Detect the shells installed on this machine.
@@ -726,6 +749,7 @@ mod tests {
         build: Option<u32>,
         path: HashMap<String, String>,
         run: Option<String>,
+        links: HashMap<String, String>,
     }
 
     impl Probe for FakeProbe {
@@ -755,6 +779,9 @@ mod tests {
         }
         fn run(&self, _: &str, _: &[&str]) -> Option<String> {
             self.run.clone()
+        }
+        fn canonicalize(&self, path: &str) -> Option<String> {
+            Some(self.links.get(path).cloned().unwrap_or_else(|| path.to_string()))
         }
     }
 
@@ -815,6 +842,20 @@ mod tests {
         assert_eq!(shells[2].name, "zsh");
         assert_eq!(shells[2].args.as_deref(), Some(&strings(&["-l"])[..]));
         assert_eq!(shells[2].icon.as_deref(), Some("fas fa-terminal"));
+    }
+
+    #[test]
+    fn posix_skips_merged_usr_duplicates() {
+        let reg = FakeRegistry::default();
+        let mut probe = FakeProbe::default();
+        probe.env.insert("LOGNAME".into(), "me".into());
+        probe.links.insert("/bin".into(), "/usr/bin".into());
+        probe.contents.insert(
+            "/etc/shells".into(),
+            "/bin/sh\n/usr/bin/sh\n/bin/bash\n/usr/bin/bash\n/bin/rbash\n/usr/bin/rbash\n/usr/bin/dash\n/usr/bin/tmux\n".into(),
+        );
+        let shells = detect_with(&ctx("linux", &reg, &probe));
+        assert_eq!(ids(&shells), ["default", "binsh", "binbash", "binrbash", "usrbindash", "usrbintmux"]);
     }
 
     #[test]
