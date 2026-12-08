@@ -29,9 +29,9 @@ multi-hotkey-input.multi-hotkey-input {
     }
 
     .add {
-        // A small basis so "Add..." stays on the chips' line (a wrapped one
+        // No basis, so "Add..." never wraps alone onto a new line (that
         // doubled the row height and misaligned the labels)
-        flex: 1 0 3em;
+        flex: 1 0 0;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -40,6 +40,12 @@ multi-hotkey-input.multi-hotkey-input {
 
         &:first-child {
             opacity: 1;
+        }
+
+        // Its padding alone could still wrap it after a full line of chips
+        &:not(:first-child) {
+            padding-left: 0;
+            padding-right: 0;
         }
     }
 }

@@ -27,29 +27,36 @@ Needs: `xvfb openbox xdotool imagemagick x11-utils x11-apps lrzsz socat openssh-
 python3-gi gir1.2-gtk-3.0 python3-asyncssh`.
 
 ```sh
-npx yarn@1.22.22 install --ignore-scripts
-npm run build:frontend && CARGO_BUILD_JOBS=6 cargo build -p tabby-app --features custom-protocol
+bun install
+bun run build:frontend && CARGO_BUILD_JOBS=6 cargo build -p tabby-app --features custom-protocol
 python3 frontend/scripts/polish/run.py                 # all sections, ~10 min
 python3 frontend/scripts/polish/run.py visual --shots docs/migration/screenshots/w3-polish
 POLISH_FRONTEND=xterm python3 frontend/scripts/polish/run.py terminal   # DOM renderer
 ```
 
+Unit and build checks (after merging bun + w3-cleanup): `bun run typecheck`, `bun run lint`
+(0 errors, the 54 reviewed warnings), `bun run test:frontend` (217), `bun run test:unit` (219),
+`bun run test:ssh-term` (31), `bun run build:frontend`, `cargo test --workspace`: all green.
+
 ## Results per item
 
-All checks pass on the final build (RESULTS below), with both the WebGL and the DOM renderer.
+Final run on the last build: 99 checks pass across all sections (`terminal` also with the DOM
+renderer); config sync is reported, not checked (see "Left open"). Existing probes:
+`tabby-tauri/e2e/app-shell.sh` ok (cli + shell, relaunch), `frontend/scripts/connectionsProbe.sh`
+ok, `scripts/check-commands.mjs` ok.
 
 | Item | Result |
 |---|---|
 | `.content` rule leaking into the terminal toolbar | Fixed: scoped to `.content.main` (`appRoot.component.scss`) |
 | DOM renderer black background | Fixed: the old `div[style]:last-child { background: black }` rule is gone; checked in the app with `frontend: xterm` |
-| Hotkey chips overflow | Fixed: chips wrap; "Add..." stays on the chips' line (a wrapped one misaligned the rows) |
-| Window buttons pushed out of narrow windows | Fixed: the persistent drag spacer was 138px (room for the Windows Controls Overlay); 72px now. Checked at 560px, and 640px with the sidebar |
-| SSH local / remote / dynamic forwards | PASS: 300 KB round trips with half-close; SOCKS5; remove and add in the port forwarding modal by mouse |
+| Hotkey chips overflow | Fixed: chips wrap inside a wider column (`col-7`/`col-5`; `col-4 pe-5` was narrower than one chip); "Add..." never wraps alone (that misaligned the rows) |
+| Window buttons pushed out of narrow windows | Fixed: the persistent drag spacer was 138px (room for the Windows Controls Overlay), 72px now; beside the sidebar, `.content.main` lacked `min-width: 0`, so the tab bar pushed the close button out even at 1000px. Checked at 560px, and 640px with the sidebar |
+| SSH local / remote / dynamic forwards | PASS: data through each; 300 KB through a local forward with half-close; remove and add in the port forwarding modal by mouse |
 | X11 forwarding | PASS: `xdpyinfo` and an `xclock` window through the tunnel |
-| Agent forwarding | PASS: `ssh-add -l` on the server lists the local agent's key |
+| Agent forwarding | PASS: agent auth, and the server lists the local agent's key |
 | Password and keyboard-interactive auth | PASS: password modal; KI panel with two prompts. The KI panel is now remounted per prompt (`<Show keyed>`) |
 | Terminal context menu | PASS: native GTK menu, "Paste" via keyboard |
-| Linkifier click | PASS: Ctrl-click opens the URL (`openExternal`) |
+| Linkifier click | PASS: clicking a URL in the terminal opens it (`openExternal`) |
 | zmodem | PASS: `sz` (native save dialog) and `rz` (native open dialog), byte-identical. Fixed: the transfers dropdown took the keyboard from the terminal |
 | OS file drop | PASS: XDND drop from a GTK window types the quoted path |
 | Plugin install / uninstall | PASS: `tabby-quick-buttons` from npm through Settings > Plugins, and uninstall. **Fixed: no user plugin was ever loaded** (see below) |
