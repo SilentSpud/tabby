@@ -124,7 +124,11 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
   dirs): `TABBY_BOOT_PROBE`, `TABBY_TERMINAL_PROBE`, `TABBY_SIDEBAR_PROBE` (step 1, then step 2
   after a restart) and `frontend/scripts/connectionsProbe.sh` (ssh, sftp, telnet, serial) all
   report `ok: true`.
-- RELEASE_BUILD_RESULT
+- `npm run build` (release `tauri build --no-bundle`) produces `target/release/tabby`, and
+  `npx tauri build --debug --bundles deb` produces `Tabby_1.0.0-alpha.1_amd64.deb`.
+- A fresh clone of the pushed branch passes a single `install --frozen-lockfile`, then
+  typecheck, lint, vitest, the unit tests and the frontend, typings and web builds, and leaves
+  the git tree clean.
 
 ## Shared files touched
 
