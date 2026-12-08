@@ -7,7 +7,8 @@
  * (unprefixed `stream_*` commands), and writes a JSON report to `<file>`.
  * With `TABBY_BOOT_PROBE_QUIT=1` it then quits the app.
  */
-import { AppService, Backend, ConfigService, HostAppService, type Injector } from 'tabby-core'
+import { AppService, Backend, ConfigService, HostAppService, PLUGINS, type Injector } from 'tabby-core'
+import { TerminalColorSchemeProvider } from 'tabby-terminal'
 
 export interface BootProbeReport {
     ok: boolean
@@ -17,6 +18,10 @@ export interface BootProbeReport {
     configLanguage: unknown
     rendered: { tabBar: boolean, tabView: boolean, tabs: string[] }
     pty: { output: string, exit: unknown } | { error: string }
+    /** Started plugin ids */
+    plugins: string[]
+    /** Colour schemes from all providers (tabby-community-color-schemes adds ~190) */
+    colorSchemes: number
     errors: string[]
 }
 
@@ -90,6 +95,8 @@ export async function runBootProbe (injector: Injector): Promise<void> {
         configLanguage: config.store.language,
         rendered: { tabBar, tabView, tabs: app.tabs.map(t => t.title) },
         pty,
+        plugins: injector.get(PLUGINS).map(x => x.id),
+        colorSchemes: (await Promise.all(injector.getAll(TerminalColorSchemeProvider).map(x => x.getSchemes().catch(() => [])))).flat().length,
         errors,
     }
     report.ok = tabBar && tabView && 'output' in pty && pty.output.includes('pty says 42')
