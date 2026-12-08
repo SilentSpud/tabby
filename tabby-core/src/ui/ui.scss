@@ -1,0 +1,150 @@
+// Styles for tabby-core/src/ui primitives. Imported once by the frontend.
+
+// modal: Bootstrap's .modal is display:none until .show + .d-block; Kobalte
+// renders the content, the wrapper only positions it
+.modal.d-block {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+// dropdown menus are portalled to <body>; keep them above modals
+[data-popper-positioner] > .dropdown-menu,
+.dropdown-menu[data-expanded] {
+    position: static;
+    display: block;
+}
+
+[data-popper-positioner] {
+    z-index: 1070 !important;
+}
+
+.tabby-typeahead {
+    z-index: 1070;
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.tooltip {
+    z-index: 1080;
+    pointer-events: none;
+}
+
+// toggle / checkbox (were :host styles of ToggleComponent)
+.tabby-toggle {
+    flex: none;
+    display: inline-flex;
+    border-radius: 3px;
+    line-height: 30px;
+    height: 30px;
+    transition: 0.25s opacity;
+    align-items: center;
+    padding-right: 10px;
+    padding-left: 10px;
+    margin-left: -10px;
+
+    .form-check {
+        margin: 0;
+    }
+
+    &.disabled {
+        opacity: 0.5;
+    }
+
+    * {
+        cursor: pointer;
+    }
+}
+
+.tabby-checkbox.disabled {
+    opacity: 0.5;
+}
+
+// color picker (was tabby-terminal's colorPicker.component.scss)
+.tabby-color-picker-trigger {
+    width: 32px;
+    height: 32px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, .5);
+    border: none;
+    margin: 5px 10px 5px 0;
+    border-radius: 2px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 17px;
+    display: inline-block;
+    color: #fff;
+    line-height: 31px;
+    padding: 0;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .5);
+}
+
+.tabby-color-picker {
+    width: 216px;
+}
+
+.tabby-color-picker-palette {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+}
+
+.tabby-color-picker-swatch {
+    aspect-ratio: 1;
+    border: 1px solid rgba(0, 0, 0, .25);
+    border-radius: 3px;
+    padding: 0;
+
+    &.active {
+        outline: 2px solid var(--bs-primary, #0d6efd);
+        outline-offset: 1px;
+    }
+}
+
+// drop zone overlay (was dropZone.directive.scss)
+.drop-zone-hint {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, .5);
+    pointer-events: none;
+    z-index: 1;
+    display: flex;
+    transition: .25s opacity ease-out;
+    opacity: 0;
+
+    &.visible {
+        opacity: 1;
+    }
+
+    i {
+        font-size: 48px;
+        align-self: center;
+        margin: auto;
+        text-align: center;
+    }
+}
+
+// drag and drop (replaces the cdk-drag-* classes)
+body.dnd-dragging {
+    user-select: none;
+    cursor: grabbing;
+}
+
+[data-dnd-item] {
+    touch-action: none;
+}
+
+.dnd-dragging [data-dnd-list] [data-dnd-item]:not(.dnd-placeholder) {
+    transition: transform 150ms ease;
+}
+
+.dnd-placeholder {
+    opacity: 0;
+}
+
+.dnd-preview {
+    opacity: .85;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+    cursor: grabbing;
+}
