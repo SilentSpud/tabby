@@ -1,8 +1,7 @@
-import { Injectable } from '@angular/core'
-import { ConsoleLogger, Logger } from 'tabby-core'
+import { ConsoleLogger, Injectable, LogService, Logger } from 'tabby-core'
 
-@Injectable({ providedIn: 'root' })
-export class ConsoleLogService {
+@Injectable()
+export class ConsoleLogService extends LogService {
     create (name: string): Logger {
         return new ConsoleLogger(name)
     }

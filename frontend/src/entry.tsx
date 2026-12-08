@@ -38,12 +38,33 @@ interface PlatformChoice {
     inTauri: boolean
 }
 
+/** `vite build --mode web` / `vite --mode web`: the Tabby Web flavour, without Tauri */
+const WEB_FLAVOUR = import.meta.env.MODE === 'web'
+
 /**
- * The Tauri platform inside the app, the browser stub platform under
- * `vite dev` in a browser. Both are split into their own chunks.
+ * Tabby Web (tabby-web): in the web flavour, or when the page provides a
+ * connector (`window.__connector__`), e.g. `vite dev` inside tabby-web.
+ */
+async function loadWebPlatform (override?: BootBackend): Promise<PlatformChoice> {
+    const web = await import('tabby-web')
+    const connector = await web.resolveWebConnector()
+    const { plugin, backend } = web.createWebPlatform(connector)
+    registerSharedModule('tabby-web', web)
+    return { plugin, backend: override ?? backend, inTauri: false }
+}
+
+/**
+ * The Tauri platform inside the app, Tabby Web with a connector, the browser
+ * stub platform under `vite dev` in a browser. Each is its own chunk.
  */
 async function loadPlatform (): Promise<PlatformChoice> {
     const override = (globalThis as any).__TABBY_BACKEND__ as BootBackend|undefined
+    if (WEB_FLAVOUR) {
+        return loadWebPlatform(override)
+    }
+    if ((globalThis as any).__connector__) {
+        return loadWebPlatform(override)
+    }
     if ((globalThis as any).__TAURI_INTERNALS__) {
         const tauri = await import('tabby-tauri')
         tauri.forwardConsoleToLog()
@@ -100,7 +121,7 @@ async function main () {
     for (const failure of result.failures) {
         console.warn(`Plugin ${failure.plugin.packageName} was not loaded:`, failure.error)
     }
-    if (platform.inTauri) {
+    if (!WEB_FLAVOUR && platform.inTauri) {
         import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
             console.error('Boot probe failed:', error)
         })

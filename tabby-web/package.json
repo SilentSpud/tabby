@@ -1,7 +1,7 @@
 {
   "name": "tabby-web",
   "version": "1.0.231-nightly.0",
-  "description": "Web-specific bindings",
+  "description": "Tabby Web platform plugin (browser, tabby-web server connector)",
   "keywords": [
     "tabby-builtin-plugin"
   ],
@@ -16,14 +16,5 @@
     "typings"
   ],
   "author": "Tabby Developers",
-  "license": "MIT",
-  "peerDependencies": {
-    "@angular/core": "^15"
-  },
-  "devDependencies": {
-    "@vaadin/vaadin-context-menu": "^5",
-    "bootstrap": "^4",
-    "bowser": "^2",
-    "copy-text-to-clipboard": "^3"
-  }
+  "license": "MIT"
 }

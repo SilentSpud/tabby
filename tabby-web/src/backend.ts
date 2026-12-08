@@ -1,9 +1,10 @@
-import { Inject, Injectable } from '@angular/core'
 import { AsyncSubject, Observable, ReplaySubject } from 'rxjs'
-import {
-    AppInfo, Backend, BackendError, BackendNotSupportedError, ConfigAPI, FsAPI, KeychainAPI, OSInfo, PluginsAPI, ProcessAPI,
-    StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, asPlainBytes, toBytes,
+import { Backend, BackendError, BackendNotSupportedError, Inject, Injectable, asPlainBytes, toBytes } from 'tabby-core'
+import type {
+    AppInfo, ConfigAPI, FsAPI, KeychainAPI, OSInfo, PluginsAPI, ProcessAPI,
+    StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection,
 } from 'tabby-core'
+import { WEB_CONNECTOR, type WebConnector, type WebConnectorSocket } from './connector'
 
 function notSupported (what: string): () => Promise<never> {
     return async () => {
@@ -13,7 +14,7 @@ function notSupported (what: string): () => Promise<never> {
 
 let nextSocketId = 1
 
-/** A TCP connection proxied by the web connector (`createSocket`), see `SocketProxy` in web/polyfills.ts */
+/** A TCP connection proxied by the tabby-web server (`WebConnector.createSocket`) */
 class ConnectorSocketStream implements TcpConnection {
     readonly id = nextSocketId++
     readonly output$: Observable<Uint8Array>
@@ -24,7 +25,7 @@ class ConnectorSocketStream implements TcpConnection {
     private closed = new AsyncSubject<void>()
     private isClosed = false
 
-    constructor (private socket: any) {
+    constructor (private socket: WebConnectorSocket) {
         this.output$ = this.output.asObservable()
         this.events$ = this.events.asObservable()
         this.closed$ = this.closed.asObservable()
@@ -141,8 +142,7 @@ export class WebBackend extends Backend {
     }
 
     constructor (
-        // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-        @Inject('WEB_CONNECTOR') private connector: any,
+        @Inject(WEB_CONNECTOR) private connector: WebConnector,
     ) {
         super()
     }
@@ -151,7 +151,7 @@ export class WebBackend extends Backend {
         if ('path' in options || typeof this.connector.createSocket !== 'function') {
             return Promise.reject(new BackendNotSupportedError('This kind of connection'))
         }
-        const socket = this.connector.createSocket()
+        const socket = this.connector.createSocket!()
         return new Promise((resolve, reject) => {
             const errorSubscription = socket.error$.subscribe(error => reject(new BackendError('io', error?.message ?? String(error))))
             socket.connect$.subscribe(() => {
