@@ -239,4 +239,18 @@ mod tests {
         assert!(!delete_password(&service, "user").unwrap());
         assert_eq!(get_password(&service, "user").unwrap(), None);
     }
+
+    /// Interop with keytar, driven by `scripts/test-keychain-compat.sh`: reads the entry keytar
+    /// wrote (`<service>/from-keytar`) and writes `<service>/from-rust` for keytar to read.
+    #[test]
+    fn interop_with_keytar() {
+        let Ok(service) = std::env::var("TABBY_TEST_KEYCHAIN_SERVICE") else {
+            return;
+        };
+        assert_eq!(
+            get_password(&service, "from-keytar").unwrap().as_deref(),
+            Some("written by keytar ✓")
+        );
+        set_password(&service, "from-rust", "written by rust ✓").unwrap();
+    }
 }

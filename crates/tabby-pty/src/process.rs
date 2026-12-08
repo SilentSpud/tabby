@@ -152,7 +152,9 @@ mod sysinfo_impl {
     use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
     pub(super) fn children(parent: u32) -> Vec<ProcessInfo> {
-        let mut sys = System::new();
+        let Ok(mut sys) = System::new() else {
+            return vec![];
+        };
         sys.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
@@ -181,7 +183,7 @@ mod sysinfo_impl {
 
     pub(super) fn cwd(pid: u32) -> Option<PathBuf> {
         let pid = Pid::from_u32(pid);
-        let mut sys = System::new();
+        let mut sys = System::new().ok()?;
         sys.refresh_processes_specifics(
             ProcessesToUpdate::Some(&[pid]),
             false,
@@ -196,7 +198,9 @@ mod sysinfo_impl {
     #[cfg(not(unix))]
     pub(super) fn is_alive(pid: u32) -> bool {
         let pid = Pid::from_u32(pid);
-        let mut sys = System::new();
+        let Ok(mut sys) = System::new() else {
+            return false;
+        };
         sys.refresh_processes_specifics(
             ProcessesToUpdate::Some(&[pid]),
             false,
