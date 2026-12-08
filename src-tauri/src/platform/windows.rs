@@ -1,4 +1,4 @@
-//! Windows parts of [`super`]: window opacity and the taskbar jump list.
+//! Windows parts of [`super`]: window opacity, the taskbar jump list and the AppUserModelID.
 //!
 //! This file depends only on the `windows` crate (no Tauri types), so it can be type-checked for
 //! `x86_64-pc-windows-msvc` on another OS; see `docs/migration/notes/app-shell.md`.
@@ -14,7 +14,10 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPRO
 use windows::Win32::System::Variant::VT_LPWSTR;
 use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-use windows::Win32::UI::Shell::{DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, ShellLink};
+use windows::Win32::UI::Shell::{
+    DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, SetCurrentProcessExplicitAppUserModelID,
+    ShellLink,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, SetLayeredWindowAttributes, SetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
 };
@@ -38,6 +41,15 @@ pub unsafe fn set_opacity(hwnd: *mut c_void, opacity: f64) -> windows::core::Res
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | layered);
     }
     SetLayeredWindowAttributes(hwnd, COLORREF(0), (opacity.clamp(0.0, 1.0) * 255.0).round() as u8, LWA_ALPHA)
+}
+
+/// Set the process's AppUserModelID (Electron's `app.setAppUserModelId`). It must match the
+/// ID the installer writes into Tabby's shortcuts (the bundle identifier), or windows that get a
+/// taskbar button later split from the pinned icon and the jump list is saved under another ID.
+/// Call it before any window or jump list exists.
+pub fn set_app_user_model_id(id: &str) -> windows::core::Result<()> {
+    // SAFETY: plain Win32 call with a wide string that outlives it.
+    unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(id)) }
 }
 
 /// One jump list entry: runs `exe args`.
