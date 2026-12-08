@@ -1,4 +1,4 @@
-import { BaseTerminalTabComponent } from 'tabby-terminal'
+import type { BaseTerminalTabComponent } from 'tabby-terminal'
 
 export abstract class LinkHandler {
     regex: RegExp
