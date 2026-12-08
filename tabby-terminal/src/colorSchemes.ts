@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable } from 'tabby-core'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
 import { TerminalColorScheme } from 'tabby-core'
 

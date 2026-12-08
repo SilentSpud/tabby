@@ -1,7 +1,4 @@
-import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-
-import { Injector, Component } from '@angular/core'
-
+import { _, Injectable, Injector } from 'tabby-core'
 import { first } from 'rxjs'
 
 import { ConnectableTerminalProfile } from './interfaces'
@@ -12,13 +9,13 @@ import { GetRecoveryTokenOptions, ProfilesService, RecoveryToken } from 'tabby-c
 /**
  * A class to base your custom connectable terminal tabs on
  */
-@Component({ template: '' })
+@Injectable()
 export abstract class ConnectableTerminalTabComponent<P extends ConnectableTerminalProfile> extends BaseTerminalTabComponent<P> {
 
     protected reconnectOffered = false
     protected isDisconnectedByHand = false
 
-    constructor (protected injector: Injector) {
+    constructor (injector: Injector) {
         super(injector)
     }
 

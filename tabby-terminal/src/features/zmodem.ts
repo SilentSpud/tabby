@@ -1,7 +1,7 @@
 import colors from 'ansi-colors'
 import * as ZModem from 'zmodem.js'
 import { Observable, filter, first } from 'rxjs'
-import { EnvironmentInjector, inject, Injectable } from '@angular/core'
+import { Injector, inject, Injectable, runInInjectionContext } from 'tabby-core'
 import { TerminalDecorator } from '../api/decorator'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SessionMiddleware } from '../api/middleware'
@@ -327,7 +327,7 @@ class ZModemMiddleware extends SessionMiddleware {
 /** @hidden */
 @Injectable()
 export class ZModemDecorator extends TerminalDecorator {
-    #injector = inject(EnvironmentInjector)
+    #injector = inject(Injector)
 
     attach (terminal: BaseTerminalTabComponent<any>): void {
         setTimeout(() => {
@@ -342,6 +342,6 @@ export class ZModemDecorator extends TerminalDecorator {
         if (!terminal.session) {
             return
         }
-        terminal.session.middleware.unshift(this.#injector.runInContext(() => new ZModemMiddleware()))
+        terminal.session.middleware.unshift(runInInjectionContext(this.#injector, () => new ZModemMiddleware()))
     }
 }

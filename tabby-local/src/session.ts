@@ -1,4 +1,4 @@
-import { Injector } from '@angular/core'
+import type { Injector } from 'tabby-core'
 import { Subscription } from 'rxjs'
 import { HostAppService, ConfigService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, isWindowsBuild, Platform, BootstrapData, BOOTSTRAP_DATA, LogService, Backend, PtyStream, bytesToString, stringToBytes, hostInfo } from 'tabby-core'
 import { BaseSession } from 'tabby-terminal'

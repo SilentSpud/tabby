@@ -26,7 +26,10 @@
     "types": ["vite/client", "@testing-library/jest-dom/vitest"],
     "paths": {
       "tabby-core": ["../tabby-core/src/index.ts"],
-      "tabby-tauri": ["../tabby-tauri/src/index.ts"]
+      "tabby-tauri": ["../tabby-tauri/src/index.ts"],
+      "tabby-terminal": ["../tabby-terminal/src/index.ts"],
+      "tabby-local": ["../tabby-local/src/index.ts"],
+      "tabby-settings": ["../tabby-settings/src/api.ts"]
     }
   },
   "include": [
@@ -36,6 +39,8 @@
     "../tabby-core/src/di",
     "../tabby-core/src/ui",
     "../tabby-tauri/src/index.ts",
+    "../tabby-terminal/src/index.ts",
+    "../tabby-local/src/index.ts",
     "../tabby-*/src/**/*.tsx",
     "../tabby-*/src/**/*.test.ts"
   ]

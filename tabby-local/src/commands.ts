@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Inject, Injectable, Optional } from '@angular/core'
+import plusIcon from './icons/plus.svg?raw'
 
-import { CommandProvider, Command, CommandLocation, TranslateService, CommandContext, ProfilesService, HostAppService } from 'tabby-core'
+import { Inject, Injectable, Optional, CommandProvider, Command, CommandLocation, TranslateService, CommandContext, ProfilesService, HostAppService } from 'tabby-core'
 
 import { TerminalTabComponent } from './components/terminalTab.component'
 import { TerminalService } from './services/terminal.service'
@@ -30,7 +30,7 @@ export class LocalCommandProvider extends CommandProvider {
                 label: this.translate.instant('New terminal'),
                 locations: [CommandLocation.LeftToolbar, CommandLocation.StartPage, CommandLocation.TabBodyMenu, CommandLocation.TabHeaderMenu],
                 weight: 11,
-                icon: require('./icons/plus.svg'),
+                icon: plusIcon,
                 // The hotkey always opens the default profile, the menu item clones the clicked tab's
                 hotkey: context.tab ? undefined : 'new-tab',
                 run: async () => this.runOpenTab(context),

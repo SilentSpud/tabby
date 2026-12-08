@@ -1,18 +1,8 @@
 import { For } from 'solid-js'
 import { Dropdown, _, useTranslate } from 'tabby-core'
 
-// Same types as ../middleware/streamProcessing.ts, which still imports Node
-// streams; import them from there once the middleware is ported.
-export type InputMode = null | 'local-echo' | 'readline' | 'readline-hex'
-export type OutputMode = null | 'hex'
-export type NewlineMode = null | 'strip' | 'cr' | 'lf' | 'crlf' | 'implicit_cr' | 'implicit_lf'
-
-export interface StreamProcessingOptions {
-    inputMode: InputMode
-    inputNewlines: NewlineMode
-    outputMode: OutputMode
-    outputNewlines: NewlineMode
-}
+import type { InputMode, OutputMode, NewlineMode, StreamProcessingOptions } from '../middleware/streamProcessing'
+export type { InputMode, OutputMode, NewlineMode, StreamProcessingOptions }
 
 export const INPUT_MODES: { key: InputMode, name: string, description: string }[] = [
     { key: null, name: _('Normal'), description: _('Input is sent as you type') },
