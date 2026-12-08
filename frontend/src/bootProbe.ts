@@ -6,7 +6,15 @@
  * service loaded from disk, opens a local PTY through the Backend
  * (unprefixed `stream_*` commands), and writes a JSON report to `<file>`.
  * With `TABBY_BOOT_PROBE_QUIT=1` it then quits the app.
+ *
+ * App shell (app-shell notes): `TABBY_BOOT_PROBE_SHELL=1` calls the window/app commands
+ * (opacity, traffic lights, dock menu, jump list) and reports their results;
+ * `TABBY_BOOT_PROBE_CLI_WAIT=<ms>` waits that long for CLI events (second instances, URLs)
+ * and reports every CLI event the window dispatched, the startup one included;
+ * `TABBY_BOOT_PROBE_RELAUNCH=1` relaunches the app once (marker `<file>.relaunched`) before
+ * probing, so the report comes from the relaunched process.
  */
+import type { Observable } from 'rxjs'
 import { AppService, Backend, ConfigService, HostAppService, SplitTabComponent, TabsService, WelcomeTabComponent, type Injector } from 'tabby-core'
 
 export interface BootProbeReport {
@@ -18,6 +26,12 @@ export interface BootProbeReport {
     rendered: { tabBar: boolean, tabView: boolean, tabs: string[] }
     /** With TABBY_BOOT_PROBE_UI=1: app root chrome after opening more tabs and a split (ui-core) */
     ui?: Record<string, unknown>
+    /** With TABBY_BOOT_PROBE_SHELL=1: result of each app-shell command ('ok' or the error) */
+    shell?: Record<string, unknown>
+    /** CLI events dispatched by this window (startup argv and later `cli` events) */
+    cli?: unknown[]
+    /** With TABBY_BOOT_PROBE_RELAUNCH=1: whether this process is the relaunched one */
+    relaunched?: boolean
     pty: { output: string, exit: unknown } | { error: string }
     errors: string[]
 }
@@ -68,6 +82,21 @@ export async function runBootProbe (injector: Injector): Promise<void> {
     if (!target) {
         return
     }
+    const hostApp = injector.get(HostAppService) as HostAppService & { cliEvent$?: Observable<unknown> }
+    const cli: unknown[] = []
+    hostApp.cliEvent$?.subscribe(event => cli.push(event))
+
+    let relaunched: boolean|undefined
+    if (env.TABBY_BOOT_PROBE_RELAUNCH) {
+        const marker = `${target}.relaunched`
+        relaunched = await backend.fs.exists(marker)
+        if (!relaunched) {
+            await backend.fs.writeFile(marker, String(Date.now()))
+            hostApp.relaunch()
+            return
+        }
+    }
+
     const errors: string[] = []
     const config = injector.get(ConfigService)
     const app = injector.get(AppService)
@@ -82,6 +111,15 @@ export async function runBootProbe (injector: Injector): Promise<void> {
             errors.push(`ui: ${String(error)}`)
             return undefined
         })
+    }
+
+    let shell: BootProbeReport['shell']
+    if (env.TABBY_BOOT_PROBE_SHELL) {
+        shell = await probeShell()
+    }
+
+    if (env.TABBY_BOOT_PROBE_CLI_WAIT) {
+        await new Promise(resolve => setTimeout(resolve, parseInt(env.TABBY_BOOT_PROBE_CLI_WAIT)))
     }
 
     let pty: BootProbeReport['pty']
@@ -101,6 +139,9 @@ export async function runBootProbe (injector: Injector): Promise<void> {
         rendered: { tabBar, tabView, tabs: app.tabs.map(t => t.title) },
         pty,
         ui,
+        shell,
+        cli,
+        relaunched,
         errors,
     }
     report.ok = tabBar && tabView && 'output' in pty && pty.output.includes('pty says 42')
@@ -111,8 +152,26 @@ export async function runBootProbe (injector: Injector): Promise<void> {
         await new Promise(resolve => setTimeout(resolve, parseInt(env.TABBY_BOOT_PROBE_HOLD)))
     }
     if (env.TABBY_BOOT_PROBE_QUIT) {
-        injector.get(HostAppService).quit()
+        hostApp.quit()
     }
+}
+
+/** Calls the app-shell commands the platform services use; 'ok' or the error for each */
+async function probeShell (): Promise<Record<string, unknown>> {
+    const { tauriIPC } = await import('tabby-tauri')
+    const calls: [string, Record<string, unknown>][] = [
+        ['window_set_opacity', { opacity: 0.8 }],
+        ['window_set_opacity', { opacity: 1 }],
+        ['window_set_traffic_light_position', { x: 14, y: 11 }],
+        ['app_set_dock_menu', { items: [{ id: 'profile-0', label: 'Probe' }, { id: 'new-window', label: 'New Window' }] }],
+        ['app_set_jump_list', { categories: [{ name: 'Recent', items: [{ title: 'Probe', args: 'recent 0' }] }, { name: 'Profiles', items: [] }] }],
+    ]
+    const result: Record<string, unknown> = {}
+    for (const [command, args] of calls) {
+        const key = command === 'window_set_opacity' ? `${command}(${args.opacity})` : command
+        result[key] = await tauriIPC.invoke(command, args).then(() => 'ok', error => ({ error }))
+    }
+    return result
 }
 
 /** Opens two more tabs, splits the last one, and reports what the app root rendered */

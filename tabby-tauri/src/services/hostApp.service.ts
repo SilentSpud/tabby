@@ -1,7 +1,7 @@
 import { Injectable, Injector, Inject, Optional } from 'tabby-core'
 import { listen, emit } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
-import { Subject, Observable } from 'rxjs'
+import { ReplaySubject, Observable } from 'rxjs'
 import { HostAppService, Platform, CLIHandler, CLIEvent, Backend, BOOTSTRAP_DATA, hostInfo } from 'tabby-core'
 import type { BootstrapData } from 'tabby-core'
 import { CLIArgv, normalizeCLIEvent, RawCLIEvent } from '../cli'
@@ -39,9 +39,9 @@ export class TauriHostAppService extends HostAppService {
     }
 
     private ready = false
-    private cliEvent = new Subject<CLIEvent>()
+    private cliEvent = new ReplaySubject<CLIEvent>()
 
-    /** Every CLI event this window dispatched to the `CLIHandler`s */
+    /** Every CLI event this window dispatched to the `CLIHandler`s (replayed to late subscribers) */
     get cliEvent$ (): Observable<CLIEvent> { return this.cliEvent }
 
     constructor (
