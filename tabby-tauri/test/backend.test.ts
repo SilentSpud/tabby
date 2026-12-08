@@ -2,7 +2,9 @@ import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { firstValueFrom, toArray } from 'rxjs'
 import { BackendError } from 'tabby-core'
-import { TauriBackend, toUint8Array } from '../src/backend'
+import * as nodeNet from 'net'
+import { TauriBackend, TauriStream, toUint8Array } from '../src/backend'
+import { MockBackend } from './mockBackend'
 
 interface Call { cmd: string, args: any, options?: any }
 
@@ -225,6 +227,117 @@ describe('TauriBackend streams', () => {
 
         await listener.close()
         assert.deepEqual(ipc.callsTo('tcp_unlisten')[0].args, { listenerId: 2 })
+    })
+
+    it('holds events back until the output before them (position) has arrived', async () => {
+        ipc.handlers.tcp_connect = () => ({ id: 5 })
+        const stream = await backend.streams.openTcp({ host: 'h', port: 1 })
+        const log: string[] = []
+        stream.output$.subscribe(x => log.push(`data:${[...x]}`))
+        stream.events$.subscribe(e => log.push(e.event))
+        // Events overtook the data channel
+        ipc.channels[1].onmessage({ event: 'end', position: 3 })
+        ipc.channels[1].onmessage({ event: 'error', data: { kind: 'io', message: 'x' }, position: 3 })
+        ipc.channels[1].onmessage({ event: 'closed', position: 4 })
+        assert.deepEqual(log, [])
+        ipc.channels[0].onmessage(ab(1, 2))
+        assert.deepEqual(log, ['data:1,2'])
+        ipc.channels[0].onmessage(ab(3))
+        assert.deepEqual(log, ['data:1,2', 'data:3', 'end', 'error'])
+        ipc.channels[0].onmessage(ab(4))
+        assert.deepEqual(log, ['data:1,2', 'data:3', 'end', 'error', 'data:4', 'closed'])
+    })
+
+    it('serializes writes and end, and only sends them once the id is known', async () => {
+        let resolveConnect!: (value: unknown) => void
+        ipc.handlers.tcp_connect = () => new Promise(resolve => resolveConnect = resolve)
+        let release!: () => void
+        const gate = new Promise<void>(resolve => release = resolve)
+        const order: string[] = []
+        ipc.handlers.stream_write = async (args: Uint8Array, c) => {
+            if (args[0] === 1) {
+                await gate
+            }
+            order.push(`write:${[...args]}@${c.options.headers['x-stream-id']}`)
+        }
+        ipc.handlers.stream_end = args => order.push(`end@${args.id}`)
+        const opening = backend.streams.openTcp({ host: 'h', port: 1 })
+        await tick()
+        resolveConnect({ id: 8 })
+        const stream = await opening as TauriStream
+        const done = Promise.all([stream.write(bytes(1)), stream.write(bytes(2)), stream.end(), stream.write(bytes(3))])
+        await tick()
+        assert.deepEqual(order, [])
+        release()
+        await done
+        assert.deepEqual(order, ['write:1@8', 'write:2@8', 'end@8', 'write:3@8'])
+    })
+
+    it('maps end() errors (PTYs cannot half-close) and fails streams whose open failed', async () => {
+        ipc.handlers.pty_spawn = () => ({ id: 1, pid: 1 })
+        ipc.handlers.stream_end = () => {
+            throw { kind: 'unsupported', message: 'pty streams cannot half-close' }
+        }
+        const pty = await backend.streams.openPty({ command: 'sh', args: [], env: {}, cols: 1, rows: 1 }) as unknown as TauriStream
+        await assert.rejects(pty.end(), (e: any) => e instanceof BackendError && e.kind === 'unsupported')
+
+        ipc.handlers.serial_open = () => {
+            throw { kind: 'noDevice', message: 'gone' }
+        }
+        await assert.rejects(backend.streams.openSerial({
+            path: '/dev/x', baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', rtscts: false, xon: false, xoff: false, xany: false,
+        }), (e: any) => e instanceof BackendError && e.kind === 'noDevice')
+    })
+})
+
+describe('TauriBackend over the emulated app commands', () => {
+    it('round-trips a TCP echo with half-close, acknowledging output until closed', async () => {
+        const app = new MockBackend({ dataDelayMs: 5 })
+        const backend = new TauriBackend(app)
+        const server = nodeNet.createServer({ allowHalfOpen: true }, socket => {
+            socket.pipe(socket)
+        })
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+        const port = (server.address() as nodeNet.AddressInfo).port
+        server.unref()
+
+        const stream = await backend.streams.openTcp({ host: '127.0.0.1', port }) as TauriStream & { remotePort?: number }
+        assert.equal(stream.remotePort, port)
+        const received: number[] = []
+        const log: string[] = []
+        stream.output$.subscribe(chunk => {
+            received.push(...chunk)
+            stream.ack(chunk.length)
+        })
+        stream.events$.subscribe(e => log.push(`${e.event}@${received.length}`))
+        const payload = Array.from({ length: 100_000 }, (_, i) => i % 251)
+        for (let i = 0; i < payload.length; i += 10_000) {
+            stream.write(Uint8Array.from(payload.slice(i, i + 10_000)))
+        }
+        await stream.end()
+        await firstValueFrom(stream.closed$, { defaultValue: null })
+        assert.equal(received.length, payload.length)
+        assert.deepEqual(received, payload)
+        assert.deepEqual(log, [`end@${payload.length}`, `closed@${payload.length}`])
+        await tick()
+        const acked = app.calls.filter(c => c.cmd === 'stream_ack').reduce((n, c) => n + (c.args as any).bytes, 0)
+        // Acks for output consumed after `closed` are pointless and not sent
+        assert.ok(acked > 0 && acked <= payload.length, String(acked))
+        server.close()
+    })
+
+    it('opens, writes and closes a serial port', async () => {
+        const app = new MockBackend()
+        const backend = new TauriBackend(app)
+        assert.deepEqual((await backend.streams.listSerialPorts()).map(p => p.path), ['/dev/ttyMOCK0'])
+        const port = await backend.streams.openSerial({
+            path: '/dev/ttyMOCK0', baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', rtscts: false, xon: false, xoff: false, xany: false,
+        })
+        const output = firstValueFrom(port.output$)
+        await port.write(new TextEncoder().encode('at'))
+        assert.equal(new TextDecoder().decode(await output), 'AT')
+        await port.close()
+        await firstValueFrom(port.closed$, { defaultValue: null })
     })
 })
 
