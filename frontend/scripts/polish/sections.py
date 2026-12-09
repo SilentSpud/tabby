@@ -201,8 +201,8 @@ ssh:
         ctx.check('cli: the shell runs in DIR', wait_text(app, 'dir with space'))
 
         # A second instance raises a minimized window (Electron's `window-bring-to-front`)
-        app.js("""const i = window.__TAURI_INTERNALS__; h.state.cmds = []; if (!h.state.cmdSpy) { h.state.cmdSpy = true;
-            const orig = i.invoke.bind(i); i.invoke = (c, a, o) => { h.state.cmds.push(c); return orig(c, a, o) } }; return 1""")
+        app.js("""const { tauriIPC } = await h.tauri(); h.state.cmds = []; if (!h.state.cmdSpy) { h.state.cmdSpy = true;
+            const orig = tauriIPC.invoke; tauriIPC.invoke = (c, a, o) => { h.state.cmds.push(c); return orig(c, a, o) } }; return 1""")
         d.xdo('windowminimize', '--sync', app.wid, check=False)
         time.sleep(0.5)
         before = window_state(app)
@@ -212,7 +212,7 @@ ssh:
         after = window_state(app)
         ctx.check('cli: a second instance un-minimizes and focuses the window',
                   before['minimized'] and not after['minimized'] and after['visible'] and after['focused'], [before, after])
-        cmds = app.js('return h.state.cmds')
+        cmds = app.js("return h.state.cmds.filter(c => c.startsWith('window_'))")
         ctx.check('cli: the CLI handler raises the window through `window_bring_to_front`', 'window_bring_to_front' in cmds, cmds)
 
         # `bringToFront()` on its own: from minimized and from hidden (the quake window when docked)
@@ -227,7 +227,7 @@ ssh:
             time.sleep(1)
             after = window_state(app)
             gone = before['minimized'] if how == 'minimize' else not before['visible']
-            ctx.check(f'cli: bringToFront() restores a {how}d window and focuses it',
+            ctx.check(f"cli: bringToFront() restores a {'minimized' if how == 'minimize' else 'hidden'} window and focuses it",
                       gone and after['visible'] and not after['minimized'] and after['focused'], [before, after])
         ctx.check('cli: second-instance `open /tmp` opens a tab', wait_js(app, f'{APP}.tabs.length === 2', 10)
                   and tab_summary(app)[-1]['cwd'] == '/tmp', tab_summary(app))

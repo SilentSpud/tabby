@@ -2,6 +2,7 @@ import { Injectable, Inject, Optional, BOOTSTRAP_DATA, HostWindowService } from 
 import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
 import type { BootstrapData } from 'tabby-core'
+import { tauriIPC } from '../ipc'
 
 export interface Bounds {
     x: number
@@ -152,7 +153,8 @@ export class TauriHostWindow extends HostWindowService {
      * fallback should the command fail.
      */
     bringToFront (): void {
-        invoke('window_bring_to_front').catch(async error => {
+        // Through `tauriIPC` (not `invoke`), so probes can observe the call
+        tauriIPC.invoke('window_bring_to_front').catch(async error => {
             console.warn('window_bring_to_front failed:', error)
             await this.window.show()
             await this.window.unminimize()

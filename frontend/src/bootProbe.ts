@@ -213,11 +213,11 @@ async function probeChildren (backend: Backend): Promise<NonNullable<BootProbeRe
  */
 async function startRaiseWatch (): Promise<() => Promise<NonNullable<BootProbeReport['raise']>>> {
     const { getCurrentWindow } = await import('@tauri-apps/api/window')
+    const { tauriIPC } = await import('tabby-tauri')
     const window = getCurrentWindow()
-    const internals = (globalThis as any).__TAURI_INTERNALS__
     const commands: string[] = []
-    const invoke = internals.invoke.bind(internals)
-    internals.invoke = (cmd: string, ...rest: unknown[]) => {
+    const invoke = tauriIPC.invoke
+    tauriIPC.invoke = (cmd, ...rest) => {
         if (/^(window|app)_/.test(cmd)) {
             commands.push(cmd)
         }
@@ -227,7 +227,7 @@ async function startRaiseWatch (): Promise<() => Promise<NonNullable<BootProbeRe
     await sleep(300)
     const hiddenBefore = !await window.isVisible()
     return async () => {
-        internals.invoke = invoke
+        tauriIPC.invoke = invoke
         return {
             hiddenBefore,
             visibleAfter: await window.isVisible(),
