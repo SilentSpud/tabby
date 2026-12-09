@@ -2,11 +2,12 @@ import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
-    Checkbox, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, PartialProfile, Platform, PlatformService,
-    ProfileSettingsProps, ProfilesService, PromptModal, ModalService, Toggle, TranslateService, useService, useTranslate, _,
+    Checkbox, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, NotificationsService, PartialProfile, Platform, PlatformService,
+    ProfileSettingsProps, ProfilesService, PromptModal, ModalService, Toggle, TranslateService, VaultService, useService, useTranslate, _,
 } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings } from 'tabby-terminal'
 import { PasswordStorageService } from '../services/passwordStorage.service'
+import { parseOtpSecret } from '../otp'
 import { ForwardedPortConfig, SSHAlgorithmType, SSHProfile } from '../api'
 import { supportedAlgorithms } from '../algorithms'
 import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
@@ -87,6 +88,9 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
 
     const [connectionMode, setConnectionMode] = createSignal<SSHConnectionMode>(untrack(() => connectionModeOf(props.profile.options)))
     const [hasSavedPassword, setHasSavedPassword] = createSignal(false)
+    const [hasOtpSecret, setHasOtpSecret] = createSignal(false)
+    const vault = useService(VaultService)
+    const notifications = useService(NotificationsService)
     const [jumpHosts, setJumpHosts] = createSignal<PartialProfile<SSHProfile>[]>([])
 
     const getJumpHostLabel = (p: PartialProfile<SSHProfile>) =>
@@ -104,6 +108,9 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             passwordStorage.loadPassword(props.profile).then(saved => {
                 setHasSavedPassword(saved != null)
             }, e => console.error('Could not check for saved password', e))
+            passwordStorage.loadOtpSecret(props.profile).then(saved => {
+                setHasOtpSecret(saved != null)
+            }, e => console.error('Could not check for an authenticator secret', e))
         }
     })
 
@@ -147,6 +154,27 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
     const clearSavedPassword = () => {
         setHasSavedPassword(false)
         passwordStorage.deletePassword(props.profile)
+    }
+
+    const setOtpSecret = async () => {
+        const result = await modals.open(PromptModal, {
+            prompt: translate.instant(_('Authenticator secret (base32) or otpauth:// URI for {user}@{host}'), options()),
+            password: true,
+        }).result.catch(() => null) as { value?: unknown }|null
+        if (typeof result?.value !== 'string' || !result.value.trim()) {
+            return
+        }
+        try {
+            await passwordStorage.saveOtpSecret(props.profile, parseOtpSecret(result.value))
+            setHasOtpSecret(true)
+        } catch (e) {
+            notifications.error(translate.instant(_('Could not save the authenticator secret')), String(e?.message ?? e))
+        }
+    }
+
+    const clearOtpSecret = () => {
+        setHasOtpSecret(false)
+        passwordStorage.deleteOtpSecret(props.profile)
     }
 
     const addPrivateKey = async () => {
@@ -352,6 +380,32 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                                 <i class='fas fa-trash-alt' />
                                 <span>{t('Forget')}</span>
                             </button>
+                        </Show>
+                    </div>
+                </Show>
+
+                <Show when={options().user && options().auth !== 'publicKey' && options().auth !== 'agent'}>
+                    <div class='form-line'>
+                        <div class='header'>
+                            <div class='title'>{t('One-time codes')}</div>
+                            <Show when={vault.isEnabled()} fallback={<div class='description'>{t('Enable the vault to store an authenticator secret')}</div>}>
+                                <Show when={hasOtpSecret()} fallback={<div class='description'>{t('Store an authenticator (TOTP) secret in the vault to answer one-time code prompts')}</div>}>
+                                    <div class='description'>{t('One-time code prompts are answered from the vault')}</div>
+                                </Show>
+                            </Show>
+                        </div>
+                        <Show when={vault.isEnabled()}>
+                            <Show when={hasOtpSecret()} fallback={
+                                <button class='btn btn-success ms-4' onClick={setOtpSecret}>
+                                    <i class='fas fa-clock' />
+                                    <span>{t('Set secret')}</span>
+                                </button>
+                            }>
+                                <button class='btn btn-danger ms-4' onClick={clearOtpSecret}>
+                                    <i class='fas fa-trash-alt' />
+                                    <span>{t('Forget')}</span>
+                                </button>
+                            </Show>
                         </Show>
                     </div>
                 </Show>

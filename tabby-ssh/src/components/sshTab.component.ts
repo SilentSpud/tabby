@@ -27,6 +27,8 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     private sshState = new Version('ssh-tab')
     private _sftpPanelVisible = false
     private _activeKIPrompt: KeyboardInteractivePrompt|null = null
+    /** Set when setupOneSession reused a multiplexed connection, the only failure worth a fresh retry */
+    private reusedSession = false
 
     get sftpPanelVisible (): boolean { this.sshState.track(); return this._sftpPanelVisible }
     set sftpPanelVisible (value: boolean) { this._sftpPanelVisible = value; this.sshState.bump() }
@@ -83,7 +85,9 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     async setupOneSession (injector: Injector, profile: SSHProfile, multiplex = true): Promise<SSHSession> {
         let session = await this.sshMultiplexer.getSession(profile)
-        if (!multiplex || !session || !profile.options.reuseSession) {
+        if (multiplex && session && profile.options.reuseSession) {
+            this.reusedSession = true
+        } else {
             session = new SSHSession(injector, profile)
 
             if (profile.options.jumpHost) {
@@ -138,6 +142,8 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         })
 
         this.attachSessionHandler(session.willDestroy$, () => {
+            // Lets the auth loop move on instead of waiting on a panel that is gone
+            this.activeKIPrompt?.reject()
             this.activeKIPrompt = null
         })
 
@@ -192,14 +198,24 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     async initializeSession (): Promise<void> {
         await super.initializeSession()
+        const fail = (e: any) => {
+            console.error('SSH session initialization failed', e)
+            this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+        }
+        this.reusedSession = false
         try {
             await this.initializeSessionMaybeMultiplex(true)
-        } catch {
+        } catch (e) {
+            // Retrying a fresh connection only helps when a reused one failed: after a rejected
+            // login it would just ask for the same credentials again
+            if (!this.reusedSession) {
+                fail(e)
+                return
+            }
             try {
                 await this.initializeSessionMaybeMultiplex(false)
-            } catch (e) {
-                console.error('SSH session initialization failed', e)
-                this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+            } catch (e2) {
+                fail(e2)
                 return
             }
         }

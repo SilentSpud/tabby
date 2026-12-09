@@ -16,6 +16,7 @@ import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from '../russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 import { bridgeSocketToChannel } from './socketChannel'
+import { isOtpPrompt, totp } from '../otp'
 
 const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
 
@@ -32,7 +33,10 @@ type AuthMethod = {
     type: 'none'|'prompt-password'|'hostbased'
 } | {
     type: 'keyboard-interactive',
+    /** Answers password prompts without showing them, once per login (like the `password` method would) */
     savedPassword?: string
+    /** The password was typed for the `password` method moments ago, rather than saved */
+    typedPassword?: boolean
 } | {
     type: 'saved-password',
     password: string
@@ -84,7 +88,11 @@ export class KeyboardInteractivePrompt {
     }
 
     isAPasswordPrompt (index: number): boolean {
-        return this.prompts[index].prompt.toLowerCase().includes('password') && !this.prompts[index].echo
+        return !this.isAnOtpPrompt(index) && this.prompts[index].prompt.toLowerCase().includes('password') && !this.prompts[index].echo
+    }
+
+    isAnOtpPrompt (index: number): boolean {
+        return isOtpPrompt(this.prompts[index].prompt)
     }
 
     respond (): void {
@@ -260,7 +268,9 @@ export class SSHSession {
                 this.allAuthMethods.push({ type: 'saved-password', password: this.profile.options.password })
             }
         }
-        if (!this.profile.options.auth || this.profile.options.auth === 'keyboardInteractive') {
+        // Password profiles get keyboard-interactive too: PAM servers ask for the password (and any
+        // one-time code) there, and the plain `password` method can't carry the second factor
+        if (!this.profile.options.auth || this.profile.options.auth === 'keyboardInteractive' || this.profile.options.auth === 'password') {
             if (typeof this.profile.options.password === 'string') {
                 this.allAuthMethods.push({ type: 'keyboard-interactive', savedPassword: this.profile.options.password })
             }
@@ -291,7 +301,7 @@ export class SSHSession {
             }
         }
 
-        if (!this.profile.options.auth || this.profile.options.auth === 'keyboardInteractive') {
+        if (!this.profile.options.auth || this.profile.options.auth === 'keyboardInteractive' || this.profile.options.auth === 'password') {
             const existingSaved = this.allAuthMethods.find(method => method.type === 'keyboard-interactive' && method.savedPassword === storedPassword)
             if (!existingSaved) {
                 const updatable = this.allAuthMethods.find(method => method.type === 'keyboard-interactive' && method.savedPassword === undefined)
@@ -701,13 +711,33 @@ export class SSHSession {
 
         let remainingMethods = [...this.allAuthMethods]
         let methodsLeft = noneResult.remainingMethods
+        // The password last sent with the `password` method, offered again to keyboard-interactive
+        let lastPassword: string|null = null
+        let passwordFallbackAdded = false
+        // Each stored factor is answered automatically once per login, so a wrong one can't loop
+        let otpAnsweredAutomatically = false
+        let passwordAnsweredAutomatically = false
 
         const updateAuthPlan = (failure: russh.AuthFailure) => {
             const plan = updateAuthPlanAfterFailure(
                 remainingMethods,
                 failure,
                 sshAuthTypeForMethod,
-                (authType): AuthMethod|null => authType === 'keyboard-interactive' ? { type: 'keyboard-interactive' } : null,
+                (authType, partialSuccess): AuthMethod|null => {
+                    if (authType !== 'keyboard-interactive') {
+                        return null
+                    }
+                    if (partialSuccess) {
+                        return { type: 'keyboard-interactive' }
+                    }
+                    // PAM servers reject a password that needs a one-time code too, then take both over k-i
+                    if (lastPassword != null && !passwordFallbackAdded) {
+                        passwordFallbackAdded = true
+                        this.emitServiceMessage(this.translate.instant(_('Password rejected, trying keyboard-interactive')))
+                        return { type: 'keyboard-interactive', savedPassword: lastPassword, typedPassword: true }
+                    }
+                    return null
+                },
             )
             remainingMethods = plan.remainingMethods
             if (plan.allowedMethods.length) {
@@ -716,7 +746,12 @@ export class SSHSession {
         }
 
         while (true) {
-            const method = selectNextAuthMethod(remainingMethods, methodsLeft, sshAuthTypeForMethod)
+            let method = selectNextAuthMethod(remainingMethods, methodsLeft, sshAuthTypeForMethod)
+            // Like OpenSSH, keyboard-interactive goes before password when the server takes both: with
+            // PAM, a failed password attempt can make the server drop the connection after the code
+            if (method && sshAuthTypeForMethod(method) === 'password' && methodsLeft.includes('keyboard-interactive')) {
+                method = remainingMethods.find(m => m.type === 'keyboard-interactive') ?? method
+            }
 
             if (this.previouslyDisconnected || !method) {
                 return null
@@ -726,6 +761,7 @@ export class SSHSession {
 
             if (method.type === 'saved-password') {
                 this.emitServiceMessage(this.translate.instant('Using saved password'))
+                lastPassword = method.password
                 const result = await this.ssh.authenticateWithPassword(this.authUsername, method.password)
                 if (result instanceof russh.AuthenticatedSSHClient) {
                     return result
@@ -747,6 +783,7 @@ export class SSHSession {
                         if (promptResult.remember) {
                             this.savedPassword = promptResult.value
                         }
+                        lastPassword = promptResult.value
                         const result = await this.ssh.authenticateWithPassword(this.authUsername, promptResult.value)
                         if (result instanceof russh.AuthenticatedSSHClient) {
                             return result
@@ -774,6 +811,10 @@ export class SSHSession {
                 }
             }
             if (method.type === 'keyboard-interactive') {
+                const otpSecret = await this.passwordStorage.loadOtpSecret(this.profile, this.authUsername).catch(error => {
+                    this.logger.warn('Could not load the authenticator secret:', error)
+                    return null
+                })
                 let state: russh.AuthenticatedSSHClient|russh.KeyboardInteractiveAuthenticationState = await this.ssh.startKeyboardInteractiveAuthentication(this.authUsername)
 
                 while (true) {
@@ -794,20 +835,45 @@ export class SSHSession {
                             state.prompts(),
                         )
 
-                        if (method.savedPassword != null) {
-                            for (let i = 0; i < prompt.prompts.length; i++) {
-                                if (prompt.isAPasswordPrompt(i)) {
-                                    prompt.responses[i] = method.savedPassword
-                                }
+                        const otpCode = otpSecret ? await totp(otpSecret) : null
+                        const sources = prompt.prompts.map((_p, i) => {
+                            if (prompt.isAnOtpPrompt(i) && otpCode != null) {
+                                prompt.responses[i] = otpCode
+                                return 'otp'
                             }
-                        }
+                            if (prompt.isAPasswordPrompt(i) && method.savedPassword != null) {
+                                prompt.responses[i] = method.savedPassword
+                                return 'password'
+                            }
+                            return null
+                        })
+                        const answerAutomatically = sources.every(x => x === 'otp' || x === 'password') &&
+                            !(sources.includes('otp') && otpAnsweredAutomatically) &&
+                            !(sources.includes('password') && passwordAnsweredAutomatically)
 
-                        this.emitKeyboardInteractivePrompt(prompt)
+                        if (answerAutomatically) {
+                            otpAnsweredAutomatically ||= sources.includes('otp')
+                            passwordAnsweredAutomatically ||= sources.includes('password')
+                            prompt.prompts.forEach((p, i) => {
+                                const how = sources[i] === 'otp'
+                                    ? _('(code from the vault)')
+                                    : method.typedPassword ? _('(the password sent above)') : _('(saved password)')
+                                this.emitServiceMessage(`${p.prompt.trim()} ${this.translate.instant(how)}`)
+                            })
+                            responses = [...prompt.responses]
+                        } else {
+                            this.emitKeyboardInteractivePrompt(prompt)
 
-                        try {
-                            responses = await prompt.promise
-                        } catch {
-                            break // this loop
+                            try {
+                                responses = await prompt.promise
+                            } catch {
+                                break // this loop
+                            }
+                            if (otpSecret && otpCode != null) {
+                                // The panel may have sat open past the code's period
+                                const fresh = await totp(otpSecret)
+                                responses = responses.map((r, i) => prompt.isAnOtpPrompt(i) && r === otpCode ? fresh : r)
+                            }
                         }
                     }
 

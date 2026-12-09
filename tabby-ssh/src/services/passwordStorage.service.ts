@@ -1,8 +1,10 @@
 import { Injectable, Backend, VaultService } from 'tabby-core'
 import { SSHProfile } from '../api'
+import { formatOtpSecret, OtpSecret, parseOtpSecret } from '../otp'
 
 const VAULT_SECRET_TYPE_PASSWORD = 'ssh:password'
 const VAULT_SECRET_TYPE_PASSPHRASE = 'ssh:key-passphrase'
+export const VAULT_SECRET_TYPE_OTP = 'ssh:otp'
 
 @Injectable({ providedIn: 'root' })
 export class PasswordStorageService {
@@ -53,6 +55,34 @@ export class PasswordStorageService {
                 return null
             }
         }
+    }
+
+    /**
+     * Authenticator (TOTP) secrets live only in the vault: the OS keychain would put both factors
+     * behind the same login session, while the vault at least adds its own passphrase.
+     */
+    async saveOtpSecret (profile: SSHProfile, secret: OtpSecret, username?: string): Promise<void> {
+        if (!this.vault.isEnabled()) {
+            throw new Error('Enable the vault to store authenticator secrets')
+        }
+        const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+        await this.vault.addSecret({ type: VAULT_SECRET_TYPE_OTP, key, value: formatOtpSecret(secret) })
+    }
+
+    async deleteOtpSecret (profile: SSHProfile, username?: string): Promise<void> {
+        if (this.vault.isEnabled()) {
+            const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+            await this.vault.removeSecret(VAULT_SECRET_TYPE_OTP, key)
+        }
+    }
+
+    async loadOtpSecret (profile: SSHProfile, username?: string): Promise<OtpSecret|null> {
+        if (!this.vault.isEnabled()) {
+            return null
+        }
+        const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+        const value = (await this.vault.getSecret(VAULT_SECRET_TYPE_OTP, key))?.value
+        return value ? parseOtpSecret(value) : null
     }
 
     async savePrivateKeyPassword (id: string, password: string): Promise<void> {

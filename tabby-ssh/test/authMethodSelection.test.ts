@@ -8,8 +8,8 @@ interface Method {
 
 const authType = (method: Method): string => method.type
 
-const createPartialSuccessFallback = (type: string): Method|null => {
-    if (type === 'keyboard-interactive') {
+const createPartialSuccessFallback = (type: string, partialSuccess: boolean): Method|null => {
+    if (partialSuccess && type === 'keyboard-interactive') {
         return { type }
     }
     return null
@@ -104,4 +104,17 @@ test('tries everything when the server advertises no methods at all', () => {
     )
 
     assert.equal(method?.type, 'publickey')
+})
+
+test('offers keyboard-interactive after a rejected password when the server takes it', () => {
+    // A password-only profile against PAM with a one-time code: the code can only be asked over k-i
+    let fallbacks = 0
+    const plan = updateAuthPlanAfterFailure<Method>(
+        [],
+        { partialSuccess: false, remainingMethods: ['publickey', 'password', 'keyboard-interactive'] },
+        authType,
+        type => type === 'keyboard-interactive' && fallbacks++ === 0 ? { type } : null,
+    )
+    assert.equal(selectNextAuthMethod(plan.remainingMethods, plan.allowedMethods, authType)?.type, 'keyboard-interactive')
+    assert.equal(fallbacks, 1)
 })
