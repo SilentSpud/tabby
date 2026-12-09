@@ -21,7 +21,7 @@
  * dialogs are bypassed by passing paths to PlatformService).
  */
 import { AppService, Backend, HostAppService, PlatformService, ProfilesService, type Injector } from 'tabby-core'
-import { readProbeEnv, sleep, waitFor, writeJson, type ProbeEnv } from './probeKit'
+import { bufferText, readProbeEnv, sleep, waitFor, writeJson, type ProbeEnv } from './probeKit'
 
 interface ProbeSpec {
     report: string
@@ -162,7 +162,8 @@ async function probeTelnet (injector: Injector, spec: ProbeSpec, steps: Steps): 
         options: { host: spec.telnet!.host, port: spec.telnet!.port, inputMode: null, outputNewlines: null },
     } as any)
     const output = collectOutput(await waitFor('telnet frontend', () => tab.frontend && tab))
-    await waitFor('telnet greeting', () => output.text().includes('hello from telnet'))
+    // The server greets on connect, which can reach the terminal before output$ is subscribed
+    await waitFor('telnet greeting', () => (output.text() + bufferText(tab)).includes('hello from telnet'))
     steps.telnetGreeting = true
     tab.sendInput('ping\r')
     await waitFor('telnet echo', () => output.text().includes('echo: ping'))
