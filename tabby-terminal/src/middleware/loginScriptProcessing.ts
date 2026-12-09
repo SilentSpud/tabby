@@ -42,12 +42,14 @@ export class LoginScriptProcessor extends SessionMiddleware {
     }
 
     feedFromSession (data: Uint8Array): void {
-        const dataString = bytesToString(data)
+        // Decoded only while a script waits for output: usually none is left after login
+        let dataString: string|null = null
 
         for (const script of this.remainingScripts) {
             if (!script.expect) {
                 continue
             }
+            dataString ??= bytesToString(data)
             let match = false
             if (script.isRegex) {
                 const re = new RegExp(script.expect, 'g')
