@@ -58,14 +58,23 @@ export class SudoPromptMatcher {
     private lastMatchedPatternIndex = 0
 
     push (data: Uint8Array): string|null {
-        const text = this.decoder.decode(data, { stream: true })
-        const lineBreak = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'))
-        const tail = lineBreak >= 0 ? text.slice(lineBreak + 1) : text
+        // Only the current line can hold a prompt: skip (and don't decode) everything up to
+        // the last line break. CR and LF never occur inside a UTF-8 sequence.
+        const lineBreak = Math.max(data.lastIndexOf(10), data.lastIndexOf(13))
         if (lineBreak >= 0) {
+            this.decoder.decode() // drop a partial character left from the previous chunk
             this.text = ''
             this.overlongLine = false
+            data = data.subarray(lineBreak + 1)
         }
-        if (this.overlongLine || this.text.length + tail.length > MAX_PROMPT_LENGTH) {
+        // A UTF-8 byte sequence decodes to at least a third as many UTF-16 units
+        if (this.overlongLine || data.length > 3 * (MAX_PROMPT_LENGTH + 1)) {
+            this.text = ''
+            this.overlongLine = true
+            return null
+        }
+        const tail = this.decoder.decode(data, { stream: true })
+        if (this.text.length + tail.length > MAX_PROMPT_LENGTH) {
             this.text = ''
             this.overlongLine = true
             return null
