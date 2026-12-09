@@ -38,9 +38,7 @@
       "tabby-tauri": ["./tabby-tauri/src/index.ts"],
       "tabby-tauri/integrations": ["./tabby-tauri/src/integrations.ts"],
       "tabby-telnet": ["./tabby-telnet/src/index.ts"],
-      "tabby-terminal": ["./tabby-terminal/src/index.ts"],
-      "tabby-web": ["./tabby-web/src/index.ts"],
-      "tabby-web-demo": ["./tabby-web-demo/src/index.ts"]
+      "tabby-terminal": ["./tabby-terminal/src/index.ts"]
     }
   }
 }

@@ -35,8 +35,6 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run dev` | Vite dev server on port 1420 plus the app (`tauri dev`) |
 | `bun run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
 | `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
-| `bun run build:web` | The Tabby Web flavour into `frontend/dist-web` |
-| `bun run build:demo` | The tabby.sh website demo into `frontend/dist-demo` |
 | `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
 | `bun run lint` | ESLint (TypeScript + Solid rules) |
 | `bun run test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
@@ -71,14 +69,13 @@ tabby
 ├─ locale                            # Translations (.po)
 ├─ tabby-core                        # Base UI, tab management, DI container, UI primitives
 ├─ tabby-tauri                       # Tauri platform services and Backend implementation
-├─ tabby-web                         # Browser platform (Tabby Web)
 ├─ tabby-terminal                    # Terminal tabs
 ├─ tabby-local                       # Local shells and profiles
 ├─ tabby-ssh, tabby-telnet, tabby-serial
 ├─ tabby-settings                    # The settings tab
 ├─ tabby-plugin-manager              # Installs other plugins
 ├─ tabby-better-sidebar              # The profile/SFTP sidebar
-└─ tabby-community-color-schemes, tabby-linkifier, tabby-auto-sudo-password, tabby-web-demo
+└─ tabby-community-color-schemes, tabby-linkifier, tabby-auto-sudo-password
 ```
 
 # Plugin layout

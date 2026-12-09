@@ -69,7 +69,6 @@ All are Linux and headless (Xvfb). Build the frontend and app first
 | `tabby-tauri/e2e/app-shell.sh` | CLI, second instance, `tabby://` URLs, window commands, relaunch |
 | `TABBY_BOOT_PROBE`, `TABBY_TERMINAL_PROBE`, `TABBY_SIDEBAR_PROBE` | environment-gated self-tests |
 | `frontend/scripts/realAppProbes.sh <repo> <log-dir>` | all of the above plus the bundle probes, against `target/release/tabby` |
-| `tabby-web/test/e2e/run.sh`, `tabby-web-demo/test/e2e/run.sh` | the web flavour and the demo in WebKit |
 
 ## 2. Manual test checklist
 
@@ -174,7 +173,7 @@ They are configured and type-checked, but nobody has seen them work there.
 
 ### Config sync
 
-- [ ] Settings > Config sync with a Tabby Web account (`https://api.tabby.sh` or your own
+- [ ] Settings > Config sync with a Tabby Web account (your own
       instance): the token shows a check mark, the configs are listed.
 - [ ] Upload as a new config; Upload to an existing one; Download (local config replaced, sync
       settings kept); Delete.
@@ -283,7 +282,7 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
   `APPSTORE_*` values). Windows (DigiCert KeyLocker): `SM_CLIENT_CERT_FILE_B64`, `SM_API_KEY`,
   `SM_CLIENT_CERT_PASSWORD` and the variables `SM_HOST`, `SM_KEYPAIR_ALIAS`,
   `SM_CODE_SIGNING_CERT_SHA1_HASH`. Linux: `PACKAGECLOUD_TOKEN`.
-- **tabby-web (separate repository).** The web flavour is now `frontend/dist-web`, loaded in an
-  iframe (`notes/ui-misc.md`); the Tabby Web server needs that change before config sync users can
-  run the new web app.
+- **tabby-web (separate repository).** This repository no longer builds a web flavour: the
+  `tabby-web` package and `vite build --mode web` were removed on 2026-12-09, and the tabby-web
+  repository owns the browser build.
 - **Translated READMEs** still describe the Electron portable layout.

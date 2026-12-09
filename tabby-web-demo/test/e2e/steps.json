@@ -1,6 +1,0 @@
-[
-  {"wait": 6, "shot": "demo-boot.png",
-   "js": "(() => ({ bootError: document.querySelector('.boot-error')?.textContent ?? null, preload: !!document.querySelector('.preload-logo'), demoPlugin: !!(window.__tabbyShared__ ?? {})['tabby-core'], terminal: !!document.querySelector('.xterm'), v86: typeof window.V86Starter === 'function' }))()",
-   "expect": {"bootError": null, "preload": false, "terminal": true, "v86": true}},
-  {"wait": 8, "shot": "demo-vm.png", "js": "(() => ({ terminal: !!document.querySelector('.xterm'), demoTab: document.body.innerText.includes('Demo VM terminal'), shellPrompt: document.body.innerText.includes('/root%') }))()", "expect": {"terminal": true, "demoTab": true, "shellPrompt": true}}
-]

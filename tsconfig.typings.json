@@ -40,9 +40,6 @@
     },
     {
       "path": "./tabby-terminal"
-    },
-    {
-      "path": "./tabby-web"
     }
   ]
 }

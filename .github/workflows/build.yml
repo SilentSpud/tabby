@@ -65,7 +65,7 @@ jobs:
       run: bun run build:typings
 
     - name: Build frontend
-      run: bun run build:frontend && bun run build:web
+      run: bun run build:frontend
 
   Rust:
     runs-on: ubuntu-24.04

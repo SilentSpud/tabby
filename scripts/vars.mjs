@@ -18,7 +18,6 @@ export const builtinPlugins = [
     'tabby-core',
     'tabby-settings',
     'tabby-terminal',
-    'tabby-web',
     'tabby-community-color-schemes',
     'tabby-ssh',
     'tabby-better-sidebar',

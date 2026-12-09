@@ -259,14 +259,6 @@
         "tabby-settings": "*",
       },
     },
-    "tabby-web": {
-      "name": "tabby-web",
-      "version": "1.0.231-nightly.0",
-    },
-    "tabby-web-demo": {
-      "name": "tabby-web-demo",
-      "version": "1.0.231-nightly.0",
-    },
   },
   "patchedDependencies": {
     "zmodem.js@0.1.10": "patches/zmodem.js@0.1.10.patch",
@@ -1145,10 +1137,6 @@
     "tabby-telnet": ["tabby-telnet@workspace:tabby-telnet"],
 
     "tabby-terminal": ["tabby-terminal@workspace:tabby-terminal"],
-
-    "tabby-web": ["tabby-web@workspace:tabby-web"],
-
-    "tabby-web-demo": ["tabby-web-demo@workspace:tabby-web-demo"],
 
     "thenby": ["thenby@1.4.1", "", {}, "sha512-D5a/bO0KdalOE3q8MlrRmSxjbKZHT3MQmXkJP+r97Vw8MMwOZKOwUSEyTtK7eSMj2y0kyAjpYMRMZmmLw1FtNQ=="],
 

@@ -18,7 +18,6 @@ export default tseslint.config(
             'target/**',
             'src-tauri/gen/**',
             'docs/**',
-            'tabby-web-demo/data/**',
             'tabby-better-sidebar/src/dashboardIcons.json',
         ],
     },

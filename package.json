@@ -16,17 +16,13 @@
     "tabby-ssh",
     "tabby-tauri",
     "tabby-telnet",
-    "tabby-terminal",
-    "tabby-web",
-    "tabby-web-demo"
+    "tabby-terminal"
   ],
   "scripts": {
     "dev": "tauri dev --config scripts/tauri.dev.conf.json",
     "dev:frontend": "vite frontend --port 1420 --strictPort",
     "build": "bun run build:typings && tauri build --no-bundle",
     "build:frontend": "vite build frontend",
-    "build:web": "vite build frontend --mode web",
-    "build:demo": "vite build frontend --mode demo",
     "build:typings": "node scripts/build-typings.mjs",
     "bundle": "tauri build",
     "tauri": "tauri",

@@ -3,11 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Tabby Solid 2 + Vite frontend (Tauri webview, tabby-web flavour and browser dev build). Tooling (Vite, Vitest, TypeScript) lives in the root package.json; run `bun install` once at the repository root.",
+  "description": "Tabby Solid 2 + Vite frontend (Tauri webview and browser dev build). Tooling (Vite, Vitest, TypeScript) lives in the root package.json; run `bun install` once at the repository root.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:web": "vite build --mode web",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"

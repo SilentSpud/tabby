@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { lastValueFrom } from 'rxjs'
 import { Backend, ConfigService, PlatformService, bootstrapPlugins, corePlugin } from 'tabby-core'
 import { TerminalColorSchemeProvider, TerminalDecorator } from 'tabby-terminal'
-import { createWebPlatform } from 'tabby-web'
+import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../frontend/src/platform/browser'
 import linkifierPlugin, { IPHandler, LinkHandler, URLHandler, UnixFileHandler, WindowsFileHandler, dispatchLink } from './index'
 import colorSchemesPlugin, { ColorSchemes } from '../../tabby-community-color-schemes/src/index'
 import { LinkHighlighterDecorator } from './decorator'
@@ -23,12 +23,8 @@ vi.mock('tabby-terminal', async () => {
 })
 
 async function boot () {
-    const { plugin } = createWebPlatform({
-        loadConfig: async () => 'enableWelcomeTab: false\n',
-        saveConfig: async () => undefined,
-        getAppVersion: () => 'test',
-    })
-    const { injector } = await bootstrapPlugins([corePlugin, plugin, linkifierPlugin, colorSchemesPlugin], {
+    localStorage.setItem(CONFIG_STORAGE_KEY, 'enableWelcomeTab: false\n')
+    const { injector } = await bootstrapPlugins([corePlugin, browserPlatformPlugin, linkifierPlugin, colorSchemesPlugin], {
         providers: [{ provide: 'BOOTSTRAP_DATA', useValue: {
             config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '',
         } }],

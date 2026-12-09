@@ -48,44 +48,12 @@ interface PlatformChoice {
     inTauri: boolean
 }
 
-/** `vite build --mode web` / `vite --mode web`: the Tabby Web flavour, without Tauri */
-const WEB_FLAVOUR = import.meta.env.MODE === 'web'
-
 /**
- * `vite build --mode demo`: the tabby.sh website demo, the browser platform plus
- * tabby-web-demo (a terminal on a v86 VM; the page sets `window.tabbyWebDemoDataPath`)
- */
-const DEMO_FLAVOUR = import.meta.env.MODE === 'demo'
-
-/**
- * Tabby Web (tabby-web): in the web flavour, or when the page provides a
- * connector (`window.__connector__`), e.g. `vite dev` inside tabby-web.
- */
-async function loadWebPlatform (override?: BootBackend): Promise<PlatformChoice> {
-    const web = await import('tabby-web')
-    const connector = await web.resolveWebConnector()
-    const { plugin, backend } = web.createWebPlatform(connector)
-    registerSharedModule('tabby-web', web)
-    return { plugin, backend: override ?? backend, inTauri: false }
-}
-
-/**
- * The Tauri platform inside the app, Tabby Web with a connector, the browser
- * stub platform under `vite dev` in a browser. Each is its own chunk.
+ * The Tauri platform inside the app, or the browser stub platform
+ * under `vite dev` in a browser. Each is its own chunk.
  */
 async function loadPlatform (): Promise<PlatformChoice> {
     const override = (globalThis as any).__TABBY_BACKEND__ as BootBackend|undefined
-    if (WEB_FLAVOUR) {
-        return loadWebPlatform(override)
-    }
-    if (DEMO_FLAVOUR) {
-        const browser = await import('./platform/browser')
-        const demo = await import('tabby-web-demo')
-        return { plugin: browser.browserPlatformPlugin, extras: [demo.default], backend: override ?? browser.browserBackend, inTauri: false }
-    }
-    if ((globalThis as any).__connector__) {
-        return loadWebPlatform(override)
-    }
     if ((globalThis as any).__TAURI_INTERNALS__) {
         const tauri = await import('tabby-tauri')
         tauri.forwardConsoleToLog()
@@ -156,7 +124,7 @@ async function main () {
         const details = result.failures.map(x => String((x.error as Error)?.message ?? x.error)).join('\n')
         setTimeout(() => result.injector.get(tabbyCore.NotificationsService).error(`Some plugins could not be loaded: ${names}`, details), 1000)
     }
-    if (!WEB_FLAVOUR && !DEMO_FLAVOUR && platform.inTauri) {
+    if (platform.inTauri) {
         import('./probes').then(probes => probes.runProbes(result.injector)).catch(error => {
             console.error('Probes failed:', error)
         })

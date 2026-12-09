@@ -10,7 +10,7 @@ import './pluginsSettingsTab.component.scss'
 export enum BusyState { Installing = 'Installing', Uninstalling = 'Uninstalling' }
 
 /** Packages that cannot be disabled */
-const FORCE_ENABLE = ['tabby-core', 'tabby-settings', 'tabby-tauri', 'tabby-web', 'tabby-plugin-manager']
+const FORCE_ENABLE = ['tabby-core', 'tabby-settings', 'tabby-tauri', 'tabby-plugin-manager']
 
 _('Search plugins')
 

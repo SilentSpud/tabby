@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every real-app probe and harness against a release build (docs/migration/notes/final.md).
 #
-#   bun run build && bun run tauri build --bundles deb,appimage && bun run build:web && bun run build:demo
+#   bun run build && bun run tauri build --bundles deb,appimage
 #   frontend/scripts/realAppProbes.sh "$PWD" /tmp/probe-logs
 #
 # Prints one PASS/FAIL line per probe (also in <log-dir>/probes.txt); logs and reports go to the
@@ -73,7 +73,5 @@ done
 frontend/scripts/connectionsProbe.sh > "$L/connections.log" 2>&1 && res connectionsProbe PASS || res connectionsProbe FAIL
 tabby-tauri/e2e/app-shell.sh > "$L/app-shell.log" 2>&1 && res app-shell.sh PASS || res app-shell.sh FAIL
 POLISH_WORK=$(mktemp -d) python3 frontend/scripts/polish/run.py > "$L/polish.log" 2>&1 && res polish PASS || res polish FAIL
-tabby-web/test/e2e/run.sh > "$L/web-e2e.log" 2>&1 && res tabby-web-e2e PASS || res tabby-web-e2e FAIL
-tabby-web-demo/test/e2e/run.sh > "$L/demo-e2e.log" 2>&1 && res tabby-web-demo-e2e PASS || res tabby-web-demo-e2e FAIL
 # Last: rebuilds frontend/dist with its test page into a debug binary
 tabby-tauri/e2e/run.sh > "$L/e2e-run.log" 2>&1 && res e2e-run.sh PASS || res e2e-run.sh FAIL

@@ -39,7 +39,5 @@ extras/UAC.exe
 src-tauri/gen/schemas
 
 frontend/dist
-frontend/dist-web
-frontend/dist-demo
 frontend/scripts/polish/.work/
 frontend/scripts/polish/__pycache__/
