@@ -57,7 +57,8 @@ pub fn parse_tabby_url(raw: &str) -> Option<Value> {
         };
         argv.insert(key.to_string(), parsed);
     }
-    log::info!("URL Handler - Safely parsed [{raw}] to: {}", Value::Object(argv.clone()));
+    // Not the URL itself: `paste?text=` and `run?command=` carry text the log file shouldn't keep.
+    log::info!("URL Handler - parsed a tabby://{} URL", spec.name);
     Some(Value::Object(argv))
 }
 

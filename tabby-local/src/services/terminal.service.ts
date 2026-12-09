@@ -45,7 +45,8 @@ export class TerminalService {
             cwd = null
         }
 
-        this.logger.info(`Starting profile ${fullProfile.name}`, fullProfile)
+        // Not the options: their environment and arguments can hold secrets, and info logs go to a file
+        this.logger.info(`Starting profile ${fullProfile.name}`)
         const options = {
             ...fullProfile.options,
             pauseAfterExit: fullProfile.options.pauseAfterExit || pause,
