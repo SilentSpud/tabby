@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 pub mod extract;
 pub mod integrity;
@@ -100,15 +100,7 @@ impl From<reqwest::Error> for PluginError {
     }
 }
 
-impl Serialize for PluginError {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let mut s = serializer.serialize_struct("PluginError", 2)?;
-        s.serialize_field("kind", self.kind())?;
-        s.serialize_field("message", &self.to_string())?;
-        s.end()
-    }
-}
+tabby_stream::impl_ipc_error_serialize!(PluginError);
 
 /// Same shape as `PluginInfo` in `tabby-core/src/api/mainProcess.ts`.
 #[derive(Debug, Clone, Serialize, PartialEq)]

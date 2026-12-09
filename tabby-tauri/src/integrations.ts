@@ -1,8 +1,9 @@
 /**
- * Tauri providers for packages that are still on Angular (tabby-terminal,
- * tabby-ssh, tabby-local). Not part of the built-in plugin list yet: add
- * `tauriIntegrationsPlugin` to frontend/src/builtins.ts once those packages
- * are `definePlugin()` modules (ui-terminal / ui-connections workstreams).
+ * Tauri providers for the built-in tabby-ssh, tabby-terminal and tabby-local
+ * (SSH importers, private key locator, SFTP "edit locally", and
+ * `./integrations.local`). Kept out of `tauriPlugin` so the platform plugin
+ * only needs tabby-core; the frontend loads this as `tabby-tauri/integrations`
+ * next to it (frontend/src/entry.tsx).
  */
 import { CommandProvider, definePlugin } from 'tabby-core'
 import { SSHProfileImporter, AutoPrivateKeyLocator } from 'tabby-ssh'

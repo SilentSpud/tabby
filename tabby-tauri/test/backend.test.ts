@@ -383,6 +383,7 @@ describe('TauriBackend commands', () => {
         await backend.config.write('a: 1')
         assert.equal(await backend.fs.exists('/x'), true)
         await backend.fs.mkdir('/d', { recursive: true })
+        await backend.fs.mkdir('/tmp/p', { private: true })
         await backend.fs.remove('/d')
         assert.equal(await backend.keychain.get('Tabby', 'ssh@host'), 'secret')
         await backend.keychain.set('Tabby', 'ssh@host', 'pw')
@@ -402,7 +403,8 @@ describe('TauriBackend commands', () => {
             ['config_read', undefined],
             ['config_write', { content: 'a: 1' }],
             ['fs_exists', { path: '/x' }],
-            ['fs_mkdir', { path: '/d', recursive: true }],
+            ['fs_mkdir', { path: '/d', recursive: true, private: false }],
+            ['fs_mkdir', { path: '/tmp/p', recursive: false, private: true }],
             ['fs_remove', { path: '/d', recursive: false }],
             ['keychain_get', { service: 'Tabby', account: 'ssh@host' }],
             ['keychain_set', { service: 'Tabby', account: 'ssh@host', password: 'pw' }],

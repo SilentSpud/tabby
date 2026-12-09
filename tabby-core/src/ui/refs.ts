@@ -4,24 +4,34 @@ import type { DirectoryUpload } from '../api/platform'
 /**
  * Focuses the element once it is in the document (replaces the `autofocus`
  * directive). Use as `ref={autofocus}`, or `ref={autofocus({ select: true })}`
- * to also select an input's text.
+ * to also select an input's text, or `autofocus({ caretAtEnd: true })` to put
+ * the caret after an input's or textarea's text (to add to it).
  */
 export function autofocus (el: HTMLElement): void
-export function autofocus (options: { select?: boolean, when?: () => boolean }): (el: HTMLElement) => void
-export function autofocus (arg: HTMLElement | { select?: boolean, when?: () => boolean }): any {
+export function autofocus (options: AutofocusOptions): (el: HTMLElement) => void
+export function autofocus (arg: HTMLElement | AutofocusOptions): any {
     if (arg instanceof HTMLElement) {
-        focusLater(arg, false)
+        focusLater(arg, {})
         return
     }
     return (el: HTMLElement) => {
         if (arg.when && !arg.when()) {
             return
         }
-        focusLater(el, !!arg.select)
+        focusLater(el, arg)
     }
 }
 
-function focusLater (el: HTMLElement, select: boolean, attempt = 0) {
+export interface AutofocusOptions {
+    /** Select an input's text */
+    select?: boolean
+    /** Move the caret to the end of an input's or textarea's text */
+    caretAtEnd?: boolean
+    /** Only focus when this returns true at ref time */
+    when?: () => boolean
+}
+
+function focusLater (el: HTMLElement, options: AutofocusOptions, attempt = 0) {
     // Lets a modal's initial focus pick this element instead of its first tabbable one
     el.dataset.autofocus = ''
     // Refs run before the element is attached (the original directive used
@@ -29,13 +39,16 @@ function focusLater (el: HTMLElement, select: boolean, attempt = 0) {
     setTimeout(() => {
         if (!el.isConnected) {
             if (attempt < 20) {
-                focusLater(el, select, attempt + 1)
+                focusLater(el, options, attempt + 1)
             }
             return
         }
         el.focus()
-        if (select && el instanceof HTMLInputElement) {
+        if (options.select && el instanceof HTMLInputElement) {
             el.select()
+        }
+        if (options.caretAtEnd && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
+            el.setSelectionRange(el.value.length, el.value.length)
         }
     })
 }

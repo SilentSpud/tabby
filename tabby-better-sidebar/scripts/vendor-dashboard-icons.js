@@ -1,6 +1,6 @@
 // Vendors homarr-labs/dashboard-icons (Apache-2.0, see THIRD-PARTY-NOTICES.md)
 // into src/dashboardIcons.json — the icon picker's third source, alongside
-// Font Awesome (src/icons.json) and the Iconify collections
+// Font Awesome (tabby-core's FONT_AWESOME_ICONS) and the Iconify collections
 // (@iconify-json/mdi, @iconify-json/tabler). No npm package exists for this
 // set: it only lives as a GitHub repo, so this script shallow-clones it,
 // reads its svg/ folder itself (not just metadata.json — see below), and

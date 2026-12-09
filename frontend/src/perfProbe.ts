@@ -20,6 +20,7 @@ import { AppService, Backend, HostAppService, type Injector } from 'tabby-core'
 import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
 import { Terminal } from '@xterm/xterm'
+import type { ProbeEnv } from './probeKit'
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -256,9 +257,8 @@ async function measureSpew (tab: TerminalTabComponent, label: string, command: s
     }
 }
 
-export async function runPerfProbe (injector: Injector): Promise<void> {
+export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
-    const env = await backend.system.envVars().catch(() => ({} as Record<string, string>))
     const target = env.TABBY_PERF_PROBE
     if (!target) {
         return

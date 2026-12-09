@@ -219,6 +219,15 @@ describe('directive refs', () => {
         expect(document.activeElement).toBe(document.querySelector('button'))
     })
 
+    it('autofocus can put the caret at the end of a textarea', async () => {
+        mounted = mount(() => <textarea ref={autofocus({ caretAtEnd: true })}>a note</textarea>)
+        await settle()
+        const area = document.querySelector('textarea')!
+        expect(document.activeElement).toBe(area)
+        expect(area.selectionStart).toBe(6)
+        expect(area.selectionEnd).toBe(6)
+    })
+
     it('fastHtmlBind renders HTML and routes link clicks', () => {
         const open = vi.fn()
         const [html, setHtml] = createSignal('<b>bold</b>')

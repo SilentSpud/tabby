@@ -1,4 +1,4 @@
-import { Backend, hostPath } from 'tabby-core'
+import { Backend, hostPath, resolveInsideBase } from 'tabby-core'
 
 /**
  * A path in `folder` that nothing occupies, suffixed the way Explorer does.
@@ -9,14 +9,15 @@ import { Backend, hostPath } from 'tabby-core'
  * so they cannot drift apart on how a collision is avoided.
  */
 export async function freeLocalName (backend: Backend, folder: string, name: string): Promise<string> {
-    let candidate = hostPath.join(folder, name)
+    // `name` may come from a server listing: it must not leave `folder`
+    let candidate = resolveInsideBase(folder, name)
     if (!await backend.fs.exists(candidate)) {
         return candidate
     }
     const extension = hostPath.extname(name)
     const base = name.slice(0, name.length - extension.length)
     for (let n = 2; ; n++) {
-        candidate = hostPath.join(folder, `${base} (${n})${extension}`)
+        candidate = resolveInsideBase(folder, `${base} (${n})${extension}`)
         if (!await backend.fs.exists(candidate)) {
             return candidate
         }

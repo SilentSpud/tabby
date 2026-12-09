@@ -27,7 +27,7 @@
     "slugify": "^1",
     "solid-sonner": "1.0.0",
     "thenby": "^1",
-    "uuid": "^9"
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@types/color": "^4",

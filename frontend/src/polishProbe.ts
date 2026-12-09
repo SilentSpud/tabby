@@ -15,33 +15,7 @@ import * as tabbyLocal from 'tabby-local'
 import * as tabbySettings from 'tabby-settings'
 import * as tabbySsh from 'tabby-ssh'
 import { Backend, type Injector } from 'tabby-core'
-
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-async function waitFor<T> (what: string, fn: () => T|null|undefined|false|Promise<T|null|undefined|false>, timeout = 15000): Promise<T> {
-    const start = Date.now()
-    while (Date.now() - start < timeout) {
-        const value = await fn()
-        if (value) {
-            return value
-        }
-        await sleep(50)
-    }
-    throw new Error(`Timed out waiting for ${what}`)
-}
-
-/** Text of an xterm-based terminal tab's active buffer */
-function bufferText (tab: any): string {
-    const buffer = tab?.frontend?.xterm?.buffer?.active
-    if (!buffer) {
-        return ''
-    }
-    const lines: string[] = []
-    for (let i = 0; i < buffer.length; i++) {
-        lines.push(buffer.getLine(i)?.translateToString(true) ?? '')
-    }
-    return lines.join('\n').trimEnd()
-}
+import { bufferText, readProbeEnv, sleep, waitFor, type ProbeEnv } from './probeKit'
 
 /** Viewport (CSS px) centre of the cell at `col`, `row` (0-based, viewport row) of a terminal tab */
 function cellPosition (tab: any, col: number, row: number): { x: number, y: number } {
@@ -74,9 +48,9 @@ function describeTab (tab: any): any {
     }
 }
 
-export async function runPolishProbe (injector: Injector): Promise<void> {
+export async function runPolishProbe (injector: Injector, env?: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
-    const env = await backend.system.envVars().catch(() => ({} as Record<string, string>))
+    env ??= await readProbeEnv(backend)
     const dir = env.TABBY_POLISH_PROBE
     if (!dir) {
         return

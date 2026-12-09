@@ -2,7 +2,7 @@ import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
 import * as shellQuote from 'shell-quote'
 import { _, Injector, ModalService, Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
-import { Socket } from '../../../tabby-tauri/src/net'
+import { Socket } from '../net'
 import { Subject, Observable } from 'rxjs'
 import { HostKeyPromptModal, HostKeyPromptModalProps } from '../components/hostKeyPromptModal.component'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -108,6 +108,8 @@ export class SSHSession {
     get willDestroy$ (): Observable<void> { return this.willDestroy }
 
     activePrivateKey: russh.KeyPair|null = null
+    /** A shell channel of this connection requested X11 forwarding (see `handleX11ChannelOpen`) */
+    private x11Requested = false
     authUsername: string|null = null
 
     open = false
@@ -556,32 +558,8 @@ export class SSHSession {
             })
         })
 
-        this.ssh.x11ChannelOpen$.subscribe(async event => {
-            this.logger.info(`Incoming X11 connection from ${event.clientAddress}:${event.clientPort}`)
-            const displaySpec = (this.config.store.ssh.x11Display || await X11Socket.getEnvironmentDisplay(this.backend)) ?? 'localhost:0'
-            this.logger.debug(`Trying display ${displaySpec}`)
-
-            if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
-                throw new Error('Cannot open agent channel before auth')
-            }
-
-            const channel = await this.ssh.activateChannel(event.channel)
-
-            const socket = new X11Socket()
-            try {
-                const x11Stream = await socket.connect(displaySpec)
-                this.logger.info('Connection forwarded')
-                this.setupSocketChannelEvents(channel, x11Stream, 'X11 forward')
-            } catch (e) {
-                this.emitServiceMessage(colors.bgRed.black(' X ') + ` Could not connect to the X server: ${e}`)
-                this.emitServiceMessage(`    Tabby tried to connect to ${JSON.stringify(X11Socket.resolveDisplaySpec(displaySpec))} based on the DISPLAY environment var (${displaySpec})`)
-                if (hostInfo.platform === 'win32') {
-                    this.emitServiceMessage('    To use X forwarding, you need a local X server, e.g.:')
-                    this.emitServiceMessage('    * VcXsrv: https://sourceforge.net/projects/vcxsrv/')
-                    this.emitServiceMessage('    * Xming: https://sourceforge.net/projects/xming/')
-                }
-                channel.close()
-            }
+        this.ssh.x11ChannelOpen$.subscribe(event => {
+            this.handleX11ChannelOpen(event).catch(error => this.logger.error('X11 channel failed:', error))
         })
 
         this.ssh.agentChannelOpen$.subscribe(async newChannel => {
@@ -608,6 +586,47 @@ export class SSHSession {
             agent.data$.subscribe(data => channel.write(data), undefined, () => channel.close())
             channel.closed$.subscribe(() => agent.close())
         })
+    }
+
+    /**
+     * A server-opened X11 channel. Accepted only on a connection where a shell channel asked for
+     * X11 forwarding (like OpenSSH): otherwise a malicious server could reach the local X
+     * display (keystrokes, screen contents) without the user having enabled X11 forwarding.
+     */
+    async handleX11ChannelOpen (event: russh.X11ChannelOpenEvent): Promise<void> {
+        this.logger.info(`Incoming X11 connection from ${event.clientAddress}:${event.clientPort}`)
+
+        if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
+            throw new Error('Cannot open X11 channel before auth')
+        }
+
+        const channel = await this.ssh.activateChannel(event.channel)
+
+        if (!this.x11Requested) {
+            this.logger.warn('Rejecting unsolicited X11 channel: X11 forwarding was not requested')
+            this.emitServiceMessage(colors.bgRed.black(' X ') + ' Rejected an X11 connection: X11 forwarding is not enabled for this connection')
+            await channel.close()
+            return
+        }
+
+        const displaySpec = (this.config.store.ssh.x11Display || await X11Socket.getEnvironmentDisplay(this.backend)) ?? 'localhost:0'
+        this.logger.debug(`Trying display ${displaySpec}`)
+
+        const socket = new X11Socket()
+        try {
+            const x11Stream = await socket.connect(displaySpec)
+            this.logger.info('Connection forwarded')
+            this.setupSocketChannelEvents(channel, x11Stream, 'X11 forward')
+        } catch (e) {
+            this.emitServiceMessage(colors.bgRed.black(' X ') + ` Could not connect to the X server: ${e}`)
+            this.emitServiceMessage(`    Tabby tried to connect to ${JSON.stringify(X11Socket.resolveDisplaySpec(displaySpec))} based on the DISPLAY environment var (${displaySpec})`)
+            if (hostInfo.platform === 'win32') {
+                this.emitServiceMessage('    To use X forwarding, you need a local X server, e.g.:')
+                this.emitServiceMessage('    * VcXsrv: https://sourceforge.net/projects/vcxsrv/')
+                this.emitServiceMessage('    * Xming: https://sourceforge.net/projects/xming/')
+            }
+            channel.close()
+        }
     }
 
     private async verifyHostKey (key: russh.SshPublicKey): Promise<boolean> {
@@ -910,6 +929,7 @@ export class SSHSession {
                 authCookie: bytesToHex(randomBytes(16)),
                 screenNumber: 0,
             })
+            this.x11Requested = true
         }
         if (this.profile.options.agentForward) {
             await ch.requestAgentForwarding()

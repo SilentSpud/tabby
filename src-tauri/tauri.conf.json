@@ -20,7 +20,18 @@
     "withGlobalTauri": false,
     "macOSPrivateApi": true,
     "security": {
-      "csp": null
+      "csp": {
+        "default-src": "'self' * data: blob: tabby-plugin: http://tabby-plugin.localhost",
+        "script-src": "'self' blob: tabby-plugin: http://tabby-plugin.localhost 'unsafe-eval' 'wasm-unsafe-eval'",
+        "style-src": "'self' * data: blob: tabby-plugin: http://tabby-plugin.localhost 'unsafe-inline'",
+        "img-src": "'self' * data: blob: tabby-plugin: http://tabby-plugin.localhost",
+        "font-src": "'self' * data: blob: tabby-plugin: http://tabby-plugin.localhost",
+        "connect-src": "'self' * data: blob: ipc: http://ipc.localhost tabby-plugin: http://tabby-plugin.localhost",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'none'"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
   "bundle": {

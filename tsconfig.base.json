@@ -36,6 +36,7 @@
       "tabby-settings": ["./tabby-settings/src/index.ts"],
       "tabby-ssh": ["./tabby-ssh/src/index.ts"],
       "tabby-tauri": ["./tabby-tauri/src/index.ts"],
+      "tabby-tauri/integrations": ["./tabby-tauri/src/integrations.ts"],
       "tabby-telnet": ["./tabby-telnet/src/index.ts"],
       "tabby-terminal": ["./tabby-terminal/src/index.ts"],
       "tabby-web": ["./tabby-web/src/index.ts"],

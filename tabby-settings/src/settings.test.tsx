@@ -259,4 +259,19 @@ describe('config sync', () => {
         expect(await sync.deleteConfig(1)).toBeUndefined()
         await expect((sync as any).request('GET', '/missing')).rejects.toThrow('404')
     })
+
+    it('does not log the uploaded config', async () => {
+        const injector = await boot('enableWelcomeTab: false\nconfigSync:\n  host: https://sync.example\n  token: t0k\n')
+        injector.get(Backend).http = {
+            request: async () => ({ status: 200, statusText: 'OK', headers: {}, body: '{}' }),
+        }
+        const sync = injector.get(ConfigSyncService)
+        const logged: any[] = []
+        const logger = (sync as any).logger
+        for (const level of ['debug', 'info', 'warn', 'error', 'log']) {
+            logger[level] = (...args: any[]) => logged.push(...args)
+        }
+        await (sync as any).request('PATCH', '/api/1/configs/1', { data: { content: 'password: hunter2' } })
+        expect(JSON.stringify(logged)).not.toContain('hunter2')
+    })
 })

@@ -77,9 +77,9 @@ services depicted.
 
 ## Font Awesome icon names (via Tabby)
 
-`src/icons.json` is extracted from Tabby's own `tabby-core` source
-(`icons.json`, not published in the npm package — see this plugin's
-`tabby_sidebar_roadmap.md`), itself derived from
+The Font Awesome icon list comes from `tabby-core` (`FONT_AWESOME_ICONS`, its
+`src/icons.json`; this plugin used to embed a copy before it was built in),
+itself derived from
 [Font Awesome Free](https://fontawesome.com) (icons: CC BY 4.0, code: MIT).
 This plugin only stores/searches Font Awesome *class name strings* (e.g.
 `"fas fa-star"`) that Tabby's own already-bundled Font Awesome font/CSS

@@ -21,6 +21,7 @@
  * dialogs are bypassed by passing paths to PlatformService).
  */
 import { AppService, Backend, HostAppService, PlatformService, ProfilesService, type Injector } from 'tabby-core'
+import { readProbeEnv, sleep, waitFor, writeJson, type ProbeEnv } from './probeKit'
 
 interface ProbeSpec {
     report: string
@@ -32,20 +33,6 @@ interface ProbeSpec {
 }
 
 type Steps = Record<string, unknown>
-
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-async function waitFor<T> (what: string, fn: () => T|null|undefined|false, timeout = 15000): Promise<T> {
-    const start = Date.now()
-    while (Date.now() - start < timeout) {
-        const value = fn()
-        if (value) {
-            return value
-        }
-        await sleep(50)
-    }
-    throw new Error(`Timed out waiting for ${what}`)
-}
 
 /** Collects what a terminal tab prints (its `output$` carries decoded text) */
 function collectOutput (tab: any): { text: () => string } {
@@ -203,9 +190,9 @@ async function probeSerial (injector: Injector, spec: ProbeSpec, steps: Steps): 
     tab.destroy()
 }
 
-export async function runConnectionsProbe (injector: Injector): Promise<void> {
+export async function runConnectionsProbe (injector: Injector, env?: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
-    const env = await backend.system.envVars().catch(() => ({} as Record<string, string>))
+    env ??= await readProbeEnv(backend)
     if (!env.TABBY_CONNECTIONS_PROBE) {
         return
     }
@@ -229,7 +216,7 @@ export async function runConnectionsProbe (injector: Injector): Promise<void> {
 
     const report = { ok: errors.length === 0, steps, errors }
     console.log('Connections probe:', JSON.stringify(report))
-    await backend.fs.writeFile(spec.report, JSON.stringify(report, null, 2))
+    await writeJson(backend, spec.report, report)
     if (spec.quit) {
         injector.get(HostAppService).quit()
     }

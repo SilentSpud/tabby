@@ -1,5 +1,5 @@
 import type { ChangeZone } from './zone'
-import { Backend, hostPath } from 'tabby-core'
+import { Backend, hostPath, resolveInsideBase } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SFTPFile } from './host'
@@ -196,7 +196,7 @@ export class SftpDragOut {
 
             const localDir = await this.temp.makeDir('drag')
             this.dirs.add(localDir)
-            const localPath = hostPath.join(localDir, item.name)
+            const localPath = resolveInsideBase(localDir, item.name)
             if (isDirectory) {
                 await this.downloadDirectory(sftp, item.fullPath, localPath)
             } else {

@@ -54,6 +54,7 @@ export { WelcomeTabView } from './components/welcomeTab.view'
 export { RenameTabModal } from './components/renameTabModal.component.tsx'
 export { UnlockVaultModal } from './components/unlockVaultModal.component.tsx'
 export type { UnlockVaultResult } from './components/unlockVaultModal.component.tsx'
+export { FONT_AWESOME_ICONS } from './fontAwesomeIcons'
 
 // Deprecations
 export type { ToolbarButton as IToolbarButton, HotkeyDescription as IHotkeyDescription } from './api'
