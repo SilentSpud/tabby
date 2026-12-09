@@ -58,18 +58,6 @@ pub fn pty_get_pid(id: u32, registry: State<'_, StreamRegistry>) -> Result<u32> 
     Ok(pty(&registry, id)?.pid())
 }
 
-/// The innermost process of a chain of single children (`getTruePID`).
-#[tauri::command]
-pub async fn pty_get_true_pid(id: u32, registry: State<'_, StreamRegistry>) -> Result<u32> {
-    Ok(pty(&registry, id)?.true_pid())
-}
-
-/// Whether pty `id` is still running (`pty:exists`).
-#[tauri::command]
-pub fn pty_exists(id: u32, registry: State<'_, StreamRegistry>) -> bool {
-    pty(&registry, id).is_ok_and(|p| !p.has_exited())
-}
-
 /// Working directory of the shell running in pty `id`, or `null`.
 #[tauri::command]
 pub async fn pty_get_cwd(id: u32, registry: State<'_, StreamRegistry>) -> Result<Option<String>> {

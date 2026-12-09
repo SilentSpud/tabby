@@ -104,13 +104,6 @@ pub fn window_set_traffic_light_position<R: Runtime>(window: WebviewWindow<R>, x
     platform::set_traffic_light_position(&window, x, y)
 }
 
-/// `window-close`: the frontend confirmed closing this window.
-#[tauri::command]
-pub fn window_close<R: Runtime>(window: WebviewWindow<R>) -> Result<()> {
-    windows::close(&window)?;
-    Ok(())
-}
-
 /// `window-set-vibrancy`.
 #[tauri::command]
 pub fn window_set_vibrancy<R: Runtime>(window: WebviewWindow<R>, enabled: bool, kind: Option<String>) {

@@ -160,12 +160,6 @@ pub async fn fonts_list() -> Result<Vec<String>> {
     blocking(fonts::list).await
 }
 
-/// `{ family, monospace }[]`, monospace first.
-#[tauri::command]
-pub async fn fonts_list_detailed() -> Result<Vec<fonts::FontFamily>> {
-    blocking(fonts::list_detailed).await
-}
-
 /// Installed shells (see [`crate::shells`]). `identification` overrides
 /// `terminal.identification` from the config.
 #[tauri::command]
@@ -272,16 +266,6 @@ pub async fn fs_exists(path: PathBuf) -> bool {
 }
 
 #[tauri::command]
-pub async fn fs_rename(from: PathBuf, to: PathBuf) -> Result<()> {
-    blocking(move || fs::rename(&from, &to)).await
-}
-
-#[tauri::command]
-pub async fn fs_realpath(path: PathBuf) -> Result<String> {
-    blocking(move || fs::realpath(&path)).await
-}
-
-#[tauri::command]
 pub fn temp_dir() -> String {
     std::env::temp_dir().to_string_lossy().into_owned()
 }
@@ -358,33 +342,11 @@ fn unsupported<T>() -> Result<T> {
     Err(Error::unsupported("the registry only exists on Windows"))
 }
 
-#[tauri::command]
-pub fn registry_get_value(hive: Hive, path: String, name: String) -> Result<Option<RegValue>> {
-    #[cfg(windows)]
-    return Ok(reader().value(hive, &path, &name));
-    #[cfg(not(windows))]
-    {
-        let _ = (hive, path, name);
-        unsupported()
-    }
-}
-
 /// All values of a key as `{ name: { type, value } }`, `null` if the key doesn't exist.
 #[tauri::command]
 pub fn registry_get_key(hive: Hive, path: String) -> Result<Option<BTreeMap<String, RegValue>>> {
     #[cfg(windows)]
     return Ok(reader().values(hive, &path).map(|v| v.into_iter().collect()));
-    #[cfg(not(windows))]
-    {
-        let _ = (hive, path);
-        unsupported()
-    }
-}
-
-#[tauri::command]
-pub fn registry_list_subkeys(hive: Hive, path: String) -> Result<Vec<String>> {
-    #[cfg(windows)]
-    return Ok(reader().subkeys(hive, &path));
     #[cfg(not(windows))]
     {
         let _ = (hive, path);
@@ -425,13 +387,3 @@ pub fn registry_set_value(hive: Hive, path: String, name: String, value: RegValu
     }
 }
 
-#[tauri::command]
-pub fn registry_delete_value(hive: Hive, path: String, name: String) -> Result<()> {
-    #[cfg(windows)]
-    return crate::registry::win::delete_value(hive, &path, &name).map_err(Into::into);
-    #[cfg(not(windows))]
-    {
-        let _ = (hive, path, name);
-        unsupported()
-    }
-}

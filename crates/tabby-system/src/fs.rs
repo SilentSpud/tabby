@@ -171,17 +171,6 @@ pub fn exists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-pub fn rename(from: &Path, to: &Path) -> Result<()> {
-    std::fs::rename(from, to).map_err(|e| ctx(e, from))
-}
-
-pub fn realpath(path: &Path) -> Result<String> {
-    let p = std::fs::canonicalize(path).map_err(|e| ctx(e, path))?;
-    let s = p.to_string_lossy().into_owned();
-    // Strip Windows' verbatim prefix so paths look like Node's.
-    Ok(s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s))
-}
-
 /// Decode `encodeURIComponent` output (used for paths in request headers).
 pub fn percent_decode(s: &str) -> Result<String> {
     let bytes = s.as_bytes();
@@ -234,9 +223,6 @@ mod tests {
         let entries = read_dir(&tmp.path().join("a/b")).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].name, "c.bin");
-        rename(&f, &tmp.path().join("a/d.bin")).unwrap();
-        assert!(!exists(&f));
-        assert!(exists(&tmp.path().join("a/d.bin")));
         remove(&tmp.path().join("a"), true).unwrap();
         assert!(!exists(&tmp.path().join("a")));
         remove(&tmp.path().join("a"), true).unwrap();
@@ -255,10 +241,6 @@ mod tests {
         assert!(!st.is_directory && st.is_symlink);
         let e = read_dir(tmp.path()).unwrap();
         assert!(e.iter().any(|e| e.name == "link" && e.is_symlink && e.is_directory));
-        assert_eq!(
-            realpath(&tmp.path().join("link")).unwrap(),
-            tmp.path().join("dir").canonicalize().unwrap().to_string_lossy()
-        );
     }
 
     #[test]

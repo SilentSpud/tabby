@@ -12,13 +12,11 @@ use tauri::State;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
 
 use crate::agent::{self, AgentSpec};
-use crate::algorithms::{self, SupportedAlgorithms};
 use crate::client::{
     AuthResultInfo, ClientEventEnvelope, ConnectConfig, EventSink, KbdiState, ParsedKey, SftpEvent, SshManager,
 };
 use crate::error::{Error, Result};
 use crate::forward::{BridgeTarget, ForwardKind, ForwardStarted};
-use crate::keys::{self, PublicKeyInfo};
 use crate::sftp::{SftpDirEntry, SftpMetadata};
 use crate::transport::TransportSpec;
 
@@ -87,11 +85,6 @@ pub struct FileOpened {
 // ---- misc ------------------------------------------------------------------
 
 #[tauri::command]
-pub fn ssh_supported_algorithms() -> SupportedAlgorithms {
-    algorithms::supported()
-}
-
-#[tauri::command]
 pub fn ssh_is_pageant_running() -> bool {
     agent::is_pageant_running()
 }
@@ -108,11 +101,6 @@ pub fn ssh_key_parse(
 #[tauri::command]
 pub fn ssh_key_free(state: State<'_, SshManager>, key_id: u32) {
     state.key_free(key_id)
-}
-
-#[tauri::command]
-pub fn ssh_public_key_parse(data: String) -> Result<PublicKeyInfo> {
-    Ok(PublicKeyInfo::new(&keys::parse_public_key(&data)?))
 }
 
 // ---- connection & auth ------------------------------------------------------

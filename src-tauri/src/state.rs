@@ -40,8 +40,6 @@ pub struct Inner {
     /// Window labels in creation order.
     pub windows: Vec<String>,
     pub main: Option<String>,
-    /// Windows allowed to close (the frontend confirmed via `window_close`).
-    pub closing: HashSet<String>,
     /// Windows created hidden (`--hidden`), not shown on page load.
     pub start_hidden: HashSet<String>,
     /// CLI arguments for a window, handed out by `app_ready`.

@@ -4,8 +4,8 @@
 //! [`tabby_stream`] streams, plus working-directory and child-process detection.
 //!
 //! Commands: `pty_spawn` (returns `{ id, pid }`; output and events arrive on the channels as for
-//! every stream), `pty_get_pid`, `pty_get_true_pid`, `pty_exists`, `pty_get_cwd`,
-//! `pty_has_children`, `pty_get_children`, `pty_graceful_kill`. Writing, resizing, acking and
+//! every stream), `pty_get_pid`, `pty_get_cwd`, `pty_has_children`, `pty_get_children`,
+//! `pty_graceful_kill`. Writing, resizing, acking and
 //! killing go through the generic `stream_*` commands.
 
 pub mod commands;
@@ -16,8 +16,7 @@ pub use pty::{spawn, PtyStream, SpawnOptions, Spawned, TRUE_PID_DELAY};
 
 /// This crate's commands, for `tabby_stream::CommandRouter`.
 pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
-    tabby_stream::command_set!(commands; pty_spawn, pty_get_pid, pty_get_true_pid, pty_exists,
-        pty_get_cwd, pty_has_children, pty_get_children, pty_graceful_kill)
+    tabby_stream::command_set!(commands; pty_spawn, pty_get_pid, pty_get_cwd, pty_has_children, pty_get_children, pty_graceful_kill)
 }
 
 #[cfg(all(test, unix))]

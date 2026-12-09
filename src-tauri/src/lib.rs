@@ -42,7 +42,7 @@ pub fn app_command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
     tabby_stream::command_set!(commands;
         app_ready, app_new_window, app_register_global_hotkey, app_quit, app_relaunch,
         app_set_dock_menu, app_set_jump_list,
-        window_close, window_set_opacity, window_set_traffic_light_position, window_set_vibrancy, window_set_disable_vibrancy_while_dragging,
+        window_set_opacity, window_set_traffic_light_position, window_set_vibrancy, window_set_disable_vibrancy_while_dragging,
         window_set_dark_mode, window_set_progress, window_flash, window_bring_to_front,
         docking_dock, docking_get_screens, docking_reposition)
 }
