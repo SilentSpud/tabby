@@ -18,12 +18,6 @@ function deprecate<T extends (...args: any[]) => any> (fn: T, message: string): 
     } as T
 }
 
-export interface PartialHotkeyMatch {
-    id: string
-    strokes: string[]
-    matchedLength: number
-}
-
 interface PastKeystroke {
     keystroke: Keystroke
     time: number

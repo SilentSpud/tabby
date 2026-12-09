@@ -2,10 +2,6 @@ import * as yaml from 'js-yaml'
 import { lastValueFrom } from 'rxjs'
 import { Backend, Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService } from 'tabby-core'
 
-export interface User {
-    id: number
-}
-
 export interface Config {
     id: number
     name: string
