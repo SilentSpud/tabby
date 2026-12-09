@@ -16,7 +16,7 @@ import { shouldUseWebGL } from '../frontends/webglSupport'
 import { ResizeEvent, BaseTerminalProfile } from './interfaces'
 import { TerminalDecorator } from './decorator'
 import { MultifocusService } from '../services/multifocus.service'
-import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
+import { bracketPaste, getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
 import { TerminalSpinner } from '../spinner'
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
 
@@ -578,7 +578,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
 
         if (this.config.store.terminal.bracketedPaste && this.frontend?.supportsBracketedPaste()) {
-            data = `\x1b[200~${data}\x1b[201~`
+            data = bracketPaste(data)
         }
         this.sendInput(data)
     }

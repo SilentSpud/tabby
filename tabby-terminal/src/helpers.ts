@@ -49,3 +49,22 @@ export function getXtermBackgroundColor (
 export function normalizePasteLineEndings (data: string): string {
     return data.replace(/\r?\n/g, '\r')
 }
+
+// ESC [ 200~ / ESC [ 201~, and the same with the 8-bit CSI (U+009B)
+// eslint-disable-next-line no-control-regex -- matches escape sequences on purpose
+const PASTE_BRACKET_MARKER = /(?:\x1b\[|\x9b)20[01]~/g
+
+/**
+ * Wraps pasted text in bracketed-paste markers. Markers inside the text are
+ * removed first: an embedded `ESC [201~` would end the paste early and the
+ * shell would run whatever follows as typed input - clipboard contents can
+ * come from a web page or from a remote program through OSC 52.
+ */
+export function bracketPaste (data: string): string {
+    let previous: string
+    do {
+        previous = data
+        data = data.replace(PASTE_BRACKET_MARKER, '')
+    } while (data !== previous)
+    return `\x1b[200~${data}\x1b[201~`
+}
