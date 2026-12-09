@@ -81,6 +81,10 @@ export const TAURI_PROVIDERS: Provider[] = [
 @Injectable()
 export class TauriWindowController {
     private registeredHotkeys = ''
+    /** Last values sent to the app shell, so a config save that changes something else is a no-op */
+    private vibrancyKey: string|null = null
+    private disableVibrancyWhileDragging: boolean|null = null
+    private darkMode: string|null = null
 
     constructor (
         private config: ConfigService,
@@ -174,24 +178,54 @@ export class TauriWindowController {
         if (this.hostApp.platform === Platform.Windows && !isWindowsBuild(WIN_BUILD_FLUENT_BG_SUPPORTED)) {
             vibrancyType = null
         }
-        const window = this.hostWindow.window
-        let effects: Effect[] = []
-        if (vibrancy) {
-            if (this.hostApp.platform === Platform.macOS) {
-                effects = [Effect.UnderWindowBackground]
-            } else if (this.hostApp.platform === Platform.Windows) {
-                effects = vibrancyType === 'fluent' ? [Effect.Acrylic] : vibrancyType ? [Effect.Blur] : []
+        if (this.hostApp.platform === Platform.Windows) {
+            // Through the app shell, as Electron's `window-set-vibrancy`: it remembers the
+            // effect, so it can put it back after a focus change (Windows 11) and after a move
+            // with `hacks.disableVibrancyWhileDragging`
+            const args = { enabled: !!vibrancy, kind: vibrancyType ?? null }
+            const key = JSON.stringify(args)
+            if (key !== this.vibrancyKey) {
+                this.vibrancyKey = key
+                tauriIPC.invoke('window_set_vibrancy', args).catch(err => console.warn('window_set_vibrancy failed:', err))
             }
+            this.updateDisableVibrancyWhileDragging()
+        } else {
+            const effects = vibrancy && this.hostApp.platform === Platform.macOS ? [Effect.UnderWindowBackground] : []
+            const window = this.hostWindow.window
+            ;(effects.length ? window.setEffects({ effects }) : window.clearEffects()).catch(() => null)
         }
-        ;(effects.length ? window.setEffects({ effects }) : window.clearEffects()).catch(() => null)
 
         this.hostWindow.setOpacity(opacity)
     }
 
+    /**
+     * `hacks.disableVibrancyWhileDragging`: Electron's hostApp sent
+     * `window-set-disable-vibrancy-while-dragging` on builds with fluent backgrounds and the
+     * window ANDed it with the setting. The app shell only acts on a fluent (acrylic) effect, so
+     * this is Windows-only, as before.
+     */
+    private updateDisableVibrancyWhileDragging () {
+        const value = isWindowsBuild(WIN_BUILD_FLUENT_BG_SUPPORTED) && !!this.config.store.hacks?.disableVibrancyWhileDragging
+        if (value === this.disableVibrancyWhileDragging) {
+            return
+        }
+        this.disableVibrancyWhileDragging = value
+        tauriIPC.invoke('window_set_disable_vibrancy_while_dragging', { value })
+            .catch(err => console.warn('window_set_disable_vibrancy_while_dragging failed:', err))
+    }
+
+    /**
+     * Electron's `window-set-dark-mode`. The app shell sets the native theme on macOS and Linux
+     * (on Linux after making sure GTK has a theme with a dark variant, so native menus and
+     * dialogs follow) and leaves Windows on the system setting, as Electron did.
+     */
     private updateDarkMode () {
-        const mode = this.config.store.appearance.colorSchemeMode
-        const theme = mode === 'dark' ? 'dark' : mode === 'light' ? 'light' : null
-        this.hostWindow.window.setTheme(theme).catch(() => null)
+        const mode = this.config.store.appearance.colorSchemeMode ?? 'dark'
+        if (mode === this.darkMode) {
+            return
+        }
+        this.darkMode = mode
+        tauriIPC.invoke('window_set_dark_mode', { mode }).catch(err => console.warn('window_set_dark_mode failed:', err))
     }
 }
 

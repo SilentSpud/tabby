@@ -2,7 +2,7 @@
 import os
 import time
 
-ALL = ['keys', 'cli', 'ssh', 'terminal', 'toolbar', 'recovery', 'vault', 'plugins', 'network', 'sidebar']
+ALL = ['keys', 'cli', 'close', 'ssh', 'terminal', 'toolbar', 'recovery', 'vault', 'plugins', 'network', 'sidebar']
 
 
 def find(name):
@@ -166,6 +166,11 @@ def tab_summary(app):
     }})""")
 
 
+def window_state(app):
+    return app.js("""const w = h.get(h.core.HostWindowService).window;
+        return { visible: await w.isVisible(), minimized: await w.isMinimized(), focused: await w.isFocused() }""")
+
+
 def cli(ctx):
     """`tabby open DIR` at startup, then second-instance `run`, `paste`, `profile`, `quickConnect`, `recent`, `open`"""
     ssh_port = ctx.fx.sshd()
@@ -195,8 +200,35 @@ ssh:
         type_line(ctx, 'pwd')
         ctx.check('cli: the shell runs in DIR', wait_text(app, 'dir with space'))
 
+        # A second instance raises a minimized window (Electron's `window-bring-to-front`)
+        app.js("""const { tauriIPC } = await h.tauri(); h.state.cmds = []; if (!h.state.cmdSpy) { h.state.cmdSpy = true;
+            const orig = tauriIPC.invoke; tauriIPC.invoke = (c, a, o) => { h.state.cmds.push(c); return orig(c, a, o) } }; return 1""")
+        d.xdo('windowminimize', '--sync', app.wid, check=False)
+        time.sleep(0.5)
+        before = window_state(app)
         r = app.second_instance(['open', '/tmp'])
         ctx.check('cli: second instance exits 0', r.returncode == 0, r.stderr[-300:])
+        time.sleep(1)
+        after = window_state(app)
+        ctx.check('cli: a second instance un-minimizes and focuses the window',
+                  before['minimized'] and not after['minimized'] and after['visible'] and after['focused'], [before, after])
+        cmds = app.js("return h.state.cmds.filter(c => c.startsWith('window_'))")
+        ctx.check('cli: the CLI handler raises the window through `window_bring_to_front`', 'window_bring_to_front' in cmds, cmds)
+
+        # `bringToFront()` on its own: from minimized and from hidden (the quake window when docked)
+        for how in ('minimize', 'hide'):
+            if how == 'minimize':
+                d.xdo('windowminimize', '--sync', app.wid, check=False)
+            else:
+                app.js('await h.get(h.core.HostWindowService).window.hide(); return 1')
+            time.sleep(0.5)
+            before = window_state(app)
+            app.js('h.get(h.core.HostWindowService).bringToFront(); return 1')
+            time.sleep(1)
+            after = window_state(app)
+            gone = before['minimized'] if how == 'minimize' else not before['visible']
+            ctx.check(f"cli: bringToFront() restores a {'minimized' if how == 'minimize' else 'hidden'} window and focuses it",
+                      gone and after['visible'] and not after['minimized'] and after['focused'], [before, after])
         ctx.check('cli: second-instance `open /tmp` opens a tab', wait_js(app, f'{APP}.tabs.length === 2', 10)
                   and tab_summary(app)[-1]['cwd'] == '/tmp', tab_summary(app))
 

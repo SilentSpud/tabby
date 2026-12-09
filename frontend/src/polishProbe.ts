@@ -59,6 +59,8 @@ export async function runPolishProbe (injector: Injector, env?: ProbeEnv): Promi
         core: tabbyCore, terminal: tabbyTerminal, local: tabbyLocal, settings: tabbySettings, ssh: tabbySsh,
         sleep, waitFor, bufferText, cellPosition, findInViewport, describeTab,
         get: (token: any) => injector.get(token),
+        /** tabby-tauri's exports (`tauriIPC` can be wrapped to watch app commands) */
+        tauri: () => import('tabby-tauri'),
         /** The focused pane of the active tab */
         activeTerm: () => {
             const tab: any = injector.get(tabbyCore.AppService).activeTab

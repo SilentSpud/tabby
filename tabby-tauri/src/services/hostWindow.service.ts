@@ -2,6 +2,7 @@ import { Injectable, Inject, Optional, BOOTSTRAP_DATA, HostWindowService } from 
 import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
 import type { BootstrapData } from 'tabby-core'
+import { tauriIPC } from '../ipc'
 
 export interface Bounds {
     x: number
@@ -145,13 +146,20 @@ export class TauriHostWindow extends HostWindowService {
         this.window.setProgressBar(state).catch(() => null)
     }
 
+    /**
+     * Electron's `window-bring-to-front` (restore, show, move to the top). The app shell's
+     * `window_bring_to_front` also applies the docked window styles (quake mode), updates the tray
+     * and emits `host:window-shown`, like a tray click or the global hotkey; the JS calls are the
+     * fallback should the command fail.
+     */
     bringToFront (): void {
-        (async () => {
+        // Through `tauriIPC` (not `invoke`), so probes can observe the call
+        tauriIPC.invoke('window_bring_to_front').catch(async error => {
+            console.warn('window_bring_to_front failed:', error)
             await this.window.show()
             await this.window.unminimize()
             await this.window.setFocus()
-            this.markShown()
-        })().catch(() => null)
+        }).then(() => this.markShown()).catch(() => null)
     }
 
     flashFrame (): void {

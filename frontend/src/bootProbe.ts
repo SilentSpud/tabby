@@ -11,6 +11,8 @@
  * (opacity, traffic lights, dock menu, jump list) and reports their results;
  * `TABBY_BOOT_PROBE_CLI_WAIT=<ms>` waits that long for CLI events (second instances, URLs)
  * and reports every CLI event the window dispatched, the startup one included;
+ * `TABBY_BOOT_PROBE_CLI_HIDE=1` hides the window before that wait and reports whether the CLI
+ * events raised it again (`window_bring_to_front`);
  * `TABBY_BOOT_PROBE_RELAUNCH=1` relaunches the app once (marker `<file>.relaunched`) before
  * probing, so the report comes from the relaunched process.
  */
@@ -33,6 +35,10 @@ export interface BootProbeReport {
     shell?: Record<string, unknown>
     /** CLI events dispatched by this window (startup argv and later `cli` events) */
     cli?: unknown[]
+    /** With TABBY_BOOT_PROBE_SHELL=1: what a PTY running `sleep` reports as its children */
+    children?: { hasChildren: boolean, processes: unknown[] } | { error: string }
+    /** With TABBY_BOOT_PROBE_CLI_HIDE=1: window state around the CLI wait, and the app commands called */
+    raise?: { hiddenBefore: boolean, visibleAfter: boolean, minimizedAfter: boolean, commands: string[] }
     /** With TABBY_BOOT_PROBE_RELAUNCH=1: whether this process is the relaunched one */
     relaunched?: boolean
     pty: { output: string, exit: unknown } | { error: string }
@@ -110,12 +116,17 @@ export async function runBootProbe (injector: Injector, env?: ProbeEnv): Promise
     }
 
     let shell: BootProbeReport['shell']
+    let children: BootProbeReport['children']
     if (env.TABBY_BOOT_PROBE_SHELL) {
         shell = await probeShell()
+        children = await probeChildren(backend).catch(error => ({ error: String(error?.message ?? error) }))
     }
 
+    let raise: BootProbeReport['raise']
     if (env.TABBY_BOOT_PROBE_CLI_WAIT) {
+        const watch = env.TABBY_BOOT_PROBE_CLI_HIDE ? await startRaiseWatch() : null
         await sleep(parseInt(env.TABBY_BOOT_PROBE_CLI_WAIT))
+        raise = await watch?.()
     }
 
     let pty: BootProbeReport['pty']
@@ -139,7 +150,9 @@ export async function runBootProbe (injector: Injector, env?: ProbeEnv): Promise
         ui,
         settings: await probeSettings(injector),
         shell,
+        children,
         cli,
+        raise,
         relaunched,
         errors,
     }
@@ -174,6 +187,54 @@ async function probeShell (): Promise<Record<string, unknown>> {
         result[key] = await tauriIPC.invoke(command, args).then(() => 'ok', error => ({ error }))
     }
     return result
+}
+
+/** A PTY whose shell runs `sleep`: the close prompt's process list (`pty_get_children`) */
+async function probeChildren (backend: Backend): Promise<NonNullable<BootProbeReport['children']>> {
+    const stream = await backend.streams.openPty({
+        command: '/bin/sh',
+        args: ['-c', 'sleep 30; true'],
+        env: { PATH: '/usr/bin:/bin' },
+        cols: 80,
+        rows: 24,
+    })
+    stream.output$.subscribe(chunk => stream.ack(chunk.length))
+    try {
+        await poll(async () => (await stream.getChildProcesses()).length > 0, 5000)
+        return { hasChildren: await stream.hasChildren(), processes: await stream.getChildProcesses() }
+    } finally {
+        await stream.kill('SIGKILL').catch(() => null)
+    }
+}
+
+/**
+ * Hides the window and records the app commands the page calls, so the report can tell
+ * whether a second instance / URL brought it back and through which command
+ */
+async function startRaiseWatch (): Promise<() => Promise<NonNullable<BootProbeReport['raise']>>> {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window')
+    const { tauriIPC } = await import('tabby-tauri')
+    const window = getCurrentWindow()
+    const commands: string[] = []
+    const invoke = tauriIPC.invoke
+    tauriIPC.invoke = (cmd, ...rest) => {
+        if (/^(window|app)_/.test(cmd)) {
+            commands.push(cmd)
+        }
+        return invoke(cmd, ...rest)
+    }
+    await window.hide()
+    await sleep(300)
+    const hiddenBefore = !await window.isVisible()
+    return async () => {
+        tauriIPC.invoke = invoke
+        return {
+            hiddenBefore,
+            visibleAfter: await window.isVisible(),
+            minimizedAfter: await window.isMinimized(),
+            commands,
+        }
+    }
 }
 
 /** Opens two more tabs, splits the last one, and reports what the app root rendered */

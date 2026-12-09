@@ -241,15 +241,17 @@ class TauriPtyStream extends TauriStream implements PtyStream {
     }
 
     async hasChildren (): Promise<boolean> {
-        return (await this.getChildProcesses()).length > 0
+        return !!await call<boolean>(this.ipc, 'pty_has_children', { id: this.id })
     }
 
     /**
-     * `pty_has_children` answers with a boolean; a backend may also return the list of child
-     * processes (`{pid,ppid,command}[]`), which gives the "still running" prompt a name to show.
+     * `pty_get_children`: the shell's direct children (`{pid,ppid,command,arguments?}[]`), so the
+     * "still running" close prompt and `getCurrentProcess()` can name the process (the Electron
+     * app listed them the same way). A boolean reply (a backend that only knows whether children
+     * exist) gives a single nameless entry.
      */
     async getChildProcesses (): Promise<ChildProcessInfo[]> {
-        const reply = await call<ChildProcessesReply>(this.ipc, 'pty_has_children', { id: this.id })
+        const reply = await call<ChildProcessesReply>(this.ipc, 'pty_get_children', { id: this.id })
         if (Array.isArray(reply)) {
             return reply.map(p => ({ pid: p.pid ?? 0, ppid: p.ppid ?? this.pid, command: p.command ?? '' }))
         }

@@ -3,8 +3,10 @@
 #
 #  1. startup argv (`tabby open /tmp`) reaches the frontend through `app_ready`,
 #  2. a second instance (`tabby run -- htop -d`) and a `tabby://` URL (`tabby tabby://profile?...`) are
-#     forwarded to the running window as `cli` events,
-#  3. the app-shell commands (opacity, traffic lights, dock menu, jump list) succeed,
+#     forwarded to the running window as `cli` events, and raise the (hidden) window through
+#     `window_bring_to_front`,
+#  3. the app-shell commands (opacity, traffic lights, dock menu, jump list) succeed, and a PTY
+#     running `sleep` names it as a child process (`pty_get_children`, the close prompt),
 #  4. `app_relaunch` restarts the app (the boot probe runs in the relaunched process).
 #
 # Builds the real frontend into frontend/dist (git-ignored; e2e/run.sh overwrites it with its
@@ -32,7 +34,7 @@ run_session () {
 echo "== startup argv, second instance, tabby:// URL, shell commands"
 REPORT="$WORK/cli.json"
 run_session "
-    TABBY_BOOT_PROBE='$REPORT' TABBY_BOOT_PROBE_SHELL=1 TABBY_BOOT_PROBE_CLI_WAIT=12000 TABBY_BOOT_PROBE_QUIT=1 \
+    TABBY_BOOT_PROBE='$REPORT' TABBY_BOOT_PROBE_SHELL=1 TABBY_BOOT_PROBE_CLI_WAIT=12000 TABBY_BOOT_PROBE_CLI_HIDE=1 TABBY_BOOT_PROBE_QUIT=1 \
         '$BIN' open /tmp > '$WORK/first.log' 2>&1 &
     FIRST=\$!
     sleep 6
@@ -62,7 +64,15 @@ assert.equal(profile.secondInstance, true)
 for (const [command, result] of Object.entries(report.shell)) {
     assert.equal(result, 'ok', `${command}: ${JSON.stringify(result)}`)
 }
-console.log('cli + shell: ok')
+assert.equal(report.raise.hiddenBefore, true, 'the window was not hidden before the second instance')
+assert.equal(report.raise.visibleAfter, true, 'the second instance did not show the window')
+assert.equal(report.raise.minimizedAfter, false)
+assert.ok(report.raise.commands.includes('window_bring_to_front'), `no window_bring_to_front: ${report.raise.commands}`)
+assert.equal(report.children.hasChildren, true, JSON.stringify(report.children))
+assert.equal(report.children.processes.length, 1, JSON.stringify(report.children))
+assert.match(report.children.processes[0].command, /(^|\/)sleep$/)
+assert.ok(report.children.processes[0].pid > 0)
+console.log('cli + raise + children + shell: ok')
 EOF
 
 echo "== relaunch"
