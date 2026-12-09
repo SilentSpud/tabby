@@ -23,7 +23,7 @@ mod commands;
 
 pub use commands::command_set;
 
-pub type StreamId = u32;
+pub use tabby_stream::StreamId;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SerialError {

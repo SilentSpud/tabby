@@ -27,7 +27,7 @@ pub mod socks;
 
 pub use commands::command_set;
 
-pub type StreamId = u32;
+pub use tabby_stream::StreamId;
 
 /// How long an announced connection waits for `tcp_accept`/`tcp_reject`.
 pub const PENDING_TIMEOUT: Duration = Duration::from_secs(30);

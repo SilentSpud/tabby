@@ -91,6 +91,9 @@ pub use io::{IoOptions, IoStream};
 pub use registry::{BoxFuture, StreamBackend, StreamRegistry};
 pub use sink::{ChannelSink, MemorySink, NullSink, StreamEvent, StreamSink};
 
+/// Registry id of a stream (`id: number` on the JS side, CONTRACTS 2.1).
+pub type StreamId = u32;
+
 /// This crate's commands.
 pub fn command_set<R: tauri::Runtime>() -> CommandSet<R> {
     command_set!(commands; stream_write, stream_ack, stream_end, stream_resize, stream_close,
