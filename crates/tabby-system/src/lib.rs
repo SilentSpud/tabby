@@ -9,6 +9,7 @@
 //! * [`shells`]: `shells_detect`, the port of `tabby-electron/src/shells/*.ts`;
 //! * [`info`]: `os_info`, `app_info`, `env_vars`;
 //! * [`fs`]: `fs_*`, `temp_dir`;
+//! * [`http`]: `http_request` (outside the web view, so without CORS);
 //! * [`process`]: `process_spawn_detached`, `open_path`, `uac_spawn` / `uac_available`;
 //! * [`registry`]: `registry_*` (Windows registry, replaces `windows-native-registry`).
 //!
@@ -19,6 +20,7 @@ pub mod commands;
 pub mod config;
 pub mod fonts;
 pub mod fs;
+pub mod http;
 pub mod info;
 pub mod keychain;
 pub mod paths;
@@ -36,7 +38,7 @@ pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
         keychain_get, keychain_set, keychain_delete,
         os_info, app_info, env_vars, fonts_list, fonts_list_detailed, shells_detect,
         fs_stat, fs_read_dir, fs_read_file, fs_write_file, fs_mkdir, fs_remove, fs_exists,
-        fs_rename, fs_realpath, temp_dir, clipboard_read_files,
+        fs_rename, fs_realpath, temp_dir, clipboard_read_files, http_request,
         process_spawn_detached, open_path, uac_available, uac_spawn,
         registry_get_value, registry_get_key, registry_list_subkeys, registry_create_key,
         registry_delete_key, registry_set_value, registry_delete_value)

@@ -43,6 +43,7 @@ Each workstream records its decisions, deviations from the contracts and anythin
 | w3-cleanup | `migration/ws-w3-cleanup` | Delete Electron/Angular/webpack/old web entry; single workspace install; TS 5.9 everywhere; lint; root scripts; Tauri CLI; plugin typings | merged |
 | w3-polish | `migration/ws-w3-polish` | Fix open UI bugs; exercise forwarding, auth, context menus, zmodem, drop, links, plugin install, vault, sync, recovery in the real app; hotkeys in WebKitGTK; visual parity | merged |
 | w3-packaging | `migration/ws-w3-packaging` | Bundles for Windows/macOS/Linux, identity and data-path continuity, UAC.exe, updater, CI workflows, docs | merged |
+| final | `migration/ws-final` | Config sync over a Rust HTTP command, dark native menus on Linux, shell/serial duplicates, fresh-clone verification, hand-off (`TESTING.md`) | done, ready to merge |
 
 
 Remove Electron, Angular and Webpack; wire built-ins into `frontend/`; Tauri bundling for
@@ -67,3 +68,17 @@ Windows/macOS/Linux; CI; full test pass; docs.
 - 2026-12-08: w3-packaging merged (deb/rpm/AppImage, app/dmg, NSIS with per-user/per-machine and Electron-install takeover hook; version from Cargo.toml via `scripts/version.mjs`; UAC.exe built in CI and bundled; AppUserModelID `org.tabby`; updater verified against a local server; CI rewritten, actionlint clean; README/HACKING/release-notes draft). Verified: .deb and AppImage boot probe ok; existing `~/.config/tabby` read. Needs the user: update host + updater signing key, handover feed, raise version above 1.0.238 before release; macOS/Windows/arm64/signing untested. Electron localStorage (recent profiles, restored tabs) not migrated.
 - 2026-12-08: yarn replaced with bun (user request): `bun.lock` migrated from `yarn.lock` (same resolved versions), zmodem.js patch moved from patch-package to bun `patchedDependencies`, scripts/Tauri hooks/CI/dependabot/docs use `bun install` / `bun run`. Node stays for `node --test` and build scripts. Verified: typecheck, lint (0 errors), vitest 212, unit 219, ssh-term 31, frontend + web builds, check:commands, actionlint, `bun run tauri build --debug --bundles deb`, boot probe ok (17 plugins).
 - 2026-12-08: w3-polish merged (CLI open/run/paste/profile/quickConnect/recent + `tabby://` open tabs; real-X-input harness `frontend/scripts/polish/run.py` 99/99; fixed third-party plugin discovery, vault unlock focus, zmodem keyboard, keyboard-interactive re-prompts, tab bar beside sidebar, hotkeys layout, plugin manager on built-ins; sidebar OS clipboard file paste via `clipboard_read_files`). Integration branch: typecheck clean, lint 0 errors, `bun run test` green (vitest 217, unit 219, ssh-term 31, cargo). Remaining: config sync blocked by CORS (needs a Rust HTTP path); native context menu light-themed; sidebar duplicate shells / many Serial entries; editor-picker output command.
+- 2026-12-08: final (`migration/ws-final`): `Backend.http` / `http_request` (Rust, no CORS) used by config sync and release notes, verified in the real app against api.tabby.sh and a mock sync API; Linux native context menus follow light/dark (GTK fell back to light Adwaita for an uninstalled theme); merged-`/usr` shell duplicates and hardware-less `ttyS*` removed from built-in profiles; updater fallback compares semver. Fresh-clone results in `notes/final.md`; hand-off in `TESTING.md`.
+
+## Final summary
+
+The migration is complete on Linux: Electron, Angular and webpack are gone; the app is Tauri 2 +
+SolidJS 2 with every built-in plugin ported, bundled as .deb, .rpm and AppImage, and verified from
+a fresh clone with the unit suites, the builds and every real-app probe and harness
+(`notes/final.md`). macOS and Windows builds are configured and type-checked (and the Windows
+installer was exercised under Wine) but have never run on real hardware.
+
+For the human tester: `TESTING.md` (how to run from source and from the packages, a checklist by
+area, known limitations, dropped features). Before a release the owner must: choose the update
+host and generate the updater key, raise the version above 1.0.238, publish the Electron handover
+feed, and set the macOS/Windows signing secrets (`TESTING.md`, section 4).

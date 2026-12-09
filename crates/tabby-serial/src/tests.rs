@@ -240,3 +240,18 @@ async fn socat_exit_closes_stream() {
     }
     panic!("stream {a} is still registered");
 }
+
+#[test]
+#[cfg(target_os = "linux")]
+fn skips_8250_ports_without_a_uart() {
+    let sys = tempfile::tempdir().unwrap();
+    for (name, ty) in [("ttyS0", "4\n"), ("ttyS5", "0\n")] {
+        std::fs::create_dir_all(sys.path().join(name)).unwrap();
+        std::fs::write(sys.path().join(name).join("type"), ty).unwrap();
+    }
+    std::fs::create_dir_all(sys.path().join("ttyUSB0")).unwrap();
+    assert!(!crate::is_absent_uart(sys.path(), "/dev/ttyS0"));
+    assert!(crate::is_absent_uart(sys.path(), "/dev/ttyS5"));
+    assert!(!crate::is_absent_uart(sys.path(), "/dev/ttyUSB0"));
+    assert!(!crate::is_absent_uart(sys.path(), "/dev/ttyACM9"));
+}

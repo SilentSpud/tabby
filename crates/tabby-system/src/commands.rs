@@ -30,6 +30,15 @@ pub async fn clipboard_read_files() -> Result<Vec<String>> {
     blocking(|| Ok(crate::clipboard::read_files())).await
 }
 
+// --- http ----------------------------------------------------------------------------------
+
+/// `http_request({method,url,headers,body?,timeoutMs?}) -> {status,statusText,headers,body}`.
+/// Made from Rust so it is not subject to the web view's CORS rules.
+#[tauri::command]
+pub async fn http_request(request: crate::http::HttpRequest) -> Result<crate::http::HttpResponse> {
+    crate::http::perform(crate::http::client(), request).await
+}
+
 // --- config ----------------------------------------------------------------------------------
 
 #[tauri::command]

@@ -1,6 +1,6 @@
 import * as yaml from 'js-yaml'
 import { lastValueFrom } from 'rxjs'
-import { Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService } from 'tabby-core'
+import { Backend, Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService } from 'tabby-core'
 
 export interface User {
     id: number
@@ -17,6 +17,19 @@ export interface Config {
 
 const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
 
+/** HTTPS anywhere; plain HTTP only to this machine (`localhost`, `127.0.0.0/8`, `[::1]`) */
+export function isAllowedSyncHost (host: string): boolean {
+    if (/^https:\/\//i.test(host)) {
+        return true
+    }
+    const match = /^http:\/\/(\[[^\]]+\]|[^/:]+)(:\d+)?$/i.exec(host)
+    if (!match) {
+        return false
+    }
+    const hostname = match[1].toLowerCase()
+    return hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
+}
+
 @Injectable({ providedIn: 'root' })
 export class ConfigSyncService {
     private logger: Logger
@@ -27,6 +40,7 @@ export class ConfigSyncService {
         private platform: PlatformService,
         private hostApp: HostAppService,
         private config: ConfigService,
+        private backend: Backend,
     ) {
         this.logger = log.create('configSync')
         lastValueFrom(config.ready$).then(() => {
@@ -167,8 +181,9 @@ export class ConfigSyncService {
         // payload is parsed as YAML and merged into the local config (including
         // profiles whose `command`/`env` are later executed by the terminal),
         // so a network attacker able to MITM cleartext HTTP could achieve
-        // arbitrary command execution on the next sync. Require HTTPS.
-        if (!/^https:\/\//i.test(host)) {
+        // arbitrary command execution on the next sync. Require HTTPS, except
+        // for a server on this machine (loopback never leaves the host).
+        if (!isAllowedSyncHost(host)) {
             const message = `Config sync host must use HTTPS (got: ${host})`
             this.logger.error(message)
             throw new Error(message)
@@ -176,21 +191,22 @@ export class ConfigSyncService {
         url = host + url
         this.logger.debug(`${method} ${url}`, data)
         try {
-            const response = await fetch(url, {
+            // Through the backend: from Rust under Tauri, so the sync API needs no CORS headers
+            const response = await this.backend.http.request({
                 method,
+                url,
                 headers: {
                     Authorization: `Bearer ${this.config.store.configSync.token}`,
                     ...data !== undefined ? { 'Content-Type': 'application/json' } : {},
                 },
                 body: data !== undefined ? JSON.stringify(data) : undefined,
             })
-            if (!response.ok) {
+            if (response.status < 200 || response.status >= 300) {
                 throw new Error(`${method} ${url} failed: ${response.status} ${response.statusText}`)
             }
-            this.logger.debug(response)
-            // ponytail: DELETE returns empty 204, parse only if there's a body
-            const text = await response.text()
-            return text ? JSON.parse(text) : undefined
+            this.logger.debug(response.status, response.statusText)
+            // DELETE returns an empty 204, parse only if there's a body
+            return response.body ? JSON.parse(response.body) : undefined
         } catch (error) {
             this.logger.error(error)
             throw error

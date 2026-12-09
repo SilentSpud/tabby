@@ -67,15 +67,21 @@ function collectSources () {
         }
     }
 
-    const files = walk().filter(f => !f.startsWith('i18n/') && !f.endsWith('.d.ts'))
+    const files = walk().filter(f => !f.startsWith('i18n/') && !f.endsWith('.d.ts') && !/\.test\.tsx?$/.test(f))
     for (const f of files) {
         if (f.endsWith('.pug')) {
             for (const m of read(f).matchAll(new RegExp(STR + '\\s*\\|\\s*translate', 'g'))) {
                 add(m[1], f)
             }
-        } else if (f.endsWith('.ts')) {
+        } else if (/\.tsx?$/.test(f)) {
             for (const m of read(f).matchAll(new RegExp('i18n\\.t\\(\\s*' + STR, 'g'))) {
                 add(m[1], f)
+            }
+            // Solid views (since the port from Pug): `t('...')` from the sidebar's i18n hook
+            if (f.endsWith('.tsx')) {
+                for (const m of read(f).matchAll(new RegExp('(?<![\\w.])t\\(\\s*' + STR, 'g'))) {
+                    add(m[1], f)
+                }
             }
             // `TranslatableMessage` literals (src/i18nMessage.ts): pure
             // modules with no injector access — groupShare.ts,

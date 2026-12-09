@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, ConfigService, Injector, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
+    AppService, AppShell, Backend, ConfigService, Injector, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../frontend/src/boot/boot'
@@ -16,6 +16,7 @@ import { getValidParents } from './components/editProfileGroupModal.component'
 import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.component'
 import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
+import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
 
 function bootstrapData (): BootstrapData {
     return { config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '' }
@@ -220,5 +221,42 @@ describe('helpers', () => {
     it('sanitizes release notes HTML', () => {
         const html = sanitizeHtml('<p onclick="x()">Hi <a href="javascript:alert(1)">x</a><a href="https://e.com">y</a></p><script>bad()</script><img src="https://i/x.png" onerror="z()"><custom>text</custom>')
         expect(html).toBe('<p>Hi <a>x</a><a href="https://e.com">y</a></p><img src="https://i/x.png">text')
+    })
+})
+
+describe('config sync', () => {
+    it('allows HTTPS, and plain HTTP only on loopback', () => {
+        expect(isAllowedSyncHost('https://api.tabby.sh')).toBe(true)
+        expect(isAllowedSyncHost('http://127.0.0.1:8080')).toBe(true)
+        expect(isAllowedSyncHost('http://localhost')).toBe(true)
+        expect(isAllowedSyncHost('http://[::1]:9')).toBe(true)
+        expect(isAllowedSyncHost('http://api.tabby.sh')).toBe(false)
+        expect(isAllowedSyncHost('http://127.0.0.1.evil.com')).toBe(false)
+        expect(isAllowedSyncHost('http://localhost@evil.com')).toBe(false)
+        expect(isAllowedSyncHost('ftp://localhost')).toBe(false)
+    })
+
+    it('talks to the sync API through Backend.http', async () => {
+        const injector = await boot('enableWelcomeTab: false\nconfigSync:\n  host: https://sync.example/\n  token: t0k\n')
+        const calls: any[] = []
+        injector.get(Backend).http = {
+            request: async options => {
+                calls.push(options)
+                if (options.method === 'DELETE') {
+                    return { status: 204, statusText: 'No Content', headers: {}, body: '' }
+                }
+                if (options.url.endsWith('/missing')) {
+                    return { status: 404, statusText: 'Not Found', headers: {}, body: '' }
+                }
+                return { status: 200, statusText: 'OK', headers: {}, body: JSON.stringify([{ id: 1, name: 'a' }]) }
+            },
+        }
+        const sync = injector.get(ConfigSyncService)
+        expect(await sync.getConfigs()).toEqual([{ id: 1, name: 'a' }])
+        expect(calls[0]).toMatchObject({ method: 'GET', url: 'https://sync.example/api/1/configs', headers: { Authorization: 'Bearer t0k' } })
+        await sync.createNewConfig('x')
+        expect(calls[1]).toMatchObject({ method: 'POST', body: '{"name":"x"}', headers: { 'Content-Type': 'application/json' } })
+        expect(await sync.deleteConfig(1)).toBeUndefined()
+        await expect((sync as any).request('GET', '/missing')).rejects.toThrow('404')
     })
 })

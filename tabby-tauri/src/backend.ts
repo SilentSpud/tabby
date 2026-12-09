@@ -5,7 +5,7 @@
 import { AsyncSubject, Observable, Subject } from 'rxjs'
 import {
     AppInfo, Backend, BackendError, BackendStream, ChildProcessInfo, ConfigAPI, DetectedShell, DirEntry, EnvVarsOptions,
-    FileStat, FsAPI, InstalledPluginInfo, KeychainAPI, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
+    FileStat, FsAPI, HttpAPI, HttpRequestOptions, HttpResponse, InstalledPluginInfo, KeychainAPI, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
     ProcessAPI, PtySpawnOptions, PtyStream, ReadFileOptions, SerialOpenOptions, SerialPortInfo, SpawnDetachedOptions,
     StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, TcpListenOptions, TcpListener, WriteFileOptions,
     bytesToString, stringToBytes,
@@ -545,6 +545,14 @@ export class TauriPluginsAPI implements PluginsAPI {
     async uninstall (name: string): Promise<void> { await call(this.ipc, 'plugin_uninstall', { name }) }
 }
 
+class TauriHttpAPI implements HttpAPI {
+    constructor (private ipc: TauriIPC) { }
+
+    request (options: HttpRequestOptions): Promise<HttpResponse> {
+        return call(this.ipc, 'http_request', { request: { method: options.method ?? 'GET', url: options.url, headers: options.headers ?? {}, body: options.body ?? null, timeoutMs: options.timeoutMs ?? null } })
+    }
+}
+
 export class TauriBackend extends Backend {
     streams: StreamsAPI
     config: ConfigAPI
@@ -563,6 +571,7 @@ export class TauriBackend extends Backend {
         this.fs = new TauriFsAPI(ipc)
         this.process = new TauriProcessAPI(ipc)
         this.plugins = new TauriPluginsAPI(ipc)
+        this.http = new TauriHttpAPI(ipc)
     }
 
     /** Invokes any command with `BackendError` mapping (for window_* / docking_* helpers) */

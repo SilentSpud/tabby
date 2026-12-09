@@ -22,6 +22,7 @@ font-kit = "0.14"
 open = "5"
 serde_yaml_ng = "0.10"
 arboard = { version = "3.7", default-features = false }
+reqwest = "0.13"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus-secret-service = { version = "4.2", features = ["crypto-rust"] }

@@ -5,7 +5,7 @@
 #
 #   frontend/scripts/connectionsProbe.sh [screenshot-dir]
 #
-# Needs: target/debug/tabby built with --features custom-protocol (and
+# Needs: target/debug/tabby (or $TABBY_BIN, e.g. target/release/tabby) built with custom-protocol (and
 # frontend/dist), /usr/sbin/sshd, ssh-keygen, socat, python3, xvfb-run,
 # ImageMagick `import` for screenshots.
 set -euo pipefail
@@ -74,7 +74,7 @@ EOF
 cat > "$T/run.sh" <<EOF
 #!/bin/bash
 cd "$ROOT"
-XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data TABBY_CONNECTIONS_PROBE=$T/spec.json ./target/debug/tabby > $T/app.log 2>&1 &
+XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data TABBY_CONNECTIONS_PROBE=$T/spec.json ${TABBY_BIN:-./target/debug/tabby} > $T/app.log 2>&1 &
 APP=\$!
 SEEN=""
 while kill -0 \$APP 2>/dev/null; do

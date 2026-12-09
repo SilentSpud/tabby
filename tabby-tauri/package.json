@@ -21,6 +21,7 @@
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-updater": "^2",
     "js-yaml": "^4.1.0",
+    "semver": "^7.5.0",
     "shell-quote": "^1",
     "ssh-config": "^5"
   },

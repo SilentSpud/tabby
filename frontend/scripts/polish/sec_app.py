@@ -242,23 +242,62 @@ def plugins(ctx):
 
 
 def network(ctx):
-    """Requests the webview makes to outside services: GitHub releases (release notes), config sync API"""
-    ctx.write_config('enableWelcomeTab: false\nsidebarPlus:\n  enabled: false\n')
+    """Requests to outside services: GitHub releases (release notes) and the config sync API, through
+    Backend.http (`http_request` in Rust, so no CORS), against api.tabby.sh and a local mock sync API"""
+    from syncserver import SyncServer
+    sync = SyncServer()
+    remote = sync.create('Remote probe config', 'terminal:\n  fontSize: 21\nappearance:\n  tabsLocation: bottom\n')
+    ctx.write_config('enableWelcomeTab: false\nsidebarPlus:\n  enabled: false\n'
+                     f'configSync:\n  host: {sync.url}\n  token: {sync.token}\n  auto: false\n')
     app = ctx.start()
     try:
         wait_js(app, f'{APP}.tabs.length > 0', 20)
-        r = app.js("""try { const r = await fetch('https://api.github.com/repos/eugeny/tabby/releases?page=1');
-            const j = await r.json(); return { status: r.status, count: j.length } } catch (e) { return { error: String(e) } }""")
-        ctx.check('network: GitHub releases fetch works from the webview', r.get('status') == 200 and r.get('count', 0) > 0, r)
         app.js("""const s = h.get(h.core.AppService); const comp = h.settings?.ReleaseNotesComponent;
             if (comp) s.openNewTabRaw({ type: comp }); return !!comp""")
         ok = wait_js(app, "document.querySelectorAll('.release-notes h1').length > 0", 20)
-        ctx.check('network: the release notes tab shows releases', ok)
+        ctx.check('network: the release notes tab shows releases (Backend.http)', ok)
         ctx.shot('release-notes')
-        r = app.js("""try { const r = await fetch('https://api.tabby.sh/api/1/user', { headers: { Authorization: 'Bearer invalid' } });
-            return { status: r.status } } catch (e) { return { error: String(e) } }""")
-        # Known gap (notes/w3-polish.md): api.tabby.sh refuses the CORS preflight, so this is
-        # reported, not checked, until sync goes through a Rust HTTP command
-        print(f"INFO network: config sync API from the webview: {r}", flush=True)
+
+        r = app.js("""try { const r = await h.get(h.core.Backend).http.request({ url: 'https://api.tabby.sh/api/1/user',
+            headers: { Authorization: 'Bearer invalid' } }); return { status: r.status } } catch (e) { return { error: String(e), kind: e.kind } }""")
+        ctx.check('network: api.tabby.sh answers through Backend.http (no CORS preflight)', isinstance(r.get('status'), int), r)
+        r = app.js(f"""try {{ const r = await fetch('{sync.url}/api/1/user', {{ headers: {{ Authorization: 'Bearer x' }} }});
+            return {{ status: r.status }} }} catch (e) {{ return {{ error: String(e) }} }}""")
+        print(f'INFO network: plain webview fetch to the mock sync API (expected to fail CORS): {r}', flush=True)
+
+        open_settings_page(ctx, app, 'Config sync')
+        ok = wait_js(app, "[...document.querySelectorAll('.config-sync-settings-tab .list-group-item')]"
+                          ".some(x => x.textContent.includes('Remote probe config'))", 20)
+        ctx.check('config sync: the settings page lists the remote configs', ok)
+        ctx.check('config sync: the token is shown as valid',
+                  wait_js(app, "document.querySelector('.config-sync-settings-tab .fa-check.text-success')", 10))
+        ctx.shot('config-sync')
+
+        r = app.js("""const sync = h.get(h.settings.ConfigSyncService)
+            const created = await sync.createNewConfig('Created by probe')
+            sync.setConfig(created)
+            await sync.upload()
+            return created.id""")
+        uploaded = sync.configs.get(r, {}).get('content', '')
+        ctx.check('config sync: upload sends the local config without configSync',
+                  'enableWelcomeTab: false' in uploaded and 'configSync' not in uploaded, uploaded[:200])
+
+        app.js(f"""const sync = h.get(h.settings.ConfigSyncService)
+            sync.setConfig(await sync.getConfig({remote['id']}))
+            await sync.download()
+            return true""")
+        local = ctx.read_config()
+        fs = app.js("return h.get(h.core.ConfigService).store.terminal.fontSize")
+        ctx.check('config sync: download applies the remote config and keeps the sync settings',
+                  'fontSize: 21' in local and sync.url in local and fs == 21, {'fontSize': fs})
+
+        app.js(f"""const sync = h.get(h.settings.ConfigSyncService)
+            await sync.delete({{ id: {r} }}); return true""")
+        ctx.check('config sync: delete removes the remote config', r not in sync.configs)
+        methods = [x['method'] for x in sync.log]
+        # The one OPTIONS is the plain webview fetch above (its CORS preflight); Backend.http sends none
+        ctx.check('config sync: every API request carries the token',
+                  all(x['auth'] == f'Bearer {sync.token}' for x in sync.log if x['method'] != 'OPTIONS'), methods)
     finally:
         app.quit()
+        sync.close()

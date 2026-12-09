@@ -161,14 +161,18 @@ fn on_loaded<R: Runtime>(window: &WebviewWindow<R>) {
     }
 }
 
-/// `nativeTheme.themeSource` (Electron only did this on macOS).
+/// `nativeTheme.themeSource` (Electron only did this on macOS). On Linux it also sets GTK's dark
+/// preference, so native context menus and dialogs follow the app's color scheme
+/// (see [`crate::platform::linux`]). Windows keeps following the system, as Electron did.
 pub fn set_dark_mode<R: Runtime>(window: &WebviewWindow<R>, mode: &str) {
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
         let theme = match mode {
             "light" => Some(tauri::Theme::Light),
             "auto" => None,
             _ => Some(tauri::Theme::Dark),
         };
+        #[cfg(target_os = "linux")]
+        let _ = window.run_on_main_thread(crate::platform::linux::ensure_gtk_theme_installed);
         let _ = window.set_theme(theme);
     }
 }

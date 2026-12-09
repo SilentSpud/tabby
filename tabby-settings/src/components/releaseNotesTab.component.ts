@@ -1,5 +1,5 @@
 import { marked } from 'marked'
-import { Injectable, Injector, BaseTabComponent, TranslateService, Version, _ } from 'tabby-core'
+import { Backend, Injectable, Injector, BaseTabComponent, TranslateService, Version, _ } from 'tabby-core'
 import { sanitizeHtml } from '../sanitize'
 import { ReleaseNotesView } from './releaseNotesTab.view'
 
@@ -22,7 +22,7 @@ export class ReleaseNotesComponent extends BaseTabComponent {
     private lastPage = 0
     private loading = false
 
-    constructor (translate: TranslateService, injector: Injector) {
+    constructor (translate: TranslateService, injector: Injector, private backend: Backend) {
         super(injector)
         this.setTitle(translate.instant(_('Release notes')))
         this.loadReleases(1)
@@ -34,10 +34,14 @@ export class ReleaseNotesComponent extends BaseTabComponent {
         }
         this.loading = true
         try {
-            const response = await fetch(`https://api.github.com/repos/eugeny/tabby/releases?page=${page}`, {
+            const response = await this.backend.http.request({
+                url: `https://api.github.com/repos/eugeny/tabby/releases?page=${page}`,
                 headers: { Accept: 'application/vnd.github.v3+json' },
             })
-            const releases = await response.json()
+            if (response.status !== 200) {
+                throw new Error(`GitHub answered ${response.status} ${response.statusText}`)
+            }
+            const releases = JSON.parse(response.body)
             this._releases = this._releases.concat(releases.map(r => ({
                 name: r.name,
                 version: r.tag_name,
