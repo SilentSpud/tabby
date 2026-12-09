@@ -165,3 +165,75 @@ async fn sftp_closed_on_disconnect() {
         assert!(m.sftp_file_read(f, 10).await.is_err());
     }
 }
+
+/// SFTP upload/download speed through `SshManager` against a local sshd, next to `scp` with the
+/// same server (docs/migration/sweeps/perf.md):
+/// `cargo test --release -p tabby-ssh --test sftp -- --ignored --nocapture sftp_throughput`
+#[tokio::test]
+#[ignore]
+async fn sftp_throughput() {
+    require_sshd!();
+    let sshd = Sshd::start();
+    let m = SshManager::new();
+    let (id, _events) = login(&m, &sshd).await;
+    let ch = m.open_session_channel(id).await.unwrap();
+    let (on_event, _sftp_events) = sink::<SftpEvent>();
+    let sftp = m.sftp_start(ch, on_event).await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let base = std::fs::canonicalize(root.path()).unwrap();
+    let remote = format!("{}/big", base.to_str().unwrap());
+    const SIZE: usize = 128 << 20;
+    // Same chunk size as tabby-ssh's SFTP transfers (src/session/sftp.ts)
+    const CHUNK: usize = 256 * 1024;
+    let data: Vec<u8> = (0..SIZE).map(|i| (i * 31 % 251) as u8).collect();
+    let mb = SIZE as f64 / 1048576.0;
+
+    let start = std::time::Instant::now();
+    let f = m.sftp_open(sftp, &remote, WRITE | CREATE | TRUNCATE).await.unwrap();
+    for chunk in data.chunks(CHUNK) {
+        m.sftp_file_write(f, chunk).await.unwrap();
+    }
+    m.sftp_file_close(f).await.unwrap();
+    let up = start.elapsed().as_secs_f64();
+
+    let start = std::time::Instant::now();
+    let f = m.sftp_open(sftp, &remote, READ).await.unwrap();
+    let mut total = 0;
+    loop {
+        let chunk = m.sftp_file_read(f, CHUNK).await.unwrap();
+        if chunk.is_empty() {
+            break;
+        }
+        total += chunk.len();
+    }
+    m.sftp_file_close(f).await.unwrap();
+    let down = start.elapsed().as_secs_f64();
+    assert_eq!(total, SIZE);
+
+    let local = base.join("local");
+    let port = sshd.port.to_string();
+    let key = sshd.key("id_ed25519");
+    let scp = |from: String, to: String| {
+        let start = std::time::Instant::now();
+        let ok = std::process::Command::new("scp")
+            .args([
+                "-q", "-P", &port, "-i", &key, "-o", "StrictHostKeyChecking=no",
+                "-o", "UserKnownHostsFile=/dev/null", &from, &to,
+            ])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        ok.then(|| start.elapsed().as_secs_f64())
+    };
+    let scp_down = scp(format!("{}@127.0.0.1:{remote}", sshd.user), local.to_str().unwrap().into());
+    let scp_up = scp(local.to_str().unwrap().into(), format!("{}@127.0.0.1:{remote}.2", sshd.user));
+    let rate = |s: Option<f64>| s.map(|s| format!("{:.0} MB/s", mb / s)).unwrap_or("n/a".into());
+    println!(
+        "SFTP {mb} MB in {} KB chunks: upload {:.0} MB/s, download {:.0} MB/s; scp: upload {}, download {}",
+        CHUNK / 1024,
+        mb / up,
+        mb / down,
+        rate(scp_up),
+        rate(scp_down)
+    );
+}
