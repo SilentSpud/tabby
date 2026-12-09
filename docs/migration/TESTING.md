@@ -67,7 +67,8 @@ All are Linux and headless (Xvfb). Build the frontend and app first
 | `frontend/scripts/connectionsProbe.sh` | SSH key auth and host key prompt, SFTP, telnet, serial |
 | `tabby-tauri/e2e/run.sh` | PTY and TCP streams through the real IPC (builds its own page into a debug binary) |
 | `tabby-tauri/e2e/app-shell.sh` | CLI, second instance, `tabby://` URLs, window commands, relaunch |
-| `TABBY_BOOT_PROBE`, `TABBY_TERMINAL_PROBE`, `TABBY_SIDEBAR_PROBE` | environment-gated self-tests (see `notes/final.md` for the command lines) |
+| `TABBY_BOOT_PROBE`, `TABBY_TERMINAL_PROBE`, `TABBY_SIDEBAR_PROBE` | environment-gated self-tests |
+| `frontend/scripts/realAppProbes.sh <repo> <log-dir>` | all of the above plus the bundle probes, against `target/release/tabby` |
 | `tabby-web/test/e2e/run.sh`, `tabby-web-demo/test/e2e/run.sh` | the web flavour and the demo in WebKit |
 
 ## 2. Manual test checklist

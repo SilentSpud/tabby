@@ -95,7 +95,39 @@ the stray `org.tabby` folders, recovered split titles, WebKitGTK number spinners
 
 ## Fresh-clone verification
 
-RESULTS_PLACEHOLDER
+Fresh `git clone --branch migration/ws-final` at `3b211ac9` (all code changes; only docs and the
+probe runner came after) into an empty directory, on this Ubuntu 26.04 machine,
+`CARGO_BUILD_JOBS=6`.
+
+| Step | Result |
+|---|---|
+| `bun install --frozen-lockfile` | ok |
+| `bun run typecheck` | ok |
+| `bun run lint` | ok: 0 errors, the 54 reviewed Solid warnings |
+| `bun run test` | ok: vitest 219/219, node unit 223/223, ssh-term 31/31, `cargo test --workspace` all ok |
+| `bun run build` | ok (typings + `tauri build --no-bundle`, release) |
+| `bun run build:web`, `bun run build:demo` | ok |
+| `bun run tauri build --bundles deb,appimage` | ok: `Tabby_1.0.0-alpha.1_amd64.deb` (25 MB), `.AppImage` (104 MB) |
+| `git status` after all builds | clean |
+
+Real-app probes against that release build (`frontend/scripts/realAppProbes.sh`, added here;
+`TABBY_BIN=target/release/tabby` where a script takes a binary):
+
+| Probe | Result |
+|---|---|
+| `scripts/probe-bundle.sh` on the .deb and the AppImage (boot probe, PTY, config in `~/.config/tabby`) | PASS, PASS |
+| Boot probe (`TABBY_BOOT_PROBE`, with `TABBY_BOOT_PROBE_UI=1`) | PASS |
+| Terminal probe (`TABBY_TERMINAL_PROBE`, WebGL) | PASS |
+| Sidebar probe step 1 and step 2 (restart) | PASS, PASS. The first run failed because my fixture nested Staging inside Prod; re-run with the documented fixture (Prod > Nested, Staging), which the script now writes |
+| `frontend/scripts/connectionsProbe.sh` (SSH key auth + host key, SFTP, telnet, serial) | PASS |
+| `tabby-tauri/e2e/app-shell.sh` (CLI, second instance, `tabby://`, window commands, relaunch) | PASS |
+| `frontend/scripts/polish/run.py` (all sections, real X input) | PASS: 105 checks, 0 failures |
+| `tabby-web/test/e2e/run.sh` | PASS |
+| `tabby-web-demo/test/e2e/run.sh` | PASS |
+| `tabby-tauri/e2e/run.sh` (streams; builds its own page into a debug binary) | PASS |
+
+Not run: anything on macOS or Windows, arm64, signing, the updater against a real host (see
+`../TESTING.md`).
 
 ## Shared files touched
 
@@ -104,3 +136,5 @@ RESULTS_PLACEHOLDER
 - `tabby-core/src/api/backend.ts`, `tabby-tauri/{package.json,src/backend.ts,src/version.ts,src/services/updater.service.ts}`,
   `bun.lock` (one line: semver for tabby-tauri).
 - `docs/migration/{CONTRACTS,RELEASE_NOTES,STATUS,TESTING}.md`.
+- New harness pieces: `frontend/scripts/polish/syncserver.py`, the `network` section of
+  `sec_app.py`, `frontend/scripts/realAppProbes.sh`.
