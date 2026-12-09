@@ -3,7 +3,7 @@
 //! It serializes as `{ kind: string, message: string }` (CONTRACTS 2), which the frontend
 //! surfaces as `BackendError`.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::fmt;
 
 /// Error returned by Tabby commands. `kind` is a short machine-readable category, `message`
@@ -103,6 +103,43 @@ impl From<&str> for Error {
     fn from(message: &str) -> Self {
         Self::other(message)
     }
+}
+
+/// Serializes an error as `{ kind, message }`, the IPC error shape (CONTRACTS 2).
+///
+/// Crates with their own error enum (tabby-net, tabby-serial, ...) implement `Serialize` with
+/// [`impl_ipc_error_serialize!`](crate::impl_ipc_error_serialize) instead of by hand.
+pub fn serialize_ipc_error<S: Serializer>(kind: &str, message: &str, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    use serde::ser::SerializeStruct;
+    let mut s = serializer.serialize_struct("Error", 2)?;
+    s.serialize_field("kind", kind)?;
+    s.serialize_field("message", message)?;
+    s.end()
+}
+
+/// Implements `serde::Serialize` as `{ kind, message }` for an error type with a
+/// `fn kind(&self) -> &str` method and a `Display` impl (the message).
+///
+/// ```
+/// #[derive(Debug)]
+/// struct MyError;
+/// impl MyError { fn kind(&self) -> &str { "mine" } }
+/// impl std::fmt::Display for MyError {
+///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("oops") }
+/// }
+/// tabby_stream::impl_ipc_error_serialize!(MyError);
+///
+/// assert_eq!(serde_json::to_string(&MyError).unwrap(), r#"{"kind":"mine","message":"oops"}"#);
+/// ```
+#[macro_export]
+macro_rules! impl_ipc_error_serialize {
+    ($ty:ty) => {
+        impl ::serde::Serialize for $ty {
+            fn serialize<S: ::serde::Serializer>(&self, serializer: S) -> ::std::result::Result<S::Ok, S::Error> {
+                $crate::error::serialize_ipc_error(self.kind(), &self.to_string(), serializer)
+            }
+        }
+    };
 }
 
 #[cfg(test)]

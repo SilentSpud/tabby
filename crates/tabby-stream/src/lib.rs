@@ -74,7 +74,7 @@
 //! [`registration`].
 
 pub mod commands;
-mod error;
+pub mod error;
 pub mod flow;
 pub mod io;
 mod output;
