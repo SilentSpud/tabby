@@ -20,6 +20,27 @@ export class SSHKnownHostsService {
         return this.config.store.ssh.knownHosts.find(x => x.host === selector.host && x.port === selector.port && x.type === selector.type) ?? null
     }
 
+    /**
+     * Keys remembered for the same host and port under other key types. A server that suddenly
+     * offers a key of another type is as suspicious as a changed key: a man in the middle picks
+     * whichever type has no remembered key.
+     */
+    getOtherTypesFor (selector: KnownHostSelector): KnownHost[] {
+        return this.config.store.ssh.knownHosts.filter(x => x.host === selector.host && x.port === selector.port && x.type !== selector.type)
+    }
+
+    /**
+     * The remembered keys that `digest` contradicts: the key of the same type if it differs or,
+     * if no key of this type is known, the keys of other types.
+     */
+    getContradictedKeys (selector: KnownHostSelector, digest: string): KnownHost[] {
+        const known = this.getFor(selector)
+        if (known) {
+            return known.digest !== digest ? [known] : []
+        }
+        return this.getOtherTypesFor(selector)
+    }
+
     async store (selector: KnownHostSelector, digest: string): Promise<void> {
         const existing = this.getFor(selector)
         if (existing) {

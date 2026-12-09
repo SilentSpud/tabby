@@ -29,10 +29,17 @@ function typeInto (input: HTMLInputElement, value: string) {
 }
 
 describe('HostKeyPromptModal', () => {
-    async function open (known: { digest: string } | null) {
-        const store = vi.fn(async () => undefined)
+    async function open (known: { digest: string } | null, otherTypes: { type: string, digest: string }[] = []) {
+        const knownHosts = [
+            ...known ? [{ host: 'h', port: 22, type: 'ssh-ed25519', ...known }] : [],
+            ...otherTypes.map(x => ({ host: 'h', port: 22, ...x })),
+            // Another port of the same host is a different server
+            { host: 'h', port: 2222, type: 'ecdsa-sha2-nistp256', digest: 'OTHERPORT' },
+        ]
+        const service = new SSHKnownHostsService({ store: { ssh: { knownHosts } }, save: () => undefined } as any)
+        const store = vi.spyOn(service, 'store').mockResolvedValue(undefined)
         mounted = mount(() => <ModalHost />, [
-            { provide: SSHKnownHostsService, useValue: { getFor: () => known && { host: 'h', port: 22, type: 'ssh-ed25519', ...known }, store } },
+            { provide: SSHKnownHostsService, useValue: service },
         ])
         const ref = mounted.injector.get(ModalService).open(HostKeyPromptModal, {
             selector: { host: 'h', port: 22, type: 'ssh-ed25519' },
@@ -60,6 +67,23 @@ describe('HostKeyPromptModal', () => {
         buttons[2].click()
         await expect(ref.result).resolves.toBe(false)
         expect(store).not.toHaveBeenCalled()
+    })
+
+    it('warns when the host offers a key of a type it never used before', async () => {
+        const { ref, store } = await open(null, [{ type: 'rsa-sha2-512', digest: 'RSADIGEST' }])
+        expect(document.querySelector('.alert-danger')).not.toBeNull()
+        expect(document.querySelector('.known-digest')!.textContent).toBe('RSADIGEST')
+        expect(document.querySelector('.modal-body .badge.text-bg-danger')!.textContent).toBe('rsa-sha2-512')
+        expect(document.querySelectorAll<HTMLButtonElement>('.modal-footer button')[0].classList.contains('btn-danger')).toBe(true)
+        document.querySelectorAll<HTMLButtonElement>('.modal-footer button')[2].click()
+        await expect(ref.result).resolves.toBe(false)
+        expect(store).not.toHaveBeenCalled()
+    })
+
+    it('does not warn about other key types when this type is already known', async () => {
+        await open({ digest: 'NEWDIGEST' }, [{ type: 'rsa-sha2-512', digest: 'RSADIGEST' }])
+        expect(document.querySelector('.alert-danger')).toBeNull()
+        expect(document.querySelector('.known-digest')).toBeNull()
     })
 
     it('accepts once without saving', async () => {

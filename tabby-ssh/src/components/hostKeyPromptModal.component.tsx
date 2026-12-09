@@ -1,4 +1,4 @@
-import { Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { useActiveModal, useService, useTranslate } from 'tabby-core'
 import { KnownHostSelector, SSHKnownHostsService } from '../services/sshKnownHosts.service'
 
@@ -17,8 +17,8 @@ export function HostKeyPromptModal (props: HostKeyPromptModalProps) {
     const modal = useActiveModal<boolean>()
     const knownHosts = useService(SSHKnownHostsService)
     // Read once, as ngOnInit did: saving the key must not flip the warning while the modal closes
-    const knownHost = knownHosts.getFor(props.selector)
-    const isMismatched = !!knownHost && knownHost.digest !== props.digest
+    const previousKeys = knownHosts.getContradictedKeys(props.selector, props.digest)
+    const isMismatched = previousKeys.length > 0
 
     const accept = () => modal.close(true)
     const acceptAndSave = async () => {
@@ -38,13 +38,15 @@ export function HostKeyPromptModal (props: HostKeyPromptModalProps) {
                     <strong>{t('Warning: remote host\'s key has suddenly changed!')}</strong>
                     <div>{t('You could be under a man-in-the-middle attack right now, or the host key could have just been changed.')}</div>
                 </div>
-                <div class='mb-3'>
-                    <div class='d-flex align-items-center'>
-                        <label>{t('Last known host key fingerprint')}</label>
-                        <div class='badge text-bg-danger ms-auto'>{props.selector.type}</div>
+                <For each={previousKeys}>{key =>
+                    <div class='mb-3'>
+                        <div class='d-flex align-items-center'>
+                            <label>{t('Last known host key fingerprint')}</label>
+                            <div class='badge text-bg-danger ms-auto'>{key.type}</div>
+                        </div>
+                        <code class='known-digest'>{key.digest}</code>
                     </div>
-                    <code class='known-digest'>{knownHost?.digest}</code>
-                </div>
+                }</For>
             </Show>
 
             <div class='mb-3'>
