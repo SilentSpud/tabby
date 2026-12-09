@@ -91,7 +91,7 @@ async function loadPlatform (): Promise<PlatformChoice> {
         tauri.forwardConsoleToLog()
         registerSharedModule('tabby-tauri', tauri)
         // SSH importers, private key locator and SFTP "edit locally"; imports the tabby-local integrations
-        const integrations = await import('../../tabby-tauri/src/integrations')
+        const integrations = await import('tabby-tauri/integrations')
         return {
             plugin: tauri.tauriPlugin,
             extras: [integrations.tauriIntegrationsPlugin],
