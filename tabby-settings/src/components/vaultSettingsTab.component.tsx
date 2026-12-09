@@ -10,7 +10,7 @@ import { ShowSecretModal } from './showSecretModal.component'
 import { FormLine } from './settingsForm'
 
 /** Human-readable name of a vault secret */
-export function getSecretLabel (translate: TranslateService, secret: VaultSecret): string {
+function getSecretLabel (translate: TranslateService, secret: VaultSecret): string {
     const key = secret.key as any
     if (secret.type === 'ssh:password') {
         return translate.instant('SSH password for {user}@{host}:{port}', key)

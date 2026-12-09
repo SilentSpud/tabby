@@ -11,7 +11,7 @@ export interface Bounds {
 }
 
 /** Label of the first window; other windows are `main-<n>` */
-export const MAIN_WINDOW_LABEL = 'main'
+const MAIN_WINDOW_LABEL = 'main'
 
 @Injectable({ providedIn: 'root' })
 export class TauriHostWindow extends HostWindowService {

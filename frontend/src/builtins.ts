@@ -17,7 +17,7 @@ import betterSidebarPlugin from 'tabby-better-sidebar'
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
  * and the initial language (was LocaleService's job at startup).
  */
-export const frontendPlugin = definePlugin({
+const frontendPlugin = definePlugin({
     id: 'tabby-frontend',
     imports: [coreUIPlugin],
     async bootstrap (injector) {

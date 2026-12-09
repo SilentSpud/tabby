@@ -17,8 +17,8 @@ import { sanitiseIcon } from './iconSanitize'
  * so there is nothing secret to strip on the way out or the way back in.
  */
 
-export const SHARE_FORMAT = 'tabby-better-sidebar/workspace'
-export const SHARE_VERSION = 1
+const SHARE_FORMAT = 'tabby-better-sidebar/workspace'
+const SHARE_VERSION = 1
 
 /**
  * What travels. No `id` — a pasted workspace always gets a fresh one, exactly

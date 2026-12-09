@@ -1,6 +1,6 @@
 /**
  * Platform for `vite dev` in a plain browser: just enough for tabby-core to
- * boot. Config lives in localStorage (same key as `BrowserBootBackend`),
+ * boot. Config lives in localStorage (`CONFIG_STORAGE_KEY`),
  * nothing native is available. Not shipped in the Tauri app (entry.tsx picks
  * the Tauri plugin when `__TAURI_INTERNALS__` is present).
  */
@@ -37,7 +37,7 @@ function writeStoredConfig (content: string): void {
     }
 }
 
-export class BrowserBackend extends Backend {
+class BrowserBackend extends Backend {
     streams: StreamsAPI = {
         openPty: notSupported('Local terminals'),
         restorePty: async () => null,
@@ -107,7 +107,7 @@ export class BrowserBackend extends Backend {
 }
 
 @Injectable()
-export class BrowserPlatformService extends PlatformService {
+class BrowserPlatformService extends PlatformService {
     async readClipboard (): Promise<string> {
         return navigator.clipboard?.readText() ?? ''
     }
@@ -159,7 +159,7 @@ export class BrowserPlatformService extends PlatformService {
 }
 
 @Injectable()
-export class BrowserHostWindowService extends HostWindowService {
+class BrowserHostWindowService extends HostWindowService {
     get isFullscreen (): boolean {
         this.windowState.track()
         return !!document.fullscreenElement
@@ -213,20 +213,20 @@ export class BrowserHostAppService extends HostAppService {
 }
 
 @Injectable()
-export class BrowserLogService extends LogService {
+class BrowserLogService extends LogService {
     create (name: string): Logger {
         return new ConsoleLogger(name)
     }
 }
 
 @Injectable()
-export class BrowserUpdaterService extends UpdaterService {
+class BrowserUpdaterService extends UpdaterService {
     async check (): Promise<boolean> { return false }
     async update (): Promise<void> { }
 }
 
 @Injectable()
-export class BrowserDockingService extends DockingService {
+class BrowserDockingService extends DockingService {
     dock (): void { }
     getScreens (): Screen[] { return [] }
 }

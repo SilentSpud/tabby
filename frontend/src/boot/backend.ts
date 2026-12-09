@@ -2,8 +2,8 @@
  * The part of the native Backend (CONTRACTS 3.1, `tabby-core/src/api/backend.ts`,
  * owned by the ts-backend workstream) the boot sequence needs: the config text
  * and the list of installed plugins. Declared structurally so the real
- * `Backend` satisfies it without this package importing it, and so the app can
- * run in a plain browser with `BrowserBootBackend`.
+ * `Backend` (and the browser platform's) satisfies it without this file
+ * importing it.
  */
 export interface InstalledPlugin {
     /** npm package name, e.g. `tabby-docker` (the Tauri backend's PluginInfo has the short name here) */
@@ -42,36 +42,4 @@ export interface BootBackend {
     plugins: {
         listInstalled (): Promise<InstalledPlugin[]>
     }
-}
-
-const CONFIG_STORAGE_KEY = 'tabby.config.yaml'
-
-/**
- * Development backend for `vite dev` in a browser: config lives in
- * localStorage, there are no installed plugins unless a test page sets
- * `globalThis.__TABBY_DEV_PLUGINS__`.
- */
-export class BrowserBootBackend implements BootBackend {
-    config = {
-        read: async (): Promise<string> => {
-            try {
-                return globalThis.localStorage?.getItem(CONFIG_STORAGE_KEY) ?? ''
-            } catch {
-                return ''
-            }
-        },
-    }
-
-    plugins = {
-        listInstalled: async (): Promise<InstalledPlugin[]> => (globalThis as any).__TABBY_DEV_PLUGINS__ ?? [],
-    }
-}
-
-/**
- * Picks the backend: a platform adapter may set `globalThis.__TABBY_BACKEND__`
- * before the entry runs (the Tauri adapter does this from its own entry
- * script); otherwise the browser stub is used.
- */
-export function resolveBootBackend (): BootBackend {
-    return (globalThis as any).__TABBY_BACKEND__ ?? new BrowserBootBackend()
 }

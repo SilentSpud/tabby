@@ -13,11 +13,10 @@ import {
 import { IPCChannel, TauriIPC } from './ipc'
 import { StreamClient, StreamClosedError, StreamEventMessage } from './streamClient'
 
-export { STREAM_ID_HEADER } from './streamClient'
 /** Headers for raw-body `fs_write_file` calls */
-export const FS_PATH_HEADER = 'x-path'
-export const FS_APPEND_HEADER = 'x-append'
-export const FS_MODE_HEADER = 'x-mode'
+const FS_PATH_HEADER = 'x-path'
+const FS_APPEND_HEADER = 'x-append'
+const FS_MODE_HEADER = 'x-mode'
 
 /** Converts what a raw Channel/command delivers (ArrayBuffer, or JSON number[] as a fallback) to bytes */
 export function toUint8Array (data: unknown): Uint8Array {
@@ -40,7 +39,7 @@ export function toUint8Array (data: unknown): Uint8Array {
 }
 
 /** Invokes a command, converting rejections into `BackendError` */
-export async function call<T> (ipc: TauriIPC, cmd: string, args?: Parameters<TauriIPC['invoke']>[1], options?: Parameters<TauriIPC['invoke']>[2]): Promise<T> {
+async function call<T> (ipc: TauriIPC, cmd: string, args?: Parameters<TauriIPC['invoke']>[1], options?: Parameters<TauriIPC['invoke']>[2]): Promise<T> {
     try {
         return await ipc.invoke<T>(cmd, args, options)
     } catch (error) {
@@ -222,7 +221,7 @@ async function openStream<R extends { id: number }> (stream: TauriStream, opener
 
 type ChildProcessesReply = boolean|ChildProcessInfo[]|{ command?: string, pid?: number, ppid?: number }[]
 
-export class TauriPtyStream extends TauriStream implements PtyStream {
+class TauriPtyStream extends TauriStream implements PtyStream {
     pid = 0
 
     get restoreToken (): string {
@@ -258,7 +257,7 @@ export class TauriPtyStream extends TauriStream implements PtyStream {
     }
 }
 
-export class TauriTcpConnection extends TauriStream implements TcpConnection {
+class TauriTcpConnection extends TauriStream implements TcpConnection {
     remoteAddress?: string
     remotePort?: number
 }
@@ -268,7 +267,7 @@ interface ListenerEvent {
     data?: any
 }
 
-export class TauriTcpListener implements TcpListener {
+class TauriTcpListener implements TcpListener {
     listenerId = -1
     host = ''
     port = 0
@@ -338,7 +337,7 @@ export class TauriTcpListener implements TcpListener {
     }
 }
 
-export class TauriStreamsAPI implements StreamsAPI {
+class TauriStreamsAPI implements StreamsAPI {
     constructor (private ipc: TauriIPC) { }
 
     async openPty (options: PtySpawnOptions): Promise<PtyStream> {
@@ -536,7 +535,7 @@ class TauriProcessAPI implements ProcessAPI {
     }
 }
 
-export class TauriPluginsAPI implements PluginsAPI {
+class TauriPluginsAPI implements PluginsAPI {
     constructor (private ipc: TauriIPC) { }
 
     listInstalled (): Promise<InstalledPluginInfo[]> { return call(this.ipc, 'plugins_list_installed') }

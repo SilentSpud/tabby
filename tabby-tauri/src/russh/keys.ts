@@ -52,7 +52,7 @@ function blobAlgorithm (blob: Uint8Array): string {
     return new TextDecoder().decode(name)
 }
 
-export function publicKeyFromBlob (blob: Uint8Array): SshPublicKey {
+function publicKeyFromBlob (blob: Uint8Array): SshPublicKey {
     const digest = base64Encode(sha256(blob)).replace(/=+$/, '')
     return new SshPublicKey({
         algorithm: blobAlgorithm(blob),

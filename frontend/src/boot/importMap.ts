@@ -10,19 +10,6 @@
  */
 export const SHARED_GLOBAL = '__tabbyShared__'
 
-/** Specifiers listed in CONTRACTS 3.5, plus their subpaths in use */
-export const SHARED_SPECIFIERS = [
-    'solid-js',
-    '@solidjs/web',
-    'rxjs',
-    'rxjs/operators',
-    'tabby-core',
-    'tabby-terminal',
-    'tabby-settings',
-    'tabby-ssh',
-    'tabby-local',
-] as const
-
 export type SharedModules = Record<string, Record<string, unknown>>
 
 function sharedRegistry (): SharedModules {
@@ -40,7 +27,7 @@ export function registerSharedModule (specifier: string, namespace: Record<strin
     sharedRegistry()[specifier] = namespace
 }
 
-export function getSharedModules (): SharedModules {
+function getSharedModules (): SharedModules {
     return sharedRegistry()
 }
 

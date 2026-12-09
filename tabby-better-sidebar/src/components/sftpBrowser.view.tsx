@@ -14,7 +14,7 @@ import { SidebarPlusSftpBrowserComponent } from './sftpBrowser.component'
  * ReactiveController), so they re-render after every gesture, timer and
  * SFTP answer the way Angular's change detection did.
  */
-export function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserComponent }): JSX.Element {
+function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserComponent }): JSX.Element {
     const ctrl = props.ctrl
     const i18n = useService(SidebarPlusI18nService)
     const t = (key: string, params?: Record<string, any>) => i18n.t(key, params)

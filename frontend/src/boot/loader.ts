@@ -25,7 +25,7 @@ export type ProgressCallback = (current: number, total: number) => void
  * which Vite's own bundle already did, and WebKit has no dynamic import
  * maps). Loaded lazily, only when there are third-party plugins.
  */
-export async function esModuleShimsImporter (): Promise<ModuleImporter> {
+async function esModuleShimsImporter (): Promise<ModuleImporter> {
     const g = globalThis as any
     g.esmsInitOptions = { ...g.esmsInitOptions, shimMode: true, mapOverrides: true }
     await import('es-module-shims')

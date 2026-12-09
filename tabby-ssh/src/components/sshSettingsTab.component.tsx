@@ -103,6 +103,3 @@ export function SSHSettingsTab () {
         <div class='alert alert-info'>{t('SSH connection management is now done through the "Profiles & connections" tab')}</div>
     </div>
 }
-
-/** @deprecated Angular-era name */
-export const SSHSettingsTabComponent = SSHSettingsTab

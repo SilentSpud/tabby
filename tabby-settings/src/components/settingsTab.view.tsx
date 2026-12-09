@@ -71,7 +71,7 @@ export function SettingsTabView (props: TabViewProps<SettingsTabComponent>): JSX
 }
 
 /** The "Application" page */
-export function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element {
+function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element {
     const t = useTranslate()
     const tab = props.tab
     const store = () => tab.config.store
@@ -210,7 +210,7 @@ export function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.
 }
 
 /** The "Config file" page: raw YAML editor with the defaults beside it */
-export function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
+function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
     const t = useTranslate()
     const tab = props.tab
     const [content, setContent] = createSignal(untrack(() => tab.readConfigFile()))

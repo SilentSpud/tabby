@@ -16,7 +16,7 @@ import deepmerge from 'deepmerge'
 
 export const configMerge = (a, b) => deepmerge(a, b, { arrayMerge: (_d, s) => s })
 
-export const configMergeByDefault = (a, b) => deepmerge(a, b)
+const configMergeByDefault = (a, b) => deepmerge(a, b)
 
 const LATEST_VERSION = 1
 

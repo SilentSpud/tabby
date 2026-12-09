@@ -46,7 +46,7 @@ export const SIDEBAR_PANEL_TOKEN = 'BetterPanelContribution:sidebar'
  * "Better X" plugin must be added here (and in the other plugins' copies of
  * this list) to take part in the unified tab.
  */
-export const KNOWN_PANEL_TOKENS = [
+const KNOWN_PANEL_TOKENS = [
     SIDEBAR_PANEL_TOKEN,
     'BetterPanelContribution:vault',
 ]

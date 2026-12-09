@@ -4,19 +4,19 @@ import { Dropdown, _, useTranslate } from 'tabby-core'
 import type { InputMode, OutputMode, NewlineMode, StreamProcessingOptions } from '../middleware/streamProcessing'
 export type { InputMode, OutputMode, NewlineMode, StreamProcessingOptions }
 
-export const INPUT_MODES: { key: InputMode, name: string, description: string }[] = [
+const INPUT_MODES: { key: InputMode, name: string, description: string }[] = [
     { key: null, name: _('Normal'), description: _('Input is sent as you type') },
     { key: 'local-echo', name: _('Local echo'), description: _('Immediately echoes your input locally') },
     { key: 'readline', name: _('Line by line'), description: _('Line editor, input is sent after you press Enter') },
     { key: 'readline-hex', name: _('Hexadecimal'), description: _('Send bytes by typing in hex values') },
 ]
 
-export const OUTPUT_MODES: { key: OutputMode, name: string, description: string }[] = [
+const OUTPUT_MODES: { key: OutputMode, name: string, description: string }[] = [
     { key: null, name: _('Normal'), description: _('Output is shown as it is received') },
     { key: 'hex', name: _('Hexadecimal'), description: _('Output is shown as a hexdump') },
 ]
 
-export const NEWLINE_MODES: { key: NewlineMode, name: string }[] = [
+const NEWLINE_MODES: { key: NewlineMode, name: string }[] = [
     { key: null, name: _('Keep') },
     { key: 'strip', name: _('Strip') },
     { key: 'cr', name: _('Force CR') },

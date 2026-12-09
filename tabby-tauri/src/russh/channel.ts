@@ -13,7 +13,7 @@ export type BridgeTarget =
     | { kind: 'agent', agent: AgentConnectionSpec }
 
 /** The per-channel subjects (npm russh keeps these in `ClientEventInterface`). */
-export class ChannelSubjects {
+class ChannelSubjects {
     readonly data = new BufferedSubject<Uint8Array>()
     readonly extendedData = new BufferedSubject<[number, Uint8Array]>()
     readonly eof = new BufferedSubject<void>()

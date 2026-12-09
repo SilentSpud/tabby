@@ -14,7 +14,7 @@ export interface NormalizedHotkey {
     isDuplicate: boolean
 }
 
-export function normalizeHotkeys (hotkeys: Hotkey[]): NormalizedHotkey[] {
+function normalizeHotkeys (hotkeys: Hotkey[]): NormalizedHotkey[] {
     return hotkeys.map(hotkey => ({ ...hotkey, strokes: typeof hotkey.strokes === 'string' ? [hotkey.strokes] : hotkey.strokes }))
 }
 

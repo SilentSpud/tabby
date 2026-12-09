@@ -21,7 +21,7 @@ export interface PasteGroupModalProps {
 }
 
 /** Escapes a user-typed name before it is spliced into translated markup. */
-export function escapeHtml (text: string): string {
+function escapeHtml (text: string): string {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 

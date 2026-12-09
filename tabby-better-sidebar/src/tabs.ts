@@ -76,7 +76,7 @@ export function isLiveSSHTab (tab: SSHTabComponent): boolean {
  * on the AppService, then move focus *inside* it with `SplitTabComponent.focus()`
  * — and `getAllOpenTabs()` deliberately drops the parent link.
  */
-export function findParentSplit (app: AppService, tab: BaseTabComponent): SplitTabComponent|null {
+function findParentSplit (app: AppService, tab: BaseTabComponent): SplitTabComponent|null {
     for (const candidate of app.tabs) {
         if (candidate instanceof SplitTabComponent && candidate.getAllTabs().includes(tab)) {
             return candidate
