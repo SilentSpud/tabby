@@ -1,9 +1,5 @@
 import { Injectable, TranslateService } from 'tabby-core'
 
-import fr_FR from './fr-FR'
-import es_ES from './es-ES'
-import de_DE from './de-DE'
-import zh_CN from './zh-CN'
 
 /**
  * Plugin UI translations, grafted onto Tabby's own mechanism.
@@ -31,11 +27,12 @@ import zh_CN from './zh-CN'
  * make the locale exist in `translate.langs`, which is exactly what the
  * `merge()` comment below explains must not happen.
  */
-const TABLES: Record<string, Record<string, string>> = {
-    'fr-FR': fr_FR,
-    'es-ES': es_ES,
-    'de-DE': de_DE,
-    'zh-CN': zh_CN,
+const TABLES: Record<string, () => Promise<{ default: Record<string, string> }>> = {
+    // Loaded on demand: together they are ~165 KB of the startup bundle
+    'fr-FR': () => import('./fr-FR'),
+    'es-ES': () => import('./es-ES'),
+    'de-DE': () => import('./de-DE'),
+    'zh-CN': () => import('./zh-CN'),
 }
 
 @Injectable({ providedIn: 'root' })
@@ -54,7 +51,7 @@ export class SidebarPlusI18nService {
      * ahead of Tabby's translations (see merge()).
      */
     install (): void {
-        this.translate.lang$.subscribe(lang => this.merge(lang))
+        this.translate.lang$.subscribe(lang => void this.merge(lang))
     }
 
     /**
@@ -68,12 +65,14 @@ export class SidebarPlusI18nService {
      * language that has no table yet — registering first would skip
      * Tabby's own translations for the session.
      */
-    private merge (lang: string): void {
-        const table = TABLES[lang]
-        if (!table) {
+    private async merge (lang: string): Promise<void> {
+        const load = TABLES[lang]
+        if (!load) {
             return
         }
         try {
+            const table = (await load()).default
+            // `t()` is reactive, so views already showing English re-render
             this.translate.setTranslation(lang, table, true)
         } catch (e) {
             // A table that fails to load leaves English in place: degraded

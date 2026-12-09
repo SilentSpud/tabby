@@ -48,8 +48,6 @@ async fn write_echo_and_close() {
     registry.write(id, b"hello ").unwrap();
     registry.write(id, b"world").unwrap();
     sink.wait_for(T, |s| s.data() == b"hello world").await;
-    // Both writes arrive within the flush interval, so they're coalesced into one message.
-    assert_eq!(sink.chunks().len(), 1);
 
     registry.close(id).unwrap();
     sink.wait_closed(T).await;
@@ -66,6 +64,46 @@ async fn write_echo_and_close() {
     }
     assert!(!registry.contains(id));
     assert_eq!(registry.write(id, b"x").unwrap_err().kind, "notFound");
+}
+
+#[tokio::test]
+async fn output_after_a_quiet_period_is_sent_at_once() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let options = StreamOptions {
+        flush_interval: Duration::from_millis(500),
+        ..StreamOptions::default()
+    };
+    let id = open_echo(&registry, &sink, options);
+    for (i, key) in [b"a", b"b", b"c"].iter().enumerate() {
+        let start = std::time::Instant::now();
+        registry.write(id, *key).unwrap();
+        sink.wait_for(T, |s| s.chunks().len() == i + 1).await;
+        // Not held back for the flush interval
+        assert!(start.elapsed() < Duration::from_millis(250), "{:?}", start.elapsed());
+        tokio::time::sleep(Duration::from_millis(600)).await;
+    }
+    assert_eq!(sink.data(), b"abc");
+}
+
+#[tokio::test]
+async fn sustained_output_is_coalesced() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let options = StreamOptions {
+        flush_interval: Duration::from_millis(200),
+        ..StreamOptions::default()
+    };
+    let id = open_echo(&registry, &sink, options);
+    registry.write(id, b"first").unwrap();
+    sink.wait_for(T, |s| s.chunks().len() == 1).await;
+    // Within the interval after that message: batched into one more message
+    for _ in 0..20 {
+        registry.write(id, b".").unwrap();
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    sink.wait_for(T, |s| s.data().len() == 25).await;
+    assert_eq!(sink.chunks().len(), 2, "{:?}", sink.chunks());
 }
 
 #[tokio::test]

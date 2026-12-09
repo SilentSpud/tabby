@@ -126,10 +126,12 @@ function setProgress (current: number, total: number) {
 }
 
 async function main () {
+    performance.mark('tabby:entry')
     location.hash = ''
     applyDefaultTheme()
     const root = document.querySelector<HTMLElement>('app-root')!
     const platform = await loadPlatform()
+    performance.mark('tabby:platform')
     const result = await boot({
         backend: platform.backend,
         prepare: platform.prepare,
@@ -137,10 +139,13 @@ async function main () {
         hostVersions: { 'solid-js': solidVersion, '@solidjs/web': solidVersion },
         onProgress: setProgress,
         mount: injector => {
+            performance.mark('tabby:plugins')
             root.querySelector('.preload-logo')?.remove()
             return solidWeb.render(() => <AppShell injector={injector} fallback={DevShell} />, root)
         },
     })
+    performance.mark('tabby:mounted')
+    requestAnimationFrame(() => performance.mark('tabby:first-frame'))
     console.log('Started with plugins:', result.plugins.map(x => x.id), result.safeMode ? '(safe mode)' : '')
     for (const failure of result.failures) {
         console.warn(`Plugin ${failure.plugin.packageName} was not loaded:`, failure.error)

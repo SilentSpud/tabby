@@ -8,7 +8,11 @@ import { SessionMiddleware } from '../api/middleware'
 
 const SPACER = '            '
 
-class ZModemMiddleware extends SessionMiddleware {
+/** ZDLE (CAN): every ZMODEM header contains it, so output without one can't start a session */
+const ZDLE = 0x18
+
+/** @hidden exported for tests */
+export class ZModemMiddleware extends SessionMiddleware {
     private sentry: ZModem.Sentry
     private isActive = false
     private logger: Logger
@@ -100,7 +104,25 @@ class ZModemMiddleware extends SessionMiddleware {
         })
     }
 
+    /**
+     * True when the sentry would only pass `data` through to the terminal: no session or
+     * pending detection, no partial header waiting in its cache, and no ZDLE in `data`.
+     * `Sentry.consume()` copies every chunk into a JS array (and `to_terminal` back into a
+     * `Uint8Array`), which costs more than xterm's own parsing for plain output.
+     */
+    private canBypassSentry (data: Uint8Array): boolean {
+        const sentry = this.sentry as any
+        return !this.isActive && !this.activeSession && !this.trailingBuffer
+            && !sentry._zsession && !sentry._parsed_session
+            && data.indexOf(ZDLE) === -1
+            && !(sentry._cache as number[]|undefined)?.includes(ZDLE)
+    }
+
     feedFromSession (data: Uint8Array): void {
+        if (this.canBypassSentry(data)) {
+            this.outputToTerminal.next(data)
+            return
+        }
         if (this.isActive || this.activeSession) {
             try {
                 this.sentry.consume(data)

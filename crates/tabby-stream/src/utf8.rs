@@ -45,6 +45,17 @@ impl Utf8Splitter {
         buf
     }
 
+    /// Like [`write`](Self::write), but takes ownership so that the common case (nothing held
+    /// back from before) returns `data` itself instead of a copy.
+    pub fn write_owned(&mut self, mut data: Vec<u8>) -> Vec<u8> {
+        if !self.pending.is_empty() {
+            return self.write(&data);
+        }
+        let keep = Self::incomplete_tail_len(&data);
+        self.pending = data.split_off(data.len() - keep);
+        data
+    }
+
     /// Bytes currently held back.
     pub fn pending(&self) -> &[u8] {
         &self.pending
@@ -79,6 +90,25 @@ mod tests {
             out.extend(second);
             out.extend(s.flush());
             assert_eq!(out, text);
+        }
+    }
+
+    #[test]
+    fn write_owned_matches_write() {
+        let text = "aé€😀 xyz ✓".as_bytes().to_vec();
+        for split in 0..=text.len() {
+            let mut a = Utf8Splitter::new();
+            let mut b = Utf8Splitter::new();
+            let mut out_a = a.write(&text[..split]);
+            let mut out_b = b.write_owned(text[..split].to_vec());
+            assert_eq!(out_a, out_b);
+            assert_eq!(a.pending(), b.pending());
+            out_a.extend(a.write(&text[split..]));
+            out_b.extend(b.write_owned(text[split..].to_vec()));
+            out_a.extend(a.flush());
+            out_b.extend(b.flush());
+            assert_eq!(out_a, text);
+            assert_eq!(out_b, text);
         }
     }
 
