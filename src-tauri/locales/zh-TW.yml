@@ -1,0 +1,54 @@
+# Native text of the Tabby app in zh-TW: menus, tray, CLI help, startup errors.
+# Keys are the English source text (src-tauri/locales/en-US.yml). A commented-out
+# key has no translation yet and falls back to English. See docs/TRANSLATING.md.
+_version: 1
+
+# Startup errors (printed and logged when the app cannot start)
+# "Could not read config":
+# "Tabby failed to start":
+
+# macOS application menu
+# "About Tabby":
+# "Preferences":
+# "Services":
+"Hide": "隱藏"
+# "Hide Others":
+# "Show All":
+"Quit": "退出"
+"Edit": "編輯"
+# "Undo":
+# "Redo":
+# "Cut":
+"Copy": "複製"
+"Paste": "貼上"
+# "Select All":
+# "View":
+# "Toggle Full Screen":
+"Window": "視窗"
+# "Minimize":
+# "Zoom":
+# "Close Window":
+# "Help":
+# "Website":
+
+# Tray icon menu (Windows)
+"Show": "顯示"
+
+# Screen names for docking; %{number} is 2, 3, ...
+# "Primary Display":
+# "Display %{number}":
+
+# `tabby --help`; keep the %{...} placeholders
+# "Commands:":
+# "Options:":
+# "[aliases: %{aliases}]":
+# "open a shell in a directory":
+# "run a command in the terminal":
+# "open a tab with specified profile":
+# "paste stdin into the active tab":
+# "open a tab with a recent profile":
+# "open a tab for specified quick connect provider":
+# "Show DevTools on start":
+# "Start minimized":
+# "Show version number":
+# "Show help":

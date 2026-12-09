@@ -12,6 +12,7 @@
 //! options: -d/--debug (DevTools), --hidden (start minimized), --version, --help
 //! ```
 
+use rust_i18n::t;
 use serde_json::{json, Map, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,26 +176,55 @@ fn coerce(ty: OptType, raw: &str) -> Value {
     }
 }
 
-/// Help text in the spirit of yargs' output.
+/// `--version` and `--help`, listed after [`global_options`] in the help text.
+const BUILTIN_OPTIONS: [(&str, &str); 2] =
+    [("version", "Show version number"), ("help", "Show help")];
+
+/// The descriptions [`help_text`] translates: keys in `locales/en-US.yml`.
+pub fn translatable_texts() -> Vec<&'static str> {
+    commands()
+        .into_iter()
+        .map(|c| c.description)
+        .chain(global_options().into_iter().map(|o| o.describe))
+        .chain(BUILTIN_OPTIONS.iter().map(|(_, describe)| *describe))
+        .collect()
+}
+
+/// Help text in the spirit of yargs' output, in the current language ([`crate::i18n`]).
 pub fn help_text(version: &str) -> String {
-    let mut s = String::from("tabby [command] [arguments]\n\nCommands:\n");
+    let mut s = format!("tabby [command] [arguments]\n\n{}\n", t!("Commands:"));
     for c in commands() {
         let alias = if c.aliases.is_empty() {
             String::new()
         } else {
-            format!("  [aliases: {}]", c.aliases.join(", "))
+            format!(
+                "  {}",
+                t!("[aliases: %{aliases}]", aliases = c.aliases.join(", "))
+            )
         };
-        s.push_str(&format!("  tabby {:<34} {}{alias}\n", c.usage, c.description));
+        s.push_str(&format!(
+            "  tabby {:<34} {}{alias}\n",
+            c.usage,
+            t!(c.description)
+        ));
     }
-    s.push_str("\nOptions:\n");
-    for o in global_options() {
-        let flag = match o.alias {
-            Some(a) => format!("-{a}, --{}", o.name),
-            None => format!("    --{}", o.name),
+    s.push_str(&format!("\n{}\n", t!("Options:")));
+    let options = global_options()
+        .into_iter()
+        .map(|o| (o.alias, o.name, o.describe))
+        .chain(
+            BUILTIN_OPTIONS
+                .iter()
+                .map(|(name, describe)| (None, *name, *describe)),
+        );
+    for (alias, name, describe) in options {
+        let flag = match alias {
+            Some(a) => format!("-{a}, --{name}"),
+            None => format!("    --{name}"),
         };
-        s.push_str(&format!("  {flag:<16} {:<28} [boolean]\n", o.describe));
+        s.push_str(&format!("  {flag:<16} {:<32} [boolean]\n", t!(describe)));
     }
-    s.push_str(&format!("      --version        Show version number              [boolean]\n      --help           Show help                        [boolean]\n\nTabby {version}\n"));
+    s.push_str(&format!("\nTabby {version}\n"));
     s
 }
 
@@ -476,6 +506,11 @@ mod tests {
     fn help_and_version() {
         let args = vec!["--help".to_string()];
         assert!(matches!(parse(&args, "/", "1"), Parsed::Help(h) if h.contains("quickConnect <providerId> <query>")));
+        // The tests leave the locale at rust-i18n's default, which falls back to en-US.
+        let help = help_text("1");
+        assert!(help.contains("Commands:\n"));
+        assert!(help.contains("run a command in the terminal  [aliases: /k]"));
+        assert!(help.contains("      --help       Show help"), "{help}");
         let args = vec!["--version".to_string()];
         assert_eq!(parse(&args, "/", "1"), Parsed::Version);
     }

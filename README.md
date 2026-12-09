@@ -175,6 +175,8 @@ Pull requests and plugins are welcome!
 
 See [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) and API docs for information of how the project is laid out, and a very brief plugin development tutorial.
 
+Translations are kept in this repository and updated through pull requests: see [docs/TRANSLATING.md](docs/TRANSLATING.md) to fix a translation or add a language.
+
 ## Building from source
 
 Tabby is a [Tauri 2](https://tauri.app) app: you need Bun 1.3+, Node.js 22+, stable Rust and the system

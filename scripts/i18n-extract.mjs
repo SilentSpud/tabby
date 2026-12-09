@@ -28,6 +28,19 @@ const pot = 'locale/app.pot'
         }),
     ]).parseFilesGlob('./tabby-*/src/**/*.{ts,tsx}', { ignore: './tabby-*/src/**/*.test.{ts,tsx}' })
 
+    // Keys the parser cannot see because the code passes them through a constant.
+    // Without them `i18n:update` would mark their translations obsolete.
+    for (const message of [
+        { text: 'id.port-forwarding.dynamic', context: '[Dynamic] port forwarding' },
+        { text: 'id.port-forwarding.dynamic' },
+    ]) {
+        extractor.addMessage({
+            ...message,
+            references: ['tabby-ssh/src/components/sshPortForwardingConfig.component.tsx'],
+            comments: ['Label of the "dynamic" port forwarding type'],
+        })
+    }
+
     extractor.savePotFile(tempOutput)
     extractor.printStats()
 
