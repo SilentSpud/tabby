@@ -292,10 +292,48 @@ async function measureRuntime (injector: Injector, env: ProbeEnv, tab: TerminalT
         await app.closeTab(app.getParentTab(t) ?? t, false)
     }
     await waitFor(() => app.tabs.length <= 1, 10000)
+    const closeMs = performance.now() - closeStart
+
+    // Leak check: are closed tabs, their sessions and xterm instances garbage collected?
+    // There is no gc() in WebKit, so allocate garbage until the collector has run a while.
+    const refs: [string, WeakRef<object>][] = []
+    for (const t of tabs) {
+        refs.push(['tab', new WeakRef(t)])
+        if (t.session) {
+            refs.push(['session', new WeakRef(t.session)])
+        }
+        const xterm = (t.frontend as any)?.xterm
+        if (xterm) {
+            refs.push(['xterm', new WeakRef(xterm)])
+        }
+        // Control: an object nothing refers to, to tell "not collected" from "GC didn't run"
+        refs.push(['control', new WeakRef({ name: t.title })])
+    }
+    tabs.length = 0
+    const alive = () => {
+        const counts: Record<string, number> = {}
+        for (const [kind, ref] of refs) {
+            counts[kind] = (counts[kind] ?? 0) + (ref.deref() ? 1 : 0)
+        }
+        return counts
+    }
+    for (let round = 0; round < 30 && Object.values(alive()).some(x => x > 0); round++) {
+        let junk: unknown[] = []
+        for (let i = 0; i < 200000; i++) {
+            junk.push({ i, s: `x${i}` })
+        }
+        // Large buffers push JavaScriptCore into full collections
+        for (let i = 0; i < 8; i++) {
+            junk.push(new Uint8Array(16 * 1024 * 1024).fill(round))
+        }
+        junk = []
+        await sleep(200)
+    }
     report.tabs = {
         count: tabCount,
         openMsPerTab: round(openMs / tabCount),
-        closeMsPerTab: round((performance.now() - closeStart) / tabCount),
+        closeMsPerTab: round(closeMs / tabCount),
+        aliveAfterClose: alive(),
     }
 }
 
