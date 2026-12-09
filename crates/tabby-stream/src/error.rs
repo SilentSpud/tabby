@@ -105,6 +105,14 @@ impl From<&str> for Error {
     }
 }
 
+/// Runs blocking work (file IO, fork/exec, OS APIs) off the async workers, for async commands.
+/// A panic in `f` surfaces as an `other` error.
+pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| Error::other(e.to_string()))?
+}
+
 /// Serializes an error as `{ kind, message }`, the IPC error shape (CONTRACTS 2).
 ///
 /// Crates with their own error enum (tabby-net, tabby-serial, ...) implement `Serialize` with
@@ -153,6 +161,14 @@ mod tests {
             serde_json::to_value(&e).unwrap(),
             serde_json::json!({ "kind": "notFound", "message": "stream 3" })
         );
+    }
+
+    #[tokio::test]
+    async fn blocking_returns_result_and_maps_panics() {
+        assert_eq!(blocking(|| Ok(7)).await, Ok(7));
+        assert_eq!(blocking::<()>(|| Err(Error::closed("x"))).await, Err(Error::closed("x")));
+        let panicked = blocking::<()>(|| panic!("boom")).await.unwrap_err();
+        assert_eq!(panicked.kind, "other");
     }
 
     #[test]

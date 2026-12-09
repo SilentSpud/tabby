@@ -83,7 +83,7 @@ mod registry;
 mod sink;
 pub mod utf8;
 
-pub use error::{Error, Result};
+pub use error::{blocking, Error, Result};
 pub use flow::{FlowConfig, FlowControl, LOW_WATER, MAX_UNACKED};
 pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, MAX_CHUNK, UTF8_FLUSH_DELAY};
 pub use registration::{CommandRouter, CommandSet};
