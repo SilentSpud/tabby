@@ -105,3 +105,10 @@ notice: X11 channels are refused unless X11 forwarding is on (S3); config sync r
 HTTPS→HTTP redirects (S4); the sidebar refuses to use a `/tmp/tabby-better-sidebar` owned by
 another user (S2); inline scripts are blocked by the CSP (S7). Lane notes: none of the fixes
 overlap perf/deadcode/refactor.
+
+## Coordinator follow-up (after merge)
+
+- S29: `cargo update -p serde -p serde_core -p serde_derive` → 1.0.230 (yanked 1.0.229 gone).
+- S30: `shell-quote` ranges raised to `^1.12.0` (resolved 1.12.0, advisory fixed).
+- S31: `uuid` range raised to `^11.1.1` in tabby-core (only `v4()` is used; API unchanged).
+- Remaining `bun audit` items are lint-only dev dependencies (`cross-spawn` 7.0.6 Windows-only advisories, `brace-expansion` via eslint's minimatch) — not shipped in the app; revisit when eslint updates them.
