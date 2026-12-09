@@ -44,6 +44,7 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@tauri-apps/cli": "^2.13.0",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@types/node": "^22",
     "eslint": "^10.16.0",
