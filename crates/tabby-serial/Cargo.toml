@@ -14,7 +14,6 @@ tokio-serial = "5.5"
 serialport = { version = "4.10", default-features = false }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
-log = "0.4"
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.31", features = ["term"] }
