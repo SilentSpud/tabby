@@ -82,3 +82,4 @@ For the human tester: `TESTING.md` (how to run from source and from the packages
 area, known limitations, dropped features). Before a release the owner must: choose the update
 host and generate the updater key, raise the version above 1.0.238, publish the Electron handover
 feed, and set the macOS/Windows signing secrets (`TESTING.md`, section 4).
+- 2026-12-08: final merged. Coordinator verification on the integration branch (fa636dbd): typecheck clean, lint 0 errors, `bun run test` green (vitest 219, unit 223, ssh-term 31, cargo), check:commands ok; release build + `.deb` + AppImage built; `frontend/scripts/realAppProbes.sh` all PASS (bundle boot probes for .deb and AppImage, boot, terminal, sidebar 1+2, connections, app-shell, polish harness, tabby-web e2e, demo e2e, tauri e2e). Migration complete and ready for human testing: see `TESTING.md`.
