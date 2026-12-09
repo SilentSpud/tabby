@@ -65,6 +65,12 @@ async fn sftp_operations() {
     m.sftp_file_close(f).await.unwrap();
     assert_eq!(back, data);
 
+    // A huge requested length (IPC input) is clamped, not allocated up front
+    let f = m.sftp_open(sftp, &p("dir/file"), READ).await.unwrap();
+    let chunk = m.sftp_file_read(f, usize::MAX / 2).await.unwrap();
+    assert!(!chunk.is_empty() && chunk.len() <= tabby_ssh::sftp::MAX_READ_LEN);
+    m.sftp_file_close(f).await.unwrap();
+
     // append
     let f = m.sftp_open(sftp, &p("dir/file"), WRITE | APPEND).await.unwrap();
     m.sftp_file_write(f, b"tail").await.unwrap();

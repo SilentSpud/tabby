@@ -151,8 +151,13 @@ pub async fn open(s: &SftpSession, path: &str, mode: u32) -> Result<File> {
     Ok(s.open_with_flags(path, OpenFlags::from_bits_truncate(mode)).await?)
 }
 
-/// Reads up to `len` bytes; an empty result means end of file.
+/// Most bytes one `read` returns: `len` comes from the web view and the buffer is allocated up
+/// front.
+pub const MAX_READ_LEN: usize = 16 * 1024 * 1024;
+
+/// Reads up to `len` bytes (at most [`MAX_READ_LEN`]); an empty result means end of file.
 pub async fn read(file: &mut File, len: usize) -> Result<Vec<u8>> {
+    let len = len.min(MAX_READ_LEN);
     let mut buf = vec![0u8; len];
     let mut filled = 0;
     while filled < len {
