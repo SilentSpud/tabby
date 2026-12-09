@@ -89,6 +89,6 @@ feed, and set the macOS/Windows signing secrets (`TESTING.md`, section 4).
 | Sweep | Branch | State |
 |---|---|---|
 | security | `migration/ws-sweep-security` | merged |
-| perf | `migration/ws-sweep-perf` | running |
+| perf | `migration/ws-sweep-perf` | merged |
 | deadcode | `migration/ws-sweep-deadcode` | merged |
 | refactor | `migration/ws-sweep-refactor` | merged |
