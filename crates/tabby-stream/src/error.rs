@@ -73,7 +73,7 @@ impl From<std::io::Error> for Error {
             K::PermissionDenied => "permissionDenied",
             K::AlreadyExists => "alreadyExists",
             K::InvalidInput | K::InvalidData => "invalidArgument",
-            K::TimedOut => "timedOut",
+            K::TimedOut => "timeout",
             K::Unsupported => "unsupported",
             _ => "io",
         };
@@ -175,5 +175,8 @@ mod tests {
     fn maps_io_kinds() {
         let e: Error = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "nope").into();
         assert_eq!(e.kind, "permissionDenied");
+        // Same kind as tabby-net, tabby-ssh and http_request use for timeouts
+        let e: Error = std::io::Error::new(std::io::ErrorKind::TimedOut, "slow").into();
+        assert_eq!(e.kind, "timeout");
     }
 }

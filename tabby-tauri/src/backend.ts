@@ -36,7 +36,7 @@ export function toUint8Array (data: unknown): Uint8Array {
     if (typeof data === 'string') {
         return stringToBytes(data)
     }
-    throw new BackendError('invalid_data', `Unexpected binary payload: ${typeof data}`)
+    throw new BackendError('invalidData', `Unexpected binary payload: ${typeof data}`)
 }
 
 /** Invokes a command, converting rejections into `BackendError` */
