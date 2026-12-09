@@ -14,7 +14,7 @@
  *   meanwhile (a 10 ms interval timer; large gaps mean the UI froze);
  * - `tabs`: time to open and close `TABBY_PERF_PROBE_TABS` (default 10) local tabs.
  *
- * `TABBY_PERF_PROBE_QUIT=1` quits the app at the end.
+ * `TABBY_PERF_PROBE_STARTUP_ONLY=1` stops after the startup timings. `TABBY_PERF_PROBE_QUIT=1` quits the app at the end.
  */
 import { AppService, Backend, HostAppService, type Injector } from 'tabby-core'
 import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
@@ -257,6 +257,48 @@ async function measureSpew (tab: TerminalTabComponent, label: string, command: s
     }
 }
 
+/** Echo latency, throughput, per-layer throughput and tab open/close times */
+async function measureRuntime (injector: Injector, env: ProbeEnv, tab: TerminalTabComponent, report: Record<string, any>): Promise<void> {
+    const app = injector.get(AppService)
+    const terminal = injector.get(TerminalService)
+    report.echo = await measureEcho(tab, parseInt(env.TABBY_PERF_PROBE_ECHO ?? '30'))
+
+    const bytes = parseInt(env.TABBY_PERF_PROBE_BYTES ?? String(16 * 1024 * 1024))
+    report.throughput = []
+    // ~6.9 MB of short lines, then raw text without line feeds handling cost, then long lines
+    report.throughput.push(await measureSpew(tab, 'seq', 'seq 1 1000000', 6888896, 120000))
+    report.throughput.push(await measureSpew(tab, 'yes', `yes | head -c ${bytes}`, bytes, 300000))
+    report.throughput.push(await measureSpew(tab, 'base64', `head -c ${bytes / 4 * 3} /dev/zero | base64 -w 0; echo`, bytes, 300000))
+
+    // The same 'y\n' output fed in above the PTY/IPC, layer by layer
+    const chunk = 'y\r\n'.repeat(64 * 1024 / 3)
+    const repeat = Math.round(parseInt(env.TABBY_PERF_PROBE_LAYER_BYTES ?? String(16 * 1024 * 1024)) / chunk.length)
+    report.layers = []
+    report.layers.push(await measureBareXterm(false, chunk, repeat))
+    report.layers.push(await measureBareXterm(true, chunk, repeat))
+    for (const layer of ['xterm', 'tab', 'session'] as const) {
+        report.layers.push(await measureLayer(tab, layer, chunk, repeat))
+    }
+
+    const tabCount = parseInt(env.TABBY_PERF_PROBE_TABS ?? '10')
+    const openStart = performance.now()
+    const tabs: TerminalTabComponent[] = []
+    for (let i = 0; i < tabCount; i++) {
+        tabs.push(await openShell(terminal, `perf-${i}`))
+    }
+    const openMs = performance.now() - openStart
+    const closeStart = performance.now()
+    for (const t of tabs) {
+        await app.closeTab(app.getParentTab(t) ?? t, false)
+    }
+    await waitFor(() => app.tabs.length <= 1, 10000)
+    report.tabs = {
+        count: tabCount,
+        openMsPerTab: round(openMs / tabCount),
+        closeMsPerTab: round((performance.now() - closeStart) / tabCount),
+    }
+}
+
 export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
     const target = env.TABBY_PERF_PROBE
@@ -267,7 +309,6 @@ export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<
     const errors: string[] = report.errors
     window.addEventListener('error', e => errors.push(`window error: ${e.message}`))
     window.addEventListener('unhandledrejection', e => errors.push(`unhandled rejection: ${String(e.reason?.message ?? e.reason)}`))
-    const app = injector.get(AppService)
 
     try {
         report.startup = {
@@ -283,44 +324,12 @@ export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<
         const tab = await openShell(terminal, 'perf')
         report.startup.firstShellPromptMs = Math.round(performance.now())
 
-        report.echo = await measureEcho(tab, parseInt(env.TABBY_PERF_PROBE_ECHO ?? '30'))
-
-        const bytes = parseInt(env.TABBY_PERF_PROBE_BYTES ?? String(16 * 1024 * 1024))
-        report.throughput = []
-        // ~6.9 MB of short lines, then raw text without line feeds handling cost, then long lines
-        report.throughput.push(await measureSpew(tab, 'seq', 'seq 1 1000000', 6888896, 120000))
-        report.throughput.push(await measureSpew(tab, 'yes', `yes | head -c ${bytes}`, bytes, 300000))
-        report.throughput.push(await measureSpew(tab, 'base64', `head -c ${bytes / 4 * 3} /dev/zero | base64 -w 0; echo`, bytes, 300000))
-
-        // The same 'y\n' output fed in above the PTY/IPC, layer by layer
-        const chunk = 'y\r\n'.repeat(64 * 1024 / 3)
-        const repeat = Math.round(parseInt(env.TABBY_PERF_PROBE_LAYER_BYTES ?? String(16 * 1024 * 1024)) / chunk.length)
-        report.layers = []
-        report.layers.push(await measureBareXterm(false, chunk, repeat))
-        report.layers.push(await measureBareXterm(true, chunk, repeat))
-        for (const layer of ['xterm', 'tab', 'session'] as const) {
-            report.layers.push(await measureLayer(tab, layer, chunk, repeat))
+        if (env.TABBY_PERF_PROBE_STARTUP_ONLY) {
+            report.ok = true
+        } else {
+            await measureRuntime(injector, env, tab, report)
+            report.ok = report.throughput.every((x: any) => x.ok) && report.echo.samples > 0
         }
-
-        const tabCount = parseInt(env.TABBY_PERF_PROBE_TABS ?? '10')
-        const openStart = performance.now()
-        const tabs: TerminalTabComponent[] = []
-        for (let i = 0; i < tabCount; i++) {
-            tabs.push(await openShell(terminal, `perf-${i}`))
-        }
-        const openMs = performance.now() - openStart
-        const closeStart = performance.now()
-        for (const t of tabs) {
-            await app.closeTab(app.getParentTab(t) ?? t, false)
-        }
-        await waitFor(() => app.tabs.length <= 1, 10000)
-        report.tabs = {
-            count: tabCount,
-            openMsPerTab: round(openMs / tabCount),
-            closeMsPerTab: round((performance.now() - closeStart) / tabCount),
-        }
-
-        report.ok = report.throughput.every((x: any) => x.ok) && report.echo.samples > 0
     } catch (error: any) {
         errors.push(`probe: ${error?.message ?? error}\n${error?.stack ?? ''}`)
     }
