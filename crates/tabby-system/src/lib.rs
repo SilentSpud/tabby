@@ -36,10 +36,9 @@ pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
     tabby_stream::command_set!(commands;
         config_path, config_dir, config_read, config_write,
         keychain_get, keychain_set, keychain_delete,
-        os_info, app_info, env_vars, fonts_list, fonts_list_detailed, shells_detect,
+        os_info, app_info, env_vars, fonts_list, shells_detect,
         fs_stat, fs_read_dir, fs_read_file, fs_write_file, fs_mkdir, fs_remove, fs_exists,
-        fs_rename, fs_realpath, temp_dir, clipboard_read_files, http_request,
+        temp_dir, clipboard_read_files, http_request,
         process_spawn_detached, open_path, uac_available, uac_spawn,
-        registry_get_value, registry_get_key, registry_list_subkeys, registry_create_key,
-        registry_delete_key, registry_set_value, registry_delete_value)
+        registry_get_key, registry_create_key, registry_delete_key, registry_set_value)
 }

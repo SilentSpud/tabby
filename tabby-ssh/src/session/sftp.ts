@@ -16,7 +16,7 @@ export interface SFTPFile {
     modified: Date
 }
 
-export class SFTPFileHandle {
+class SFTPFileHandle {
     position = 0
 
     constructor (

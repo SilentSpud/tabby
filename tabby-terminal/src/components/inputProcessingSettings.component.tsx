@@ -3,7 +3,7 @@ import { _, useTranslate } from 'tabby-core'
 import type { InputProcessingOptions } from '../middleware/inputProcessing'
 import { FormLine, ValueSelect } from './settingsForm'
 
-export const BACKSPACE_MODES: { key: InputProcessingOptions['backspace'], name: string }[] = [
+const BACKSPACE_MODES: { key: InputProcessingOptions['backspace'], name: string }[] = [
     { key: 'backspace', name: _('Pass-through') },
     { key: 'ctrl-h', name: 'Ctrl-H' },
     { key: 'ctrl-?', name: 'Ctrl-?' },

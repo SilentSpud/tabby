@@ -60,6 +60,3 @@ export function SSHPortForwardingModal (props: SSHPortForwardingModalProps) {
         </div>
     </>
 }
-
-/** @deprecated Angular-era name */
-export const SSHPortForwardingModalComponent = SSHPortForwardingModal

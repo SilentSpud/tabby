@@ -71,6 +71,3 @@ export function HostKeyPromptModal (props: HostKeyPromptModalProps) {
         </div>
     </>
 }
-
-/** @deprecated Angular-era name */
-export const HostKeyPromptModalComponent = HostKeyPromptModal

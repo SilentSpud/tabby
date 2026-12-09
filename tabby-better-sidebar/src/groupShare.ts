@@ -21,8 +21,8 @@ import { cleanTags } from './profileTags'
  * this plugin cannot vouch for does not leave either.
  */
 
-export const SHARE_FORMAT = 'tabby-better-sidebar/group'
-export const SHARE_VERSION = 1
+const SHARE_FORMAT = 'tabby-better-sidebar/group'
+const SHARE_VERSION = 1
 
 /**
  * How much is taken out.
@@ -250,7 +250,7 @@ const MAX_DEPTH = 20
 /** Above this, the clipboard is not holding a folder and parsing it would freeze the UI. */
 const MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 
-export function emptyReport (): PurgeReport {
+function emptyReport (): PurgeReport {
     return { passwords: 0, scripts: 0, vaultKeys: 0, privateKeys: 0, credentials: 0, suspicious: 0, commands: 0, unknownOptions: 0, rejectedTypes: 0 }
 }
 
@@ -453,7 +453,7 @@ function shareProfile (
  * `profileNotes` is `sidebarPlus.profileNotes`, or an empty object when notes
  * are switched off. Notes travel at level `secrets` only.
  */
-export function shareGroup (
+function shareGroup (
     group: PartialProfileGroup<ProfileGroup>,
     allGroups: PartialProfileGroup<ProfileGroup>[],
     level: PurgeLevel,

@@ -57,6 +57,3 @@ export function SFTPDeleteModal (props: SFTPDeleteModalProps) {
         </div>
     </>
 }
-
-/** @deprecated Angular-era name */
-export const SFTPDeleteModalComponent = SFTPDeleteModal

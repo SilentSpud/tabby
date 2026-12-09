@@ -55,7 +55,7 @@ export function SplitTabView (props: TabViewProps<SplitTabComponent>): JSX.Eleme
 }
 
 /** Port of `<split-tab-spanner>` */
-export function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpannerInfo }): JSX.Element {
+function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpannerInfo }): JSX.Element {
     const [active, setActive] = createSignal(false)
     const container = () => props.spanner.container
     const index = () => props.spanner.index
@@ -148,7 +148,7 @@ export function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: Sp
 }
 
 /** Port of `<split-tab-drop-zone>`: accepts a dragged tab (header or pane label) and splits there */
-export function SplitTabDropZone (props: { parent: SplitTabComponent, zone: SplitDropZoneInfo }): JSX.Element {
+function SplitTabDropZone (props: { parent: SplitTabComponent, zone: SplitDropZoneInfo }): JSX.Element {
     const [highlighted, setHighlighted] = createSignal(false)
 
     const canActivateFor = (tab: BaseTabComponent) => {
@@ -190,7 +190,7 @@ export function SplitTabDropZone (props: { parent: SplitTabComponent, zone: Spli
 }
 
 /** Port of `<split-tab-pane-label>`: custom pane title and the "rearrange panes" overlay */
-export function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComponent }): JSX.Element {
+function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComponent }): JSX.Element {
     const hotkeys = useService(HotkeysService)
     const app = useService(AppService)
     const [active, setActive] = createSignal(false)

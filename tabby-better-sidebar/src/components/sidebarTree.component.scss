@@ -860,15 +860,6 @@ $sidebar-footer-height: 26px;
     }
 }
 
-// Not scoped to the tag, and not on the bare `.cdk-drag-animating` either:
-// CDK puts that class on the *preview* (`_animatePreviewToPlaceholder`), which
-// lives in the body-level overlay, so the tag cannot reach it — and left bare
-// it gave Tabby's tab bar this transition too. Combined with our own preview
-// class, it applies to this sidebar's drags and nothing else.
-.sidebar-plus-drag-preview.cdk-drag-animating {
-    transition: transform 200ms cubic-bezier(0, 0, .2, 1);
-}
-
 // `.grabber` is a class Tabby's native sidebar uses as well, and this file is
 // global CSS — qualified by the tag so the resize handle drawn here cannot
 // restyle a handle elsewhere in the app.

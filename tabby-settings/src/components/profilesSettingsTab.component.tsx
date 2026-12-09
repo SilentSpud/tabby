@@ -39,7 +39,7 @@ function collapsableIntoPartialProfileGroup (group: PartialProfileGroup<Collapsa
 }
 
 /** Sort order of the group list: ungrouped first, then user groups by name, then built-in/read-only groups */
-export function sortProfileGroups<G extends PartialProfileGroup<ProfileGroup>> (groups: G[]): G[] {
+function sortProfileGroups<G extends PartialProfileGroup<ProfileGroup>> (groups: G[]): G[] {
     const result = [...groups]
     result.sort((a, b) => a.name.localeCompare(b.name))
     result.sort((a, b) => (a.id === 'built-in' || !a.editable ? 1 : 0) - (b.id === 'built-in' || !b.editable ? 1 : 0))

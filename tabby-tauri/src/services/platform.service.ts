@@ -342,7 +342,7 @@ export class TauriPlatformService extends PlatformService {
     }
 }
 
-export class TauriFileUpload extends FileUpload {
+class TauriFileUpload extends FileUpload {
     private size = 0
     private mode = 0o644
     private position = 0
@@ -386,7 +386,7 @@ export class TauriFileUpload extends FileUpload {
     close (): void { }
 }
 
-export class TauriFileDownload extends FileDownload {
+class TauriFileDownload extends FileDownload {
     constructor (
         private filePath: string,
         private mode: number,
@@ -421,7 +421,7 @@ export class TauriFileDownload extends FileDownload {
     close (): void { }
 }
 
-export class TauriDirectoryDownload extends DirectoryDownload {
+class TauriDirectoryDownload extends DirectoryDownload {
     constructor (
         private basePath: string,
         private name: string,

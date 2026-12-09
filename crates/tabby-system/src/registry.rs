@@ -164,13 +164,6 @@ pub mod win {
             ),
         }
     }
-
-    pub fn delete_value(hive: Hive, path: &str, name: &str) -> io::Result<()> {
-        match open(hive, path)?.delete_value(name) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-            r => r,
-        }
-    }
 }
 
 #[cfg(test)]

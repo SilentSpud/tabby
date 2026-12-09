@@ -37,6 +37,3 @@ export function SFTPCreateDirectoryModal () {
         </div>
     </>
 }
-
-/** @deprecated Angular-era name */
-export const SFTPCreateDirectoryModalComponent = SFTPCreateDirectoryModal

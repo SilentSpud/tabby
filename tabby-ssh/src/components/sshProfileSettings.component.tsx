@@ -22,7 +22,7 @@ const CONNECTION_MODE_TITLES: Record<SSHConnectionMode, string> = {
 }
 
 /** Which connection mode a stored profile uses */
-export function connectionModeOf (options: SSHProfile['options']): SSHConnectionMode {
+function connectionModeOf (options: SSHProfile['options']): SSHConnectionMode {
     if (options.proxyCommand) {
         return 'proxyCommand'
     } else if (options.jumpHost) {
@@ -36,7 +36,7 @@ export function connectionModeOf (options: SSHProfile['options']): SSHConnection
 }
 
 /** Clears the settings of the connection modes that aren't selected (was `save()`) */
-export function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectionMode): void {
+function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectionMode): void {
     if (mode !== 'jumpHost') {
         options.jumpHost = null
     }
@@ -54,7 +54,7 @@ export function applyConnectionMode (options: SSHProfile['options'], mode: SSHCo
 }
 
 /** Turns an algorithm on or off in a profile's list (sorted, except compression, which is in preference order) */
-export function toggleAlgorithm (list: string[], type: SSHAlgorithmType, alg: string, enabled: boolean): string[] {
+function toggleAlgorithm (list: string[], type: SSHAlgorithmType, alg: string, enabled: boolean): string[] {
     const result = list.filter(x => x !== alg)
     if (enabled) {
         result.push(alg)
