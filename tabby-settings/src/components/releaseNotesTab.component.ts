@@ -34,7 +34,7 @@ export class ReleaseNotesComponent extends BaseTabComponent {
         this.loading = true
         try {
             const response = await this.backend.http.request({
-                url: `https://api.github.com/repos/eugeny/tabby/releases?page=${page}`,
+                url: `https://api.github.com/repos/SilentSpud/tabby/releases?page=${page}`,
                 headers: { Accept: 'application/vnd.github.v3+json' },
             })
             if (response.status !== 200) {

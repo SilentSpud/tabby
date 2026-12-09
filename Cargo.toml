@@ -6,7 +6,7 @@ members = ["src-tauri", "crates/*"]
 version = "1.0.0-alpha.1"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/Eugeny/tabby"
+repository = "https://github.com/SilentSpud/tabby"
 rust-version = "1.85"
 
 [workspace.dependencies]

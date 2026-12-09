@@ -344,7 +344,7 @@ livré, consultables comme un petit site statique.
 
 ## Crédits
 
-- [Tabby](https://github.com/Eugeny/tabby) d'Eugeny — le terminal que ce plugin
+- [Tabby](https://github.com/SilentSpud/tabby) d'Eugeny — le terminal que ce plugin
   étend ; sa sidebar de profils native est le point de départ de celle-ci
   (MIT, voir [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md))
 - [miller806](https://github.com/miller806/tabby-better-sidebar-miller), pour son

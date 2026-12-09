@@ -321,7 +321,7 @@ browsable as a small static site.
 
 ## Credits
 
-- [Tabby](https://github.com/Eugeny/tabby) by Eugeny — the terminal this plugin
+- [Tabby](https://github.com/SilentSpud/tabby) by Eugeny — the terminal this plugin
   extends; its native profile sidebar is the starting point of this one
   (MIT, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md))
 - [miller806](https://github.com/miller806/tabby-better-sidebar-miller), for the

@@ -5,7 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { tauriHost } from '../host'
 import { isNewerVersion } from '../version'
 
-const UPDATES_URL = 'https://api.github.com/repos/eugeny/tabby/releases/latest'
+const UPDATES_URL = 'https://api.github.com/repos/SilentSpud/tabby/releases/latest'
 
 /**
  * Uses `tauri-plugin-updater` (signed bundles) and falls back to the GitHub releases page for
