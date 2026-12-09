@@ -148,6 +148,43 @@ pub fn mkdir(path: &Path, recursive: bool) -> Result<()> {
     .map_err(|e| ctx(e, path))
 }
 
+/// Create a directory only the current user can use (temporary copies of remote files).
+///
+/// Missing components are created with mode 0700. If `path` already exists it must be a real
+/// directory (not a symlink) owned by the current user; its permissions are then reset to 0700.
+/// Under a shared temp directory (`/tmp`) anyone can create the name first, so an existing
+/// directory owned by someone else is an error rather than a place to put files.
+pub fn mkdir_private(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(path)
+            .map_err(|e| ctx(e, path))?;
+        let meta = std::fs::symlink_metadata(path).map_err(|e| ctx(e, path))?;
+        // SAFETY: geteuid has no preconditions and cannot fail.
+        let uid = unsafe { libc::geteuid() };
+        if !meta.file_type().is_dir() || meta.uid() != uid {
+            return Err(Error::new(
+                "permissionDenied",
+                format!("{} is not a directory owned by the current user", path.display()),
+            ));
+        }
+        if meta.permissions().mode() & 0o077 != 0 {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+                .map_err(|e| ctx(e, path))?;
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        // The temp directory is per user on Windows.
+        std::fs::create_dir_all(path).map_err(|e| ctx(e, path))
+    }
+}
+
 /// Remove a file, symlink or (with `recursive`) a directory tree. Missing paths are fine.
 pub fn remove(path: &Path, recursive: bool) -> Result<()> {
     let meta = match std::fs::symlink_metadata(path) {
@@ -241,6 +278,36 @@ mod tests {
         assert!(!st.is_directory && st.is_symlink);
         let e = read_dir(tmp.path()).unwrap();
         assert!(e.iter().any(|e| e.name == "link" && e.is_symlink && e.is_directory));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_directories() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+
+        // New: 0700, parents included
+        let dir = tmp.path().join("a/b");
+        mkdir_private(&dir).unwrap();
+        assert_eq!(mode(&dir), 0o700);
+        assert_eq!(mode(&tmp.path().join("a")), 0o700);
+
+        // Existing and too open: tightened
+        let open = tmp.path().join("open");
+        std::fs::create_dir(&open).unwrap();
+        std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o777)).unwrap();
+        mkdir_private(&open).unwrap();
+        assert_eq!(mode(&open), 0o700);
+
+        // A symlink planted at the name is refused, not followed
+        let link = tmp.path().join("link");
+        std::os::unix::fs::symlink(&open, &link).unwrap();
+        assert_eq!(mkdir_private(&link).unwrap_err().kind, "permissionDenied");
+        // So is a file
+        let file = tmp.path().join("file");
+        std::fs::write(&file, b"").unwrap();
+        assert!(mkdir_private(&file).is_err());
     }
 
     #[test]

@@ -74,7 +74,7 @@
 //! [`registration`].
 
 pub mod commands;
-mod error;
+pub mod error;
 pub mod flow;
 pub mod io;
 mod output;
@@ -83,13 +83,16 @@ mod registry;
 mod sink;
 pub mod utf8;
 
-pub use error::{Error, Result};
+pub use error::{blocking, Error, Result};
 pub use flow::{FlowConfig, FlowControl, LOW_WATER, MAX_UNACKED};
 pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, MAX_CHUNK, UTF8_FLUSH_DELAY};
 pub use registration::{CommandRouter, CommandSet};
 pub use io::{IoOptions, IoStream};
 pub use registry::{BoxFuture, StreamBackend, StreamRegistry};
 pub use sink::{ChannelSink, MemorySink, NullSink, StreamEvent, StreamSink};
+
+/// Registry id of a stream (`id: number` on the JS side, CONTRACTS 2.1).
+pub type StreamId = u32;
 
 /// This crate's commands.
 pub fn command_set<R: tauri::Runtime>() -> CommandSet<R> {

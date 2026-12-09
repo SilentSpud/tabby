@@ -32,6 +32,8 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/index.ts') },
             // the Tauri platform plugin (src/index.ts), loaded by entry.tsx inside the app
             { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
+            // its providers for the built-in tabby-ssh/terminal/local (a separate chunk)
+            { find: /^tabby-tauri\/integrations$/, replacement: path.join(repoRoot, 'tabby-tauri/src/integrations.ts') },
             // the browser platform plugin for the tabby-web server (`--mode web`)
             { find: /^tabby-web$/, replacement: path.join(repoRoot, 'tabby-web/src/index.ts') },
             // the tabby.sh website demo (`--mode demo`)

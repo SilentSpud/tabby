@@ -1,6 +1,7 @@
 /**
  * Tauri providers for tabby-terminal and tabby-local (shells, UAC, path drop,
- * export-to-file); `tauriIntegrationsPlugin` imports this one.
+ * export-to-file), the part of `./integrations` that does not need tabby-ssh;
+ * `tauriIntegrationsPlugin` imports this one.
  */
 import { CommandProvider, definePlugin } from 'tabby-core'
 import { TerminalDecorator } from 'tabby-terminal'

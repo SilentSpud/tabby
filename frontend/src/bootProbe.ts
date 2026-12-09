@@ -18,6 +18,7 @@ import type { Observable } from 'rxjs'
 import { AppService, Backend, ConfigService, HostAppService, PLUGINS, SplitTabComponent, TabsService, WelcomeTabComponent, type Injector } from 'tabby-core'
 import { probeSettings, settingsTour, type SettingsProbeReport } from './settingsProbe'
 import { TerminalColorSchemeProvider } from 'tabby-terminal'
+import { poll, readProbeEnv, sleep, writeJson, type ProbeEnv } from './probeKit'
 
 export interface BootProbeReport {
     ok: boolean
@@ -43,18 +44,6 @@ export interface BootProbeReport {
     errors: string[]
 }
 
-async function waitFor<T> (fn: () => T|null|undefined|false, timeout = 10000): Promise<T|null> {
-    const start = Date.now()
-    while (Date.now() - start < timeout) {
-        const value = fn()
-        if (value) {
-            return value
-        }
-        await new Promise(resolve => setTimeout(resolve, 50))
-    }
-    return null
-}
-
 async function probePty (backend: Backend): Promise<BootProbeReport['pty']> {
     const decoder = new TextDecoder()
     let output = ''
@@ -77,14 +66,14 @@ async function probePty (backend: Backend): Promise<BootProbeReport['pty']> {
     })
     await Promise.race([
         new Promise<void>(resolve => stream.closed$.subscribe(() => resolve())),
-        new Promise<void>(resolve => setTimeout(resolve, 10000)),
+        sleep(10000),
     ])
     return { output, exit }
 }
 
-export async function runBootProbe (injector: Injector): Promise<void> {
+export async function runBootProbe (injector: Injector, env?: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
-    const env = await backend.system.envVars().catch(() => ({} as Record<string, string>))
+    env ??= await readProbeEnv(backend)
     const target = env.TABBY_BOOT_PROBE
     if (!target) {
         return
@@ -108,9 +97,9 @@ export async function runBootProbe (injector: Injector): Promise<void> {
     const config = injector.get(ConfigService)
     const app = injector.get(AppService)
 
-    await waitFor(() => app.tabs.length > 0)
-    const tabBar = !!await waitFor(() => document.querySelector('[data-testid="tab-bar"]'))
-    const tabView = !!await waitFor(() => document.querySelector('.tab-view'))
+    await poll(() => app.tabs.length > 0, 10000)
+    const tabBar = !!await poll(() => document.querySelector('[data-testid="tab-bar"]'), 10000)
+    const tabView = !!await poll(() => document.querySelector('.tab-view'), 10000)
 
     let ui: BootProbeReport['ui']
     if (env.TABBY_BOOT_PROBE_UI) {
@@ -126,7 +115,7 @@ export async function runBootProbe (injector: Injector): Promise<void> {
     }
 
     if (env.TABBY_BOOT_PROBE_CLI_WAIT) {
-        await new Promise(resolve => setTimeout(resolve, parseInt(env.TABBY_BOOT_PROBE_CLI_WAIT)))
+        await sleep(parseInt(env.TABBY_BOOT_PROBE_CLI_WAIT))
     }
 
     let pty: BootProbeReport['pty']
@@ -156,13 +145,13 @@ export async function runBootProbe (injector: Injector): Promise<void> {
     }
     report.ok = tabBar && tabView && 'output' in pty && pty.output.includes('pty says 42')
     console.log('Boot probe:', report)
-    await backend.fs.writeFile(target, JSON.stringify(report, null, 2))
+    await writeJson(backend, target, report)
     if (env.TABBY_SETTINGS_PROBE_TOUR) {
         await settingsTour(injector, env.TABBY_SETTINGS_PROBE_TOUR)
     }
     if (env.TABBY_BOOT_PROBE_HOLD) {
         // Time for an external screenshot
-        await new Promise(resolve => setTimeout(resolve, parseInt(env.TABBY_BOOT_PROBE_HOLD)))
+        await sleep(parseInt(env.TABBY_BOOT_PROBE_HOLD))
     }
     if (env.TABBY_BOOT_PROBE_QUIT) {
         hostApp.quit()
@@ -194,11 +183,11 @@ async function probeUI (injector: Injector): Promise<Record<string, unknown>> {
     app.openNewTab({ type: WelcomeTabComponent })
     app.openNewTab({ type: WelcomeTabComponent })
     const split = app.activeTab as SplitTabComponent
-    await waitFor(() => split.getAllTabs().length > 0)
+    await poll(() => split.getAllTabs().length > 0, 10000)
     const first = split.getAllTabs()[0]
     await split.addTab(tabs.create({ type: WelcomeTabComponent }), first, 'r')
     first.setProgress(60)
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await sleep(500)
     const q = (selector: string) => document.querySelectorAll(selector).length
     return {
         tabHeaders: q('.tab-bar tab-header'),

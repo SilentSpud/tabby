@@ -1,8 +1,9 @@
 /**
- * Tauri providers for tabby-ssh (SSH importers, private key locator, SFTP
- * "edit locally"), plus the tabby-terminal / tabby-local ones from
- * `./integrations.local`. frontend/src/entry.tsx loads it as a platform extra
- * so tabby-tauri's own index does not import those packages.
+ * Tauri providers for the built-in tabby-ssh, tabby-terminal and tabby-local
+ * (SSH importers, private key locator, SFTP "edit locally", and
+ * `./integrations.local`). Kept out of `tauriPlugin` so the platform plugin
+ * only needs tabby-core; the frontend loads this as `tabby-tauri/integrations`
+ * next to it (frontend/src/entry.tsx).
  */
 import { CommandProvider, definePlugin } from 'tabby-core'
 import { SSHProfileImporter, AutoPrivateKeyLocator } from 'tabby-ssh'

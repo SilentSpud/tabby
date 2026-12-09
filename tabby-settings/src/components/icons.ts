@@ -1,8 +1,8 @@
-import iconsData from '../../../tabby-core/src/icons.json'
+import { FONT_AWESOME_ICONS } from 'tabby-core'
 
 /** Every Font Awesome class pair (`fas fa-x`) offered by the icon pickers */
-const ICON_CLASSES: string[] = Object.keys(iconsData).sort().flatMap(
-    icon => (iconsData as Record<string, string[]>)[icon].map(style => `fa${style[0]} fa-${icon}`),
+export const ICON_CLASSES: string[] = Object.keys(FONT_AWESOME_ICONS).sort().flatMap(
+    icon => FONT_AWESOME_ICONS[icon].map(style => `fa${style[0]} fa-${icon}`),
 )
 
 export function searchIcons (term: string, limit?: number): string[] {

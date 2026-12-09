@@ -490,3 +490,12 @@ fn scheme_responses() {
     assert_eq!(denied.status(), StatusCode::FORBIDDEN);
     assert_ne!(denied.body(), b"secret");
 }
+
+#[test]
+fn errors_serialize_as_kind_and_message() {
+    let err = PluginError::Integrity("sha512 mismatch".into());
+    assert_eq!(
+        serde_json::to_value(&err).unwrap(),
+        serde_json::json!({"kind": "integrity", "message": "integrity check failed: sha512 mismatch"})
+    );
+}

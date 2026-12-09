@@ -22,7 +22,7 @@
     "@tauri-apps/plugin-updater": "^2",
     "js-yaml": "^4.1.0",
     "semver": "^7.5.0",
-    "shell-quote": "^1",
+    "shell-quote": "^1.12.0",
     "ssh-config": "^5"
   },
   "peerDependencies": {

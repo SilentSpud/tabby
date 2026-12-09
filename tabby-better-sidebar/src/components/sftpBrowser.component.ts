@@ -1,6 +1,6 @@
 import './sftpBrowser.component.scss'
 import { filesize } from 'filesize'
-import { Backend, CommandService, Injectable, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, ModalService, NotificationsService, PlatformService, PromptModal, hostInfo, hostPath, posixPath as posix } from 'tabby-core'
+import { Backend, CommandService, Injectable, ConfigService, HTMLFileUpload, LocaleService, MenuItemOptions, ModalService, NotificationsService, PlatformService, PromptModal, hostInfo, hostPath, posixPath as posix, resolveInsideBase } from 'tabby-core'
 import { SFTPFile } from '../host'
 import { SftpPanelBase } from '../sftpPanelBase'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
@@ -2508,7 +2508,7 @@ export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
                 const entry = job.item.entry
                 // One subdirectory per entry, since two entries may share a name.
                 const jobDir = hostPath.join(tempDir, String(index))
-                const local = hostPath.join(jobDir, entry.name)
+                const local = resolveInsideBase(jobDir, entry.name)
                 const target = posix.join(destination, job.name)
                 try {
                     await this.backend.fs.mkdir(jobDir, { recursive: true })

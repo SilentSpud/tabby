@@ -1,4 +1,4 @@
-import { Server, Socket, createServer, createSocksServer } from '../../../tabby-tauri/src/net'
+import { Server, Socket, createServer, createSocksServer } from '../net'
 
 import { ForwardedPortConfig, PortForwardType } from '../api'
 

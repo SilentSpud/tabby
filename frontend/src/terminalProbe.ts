@@ -9,35 +9,9 @@
  * `TABBY_TERMINAL_PROBE_QUIT=1` quits the app at the end.
  */
 import { AppService, Backend, HostAppService, HostWindowService, SplitTabComponent, type Injector } from 'tabby-core'
-import { BaseTerminalTabComponent, XTermFrontend, XTermWebGLFrontend } from 'tabby-terminal'
+import { BaseTerminalTabComponent, XTermWebGLFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
-
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-async function waitFor<T> (fn: () => T|null|undefined|false, timeout = 15000): Promise<T|null> {
-    const start = Date.now()
-    while (Date.now() - start < timeout) {
-        const value = fn()
-        if (value) {
-            return value
-        }
-        await sleep(50)
-    }
-    return null
-}
-
-function bufferText (tab: BaseTerminalTabComponent<any>): string {
-    const frontend = tab.frontend
-    if (!(frontend instanceof XTermFrontend)) {
-        return ''
-    }
-    const buffer = frontend.xterm.buffer.active
-    const lines: string[] = []
-    for (let i = 0; i < buffer.length; i++) {
-        lines.push(buffer.getLine(i)?.translateToString(true) ?? '')
-    }
-    return lines.join('\n').trimEnd()
-}
+import { bufferText, poll, readProbeEnv, sleep, writeJson, type ProbeEnv } from './probeKit'
 
 function layoutOf (tab: BaseTerminalTabComponent<any>): Record<string, unknown> {
     const w = (el?: Element|null) => el ? Math.round(el.getBoundingClientRect().width) : null
@@ -70,12 +44,12 @@ function rendererOf (tab: BaseTerminalTabComponent<any>): Record<string, unknown
 
 async function typeAndRead (tab: BaseTerminalTabComponent<any>, marker: string): Promise<boolean> {
     tab.sendInput(`echo ${marker}-$((6 * 7))\r`)
-    return !!await waitFor(() => bufferText(tab).includes(`${marker}-42`), 10000)
+    return !!await poll(() => bufferText(tab).includes(`${marker}-42`), 10000)
 }
 
-export async function runTerminalProbe (injector: Injector): Promise<void> {
+export async function runTerminalProbe (injector: Injector, env?: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
-    const env = await backend.system.envVars().catch(() => ({} as Record<string, string>))
+    env ??= await readProbeEnv(backend)
     const target = env.TABBY_TERMINAL_PROBE
     if (!target) {
         return
@@ -102,8 +76,8 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
         }
         step('opened', { title: tab.title, hostTag: tab.hostElement?.tagName.toLowerCase() ?? null })
 
-        step('frontendReady', !!await waitFor(() => tab.frontendIsReady))
-        step('sessionOpen', !!await waitFor(() => tab.session?.open))
+        step('frontendReady', !!await poll(() => tab.frontendIsReady))
+        step('sessionOpen', !!await poll(() => tab.session?.open))
         step('echo', await typeAndRead(tab, 'probe'))
         step('rendererA', rendererOf(tab))
         step('sizeBefore', { ...tab.size })
@@ -112,7 +86,7 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
         const hostWindow = injector.get(HostWindowService) as any
         const sizeMid = { ...tab.size }
         await hostWindow.setBounds({ x: 0, y: 0, width: 600, height: 400 })
-        const resized = await waitFor(() => tab.size.columns < sizeMid.columns ? { ...tab.size } : null, 5000)
+        const resized = await poll(() => tab.size.columns < sizeMid.columns ? { ...tab.size } : null, 5000)
         step('resize', { sizeMid, sizeAfter: resized ?? { ...tab.size } })
         // stty reports the size the shell sees
         tab.sendInput('stty size\r')
@@ -131,8 +105,8 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
             split.focus(second)
             await sleep(1500)
             step('layoutAfterSplit', { first: layoutOf(tab), second: layoutOf(second) })
-            step('secondFrontendReady', !!await waitFor(() => second.frontendIsReady))
-            step('secondSessionOpen', !!await waitFor(() => second.session?.open))
+            step('secondFrontendReady', !!await poll(() => second.frontendIsReady))
+            step('secondSessionOpen', !!await poll(() => second.session?.open))
             await sleep(500)
             step('secondEcho', await typeAndRead(second, 'second'))
             step('panes', split.getAllTabs().length)
@@ -142,13 +116,13 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
         const hold = parseInt(env.TABBY_TERMINAL_PROBE_HOLD ?? '0')
         if (hold) {
             // a marker so an external tool can take a screenshot now
-            await backend.fs.writeFile(`${target}.hold`, JSON.stringify(report, null, 2))
+            await writeJson(backend, `${target}.hold`, report)
             await sleep(hold)
         }
 
         const session = tab.session
         await app.closeTab(split, false)
-        await waitFor(() => !app.tabs.includes(split), 5000)
+        await poll(() => !app.tabs.includes(split), 5000)
         await sleep(1000)
         step('closed', { tabsLeft: app.tabs.length, sessionOpen: session?.open ?? null, hostRemoved: !tab.hostElement?.isConnected })
 
@@ -159,7 +133,7 @@ export async function runTerminalProbe (injector: Injector): Promise<void> {
         errors.push(`probe: ${error?.message ?? error}\n${error?.stack ?? ''}`)
     }
     console.log('Terminal probe report:', report)
-    await backend.fs.writeFile(target, JSON.stringify(report, null, 2))
+    await writeJson(backend, target, report)
     if (env.TABBY_TERMINAL_PROBE_QUIT) {
         injector.get(HostAppService).quit()
     }

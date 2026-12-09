@@ -196,9 +196,9 @@ export class TauriWindowController {
 }
 
 /**
- * The Tauri platform plugin. Providers that need tabby-terminal, tabby-ssh or
- * tabby-local live in `./integrations` (`tauriIntegrationsPlugin`), which
- * entry.tsx adds after the built-ins.
+ * The Tauri platform plugin (needs only tabby-core). Providers that need
+ * tabby-terminal, tabby-ssh or tabby-local live in `./integrations`
+ * (`tauriIntegrationsPlugin`, imported as `tabby-tauri/integrations`).
  */
 export const tauriPlugin = definePlugin({
     id: 'tabby-tauri',

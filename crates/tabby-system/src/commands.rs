@@ -8,19 +8,13 @@ use crate::{fonts, fs, info, keychain, process, shells};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use tabby_stream::{Error, Result};
+use tabby_stream::{blocking, Error, Result};
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, State, Webview};
 
 /// Event sent to the other windows after one of them saved the config
 /// (`host:config-change` in Electron). Payload: the config text.
 pub const CONFIG_CHANGE_EVENT: &str = "host:config-change";
-
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
-    tauri::async_runtime::spawn_blocking(f)
-        .await
-        .map_err(|e| Error::other(e.to_string()))?
-}
 
 // --- clipboard -------------------------------------------------------------------------------
 
@@ -250,9 +244,18 @@ pub async fn fs_write_file(request: Request<'_>) -> Result<()> {
     blocking(move || fs::write_file(&path, &data, append, mode)).await
 }
 
+/// `private`: the directory is for the current user only (see [`fs::mkdir_private`]); implies
+/// `recursive`.
 #[tauri::command]
-pub async fn fs_mkdir(path: PathBuf, recursive: Option<bool>) -> Result<()> {
-    blocking(move || fs::mkdir(&path, recursive.unwrap_or(true))).await
+pub async fn fs_mkdir(path: PathBuf, recursive: Option<bool>, private: Option<bool>) -> Result<()> {
+    blocking(move || {
+        if private.unwrap_or(false) {
+            fs::mkdir_private(&path)
+        } else {
+            fs::mkdir(&path, recursive.unwrap_or(true))
+        }
+    })
+    .await
 }
 
 #[tauri::command]

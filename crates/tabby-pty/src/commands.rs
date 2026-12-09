@@ -41,7 +41,7 @@ pub async fn pty_spawn(
     let registry = registry.inner().clone();
     let sink = ChannelSink::new(on_data, on_event).boxed();
     // Spawning can block (fork/exec, ConPTY setup); keep it off the async workers.
-    tauri::async_runtime::spawn_blocking(move || {
+    tabby_stream::blocking(move || {
         let (id, stream) = spawn(&registry, sink, options)?;
         Ok(Spawned {
             id,
@@ -49,7 +49,6 @@ pub async fn pty_spawn(
         })
     })
     .await
-    .map_err(|e| tabby_stream::Error::other(e.to_string()))?
 }
 
 /// Process id of the spawned command.

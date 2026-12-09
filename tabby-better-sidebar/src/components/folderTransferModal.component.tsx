@@ -1,6 +1,5 @@
 import { createSignal, For, Show, untrack } from 'solid-js'
-import { useActiveModal, useTranslate } from 'tabby-core'
-import { focusLater } from './modalFocus'
+import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 /** One destination in the folder move/copy dialog; null means the tree root. */
 export interface FolderTransferDestination {
@@ -51,7 +50,7 @@ export function FolderTransferModal (props: FolderTransferModalProps) {
                 class='form-select'
                 id='sidebar-plus-folder-destination'
                 name='folderDestination'
-                ref={focusLater()}
+                ref={autofocus}
                 onChange={e => setSelected(e.currentTarget.value)}
             >
                 {/* Shown while nothing is chosen: a move preselects no destination. */}

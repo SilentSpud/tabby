@@ -96,7 +96,7 @@
         "slugify": "^1",
         "solid-sonner": "1.0.0",
         "thenby": "^1",
-        "uuid": "^9",
+        "uuid": "^11.1.1",
       },
       "devDependencies": {
         "@types/color": "^4",
@@ -121,7 +121,7 @@
       "version": "1.0.231-nightly.0",
       "dependencies": {
         "clone-deep": "^4",
-        "shell-quote": "^1",
+        "shell-quote": "^1.12.0",
       },
       "peerDependencies": {
         "@solidjs/web": "^2.0.5",
@@ -185,7 +185,7 @@
       "version": "1.0.231-nightly.0",
       "dependencies": {
         "ansi-colors": "^4",
-        "shell-quote": "^1",
+        "shell-quote": "^1.12.0",
         "strip-ansi": "^7",
         "thenby": "^1",
       },
@@ -207,7 +207,7 @@
         "@tauri-apps/plugin-updater": "^2",
         "js-yaml": "^4.1.0",
         "semver": "^7.5.0",
-        "shell-quote": "^1",
+        "shell-quote": "^1.12.0",
         "ssh-config": "^5",
       },
       "peerDependencies": {
@@ -247,7 +247,7 @@
         "ansi-colors": "^4",
         "clone-deep": "^4",
         "deep-equal": "2.0.5",
-        "shell-quote": "^1",
+        "shell-quote": "^1.12.0",
         "slugify": "^1",
         "zmodem.js": "^0.1.9",
       },
@@ -1072,7 +1072,7 @@
 
     "shebang-regex": ["shebang-regex@3.0.0", "", {}, "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A=="],
 
-    "shell-quote": ["shell-quote@1.10.0", "", {}, "sha512-w1aiOKwKuRgtwAReIIj89puqg+I7GvX4IbLrvmhXbzQsj1+Zwi4VO3+fa6ZF91TWSjIxoEkKnMeHcLEODK5ZXA=="],
+    "shell-quote": ["shell-quote@1.12.0", "", {}, "sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q=="],
 
     "shelljs": ["shelljs@0.8.5", "", { "dependencies": { "glob": "^7.0.0", "interpret": "^1.0.0", "rechoir": "^0.6.2" }, "bin": { "shjs": "bin/shjs" } }, "sha512-TiwcRcrkhHvbrZbnRcFYMLl30Dfov3HKqzp5tO5b4pt6G/SezKcYhmDg15zXVBswHmctSAQKznqNW2LO5tTDow=="],
 
@@ -1190,7 +1190,7 @@
 
     "util-deprecate": ["util-deprecate@1.0.2", "", {}, "sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="],
 
-    "uuid": ["uuid@9.0.1", "", { "bin": { "uuid": "dist/bin/uuid" } }, "sha512-b+1eJOlsR9K8HJpow9Ok3fiWOWSIcIzXodvv0rQjVoOVNpWMpxf1wZNpt4y9h10odCNrqnYp1OBzRktckBe3sA=="],
+    "uuid": ["uuid@11.1.1", "", { "bin": { "uuid": "dist/esm/bin/uuid" } }, "sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ=="],
 
     "validate-html-nesting": ["validate-html-nesting@1.2.4", "", {}, "sha512-doQi7e8EJ2OWneSG1aZpJluS6A49aZM0+EICXWKm1i6WvqTLmq0tpUcImc4KTWG50mORO0C4YDBtOCSYvElftw=="],
 

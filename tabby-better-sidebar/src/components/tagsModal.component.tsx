@@ -1,6 +1,5 @@
 import { createSignal, untrack } from 'solid-js'
-import { useActiveModal, useTranslate } from 'tabby-core'
-import { focusLater } from './modalFocus'
+import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 export interface TagsModalProps {
     targetName?: string
@@ -33,7 +32,7 @@ export function TagsModal (props: TagsModalProps) {
             <textarea
                 class='form-control'
                 rows='3'
-                ref={[el => { field = el }, focusLater({ caretAtEnd: true })]}
+                ref={[el => { field = el }, autofocus({ caretAtEnd: true })]}
                 value={text()}
                 onInput={e => setText(e.currentTarget.value)}
                 placeholder={t('prod, web, backup')}
