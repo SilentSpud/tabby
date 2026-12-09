@@ -29,6 +29,14 @@ const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
 const OSC_FOCUS_IN = stringToBytes('\x1b[I')
 const OSC_FOCUS_OUT = stringToBytes('\x1b[O')
 
+/** Startup timing marks read by the perf probe (frontend/src/perfProbe.ts) */
+let firstOutputMarked = false
+function markOnce (name: string): void {
+    if (typeof performance !== 'undefined' && !performance.getEntriesByName(name, 'mark').length) {
+        performance.mark(name)
+    }
+}
+
 /** Angular's `ElementRef` shape, kept for code that reads `tab.element.nativeElement` / `tab.content.nativeElement` */
 export interface ElementRefLike<T extends HTMLElement = HTMLElement> {
     readonly nativeElement: T
@@ -457,6 +465,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     protected onFrontendReady (): void {
         this.frontendIsReady = true
+        markOnce('tabby:first-terminal-ready')
         if (this.savedState) {
             this.frontend!.restoreState(this.savedState)
             if (!this.savedStateIsLive) {
@@ -516,6 +525,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
 
         await this.frontend.write(data)
+        if (!firstOutputMarked) {
+            firstOutputMarked = true
+            markOnce('tabby:first-terminal-output')
+        }
     }
 
     async paste (): Promise<void> {
