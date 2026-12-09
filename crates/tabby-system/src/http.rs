@@ -11,6 +11,10 @@ use std::time::Duration;
 use tabby_stream::{Error, Result};
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Largest response body accepted: callers exchange JSON documents, and the body is held in
+/// memory twice (bytes, then a string) on its way to the web view.
+pub const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+const MAX_REDIRECTS: usize = 10;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,19 +42,43 @@ pub struct HttpResponse {
     pub body: String,
 }
 
+/// Whether to follow a redirect to `next` after `previous` (the request's URL first). Never from
+/// HTTPS down to plain HTTP: config sync insists on HTTPS because the downloaded config can
+/// define commands that run locally, and a redirect must not undo that.
+pub fn redirect_allowed(previous: &[reqwest::Url], next: &reqwest::Url) -> bool {
+    previous.len() <= MAX_REDIRECTS
+        && !(next.scheme() == "http" && previous.iter().any(|u| u.scheme() == "https"))
+}
+
+/// Client settings shared by the app's client and the tests.
+pub fn client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .user_agent(concat!("Tabby/", env!("CARGO_PKG_VERSION")))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if redirect_allowed(attempt.previous(), attempt.url()) {
+                attempt.follow()
+            } else {
+                attempt.error("redirect refused (too many, or from HTTPS to HTTP)")
+            }
+        }))
+}
+
 /// The shared client (system proxy settings, rustls with the platform's roots).
 pub fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .user_agent(concat!("Tabby/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .expect("HTTP client")
-    })
+    CLIENT.get_or_init(|| client_builder().build().expect("HTTP client"))
 }
 
 /// Sends `request` with `client`. Non-2xx statuses are not errors: they come back in `status`.
 pub async fn perform(client: &reqwest::Client, request: HttpRequest) -> Result<HttpResponse> {
+    perform_limited(client, request, MAX_RESPONSE_BYTES).await
+}
+
+async fn perform_limited(
+    client: &reqwest::Client,
+    request: HttpRequest,
+    max_body: usize,
+) -> Result<HttpResponse> {
     let url = reqwest::Url::parse(&request.url)
         .map_err(|e| Error::new("invalidArgument", format!("Invalid URL {}: {e}", request.url)))?;
     if !matches!(url.scheme(), "http" | "https") {
@@ -75,7 +103,7 @@ pub async fn perform(client: &reqwest::Client, request: HttpRequest) -> Result<H
         builder = builder.body(body);
     }
 
-    let response = builder.send().await.map_err(network_error)?;
+    let mut response = builder.send().await.map_err(network_error)?;
     let status = response.status();
     let mut headers = BTreeMap::<String, String>::new();
     for (name, value) in response.headers() {
@@ -88,7 +116,17 @@ pub async fn perform(client: &reqwest::Client, request: HttpRequest) -> Result<H
             })
             .or_insert(value);
     }
-    let bytes = response.bytes().await.map_err(network_error)?;
+    let too_large = || Error::new("tooLarge", format!("response body larger than {max_body} bytes"));
+    if response.content_length().is_some_and(|n| n > max_body as u64) {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(network_error)? {
+        if bytes.len() + chunk.len() > max_body {
+            return Err(too_large());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
     Ok(HttpResponse {
         status: status.as_u16(),
         status_text: status.canonical_reason().unwrap_or("").to_owned(),
@@ -178,7 +216,28 @@ mod tests {
     }
 
     fn test_client() -> reqwest::Client {
-        reqwest::Client::builder().no_proxy().build().unwrap()
+        client_builder().no_proxy().build().unwrap()
+    }
+
+    #[tokio::test]
+    async fn refuses_oversized_bodies() {
+        let port = echo_server().await;
+        let url = format!("http://127.0.0.1:{port}/x");
+        let ok = perform_limited(&test_client(), request("GET", url.clone(), None), 4096).await.unwrap();
+        assert_eq!(ok.status, 200);
+        let err = perform_limited(&test_client(), request("GET", url, None), 16).await.unwrap_err();
+        assert_eq!(err.kind, "tooLarge");
+    }
+
+    #[test]
+    fn never_redirects_from_https_to_http() {
+        let u = |s: &str| reqwest::Url::parse(s).unwrap();
+        assert!(redirect_allowed(&[u("https://a.example/")], &u("https://b.example/")));
+        assert!(redirect_allowed(&[u("http://127.0.0.1/")], &u("http://127.0.0.1/x")));
+        assert!(!redirect_allowed(&[u("https://a.example/")], &u("http://a.example/")));
+        assert!(!redirect_allowed(&[u("https://a.example/"), u("https://b.example/")], &u("http://c.example/")));
+        let many: Vec<_> = (0..=MAX_REDIRECTS).map(|i| u(&format!("https://a.example/{i}"))).collect();
+        assert!(!redirect_allowed(&many, &u("https://a.example/next")));
     }
 
     fn request(method: &str, url: String, body: Option<&str>) -> HttpRequest {
