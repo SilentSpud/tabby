@@ -1,7 +1,6 @@
-import deepEqual from 'deep-equal'
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ColorPicker, ConfigService, PlatformService, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
+import { ColorPicker, ConfigService, deepEqual, PlatformService, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { useStockColorSchemes } from './colorSchemeSelector.component'
 import './colorSchemeSettingsForMode.component.scss'
@@ -45,7 +44,7 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
     const current = (): TerminalColorScheme => config.store.terminal[props.configKey]
     const custom = (): TerminalColorScheme[] => config.store.terminal.customColorSchemes
     const all = () => [...custom(), ...stock()]
-    const findMatching = (schemes: TerminalColorScheme[]) => schemes.find(x => deepEqual(x, current(), { strict: false })) ?? null
+    const findMatching = (schemes: TerminalColorScheme[]) => schemes.find(x => deepEqual(x, current())) ?? null
     const currentCustom = () => findMatching(custom())
     const currentStock = () => findMatching(stock())
     const selected = () => currentCustom() ?? currentStock()

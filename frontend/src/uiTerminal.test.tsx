@@ -2,7 +2,7 @@
  * ui-terminal: tabby-terminal / tabby-local Solid components and plugin wiring
  * on the real core services with the browser platform.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { createStore, flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
@@ -115,5 +115,30 @@ describe('settings components', () => {
         const el = root.querySelector<HTMLElement>('.color-scheme-preview')!
         expect(el).toBeTruthy()
         expect(el.innerHTML).toContain('rgb(0, 0, 0)')
+    })
+})
+
+describe('XTermFrontend.saveState', () => {
+    it('reuses the serialized buffer until the terminal changes', async () => {
+        const injector = await boot()
+        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const frontend = new XTermFrontend(injector)
+        cleanup.push(() => frontend.destroy())
+        const write = (data: string) => new Promise<void>(resolve => frontend.xterm.write(data, resolve))
+
+        await write('hello\r\n')
+        const first = frontend.saveState()
+        expect(first).toContain('hello')
+        const serialize = vi.spyOn(frontend['serializeAddon'], 'serialize')
+        expect(frontend.saveState()).toBe(first)
+        expect(serialize).not.toHaveBeenCalled()
+
+        await write('world\r\n')
+        expect(frontend.saveState()).toContain('world')
+        frontend.clear()
+        frontend.saveState()
+        frontend.xterm.resize(100, 30)
+        frontend.saveState()
+        expect(serialize).toHaveBeenCalledTimes(3)
     })
 })

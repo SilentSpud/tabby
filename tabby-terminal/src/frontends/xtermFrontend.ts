@@ -1,7 +1,6 @@
-import deepEqual from 'deep-equal'
 import { BehaviorSubject, filter, firstValueFrom, fromEvent, takeUntil } from 'rxjs'
 import {
-    ConfigService, Injector, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
+    ConfigService, Injector, deepEqual, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
     binaryStringToBytes, stringToBytes, hostInfo,
@@ -126,6 +125,8 @@ export class XTermFrontend extends Frontend {
     private resizeAnimationFrame?: number
     private resizePending = false
     private disposed = false
+    /** Last `saveState()` result, `null` once the buffer may have changed */
+    private savedStateCache: string|null = null
     private flowControl: FlowControl
     private pinnedToBottom = true
     private pendingRendererRecovery = false
@@ -187,7 +188,11 @@ export class XTermFrontend extends Frontend {
             this.input.next(stringToBytes(data))
         })
         this.xterm.onResize(({ cols, rows }) => {
+            this.savedStateCache = null
             this.resize.next({ rows, columns: cols })
+        })
+        this.xterm.onWriteParsed(() => {
+            this.savedStateCache = null
         })
         this.xterm.onTitleChange(title => {
             this.title.next(title)
@@ -644,6 +649,7 @@ export class XTermFrontend extends Frontend {
     }
 
     clear (): void {
+        this.savedStateCache = null
         this.xterm.clear()
     }
 
@@ -729,6 +735,8 @@ export class XTermFrontend extends Frontend {
 
     configure (profile: BaseTerminalProfile): void {
         const config = this.configService.store
+        // `scrollback` may shrink the buffer
+        this.savedStateCache = null
 
         setTimeout(() => {
             if (this.disposed) {
@@ -840,12 +848,18 @@ export class XTermFrontend extends Frontend {
         this.focus()
     }
 
+    /**
+     * Tab recovery calls this for every terminal tab every 30 s (and after tab changes).
+     * Serializing 1000 lines takes ~25 ms per tab, so the result is reused until the
+     * terminal parses output, resizes, is cleared or reconfigured.
+     */
     saveState (): any {
-        return this.serializeAddon.serialize({
+        this.savedStateCache ??= this.serializeAddon.serialize({
             excludeAltBuffer: true,
             excludeModes: true,
             scrollback: 1000,
         })
+        return this.savedStateCache
     }
 
     restoreState (state: string): void {

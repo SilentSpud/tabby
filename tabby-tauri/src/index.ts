@@ -29,7 +29,6 @@ export const tauriBackend = new TauriBackend(tauriIPC)
 
 /** `app_ready` payload (src-tauri/src/commands.rs `Bootstrap`) */
 export interface TauriBootstrap {
-    config: Record<string, any>
     executable: string
     windowID: string
     isMainWindow: boolean

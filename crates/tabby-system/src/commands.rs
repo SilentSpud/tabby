@@ -53,13 +53,17 @@ pub fn config_read(config: State<'_, ConfigState>) -> Result<String> {
 
 /// Save the config atomically (plus `config.yaml.backup`) and send `host:config-change` with
 /// the new text to every other window.
+///
+/// Async so the two fsyncs run on a blocking thread instead of the main (UI) thread. The
+/// frontend serializes saves per window, and `write_raw` holds a lock across both files.
 #[tauri::command]
-pub fn config_write<R: Runtime>(
-    content: String,
-    webview: Webview<R>,
-    config: State<'_, ConfigState>,
-) -> Result<()> {
-    config.write_raw(&content)?;
+pub async fn config_write<R: Runtime>(content: String, webview: Webview<R>) -> Result<()> {
+    let app = webview.app_handle().clone();
+    let content = blocking(move || {
+        app.state::<ConfigState>().write_raw(&content)?;
+        Ok(content)
+    })
+    .await?;
     let sender = webview.label().to_string();
     webview
         .app_handle()

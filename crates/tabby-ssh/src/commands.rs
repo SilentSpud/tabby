@@ -89,13 +89,18 @@ pub fn ssh_is_pageant_running() -> bool {
     agent::is_pageant_running()
 }
 
+/// Async so it runs off the main thread: decrypting a passphrase-protected OpenSSH key runs
+/// bcrypt-pbkdf (~0.2 s for the default 16 rounds), which would freeze the window.
 #[tauri::command]
-pub fn ssh_key_parse(
+pub async fn ssh_key_parse(
     state: State<'_, SshManager>,
     data: String,
     passphrase: Option<String>,
 ) -> Result<ParsedKey> {
-    state.key_parse(&data, passphrase.as_deref())
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.key_parse(&data, passphrase.as_deref()))
+        .await
+        .map_err(|e| Error::new("keys", e.to_string()))?
 }
 
 #[tauri::command]

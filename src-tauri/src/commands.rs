@@ -5,7 +5,6 @@ use crate::state::{AppState, CliEvent};
 use crate::platform::{self, DockMenuItem, JumpListCategory};
 use crate::{docking, hotkey, vibrancy, windows};
 use serde::Serialize;
-use serde_json::Value;
 use tabby_stream::{Error, Result};
 use tabby_system::ConfigState;
 use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
@@ -14,8 +13,6 @@ use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bootstrap {
-    /// Parsed config (the frontend re-reads the raw text through `config_read`).
-    pub config: Value,
     pub executable: String,
     /// Window label (Electron sent a numeric id).
     #[serde(rename = "windowID")]
@@ -38,7 +35,6 @@ pub fn app_ready<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState
         (inner.pending_cli.remove(&label), inner.pending_preferences.remove(&label))
     };
     Bootstrap {
-        config: config.snapshot(),
         executable: std::env::current_exe()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default(),

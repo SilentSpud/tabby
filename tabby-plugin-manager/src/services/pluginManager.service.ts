@@ -1,4 +1,4 @@
-import { valid as semverValid } from 'semver'
+import semverValid from 'semver/functions/valid.js'
 import { Observable, from, map, of, catchError } from 'rxjs'
 import { Injectable, Inject, Backend, Logger, LogService, BOOTSTRAP_DATA, Version, type BootstrapData, type PluginInfo } from 'tabby-core'
 import { sortPluginsByRelevance } from './pluginSearchRanking'
