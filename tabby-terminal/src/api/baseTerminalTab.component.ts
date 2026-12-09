@@ -1,4 +1,4 @@
-import { Observable, Subject, first, auditTime, debounce, interval } from 'rxjs'
+import { Observable, Subject, first, auditTime, debounce, interval, takeUntil } from 'rxjs'
 import colors from 'ansi-colors'
 import {
     AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
@@ -430,7 +430,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.visibility$
-            .pipe(debounce(visibility => interval(visibility ? 0 : INACTIVE_TAB_UNLOAD_DELAY)))
+            .pipe(
+                debounce(visibility => interval(visibility ? 0 : INACTIVE_TAB_UNLOAD_DELAY)),
+                // The pending 30 s timer would otherwise keep a closed tab (and its xterm
+                // buffer) alive until it fires
+                takeUntil(this.destroyed$),
+            )
             .subscribe(visibility => {
                 if (visibility && this.frontend instanceof XTermFrontend) {
                     this.frontend.reactivate()

@@ -9,11 +9,14 @@ import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import { AppService, AppShell, BaseTabComponent, ConfigService, Injectable, Injector, bootstrapPlugins } from 'tabby-core'
+import { TerminalService } from 'tabby-local'
 import { BOOTSTRAP_DATA } from './boot/boot'
 import { builtinPlugins } from './builtins'
 import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from './platform/browser'
 
 v8.setFlagsFromString('--expose-gc')
+// xterm.js asks for the device pixel ratio media query
+window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener () {}, removeEventListener () {}, addListener () {}, removeListener () {} })) as any
 const gc = vm.runInNewContext('gc') as () => void
 
 function TestTabView () {
@@ -30,6 +33,7 @@ class TestTab extends BaseTabComponent {
 }
 
 let dispose: (() => void)|null = null
+let rootInjector: Injector|null = null
 
 afterEach(() => {
     dispose?.()
@@ -53,6 +57,7 @@ async function boot (sidebar: boolean): Promise<AppService> {
         }],
     })
     await lastValueFrom(injector.get(ConfigService).ready$)
+    rootInjector = injector
     const host = document.createElement('app-root')
     document.body.append(host)
     const disposeRender = render(() => <AppShell injector={injector} />, host)
@@ -64,10 +69,10 @@ async function boot (sidebar: boolean): Promise<AppService> {
     return injector.get(AppService)
 }
 
-async function openAndClose (app: AppService, count: number): Promise<WeakRef<object>[]> {
+async function openAndClose (app: AppService, count: number, open?: (i: number) => Promise<BaseTabComponent>): Promise<WeakRef<object>[]> {
     const refs: WeakRef<object>[] = []
     for (let i = 0; i < count; i++) {
-        const tab = app.openNewTabRaw({ type: TestTab, inputs: { title: `t${i}` } as any })
+        const tab = open ? await open(i) : app.openNewTabRaw({ type: TestTab, inputs: { title: `t${i}` } as any })
         await settle()
         refs.push(new WeakRef(tab))
     }
@@ -76,8 +81,8 @@ async function openAndClose (app: AppService, count: number): Promise<WeakRef<ob
         await app.closeTab(app.getParentTab(tab) ?? tab, false)
         await settle()
     }
-    // Let pending timers and microtasks that still mention the tabs run out
-    await settle(200)
+    // Let timers that still mention the tabs run out (the terminal tab has 1 s and 2 s ones)
+    await settle(2500)
     return refs
 }
 
@@ -98,4 +103,18 @@ describe('closed tabs', () => {
             expect(await alive(refs)).toBe(0)
         })
     }
+
+    it('are garbage collected (local terminal tabs)', async () => {
+        const app = await boot(true)
+        const terminal = rootInjector!.get(TerminalService)
+        const refs = await openAndClose(app, 5, async i => (await terminal.openTab({
+            type: 'local', name: `sh${i}`, options: { command: '/bin/sh', args: [], env: {} },
+        } as any))!)
+        expect(app.tabs.length).toBe(0)
+        const n = await alive(refs)
+        if (n && process.env.TABBY_LEAK_SNAPSHOT) {
+            v8.writeHeapSnapshot(process.env.TABBY_LEAK_SNAPSHOT)
+        }
+        expect(n).toBe(0)
+    })
 })
