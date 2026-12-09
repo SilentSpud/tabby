@@ -12,13 +12,13 @@ import { TauriHostWindow } from './hostWindow.service'
  * with `argv` already parsed (see `normalizeCLIEvent`). The startup command line comes from
  * `app_ready` instead (`BOOTSTRAP_DATA.cli`).
  */
-export const CLI_EVENT = 'cli'
+const CLI_EVENT = 'cli'
 /** Emitted by the app shell's macOS app menu */
-export const PREFERENCES_MENU_EVENT = 'host:preferences-menu'
+const PREFERENCES_MENU_EVENT = 'host:preferences-menu'
 /** Broadcast between windows after the config file was written: `{ source: windowLabel }` */
-export const CONFIG_CHANGE_EVENT = 'host:config-change'
+const CONFIG_CHANGE_EVENT = 'host:config-change'
 
-export function platformFromHostInfo (): Platform {
+function platformFromHostInfo (): Platform {
     return {
         win32: Platform.Windows,
         darwin: Platform.macOS,

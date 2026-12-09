@@ -20,7 +20,7 @@ import { sanitizeSvgIcon } from './svgSanitizer'
  */
 
 /** A plain icon class (e.g. an Iconify name) has no reason to run long — generous cap against clipboard garbage. */
-export const MAX_ICON_CLASS_LENGTH = 200
+const MAX_ICON_CLASS_LENGTH = 200
 
 export function sanitiseIcon (value: unknown): string|undefined {
     if (typeof value !== 'string') {

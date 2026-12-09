@@ -2,7 +2,6 @@
 // `call()` / `channel()` here, over the shared IPC from `../ipc` (swappable in tests).
 import { getIPC, InvokeOptionsLike, ipcErrorFields, setIPC, TauriIPC } from '../ipc'
 
-export { STREAM_ID_HEADER } from '../streamClient'
 export const SFTP_FILE_ID_HEADER = 'x-sftp-file-id'
 
 export type InvokeOptions = InvokeOptionsLike

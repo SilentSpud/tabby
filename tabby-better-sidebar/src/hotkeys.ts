@@ -2,7 +2,7 @@ import { Injectable, AppService, BaseTabComponent, HotkeyDescription, HotkeyProv
 import { BaseTerminalTabComponent } from './host'
 
 /** Id of the hotkey, shared between the provider, the defaults and the handler. */
-export const INSERT_NEWLINE_HOTKEY = 'sidebar-plus-insert-newline'
+const INSERT_NEWLINE_HOTKEY = 'sidebar-plus-insert-newline'
 
 /**
  * Puts the cursor in the sidebar's filter field.

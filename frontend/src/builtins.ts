@@ -17,7 +17,7 @@ import betterSidebarPlugin from 'tabby-better-sidebar'
  * Wiring that belongs to the frontend itself: translations from `locale/*.po`
  * and the initial language (was LocaleService's job at startup).
  */
-export const frontendPlugin = definePlugin({
+const frontendPlugin = definePlugin({
     id: 'tabby-frontend',
     imports: [coreUIPlugin],
     async bootstrap (injector) {
@@ -34,10 +34,7 @@ export const frontendPlugin = definePlugin({
  * (tabby-tauri's `tauriPlugin`, or `browserPlatformPlugin` under `vite dev`
  * in a browser); entry.tsx picks it.
  *
- * Ported packages add their `definePlugin()` default export after core, e.g.
- * `import terminal from 'tabby-terminal'`. Still on Angular and therefore not
- * listed: none. tabby-tauri's `tauriIntegrationsPlugin` comes in
- * through `platformExtras`.
+ * tabby-tauri's `tauriIntegrationsPlugin` comes in through `platformExtras`.
  *
  * The order matters only for non-multi providers (the last one wins) and
  * for the order `bootstrap()` hooks run in. The frontend plugin comes first

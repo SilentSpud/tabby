@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
 /** Emitted by the app shell when a dock menu item is clicked: `{ id: string }` */
-export const DOCK_MENU_CLICK_EVENT = 'dock-menu-click'
+const DOCK_MENU_CLICK_EVENT = 'dock-menu-click'
 const NEW_WINDOW_ID = 'new-window'
 
 /**

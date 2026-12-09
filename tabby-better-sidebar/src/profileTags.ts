@@ -81,7 +81,7 @@ export function parseTagsInput (text: string): string[] {
  * at the stylesheet's lightness. The continuous wheel used first gave whole
  * families of near twins (three close blues for "ovh", "test" and "app").
  */
-export const TAG_HUES: readonly number[] = [25, 65, 100, 145, 190, 250, 295, 340]
+const TAG_HUES: readonly number[] = [25, 65, 100, 145, 190, 250, 295, 340]
 
 /**
  * A stable colour for a label: the same text always gets the same one, on
@@ -91,7 +91,7 @@ export const TAG_HUES: readonly number[] = [25, 65, 100, 145, 190, 250, 295, 340
  * The string hash is the fork's. With eight colours, two tags can share one;
  * that is the price of colours that never look almost alike.
  */
-export function tagHue (tag: string): number {
+function tagHue (tag: string): number {
     let hash = 0
     for (const char of tag.toLowerCase()) {
         hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0

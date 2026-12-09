@@ -25,11 +25,9 @@ pub use error::{Error, Result};
 /// This crate's commands.
 pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
     tabby_stream::command_set!(commands;
-        ssh_supported_algorithms,
         ssh_is_pageant_running,
         ssh_key_parse,
         ssh_key_free,
-        ssh_public_key_parse,
         ssh_connect,
         ssh_reply,
         ssh_disconnect,

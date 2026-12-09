@@ -54,8 +54,7 @@ export default defineConfig(({ mode }) => ({
             { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'tabby-better-sidebar/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
-        // While a component exists as both `x.component.ts` (Angular) and
-        // `x.component.tsx` (Solid), an extensionless import gets the Solid one
+        // `.tsx` before `.ts` (from the Angular port, when both existed; no file has both now)
         extensions: ['.mjs', '.js', '.mts', '.tsx', '.ts', '.jsx', '.json'],
     },
     // Services keep Angular-style constructor injection, which needs legacy

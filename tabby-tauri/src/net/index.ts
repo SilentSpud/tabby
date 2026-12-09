@@ -20,7 +20,7 @@ import { EventEmitter } from './events'
 const HIGH_WATER_MARK = 1024 * 1024
 
 /** A `{ kind, message }` error from Rust (CONTRACTS.md §2), with the kind as a Node-style `code` */
-export class NetError extends Error {
+class NetError extends Error {
     code: string
 
     constructor (public kind: string, message: string) {
@@ -30,7 +30,7 @@ export class NetError extends Error {
     }
 }
 
-export function toError (error: unknown): Error {
+function toError (error: unknown): Error {
     if (error instanceof Error) {
         return error
     }

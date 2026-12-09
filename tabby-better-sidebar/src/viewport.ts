@@ -8,7 +8,7 @@
  * `position: fixed` at a high z-index, so nothing but this stops them from
  * floating over it.
  */
-export const SIDEBAR_FOOTER_INSET = 26
+const SIDEBAR_FOOTER_INSET = 26
 
 /**
  * Nudges a floating element back inside the window.

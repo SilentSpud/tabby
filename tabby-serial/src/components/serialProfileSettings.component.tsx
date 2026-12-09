@@ -6,12 +6,12 @@ import { BAUD_RATES, SerialPortInfo, SerialProfile } from '../api'
 import { SerialService } from '../services/serial.service'
 
 /** Baud rate suggestions for what has been typed so far */
-export function baudRateSuggestions (query: string): number[] {
+function baudRateSuggestions (query: string): number[] {
     return BAUD_RATES.filter(x => !query || x.toString().startsWith(query))
 }
 
 /** "/dev/ttyUSB0 (FTDI ...)" in the port picker */
-export function formatPort (ports: SerialPortInfo[], name: string): string {
+function formatPort (ports: SerialPortInfo[], name: string): string {
     const p = ports.find(x => x.name === name)
     return p?.description ? `${name} (${p.description})` : name
 }

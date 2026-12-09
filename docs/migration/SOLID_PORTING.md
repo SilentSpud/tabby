@@ -28,7 +28,7 @@ Tests: `tabby-core/src/components/examples.test.tsx`, `tabby-terminal/src/compon
    explicit signal (§4.6).
 7. ng-bootstrap, cdk and ngx-* → `tabby-core/src/ui` (§6, §7).
 8. Translations → `const t = useTranslate()` and `t('literal')` (§9).
-9. Test with Vitest (§11). `cd frontend && npx vitest run <name>`, then `npm run typecheck`.
+9. Test with Vitest (§11). `bun run test:frontend -- <name>`, then `bun run typecheck`.
 
 ---
 
@@ -37,9 +37,8 @@ Tests: `tabby-core/src/components/examples.test.tsx`, `tabby-terminal/src/compon
 ### 1.1 Where things go
 
 - Components: `tabby-*/src/**/x.component.tsx`, beside the Angular file. Services stay in `.ts`.
-- Every `tabby-*/tsconfig.json` excludes `src/**/*.tsx` and `src/**/*.test.ts`, so the Angular webpack build ignores
-  Solid files. `tabby-core` additionally excludes `src/di`, `src/ui` and `src/solid.ts`. If you port a `.ts` service
-  that the Angular build must not see, add it to that package's `exclude`.
+- (During the migration every `tabby-*/tsconfig.json` excluded the Solid files from the Angular webpack build; both
+  are gone, and the root `tsconfig.json` now type-checks every `tabby-*/src`.)
 - The frontend type-checks `../tabby-*/src/**/*.tsx` (frontend/tsconfig.json), so a `.tsx` and everything it imports
   must compile under TypeScript 5 `strict` with `noImplicitAny: false`. Don't import Angular files (`@angular/*`,
   `@ng-bootstrap/*`, `@ngx-translate/*`) from a `.tsx`. If a type lives in a file that still imports Node or Angular
@@ -58,8 +57,8 @@ Vite also prefers `.tsx` over `.ts` (`resolve.extensions` in frontend/vite.confi
 an Angular sibling by accident. Drop the extension once the `.ts` is gone.
 
 Inside tabby-core, import the primitives relatively (`'../ui'`, `'../di'`). Other packages import from
-`'tabby-core'`, which resolves to `tabby-core/src/solid.ts` (the DI container and the UI layer; ported services
-get added there).
+`'tabby-core'`, which resolves to `tabby-core/src/index.ts` (the `definePlugin()` module; it exports the DI
+container, the UI layer and every service).
 
 ### 1.3 Styles
 

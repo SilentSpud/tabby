@@ -19,7 +19,7 @@ function formatArg (arg: any): string {
 }
 
 /** Formats a line like winston's `simple` format */
-export function formatLogLine (level: string, name: string, args: any[]): string {
+function formatLogLine (level: string, name: string, args: any[]): string {
     return `${level}: [${name}] ${args.map(formatArg).join(' ')}\n`
 }
 
@@ -27,7 +27,7 @@ export function formatLogLine (level: string, name: string, args: any[]): string
  * Appends log lines to `<data dir>/log.txt` through the Backend, batched once a second.
  * The file starts over once it exceeds 5 MiB (winston kept 5 rotated files).
  */
-export class LogFileWriter {
+class LogFileWriter {
     private queue: string[] = []
     private flushing: Promise<void>|null = null
     private timer: any = null
@@ -89,7 +89,7 @@ export class LogFileWriter {
     }
 }
 
-export class FileAndConsoleLogger extends ConsoleLogger {
+class FileAndConsoleLogger extends ConsoleLogger {
     constructor (private writer: LogFileWriter, name: string) {
         super(name)
     }

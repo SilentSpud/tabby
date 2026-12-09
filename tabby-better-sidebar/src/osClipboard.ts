@@ -3,30 +3,11 @@ import { Backend, hostInfo, posixPath, win32Path } from 'tabby-core'
 /**
  * The local files the user copied in the file manager of the system.
  *
- * Under Tauri the list comes from the app command `clipboard_read_files`
- * (tabby-system, arboard: `text/uri-list` on Linux, CF_HDROP on Windows,
- * NSFilenames on macOS). The Electron reader below is kept for hosts that
- * still have Electron's renderer module.
- *
- * Electron exposes the clipboard as a bag of named formats, and each system
- * names "these are files" its own way. Only formats that a file manager writes
- * for a file copy are read, never plain text, because a path typed or copied
- * as text is not a file the user copied. Nothing here runs a program.
- *
- *   - Windows: `FileNameW` (UTF-16) and its ANSI twin `FileName`. Explorer puts
- *     only the FIRST file of a selection there. The full list lives in
- *     CF_HDROP, which Electron cannot reach, because `readBuffer(name)`
- *     registers `name` as a custom format and the standard CF_HDROP has no
- *     name. The number of copied items is still readable from the
- *     `Shell IDList Array` header, which is how a multi-file copy is detected
- *     and refused instead of silently sending one file.
- *   - Linux: `text/uri-list`, and `x-special/gnome-copied-files` (GNOME Files,
- *     whose first line says "copy" or "cut").
- *   - macOS: `public.file-url`, a single selection. A multi-file Finder copy is
- *     an `NSFilenames` plist Electron has no reader for.
- *
- * Parsing is kept in standalone functions with tests, because a wrong parse
- * here means uploading the wrong local file.
+ * The list comes from the app command `clipboard_read_files` (tabby-system,
+ * arboard: `text/uri-list` on Linux, CF_HDROP on Windows, NSFilenames on
+ * macOS). Only formats that a file manager writes for a file copy are read,
+ * never plain text, because a path typed or copied as text is not a file the
+ * user copied. Nothing here runs a program.
  */
 
 /** App command (tabby-system) answering the absolute paths of copied files */
@@ -35,12 +16,6 @@ export const CLIPBOARD_FILES_COMMAND = 'clipboard_read_files'
 function tauriInvoke (): ((cmd: string, args?: unknown) => Promise<unknown>)|null {
     const internals = (globalThis as any).__TAURI_INTERNALS__
     return typeof internals?.invoke === 'function' ? internals.invoke.bind(internals) : null
-}
-
-/** The slice of Electron's `clipboard` this module uses. */
-interface ElectronClipboard {
-    read: (format: string) => string
-    readBuffer: (format: string) => Uint8Array
 }
 
 /** What the system clipboard holds, as far as files are concerned. */
@@ -53,113 +28,9 @@ export interface OsClipboardFiles {
     listed: string[]
     /** The listed paths that are absolute and still exist locally. */
     existing: string[]
-    /**
-     * How many items the copy really held, when the clipboard says more than
-     * it lets us read (Windows, several files copied in Explorer). Null
-     * otherwise.
-     */
-    copiedCount: number|null
 }
 
-const NO_FILES: OsClipboardFiles = { listed: [], existing: [], copiedCount: null }
-
-function electronClipboard (): ElectronClipboard|null {
-    try {
-        const load = (window as any).require
-        const clipboard = typeof load === 'function' ? load('electron')?.clipboard : null
-        return (clipboard ?? null) as ElectronClipboard|null
-    } catch {
-        return null
-    }
-}
-
-/** A NUL separated list of paths, as Explorer writes it, whatever the encoding. */
-function splitNulList (text: string): string[] {
-    return text.split('\u0000').map(part => part.trim()).filter(part => part.length > 0)
-}
-
-/**
- * The `FileNameW` block Explorer writes. UTF-16LE paths, each terminated by a
- * NUL, the list terminated by a second one.
- */
-export function parseFileNameW (buffer: Uint8Array): string[] {
-    // An odd trailing byte cannot be a UTF-16 unit; dropped, as Node did.
-    return splitNulList(new TextDecoder('utf-16le').decode(buffer.subarray(0, buffer.length - buffer.length % 2)))
-}
-
-/** The ANSI `FileName` block, written by older applications. Non-ASCII names come through mangled. */
-export function parseFileName (buffer: Uint8Array): string[] {
-    // Latin-1 by hand: TextDecoder('latin1') is windows-1252, which remaps 0x80-0x9F.
-    let text = ''
-    for (let i = 0; i < buffer.length; i += 0x2000) {
-        text += String.fromCharCode(...buffer.subarray(i, i + 0x2000))
-    }
-    return splitNulList(text)
-}
-
-/**
- * The number of items in a `Shell IDList Array` block (a CIDA structure):
- * a 32-bit count, then count + 1 offsets. Null when the buffer is too short
- * to be one, so a malformed block never blocks a paste.
- */
-export function parseShellIdListCount (buffer: Uint8Array|null|undefined): number|null {
-    if (!buffer || buffer.length < 8) {
-        return null
-    }
-    const count = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength).getUint32(0, true)
-    if (count === 0 || buffer.length < 4 + 4 * (count + 1)) {
-        return null
-    }
-    return count
-}
-
-/**
- * The `text/uri-list` block of Linux file managers, one URI per line where
- * `#` starts a comment. Also reads GNOME's `x-special/gnome-copied-files`, whose
- * "copy" or "cut" first line is not a URI and is dropped like any other.
- */
-export function parseUriList (text: string): string[] {
-    const paths: string[] = []
-    for (const line of text.split(/\r?\n/)) {
-        const trimmed = line.trim()
-        if (!trimmed || trimmed.startsWith('#')) {
-            continue
-        }
-        const local = localPathFromUri(trimmed)
-        if (local) {
-            paths.push(local)
-        }
-    }
-    return paths
-}
-
-/**
- * A `file://` URI as a local path, or null for anything else.
- *
- * A URI naming another host (`file://server/share/x`) is refused. Its path
- * is not a local file, and reading it as one would upload whatever happens to
- * sit at `/share/x` on this machine.
- */
-export function localPathFromUri (value: string): string|null {
-    let url: URL
-    try {
-        url = new URL(value)
-    } catch {
-        return null
-    }
-    if (url.protocol !== 'file:' || (url.hostname !== '' && url.hostname !== 'localhost')) {
-        return null
-    }
-    // Decoded by hand, because the pathname keeps `%20` for spaces and an
-    // encoded path is not what the filesystem expects.
-    try {
-        const pathname = decodeURIComponent(url.pathname)
-        // In `file:///C:/dir` the leading slash is not part of a Windows path.
-        return /^\/[a-zA-Z]:/.test(pathname) ? pathname.slice(1) : pathname
-    } catch {
-        return null
-    }
-}
+const NO_FILES: OsClipboardFiles = { listed: [], existing: [] }
 
 /**
  * Keeps the paths a paste may upload: absolute (a relative one would resolve
@@ -188,64 +59,21 @@ export async function usablePaths (paths: string[], exists: (p: string) => boole
     return out
 }
 
-/** Reads a format, answering null for one that is absent or unreadable here. */
-function tryRead<T> (read: () => T): T|null {
-    try {
-        return read()
-    } catch {
-        return null
-    }
-}
-
-/**
- * Each format is tried in turn rather than asking `availableFormats()` first.
- * Chromium does not list every format it can still read, `FileNameW` being the
- * usual example, and a failed read is a cheap exception to swallow.
- */
-function collect (clipboard: ElectronClipboard): { listed: string[], copiedCount: number|null } {
-    if (hostInfo.platform === 'win32') {
-        for (const [format, parse] of [['FileNameW', parseFileNameW], ['FileName', parseFileName]] as const) {
-            const buffer = tryRead(() => clipboard.readBuffer(format))
-            const listed = buffer?.length ? parse(buffer) : []
-            if (listed.length) {
-                const count = parseShellIdListCount(tryRead(() => clipboard.readBuffer('Shell IDList Array')))
-                return { listed, copiedCount: count !== null && count > listed.length ? count : null }
-            }
-        }
-    }
-    for (const format of ['text/uri-list', 'x-special/gnome-copied-files', 'public.file-url']) {
-        const text = tryRead(() => clipboard.read(format))
-        const listed = text ? parseUriList(text) : []
-        if (listed.length) {
-            return { listed, copiedCount: null }
-        }
-    }
-    return { listed: [], copiedCount: null }
-}
-
 /**
  * The local files on the system clipboard right now. Empty when it holds
  * anything else (text, an image, a format this module does not know).
  */
 export async function readOsClipboardFiles (backend: Backend): Promise<OsClipboardFiles> {
     try {
-        const clipboard = electronClipboard()
         const invoke = tauriInvoke()
-        if (!clipboard && invoke) {
-            const listed = await invoke(CLIPBOARD_FILES_COMMAND) as string[]|null
-            if (!Array.isArray(listed) || !listed.length) {
-                return NO_FILES
-            }
-            return { listed, existing: await usablePaths(listed, p => backend.fs.exists(p)), copiedCount: null }
-        }
-        if (!clipboard) {
+        if (!invoke) {
             return NO_FILES
         }
-        const { listed, copiedCount } = collect(clipboard)
-        if (!listed.length) {
+        const listed = await invoke(CLIPBOARD_FILES_COMMAND) as string[]|null
+        if (!Array.isArray(listed) || !listed.length) {
             return NO_FILES
         }
-        return { listed, existing: await usablePaths(listed, p => backend.fs.exists(p)), copiedCount }
+        return { listed, existing: await usablePaths(listed, p => backend.fs.exists(p)) }
     } catch {
         return NO_FILES
     }

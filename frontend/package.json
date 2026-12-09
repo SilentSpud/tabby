@@ -14,8 +14,6 @@
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6",
-    "@kobalte/core": "2.1.0",
-    "@solid-primitives/i18n": "3.0.1",
     "@solidjs/web": "2.0.5",
     "@xterm/xterm": "^6.0.0",
     "es-module-shims": "^2.8.4",
@@ -23,7 +21,6 @@
     "rxjs": "^7",
     "semver": "^7.5.0",
     "solid-js": "2.0.5",
-    "solid-sonner": "1.0.0",
     "source-code-pro": "^2",
     "source-sans-pro": "3.6.0"
   }

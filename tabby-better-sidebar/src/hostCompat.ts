@@ -46,7 +46,7 @@ export interface HostPrecondition {
 /** Angular components and classes arrive as `undefined` when the host stops exporting them, never as a throw. */
 const isClass = (x: unknown): boolean => typeof x === 'function'
 
-export const HOST_PRECONDITIONS: HostPrecondition[] = [
+const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'mount-container',
         feature: { message: 'the sidebar itself' },
@@ -141,8 +141,4 @@ export function noteIdentityMismatch (className: string): boolean {
     }
     suspected.add(className)
     return true
-}
-
-export function hasIdentityMismatch (): boolean {
-    return suspected.size > 0
 }

@@ -139,6 +139,3 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
         </div>
     </div>
 }
-
-/** @deprecated Angular-era name */
-export const SSHPortForwardingConfigComponent = SSHPortForwardingConfig

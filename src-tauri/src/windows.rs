@@ -3,8 +3,7 @@
 //! Events sent to a window (names kept from Electron's `host:*` IPC):
 //! `host:window-shown`, `host:window-focused`, `host:window-moved` (debounced 250 ms),
 //! `host:window-maximized`, `host:window-unmaximized`, `host:window-enter-full-screen`,
-//! `host:window-leave-full-screen`, `host:window-close-request` (the close button was pressed;
-//! the frontend confirms with `window_close`), `host:became-main-window`,
+//! `host:window-leave-full-screen`, `host:became-main-window`,
 //! `host:display-metrics-changed`, `host:preferences-menu` (macOS menu), `cli` (second
 //! instance / deep link, payload [`CliEvent`]).
 
@@ -240,11 +239,9 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEven
     };
     match event {
         WindowEvent::CloseRequested { api, .. } => {
-            let allowed = state.inner.lock().closing.contains(&label);
-            if !allowed {
-                api.prevent_close();
-                let _ = app.emit_to(label.as_str(), "host:window-close-request", ());
-            }
+            // The frontend decides (unsaved tabs, confirmation) through `onCloseRequested`
+            // and destroys the window itself.
+            api.prevent_close();
         }
         WindowEvent::Destroyed => on_destroyed(app, &label),
         WindowEvent::Focused(true) => {
@@ -309,7 +306,6 @@ fn on_destroyed<R: Runtime>(app: &AppHandle<R>, label: &str) {
     let next_main = {
         let mut inner = state.inner.lock();
         inner.windows.retain(|l| l != label);
-        inner.closing.remove(label);
         inner.flags.remove(label);
         inner.pending_cli.remove(label);
         inner.pending_preferences.remove(label);
@@ -328,15 +324,4 @@ fn on_destroyed<R: Runtime>(app: &AppHandle<R>, label: &str) {
         }
     }
     tray::on_visibility_changed(app);
-}
-
-/// Let `label` close for real (`window-close`).
-pub fn close<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    let app = window.app_handle();
-    app.state::<AppState>()
-        .inner
-        .lock()
-        .closing
-        .insert(window.label().to_string());
-    window.close()
 }

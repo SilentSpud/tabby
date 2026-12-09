@@ -75,7 +75,7 @@ function convertSSHConfigValuesToString (arg: string | string[] | object[]): str
 // Glob
 // ---------------------------------------------------------------------------------------------
 
-export function hasGlobMagic (segment: string): boolean {
+function hasGlobMagic (segment: string): boolean {
     return /[*?[]/.test(segment)
 }
 
