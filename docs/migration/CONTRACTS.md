@@ -88,7 +88,7 @@ The TS client of this protocol is `tabby-tauri/src/streamClient.ts`, used by `Ta
 | config | `config_path()`, `config_read() -> string`, `config_write(content)` (atomic), `config_dir()` |
 | keychain | `keychain_get(service,account)`, `keychain_set(service,account,password)`, `keychain_delete(service,account)`: keytar-compatible entry naming on all OSes |
 | system | `os_info() -> {platform,arch,release,version,hostname,homedir}`, `fonts_list() -> string[]` (monospace first), `shells_detect() -> Shell[]`, `env_vars()`, `app_info() -> {version,portable,configDir,userPluginsDir}` |
-| fs | `fs_stat`, `fs_read_dir`, `fs_read_file`, `fs_write_file`, `fs_mkdir`, `fs_remove`, `fs_exists`, `temp_dir()`: used by SFTP transfers, linkifier, drag-out, editor launcher |
+| fs | `fs_stat`, `fs_read_dir`, `fs_read_file`, `fs_write_file`, `fs_mkdir` (`private: true`: 0700, must be owned by the user; for temp copies), `fs_remove`, `fs_exists`, `temp_dir()`: used by SFTP transfers, linkifier, drag-out, editor launcher |
 | process | `process_spawn_detached({command,args,cwd})` (external editor), `open_path`, `uac_spawn({command,args,cwd})` (Windows, detached; elevated tabs run `app_info().uacHelperPath` through `pty_spawn` instead) |
 | http | `http_request({request:{method,url,headers,body?,timeoutMs?}}) -> {status,statusText,headers,body}` (tabby-system; text bodies; error statuses resolve, network failures reject with kind `network`/`timeout`/`invalidArgument`). Sent from Rust, so not subject to the web view's CORS rules: config sync, release notes |
 | dragout | `drag_out_start({paths})`: native drag of local files to the OS |
