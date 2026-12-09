@@ -133,7 +133,13 @@ class BrowserPlatformService extends PlatformService {
     getAppVersion (): string { return 'dev' }
 
     async openExternal (url: string): Promise<void> {
-        window.open(url)
+        // Links come from terminal output: a `javascript:` (or `data:`) URL opened from here
+        // would run with this page's origin, its stored config included
+        if (!isWebURL(url)) {
+            console.warn('Not opening a non-web URL in the browser:', url)
+            return
+        }
+        window.open(url, '_blank', 'noopener')
     }
 
     async listFonts (): Promise<string[]> { return [] }
@@ -247,3 +253,12 @@ export const browserPlatformPlugin = definePlugin({
         { provide: DockingService, useClass: BrowserDockingService },
     ],
 })
+
+/** http(s), mailto and ftp only: the URLs `openExternal` will hand to `window.open` */
+export function isWebURL (url: string): boolean {
+    try {
+        return ['http:', 'https:', 'mailto:', 'ftp:'].includes(new URL(url.trim()).protocol)
+    } catch {
+        return false
+    }
+}
