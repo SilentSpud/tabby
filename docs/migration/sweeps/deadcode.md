@@ -94,7 +94,7 @@ Confidence: H = proven by tool plus search, M = strong evidence, L = judgement.
 | P12 | `build/test/*` | manual NSIS hook fixture | tests the current `installer-hooks.nsh` | M | kept |
 | P13 | `frontend/src/settingsProbe.ts` (`TABBY_SETTINGS_PROBE_TOUR`), `frontend/scripts/polish/explore.py` | not run by `realAppProbes.sh` | manual screenshot tour / REPL helper, not duplicated by any probe | M | deferred (owner; no probe supersedes them) |
 | P14 | `.github/stale.yml` | config of the Probot stale app | depends on whether the app is installed | L | deferred (owner) |
-| P15 | `locale/*.po` | the template has 0 unused keys; `de-DE.po`/`zh-CN.po` keep 21 msgids no longer in it | Crowdin manages them | H | report only |
+| P15 | `locale/*.po` | the template has 0 unused keys; `de-DE.po`/`zh-CN.po` keep 21 msgids no longer in it | translators' call: `bun run i18n:update` marks them obsolete | H | report only |
 | P16 | `tabby-tauri/src/services/platform.service.ts:157` | `translate.instant` with a template literal, so the string is never extracted or translated | i18n bug | H | deferred (not deadcode) |
 | P17 | `docs/migration/CONTRACTS.md`, `PLAN.md`, `WAVE2B_BRIEF.md`, `WORKER_RULES.md`, `STATUS.md` log | describe mid-migration states | migration history | M | deferred (coordinator's documents) |
 | P18 | `docs/migration/SOLID_PORTING.md:31,39-41,61` | pointed at `solid.ts`, Angular tsconfig excludes, npm commands | HACKING points plugin authors at it | H | fixed (cdb7f306) |

@@ -27,9 +27,6 @@ sentry.properties
 
 *.psd
 
-crowdin.yml
-.crowdin.env
-
 /target
 
 # built from tabby-uac/ (previously by the Electron CI job; see docs/migration/notes/w3-cleanup.md)
