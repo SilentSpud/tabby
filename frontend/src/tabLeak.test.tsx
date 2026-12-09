@@ -17,6 +17,26 @@ const v8: { setFlagsFromString: (flags: string) => void } = await import('node:v
 v8.setFlagsFromString('--expose-gc')
 // xterm.js asks for the device pixel ratio media query
 window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener () {}, removeEventListener () {}, addListener () {}, removeListener () {} })) as any
+// jsdom has no canvas 2D context; xterm.js measures characters with one when it opens. A no-op
+// context is enough here: the test checks garbage collection, not rendering.
+const fakeContext2d = new Proxy({}, {
+    get: (_target, prop) => {
+        if (prop === 'measureText') {
+            return () => ({ width: 8, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 })
+        }
+        if (prop === 'getImageData' || prop === 'createImageData') {
+            return (_x: number, _y: number, w = 1, h = 1) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(1, w * h * 4)) })
+        }
+        if (prop === 'canvas') {
+            return document.createElement('canvas')
+        }
+        return () => undefined
+    },
+    set: () => true,
+})
+HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+    return kind === '2d' ? fakeContext2d : null
+} as any
 const vm: { runInNewContext: (code: string) => unknown } = await import('node:vm' as string)
 const gc = vm.runInNewContext('gc') as () => void
 

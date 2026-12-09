@@ -1,4 +1,4 @@
-import { Observable, Subject, first, auditTime, debounce, interval, takeUntil } from 'rxjs'
+import { Observable, Subject, take, auditTime, debounce, interval, takeUntil } from 'rxjs'
 import colors from 'ansi-colors'
 import {
     AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
@@ -360,11 +360,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         ) ? XTermWebGLFrontend : XTermFrontend
         this.frontend = new cls(this.injector)
 
-        this.frontendReady$.pipe(first()).subscribe(() => {
+        this.frontendReady$.pipe(take(1)).subscribe(() => {
             this.onFrontendReady()
         })
 
-        this.frontend.resize$.pipe(first()).subscribe(async ({ columns, rows }) => {
+        this.frontend.resize$.pipe(take(1)).subscribe(async ({ columns, rows }) => {
             this.size = { columns, rows }
             this.frontendReady.next()
             this.frontendReady.complete()
@@ -464,7 +464,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         if (this.hasFocus) {
             attach()
         } else {
-            this.focused$.pipe(first()).subscribe(() => attach())
+            this.focused$.pipe(take(1)).subscribe(() => attach())
         }
     }
 
