@@ -125,8 +125,6 @@ const es_ES: Record<string, string> = {
     '{name} was replaced, but its previous version stays on the server as {backup}':
         '{name} se reemplazó, pero su versión anterior sigue en el servidor como {backup}',
     'Could not copy {name}: {error}': 'No se pudo copiar {name}: {error}',
-    'Windows only gives Tabby the first of the {count} copied files. Drag them onto the panel instead.':
-        'Windows solo le pasa a Tabby el primero de los {count} archivos copiados. Arrástralos al panel en su lugar.',
     'The copied files no longer exist': 'Los archivos copiados ya no existen',
     'neither a file nor a folder': 'ni un archivo ni una carpeta',
     'Could not upload {name}: {error}': 'No se pudo subir {name}: {error}',

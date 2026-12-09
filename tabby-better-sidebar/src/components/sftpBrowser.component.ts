@@ -2544,15 +2544,6 @@ export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
      * exactly as for a drop from the system, so the server's default stands.
      */
     private async pasteOsFiles (os: OsClipboardFiles, fingerprint: string, destination: string): Promise<void> {
-        if (os.copiedCount !== null) {
-            // Windows hands Tabby only the first file of a multi-file copy.
-            // Sending that one alone would look like a success.
-            this.notices.error(this.i18n.t(
-                'Windows only gives Tabby the first of the {count} copied files. Drag them onto the panel instead.',
-                { count: os.copiedCount },
-            ))
-            return
-        }
         if (!os.existing.length) {
             this.notices.notice(this.i18n.t('The copied files no longer exist'))
             return

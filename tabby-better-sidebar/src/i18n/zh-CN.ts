@@ -125,8 +125,6 @@ const zh_CN: Record<string, string> = {
     'Copied across sessions. The originals were left in place.': '已跨会话复制。原文件保留在原位。',
     '{name} was replaced, but its previous version stays on the server as {backup}': '{name} 已被替换，但旧版本仍以 {backup} 保留在服务器上',
     'Could not copy {name}: {error}': '无法复制 {name}：{error}',
-    'Windows only gives Tabby the first of the {count} copied files. Drag them onto the panel instead.':
-        'Windows 只把复制的 {count} 个文件中的第一个交给 Tabby。请改为把它们拖到面板上。',
     'The copied files no longer exist': '复制的文件已不存在',
     'neither a file nor a folder': '既不是文件也不是文件夹',
     'Could not upload {name}: {error}': '无法上传 {name}：{error}',
