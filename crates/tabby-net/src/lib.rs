@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
@@ -27,7 +27,7 @@ pub mod socks;
 
 pub use commands::command_set;
 
-pub type StreamId = u32;
+pub use tabby_stream::StreamId;
 
 /// How long an announced connection waits for `tcp_accept`/`tcp_reject`.
 pub const PENDING_TIMEOUT: Duration = Duration::from_secs(30);
@@ -66,15 +66,7 @@ impl NetError {
     }
 }
 
-impl Serialize for NetError {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let mut s = serializer.serialize_struct("NetError", 2)?;
-        s.serialize_field("kind", self.kind())?;
-        s.serialize_field("message", &self.to_string())?;
-        s.end()
-    }
-}
+tabby_stream::impl_ipc_error_serialize!(NetError);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectTarget {

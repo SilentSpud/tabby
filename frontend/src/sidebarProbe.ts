@@ -11,20 +11,7 @@
  * for screenshots; `TABBY_SIDEBAR_PROBE_QUIT=1` quits.
  */
 import { AppService, Backend, HostAppService, type Injector } from 'tabby-core'
-
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-async function waitFor<T> (fn: () => T|null|undefined|false, timeout = 15000): Promise<T|null> {
-    const start = Date.now()
-    while (Date.now() - start < timeout) {
-        const value = fn()
-        if (value) {
-            return value
-        }
-        await sleep(50)
-    }
-    return null
-}
+import { poll, readProbeEnv, sleep, writeJson, type ProbeEnv } from './probeKit'
 
 const rowNames = () => [...document.querySelectorAll('.sidebar-plus-tree-host [data-profile-row] .item-name')]
     .filter(e => !(e as HTMLElement).closest('[hidden]') && (e as HTMLElement).offsetParent !== null)
@@ -32,9 +19,9 @@ const rowNames = () => [...document.querySelectorAll('.sidebar-plus-tree-host [d
 const groupNames = () => [...document.querySelectorAll('.sidebar-plus-tree-host [data-group-id]')]
     .map(e => `${e.getAttribute('data-group-id')}:${e.textContent?.trim()}`)
 
-export async function runSidebarProbe (injector: Injector): Promise<void> {
+export async function runSidebarProbe (injector: Injector, env?: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
-    const env = await backend.system.envVars().catch(() => ({} as Record<string, string>))
+    env ??= await readProbeEnv(backend)
     const target = env.TABBY_SIDEBAR_PROBE
     if (!target) {
         return
@@ -43,10 +30,10 @@ export async function runSidebarProbe (injector: Injector): Promise<void> {
     const errors: string[] = []
     const report: Record<string, unknown> = { step: env.TABBY_SIDEBAR_PROBE_STEP ?? '1', errors }
     try {
-        const host = await waitFor(() => document.querySelector<HTMLElement>('.app-root .window > .sidebar-plus-tree-host, .app-root .sidebar-plus-tree-host'))
+        const host = await poll(() => document.querySelector<HTMLElement>('.app-root .window > .sidebar-plus-tree-host, .app-root .sidebar-plus-tree-host'))
         report.rendered = !!host
         report.firstChildOfWindow = host?.parentElement?.classList.contains('window') && host.parentElement.firstElementChild === host
-        await waitFor(() => rowNames().length > 0)
+        await poll(() => rowNames().length > 0)
         report.groups = groupNames()
         report.rows = rowNames()
         report.collapsedStorage = window.localStorage.sidebarPlusGroupCollapsed ?? null
@@ -78,7 +65,7 @@ export async function runSidebarProbe (injector: Injector): Promise<void> {
             const tabsBefore = app.tabs.length
             const row = document.querySelector<HTMLElement>('.sidebar-plus-tree-host [data-profile-row][data-profile-id="p-stage"]')
             row?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-            await waitFor(() => app.tabs.length > tabsBefore, 10000)
+            await poll(() => app.tabs.length > tabsBefore, 10000)
             report.tabsBefore = tabsBefore
             report.tabs = app.tabs.map(t => t.title)
             report.ok = !!host
@@ -92,7 +79,7 @@ export async function runSidebarProbe (injector: Injector): Promise<void> {
         report.ok = false
     }
     console.log('Sidebar probe:', report)
-    await backend.fs.writeFile(target, JSON.stringify(report, null, 2))
+    await writeJson(backend, target, report)
     if (env.TABBY_SIDEBAR_PROBE_HOLD) {
         await sleep(parseInt(env.TABBY_SIDEBAR_PROBE_HOLD))
     }

@@ -1,10 +1,7 @@
-// Extracted from tabby-core's src/icons.json (MIT, see THIRD-PARTY-NOTICES.md) —
-// this file is never published in the tabby-core npm package, only present in
-// Tabby's own monorepo/installed source, so it has to be embedded as a static
-// asset here rather than imported at runtime.
-import faIconsData from './icons.json'
+// The Font Awesome list is tabby-core's (built in now, so no embedded copy is needed).
+import { FONT_AWESOME_ICONS } from 'tabby-core'
 
-/** Style codes as used by icons.json: 's' = solid, 'r' = regular, 'b' = brand. */
+/** Style codes as used by FONT_AWESOME_ICONS: 's' = solid, 'r' = regular, 'b' = brand. */
 const STYLE_PREFIX: Record<string, string> = { s: 'fas', r: 'far', b: 'fab' }
 
 /** One searchable icon: `name` is matched against the user's query, `value` is what gets stored as profile/group `icon`. */
@@ -85,7 +82,7 @@ function dashboardIconEntries (data: Record<string, DashboardIconEntry>): Picker
 }
 
 /** Every "{prefix} fa-{name}" class string Tabby's own icon pickers offer, e.g. "fas fa-server". */
-const faEntries: PickerIcon[] = Object.entries(faIconsData as Record<string, string[]>)
+const faEntries: PickerIcon[] = Object.entries(FONT_AWESOME_ICONS)
     .flatMap(([name, styles]) => styles.map(style => {
         const value = `${STYLE_PREFIX[style]} fa-${name}`
         return { name: value, value }

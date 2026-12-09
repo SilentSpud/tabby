@@ -4,7 +4,7 @@
  * `TauriBackend.plugins`; plugin files are served by the `tabby-plugin://` scheme
  * (`frontend/src/boot/discovery.ts`).
  */
-import { getIPC } from '../ipc'
+import { getIPC, ipcErrorFields } from '../ipc'
 
 /** Same shape as `PluginInfo` in `tabby-core/src/api/mainProcess.ts`. */
 export interface PluginInfo {
@@ -38,10 +38,7 @@ export async function searchPlugins (query?: string): Promise<PluginInfo[]> {
     try {
         return await getIPC().invoke<PluginInfo[]>('plugins_search', { query: query ?? '' })
     } catch (error) {
-        if (error && typeof error === 'object' && 'message' in error) {
-            const e = error as { kind?: string, message: string }
-            throw new PluginsError(e.kind ?? 'unknown', e.message)
-        }
-        throw error
+        const fields = ipcErrorFields(error)
+        throw fields ? new PluginsError(fields.kind ?? 'unknown', fields.message) : error
     }
 }

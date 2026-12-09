@@ -15,7 +15,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
 use tokio_serial::{DataBits, FlowControl, Parity, SerialPort, SerialPortBuilderExt, SerialPortType, StopBits};
 
@@ -23,7 +23,7 @@ mod commands;
 
 pub use commands::command_set;
 
-pub type StreamId = u32;
+pub use tabby_stream::StreamId;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SerialError {
@@ -58,15 +58,7 @@ impl SerialError {
     }
 }
 
-impl Serialize for SerialError {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let mut s = serializer.serialize_struct("SerialError", 2)?;
-        s.serialize_field("kind", self.kind())?;
-        s.serialize_field("message", &self.to_string())?;
-        s.end()
-    }
-}
+tabby_stream::impl_ipc_error_serialize!(SerialError);
 
 /// One entry of `serial_list()`, shaped like Node `serialport`'s `PortInfo`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

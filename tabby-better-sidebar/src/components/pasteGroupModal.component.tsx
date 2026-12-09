@@ -1,7 +1,6 @@
 /* eslint-disable solid/no-innerhtml -- the only HTML is a translated sentence around an escaped group name */
 import { Show } from 'solid-js'
-import { useActiveModal, useTranslate } from 'tabby-core'
-import { focusLater } from './modalFocus'
+import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 import './pasteGroupModal.component.scss'
 
@@ -58,7 +57,7 @@ export function PasteGroupModal (props: PasteGroupModalProps) {
             </Show>
             <div class='paste-group-choice'>
                 {/* Suffixing cannot lose anything, so it is where Enter lands. */}
-                <button class='btn btn-primary w-100' ref={focusLater()} onClick={() => choose('suffix')}>
+                <button class='btn btn-primary w-100' ref={autofocus} onClick={() => choose('suffix')}>
                     <div class='fa fa-fw fas fa-plus me-2' />
                     {t('Paste alongside')}
                 </button>

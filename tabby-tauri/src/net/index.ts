@@ -12,7 +12,7 @@
  * Not supported: encodings other than UTF-8, `setEncoding`, `readable`/`read()`, timeouts,
  * IPC/pipes on Windows, `server.getConnections`.
  */
-import { getIPC } from '../ipc'
+import { getIPC, ipcErrorFields } from '../ipc'
 import { StreamClient, StreamClosedError } from '../streamClient'
 import { EventEmitter } from './events'
 
@@ -34,11 +34,8 @@ export function toError (error: unknown): Error {
     if (error instanceof Error) {
         return error
     }
-    if (error && typeof error === 'object' && 'message' in error) {
-        const e = error as { kind?: string, message: string }
-        return new NetError(e.kind ?? 'unknown', e.message)
-    }
-    return new Error(String(error))
+    const fields = ipcErrorFields(error)
+    return fields ? new NetError(fields.kind ?? 'unknown', fields.message) : new Error(String(error))
 }
 
 async function invoke<T> (cmd: string, args: Record<string, unknown>): Promise<T> {

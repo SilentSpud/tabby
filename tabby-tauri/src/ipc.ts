@@ -18,6 +18,19 @@ export interface TauriIPC {
     Channel: IPCChannelConstructor
 }
 
+/**
+ * The `{ kind, message }` of a rejected command (CONTRACTS 2), or null when `error` is not
+ * shaped like one. Each shim wraps it in its own error class (`NetError`, russh's plain
+ * `Error` with `.kind`, `PluginsError`; `BackendError.from` in tabby-core).
+ */
+export function ipcErrorFields (error: unknown): { kind: string|undefined, message: string }|null {
+    if (error && typeof error === 'object' && 'message' in error) {
+        const e = error as { kind?: unknown, message: unknown }
+        return { kind: typeof e.kind === 'string' ? e.kind : undefined, message: String(e.message) }
+    }
+    return null
+}
+
 export const tauriIPC: TauriIPC = {
     invoke: (cmd, args, options) => invoke(cmd, args, options),
     Channel: Channel as unknown as IPCChannelConstructor,
