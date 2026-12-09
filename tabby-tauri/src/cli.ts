@@ -200,6 +200,8 @@ export function parseTabbyURL (url: string, cwd: string): CLIArgv|null {
             const type = command.options?.[key]?.type ?? command.positionals.find(p => p.name === key)?.type
             argv[key] = type ? coerce(value, type) : value
         }
+        // After the query, so a link can't clear it (see `CLIEvent.argv.fromUrl`)
+        argv.fromUrl = true
         return finish(argv)
     } catch (e) {
         console.error('Failed to parse tabby:// URL:', e)

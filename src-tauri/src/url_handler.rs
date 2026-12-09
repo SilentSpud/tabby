@@ -6,6 +6,10 @@
 use crate::cli::{commands, OptType};
 use serde_json::{Map, Value};
 
+/// Set on every argv parsed from a URL: a web page can open one, so the frontend confirms
+/// before acting on it.
+pub const FROM_URL: &str = "fromUrl";
+
 pub fn is_tabby_url(arg: &str) -> bool {
     arg.len() >= 8 && arg[..8].eq_ignore_ascii_case("tabby://")
 }
@@ -57,6 +61,8 @@ pub fn parse_tabby_url(raw: &str) -> Option<Value> {
         };
         argv.insert(key.to_string(), parsed);
     }
+    // After the query, so a link can't clear it: the frontend asks before acting on a link.
+    argv.insert(FROM_URL.into(), Value::Bool(true));
     // Not the URL itself: `paste?text=` and `run?command=` carry text the log file shouldn't keep.
     log::info!("URL Handler - parsed a tabby://{} URL", spec.name);
     Some(Value::Object(argv))
@@ -173,11 +179,11 @@ mod tests {
     fn typed_options() {
         assert_eq!(
             parse_tabby_url("tabby://open?directory=/tmp/a%20b").unwrap(),
-            json!({"_": ["open"], "directory": "/tmp/a b"})
+            json!({"_": ["open"], "directory": "/tmp/a b", "fromUrl": true})
         );
         assert_eq!(
             parse_tabby_url("tabby://paste?text=hi&escape").unwrap(),
-            json!({"_": ["paste"], "text": "hi", "escape": true})
+            json!({"_": ["paste"], "text": "hi", "escape": true, "fromUrl": true})
         );
         assert_eq!(
             parse_tabby_url("tabby://paste?escape=false").unwrap()["escape"],
@@ -202,6 +208,13 @@ mod tests {
         let v = parse_tabby_url("tabby:///profile?profileName=x").unwrap();
         assert_eq!(v["_"], json!(["profile"]));
         assert_eq!(parse_tabby_url("tabby://evil?x=1"), None);
+    }
+
+    #[test]
+    fn marks_urls_and_the_link_cannot_unmark() {
+        assert_eq!(parse_tabby_url("tabby://open?directory=/x").unwrap()["fromUrl"], true);
+        assert_eq!(parse_tabby_url("tabby://open?fromUrl=false").unwrap()["fromUrl"], true);
+        assert_eq!(parse_tabby_url("tabby://open?fromUrl").unwrap()["fromUrl"], true);
     }
 
     #[test]

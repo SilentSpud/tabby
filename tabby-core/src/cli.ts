@@ -1,9 +1,11 @@
 import { Injectable } from './di'
 import { HostAppService } from './api/hostApp'
-import { CLIHandler, CLIEvent } from './api/cli'
+import { CLIHandler, CLIEvent, confirmLinkAction } from './api/cli'
+import { PlatformService } from './api/platform'
 import { HostWindowService } from './api/hostWindow'
 import { QuickConnectProfileProvider } from './api/profileProvider'
 import { ProfilesService } from './services/profiles.service'
+import { TranslateService } from './ui/i18n'
 
 @Injectable()
 export class ProfileCLIHandler extends CLIHandler {
@@ -13,6 +15,8 @@ export class ProfileCLIHandler extends CLIHandler {
     constructor (
         private profiles: ProfilesService,
         private hostWindow: HostWindowService,
+        private platform: PlatformService,
+        private translate: TranslateService,
     ) {
         super()
     }
@@ -29,7 +33,10 @@ export class ProfileCLIHandler extends CLIHandler {
             return true
         }
         if (op === 'quickConnect') {
-            this.handleOpenQuickConnect(event.argv.providerId!, event.argv.query!)
+            // A link must not connect anywhere a web page likes without asking
+            if (!event.argv.fromUrl || await confirmLinkAction(this.platform, this.translate, `${event.argv.providerId}: ${event.argv.query}`)) {
+                this.handleOpenQuickConnect(event.argv.providerId!, event.argv.query!)
+            }
             return true
         }
         return false

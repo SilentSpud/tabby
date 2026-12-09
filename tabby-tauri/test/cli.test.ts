@@ -33,17 +33,22 @@ describe('parseTabbyArgs', () => {
 
 describe('parseTabbyURL', () => {
     it('parses tabby:// URLs', () => {
-        assert.deepEqual(parseTabbyURL('tabby://profile?profileName=Foo%20Bar', '/'), { _: ['profile'], profileName: 'Foo Bar' })
-        assert.deepEqual(parseTabbyURL('tabby://run?command=ls%20-la%20%22a%20b%22', '/'), { _: ['run'], command: ['ls', '-la', 'a b'] })
-        assert.deepEqual(parseTabbyURL('tabby://quickconnect?providerId=ssh&query=h', '/'), { _: ['quickConnect'], providerId: 'ssh', query: 'h' })
+        assert.deepEqual(parseTabbyURL('tabby://profile?profileName=Foo%20Bar', '/'), { _: ['profile'], profileName: 'Foo Bar', fromUrl: true })
+        assert.deepEqual(parseTabbyURL('tabby://run?command=ls%20-la%20%22a%20b%22', '/'), { _: ['run'], command: ['ls', '-la', 'a b'], fromUrl: true })
+        assert.deepEqual(parseTabbyURL('tabby://quickconnect?providerId=ssh&query=h', '/'), { _: ['quickConnect'], providerId: 'ssh', query: 'h', fromUrl: true })
         assert.equal(parseTabbyURL('tabby://open', '/cwd')!.directory, '/cwd')
         assert.equal(parseTabbyURL('tabby://paste?text=x&escape=true', '/')!.escape, true)
         assert.equal(parseTabbyURL('tabby://nope', '/'), null)
         assert.equal(parseTabbyURL('https://x', '/'), null)
     })
 
+    it('marks URLs, and a link cannot unmark itself', () => {
+        assert.equal(parseTabbyURL('tabby://open?fromUrl=false', '/')!.fromUrl, true)
+        assert.equal(parseTabbyArgs(['open', '/x'], '/').fromUrl, undefined)
+    })
+
     it('prefers a URL argument in a full command line', () => {
-        assert.deepEqual(parseCommandLine(['/usr/bin/tabby', 'tabby://profile?profileName=A'], '/'), { _: ['profile'], profileName: 'A' })
+        assert.deepEqual(parseCommandLine(['/usr/bin/tabby', 'tabby://profile?profileName=A'], '/'), { _: ['profile'], profileName: 'A', fromUrl: true })
         assert.equal(parseCommandLine(['/usr/bin/tabby', 'open', '/x'], '/')!.directory, '/x')
     })
 })
@@ -61,7 +66,7 @@ describe('normalizeCLIEvent', () => {
         assert.equal(event.cwd, '/srv')
         assert.equal(event.secondInstance, true)
         const url = normalizeCLIEvent({ argv: ['/usr/bin/tabby', 'tabby://profile?profileName=X'] }, '/home', false)!
-        assert.deepEqual(url.argv, { _: ['profile'], profileName: 'X' })
+        assert.deepEqual(url.argv, { _: ['profile'], profileName: 'X', fromUrl: true })
         assert.equal(url.cwd, '/home')
     })
 

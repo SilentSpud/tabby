@@ -8,6 +8,7 @@
   "A folder named <strong>{name}</strong> already exists at the root.": "A folder named <strong>{name}</strong> already exists at the root.",
   "A new folder \"{name}\". Nothing existing is touched.": "A new folder \"{name}\". Nothing existing is touched.",
   "A second font family used to display characters missing in the main font": "A second font family used to display characters missing in the main font",
+  "A tabby:// link wants to open \"{target}\". Continue?": "A tabby:// link wants to open \"{target}\". Continue?",
   "Abort all": "Abort all",
   "Accept": "Accept",
   "Accept a ZMODEM session?": "Accept a ZMODEM session?",

@@ -1,4 +1,4 @@
-import { Injectable, CLIHandler, CLIEvent, AppService, ConfigService, HostWindowService, ProfilesService, NotificationsService, PlatformService, TranslateService, Backend, hostPath } from 'tabby-core'
+import { Injectable, CLIHandler, CLIEvent, AppService, ConfigService, HostWindowService, ProfilesService, NotificationsService, PlatformService, TranslateService, Backend, confirmLinkAction, hostPath } from 'tabby-core'
 import { TerminalService } from './services/terminal.service'
 
 @Injectable()
@@ -20,7 +20,12 @@ export class TerminalCLIHandler extends CLIHandler {
         const op = event.argv._[0]
 
         if (op === 'open') {
-            this.handleOpenDirectory(hostPath.resolve(event.cwd, event.argv.directory!))
+            const directory = hostPath.resolve(event.cwd, event.argv.directory!)
+            // A shell started in a folder a web page picked runs that folder's hooks (a git
+            // prompt runs `core.fsmonitor` from a downloaded repository's .git/config)
+            if (!event.argv.fromUrl || await confirmLinkAction(this.platform, this.translate, directory)) {
+                await this.handleOpenDirectory(directory)
+            }
         } else if (op === 'run') {
             await this.handleRunCommand(event.argv.command!)
         } else {
