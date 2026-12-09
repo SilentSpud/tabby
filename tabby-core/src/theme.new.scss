@@ -155,10 +155,6 @@ select.form-control {
         padding: 5px 0;
         margin-right: 20px;
 
-        uib-tab-heading > i {
-            font-size: 18px;
-        }
-
         &.disabled {
             color: var(--bs-nav-tabs-link-disabled-color);
             border-color: transparent;
