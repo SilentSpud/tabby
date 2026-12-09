@@ -30,7 +30,7 @@ pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             app.exit(0);
         }
         "website" => {
-            let _ = tabby_system::process::open_path("https://eugeny.github.io/tabby");
+            let _ = tabby_system::process::open_path("https://github.com/SilentSpud/tabby");
         }
         id => {
             crate::platform::handle_dock_menu_event(app, id);
