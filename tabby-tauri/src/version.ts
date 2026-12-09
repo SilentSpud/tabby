@@ -1,4 +1,5 @@
-import { gt as semverGt, valid as semverValid } from 'semver'
+import semverGt from 'semver/functions/gt.js'
+import semverValid from 'semver/functions/valid.js'
 
 /**
  * Whether the release `remote` (a tag such as `v1.0.239` or `1.0.239`) is newer than the running
