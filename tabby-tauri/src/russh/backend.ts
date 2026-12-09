@@ -1,6 +1,6 @@
 // The IPC boundary of the russh shim: every `ssh_*` / `sftp_*` app command goes through
 // `call()` / `channel()` here, over the shared IPC from `../ipc` (swappable in tests).
-import { getIPC, InvokeOptionsLike, setIPC, TauriIPC } from '../ipc'
+import { getIPC, InvokeOptionsLike, ipcErrorFields, setIPC, TauriIPC } from '../ipc'
 
 export { STREAM_ID_HEADER } from '../streamClient'
 export const SFTP_FILE_ID_HEADER = 'x-sftp-file-id'
@@ -19,9 +19,10 @@ export function toError (e: unknown): Error {
     if (e instanceof Error) {
         return e
     }
-    if (e && typeof e === 'object' && 'message' in e) {
-        const err = new Error(String((e as any).message))
-        ;(err as any).kind = (e as any).kind
+    const fields = ipcErrorFields(e)
+    if (fields) {
+        const err = new Error(fields.message)
+        ;(err as any).kind = fields.kind
         return err
     }
     return new Error(String(e))
