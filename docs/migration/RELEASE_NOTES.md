@@ -73,6 +73,15 @@ What you should notice:
   (`tabby run -- htop -d`).
 - **SFTP in the sidebar:** dragging a file out of the panel copies it; the same drag can no longer
   also move it within the panel.
+- **Built-in profiles on Linux:** shells listed twice in `/etc/shells` (`/bin/bash` and
+  `/usr/bin/bash` on merged-`/usr` systems) appear once, and the 8250 serial ports the kernel
+  creates without hardware (`/dev/ttyS0`..`ttyS31` with no UART) are no longer listed. Serial
+  ports without a description are named after their device (`Serial: /dev/ttyUSB0`).
+- **Linux context menus** follow Tabby's light/dark setting (GTK's dark variant). If the GTK theme
+  configured on the system is not installed, Tabby uses GTK's built-in Adwaita.
+- **Config sync** requests are sent by the app itself rather than the web view, so sync servers
+  need no CORS headers. A sync host must use HTTPS, except on this machine (`http://localhost`,
+  `127.0.0.1`, `[::1]`).
 - **Logs:** the web view's log is `log.txt` in the config folder and starts over above 5 MiB instead
   of rotating; native logs are in `logs/`.
 
@@ -83,8 +92,8 @@ What you should notice:
 - The error dialog shown when Tabby fails to start: the error is written to the log
   (`main-process-errors.log` in the config folder) instead.
 - Hyper colour scheme import.
-- Editor picker features in the sidebar that needed output from a program.
-- Pasting files from the system clipboard into the SFTP panel.
+- Windows: the sidebar no longer remembers the application picked in the "Open with" dialog; set an
+  editor in the sidebar settings instead.
 - 1.5 stop bits and mark/space parity for serial ports.
 
 ## Leftovers you can delete
