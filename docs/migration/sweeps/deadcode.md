@@ -101,12 +101,20 @@ Confidence: H = proven by tool plus search, M = strong evidence, L = judgement.
 
 ## Verification
 
-Run on the branch after the last change (merged with `origin/migration/tauri-solid`):
+On the branch after the last change, merged with `origin/migration/tauri-solid` (incl. the security
+and refactor sweeps):
 
-- `bun run typecheck` clean; `bun run lint` 0 errors (54 warnings, all pre-existing `solid/*`).
-- `bun run test`: vitest 222 (219 + 3 moved osClipboard tests), unit 212 (223 − the 11
-  vm-based Electron clipboard tests), ssh-term 31, `cargo test --workspace` green.
-- `cargo clippy --workspace --all-targets -- -D warnings` clean.
-- `bun run check:commands`: OK (no TS call to a removed command).
-- `bun run build`, `tauri build --bundles deb,appimage`, `build:web`, `build:demo`.
-- `frontend/scripts/realAppProbes.sh`: see the result line below.
+- `bun run typecheck` clean; `bun run lint` 0 errors (warnings all pre-existing `solid/*`).
+- vitest 237, unit 213, ssh-term 31, `cargo test --workspace` green. (One run before the merge had
+  a timing failure in `widgets.test.tsx` / `plugin.test.ts` while a release build was running;
+  green on rerun.)
+- `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo machete` clean apart from R5/R6.
+- `bun run check:commands`: OK, 110 app commands used, 124 registered (135 before; the 11 removed in
+  R7 to R11 had no caller).
+- Before the final merge: `bun run build`, `tauri build --bundles deb,appimage`, `build:web`,
+  `build:demo`, then `frontend/scripts/realAppProbes.sh`: all 12 PASS (both bundle probes, boot,
+  terminal, sidebar 1+2, connections, app-shell, polish harness, tabby-web e2e, demo e2e, tauri e2e).
+  After the merge: `tabby-tauri/e2e/app-shell.sh` rerun (see below).
+- Window close (R11): closing was never allowed by `AppState.closing` (nothing called
+  `window_close`), so `CloseRequested` was always prevented and handed to the frontend; the new code
+  does exactly that without the unused event.
