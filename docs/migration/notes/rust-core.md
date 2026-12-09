@@ -35,7 +35,8 @@ Branch `migration/ws-rust-core`. Cargo workspace, `src-tauri` (crate `tabby-app`
 ### App startup, CLI and deep links
 
 - **`app_ready` returns the bootstrap**, replacing Electron's `start` message:
-  - Fields: `{config, executable, windowID, isMainWindow, userPluginsPath, cli}`.
+  - Fields: `{executable, windowID, isMainWindow, userPluginsPath, cli, openPreferences}`; the
+    config is read separately (`config_read`).
   - `windowID` is the window *label* (`main`, `window-2`, …).
   - `cli` holds the startup argv for that window.
   - Later invocations (a second instance, a `tabby://` URL) arrive as the event `cli`, with payload

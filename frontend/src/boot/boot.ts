@@ -66,12 +66,16 @@ export function parseConfig (text: string): Record<string, any> {
  * start again with the built-in plugins only (safe mode).
  */
 export async function boot (options: BootOptions): Promise<BootResult> {
-    const host = await options.prepare?.() ?? {}
-    const config = parseConfig(await options.backend.config.read())
-    const installed = await options.backend.plugins.listInstalled().catch(error => {
-        console.error('Could not list installed plugins:', error)
-        return []
-    })
+    // Independent IPC round trips: in flight together instead of one after another
+    const [host, rawConfig, installed] = await Promise.all([
+        options.prepare?.() ?? {},
+        options.backend.config.read(),
+        options.backend.plugins.listInstalled().catch(error => {
+            console.error('Could not list installed plugins:', error)
+            return []
+        }),
+    ])
+    const config = parseConfig(rawConfig)
     const blacklist: string[] = Array.isArray(config.pluginBlacklist) ? config.pluginBlacklist : []
     const thirdParty = selectThirdPartyPlugins(installed, blacklist)
 
