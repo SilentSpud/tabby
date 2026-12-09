@@ -37,6 +37,36 @@ export function wrapPromise <T> (_zone: unknown, promise: Promise<T>): Promise<T
     return promise
 }
 
+/**
+ * Structural equality for JSON-like data (config values, color schemes, xterm themes): same own
+ * enumerable keys, arrays only equal arrays, leaves compared with `==` like the `deep-equal`
+ * package's default (non-strict) mode, which this replaces.
+ */
+export function deepEqual (a: unknown, b: unknown): boolean {
+    if (a === b) {
+        return true
+    }
+    const aIsObject = typeof a === 'object' && a !== null
+    const bIsObject = typeof b === 'object' && b !== null
+    if (!aIsObject || !bIsObject) {
+        // eslint-disable-next-line eqeqeq
+        return !aIsObject && !bIsObject && a == b
+    }
+    if (Array.isArray(a) !== Array.isArray(b)) {
+        return false
+    }
+    const aKeys = Object.keys(a)
+    if (aKeys.length !== Object.keys(b).length) {
+        return false
+    }
+    for (const key of aKeys) {
+        if (!Object.prototype.hasOwnProperty.call(b, key) || !deepEqual(a[key], b[key])) {
+            return false
+        }
+    }
+    return true
+}
+
 export class ResettableTimeout {
     private id: any = null
 

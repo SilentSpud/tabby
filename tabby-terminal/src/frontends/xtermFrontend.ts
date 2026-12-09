@@ -1,7 +1,6 @@
-import deepEqual from 'deep-equal'
 import { BehaviorSubject, filter, firstValueFrom, fromEvent, takeUntil } from 'rxjs'
 import {
-    ConfigService, Injector, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
+    ConfigService, Injector, deepEqual, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
     binaryStringToBytes, stringToBytes, hostInfo,
