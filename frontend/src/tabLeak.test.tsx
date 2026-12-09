@@ -3,8 +3,6 @@
  * in the real AppShell and checks WeakRefs to them after a forced GC.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import * as v8 from 'node:v8'
-import * as vm from 'node:vm'
 import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
@@ -14,9 +12,12 @@ import { BOOTSTRAP_DATA } from './boot/boot'
 import { builtinPlugins } from './builtins'
 import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from './platform/browser'
 
+// node:v8 / node:vm have no type declarations in the frontend project
+const v8: { setFlagsFromString: (flags: string) => void } = await import('node:v8' as string)
 v8.setFlagsFromString('--expose-gc')
 // xterm.js asks for the device pixel ratio media query
 window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener () {}, removeEventListener () {}, addListener () {}, removeListener () {} })) as any
+const vm: { runInNewContext: (code: string) => unknown } = await import('node:vm' as string)
 const gc = vm.runInNewContext('gc') as () => void
 
 function TestTabView () {
@@ -111,10 +112,6 @@ describe('closed tabs', () => {
             type: 'local', name: `sh${i}`, options: { command: '/bin/sh', args: [], env: {} },
         } as any))!)
         expect(app.tabs.length).toBe(0)
-        const n = await alive(refs)
-        if (n && process.env.TABBY_LEAK_SNAPSHOT) {
-            v8.writeHeapSnapshot(process.env.TABBY_LEAK_SNAPSHOT)
-        }
-        expect(n).toBe(0)
+        expect(await alive(refs)).toBe(0)
     })
 })
