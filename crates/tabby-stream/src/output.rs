@@ -228,7 +228,7 @@ impl Pump {
     fn flush(&mut self) {
         let data = std::mem::take(&mut self.buf);
         let data = match &mut self.splitter {
-            Some(s) => s.write(&data),
+            Some(s) => s.write_owned(data),
             None => data,
         };
         self.send_chunks(data);
@@ -261,7 +261,11 @@ impl Pump {
     fn handle(&mut self, msg: Msg) -> bool {
         match msg {
             Msg::Data(d) => {
-                self.buf.extend_from_slice(&d);
+                if self.buf.is_empty() {
+                    self.buf = d;
+                } else {
+                    self.buf.extend_from_slice(&d);
+                }
                 true
             }
             Msg::Event(e) => {
@@ -292,6 +296,8 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
         current: None,
         position: 0,
     };
+    // When the last batch went out; `None` before the first one.
+    let mut last_flush: Option<tokio::time::Instant> = None;
 
     'outer: loop {
         // Wait for the first message of a batch. If an incomplete UTF-8 sequence is held back,
@@ -312,8 +318,15 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
             break;
         }
 
-        // Coalesce until the chunk is full or the flush interval passed.
-        let deadline = tokio::time::Instant::now() + options.flush_interval;
+        // Coalesce until the chunk is full or the flush interval passed since the previous
+        // batch. After a quiet period (typing, prompts) that deadline is already over: send
+        // what is queued right away instead of adding up to a flush interval of latency to
+        // every echoed key. Sustained output is still batched to one message per interval.
+        let now = tokio::time::Instant::now();
+        let deadline = match last_flush {
+            Some(t) if now < t + options.flush_interval => t + options.flush_interval,
+            _ => now,
+        };
         while p.buf.len() < options.max_chunk {
             // Take whatever is already queued without waiting.
             match rx.try_recv() {
@@ -339,6 +352,9 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
                 Ok(None) => break 'outer,
                 Err(_) => break,
             }
+        }
+        if !p.buf.is_empty() {
+            last_flush = Some(tokio::time::Instant::now());
         }
         p.flush();
     }
