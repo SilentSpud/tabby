@@ -114,7 +114,7 @@ and refactor sweeps):
 - Before the final merge: `bun run build`, `tauri build --bundles deb,appimage`, `build:web`,
   `build:demo`, then `frontend/scripts/realAppProbes.sh`: all 12 PASS (both bundle probes, boot,
   terminal, sidebar 1+2, connections, app-shell, polish harness, tabby-web e2e, demo e2e, tauri e2e).
-  After the merge: `tabby-tauri/e2e/app-shell.sh` rerun (see below).
+  After the merge: `tabby-tauri/e2e/app-shell.sh` (debug build, boot probe included) PASS.
 - Window close (R11): closing was never allowed by `AppState.closing` (nothing called
   `window_close`), so `CloseRequested` was always prevented and handed to the frontend; the new code
   does exactly that without the unused event.
