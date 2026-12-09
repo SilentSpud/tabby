@@ -3,6 +3,7 @@ import { check as checkForUpdate, Update } from '@tauri-apps/plugin-updater'
 import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { tauriHost } from '../host'
+import { isNewerVersion } from '../version'
 
 const UPDATES_URL = 'https://api.github.com/repos/eugeny/tabby/releases/latest'
 
@@ -65,8 +66,8 @@ export class TauriUpdaterService extends UpdaterService {
         this.logger.debug('Checking for updates through fallback method.')
         const response = await fetch(UPDATES_URL)
         const data = await response.json()
-        const version = data.tag_name.substring(1)
-        if (this.platform.getAppVersion() !== version) {
+        // Only a newer release counts: a dev or nightly build ahead of the last release is up to date
+        if (isNewerVersion(data.tag_name, this.platform.getAppVersion())) {
             this.logger.info('Update available')
             this.updateURL = data.html_url
             return true
