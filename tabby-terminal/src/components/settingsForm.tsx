@@ -1,22 +1,10 @@
-import { For, Show } from 'solid-js'
+import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { Toggle } from 'tabby-core'
+import { FormLine } from 'tabby-settings'
 
-/**
- * `.form-line` with a header (title and optional description) and a control:
- * the layout every settings form in this package repeats.
- */
-export function FormLine (props: { title: JSX.Element, description?: JSX.Element, class?: string, children: JSX.Element }): JSX.Element {
-    return <div class={['form-line', props.class]}>
-        <div class='header'>
-            <div class='title'>{props.title}</div>
-            <Show when={props.description}>
-                <div class='description'>{props.description}</div>
-            </Show>
-        </div>
-        {props.children}
-    </div>
-}
+/** The `.form-line` row, shared with every other settings page (tabby-settings) */
+export { FormLine }
 
 /** A [[FormLine]] with a toggle */
 export function ToggleLine (props: { title: JSX.Element, description?: JSX.Element, checked: boolean, onChange: (value: boolean) => void }): JSX.Element {
