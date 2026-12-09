@@ -1,4 +1,4 @@
-import { Backend, hostPath, posixPath } from 'tabby-core'
+import { Backend, hostPath, posixPath, resolveInsideBase } from 'tabby-core'
 import { SFTPFile } from './host'
 import { SftpPanelBase as SFTPPanelComponent } from './sftpPanelBase'
 import { readRemoteEntry } from './remoteEntry'
@@ -41,7 +41,8 @@ export async function downloadRemoteTree (
     const walk = async (remote: string, local: string): Promise<void> => {
         await backend.fs.mkdir(local, { recursive: true })
         for (const entry of await sftp.readdir(remote)) {
-            const childLocal = hostPath.join(local, entry.name)
+            // The name comes from the server: `../x` (or `..\\x` on Windows) must not leave `local`
+            const childLocal = resolveInsideBase(local, entry.name)
             if (entry.isDirectory) {
                 await walk(entry.fullPath, childLocal)
                 continue
