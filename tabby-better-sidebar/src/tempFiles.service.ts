@@ -46,7 +46,14 @@ export class SidebarPlusTempFilesService {
     private counter = 0
 
     constructor (private backend: Backend) {
-        this.root = backend.fs.tempDir().then(tmp => hostPath.join(tmp, ROOT_NAME))
+        // The name is fixed and the system temp directory may be shared (`/tmp`): another user
+        // could create it first. A private directory is 0700 and must be ours, or nothing is
+        // written (and nothing purged) at all.
+        this.root = backend.fs.tempDir().then(async tmp => {
+            const root = hostPath.join(tmp, ROOT_NAME)
+            await backend.fs.mkdir(root, { private: true })
+            return root
+        })
         this.sessionDir = this.root.then(root => hostPath.join(root, this.sessionName))
         // Swallowed: a missing temp directory only means nothing to clean up yet.
         void this.purgeStale().catch(() => null)

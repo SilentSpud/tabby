@@ -46,7 +46,8 @@ export class TauriEditSFTPContextMenu extends CommandProvider {
 
     private async edit (item: SFTPFile, sftp: SFTPSession) {
         const tempDir = hostPath.join(await this.backend.fs.tempDir(), `tabby-edit-${bytesToHex(randomBytes(8))}`)
-        await this.backend.fs.mkdir(tempDir, { recursive: true })
+        // 0700, like tmp-promise's `dir()` in Electron: the copy must not be readable by other users
+        await this.backend.fs.mkdir(tempDir, { private: true })
         const tempPath = resolveInsideBase(tempDir, item.name)
         const transfer = await this.platform.startDownload(item.name, item.mode, item.size, tempPath)
         if (!transfer) {

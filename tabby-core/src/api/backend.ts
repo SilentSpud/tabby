@@ -326,6 +326,12 @@ export interface WriteFileOptions {
     mode?: number
 }
 
+export interface MkdirOptions {
+    recursive?: boolean
+    /** Only the current user may use the directory (see `FsAPI.mkdir`) */
+    private?: boolean
+}
+
 export interface FsAPI {
     /** `fs_stat` */
     stat (path: string): Promise<FileStat>
@@ -337,8 +343,12 @@ export interface FsAPI {
     readTextFile (path: string): Promise<string>
     /** `fs_write_file` */
     writeFile (path: string, data: Uint8Array|string, options?: WriteFileOptions): Promise<void>
-    /** `fs_mkdir` */
-    mkdir (path: string, options?: { recursive?: boolean }): Promise<void>
+    /**
+     * `fs_mkdir`. `private`: for temporary copies of remote files under a shared temp directory;
+     * the directory (and missing parents) gets mode 0700, and an existing one must be a real
+     * directory owned by the current user, else this fails. Implies `recursive`.
+     */
+    mkdir (path: string, options?: MkdirOptions): Promise<void>
     /** `fs_remove` */
     remove (path: string, options?: { recursive?: boolean }): Promise<void>
     /** `fs_exists` */

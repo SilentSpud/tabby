@@ -189,7 +189,8 @@ export class ConfigSyncService {
             throw new Error(message)
         }
         url = host + url
-        this.logger.debug(`${method} ${url}`, data)
+        // Not the payload: it is the whole config (the log file is plain text on disk)
+        this.logger.debug(`${method} ${url}`)
         try {
             // Through the backend: from Rust under Tauri, so the sync API needs no CORS headers
             const response = await this.backend.http.request({

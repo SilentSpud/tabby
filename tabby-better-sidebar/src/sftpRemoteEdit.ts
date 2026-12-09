@@ -1,5 +1,5 @@
 import type { ChangeZone } from './zone'
-import { Backend, hostPath } from 'tabby-core'
+import { Backend, resolveInsideBase } from 'tabby-core'
 import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusNoticesService } from './notices.service'
 import { SFTPFile } from './host'
@@ -163,7 +163,7 @@ export class SftpRemoteEditor {
         }
 
         const localDir = await this.temp.makeDir('edit')
-        const localPath = hostPath.join(localDir, item.name)
+        const localPath = resolveInsideBase(localDir, item.name)
 
         try {
             await this.transfers.download(sftp, item.fullPath, localPath, item.name, item.size, item.mode)

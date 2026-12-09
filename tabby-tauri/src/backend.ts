@@ -5,7 +5,7 @@
 import { AsyncSubject, Observable, Subject } from 'rxjs'
 import {
     AppInfo, Backend, BackendError, BackendStream, ChildProcessInfo, ConfigAPI, DetectedShell, DirEntry, EnvVarsOptions,
-    FileStat, FsAPI, HttpAPI, HttpRequestOptions, HttpResponse, InstalledPluginInfo, KeychainAPI, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
+    FileStat, FsAPI, HttpAPI, HttpRequestOptions, HttpResponse, InstalledPluginInfo, KeychainAPI, MkdirOptions, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
     ProcessAPI, PtySpawnOptions, PtyStream, ReadFileOptions, SerialOpenOptions, SerialPortInfo, SpawnDetachedOptions,
     StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, TcpListenOptions, TcpListener, WriteFileOptions,
     bytesToString, stringToBytes,
@@ -505,8 +505,8 @@ class TauriFsAPI implements FsAPI {
         await call(this.ipc, 'fs_write_file', typeof data === 'string' ? stringToBytes(data) : toUint8Array(data), { headers })
     }
 
-    async mkdir (path: string, options?: { recursive?: boolean }): Promise<void> {
-        await call(this.ipc, 'fs_mkdir', { path, recursive: options?.recursive ?? false })
+    async mkdir (path: string, options?: MkdirOptions): Promise<void> {
+        await call(this.ipc, 'fs_mkdir', { path, recursive: options?.recursive ?? false, private: options?.private ?? false })
     }
 
     async remove (path: string, options?: { recursive?: boolean }): Promise<void> {
