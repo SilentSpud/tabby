@@ -152,20 +152,8 @@ async function main () {
         setTimeout(() => result.injector.get(tabbyCore.NotificationsService).error(`Some plugins could not be loaded: ${names}`, details), 1000)
     }
     if (!WEB_FLAVOUR && !DEMO_FLAVOUR && platform.inTauri) {
-        import('./bootProbe').then(probe => probe.runBootProbe(result.injector)).catch(error => {
-            console.error('Boot probe failed:', error)
-        })
-        import('./connectionsProbe').then(probe => probe.runConnectionsProbe(result.injector)).catch(error => {
-            console.error('Connections probe failed:', error)
-        })
-        import('./sidebarProbe').then(probe => probe.runSidebarProbe(result.injector)).catch(error => {
-            console.error('Sidebar probe failed:', error)
-        })
-        import('./terminalProbe').then(probe => probe.runTerminalProbe(result.injector)).catch(error => {
-            console.error('Terminal probe failed:', error)
-        })
-        import('./polishProbe').then(probe => probe.runPolishProbe(result.injector)).catch(error => {
-            console.error('Polish probe failed:', error)
+        import('./probes').then(probes => probes.runProbes(result.injector)).catch(error => {
+            console.error('Probes failed:', error)
         })
     }
     if (import.meta.hot) {

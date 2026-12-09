@@ -5,6 +5,7 @@
  */
 import { AppService, Backend, ConfigService, ModalService, type Injector } from 'tabby-core'
 import { SettingsCommandProvider, EditProfileGroupModal, HotkeyInputModal } from 'tabby-settings'
+import { poll, sleep } from './probeKit'
 
 export interface SettingsProbeReport {
     opened: boolean
@@ -16,25 +17,13 @@ export interface SettingsProbeReport {
     error?: string
 }
 
-async function waitFor<T> (fn: () => T|null|undefined|false, timeout = 5000): Promise<T|null> {
-    const start = Date.now()
-    while (Date.now() - start < timeout) {
-        const value = fn()
-        if (value) {
-            return value
-        }
-        await new Promise(resolve => setTimeout(resolve, 50))
-    }
-    return null
-}
-
 /** Polls the config file on disk until it does (or does not) contain `text` */
 async function diskContains (backend: Backend, text: string, wanted: boolean): Promise<boolean> {
     for (let i = 0; i < 50; i++) {
         if ((await backend.config.read()).includes(text) === wanted) {
             return true
         }
-        await new Promise(resolve => setTimeout(resolve, 100))
+        await sleep(100)
     }
     return false
 }
@@ -46,12 +35,12 @@ export async function probeSettings (injector: Injector): Promise<SettingsProbeR
         const config = injector.get(ConfigService)
         const commands = injector.get(SettingsCommandProvider)
         commands.open('window')
-        const root = await waitFor(() => document.querySelector('settings-tab .settings-tab'))
+        const root = await poll(() => document.querySelector('settings-tab .settings-tab'), 5000)
         report.opened = !!root && injector.get(AppService).activeTab?.title === 'Settings'
         report.pages = Array.from(root?.querySelectorAll('.nav-link') ?? []).map(x => x.textContent?.trim() ?? '')
 
-        const line = await waitFor(() => Array.from(document.querySelectorAll('settings-tab .form-line'))
-            .find(x => x.querySelector('.title')?.textContent === 'Close the window after closing the last tab'))
+        const line = await poll(() => Array.from(document.querySelectorAll('settings-tab .form-line'))
+            .find(x => x.querySelector('.title')?.textContent === 'Close the window after closing the last tab'), 5000)
         const toggle = line?.querySelector<HTMLInputElement>('input[type=checkbox]')
         if (toggle) {
             const before = !!config.store.appearance.lastTabClosesWindow
@@ -65,11 +54,11 @@ export async function probeSettings (injector: Injector): Promise<SettingsProbeR
         }
 
         config.requestRestart()
-        report.restartPrompt = !!await waitFor(() => document.querySelector('settings-tab .restart-button'))
+        report.restartPrompt = !!await poll(() => document.querySelector('settings-tab .restart-button'), 5000)
         config.restartRequested = false
 
         commands.open('plugins')
-        report.pluginsPage = !!await waitFor(() => document.querySelector('.plugins-settings-tab'))
+        report.pluginsPage = !!await poll(() => document.querySelector('.plugins-settings-tab'), 5000)
     } catch (error: any) {
         report.error = String(error?.stack ?? error)
     }
@@ -86,10 +75,10 @@ export async function settingsTour (injector: Injector, marker: string): Promise
     const commands = injector.get(SettingsCommandProvider)
     const modals = injector.get(ModalService)
     const step = async (name: string) => {
-        await new Promise(resolve => setTimeout(resolve, 700))
+        await sleep(700)
         await backend.fs.writeFile(marker, new TextEncoder().encode(name))
         for (let i = 0; i < 100 && await backend.fs.exists(marker); i++) {
-            await new Promise(resolve => setTimeout(resolve, 100))
+            await sleep(100)
         }
     }
     for (const page of ['application', 'profiles', 'hotkeys', 'window', 'vault', 'config-sync', 'plugins', 'config-file']) {
