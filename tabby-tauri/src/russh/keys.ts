@@ -65,7 +65,7 @@ function publicKeyFromBlob (blob: Uint8Array): SshPublicKey {
 /**
  * Parses an OpenSSH public key line (`ssh-ed25519 AAAA... comment`). Synchronous like the
  * npm function, so it is done here rather than in Rust; the blob's own algorithm must match
- * the line's (the Rust `ssh_public_key_parse` command does the same with full validation).
+ * the line's (as in `tabby_ssh::keys::parse_public_key`).
  */
 export function parsePublicKey (data: string): SshPublicKey {
     const fields = data.trim().split(/\s+/)
