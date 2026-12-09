@@ -1,32 +1,12 @@
 import { Injectable, Inject } from '../di'
-import { v4 as uuidv4 } from 'uuid'
 import { ConfigService } from './config.service'
 import { PlatformService, BOOTSTRAP_DATA, HostAppService } from '../api'
 import type { BootstrapData } from '../api'
 import { hostInfo } from '../hostInfo'
-import { bytesToBase64, stringToBytes } from '../bytes'
-
-/** Minimal Mixpanel client over `fetch` (the `mixpanel` npm package needs Node's `https`) */
-class MixpanelClient {
-    constructor (private token: string) { }
-
-    track (event: string, properties: Record<string, string>): void {
-        const data = bytesToBase64(stringToBytes(JSON.stringify({
-            event,
-            properties: { token: this.token, ...properties },
-        })))
-        fetch('https://api.mixpanel.com/track', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `data=${encodeURIComponent(data)}`,
-        }).catch(() => null)
-    }
-}
 
 @Injectable({ providedIn: 'root' })
 export class HomeBaseService {
     appVersion: string
-    mixpanel: MixpanelClient
 
     /** @hidden */
     private constructor (
@@ -36,10 +16,6 @@ export class HomeBaseService {
         @Inject(BOOTSTRAP_DATA) private bootstrapData: BootstrapData,
     ) {
         this.appVersion = platform.getAppVersion()
-
-        if (this.config.store.enableAnalytics && !this.config.store.enableWelcomeTab) {
-            this.enableAnalytics()
-        }
     }
 
     openGitHub (): void {
@@ -50,10 +26,6 @@ export class HomeBaseService {
         this.platform.openExternal('https://discord.gg/Vn7BjmzhtF')
     }
 
-    openTranslations (): void {
-        this.platform.openExternal('https://translate.tabby.sh/project/tabby')
-    }
-
     reportBug (): void {
         let body = `Version: ${this.appVersion}\n`
         body += `Platform: ${this.hostApp.platform} ${hostInfo.arch} ${this.platform.getOSRelease()}\n`
@@ -61,26 +33,5 @@ export class HomeBaseService {
         body += `Plugins: ${plugins.join(', ') || 'none'}\n`
         body += `Frontend: ${this.config.store.terminal?.frontend}\n\n`
         this.platform.openExternal(`https://github.com/Eugeny/tabby/issues/new?body=${encodeURIComponent(body)}`)
-    }
-
-    enableAnalytics (): void {
-        if (!window.localStorage.analyticsUserID) {
-            window.localStorage.analyticsUserID = uuidv4()
-        }
-        this.mixpanel = new MixpanelClient('bb4638b0860eef14c04d4fbc5eb365fa')
-        if (!window.localStorage.installEventSent) {
-            this.mixpanel.track('freshInstall', this.getAnalyticsProperties())
-            window.localStorage.installEventSent = true
-        }
-        this.mixpanel.track('launch', this.getAnalyticsProperties())
-    }
-
-    getAnalyticsProperties (): Record<string, string> {
-        return {
-            distinct_id: window.localStorage.analyticsUserID,
-            platform: hostInfo.platform,
-            os: this.platform.getOSRelease(),
-            version: this.appVersion,
-        }
     }
 }

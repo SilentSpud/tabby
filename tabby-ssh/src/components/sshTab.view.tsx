@@ -6,6 +6,7 @@ import type { SSHShellSession } from '../session/shell'
 import { SFTPPanel } from './sftpPanelHost'
 import { KeyboardInteractiveAuthPanel } from './keyboardInteractiveAuthPanel.component'
 import './sshTab.component.scss'
+import { CWD_DETECTION_HELP_URL } from '../config'
 
 /** View of [[SSHTabComponent]]: the terminal, its toolbar, the SFTP panel and the keyboard-interactive panel */
 export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
@@ -33,7 +34,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                             <i class='far fa-lightbulb text-primary' />
                         </Dropdown.Toggle>
                         <Dropdown.Menu class='bg-dark'>
-                            <Dropdown.Item class='d-flex align-items-center' onSelect={() => platform.openExternal('https://tabby.sh/go/cwd-detection')}>
+                            <Dropdown.Item class='d-flex align-items-center' onSelect={() => platform.openExternal(CWD_DETECTION_HELP_URL)}>
                                 <div class='me-auto'>
                                     <strong>{t('Working directory detection')}</strong>
                                     <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>

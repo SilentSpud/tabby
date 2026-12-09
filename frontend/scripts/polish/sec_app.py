@@ -243,7 +243,7 @@ def plugins(ctx):
 
 def network(ctx):
     """Requests to outside services: GitHub releases (release notes) and the config sync API, through
-    Backend.http (`http_request` in Rust, so no CORS), against api.tabby.sh and a local mock sync API"""
+    Backend.http (`http_request` in Rust, so no CORS), against a local mock sync API"""
     from syncserver import SyncServer
     sync = SyncServer()
     remote = sync.create('Remote probe config', 'terminal:\n  fontSize: 21\nappearance:\n  tabsLocation: bottom\n')
@@ -258,9 +258,9 @@ def network(ctx):
         ctx.check('network: the release notes tab shows releases (Backend.http)', ok)
         ctx.shot('release-notes')
 
-        r = app.js("""try { const r = await h.get(h.core.Backend).http.request({ url: 'https://api.tabby.sh/api/1/user',
-            headers: { Authorization: 'Bearer invalid' } }); return { status: r.status } } catch (e) { return { error: String(e), kind: e.kind } }""")
-        ctx.check('network: api.tabby.sh answers through Backend.http (no CORS preflight)', isinstance(r.get('status'), int), r)
+        r = app.js(f"""try {{ const r = await h.get(h.core.Backend).http.request({{ url: '{sync.url}/api/1/user',
+            headers: {{ Authorization: 'Bearer invalid' }} }}); return {{ status: r.status }} }} catch (e) {{ return {{ error: String(e), kind: e.kind }} }}""")
+        ctx.check('network: the sync API answers through Backend.http (no CORS preflight)', isinstance(r.get('status'), int), r)
         r = app.js(f"""try {{ const r = await fetch('{sync.url}/api/1/user', {{ headers: {{ Authorization: 'Bearer x' }} }});
             return {{ status: r.status }} }} catch (e) {{ return {{ error: String(e) }} }}""")
         print(f'INFO network: plain webview fetch to the mock sync API (expected to fail CORS): {r}', flush=True)

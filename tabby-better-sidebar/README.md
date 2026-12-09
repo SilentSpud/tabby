@@ -2,7 +2,7 @@
 
 # 📁 tabby-better-sidebar
 
-**Enhanced connection sidebar for [Tabby](https://tabby.sh)** — pinned
+**Enhanced connection sidebar for [Tabby](https://github.com/SilentSpud/tabby)** — pinned
 favourites, live connection status, drag & drop, and a contextual SFTP browser
 living *inside* the sidebar rather than in a separate docked panel.
 

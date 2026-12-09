@@ -138,10 +138,6 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
         <div class='form-line'>
             <div class='header'>
                 <div class='title'>{t('Language')}</div>
-                <a class='description' onClick={() => tab.homeBase.openTranslations()}>
-                    <span>{t('Help translate Tabby')}</span>
-                    <i class='fas fa-external-link-square-alt ms-1' />
-                </a>
             </div>
             <select class='form-control' data-testid='language' onChange={e => {
                 const index = e.currentTarget.selectedIndex
@@ -162,12 +158,6 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
         </Show>
 
         <Show when={notWeb()}>
-            <FormLine title={t('Enable analytics')} description={t('We\'re only tracking your Tabby and OS versions.')}>
-                <Toggle checked={!!store().enableAnalytics} onChange={v => {
-                    store().enableAnalytics = v
-                    tab.saveConfiguration(true)
-                }} />
-            </FormLine>
             <FormLine title={t('Automatic Updates')} description={t('Enable automatic installation of updates when they become available.')}>
                 <Toggle checked={!!store().enableAutomaticUpdates} onChange={v => {
                     store().enableAutomaticUpdates = v

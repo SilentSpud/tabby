@@ -1,4 +1,4 @@
-[![](docs/readme.png)](https://tabby.sh)
+[![](docs/readme.png)](https://github.com/SilentSpud/tabby)
 
 
 <p align="center">
@@ -139,7 +139,7 @@ This README is also available in: <a  href="./README.md">:gb: English</a> · <a 
 
 Pull requests and plugins are welcome!
 
-프로젝트 배치 방법에 대한 자세한 내용과 매우 간단한 플러그인 개발 튜토리얼은 [HACKING.md](https://github.com/Eugeny/tabby/blob/master/HACKING.md) 및 [API docs](https://docs.tabby.sh/)를 참조하십시오.
+프로젝트 배치 방법에 대한 자세한 내용과 매우 간단한 플러그인 개발 튜토리얼은 [HACKING.md](https://github.com/Eugeny/tabby/blob/master/HACKING.md) 및 API docs를 참조하십시오.
 
 ---
 <a name="contributors"></a>

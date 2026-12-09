@@ -1,8 +1,8 @@
-[![](docs/readme.png)](https://tabby.sh)
+[![](docs/readme.png)](https://github.com/SilentSpud/tabby)
 
 
 <p align="center">
-  <a href="https://github.com/Eugeny/tabby/releases/latest"><img alt="Todas las revisiones en GitHub" src="https://img.shields.io/github/downloads/eugeny/tabby/total.svg?label=DOWNLOADS&logo=github&style=for-the-badge"></a> &nbsp; <a href="https://nightly.link/Eugeny/tabby/workflows/build/master"><img src="https://shields.io/badge/-Nightly%20Builds-orange?logo=hackthebox&logoColor=fff&style=for-the-badge"/></a> &nbsp; <a href="https://matrix.to/#/#tabby-general:matrix.org"><img alt="Matrix" src="https://img.shields.io/matrix/tabby-general:matrix.org?logo=matrix&style=for-the-badge&color=magenta"></a> &nbsp <a href="https://translate.tabby.sh/"><img alt="Translate" src="https://shields.io/badge/Translate-UI-white?logo=googletranslate&style=for-the-badge&color=white&logoColor=fff"></a> &nbsp; <a href="https://twitter.com/eugeeeeny"><img alt="Twitter" src="https://shields.io/badge/Subscribe-News-blue?logo=twitter&style=for-the-badge&color=blue"></a>
+  <a href="https://github.com/Eugeny/tabby/releases/latest"><img alt="Todas las revisiones en GitHub" src="https://img.shields.io/github/downloads/eugeny/tabby/total.svg?label=DOWNLOADS&logo=github&style=for-the-badge"></a> &nbsp; <a href="https://nightly.link/Eugeny/tabby/workflows/build/master"><img src="https://shields.io/badge/-Nightly%20Builds-orange?logo=hackthebox&logoColor=fff&style=for-the-badge"/></a> &nbsp; <a href="https://matrix.to/#/#tabby-general:matrix.org"><img alt="Matrix" src="https://img.shields.io/matrix/tabby-general:matrix.org?logo=matrix&style=for-the-badge&color=magenta"></a> &nbsp; <a href="https://twitter.com/eugeeeeny"><img alt="Twitter" src="https://shields.io/badge/Subscribe-News-blue?logo=twitter&style=for-the-badge&color=blue"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@ Este fichero README está disponible en: <a  href="./README.md">:gb: English</a>
 
 ----
 
-[**Tabby**](https://tabby.sh) (anteriormente **Terminus**) es un emulador de terminal, SSH y cliente serie altamente configurable parar Windows, macOS y Linux
+[**Tabby**](https://github.com/SilentSpud/tabby) (anteriormente **Terminus**) es un emulador de terminal, SSH y cliente serie altamente configurable parar Windows, macOS y Linux
 
 * Cliente y gestor de conexiones SSH y Telnet integrados
 * Terminal serie integrado
@@ -40,7 +40,7 @@ Este fichero README está disponible en: <a  href="./README.md">:gb: English</a>
 * No se bloquea con las salidas rápidas
 * Experiencia adecuada del shell en Windows, incluyendo la finalización de pestañas (via Clink)
 * Contenedor encriptado integrado para los secretos SSH y la configuración
-* Cliente SSH, SFTP y Telnet disponible como [aplicación web](https://tabby.sh/app) (incluso [auto-alojada](https://github.com/Eugeny/tabby-web)).
+* Cliente SSH, SFTP y Telnet disponible como aplicación web (incluso [auto-alojada](https://github.com/Eugeny/tabby-web)).
 
 # Contenidos <!-- omit in toc -->
 
@@ -148,7 +148,7 @@ Los plugins y los temas se pueden instalar directamente desde la vista de Config
 
 ¡Solicitudes de Pull y plugins son bienvenidas!
 
-Mira [HACKING.md](https://github.com/Eugeny/tabby/blob/master/HACKING.md) y [documentación API](https://docs.tabby.sh/) para obtener información sobre el diseño del proyecto y un breve tutorial de desarrollo de plugins.
+Mira [HACKING.md](https://github.com/Eugeny/tabby/blob/master/HACKING.md) y documentación API para obtener información sobre el diseño del proyecto y un breve tutorial de desarrollo de plugins.
 
 ---
 <a name="contributors"></a>

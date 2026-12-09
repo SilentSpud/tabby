@@ -1,6 +1,6 @@
 //! `http_request`: HTTP(S) requests made from Rust, so they are not subject to the web view's
-//! CORS rules. Electron's renderer could reach any host (config sync on api.tabby.sh, the
-//! GitHub release notes); WebKit and WebView2 send a CORS preflight that those servers reject.
+//! CORS rules. Electron's renderer could reach any host (a config sync server, the GitHub
+//! release notes); WebKit and WebView2 send a CORS preflight that those servers reject.
 //!
 //! Text bodies only (UTF-8, lossy on the way back): every caller exchanges JSON.
 

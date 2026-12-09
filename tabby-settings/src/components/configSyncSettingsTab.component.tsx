@@ -104,13 +104,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
         notifications.info(translate.instant('Config deleted'))
     }
 
-    const openSyncHost = () => {
-        if (sync().host === 'https://api.tabby.sh') {
-            platform.openExternal('https://app.tabby.sh')
-        } else {
-            platform.openExternal(sync().host)
-        }
-    }
+    const openSyncHost = () => platform.openExternal(sync().host)
 
     const partToggle = (title: string, part: 'hotkeys'|'appearance'|'vault') =>
         <FormLine title={title}>

@@ -234,11 +234,11 @@ describe('directive refs', () => {
         mounted = mount(() => <div class='content' ref={fastHtmlBind(html, open)} />)
         const div = document.querySelector('.content')!
         expect(div.innerHTML).toBe('<b>bold</b>')
-        setHtml('<a href="https://tabby.sh/">site</a>')
+        setHtml('<a href="https://example.org/">site</a>')
         flush()
         const event = new MouseEvent('click', { bubbles: true, cancelable: true })
         div.querySelector('a')!.dispatchEvent(event)
-        expect(open).toHaveBeenCalledWith('https://tabby.sh/')
+        expect(open).toHaveBeenCalledWith('https://example.org/')
         expect(event.defaultPrevented).toBe(true)
     })
 

@@ -38,7 +38,7 @@
     "active": true,
     "targets": ["deb", "rpm", "appimage", "nsis", "app", "dmg"],
     "publisher": "Tabby Developers",
-    "homepage": "https://tabby.sh",
+    "homepage": "https://github.com/SilentSpud/tabby",
     "category": "Utility",
     "shortDescription": "A terminal for a modern age",
     "longDescription": "Tabby is a highly configurable terminal emulator, SSH and serial client for Windows, macOS and Linux.",

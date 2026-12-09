@@ -4,6 +4,7 @@ import { LocaleService, autofocus, dropZone, formatDate, formatFileSize, useServ
 import timesIcon from '../../../tabby-core/src/icons/times.svg?raw'
 import type { SFTPPanelComponent } from './sftpPanel.component'
 import './sftpPanel.component.scss'
+import { CWD_DETECTION_HELP_URL } from '../config'
 
 export interface SFTPPanelViewProps {
     panel: SFTPPanelComponent
@@ -108,7 +109,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
             onTransfer: upload => panel.uploadOneFolder(upload),
         })}>
             <Show when={panel.shouldShowCWDTip && !panel.cwdDetectionAvailable}>
-                <a class='alert alert-info d-flex align-items-center' onClick={() => panel.platform.openExternal('https://tabby.sh/go/cwd-detection')}>
+                <a class='alert alert-info d-flex align-items-center' onClick={() => panel.platform.openExternal(CWD_DETECTION_HELP_URL)}>
                     <div class='me-auto'>
                         <strong>{t('Working directory detection')}</strong>
                         <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>

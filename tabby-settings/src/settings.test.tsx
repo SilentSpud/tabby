@@ -226,11 +226,11 @@ describe('helpers', () => {
 
 describe('config sync', () => {
     it('allows HTTPS, and plain HTTP only on loopback', () => {
-        expect(isAllowedSyncHost('https://api.tabby.sh')).toBe(true)
+        expect(isAllowedSyncHost('https://sync.example.com')).toBe(true)
         expect(isAllowedSyncHost('http://127.0.0.1:8080')).toBe(true)
         expect(isAllowedSyncHost('http://localhost')).toBe(true)
         expect(isAllowedSyncHost('http://[::1]:9')).toBe(true)
-        expect(isAllowedSyncHost('http://api.tabby.sh')).toBe(false)
+        expect(isAllowedSyncHost('http://sync.example.com')).toBe(false)
         expect(isAllowedSyncHost('http://127.0.0.1.evil.com')).toBe(false)
         expect(isAllowedSyncHost('http://localhost@evil.com')).toBe(false)
         expect(isAllowedSyncHost('ftp://localhost')).toBe(false)

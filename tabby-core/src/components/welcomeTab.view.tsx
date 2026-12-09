@@ -64,14 +64,6 @@ export function WelcomeTabView (props: TabViewProps<WelcomeTabComponent>): JSX.E
 
         <div class='form-line'>
             <div class='header'>
-                <div class='title'>{t('Enable analytics')}</div>
-                <div class='description'>{t('Help track the number of Tabby installs across the world!')}</div>
-            </div>
-            <Toggle checked={!!store().enableAnalytics} onChange={v => { store().enableAnalytics = v }} />
-        </div>
-
-        <div class='form-line'>
-            <div class='header'>
                 <div class='title'>{t('Enable global hotkey (Ctrl-Space)')}</div>
                 <div class='description'>{t('Toggles the Tabby window visibility')}</div>
             </div>

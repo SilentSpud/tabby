@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn recognises_urls() {
         assert!(is_tabby_url("TABBY://open"));
-        assert!(!is_tabby_url("https://tabby.sh"));
+        assert!(!is_tabby_url("https://example.org"));
         assert_eq!(parse_tabby_url("https://x"), None);
     }
 

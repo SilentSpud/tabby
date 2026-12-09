@@ -2,7 +2,7 @@
 
 # 📁 tabby-better-sidebar
 
-**Sidebar de connexions enrichie pour [Tabby](https://tabby.sh)** — favoris
+**Sidebar de connexions enrichie pour [Tabby](https://github.com/SilentSpud/tabby)** — favoris
 épinglés, statut de connexion en direct, glisser-déposer, et un explorateur
 SFTP contextuel qui vit *dans* la sidebar plutôt que dans un panneau docké à
 part.
