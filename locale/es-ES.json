@@ -591,7 +591,5 @@
   "You could be under a man-in-the-middle attack right now, or the host key could have just been changed.": "Podría estar bajo un ataque de intermediario en este momento, o la clave de host podría haber sido cambiada.",
   "Zoom in": "Ampliar",
   "Zoom out": "Alejar vista",
-  "id.port-forwarding.dynamic": "id.port-forwarding.dynamic",
-  "id.tab-width.dynamic": "id.tab-width.dynamic",
   "{name} copy": "{name} copiar"
 }

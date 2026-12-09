@@ -589,7 +589,5 @@
   "You could be under a man-in-the-middle attack right now, or the host key could have just been changed.": "Jy kan nou onder 'n man-in-die-middel-aanval wees, of die gasheersleutel kon net verander gewees het.",
   "Zoom in": "Zoom in",
   "Zoom out": "Zoem uit",
-  "id.port-forwarding.dynamic": "id.port-forwarding.dynamic",
-  "id.tab-width.dynamic": "id.tab-width.dynamic",
   "{name} copy": "{name} kopie"
 }

@@ -22,5 +22,8 @@
     "solid-js": "2.0.5",
     "source-code-pro": "^2",
     "source-sans-pro": "3.6.0"
+  },
+  "devDependencies": {
+    "intl-messageformat": "^12.2.1"
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { IntlMessageFormat } from 'intl-messageformat'
 import { ALL_LANGUAGES, Injector, TranslateService } from 'tabby-core'
 import { AVAILABLE_LOCALES, jsonLoader } from './locale'
 
@@ -15,10 +16,27 @@ describe('locale/*.json', () => {
             expect(Object.keys(table).length, lang).toBeGreaterThan(0)
             for (const [key, value] of Object.entries(table)) {
                 expect(typeof value === 'string' && value !== '', `${lang}: ${key}`).toBe(true)
+                if (key.startsWith('id.')) {
+                    expect(value.startsWith('id.'), `${lang}: ${key} is translated as a key: ${value}`).toBe(false)
+                }
             }
         }
         const german = await jsonLoader('de-DE')
         expect(german['Settings']).toBe('Einstellungen')
+    })
+
+    it('has valid ICU messages with the placeholders of the English text', async () => {
+        const names = (message: string) => [...new Set([...message.matchAll(/\{\s*([\w-]+)\s*[,}]/g)].map(m => m[1]))].sort()
+        for (const lang of AVAILABLE_LOCALES) {
+            const table = await jsonLoader(lang)
+            for (const [key, value] of Object.entries(table)) {
+                if (!/[{}]/.test(key) && !/[{}]/.test(value)) {
+                    continue
+                }
+                expect(() => new IntlMessageFormat(value, lang, undefined, { ignoreTag: true }), `${lang}: ${key}`).not.toThrow()
+                expect(names(value), `${lang}: ${key}`).toEqual(names(key))
+            }
+        }
     })
 
     it('en-US lists every key with its English text', async () => {

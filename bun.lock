@@ -42,6 +42,9 @@
         "source-code-pro": "^2",
         "source-sans-pro": "3.6.0",
       },
+      "devDependencies": {
+        "intl-messageformat": "^12.2.1",
+      },
     },
     "tabby-auto-sudo-password": {
       "name": "tabby-auto-sudo-password",

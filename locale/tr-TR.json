@@ -588,7 +588,5 @@
   "You could be under a man-in-the-middle attack right now, or the host key could have just been changed.": "Şu anda bir man-in-the-middle saldırısı altında olabilirsiniz veya ana bilgisayar anahtarı yeni değiştirilmiş olabilir.",
   "Zoom in": "Yakınlaştır",
   "Zoom out": "Uzaklaştır",
-  "id.port-forwarding.dynamic": "id.port-forwarding.dynamic",
-  "id.tab-width.dynamic": "id.sekme-genişliği.dinamik",
   "{name} copy": "{name} kopyalandı"
 }
