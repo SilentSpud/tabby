@@ -5,6 +5,7 @@
 
 use crate::state::AppState;
 use crate::windows::{self, MIN_HEIGHT, MIN_WIDTH};
+use rust_i18n::t;
 use serde::Serialize;
 use std::time::Duration;
 use tabby_system::ConfigState;
@@ -62,9 +63,9 @@ pub fn screens<R: Runtime>(window: &WebviewWindow<R>) -> Vec<Screen> {
             Screen {
                 id: monitor_id(m, i),
                 name: if is_primary {
-                    "Primary Display".into()
+                    t!("Primary Display").into_owned()
                 } else {
-                    format!("Display {}", i + 1)
+                    t!("Display %{number}", number = i + 1).into_owned()
                 },
                 bounds: rect(m.position(), m.size()),
                 work_area: rect(&wa.position, &wa.size),

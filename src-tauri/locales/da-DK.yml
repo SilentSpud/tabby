@@ -1,0 +1,54 @@
+# Native text of the Tabby app in da-DK: menus, tray, CLI help, startup errors.
+# Keys are the English source text (src-tauri/locales/en-US.yml). A commented-out
+# key has no translation yet and falls back to English. See docs/TRANSLATING.md.
+_version: 1
+
+# Startup errors (printed and logged when the app cannot start)
+# "Could not read config":
+# "Tabby failed to start":
+
+# macOS application menu
+# "About Tabby":
+# "Preferences":
+# "Services":
+# "Hide":
+# "Hide Others":
+# "Show All":
+"Quit": "Afslut"
+"Edit": "Redigér"
+# "Undo":
+# "Redo":
+# "Cut":
+"Copy": "Kopiér"
+"Paste": "Indsæt"
+# "Select All":
+# "View":
+# "Toggle Full Screen":
+"Window": "Vindue"
+# "Minimize":
+# "Zoom":
+# "Close Window":
+# "Help":
+# "Website":
+
+# Tray icon menu (Windows)
+# "Show":
+
+# Screen names for docking; %{number} is 2, 3, ...
+# "Primary Display":
+# "Display %{number}":
+
+# `tabby --help`; keep the %{...} placeholders
+# "Commands:":
+# "Options:":
+# "[aliases: %{aliases}]":
+# "open a shell in a directory":
+# "run a command in the terminal":
+# "open a tab with specified profile":
+# "paste stdin into the active tab":
+# "open a tab with a recent profile":
+# "open a tab for specified quick connect provider":
+# "Show DevTools on start":
+# "Start minimized":
+# "Show version number":
+# "Show help":

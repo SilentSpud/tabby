@@ -42,6 +42,9 @@ tokio = { workspace = true }
 log = { workspace = true }
 parking_lot = { workspace = true }
 url = "2"
+# Native UI text (menus, tray, CLI help, startup errors): src-tauri/locales/*.yml
+rust-i18n = "4.2"
+sys-locale = "0.3"
 
 tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
 tauri-plugin-deep-link = "2.6"
@@ -71,4 +74,5 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_Enh
 
 [dev-dependencies]
 tauri = { workspace = true, features = ["test"] }
+serde_yaml_ng = "0.10"
 tempfile = { workspace = true }

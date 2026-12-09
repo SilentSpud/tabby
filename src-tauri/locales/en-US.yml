@@ -1,0 +1,54 @@
+# Native text of the Tabby app in en-US: menus, tray, CLI help, startup errors.
+# Keys are the English source text (src-tauri/locales/en-US.yml). A commented-out
+# key has no translation yet and falls back to English. See docs/TRANSLATING.md.
+_version: 1
+
+# Startup errors (printed and logged when the app cannot start)
+"Could not read config": "Could not read config"
+"Tabby failed to start": "Tabby failed to start"
+
+# macOS application menu
+"About Tabby": "About Tabby"
+"Preferences": "Preferences"
+"Services": "Services"
+"Hide": "Hide"
+"Hide Others": "Hide Others"
+"Show All": "Show All"
+"Quit": "Quit"
+"Edit": "Edit"
+"Undo": "Undo"
+"Redo": "Redo"
+"Cut": "Cut"
+"Copy": "Copy"
+"Paste": "Paste"
+"Select All": "Select All"
+"View": "View"
+"Toggle Full Screen": "Toggle Full Screen"
+"Window": "Window"
+"Minimize": "Minimize"
+"Zoom": "Zoom"
+"Close Window": "Close Window"
+"Help": "Help"
+"Website": "Website"
+
+# Tray icon menu (Windows)
+"Show": "Show"
+
+# Screen names for docking; %{number} is 2, 3, ...
+"Primary Display": "Primary Display"
+"Display %{number}": "Display %{number}"
+
+# `tabby --help`; keep the %{...} placeholders
+"Commands:": "Commands:"
+"Options:": "Options:"
+"[aliases: %{aliases}]": "[aliases: %{aliases}]"
+"open a shell in a directory": "open a shell in a directory"
+"run a command in the terminal": "run a command in the terminal"
+"open a tab with specified profile": "open a tab with specified profile"
+"paste stdin into the active tab": "paste stdin into the active tab"
+"open a tab with a recent profile": "open a tab with a recent profile"
+"open a tab for specified quick connect provider": "open a tab for specified quick connect provider"
+"Show DevTools on start": "Show DevTools on start"
+"Start minimized": "Start minimized"
+"Show version number": "Show version number"
+"Show help": "Show help"

@@ -3,6 +3,8 @@
 
 use crate::state::AppState;
 use crate::windows;
+#[cfg(not(target_os = "macos"))]
+use rust_i18n::t;
 use tabby_system::ConfigState;
 use tauri::image::Image;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -81,13 +83,32 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<TrayIcon<R>> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let show = tauri::menu::MenuItem::with_id(app, "tray-show", "Show", true, None::<&str>)?;
-        let menu = tauri::menu::Menu::with_items(app, &[&show])?;
-        builder = builder.menu(&menu).on_menu_event(|app, event| {
+        builder = builder.menu(&menu(app)?).on_menu_event(|app, event| {
             if event.id() == "tray-show" {
                 windows::focus_all(app);
             }
         });
     }
     builder.build(app)
+}
+
+/// The tray icon's context menu (none on macOS, where a click focuses the windows).
+#[cfg(not(target_os = "macos"))]
+fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
+    let show = tauri::menu::MenuItem::with_id(app, "tray-show", t!("Show"), true, None::<&str>)?;
+    tauri::menu::Menu::with_items(app, &[&show])
+}
+
+/// Rebuild the menu of an existing tray icon in the current language (main thread).
+pub fn rebuild_menu<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(not(target_os = "macos"))]
+    if let Some(state) = app.try_state::<TrayState<R>>() {
+        if let Some(tray) = state.0.lock().as_ref() {
+            if let Err(e) = menu(app).and_then(|m| tray.set_menu(Some(m))) {
+                log::error!("could not rebuild the tray menu: {e}");
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app;
 }

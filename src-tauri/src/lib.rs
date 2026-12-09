@@ -8,6 +8,7 @@ pub mod commands;
 pub mod docking;
 pub mod errors;
 pub mod hotkey;
+pub mod i18n;
 pub mod menu;
 pub mod platform;
 pub mod state;
@@ -16,6 +17,10 @@ pub mod url_handler;
 pub mod vibrancy;
 pub mod windows;
 
+// Native UI text from `locales/<lang>.yml`; see `i18n`.
+rust_i18n::i18n!("locales", fallback = "en-US");
+
+use rust_i18n::t;
 use state::AppState;
 use tabby_stream::{CommandRouter, StreamRegistry};
 use tabby_system::{AppPaths, ConfigState};
@@ -65,6 +70,9 @@ pub fn run() {
         }
     }
 
+    // The system language until the config is read (`--help`, a broken config).
+    i18n::apply(None);
+
     let paths = AppPaths::resolve();
     let _ = paths.ensure_dirs();
     let _sentry = errors::install(paths.error_log_path());
@@ -101,8 +109,9 @@ pub fn run() {
 
     let config = match ConfigState::load(paths.clone()) {
         Ok(c) => c,
-        Err(e) => fatal("Could not read config", &e.message),
+        Err(e) => fatal(&t!("Could not read config"), &e.message),
     };
+    i18n::apply_config(&config.snapshot());
 
     #[cfg(target_os = "linux")]
     if config.get_bool("hacks.disableGPU").unwrap_or(false) {
@@ -192,11 +201,18 @@ pub fn run() {
             });
         }
 
-        // Re-apply docking when the config changes (`host:config-change` in Electron).
+        // Re-apply docking and the language when the config changes (`host:config-change` in
+        // Electron).
         let h = handle.clone();
-        app.state::<ConfigState>().on_change(move |_| {
+        app.state::<ConfigState>().on_change(move |config| {
+            let language_changed = i18n::apply_config(config);
             let h2 = h.clone();
             let _ = h.run_on_main_thread(move || {
+                if language_changed {
+                    #[cfg(target_os = "macos")]
+                    menu::rebuild(&h2);
+                    tray::rebuild_menu(&h2);
+                }
                 if let Some(main) = h2.state::<AppState>().main() {
                     if let Some(w) = h2.get_webview_window(&main) {
                         docking::apply_docked_styles(&h2, &w);
@@ -216,7 +232,7 @@ pub fn run() {
 
     let app = match builder.build(tauri::generate_context!()) {
         Ok(app) => app,
-        Err(e) => fatal("Tabby failed to start", &e.to_string()),
+        Err(e) => fatal(&t!("Tabby failed to start"), &e.to_string()),
     };
 
     app.run(|app, event| match event {
