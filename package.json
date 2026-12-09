@@ -48,7 +48,6 @@
     "@types/node": "^22",
     "eslint": "^10.16.0",
     "eslint-plugin-solid": "^0.20.1",
-    "gettext-extractor": "^3",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "npmlog": "6.0.2",

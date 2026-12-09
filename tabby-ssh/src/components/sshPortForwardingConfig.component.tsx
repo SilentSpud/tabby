@@ -9,9 +9,6 @@ export interface SSHPortForwardingConfigProps {
     onForwardRemoved?: (fw: ForwardedPortConfig) => void
 }
 
-const DYNAMIC_KEY = 'id.port-forwarding.dynamic'
-const DYNAMIC_CONTEXT_KEY = '[Dynamic] port forwarding\u0004id.port-forwarding.dynamic'
-
 function newForwardDefaults (): ForwardedPortConfig {
     return {
         type: PortForwardType.Local,
@@ -33,11 +30,8 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
     const [newForward, setNewForward] = createSignal<ForwardedPortConfig>(newForwardDefaults())
     const edit = (patch: Partial<ForwardedPortConfig>) => setNewForward(fw => ({ ...fw, ...patch }))
 
-    // The .po files carry this string with a msgctxt (`translateContext` in Pug)
-    const dynamicLabel = () => {
-        const withContext = t(DYNAMIC_CONTEXT_KEY)
-        return withContext === DYNAMIC_CONTEXT_KEY ? t(DYNAMIC_KEY) : withContext
-    }
+    // An `id.*` key: "Dynamic" alone is ambiguous; English text in locale/en-US.json
+    const dynamicLabel = () => t('id.port-forwarding.dynamic')
 
     const addForward = () => {
         props.onForwardAdded?.(newForward())

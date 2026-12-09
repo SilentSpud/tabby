@@ -1,6 +1,6 @@
 //! Native UI text: startup errors, the macOS application menu, the tray menu, docking screen
 //! names and `tabby --help`. Translated with `rust-i18n` from `src-tauri/locales/<lang>.yml`
-//! (loaded by `i18n!` in `lib.rs`); keys are the English text, like `locale/*.po` for the
+//! (loaded by `i18n!` in `lib.rs`); keys are the English text, like `locale/*.json` for the
 //! frontend. See `docs/TRANSLATING.md`.
 //!
 //! The language follows the frontend's choice (`LocaleService.refresh()`): the `language`
@@ -10,7 +10,7 @@
 //! menus can be rebuilt.
 
 /// The languages Tabby ships, the same codes as `ALL_LANGUAGES` in `tabby-core/src/ui/i18n.ts`
-/// and `locale/*.po`.
+/// and `locale/*.json`.
 pub const LANGUAGES: &[&str] = &[
     "af-ZA", "id-ID", "cs-CZ", "da-DK", "de-DE", "en-GB", "en-US", "es-ES", "fr-FR", "hr-HR",
     "it-IT", "pl-PL", "pt-PT", "pt-BR", "sv-SE", "tr-TR", "bg-BG", "ru-RU", "sr-SP", "uk-UA",

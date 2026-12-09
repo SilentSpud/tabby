@@ -1,73 +1,76 @@
 #!/usr/bin/env node
-// Merges locale/app.pot into every locale/<lang>.po with gettext's msgmerge:
-// new strings are added untranslated, strings that left the template are kept
-// as obsolete `#~` entries. Run `bun run i18n:extract` first.
+// Brings every locale/<lang>.json in line with the source catalogue
+// locale/en-US.json (run `bun run i18n:extract` first): removes keys that are
+// no longer in it and empty values, sorts the keys, and reports how much of
+// each language is translated. It never adds anything: a string without a
+// translation is simply absent and shows in English.
 //
-//   bun run i18n:update            all languages
-//   bun run i18n:update de-DE fr-FR   only these
-import { spawnSync } from 'node:child_process'
+//   bun run i18n:update                  all languages
+//   bun run i18n:update de-DE fr-FR      only these
+//   bun run i18n:update --dry-run        report only, change nothing
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 
 const localeDir = path.resolve(import.meta.dirname, '..', 'locale')
-const pot = path.join(localeDir, 'app.pot')
-// en-US is the source language: its catalogue only holds English text for
-// `id.*` keys and is not merged
-const SKIP = new Set(['en-US'])
+const SOURCE = 'en-US'
+const compareKeys = (a, b) => a < b ? -1 : a > b ? 1 : 0
 
-function has (command) {
-    return spawnSync(command, ['--version'], { stdio: 'ignore' }).status === 0
-}
+const args = process.argv.slice(2)
+const dryRun = args.includes('--dry-run')
+const requested = args.filter(a => !a.startsWith('--'))
 
-if (!has('msgmerge')) {
-    console.error([
-        'msgmerge was not found: i18n:update needs GNU gettext.',
-        '  Debian/Ubuntu: sudo apt install gettext',
-        '  Fedora:        sudo dnf install gettext',
-        '  Arch:          sudo pacman -S gettext',
-        '  macOS:         brew install gettext',
-        '  Windows:       winget install mlocati.GetText (or use MSYS2 / WSL)',
-        'Alternatively, edit locale/<lang>.po by hand; see docs/TRANSLATING.md.',
-    ].join('\n'))
+const sourceFile = path.join(localeDir, `${SOURCE}.json`)
+if (!fs.existsSync(sourceFile)) {
+    console.error(`${sourceFile} does not exist; run \`bun run i18n:extract\` first.`)
     process.exit(1)
 }
+const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'))
+const total = Object.keys(source).length
 
-if (!fs.existsSync(pot)) {
-    console.error(`${pot} does not exist; run \`bun run i18n:extract\` first.`)
-    process.exit(1)
-}
-
-const requested = process.argv.slice(2)
 const languages = (requested.length ? requested : fs.readdirSync(localeDir)
-    .filter(f => f.endsWith('.po'))
-    .map(f => f.slice(0, -3))
-    .filter(lang => !SKIP.has(lang)))
+    .filter(f => f.endsWith('.json'))
+    .map(f => f.slice(0, -'.json'.length))
+    .filter(lang => lang !== SOURCE))
     .sort()
 
-const withStats = has('msgfmt')
 let failed = false
 for (const lang of languages) {
-    const po = path.join(localeDir, `${lang}.po`)
-    if (!fs.existsSync(po)) {
-        console.error(`${lang}: ${po} does not exist`)
+    const file = path.join(localeDir, `${lang}.json`)
+    if (!fs.existsSync(file)) {
+        console.error(`${lang}: ${file} does not exist`)
         failed = true
         continue
     }
-    // No fuzzy matching: a guessed translation would be shown as if it were right
-    const merge = spawnSync('msgmerge', [
-        '--quiet', '--update', '--backup=none', '--no-fuzzy-matching', '--no-wrap', po, pot,
-    ], { stdio: ['ignore', 'inherit', 'inherit'] })
-    if (merge.status !== 0) {
-        console.error(`${lang}: msgmerge failed`)
+    let table
+    try {
+        table = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch (error) {
+        console.error(`${lang}: ${error.message}`)
         failed = true
         continue
     }
-    if (withStats) {
-        const stats = spawnSync('msgfmt', ['--statistics', '-o', os.devNull, po], { encoding: 'utf8' })
-        console.log(`${lang}: ${(stats.stderr || stats.stdout).trim()}`)
-    } else {
-        console.log(`${lang}: merged`)
+    const kept = {}
+    const obsolete = []
+    const invalid = []
+    for (const key of Object.keys(table).sort(compareKeys)) {
+        const value = table[key]
+        if (!(key in source)) {
+            obsolete.push(key)
+        } else if (typeof value !== 'string' || !value) {
+            invalid.push(key)
+        } else {
+            kept[key] = value
+        }
+    }
+    const translated = Object.keys(kept).length
+    const percent = total ? Math.floor(translated / total * 1000) / 10 : 100
+    const removed = obsolete.length + invalid.length
+    console.log(`${lang}: ${translated}/${total} translated (${percent}%), ${total - translated} missing, ${obsolete.length} obsolete${invalid.length ? `, ${invalid.length} empty` : ''}${removed ? (dryRun ? ' (not removed: --dry-run)' : ' (removed)') : ''}`)
+    if (!dryRun) {
+        const text = JSON.stringify(kept, null, 2) + '\n'
+        if (text !== fs.readFileSync(file, 'utf8')) {
+            fs.writeFileSync(file, text)
+        }
     }
 }
 process.exit(failed ? 1 : 0)

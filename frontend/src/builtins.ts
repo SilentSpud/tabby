@@ -2,7 +2,7 @@ import { coreUIPlugin, corePlugin, definePlugin, TranslateService, type PluginDe
 import terminalPlugin from 'tabby-terminal'
 import localPlugin from 'tabby-local'
 import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
-import { pickLanguage, poLoader } from './boot/locale'
+import { pickLanguage, jsonLoader } from './boot/locale'
 import linkifierPlugin from 'tabby-linkifier'
 import communityColorSchemesPlugin from 'tabby-community-color-schemes'
 import settingsPlugin from 'tabby-settings'
@@ -14,7 +14,7 @@ import autoSudoPasswordPlugin from 'tabby-auto-sudo-password'
 import betterSidebarPlugin from 'tabby-better-sidebar'
 
 /**
- * Wiring that belongs to the frontend itself: translations from `locale/*.po`
+ * Wiring that belongs to the frontend itself: translations from `locale/*.json`
  * and the initial language (was LocaleService's job at startup).
  */
 const frontendPlugin = definePlugin({
@@ -23,7 +23,7 @@ const frontendPlugin = definePlugin({
     async bootstrap (injector) {
         const translate = injector.get(TranslateService)
         const data = injector.get<BootstrapData>(BOOTSTRAP_DATA)
-        translate.setLoader(poLoader)
+        translate.setLoader(jsonLoader)
         await translate.use(pickLanguage(data.config.language))
     },
 })

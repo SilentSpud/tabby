@@ -1,17 +1,21 @@
-import { ALL_LANGUAGES, parsePo, type TranslationLoader } from 'tabby-core'
+import { ALL_LANGUAGES, type TranslationLoader, type TranslationTable } from 'tabby-core'
 
-/** `locale/*.po`, each bundled as its own lazily loaded chunk */
-const PO_FILES = import.meta.glob<string>('../../../locale/*.po', { query: '?raw', import: 'default' })
+/** `locale/*.json`, each bundled as its own lazily loaded chunk */
+const CATALOGUES = import.meta.glob<TranslationTable>('../../../locale/*.json', { import: 'default' })
 
-export const AVAILABLE_LOCALES = Object.keys(PO_FILES).map(path => path.replace(/^.*\/([^/]+)\.po$/, '$1'))
+export const AVAILABLE_LOCALES = Object.keys(CATALOGUES).map(path => path.replace(/^.*\/([^/]+)\.json$/, '$1'))
 
-/** Loads `locale/<lang>.po` into a TranslateService table */
-export const poLoader: TranslationLoader = async lang => {
-    const load = Object.entries(PO_FILES).find(([path]) => path.endsWith(`/${lang}.po`))?.[1]
+/**
+ * Loads `locale/<lang>.json` (English source text -> ICU message) into a
+ * TranslateService table. Untranslated strings are absent from the file, so
+ * they fall back to the en-US catalogue and then to the key itself.
+ */
+export const jsonLoader: TranslationLoader = async lang => {
+    const load = Object.entries(CATALOGUES).find(([path]) => path.endsWith(`/${lang}.json`))?.[1]
     if (!load) {
         return {}
     }
-    return parsePo(await load())
+    return { ...await load() }
 }
 
 /**

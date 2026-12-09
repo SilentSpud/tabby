@@ -3,7 +3,6 @@ import { createSignal, flush } from 'solid-js'
 import { BehaviorSubject, Subject } from 'rxjs'
 import { Injector } from '../di'
 import { TranslateService, formatDate, useTranslate } from './i18n'
-import { parsePo } from './po'
 import { NotificationsService, Toaster } from './notifications'
 import { useObservable, useSubscription } from './rx'
 import { formatFileSize } from './format'
@@ -17,57 +16,16 @@ afterEach(() => {
     document.body.innerHTML = ''
 })
 
-const PO = `msgid ""
-msgstr ""
-"Content-Type: text/plain; charset=UTF-8\\n"
-
-#: tabby-local/src/components/terminalTab.component.ts:113
-msgid "\\"{command}\\" is still running. Close?"
-msgstr "\\"{command}\\" läuft noch. Schließen?"
-
-msgid "{count, plural, one {# tab} other {# tabs}}"
-msgstr "{count, plural, one {# Tab} other {# Tabs}}"
-
-msgid "Multi"
-"line"
-msgstr "Mehr"
-"zeilig"
-
-msgid "Untranslated"
-msgstr ""
-
-msgctxt "[Dynamic] port forwarding"
-msgid "Dynamic"
-msgstr "Dynamisch"
-
-msgid "Save"
-msgstr "Speichern"
-`
-
-describe('parsePo', () => {
-    it('reads entries, continuation lines, escapes and contexts', () => {
-        const table = parsePo(PO)
-        expect(table['"{command}" is still running. Close?']).toBe('"{command}" läuft noch. Schließen?')
-        expect(table.Multiline).toBe('Mehrzeilig')
-        expect(table.Untranslated).toBe('Untranslated')
-        expect(table['[Dynamic] port forwarding\u0004Dynamic']).toBe('Dynamisch')
-        expect(table.Dynamic).toBeUndefined()
-        expect(table.Save).toBe('Speichern')
-        expect(table['']).toBeUndefined()
-    })
-
-    it('parses the real de-DE.po', async () => {
-        const text = (await import('../../../locale/de-DE.po?raw')).default
-        const table = parsePo(text)
-        expect(Object.keys(table).length).toBeGreaterThan(500)
-        expect(table['Abort all']).toBe('Alles abbrechen')
-    })
-})
+const GERMAN: Record<string, string> = {
+    '"{command}" is still running. Close?': '"{command}" läuft noch. Schließen?',
+    '{count, plural, one {# tab} other {# tabs}}': '{count, plural, one {# Tab} other {# Tabs}}',
+    Save: 'Speichern',
+}
 
 describe('TranslateService', () => {
     function service () {
         const translate = Injector.create([]).get(TranslateService)
-        translate.setLoader(async lang => lang === 'de-DE' ? parsePo(PO) : lang === 'en-US' ? { 'Source text': 'English text' } : {})
+        translate.setLoader(async lang => lang === 'de-DE' ? GERMAN : lang === 'en-US' ? { 'Source text': 'English text' } : {})
         return translate
     }
 
@@ -106,7 +64,7 @@ describe('TranslateService', () => {
             return <button>{t('Save')}</button>
         })
         const translate = mounted.injector.get(TranslateService)
-        translate.setLoader(async () => parsePo(PO))
+        translate.setLoader(async () => GERMAN)
         expect(document.querySelector('button')!.textContent).toBe('Save')
         await translate.use('de-DE')
         flush()

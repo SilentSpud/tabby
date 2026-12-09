@@ -7,7 +7,7 @@ import { BOOTSTRAP_DATA, boot, parseConfig, type BootstrapData } from './boot'
 import { checkSharedVersions, pluginEntry, pluginFileUrl, selectThirdPartyPlugins } from './discovery'
 import { SHARED_GLOBAL, buildImportMap, registerSharedModule, shimModuleSource } from './importMap'
 import { loadThirdPartyPlugins, type ModuleImporter } from './loader'
-import { pickLanguage, poLoader, AVAILABLE_LOCALES } from './locale'
+import { pickLanguage, jsonLoader, AVAILABLE_LOCALES } from './locale'
 
 afterEach(() => {
     document.body.innerHTML = ''
@@ -202,11 +202,11 @@ describe('boot', () => {
 })
 
 describe('locale', () => {
-    it('bundles every locale/*.po and picks the language like LocaleService', async () => {
+    it('bundles every locale/*.json and picks the language like LocaleService', async () => {
         expect(AVAILABLE_LOCALES).toContain('de-DE')
         expect(AVAILABLE_LOCALES).toContain('en-US')
-        expect((await poLoader('de-DE'))['Abort all']).toBe('Alles abbrechen')
-        expect(await poLoader('xx-XX')).toEqual({})
+        expect((await jsonLoader('de-DE'))['Abort all']).toBe('Alles abbrechen')
+        expect(await jsonLoader('xx-XX')).toEqual({})
         expect(pickLanguage('fr-FR', ['de-DE'])).toBe('fr-FR')
         expect(pickLanguage(null, ['xx', 'de-DE', 'fr-FR'])).toBe('de-DE')
         expect(pickLanguage(undefined, ['xx'])).toBe('en-US')

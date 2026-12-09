@@ -24,7 +24,6 @@ export type { DropEvent, DropListOptions, DraggableOptions, DropListRef, DragSta
 export { NotificationsService, Toaster } from './notifications'
 export { TranslateService, useTranslate, formatDate, ALL_LANGUAGES, _ } from './i18n'
 export type { TranslationTable, TranslationLoader, TranslateParams, LangChangeEvent } from './i18n'
-export { parsePo } from './po'
 export { formatFileSize } from './format'
 export { useObservable, useSubscription, useTicker } from './rx'
 export { attachFloating } from './floating'

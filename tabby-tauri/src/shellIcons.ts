@@ -55,8 +55,11 @@ export function resolveShellIcon (key?: string|null): string|undefined {
 
 /** The Rust side names default shells in English; route them through the translation catalog */
 export function translateShellName (name: string, instant: (key: string, params?: Record<string, string>) => string): string {
-    if (name === 'User default' || name === 'OS default') {
-        return instant(name)
+    if (name === 'User default') {
+        return instant('User default')
+    }
+    if (name === 'OS default') {
+        return instant('OS default')
     }
     const m = /^OS default \((.*)\)$/.exec(name)
     if (m) {

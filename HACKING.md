@@ -38,8 +38,8 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
 | `bun run lint` | ESLint (TypeScript + Solid rules) |
 | `bun run test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
-| `bun run i18n:extract` | Regenerates `locale/app.pot` from the sources |
-| `bun run i18n:update` | Merges `locale/app.pot` into every `locale/*.po` (needs gettext's `msgmerge`) |
+| `bun run i18n:extract` | Regenerates the source catalogue `locale/en-US.json` from the sources |
+| `bun run i18n:update` | Drops keys that left `en-US.json` from every `locale/*.json` and prints each language's coverage |
 | `bun run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
 
 `bun run tauri <args>` runs the Tauri CLI directly, e.g. `bun run tauri build --debug --bundles deb`.
@@ -67,7 +67,7 @@ tabby
 ├─ crates                            # Rust crates: streams, pty, ssh, net, serial, system, plugins
 ├─ frontend                          # The Vite app: entry, boot, plugin loader, global styles
 ├─ scripts                           # Maintenance scripts (typings, docs, i18n)
-├─ locale                            # UI translations (.po); see docs/TRANSLATING.md
+├─ locale                            # UI translations (JSON); see docs/TRANSLATING.md
 ├─ tabby-core                        # Base UI, tab management, DI container, UI primitives
 ├─ tabby-tauri                       # Tauri platform services and Backend implementation
 ├─ tabby-terminal                    # Terminal tabs

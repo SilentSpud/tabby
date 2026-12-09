@@ -8,7 +8,7 @@ import { LogService, Logger } from './log.service'
 /**
  * Follows `config.store.language` and switches the [[TranslateService]].
  * Translation tables come from the loader the frontend installs
- * (`translate.setLoader()`, `locale/*.po`).
+ * (`translate.setLoader()`, `locale/*.json`).
  */
 @Injectable({ providedIn: 'root' })
 export class LocaleService {

@@ -44,7 +44,7 @@ export const ALL_LANGUAGES: readonly { code: string, name: string }[] = [
 
 /**
  * `@ngx-translate/core`'s `TranslateService` with the messageformat compiler,
- * without Angular. Keys are the English source strings (as in `locale/*.po`);
+ * without Angular. Keys are the English source strings (as in `locale/*.json`);
  * values are ICU MessageFormat (`{name}`, `{count, plural, one {...} other {...}}`).
  * Missing keys are formatted as messages themselves, like
  * `CustomMissingTranslationHandler` did.
@@ -97,7 +97,7 @@ export class TranslateService {
         return this.langSubject.pipe(distinctUntilChanged())
     }
 
-    /** Where `use()` gets tables it does not have yet (the frontend loads `locale/*.po`) */
+    /** Where `use()` gets tables it does not have yet (the frontend loads `locale/*.json`) */
     setLoader (loader: TranslationLoader): void {
         this.loader = loader
     }
