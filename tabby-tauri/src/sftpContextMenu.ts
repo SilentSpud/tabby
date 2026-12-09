@@ -1,5 +1,6 @@
-import { Injectable, Backend, Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, bytesToHex, hostPath, randomBytes, resolveInsideBase } from 'tabby-core'
+import { Injectable, Backend, Command, CommandContext, CommandLocation, CommandProvider, HostAppService, PlatformService, TranslateService, bytesToHex, hostPath, randomBytes, resolveInsideBase } from 'tabby-core'
 import { SFTPFile, SFTPSession } from 'tabby-ssh'
+import { opensAsProgram } from './openRisk'
 
 /** How often an edited file is checked for changes (there is no file watcher command) */
 const POLL_INTERVAL = 1000
@@ -11,6 +12,7 @@ export class TauriEditSFTPContextMenu extends CommandProvider {
         private translate: TranslateService,
         private platform: PlatformService,
         private backend: Backend,
+        private hostApp: HostAppService,
     ) {
         super()
     }
@@ -45,6 +47,20 @@ export class TauriEditSFTPContextMenu extends CommandProvider {
     }
 
     private async edit (item: SFTPFile, sftp: SFTPSession) {
+        // The copy is opened with its default application, which runs programs and scripts instead
+        // of editing them - and the file, its name included, comes from the server
+        if (opensAsProgram(item.name, this.hostApp.platform) && (await this.platform.showMessageBox({
+            type: 'warning',
+            message: this.translate.instant('"{name}" may run as a program on this computer when opened. Open it anyway?', { name: item.name }),
+            buttons: [
+                this.translate.instant('Open'),
+                this.translate.instant('Cancel'),
+            ],
+            defaultId: 1,
+            cancelId: 1,
+        })).response !== 0) {
+            return
+        }
         const tempDir = hostPath.join(await this.backend.fs.tempDir(), `tabby-edit-${bytesToHex(randomBytes(8))}`)
         // 0700, like tmp-promise's `dir()` in Electron: the copy must not be readable by other users
         await this.backend.fs.mkdir(tempDir, { private: true })

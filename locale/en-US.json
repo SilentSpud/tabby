@@ -1,5 +1,6 @@
 {
   "\"{command}\" is still running. Close?": "\"{command}\" is still running. Close?",
+  "\"{name}\" may run as a program on this computer when opened. Open it anyway?": "\"{name}\" may run as a program on this computer when opened. Open it anyway?",
   "\"{value}\" contains a space and is not quoted. Write \"{token}\" in the command, or quote the value here.": "\"{value}\" contains a space and is not quoted. Write \"{token}\" in the command, or quote the value here.",
   "(code from the vault)": "(code from the vault)",
   "(saved password)": "(saved password)",
