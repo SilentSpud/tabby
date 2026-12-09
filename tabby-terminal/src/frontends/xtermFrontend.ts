@@ -9,7 +9,7 @@ import {
 import { Frontend, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { LigaturesAddon } from '@xterm/addon-ligatures'
+import type { LigaturesAddon } from '@xterm/addon-ligatures'
 import { ISearchOptions, SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
@@ -107,6 +107,7 @@ export class XTermFrontend extends Frontend {
     private fitAddon = new FitAddon()
     private serializeAddon = new SerializeAddon()
     private ligaturesAddon?: LigaturesAddon
+    private ligaturesLoading = false
     private webGLAddon?: WebglAddon
     private opened = false
     private resizeObserver?: any
@@ -774,9 +775,20 @@ export class XTermFrontend extends Frontend {
 
         this.configureColors(profile.terminalColorScheme)
 
-        if (this.opened && config.terminal.ligatures && !this.ligaturesAddon && this.hostApp.platform !== Platform.Web) {
-            this.ligaturesAddon = new LigaturesAddon()
-            this.xterm.loadAddon(this.ligaturesAddon)
+        if (this.opened && config.terminal.ligatures && !this.ligaturesAddon && !this.ligaturesLoading && this.hostApp.platform !== Platform.Web) {
+            // Off by default and ~180 KB (a font parser): loaded only when enabled
+            this.ligaturesLoading = true
+            import('@xterm/addon-ligatures').then(({ LigaturesAddon }) => {
+                if (this.disposed) {
+                    return
+                }
+                this.ligaturesAddon = new LigaturesAddon()
+                this.xterm.loadAddon(this.ligaturesAddon)
+            }).catch(error => {
+                console.error('Could not load the ligatures addon:', error)
+            }).finally(() => {
+                this.ligaturesLoading = false
+            })
         }
     }
 

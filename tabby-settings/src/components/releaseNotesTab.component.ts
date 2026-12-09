@@ -1,4 +1,3 @@
-import { marked } from 'marked'
 import { Backend, Injectable, Injector, BaseTabComponent, TranslateService, Version, _ } from 'tabby-core'
 import { sanitizeHtml } from '../sanitize'
 import { ReleaseNotesView } from './releaseNotesTab.view'
@@ -42,6 +41,8 @@ export class ReleaseNotesComponent extends BaseTabComponent {
                 throw new Error(`GitHub answered ${response.status} ${response.statusText}`)
             }
             const releases = JSON.parse(response.body)
+            // Only this tab renders Markdown: keep the parser out of the startup bundle
+            const { marked } = await import('marked')
             this._releases = this._releases.concat(releases.map(r => ({
                 name: r.name,
                 version: r.tag_name,
