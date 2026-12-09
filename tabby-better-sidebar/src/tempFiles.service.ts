@@ -55,6 +55,10 @@ export class SidebarPlusTempFilesService {
             return root
         })
         this.sessionDir = this.root.then(root => hostPath.join(root, this.sessionName))
+        // Awaited, and their errors handled, where they're used; without a filesystem (the web
+        // platform) they reject at once and must not count as unhandled meanwhile
+        this.root.catch(() => null)
+        this.sessionDir.catch(() => null)
         // Swallowed: a missing temp directory only means nothing to clean up yet.
         void this.purgeStale().catch(() => null)
         void this.heartbeat().catch(() => null)
@@ -117,6 +121,6 @@ export class SidebarPlusTempFilesService {
      * next startup purge.
      */
     private purgeSession (): void {
-        void this.sessionDir.then(dir => this.remove(dir))
+        void this.sessionDir.then(dir => this.remove(dir)).catch(() => null)
     }
 }
