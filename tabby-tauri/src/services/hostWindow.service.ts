@@ -145,13 +145,19 @@ export class TauriHostWindow extends HostWindowService {
         this.window.setProgressBar(state).catch(() => null)
     }
 
+    /**
+     * Electron's `window-bring-to-front` (restore, show, move to the top). The app shell's
+     * `window_bring_to_front` also applies the docked window styles (quake mode), updates the tray
+     * and emits `host:window-shown`, like a tray click or the global hotkey; the JS calls are the
+     * fallback should the command fail.
+     */
     bringToFront (): void {
-        (async () => {
+        invoke('window_bring_to_front').catch(async error => {
+            console.warn('window_bring_to_front failed:', error)
             await this.window.show()
             await this.window.unminimize()
             await this.window.setFocus()
-            this.markShown()
-        })().catch(() => null)
+        }).then(() => this.markShown()).catch(() => null)
     }
 
     flashFrame (): void {

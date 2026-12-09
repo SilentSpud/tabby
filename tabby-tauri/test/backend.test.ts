@@ -167,12 +167,18 @@ describe('TauriBackend streams', () => {
         ipc.handlers.pty_spawn = () => ({ id: 1, pid: 10 })
         const pty = await backend.streams.openPty({ command: 'sh', args: [], env: {}, cols: 1, rows: 1 })
         ipc.handlers.pty_has_children = () => false
+        ipc.handlers.pty_get_children = () => []
         assert.deepEqual(await pty.getChildProcesses(), [])
         assert.equal(await pty.hasChildren(), false)
         ipc.handlers.pty_has_children = () => true
-        assert.deepEqual(await pty.getChildProcesses(), [{ pid: 0, ppid: 10, command: '' }])
-        ipc.handlers.pty_has_children = () => [{ pid: 11, ppid: 10, command: 'vim' }]
+        assert.equal(await pty.hasChildren(), true)
+        // The list names the process (the "still running" close prompt shows it)
+        ipc.handlers.pty_get_children = args => [{ pid: 11, ppid: 10, command: 'vim', arguments: [`--id=${args.id}`] }]
         assert.deepEqual(await pty.getChildProcesses(), [{ pid: 11, ppid: 10, command: 'vim' }])
+        assert.deepEqual(ipc.callsTo('pty_get_children').at(-1)!.args, { id: 1 })
+        // A backend that only answers with a boolean still reports that something runs
+        ipc.handlers.pty_get_children = () => true
+        assert.deepEqual(await pty.getChildProcesses(), [{ pid: 0, ppid: 10, command: '' }])
         ipc.handlers.pty_get_cwd = args => `/proc/${args.id}`
         assert.equal(await pty.getCwd(), '/proc/1')
         ipc.handlers.pty_get_pid = () => 42

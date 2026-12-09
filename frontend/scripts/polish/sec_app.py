@@ -301,3 +301,103 @@ def network(ctx):
     finally:
         app.quit()
         sync.close()
+
+
+def alive(pid):
+    try:
+        with open(f'/proc/{pid}/stat') as f:
+            return f.read().split(')')[-1].split()[0] != 'Z'
+    except OSError:
+        return False
+
+
+def close(ctx):
+    """Closing a tab or the window while a local shell runs a program: the prompt names it (`pty_get_children`)"""
+    ctx.write_config('enableWelcomeTab: false\nsidebarPlus:\n  enabled: false\n')
+    app = ctx.start()
+    d = ctx.display
+    try:
+        wait_js(app, f'{TERM}?.session?.open')
+        time.sleep(0.5)
+        # Record every message box, then show the real (native) one
+        app.js("""const p = h.get(h.core.PlatformService); h.state.boxes = []; const orig = p.showMessageBox.bind(p);
+            p.showMessageBox = async options => { h.state.boxes.push(options); const r = await orig(options); h.state.boxes.at(-1).response = r.response; return r }; return 1""")
+        ctx.check('close: an idle shell closes without a prompt',
+                  app.js(f'return await {APP}.activeTab.canClose()') is True and app.js('return h.state.boxes.length') == 0)
+
+        # A second tab, so closing the first one leaves the window open
+        app.js("const p = h.get(h.core.ProfilesService); await p.openNewTabForProfile((await p.getProfiles()).find(x => x.type === 'local')); return 1")
+        wait_js(app, f'{APP}.tabs.length === 2 && {TERM}?.session?.open', 15)
+        app.js(f'{APP}.selectTab({APP}.tabs[0]); return 1')
+        time.sleep(0.5)
+        app.focus()
+        type_line(ctx, 'sleep 300')
+        children = wait_js(app, f'(await {TERM}.session.getChildProcesses()).length', 10) and \
+            app.js(f'return await {TERM}.session.getChildProcesses()')
+        ctx.check('close: the session lists the running program by name', bool(children) and children[0]['command'].endswith('sleep'), children)
+        sleep_pid = children[0]['pid'] if children else 0
+        current = app.js(f'return await {TERM}.getCurrentProcess()')
+        ctx.check('close: getCurrentProcess() names it', (current or {}).get('name', '').endswith('sleep'), current)
+
+        # Closing the tab asks; Escape cancels
+        app.js(f'{APP}.closeTab({APP}.tabs[0], true); return 1')
+        box = wait_js(app, 'h.state.boxes.length === 1', 10) and app.js('return h.state.boxes[0]')
+        ctx.check('close: closing the tab asks, naming the program',
+                  bool(box) and 'sleep" is still running' in box['message'] and box['buttons'] == ['Kill', 'Cancel'], box)
+        time.sleep(1)
+        ctx.shot('close-tab-prompt')
+        d.key('Escape')
+        wait_js(app, "h.state.boxes[0].response !== undefined", 10)
+        time.sleep(0.5)
+        ctx.check('close: Cancel keeps the tab and the program', app.js(f'return {APP}.tabs.length') == 2 and alive(sleep_pid),
+                  app.js('return h.state.boxes[0].response'))
+
+        # Closing the window (the window manager's close, Alt+F4) asks too; Escape keeps it
+        app.focus()
+        d.key('alt+F4')
+        box = wait_js(app, 'h.state.boxes.length === 2', 10) and app.js('return h.state.boxes[1]')
+        ctx.check('close: closing the window asks, naming the program', bool(box) and 'sleep" is still running' in box['message'], box)
+        time.sleep(1)
+        ctx.shot('close-window-prompt')
+        d.key('Escape')
+        wait_js(app, "h.state.boxes[1].response !== undefined", 10)
+        time.sleep(1)
+        ctx.check('close: Cancel keeps the window', app.proc.poll() is None and app.js(f'return {APP}.tabs.length') == 2)
+
+        # Kill (the default button) closes the tab and ends the program
+        app.js(f'{APP}.closeTab({APP}.tabs[0], true); return 1')
+        wait_js(app, 'h.state.boxes.length === 3', 10)
+        time.sleep(1)
+        d.key('Return')
+        ok = wait_js(app, f'{APP}.tabs.length === 1', 10)
+        for _ in range(30):
+            if not alive(sleep_pid):
+                break
+            time.sleep(0.2)
+        ctx.check('close: Kill closes the tab and ends the program', ok and not alive(sleep_pid), [app.js(f'return {APP}.tabs.length'), alive(sleep_pid)])
+
+        # Window close with a program running: Kill closes the window and ends it
+        app.focus()
+        type_line(ctx, 'sleep 301')
+        children = wait_js(app, f'(await {TERM}.session.getChildProcesses()).length', 10) and \
+            app.js(f'return await {TERM}.session.getChildProcesses()')
+        sleep_pid = children[0]['pid'] if children else 0
+        app.focus()
+        d.key('alt+F4')
+        wait_js(app, 'h.state.boxes.length === 4', 10)
+        box = app.js('return h.state.boxes[3] ?? null')
+        time.sleep(1)
+        d.key('Return')
+        try:
+            app.proc.wait(15)
+        except subprocess.TimeoutExpired:
+            pass
+        for _ in range(30):
+            if not alive(sleep_pid):
+                break
+            time.sleep(0.2)
+        ctx.check('close: Kill on the window prompt closes the window and ends the program',
+                  bool(box) and 'sleep" is still running' in box['message'] and app.proc.poll() is not None and not alive(sleep_pid),
+                  [box and box['message'], app.proc.poll(), alive(sleep_pid)])
+    finally:
+        app.quit()
