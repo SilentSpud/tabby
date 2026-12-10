@@ -1,10 +1,10 @@
 import { Injectable } from './di'
 import { HostAppService } from './api/hostApp'
-import { CLIHandler, CLIEvent, confirmLinkAction } from './api/cli'
-import { PlatformService } from './api/platform'
+import { CLIHandler, CLIEvent } from './api/cli'
 import { HostWindowService } from './api/hostWindow'
 import { QuickConnectProfileProvider } from './api/profileProvider'
 import { ProfilesService } from './services/profiles.service'
+import { LinkConfirmationService } from './services/linkConfirmation.service'
 import { TranslateService } from './ui/i18n'
 
 @Injectable()
@@ -15,7 +15,7 @@ export class ProfileCLIHandler extends CLIHandler {
     constructor (
         private profiles: ProfilesService,
         private hostWindow: HostWindowService,
-        private platform: PlatformService,
+        private linkConfirmation: LinkConfirmationService,
         private translate: TranslateService,
     ) {
         super()
@@ -24,17 +24,17 @@ export class ProfileCLIHandler extends CLIHandler {
     async handle (event: CLIEvent): Promise<boolean> {
         const op = event.argv._[0]
 
+        // A link must not open profiles or connect anywhere a web page likes without asking
         if (op === 'profile') {
-            this.handleOpenProfile(event.argv.profileName!)
+            await this.handleOpenProfile(event, event.argv.profileName!)
             return true
         }
         if (op === 'recent') {
-            this.handleOpenRecentProfile(event.argv.profileNumber!)
+            await this.handleOpenRecentProfile(event, event.argv.profileNumber!)
             return true
         }
         if (op === 'quickConnect') {
-            // A link must not connect anywhere a web page likes without asking
-            if (!event.argv.fromUrl || await confirmLinkAction(this.platform, this.translate, `${event.argv.providerId}: ${event.argv.query}`)) {
+            if (await this.confirm(event, 'quickConnect', `${event.argv.providerId}: ${event.argv.query}`)) {
                 this.handleOpenQuickConnect(event.argv.providerId!, event.argv.query!)
             }
             return true
@@ -42,22 +42,38 @@ export class ProfileCLIHandler extends CLIHandler {
         return false
     }
 
-    private async handleOpenProfile (profileName: string) {
+    private confirm (event: CLIEvent, action: 'profile'|'recent'|'quickConnect', target: string): Promise<boolean> {
+        return this.linkConfirmation.confirm(
+            event,
+            action,
+            this.translate.instant('A tabby:// link wants to open "{target}". Continue?', { target }),
+            this.translate.instant('Open'),
+        )
+    }
+
+    private async handleOpenProfile (event: CLIEvent, profileName: string) {
         const profile = (await this.profiles.getProfiles()).find(x => x.name === profileName)
         if (!profile) {
             console.error('Requested profile', profileName, 'not found')
+            return
+        }
+        if (!await this.confirm(event, 'profile', profile.name)) {
             return
         }
         this.profiles.openNewTabForProfile(profile)
         this.hostWindow.bringToFront()
     }
 
-    private async handleOpenRecentProfile (profileNumber: number) {
+    private async handleOpenRecentProfile (event: CLIEvent, profileNumber: number) {
         const profiles = this.profiles.getRecentProfiles()
-        if (profileNumber >= profiles.length) {
+        const profile = profiles[profileNumber]
+        if (!profile) {
             return
         }
-        this.profiles.openNewTabForProfile(profiles[profileNumber])
+        if (!await this.confirm(event, 'recent', profile.name)) {
+            return
+        }
+        this.profiles.openNewTabForProfile(profile)
         this.hostWindow.bringToFront()
     }
 

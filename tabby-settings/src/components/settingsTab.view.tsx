@@ -6,6 +6,7 @@ import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
 import { FormLine, numberValue } from './settingsForm'
+import { LinkConfirmationSettings } from './linkConfirmationSettings.component'
 import './settingsTab.component.scss'
 
 /** Renders a provider's page (was `SettingsTabBodyComponent` + `ComponentFactoryResolver`) */
@@ -163,6 +164,10 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                     <span>{t('Open DevTools')}</span>
                 </button>
             </FormLine>
+        </Show>
+
+        <Show when={notWeb()}>
+            <LinkConfirmationSettings />
         </Show>
 
         <h3>{t('Accessibility')}</h3>

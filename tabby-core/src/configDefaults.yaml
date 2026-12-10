@@ -40,6 +40,14 @@ profileDefaults:
   ssh:
     disableDynamicTitle: true
 recoverTabs: true
+# What tabby:// links (and `tabby run`/`paste` on the command line) may do: ask, allow or deny
+linkConfirmations:
+  open: ask
+  quickConnect: ask
+  profile: ask
+  recent: ask
+  run: ask
+  paste: ask
 enableWelcomeTab: true
 electronFlags: []
 enableAutomaticUpdates: true

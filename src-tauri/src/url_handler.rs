@@ -212,6 +212,17 @@ mod tests {
 
     #[test]
     fn marks_urls_and_the_link_cannot_unmark() {
+        // Every command a link can run is confirmed on fromUrl (LinkConfirmationService)
+        for url in [
+            "tabby://open?directory=/x",
+            "tabby://run?command=ls",
+            "tabby://profile?profileName=A",
+            "tabby://recent?profileNumber=0",
+            "tabby://paste?text=x",
+            "tabby://quickConnect?providerId=ssh&query=h",
+        ] {
+            assert_eq!(parse_tabby_url(url).unwrap()["fromUrl"], true, "{url}");
+        }
         assert_eq!(parse_tabby_url("tabby://open?directory=/x").unwrap()["fromUrl"], true);
         assert_eq!(parse_tabby_url("tabby://open?fromUrl=false").unwrap()["fromUrl"], true);
         assert_eq!(parse_tabby_url("tabby://open?fromUrl").unwrap()["fromUrl"], true);

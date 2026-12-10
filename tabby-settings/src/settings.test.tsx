@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, Injector, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
+    AppService, AppShell, Backend, ConfigService, Injector, InjectorProvider, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../frontend/src/boot/boot'
@@ -17,6 +17,7 @@ import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.compon
 import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
 import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
+import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
 
 function bootstrapData (): BootstrapData {
     return { config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '' }
@@ -144,6 +145,32 @@ describe('tabby-settings plugin', () => {
         const saved = await until(() => storedConfig()?.hotkeys?.settings, 'saved hotkeys')
         expect(saved).toHaveLength(2)
         expect(saved[1]).toMatch(/Ctrl-K/i)
+        dispose()
+        injector.destroy()
+    })
+})
+
+describe('tabby:// link settings', () => {
+    it('shows the stored answers and changes them', async () => {
+        const injector = await boot('enableWelcomeTab: false\nlinkConfirmations:\n  profile: deny\n')
+        const config = injector.get(ConfigService)
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <InjectorProvider value={injector}><LinkConfirmationSettings /></InjectorProvider>, root)
+        const select = (action: string) => root.querySelector<HTMLSelectElement>(`[data-testid=link-confirmation-${action}]`)!
+        await until(() => select('profile'), 'settings rendered')
+        expect(['open', 'profile', 'recent', 'quickConnect', 'run', 'paste'].map(x => select(x).value)).toEqual(['ask', 'deny', 'ask', 'ask', 'ask', 'ask'])
+
+        // Turning the prompt back on
+        select('profile').value = 'ask'
+        select('profile').dispatchEvent(new Event('change', { bubbles: true }))
+        await until(() => config.store.linkConfirmations.profile === 'ask', 'config changed')
+        // The default isn't written to the file
+        await until(() => storedConfig()?.linkConfirmations?.profile !== 'deny', 'saved config')
+
+        // An answer stored from a prompt shows up
+        config.store.linkConfirmations.open = 'allow'
+        await until(() => select('open').value === 'allow', 'select updated')
         dispose()
         injector.destroy()
     })
