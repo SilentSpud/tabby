@@ -79,7 +79,7 @@ jobs:
     - name: Install Rust
       run: |
         rustup toolchain install stable --profile minimal --component clippy
-        rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
+        rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc wasm32-unknown-unknown
 
     - name: Cache
       uses: actions/cache@v4
@@ -112,6 +112,13 @@ jobs:
 
     - name: Tests
       run: cargo test --workspace
+
+    # tabby-web's SSH client: its own workspace (see its Cargo.toml); ring needs clang for wasm32
+    - name: Browser SSH client
+      run: |
+        cargo clippy --manifest-path crates/tabby-ssh-web/Cargo.toml --locked --all-targets -- -D warnings
+        cargo clippy --manifest-path crates/tabby-ssh-web/Cargo.toml --locked --target wasm32-unknown-unknown --lib -- -D warnings
+        cargo test --manifest-path crates/tabby-ssh-web/Cargo.toml --locked
 
     - name: Platform modules (macOS, Windows)
       run: scripts/check-platform-modules.sh

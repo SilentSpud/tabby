@@ -24,6 +24,7 @@ export function SSHSettingsTab () {
         config.save()
     }
     const isWindows = hostApp.platform === Platform.Windows
+    const isWeb = hostApp.platform === Platform.Web
 
     return <div class='content-box ssh-settings-tab'>
         <h3>SSH</h3>
@@ -70,7 +71,7 @@ export function SSHSettingsTab () {
             </div>
         </Show>
 
-        <Show when={ssh().agentType === 'pipe'}>
+        <Show when={!isWeb && ssh().agentType === 'pipe'}>
             <div class='form-line'>
                 <div class='header'>
                     <div class='title'>{t('Agent pipe path')}</div>
@@ -86,19 +87,25 @@ export function SSHSettingsTab () {
             </div>
         </Show>
 
-        <div class='form-line'>
-            <div class='header'>
-                <div class='title'>{t('Override X11 display')}</div>
-                <div class='description'>{t('Path or address of the local X11 socket')}</div>
+        <Show when={!isWeb}>
+            <div class='form-line'>
+                <div class='header'>
+                    <div class='title'>{t('Override X11 display')}</div>
+                    <div class='description'>{t('Path or address of the local X11 socket')}</div>
+                </div>
+                <input
+                    class='form-control'
+                    type='text'
+                    placeholder={defaultX11Display()}
+                    value={ssh().x11Display ?? ''}
+                    onInput={e => set('x11Display', e.currentTarget.value || null)}
+                />
             </div>
-            <input
-                class='form-control'
-                type='text'
-                placeholder={defaultX11Display()}
-                value={ssh().x11Display ?? ''}
-                onInput={e => set('x11Display', e.currentTarget.value || null)}
-            />
-        </div>
+        </Show>
+
+        <Show when={isWeb}>
+            <div class='alert alert-info'>{t('In the browser, SSH connections are encrypted end to end in this page and only relayed by the connection gateway. Agent authentication, agent and X11 forwarding, port forwarding and proxy commands need the desktop app.')}</div>
+        </Show>
 
         <div class='alert alert-info'>{t('SSH connection management is now done through the "Profiles & connections" tab')}</div>
     </div>
