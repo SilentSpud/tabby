@@ -1,7 +1,7 @@
 {
   "name": "tabby-auto-sudo-password",
   "version": "1.0.231-nightly.0",
-  "description": "Offers to automatically paste saved sudo password in SSH sessions",
+  "description": "Offers to paste the sudo password saved for the user and host of a prompt, in SSH sessions and local shells",
   "keywords": [
     "tabby-builtin-plugin"
   ],
