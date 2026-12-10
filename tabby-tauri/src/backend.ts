@@ -219,7 +219,7 @@ async function openStream<R extends { id: number }> (stream: TauriStream, opener
     }
 }
 
-type ChildProcessesReply = boolean|ChildProcessInfo[]|{ command?: string, pid?: number, ppid?: number }[]
+type ChildProcessesReply = boolean|ChildProcessInfo[]|{ command?: string, pid?: number, ppid?: number, arguments?: string[] }[]
 
 class TauriPtyStream extends TauriStream implements PtyStream {
     pid = 0
@@ -253,7 +253,7 @@ class TauriPtyStream extends TauriStream implements PtyStream {
     async getChildProcesses (): Promise<ChildProcessInfo[]> {
         const reply = await call<ChildProcessesReply>(this.ipc, 'pty_get_children', { id: this.id })
         if (Array.isArray(reply)) {
-            return reply.map(p => ({ pid: p.pid ?? 0, ppid: p.ppid ?? this.pid, command: p.command ?? '' }))
+            return reply.map(p => ({ pid: p.pid ?? 0, ppid: p.ppid ?? this.pid, command: p.command ?? '', arguments: p.arguments ?? [] }))
         }
         return reply ? [{ pid: 0, ppid: this.pid, command: '' }] : []
     }

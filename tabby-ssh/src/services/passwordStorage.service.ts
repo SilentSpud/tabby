@@ -38,11 +38,15 @@ export class PasswordStorageService {
         }
     }
 
-    async loadPassword (profile: SSHProfile, username?: string): Promise<string|null> {
+    /**
+     * With `exact`, only a password saved for this very user, host and port: a vault password
+     * saved without a host (used for any host at login) doesn't count.
+     */
+    async loadPassword (profile: SSHProfile, username?: string, options: { exact?: boolean } = {}): Promise<string|null> {
         const account = username ?? profile.options.user
         if (this.vault.isEnabled()) {
             const key = this.getVaultKeyForConnection(profile, account)
-            return (await this.vault.getSecret(VAULT_SECRET_TYPE_PASSWORD, key))?.value ?? null
+            return (await this.vault.getSecret(VAULT_SECRET_TYPE_PASSWORD, key, options))?.value ?? null
         } else {
             if (!account) {
                 return null

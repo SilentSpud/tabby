@@ -84,6 +84,8 @@ export interface ChildProcessInfo {
     pid: number
     ppid: number
     command: string
+    /** The remaining command-line arguments, where the backend can read them */
+    arguments?: string[]
 }
 
 export interface PtyStream extends BackendStream {

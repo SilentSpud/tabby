@@ -15,6 +15,7 @@ export type ToastKind = 'info' | 'error'
 export class NotificationsService {
     static readonly NOTICE_DURATION = 1000
     static readonly DEFAULT_DURATION = 5000
+    static readonly ASK_DURATION = 15000
 
     private visible = new Map<string, string | number>()
 
@@ -28,6 +29,30 @@ export class NotificationsService {
 
     error (text: string, details?: string): void {
         this.show('error', text, details, NotificationsService.DEFAULT_DURATION)
+    }
+
+    /**
+     * A toast with one action button that doesn't take the focus (unlike a modal). Resolves true
+     * when the button is clicked, false when the toast is dismissed or times out.
+     */
+    ask (text: string, details: string | undefined, actionLabel: string, duration = NotificationsService.ASK_DURATION): Promise<boolean> {
+        return new Promise(resolve => {
+            let answered = false
+            const answer = (value: boolean) => {
+                if (!answered) {
+                    answered = true
+                    resolve(value)
+                }
+            }
+            toast(text, {
+                description: details,
+                duration,
+                class: 'toast toast-info toast-ask',
+                action: { label: actionLabel, onClick: () => answer(true) },
+                onDismiss: () => answer(false),
+                onAutoClose: () => answer(false),
+            })
+        })
     }
 
     /** Removes all toasts */

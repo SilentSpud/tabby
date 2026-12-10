@@ -100,6 +100,20 @@ describe('NotificationsService', () => {
         expect(document.querySelector('.toast-error')).toBeInTheDocument()
         notifications.clear()
     })
+
+    it('ask() resolves with the action button or the dismissal', async () => {
+        mounted = mount(() => <Toaster />)
+        const notifications = mounted.injector.get(NotificationsService)
+        const clicked = notifications.ask('Save it?', 'details', 'Save')
+        await settle(20)
+        const button = document.querySelector<HTMLButtonElement>('[data-sonner-toast] [data-button]')!
+        expect(button.textContent).toBe('Save')
+        button.click()
+        expect(await clicked).toBe(true)
+        const timedOut = notifications.ask('Save that?', undefined, 'Save', 10)
+        expect(await timedOut).toBe(false)
+        notifications.clear()
+    })
 })
 
 describe('RxJS bridge', () => {

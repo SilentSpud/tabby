@@ -35,5 +35,26 @@
             background-color: #555;
             color: #eee;
         }
+
+        &.toast-ask {
+            flex-wrap: wrap;
+            gap: 6px;
+
+            [data-content] {
+                flex-basis: 100%;
+            }
+
+            [data-button] {
+                margin: 0 auto;
+                padding: 2px 12px;
+                border: none;
+                border-radius: .25rem;
+                background: #eee;
+                color: #333;
+                font-size: inherit;
+                font-weight: 600;
+                cursor: pointer;
+            }
+        }
     }
 }
