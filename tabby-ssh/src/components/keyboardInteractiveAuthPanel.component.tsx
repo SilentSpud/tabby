@@ -3,6 +3,7 @@ import { Checkbox, PlatformService, autofocus, useService, useTranslate } from '
 import type { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SSHProfile } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
+import { sanitizeServerText } from '../serverText'
 import './keyboardInteractiveAuthPanel.component.scss'
 
 const PROMPT_URL_REGEX = /https?:\/\/[^\s<>"']+/g
@@ -131,11 +132,11 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
     return <div class={['keyboard-interactive-auth-panel', props.class]} onClick={e => e.stopPropagation()}>
         <div class='d-flex'>
             <strong>{t('Keyboard-interactive auth')}</strong>
-            <div class='ms-2'>{prompt.name}</div>
+            <div class='ms-2'>{sanitizeServerText(prompt.name)}</div>
         </div>
 
         <div class='prompt-text'>
-            <For each={parsePromptText(prompt.prompts[step()].prompt)}>{part =>
+            <For each={parsePromptText(sanitizeServerText(prompt.prompts[step()].prompt))}>{part =>
                 <Show when={part.url} fallback={<span>{part.text}</span>}>
                     <a href={part.url} rel='noreferrer noopener' onClick={e => openPromptLink(part.url, e)}>{part.text}</a>
                 </Show>

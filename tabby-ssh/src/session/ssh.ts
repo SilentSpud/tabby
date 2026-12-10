@@ -17,6 +17,7 @@ import * as russh from '../russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 import { bridgeSocketToChannel } from './socketChannel'
 import { isOtpPrompt, totp } from '../otp'
+import { sanitizeServerText } from '../serverText'
 
 const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
 
@@ -472,7 +473,8 @@ export class SSHSession {
 
         this.ssh.banner$.subscribe(banner => {
             if (!this.profile.options.skipBanner) {
-                this.emitServiceMessage(banner)
+                // The server's text: escape sequences in it must not reach the terminal
+                this.emitServiceMessage(sanitizeServerText(banner))
             }
         })
 
@@ -668,9 +670,10 @@ export class SSHSession {
 
     emitKeyboardInteractivePrompt (prompt: KeyboardInteractivePrompt): void {
         this.logger.info('Keyboard-interactive auth:', prompt.name, prompt.instruction)
-        this.emitServiceMessage(colors.bgBlackBright(' ') + ` Keyboard-interactive auth requested: ${prompt.name}`)
+        // The name and instruction are the server's text: escape sequences in them must not reach the terminal
+        this.emitServiceMessage(colors.bgBlackBright(' ') + ` Keyboard-interactive auth requested: ${sanitizeServerText(prompt.name)}`)
         if (prompt.instruction) {
-            for (const line of prompt.instruction.split('\n')) {
+            for (const line of sanitizeServerText(prompt.instruction).split('\n')) {
                 this.emitServiceMessage(line)
             }
         }
@@ -858,7 +861,7 @@ export class SSHSession {
                                 const how = sources[i] === 'otp'
                                     ? _('(code from the vault)')
                                     : method.typedPassword ? _('(the password sent above)') : _('(saved password)')
-                                this.emitServiceMessage(`${p.prompt.trim()} ${this.translate.instant(how)}`)
+                                this.emitServiceMessage(`${sanitizeServerText(p.prompt.trim())} ${this.translate.instant(how)}`)
                             })
                             responses = [...prompt.responses]
                         } else {
