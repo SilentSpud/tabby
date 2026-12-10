@@ -2,7 +2,7 @@
 
 
 <p align="center">
-  <a href="https://github.com/SilentSpud/tabby/releases/latest"><img alt="GitHub All Releases" src="https://img.shields.io/github/downloads/SilentSpud/tabby/total.svg?label=DOWNLOADS&logo=github&style=for-the-badge"></a> &nbsp; <a href="https://nightly.link/SilentSpud/tabby/workflows/build/master"><img src="https://shields.io/badge/-Nightly%20Builds-orange?logo=hackthebox&logoColor=fff&style=for-the-badge"/></a> &nbsp; <a href="https://discord.gg/Vn7BjmzhtF"><img alt="Discord" src="https://img.shields.io/discord/1280890060195233934?style=for-the-badge&color=blue&logo=discord&logoColor=white&label=Discord"></a>
+  <a href="https://github.com/SilentSpud/tabby/releases/latest"><img alt="GitHub All Releases" src="https://img.shields.io/github/downloads/SilentSpud/tabby/total.svg?label=DOWNLOADS&logo=github&style=for-the-badge"></a> &nbsp; <a href="https://nightly.link/SilentSpud/tabby/workflows/build/master"><img src="https://shields.io/badge/-Nightly%20Builds-orange?logo=hackthebox&logoColor=fff&style=for-the-badge"/></a>
 </p>
 
 <p align="center">

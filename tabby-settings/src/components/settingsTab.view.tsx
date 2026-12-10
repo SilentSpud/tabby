@@ -109,13 +109,6 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                             <small class='text-muted'>{t('Generate a pre-filled GitHub issue')}</small>
                         </div>
                     </button>
-                    <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.openDiscord()}>
-                        <i class='fab fa-fw fa-discord' />
-                        <div>
-                            <div>{t('Community')}</div>
-                            <small class='text-muted'>{t('On Discord')}</small>
-                        </div>
-                    </button>
                     <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.openGitHub()}>
                         <i class='fab fa-fw fa-github' />
                         <div>
