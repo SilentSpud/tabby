@@ -19,7 +19,8 @@ export interface PluginInfo {
 
 const PLUGIN_PREFIX = 'tabby-'
 const LEGACY_PLUGIN_PREFIX = 'terminus-'
-const PLUGIN_KEYWORDS = ['tabby-plugin', 'tabby-builtin-plugin', 'terminus-plugin', 'terminus-builtin-plugin']
+/** `tabby2-plugin` is this fork's keyword; `tabby-plugin` stays accepted so installed packages keep loading */
+const PLUGIN_KEYWORDS = ['tabby2-plugin', 'tabby-plugin', 'tabby-builtin-plugin', 'terminus-plugin', 'terminus-builtin-plugin']
 
 /**
  * Turns the backend's installed-package list into loadable third-party

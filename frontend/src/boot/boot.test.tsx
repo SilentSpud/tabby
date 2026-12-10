@@ -25,7 +25,7 @@ describe('plugin discovery', () => {
     it('applies prefixes, keywords, blacklists and built-in-only packages', () => {
         const found = selectThirdPartyPlugins([
             pkg('tabby-docker'),
-            pkg('tabby-quick-cmds'),
+            pkg('tabby-quick-cmds', {}, ['tabby2-plugin']), // this fork's keyword
             pkg('not-a-plugin'),
             pkg('tabby-no-keyword', {}, ['other']),
             pkg('tabby-clickable-links'), // PLUGIN_BLACKLIST

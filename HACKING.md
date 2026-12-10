@@ -96,8 +96,8 @@ tabby-pluginname
 Built-in plugins are bundled into the frontend (`frontend/src/builtins.ts`). Third-party plugins are
 installed into the user's plugins directory (`Settings` > `Plugins`) and loaded at runtime as **ES
 modules** from `tabby-plugin://<package>/<entry>`. The entry is `tabby.entry`, `exports`, `module`
-or `main` from the plugin's `package.json`. Only packages named `tabby-*` with a `tabby-plugin`
-keyword are loaded.
+or `main` from the plugin's `package.json`. Only packages named `tabby-*` with a `tabby2-plugin`
+keyword are loaded (upstream's `tabby-plugin` keyword is still accepted for packages already installed).
 
 A plugin ships pre-bundled: `solid-js`, `@solidjs/web`, `rxjs`, `tabby-core`, `tabby-terminal`,
 `tabby-settings`, `tabby-ssh` and `tabby-local` are provided by the app through an import map and
@@ -150,4 +150,6 @@ Third-party modules are loaded through an import map (es-module-shims in shim mo
 up when third-party plugins are installed. `terminus-*` imports are mapped to the `tabby-*` packages.
 If a third-party plugin breaks startup, Tabby restarts with built-in plugins only (safe mode).
 
-Publish your plugin on NPM with a `tabby-plugin` keyword to make it appear in the Plugin Manager.
+Publish your plugin on NPM with a `tabby2-plugin` keyword to make it appear in the Plugin Manager.
+This fork's plugin API is not upstream Tabby's, so the Plugin Manager does not search upstream's
+`tabby-plugin` keyword; a plugin built for both can list both keywords.

@@ -31,7 +31,7 @@ export class PluginsError extends Error {
 }
 
 /**
- * npm search for `tabby-plugin` and legacy `terminus-plugin` packages, blacklist applied and
+ * npm search for `tabby2-plugin` packages (this fork's keyword), blacklist applied and
  * duplicates merged. Not ranked: use `sortPluginsByRelevance` from tabby-plugin-manager.
  */
 export async function searchPlugins (query?: string): Promise<PluginInfo[]> {
