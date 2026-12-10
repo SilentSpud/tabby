@@ -6,6 +6,7 @@ import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
 import { FormLine, numberValue } from './settingsForm'
+import { LinkConfirmationSettings } from './linkConfirmationSettings.component'
 import './settingsTab.component.scss'
 
 /** Renders a provider's page (was `SettingsTabBodyComponent` + `ComponentFactoryResolver`) */
@@ -109,13 +110,6 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                             <small class='text-muted'>{t('Generate a pre-filled GitHub issue')}</small>
                         </div>
                     </button>
-                    <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.openDiscord()}>
-                        <i class='fab fa-fw fa-discord' />
-                        <div>
-                            <div>{t('Community')}</div>
-                            <small class='text-muted'>{t('On Discord')}</small>
-                        </div>
-                    </button>
                     <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.openGitHub()}>
                         <i class='fab fa-fw fa-github' />
                         <div>
@@ -170,6 +164,10 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                     <span>{t('Open DevTools')}</span>
                 </button>
             </FormLine>
+        </Show>
+
+        <Show when={notWeb()}>
+            <LinkConfirmationSettings />
         </Show>
 
         <h3>{t('Accessibility')}</h3>

@@ -4,7 +4,7 @@ import {
     AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
     LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService,
     ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, Injectable,
-    Injector, Version, stringToBytes, bytesEqual, bytesToString,
+    Injector, Version, stringToBytes, bytesEqual, bytesToString, ModalService, showConfirmModal,
 } from 'tabby-core'
 import bellSound from '../bell.ogg?url'
 
@@ -18,6 +18,7 @@ import { TerminalDecorator } from './decorator'
 import { MultifocusService } from '../services/multifocus.service'
 import { bracketPaste, getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
 import { TerminalSpinner } from '../spinner'
+import { ClipboardWriteAnswer, ClipboardWriteGate, clipboardPreview } from '../clipboardWrite'
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
 
 /** Progress reported via OSC 9;4 is removed if the program doesn't update it for this long */
@@ -123,6 +124,16 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private progressReportedAt = 0
     /** Shown OSC 99 notifications by ID */
     private closableNotifications = new Map<string, Notification>()
+    /** Decides on OSC 52 clipboard writes (`terminal.clipboardWrite`) */
+    private clipboardWriteGate = new ClipboardWriteGate({
+        mode: () => this.config.store.terminal.clipboardWrite,
+        allowedHosts: () => this.config.store.terminal.clipboardWriteAllowedHosts ?? [],
+        rememberHost: host => {
+            this.config.store.terminal.clipboardWriteAllowedHosts = [...this.config.store.terminal.clipboardWriteAllowedHosts ?? [], host]
+            this.config.save()
+        },
+        ask: (text, host) => this.askClipboardWrite(text, host),
+    })
     private termContainerSubscriptions = new SubscriptionContainer()
     private sessionHandlers = new SubscriptionContainer()
     private searchFocusRequested = new Subject<string>()
@@ -868,9 +879,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.onSessionDestroyed()
         })
 
-        this.attachSessionHandler(this.session.oscProcessor.copyRequested$, content => {
-            this.platform.setClipboard({ text: content })
-            this.notifications.notice(this.translate.instant('Copied'))
+        this.clipboardWriteGate.reset()
+        this.attachSessionHandler(this.session.oscProcessor.copyRequested$, async content => {
+            if (await this.clipboardWriteGate.request(content, this.getClipboardWriteHost())) {
+                this.platform.setClipboard({ text: content })
+                this.notifications.notice(this.translate.instant('Copied'))
+            }
         })
 
         this.attachSessionHandler(this.session.oscProcessor.notificationRequested$, notification => {
@@ -886,6 +900,32 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.progressReportedAt = progress ? Date.now() : 0
             this.setProgress(progress && (progress.value ?? 'indeterminate'), REPORTED_PROGRESS_TIMEOUT)
         })
+    }
+
+    /**
+     * The remote host a program setting the clipboard runs on, so that the user can allow it for
+     * good (`terminal.clipboardWriteAllowedHosts`); null when there is none (a local shell)
+     */
+    protected getClipboardWriteHost (): string|null {
+        return null
+    }
+
+    /** Asks whether the program running in this terminal may set the clipboard to `text` */
+    protected async askClipboardWrite (text: string, host: string|null): Promise<ClipboardWriteAnswer> {
+        const result = await showConfirmModal(this.injector.get(ModalService), {
+            message: host
+                ? this.translate.instant('A program in "{tab}" on {host} wants to copy this text to the clipboard:', { tab: this.title, host })
+                : this.translate.instant('A program in "{tab}" wants to copy this text to the clipboard:', { tab: this.title }),
+            detail: clipboardPreview(text),
+            buttons: [
+                this.translate.instant('Allow'),
+                this.translate.instant('Deny'),
+            ],
+            defaultId: 1,
+            cancelId: 1,
+            checkboxLabel: host ? this.translate.instant('Always allow for this host') : undefined,
+        })
+        return { allow: result.response === 0, rememberHost: result.checkboxChecked }
     }
 
     /**

@@ -45,7 +45,7 @@ fn package_json(name: &str, version: &str, deps: &[&str]) -> Vec<u8> {
         "version": version,
         "description": "A test plugin",
         "author": { "name": "Tester" },
-        "keywords": ["tabby-plugin"],
+        "keywords": ["tabby2-plugin"],
         "main": "dist/index.js",
         "dependencies": deps,
     }))
@@ -330,7 +330,7 @@ async fn install_through_registry() {
 #[tokio::test]
 async fn search_filters_and_merges() {
     let tabby = serde_json::json!({ "objects": [
-        { "package": { "name": "tabby-foo", "version": "1.0.0", "description": "Foo", "keywords": ["tabby-plugin"],
+        { "package": { "name": "tabby-foo", "version": "1.0.0", "description": "Foo", "keywords": ["tabby2-plugin"],
                        "publisher": { "username": "eugenepankov" }, "maintainers": [{ "username": "eugene" }],
                        "links": { "homepage": "https://example.org" } }, "searchScore": 2.5 },
         { "package": { "name": "tabby-transition", "version": "1.0.0", "keywords": ["tabby-dummy-transition-plugin"] } },
@@ -341,14 +341,12 @@ async fn search_filters_and_merges() {
         { "package": { "name": "terminus-foo", "version": "0.1.0" } },
         { "package": { "name": "terminus-bar", "version": "0.2.0" }, "score": { "final": 0.5 } },
     ]});
-    // The mock ignores the query string, so both keyword searches get the same response.
     let body = serde_json::to_vec(&tabby).unwrap();
     let (p1, seen) =
         mock_registry(|_| HashMap::from([("/-/v1/search".to_string(), ("application/json".to_string(), body))])).await;
     let tmp = tempfile::tempdir().unwrap();
     let store = test_store(tmp.path(), p1);
     let tabby_only = store.search("foo").await.unwrap();
-    // Both keyword searches hit the same canned response; the legacy prefix filter drops all.
     assert_eq!(tabby_only.len(), 1);
     let foo = &tabby_only[0];
     assert_eq!(foo.name, "foo");
@@ -358,8 +356,8 @@ async fn search_filters_and_merges() {
     assert_eq!(foo.search_score, Some(2.5));
     assert_eq!(foo.homepage.as_deref(), Some("https://example.org"));
     let queries = seen.lock().unwrap().clone();
-    assert!(queries.iter().any(|q| q.contains("text=keywords%3Atabby-plugin+foo") && q.contains("size=250")), "{queries:?}");
-    assert!(queries.iter().any(|q| q.contains("text=keywords%3Aterminus-plugin+foo")), "{queries:?}");
+    assert_eq!(queries.len(), 1, "only this fork's keyword is searched: {queries:?}");
+    assert!(queries[0].contains("text=keywords%3Atabby2-plugin+foo") && queries[0].contains("size=250"), "{queries:?}");
 
     let merged = search::merge(vec![
         search::plugins_from_response(serde_json::from_value(tabby).unwrap(), PLUGIN_PREFIX),

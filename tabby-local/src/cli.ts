@@ -1,4 +1,4 @@
-import { Injectable, CLIHandler, CLIEvent, AppService, ConfigService, HostWindowService, ProfilesService, NotificationsService, PlatformService, TranslateService, Backend, confirmLinkAction, hostPath } from 'tabby-core'
+import { Injectable, CLIHandler, CLIEvent, AppService, ConfigService, HostWindowService, ProfilesService, NotificationsService, LinkConfirmationService, TranslateService, Backend, hostPath } from 'tabby-core'
 import { TerminalService } from './services/terminal.service'
 
 @Injectable()
@@ -9,7 +9,7 @@ export class TerminalCLIHandler extends CLIHandler {
     constructor (
         private hostWindow: HostWindowService,
         private terminal: TerminalService,
-        private platform: PlatformService,
+        private linkConfirmation: LinkConfirmationService,
         private translate: TranslateService,
         private backend: Backend,
     ) {
@@ -23,11 +23,16 @@ export class TerminalCLIHandler extends CLIHandler {
             const directory = hostPath.resolve(event.cwd, event.argv.directory!)
             // A shell started in a folder a web page picked runs that folder's hooks (a git
             // prompt runs `core.fsmonitor` from a downloaded repository's .git/config)
-            if (!event.argv.fromUrl || await confirmLinkAction(this.platform, this.translate, directory)) {
+            const message = this.translate.instant('A tabby:// link wants to open "{target}". Continue?', { target: directory })
+            if (await this.linkConfirmation.confirm(event, 'open', message, this.translate.instant('Open'))) {
                 await this.handleOpenDirectory(directory)
             }
         } else if (op === 'run') {
-            await this.handleRunCommand(event.argv.command!)
+            const command: string[] = event.argv.command!
+            const message = this.translate.instant(`Run "{command}"?`, { command: command.join(' ') })
+            if (await this.linkConfirmation.confirm(event, 'run', message, this.translate.instant('Run'))) {
+                this.handleRunCommand(command)
+            }
         } else {
             return false
         }
@@ -46,20 +51,7 @@ export class TerminalCLIHandler extends CLIHandler {
         }
     }
 
-    private async handleRunCommand (command: string[]) {
-        if ((await this.platform.showMessageBox({
-            type: 'warning',
-            message: this.translate.instant(`Run "{command}"?`, { command: command.join(' ') }),
-            buttons: [
-                this.translate.instant('Run'),
-                this.translate.instant('Cancel'),
-            ],
-            defaultId: 0,
-            cancelId: 1,
-        })).response === 1) {
-            return
-        }
-
+    private handleRunCommand (command: string[]) {
         this.terminal.openTab({
             type: 'local',
             name: '',

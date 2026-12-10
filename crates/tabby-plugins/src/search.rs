@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::{LEGACY_PLUGIN_PREFIX, PLUGIN_PREFIX, PluginError, PluginInfo, PluginStore, is_blacklisted};
+use crate::{LEGACY_PLUGIN_PREFIX, PLUGIN_PREFIX, PluginError, PluginInfo, PluginStore, SEARCH_KEYWORD, is_blacklisted};
 
 pub const OFFICIAL_NPM_ACCOUNT: &str = "eugenepankov";
 pub const TRANSITION_KEYWORD: &str = "tabby-dummy-transition-plugin";
@@ -136,18 +136,11 @@ impl PluginStore {
         Ok(plugins_from_response(response, prefix))
     }
 
-    /// Searches both keywords. Relevance ranking stays in the frontend
+    /// Searches for this fork's plugin keyword ([`SEARCH_KEYWORD`]). Upstream's `tabby-plugin`
+    /// and `terminus-plugin` packages are not searched: they are built for upstream's plugin API
+    /// and do not load here. Relevance ranking stays in the frontend
     /// (`tabby-plugin-manager/src/services/pluginSearchRanking.ts`).
     pub async fn search(&self, query: &str) -> Result<Vec<PluginInfo>, PluginError> {
-        let (tabby, legacy) = tokio::join!(
-            self.search_keyword("tabby-plugin", PLUGIN_PREFIX, query),
-            self.search_keyword("terminus-plugin", LEGACY_PLUGIN_PREFIX, query),
-        );
-        // One failing source shouldn't hide the other.
-        let legacy = legacy.unwrap_or_else(|e| {
-            log::warn!("legacy plugin search failed: {e}");
-            Vec::new()
-        });
-        Ok(merge(vec![tabby?, legacy]))
+        Ok(merge(vec![self.search_keyword(SEARCH_KEYWORD, PLUGIN_PREFIX, query).await?]))
     }
 }

@@ -1,8 +1,8 @@
 //! Plugin store, replacing `app/lib/pluginManager.ts` (`@npmcli/arborist`) and the npm search in
 //! `tabby-plugin-manager`.
 //!
-//! * `plugins_search(query)`: npm registry search for `keywords:tabby-plugin` and the legacy
-//!   `keywords:terminus-plugin`, filtered and deduplicated as the plugin manager did.
+//! * `plugins_search(query)`: npm registry search for `keywords:tabby2-plugin` ([`SEARCH_KEYWORD`]),
+//!   filtered and deduplicated as the plugin manager did.
 //! * `plugins_list_installed()`: packages under `<userPluginsDir>/node_modules`, the layout
 //!   Arborist used, so existing installs are found.
 //! * `plugin_install(name, version)`: resolve the version on the registry, download the tarball,
@@ -28,7 +28,14 @@ pub use commands::{command_set, setup};
 pub const DEFAULT_REGISTRY: &str = "https://registry.npmjs.org";
 pub const PLUGIN_PREFIX: &str = "tabby-";
 pub const LEGACY_PLUGIN_PREFIX: &str = "terminus-";
-pub const PLUGIN_KEYWORDS: &[&str] = &["tabby-plugin", "tabby-builtin-plugin", "terminus-plugin", "terminus-builtin-plugin"];
+/// The npm keyword the plugin manager searches for. This fork's plugin API (Solid,
+/// `definePlugin()`) differs from upstream Tabby's, so its plugins use their own keyword rather
+/// than upstream's `tabby-plugin`, whose packages would not load here.
+pub const SEARCH_KEYWORD: &str = "tabby2-plugin";
+/// Keywords that mark an installed package as a plugin. `tabby-plugin` stays accepted so that
+/// packages already installed keep loading.
+pub const PLUGIN_KEYWORDS: &[&str] =
+    &[SEARCH_KEYWORD, "tabby-plugin", "tabby-builtin-plugin", "terminus-plugin", "terminus-builtin-plugin"];
 /// Largest tarball accepted.
 pub const MAX_TARBALL_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -436,7 +443,7 @@ pub fn check_package(dir: &Path, name: &str, version: &str) -> Result<Vec<String
     }
     let mut warnings = Vec::new();
     if !has_plugin_keyword(&info) {
-        warnings.push(format!("{name} has no tabby-plugin keyword and will not be loaded"));
+        warnings.push(format!("{name} has no {SEARCH_KEYWORD} keyword and will not be loaded"));
     }
     let mut missing = Vec::new();
     for field in ["dependencies", "optionalDependencies"] {

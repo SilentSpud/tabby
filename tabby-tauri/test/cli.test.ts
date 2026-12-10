@@ -43,6 +43,10 @@ describe('parseTabbyURL', () => {
     })
 
     it('marks URLs, and a link cannot unmark itself', () => {
+        // Every command a link can run is confirmed on fromUrl (LinkConfirmationService)
+        for (const url of ['tabby://open?directory=/x', 'tabby://run?command=ls', 'tabby://profile?profileName=A', 'tabby://recent?profileNumber=0', 'tabby://paste?text=x', 'tabby://quickConnect?providerId=ssh&query=h']) {
+            assert.equal(parseTabbyURL(url, '/')!.fromUrl, true, url)
+        }
         assert.equal(parseTabbyURL('tabby://open?fromUrl=false', '/')!.fromUrl, true)
         assert.equal(parseTabbyArgs(['open', '/x'], '/').fromUrl, undefined)
     })

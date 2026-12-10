@@ -2,7 +2,7 @@
   "name": "tabby-polish-probe-plugin",
   "version": "1.0.0",
   "description": "Test plugin for the w3-polish real-app checks: an ESM definePlugin() bundle",
-  "keywords": ["tabby-plugin"],
+  "keywords": ["tabby2-plugin"],
   "type": "module",
   "exports": { ".": { "import": "./index.js" } },
   "author": "Tabby migration tests",

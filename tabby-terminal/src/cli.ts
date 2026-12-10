@@ -1,5 +1,5 @@
 import shellQuote from 'shell-quote'
-import { Injectable, CLIHandler, CLIEvent, AppService, HostWindowService, TranslateService, PlatformService, SplitTabComponent } from 'tabby-core'
+import { Injectable, CLIHandler, CLIEvent, AppService, HostWindowService, TranslateService, LinkConfirmationService, SplitTabComponent } from 'tabby-core'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 
 @Injectable()
@@ -10,7 +10,7 @@ export class TerminalCLIHandler extends CLIHandler {
     constructor (
         private app: AppService,
         private hostWindow: HostWindowService,
-        private platform: PlatformService,
+        private linkConfirmation: LinkConfirmationService,
         private translate: TranslateService,
     ) {
         super()
@@ -25,20 +25,10 @@ export class TerminalCLIHandler extends CLIHandler {
                 text = shellQuote.quote([text])
             }
 
-            if ((await this.platform.showMessageBox({
-                type: 'warning',
-                message: this.translate.instant(`Paste "{text}"?`, { text }),
-                buttons: [
-                    this.translate.instant('Paste'),
-                    this.translate.instant('Cancel'),
-                ],
-                defaultId: 0,
-                cancelId: 1,
-            })).response === 1) {
-                return true
+            const message = this.translate.instant(`Paste "{text}"?`, { text })
+            if (await this.linkConfirmation.confirm(event, 'paste', message, this.translate.instant('Paste'))) {
+                this.handlePaste(text)
             }
-
-            this.handlePaste(text)
             return true
         }
 

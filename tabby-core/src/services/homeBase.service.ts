@@ -22,10 +22,6 @@ export class HomeBaseService {
         this.platform.openExternal('https://github.com/SilentSpud/tabby')
     }
 
-    openDiscord (): void {
-        this.platform.openExternal('https://discord.gg/Vn7BjmzhtF')
-    }
-
     reportBug (): void {
         let body = `Version: ${this.appVersion}\n`
         body += `Platform: ${this.hostApp.platform} ${hostInfo.arch} ${this.platform.getOSRelease()}\n`
