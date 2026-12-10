@@ -1,4 +1,4 @@
-import { Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { ConfigService, HostAppService, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
 import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
@@ -127,6 +127,40 @@ export function TerminalSettingsTab (): JSX.Element {
             {toggle('warnOnMultilinePaste', t('Warn on multi-line paste'), t('Show a confirmation box when pasting multiple lines'))}
             {toggle('replaceNewlinesWithSpacesOnPaste', t('Replace line breaks with spaces'), t('Flatten pasted text into a single line for terminals that do not support multiline paste'))}
             {toggle('trimWhitespaceOnPaste', t('Trim whitespace and newlines'), t('Remove whitespace and newlines around the copied text'))}
+
+            <FormLine
+                title={t('Programs can copy to the clipboard')}
+                description={t('Programs in the terminal, including ones on remote hosts, can set the clipboard with the OSC 52 escape sequence. Reading the clipboard is never allowed.')}
+            >
+                <ValueSelect
+                    options={[
+                        { value: 'ask', label: t('Ask once per session') },
+                        { value: 'allow', label: t('Allow') },
+                        { value: 'deny', label: t('Deny') },
+                    ]}
+                    value={terminal().clipboardWrite ?? 'ask'}
+                    onChange={v => setTerminal('clipboardWrite', v)}
+                />
+            </FormLine>
+
+            <Show when={terminal().clipboardWrite === 'ask' && terminal().clipboardWriteAllowedHosts?.length}>
+                <FormLine title={t('Hosts always allowed to copy')}>
+                    <div class='list-group'>
+                        <For each={terminal().clipboardWriteAllowedHosts as string[]}>{host =>
+                            <div class='list-group-item d-flex align-items-center'>
+                                <code class='me-auto'>{host}</code>
+                                <button
+                                    class='btn btn-link btn-sm p-0'
+                                    title={t('Remove')}
+                                    onClick={() => setTerminal('clipboardWriteAllowedHosts', (terminal().clipboardWriteAllowedHosts as string[]).filter(x => x !== host))}
+                                >
+                                    <i class='fas fa-trash' />
+                                </button>
+                            </div>
+                        }</For>
+                    </div>
+                </FormLine>
+            </Show>
         </div>
 
         <div class='mt-4'>

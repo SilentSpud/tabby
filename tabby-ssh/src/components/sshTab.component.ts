@@ -49,6 +49,16 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         })
     }
 
+    /** `host`, or `host:port` off the default port, as listed in `terminal.clipboardWriteAllowedHosts` */
+    protected getClipboardWriteHost (): string|null {
+        const options = this.profile.options
+        if (!options.host) {
+            return null
+        }
+        const host = options.host.toLowerCase()
+        return options.port && options.port !== 22 ? `${host}:${options.port}` : host
+    }
+
     ngAfterViewInit (): void {
         (super['ngAfterViewInit'] as (() => void)|undefined)?.call(this)
         const host = this.hostElement
