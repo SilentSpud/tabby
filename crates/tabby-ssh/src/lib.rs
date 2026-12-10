@@ -18,6 +18,7 @@ pub mod forward;
 pub mod keys;
 pub mod sftp;
 pub mod transport;
+pub mod tunnel;
 
 pub use client::SshManager;
 pub use error::{Error, Result};
