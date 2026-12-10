@@ -250,7 +250,9 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
         <Nav defaultValue='general'>
             <Nav.List class='nav-tabs'>
                 <Nav.Link value='general'>{t('General')}</Nav.Link>
-                <Nav.Link value='ports'>{t('Ports')}</Nav.Link>
+                <Show when={!isWeb}>
+                    <Nav.Link value='ports'>{t('Ports')}</Nav.Link>
+                </Show>
                 <Nav.Link value='advanced'>{t('Advanced')}</Nav.Link>
                 <Nav.Link value='ciphers'>{t('Ciphers')}</Nav.Link>
                 <Nav.Link value='colors'>{t('Colors')}</Nav.Link>
@@ -432,13 +434,15 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                 </Show>
             </Nav.Content>
 
-            <Nav.Content value='ports'>
-                <SSHPortForwardingConfig
-                    model={options().forwardedPorts ?? []}
-                    onForwardAdded={onForwardAdded}
-                    onForwardRemoved={onForwardRemoved}
-                />
-            </Nav.Content>
+            <Show when={!isWeb}>
+                <Nav.Content value='ports'>
+                    <SSHPortForwardingConfig
+                        model={options().forwardedPorts ?? []}
+                        onForwardAdded={onForwardAdded}
+                        onForwardRemoved={onForwardRemoved}
+                    />
+                </Nav.Content>
+            </Show>
 
             <Nav.Content value='advanced'>
                 <Show when={!isWeb}>

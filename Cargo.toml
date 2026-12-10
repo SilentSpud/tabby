@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["src-tauri", "crates/*"]
+# Built for wasm32 on its own (its Cargo.toml says why)
+exclude = ["crates/tabby-ssh-web"]
 
 [workspace.package]
 version = "1.0.0-alpha.1"

@@ -37,7 +37,7 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
 | `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
 | `bun run lint` | ESLint (TypeScript + Solid rules) |
-| `bun run test` | Vitest, the `node --test` unit tests and `cargo test --workspace` |
+| `bun run test` | Vitest, the `node --test` unit tests, `cargo test --workspace` and the tests of `crates/tabby-ssh-web` |
 | `bun run i18n:extract` | Regenerates the source catalogue `locale/en-US.json` from the sources |
 | `bun run i18n:update` | Drops keys that left `en-US.json` from every `locale/*.json` and prints each language's coverage |
 | `bun run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
@@ -65,6 +65,7 @@ icons, Linux desktop file, macOS entitlements/Info.plist and NSIS installer hook
 tabby
 ├─ src-tauri                         # The Tauri app crate (windows, commands, plugins)
 ├─ crates                            # Rust crates: streams, pty, ssh, net, serial, system, plugins
+│  └─ tabby-ssh-web                   # The SSH client compiled to WebAssembly for tabby-web (own workspace)
 ├─ frontend                          # The Vite app: entry, boot, plugin loader, global styles
 ├─ scripts                           # Maintenance scripts (typings, docs, i18n)
 ├─ locale                            # UI translations (JSON); see docs/TRANSLATING.md

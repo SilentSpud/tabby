@@ -382,6 +382,7 @@
   "Implicit LF in every CR": "Implicit LF in every CR",
   "Import from an SVG...": "Import from an SVG...",
   "Import from the clipboard": "Import from the clipboard",
+  "In the browser, SSH connections are encrypted end to end in this page and only relayed by the connection gateway. Agent authentication, agent and X11 forwarding, port forwarding and proxy commands need the desktop app.": "In the browser, SSH connections are encrypted end to end in this page and only relayed by the connection gateway. Agent authentication, agent and X11 forwarding, port forwarding and proxy commands need the desktop app.",
   "Increase horizontal split size": "Increase horizontal split size",
   "Increase vertical split size": "Increase vertical split size",
   "Inherit (do nothing)": "Inherit (do nothing)",

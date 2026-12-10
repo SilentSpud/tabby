@@ -32,7 +32,7 @@
     "test:frontend": "vitest run --config frontend/vite.config.ts",
     "test:unit": "node --import ./scripts/test-register.mjs --test \"tabby-{terminal,core,plugin-manager,tauri,local}/test/*.test.ts\" \"tabby-core/test/*.test.mjs\" \"tabby-auto-sudo-password/test/*.test.{ts,mjs}\" \"tabby-better-sidebar/scripts/test-*.js\"",
     "test:ssh-term": "node --experimental-strip-types --test tabby-ssh/test/*.test.ts",
-    "test:rust": "cargo test --workspace",
+    "test:rust": "cargo test --workspace && cargo test --manifest-path crates/tabby-ssh-web/Cargo.toml",
     "docs": "node scripts/build-docs.mjs",
     "check:commands": "node scripts/check-commands.mjs",
     "i18n:extract": "node scripts/i18n-extract.mjs",

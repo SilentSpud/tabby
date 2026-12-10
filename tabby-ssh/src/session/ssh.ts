@@ -179,9 +179,17 @@ export class SSHSession {
         })
     }
 
+    /** In tabby-web: the SSH client runs in the page (WebAssembly), with no local machine to reach */
+    private get isWeb (): boolean {
+        return this.hostApp.platform === Platform.Web
+    }
+
     async init (): Promise<void> {
         this.allAuthMethods = [{ type: 'none' }]
-        if (!this.profile.options.auth || this.profile.options.auth === 'agent') {
+        if (this.isWeb && this.profile.options.auth === 'agent') {
+            this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' Agent authentication is not available in the browser')
+        }
+        if (!this.isWeb && (!this.profile.options.auth || this.profile.options.auth === 'agent')) {
             const spec = await this.getAgentConnectionSpec()
             if (!spec) {
                 // getAgentConnectionSpec() already emitted a detailed reason.
@@ -528,7 +536,10 @@ export class SSHSession {
             this.passwordStorage.savePassword(this.profile, this.savedPassword, this.authUsername ?? undefined)
         }
 
-        for (const fwConfig of this.profile.options.forwardedPorts) {
+        if (this.isWeb && this.profile.options.forwardedPorts.length) {
+            this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' Port forwarding is not available in the browser; the forwards of this profile are skipped')
+        }
+        for (const fwConfig of this.isWeb ? [] : this.profile.options.forwardedPorts) {
             const fw = Object.assign(new ForwardedPort(), fwConfig)
             this.addPortForward(fw).catch(e => {
                 this.notifications.error(
@@ -991,7 +1002,10 @@ export class SSHSession {
         }
         const ch = await this.ssh.activateChannel(await this.ssh.openSessionChannel())
         await requestShellPTY(ch, options)
-        if (options.x11) {
+        if (this.isWeb && (options.x11 || this.profile.options.agentForward)) {
+            this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' X11 and agent forwarding are not available in the browser')
+        }
+        if (options.x11 && !this.isWeb) {
             await ch.requestX11Forwarding({
                 singleConnection: false,
                 authProtocol: 'MIT-MAGIC-COOKIE-1',
@@ -1000,7 +1014,7 @@ export class SSHSession {
             })
             this.x11Requested = true
         }
-        if (this.profile.options.agentForward) {
+        if (this.profile.options.agentForward && !this.isWeb) {
             await ch.requestAgentForwarding()
         }
         await ch.requestShell()

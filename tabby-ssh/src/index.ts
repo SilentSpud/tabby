@@ -29,6 +29,9 @@ export default definePlugin({
 })
 
 export * from './api'
+/** Replaces the IPC behind the SSH client (the browser build answers it with WebAssembly) */
+export { setBackend as setSSHBackend } from './russh'
+export type { Backend as SSHBackend } from './russh'
 export { SFTPSession } from './session/sftp'
 export type { SFTPFile } from './session/sftp'
 export { SFTPPanelComponent, SSHTabComponent }
