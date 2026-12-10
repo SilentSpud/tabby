@@ -14,6 +14,7 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "@kobalte/core": "2.1.0",
+    "@noble/hashes": "^2.5.0",
     "@solid-primitives/i18n": "3.0.1",
     "bootstrap": "^5.3.8",
     "clone-deep": "^4",

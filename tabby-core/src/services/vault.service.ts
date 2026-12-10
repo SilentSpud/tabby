@@ -8,10 +8,13 @@ import { SelectorService } from './selector.service'
 import { FileProvider } from '../api/fileProvider'
 import { PlatformService } from '../api/platform'
 import { base64ToBytes, bytesToBase64, bytesToHex, randomBytes } from '../bytes'
-import { StoredVault, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError, decryptVault, encryptVault, migrateVaultContent } from './vault.crypto'
+import {
+    StoredVault, StoredVaultV1, StoredVaultV2, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError,
+    clearVaultKeyCache, decryptVault, encryptVault, migrateVaultContent,
+} from './vault.crypto'
 
 export { VaultDecryptionError }
-export type { StoredVault, Vault, VaultSecret, VaultSecretKey }
+export type { StoredVault, StoredVaultV1, StoredVaultV2, Vault, VaultSecret, VaultSecretKey }
 
 export interface VaultFileSecret extends VaultSecret {
     key: {
@@ -61,6 +64,7 @@ export class VaultService {
 
     forgetPassphrase (): void {
         _rememberedPassphrase = null
+        clearVaultKeyCache()
     }
 
     async decrypt (storage: StoredVault, passphrase?: string): Promise<Vault> {
@@ -92,7 +96,8 @@ export class VaultService {
         if (_rememberedPassphrase) {
             _rememberedPassphrase = passphrase
         }
-        return encryptVault(vault, passphrase)
+        // Always writes the current format: an older vault is upgraded here
+        return encryptVault(vault, passphrase, this.store)
     }
 
     async save (vault: Vault, passphrase?: string): Promise<void> {
@@ -111,6 +116,7 @@ export class VaultService {
             const { passphrase, rememberFor } = result
             setTimeout(() => {
                 _rememberedPassphrase = null
+                clearVaultKeyCache()
                 // avoid multiple consequent prompts
             }, Math.max(1000, rememberFor * 60000))
             _rememberedPassphrase = passphrase
@@ -119,17 +125,20 @@ export class VaultService {
         return _rememberedPassphrase!
     }
 
-    async getSecret (type: string, key: VaultSecretKey): Promise<VaultSecret|null> {
+    /**
+     * Finds a secret whose key has every field of `key`. Unless `exact` is set, a secret saved
+     * without a host (like a default user/password used on multiple servers) is the fallback.
+     */
+    async getSecret (type: string, key: VaultSecretKey, options: { exact?: boolean } = {}): Promise<VaultSecret|null> {
         await this.ready$.toPromise()
         const vault = await this.load()
         if (!vault) {
             return null
         }
         let vaultSecret = vault.secrets.find(s => s.type === type && this.keyMatches(key, s))
-        if (!vaultSecret) {
-            // search for secret without host in vault (like a default user/password used in multiple servers)
-            key['host'] = ''
-            vaultSecret = vault.secrets.find(s => s.type === type && this.keyMatches(key, s))
+        if (!vaultSecret && !options.exact) {
+            const anyHost = { ...key, host: '' }
+            vaultSecret = vault.secrets.find(s => s.type === type && this.keyMatches(anyHost, s))
         }
         return vaultSecret ?? null
     }
