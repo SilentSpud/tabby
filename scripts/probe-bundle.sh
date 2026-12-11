@@ -10,7 +10,17 @@
 set -euo pipefail
 BUNDLE="$(realpath "$1")"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+# WebKit's helper processes can outlive the app for a moment and keep writing here, so stop what's
+# left from the bundle and retry; a leftover temp directory never fails the probe
+cleanup() {
+    pkill -f -- "$WORK" 2>/dev/null || true
+    for _ in 1 2 3 4 5; do
+        rm -rf "$WORK" 2>/dev/null && return 0
+        sleep 1
+    done
+    echo "warning: could not remove $WORK" >&2
+}
+trap cleanup EXIT
 mkdir -p "$WORK/home" "$WORK/root"
 
 case "$BUNDLE" in
