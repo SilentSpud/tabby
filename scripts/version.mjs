@@ -9,7 +9,9 @@
 //   node scripts/version.mjs --set 1.2.3  write it to Cargo.toml (and package.json if it has one)
 //   node scripts/version.mjs --from-git   --set from `git describe --tags`, like the Electron
 //                                         builds did: v1.2.3 → 1.2.3; 4 commits after v1.2.3 →
-//                                         1.2.4-nightly.$REV (REV defaults to 0)
+//                                         1.2.4-nightly.$REV (REV defaults to 0); with no tag at
+//                                         all (a fork's copy has none), Cargo.toml's version as a
+//                                         nightly: 1.0.0-alpha.1 → 1.0.0-alpha.1.nightly.$REV
 //
 // Release CI runs `--from-git` before `tauri build`. A version must be valid semver; Windows
 // bundles additionally need major/minor ≤ 255 and patch ≤ 65535.
@@ -46,6 +48,22 @@ export function versionFromDescribe (describe, rev = '0') {
     return `${major}.${minor}.${parseInt(patch) + 1}-nightly.${rev}`
 }
 
+// For a checkout with no tags: the Cargo.toml version, marked as a nightly build
+export function nightlyOf (version, rev = '0') {
+    return `${version}${version.includes('-') ? '.' : '-'}nightly.${rev}`
+}
+
+function describe () {
+    try {
+        return execFileSync('git', ['describe', '--tags'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (e) {
+        if (/No names found|No tags can describe/.test(String(e.stderr))) {
+            return null
+        }
+        throw e
+    }
+}
+
 export function validate (version) {
     const m = SEMVER.exec(version)
     if (!m) {
@@ -78,8 +96,9 @@ function main (args) {
         }
         setVersion(args[1].replace(/^v/, ''))
     } else if (args[0] === '--from-git') {
-        const describe = execFileSync('git', ['describe', '--tags'], { cwd: root, encoding: 'utf8' })
-        setVersion(versionFromDescribe(describe, process.env.REV ?? '0'))
+        const rev = process.env.REV ?? '0'
+        const described = describe()
+        setVersion(described === null ? nightlyOf(cargoVersion(), rev) : versionFromDescribe(described, rev))
     } else if (args[0] === '--check') {
         const version = validate(cargoVersion())
         const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
