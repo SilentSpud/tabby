@@ -30,6 +30,15 @@ Requirements: Windows 10 or later with the [WebView2 Runtime](https://developer.
 (preinstalled on Windows 11; the installer fetches it if missing), macOS 10.15 or later, Linux with
 WebKitGTK 4.1 (Ubuntu 22.04, Debian 12, Fedora 37 or later).
 
+Each release also has `tabby.spdx.json` and `tabby.cdx.json`, the SBOM (SPDX and CycloneDX) of every crate and
+npm package Tabby is built from; `dependencies.md` and `dependencies.json`, which list them with their licenses and
+known vulnerabilities; and `SHA256SUMS`. Every package has a signed build provenance attestation and an SBOM
+attestation. Check a download with the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh attestation verify tabby-1.2.3-setup-x64.exe --repo SilentSpud/tabby
+```
+
 <br/>
 <p align="center">
 This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
