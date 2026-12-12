@@ -12,11 +12,14 @@
  * - `throughput`: a shell command spewing output (`TABBY_PERF_PROBE_BYTES`, default 16 MB,
  *   plus `seq`) timed until a marker line is parsed, with the longest event-loop stall seen
  *   meanwhile (a 10 ms interval timer; large gaps mean the UI froze);
- * - `tabs`: time to open and close `TABBY_PERF_PROBE_TABS` (default 10) local tabs.
+ * - `tabs`: time to open and close `TABBY_PERF_PROBE_TABS` (default 10) local tabs;
+ * - `switch`: tab switch latency, from `selectTab()` to the shown terminal's next render plus a
+ *   frame, for tabs hidden past the 30 s unload delay (cold) and for ones hidden briefly (warm).
  *
- * `TABBY_PERF_PROBE_STARTUP_ONLY=1` stops after the startup timings. `TABBY_PERF_PROBE_QUIT=1` quits the app at the end.
+ * `TABBY_PERF_PROBE_STARTUP_ONLY=1` stops after the startup timings, `TABBY_PERF_PROBE_SWITCH_ONLY=1`
+ * measures only `switch` (the one runtime measurement that works on Windows). `TABBY_PERF_PROBE_QUIT=1` quits the app at the end.
  */
-import { AppService, Backend, HostAppService, type Injector } from 'tabby-core'
+import { AppService, Backend, HostAppService, hostInfo, type Injector } from 'tabby-core'
 import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
 import { Terminal } from '@xterm/xterm'
@@ -98,7 +101,10 @@ async function openShell (terminal: TerminalService, name: string): Promise<Term
     const tab = await terminal.openTab({
         type: 'local',
         name,
-        options: { command: '/bin/sh', args: [], env: { PS1: 'perf$ ' } },
+        options: hostInfo.platform === 'win32'
+            // cmd's prompt codes: $$ is a dollar sign, $S a space
+            ? { command: 'cmd.exe', args: ['/k', 'prompt perf$$$S'], env: {} }
+            : { command: '/bin/sh', args: [], env: { PS1: 'perf$ ' } },
     } as any)
     if (!(tab instanceof TerminalTabComponent)) {
         throw new Error(`openTab returned ${tab}`)
@@ -337,6 +343,75 @@ async function measureRuntime (injector: Injector, env: ProbeEnv, tab: TerminalT
     }
 }
 
+/** ms from `selectTab()` to the shown terminal's next render, plus the frame that presents it */
+async function timeSwitch (app: AppService, tab: TerminalTabComponent): Promise<number|null> {
+    const xterm = (tab.frontend as XTermFrontend).xterm
+    const start = performance.now()
+    const rendered = new Promise<number|null>(resolve => {
+        const timer = setTimeout(() => {
+            sub.dispose()
+            resolve(null)
+        }, 3000)
+        const sub = xterm.onRender(() => {
+            clearTimeout(timer)
+            sub.dispose()
+            requestAnimationFrame(() => resolve(performance.now() - start))
+        })
+    })
+    app.selectTab(app.getParentTab(tab) ?? tab)
+    return rendered
+}
+
+async function measureSwitch (injector: Injector, env: ProbeEnv): Promise<Record<string, unknown>> {
+    const app = injector.get(AppService)
+    const terminal = injector.get(TerminalService)
+    const count = parseInt(env.TABBY_PERF_PROBE_SWITCH_TABS ?? '6')
+    const rounds = parseInt(env.TABBY_PERF_PROBE_SWITCH_ROUNDS ?? '3')
+    const tabs: TerminalTabComponent[] = []
+    for (let i = 0; i < count; i++) {
+        tabs.push(await openShell(terminal, `switch-${i}`))
+    }
+    const withRenderer = () => tabs.filter(t => !!(t.frontend as any)?.webGLAddon).length
+    const cold: number[] = []
+    const warm: number[] = []
+    let timeouts = 0
+    let hiddenWithRendererBeforeCold = 0
+    for (let r = 0; r < rounds; r++) {
+        // Past baseTerminalTab's 30 s INACTIVE_TAB_UNLOAD_DELAY every hidden tab is "cold"
+        await sleep(32000)
+        hiddenWithRendererBeforeCold = Math.max(hiddenWithRendererBeforeCold, withRenderer() - 1)
+        for (const set of [cold, warm]) {
+            for (const t of tabs) {
+                if (app.activeTab === (app.getParentTab(t) ?? t)) {
+                    continue
+                }
+                const ms = await timeSwitch(app, t)
+                if (ms === null) {
+                    timeouts++
+                } else {
+                    set.push(ms)
+                }
+                await sleep(250)
+            }
+        }
+    }
+    const result = {
+        tabs: count,
+        rounds,
+        coldMedianMs: round(median(cold)),
+        coldMaxMs: round(cold.length ? Math.max(...cold) : null),
+        warmMedianMs: round(median(warm)),
+        warmMaxMs: round(warm.length ? Math.max(...warm) : null),
+        timeouts,
+        hiddenWithRendererBeforeCold,
+        withRendererAtEnd: withRenderer(),
+    }
+    for (const t of tabs) {
+        await app.closeTab(app.getParentTab(t) ?? t, false)
+    }
+    return result
+}
+
 export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
     const target = env.TABBY_PERF_PROBE
@@ -364,8 +439,12 @@ export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<
 
         if (env.TABBY_PERF_PROBE_STARTUP_ONLY) {
             report.ok = true
+        } else if (env.TABBY_PERF_PROBE_SWITCH_ONLY) {
+            report.switch = await measureSwitch(injector, env)
+            report.ok = report.switch.timeouts === 0
         } else {
             await measureRuntime(injector, env, tab, report)
+            report.switch = await measureSwitch(injector, env)
             report.ok = report.throughput.every((x: any) => x.ok) && report.echo.samples > 0
         }
     } catch (error: any) {
