@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { createStore, flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
-import { ConfigService, InjectorProvider, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
+import { ConfigService, HostAppService, HotkeysService, InjectorProvider, Platform, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
 import { ColorSchemePreview, LoginScriptsSettings, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
 import { EnvironmentEditor, LocalProfilesService, TerminalService } from 'tabby-local'
@@ -140,5 +140,47 @@ describe('XTermFrontend.saveState', () => {
         frontend.xterm.resize(100, 30)
         frontend.saveState()
         expect(serialize).toHaveBeenCalledTimes(3)
+    })
+})
+
+describe('XTermFrontend Windows IME', () => {
+    // Runs xterm 6's own _keyDown, which calls the custom key handler before CompositionHelper.keydown
+    async function setup (platform: Platform) {
+        const injector = await boot()
+        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const frontend = new XTermFrontend(injector)
+        cleanup.push(() => frontend.destroy())
+        frontend['hostApp'] = { platform } as HostAppService
+        const core = frontend['xtermCore']
+        const compositionKeyDown = vi.fn(() => false)
+        core._compositionHelper = { keydown: compositionKeyDown }
+        const pushKeyEvent = vi.spyOn(injector.get(HotkeysService), 'pushKeyEvent')
+        const keyDown = (init: KeyboardEventInit & { keyCode: number }) => {
+            core._keyDownSeen = false
+            const event = new KeyboardEvent('keydown', init)
+            Object.defineProperty(event, 'keyCode', { value: init.keyCode })
+            core._keyDown(event)
+            return core._keyDownSeen as boolean
+        }
+        return { keyDown, compositionKeyDown, pushKeyEvent }
+    }
+
+    it('drops the keyCode 252 keydown a Windows IME synthesizes mid-composition', async () => {
+        const t = await setup(Platform.Windows)
+        expect(t.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: true })).toBe(true)
+        expect(t.compositionKeyDown).not.toHaveBeenCalled()
+        expect(t.pushKeyEvent).not.toHaveBeenCalled()
+    })
+
+    it('lets every other keydown reach the composition helper', async () => {
+        const t = await setup(Platform.Windows)
+        t.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: false })
+        t.keyDown({ key: 'Process', keyCode: 229, isComposing: true })
+        t.keyDown({ key: 'Enter', keyCode: 13, isComposing: true })
+        expect(t.compositionKeyDown).toHaveBeenCalledTimes(3)
+
+        const mac = await setup(Platform.macOS)
+        mac.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: true })
+        expect(mac.compositionKeyDown).toHaveBeenCalledTimes(1)
     })
 })

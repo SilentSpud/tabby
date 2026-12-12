@@ -18,6 +18,7 @@ import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
 import { disposeWebglAddon } from './webglAddon'
+import { isWindowsIMESyntheticKeyDown } from './windowsIme'
 import './xterm.css'
 
 const COLOR_NAMES = [
@@ -265,6 +266,11 @@ export class XTermFrontend extends Frontend {
         }
 
         this.xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+            if (isWindowsIMESyntheticKeyDown(this.hostApp.platform === Platform.Windows, event)) {
+                // Not a real keystroke: keep it away from the hotkeys and from xterm's
+                // CompositionHelper, which would flush the preedit (Eugeny/tabby#11916)
+                return false
+            }
             if (this.hostApp.platform !== Platform.Web) {
                 if (
                     event.getModifierState('Meta') && event.key.toLowerCase() === 'v' ||
