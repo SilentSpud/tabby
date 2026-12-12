@@ -182,6 +182,24 @@ async fn remote_forward_with_fixed_port() {
 }
 
 #[tokio::test]
+async fn remote_forward_on_a_held_port_is_denied_until_cancelled() {
+    require_sshd!();
+    let sshd = Sshd::start();
+    let m = SshManager::new();
+    let (first, _first_events) = login(&m, &sshd).await;
+    let (second, _second_events) = login(&m, &sshd).await;
+    let port = free_port() as u32;
+    m.tcpip_forward(first, "127.0.0.1", port).await.unwrap();
+
+    // The frontend retries on this kind (an earlier session may still hold the port).
+    let err = m.tcpip_forward(second, "127.0.0.1", port).await.unwrap_err();
+    assert_eq!(err.kind, "requestDenied");
+
+    m.cancel_tcpip_forward(first, "127.0.0.1", port).await.unwrap();
+    assert_eq!(m.tcpip_forward(second, "127.0.0.1", port).await.unwrap(), port);
+}
+
+#[tokio::test]
 async fn jump_host_over_a_direct_tcpip_channel() {
     require_sshd!();
     let sshd = Sshd::start();
