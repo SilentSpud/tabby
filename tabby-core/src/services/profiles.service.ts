@@ -93,11 +93,22 @@ export class ProfilesService {
     }
 
     /*
-    * Re-resolve provider/group defaults into an existing ConfigProxy, so a long-lived
-    * profile picks up config changes. Pass the same options the proxy was built with.
+    * Re-resolve a long-lived profile against the current config, so it picks up config
+    * changes made since it was created (e.g. a tab reconnecting after the profile was edited).
+    *
+    * When a profile with the same id is still stored, a NEW ConfigProxy is built over the
+    * stored object: refreshing the defaults alone is not enough, because [[writeProfile]]
+    * replaces nested objects such as `options` wholesale and the old proxy would keep
+    * reading the stale ones. Otherwise only the provider/group defaults are re-resolved
+    * into the given proxy. Always use the return value. Pass the same options the proxy
+    * was built with; non-ConfigProxy profiles are returned unchanged.
     */
     refreshConfigProxyForProfile <T extends Profile> (profile: FullyDefined<T>, options?: { skipGlobalDefaults?: boolean, skipGroupDefaults?: boolean }): FullyDefined<T> {
         if (profile instanceof ConfigProxy) {
+            const stored = profile.id ? (this.config.store.profiles ?? []).find((p: PartialProfile<Profile>) => p.id === profile.id) : undefined
+            if (stored) {
+                return this.getConfigProxyForProfile(stored as PartialProfile<T>, options)
+            }
             const defaults = this.getProfileDefaults(profile, options).reduce(configMerge, {})
             profile.__setDefaults(defaults)
         }
