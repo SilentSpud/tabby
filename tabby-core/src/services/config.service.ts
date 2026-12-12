@@ -6,6 +6,7 @@ import { Injectable, Inject, Optional, PluginRegistry } from '../di'
 import { TranslateService } from '../ui/i18n'
 import { Version } from '../reactive'
 import { ConfigProvider } from '../api/configProvider'
+import { serializeConfig } from '../api/configSerialization'
 import { PlatformService } from '../api/platform'
 import { HostAppService } from '../api/hostApp'
 import { Vault, VaultService } from './vault.service'
@@ -267,7 +268,7 @@ export class ConfigService {
         let cleanStore = JSON.parse(JSON.stringify(this._store))
         cleanStore = await this.maybeEncryptConfig(cleanStore)
         this.epoch.bump()
-        await this.platform.saveConfig(yaml.dump(cleanStore))
+        await this.platform.saveConfig(serializeConfig(cleanStore))
         this.emitChange()
     }
 
@@ -277,7 +278,7 @@ export class ConfigService {
     readRaw (): string {
         // Scrub undefined values
         const cleanStore = JSON.parse(JSON.stringify(this._store))
-        return yaml.dump(cleanStore)
+        return serializeConfig(cleanStore)
     }
 
     /**

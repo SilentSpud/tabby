@@ -1,6 +1,6 @@
 import * as yaml from 'js-yaml'
 import { lastValueFrom } from 'rxjs'
-import { Backend, Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService } from 'tabby-core'
+import { Backend, Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService, serializeConfig } from 'tabby-core'
 
 export interface Config {
     id: number
@@ -106,7 +106,7 @@ export class ConfigSyncService {
                     data[part] = remoteData[part]
                 }
             }
-            const content = yaml.dump(data)
+            const content = serializeConfig(data)
             const result = await this.updateConfig(this.config.store.configSync.configID, {
                 content,
                 last_used_with_version: this.platform.getAppVersion(),
@@ -163,7 +163,7 @@ export class ConfigSyncService {
     }
 
     private async writeConfigDataFromSync (data: any) {
-        await this.platform.saveConfig(yaml.dump(data))
+        await this.platform.saveConfig(serializeConfig(data))
         await this.config.load()
         await this.config.save()
     }
