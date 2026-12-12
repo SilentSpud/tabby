@@ -267,3 +267,39 @@ describe('SearchPanel Enter handling', () => {
         expect(t.findPrevious).not.toHaveBeenCalled()
     })
 })
+
+describe('XTermFrontend Alt+arrow', () => {
+    async function altArrow (platform: Platform, altArrowIsMeta?: boolean) {
+        const injector = await boot()
+        if (altArrowIsMeta !== undefined) {
+            injector.get(ConfigService).store.terminal.altArrowIsMeta = altArrowIsMeta
+        }
+        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const frontend = new XTermFrontend(injector)
+        cleanup.push(() => frontend.destroy())
+        frontend['hostApp'] = { platform } as HostAppService
+        const core = frontend['xtermCore']
+        // The terminal isn't opened: stub what _keyDown touches in the DOM
+        core._compositionHelper = { keydown: () => true }
+        core.updateCursorStyle = () => null
+        core._showCursor = () => null
+        const sent: string[] = []
+        frontend.input$.subscribe(data => sent.push(new TextDecoder().decode(data)))
+        for (const [key, keyCode] of [['ArrowLeft', 37], ['ArrowRight', 39]] as const) {
+            const event = new KeyboardEvent('keydown', { key, altKey: true })
+            Object.defineProperty(event, 'keyCode', { value: keyCode })
+            core._keyDown(event)
+        }
+        return sent
+    }
+
+    it('sends word jumps by default', async () => {
+        expect(await altArrow(Platform.Linux)).toEqual(['\x1b[1;5D', '\x1b[1;5C'])
+        expect(await altArrow(Platform.macOS)).toEqual(['\x1bb', '\x1bf'])
+    })
+
+    it('sends Meta-modified arrows when altArrowIsMeta is on', async () => {
+        expect(await altArrow(Platform.Linux, true)).toEqual(['\x1b[1;3D', '\x1b[1;3C'])
+        expect(await altArrow(Platform.macOS, true)).toEqual(['\x1b[1;3D', '\x1b[1;3C'])
+    })
+})

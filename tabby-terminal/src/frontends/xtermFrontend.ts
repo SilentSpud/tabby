@@ -294,8 +294,9 @@ export class XTermFrontend extends Frontend {
             }
 
             // xterm 6 sends Alt+Left/Right as ESC[1;3D/C, which shells don't bind by default.
-            // Keep xterm 5's word-jump sequences.
+            // Keep xterm 5's word-jump sequences unless the user wants the Meta-modified arrows.
             if (
+                !this.configService.store.terminal.altArrowIsMeta &&
                 event.type === 'keydown' && event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey &&
                 (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
             ) {

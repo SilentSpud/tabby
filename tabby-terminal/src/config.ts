@@ -43,6 +43,8 @@ export class TerminalConfigProvider extends ConfigProvider {
             copyAsHTML: true,
             scrollOnInput: true,
             altIsMeta: false,
+            /** Send Alt+Left/Right as Meta-modified arrows instead of word jumps */
+            altArrowIsMeta: false,
             wordSeparator: ' ()[]{}\'"',
             colorScheme: {
                 __nonStructural: true,

@@ -64,6 +64,11 @@ export function TerminalSettingsTab (): JSX.Element {
         <div class='mt-4'>
             <h3>{t('Keyboard')}</h3>
             {toggle('altIsMeta', t('Use {altKeyName} as the Meta key', { altKeyName }), t('Lets the shell handle Meta key instead of OS'))}
+            {toggle(
+                'altArrowIsMeta',
+                t('Send {altKeyName}+arrow keys as Meta', { altKeyName }),
+                t('Sends the Meta modifier instead of emulating Ctrl+arrow word jumps'),
+            )}
             {toggle('scrollOnInput', t('Scroll on input'), t('Scrolls the terminal to the bottom on user input'))}
         </div>
 
