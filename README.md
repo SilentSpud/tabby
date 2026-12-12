@@ -182,7 +182,7 @@ Tabby now runs on Tauri and SolidJS: plugins built for the older Angular/Electro
 
 Pull requests and plugins are welcome!
 
-See [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) and API docs for information of how the project is laid out, and a very brief plugin development tutorial.
+See [HACKING.md](HACKING.md) and the [API docs](https://silentspud.github.io/tabby/) for information of how the project is laid out, and a very brief plugin development tutorial.
 
 Translations are kept in this repository and updated through pull requests: see [docs/TRANSLATING.md](docs/TRANSLATING.md) to fix a translation or add a language.
 
