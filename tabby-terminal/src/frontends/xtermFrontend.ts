@@ -13,7 +13,7 @@ import { ISearchOptions, SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { SerializeAddon } from '@xterm/addon-serialize'
-import { ImageAddon } from '@xterm/addon-image'
+import { ImageAddon, type IImageAddonOptions } from '@xterm/addon-image'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
@@ -50,6 +50,17 @@ function isIMETextKey (event: KeyboardEvent): boolean {
 // How many times to recreate the WebGL renderer after a lost GPU context
 // before giving up and letting xterm fall back to its DOM renderer.
 const MAX_WEBGL_RECOVERY_ATTEMPTS = 3
+
+/**
+ * Limits for SIXEL and iTerm2 inline images, which come from untrusted program output.
+ * Each terminal keeps its own image storage, so it is kept well below the addon's 128 MB default.
+ */
+const IMAGE_ADDON_OPTIONS: IImageAddonOptions = {
+    pixelLimit: 4096 * 4096,
+    storageLimit: 32,
+    sixelSizeLimit: 8 * 1024 * 1024,
+    iipSizeLimit: 8 * 1024 * 1024,
+}
 
 class FlowControl {
     private blocked = false
@@ -215,7 +226,7 @@ export class XTermFrontend extends Frontend {
         this.xterm.unicode.activeVersion = '11'
 
         if (this.configService.store.terminal.sixel) {
-            this.xterm.loadAddon(new ImageAddon())
+            this.xterm.loadAddon(new ImageAddon(IMAGE_ADDON_OPTIONS))
         }
 
         const keyboardEventHandler = (name: string, event: KeyboardEvent) => {

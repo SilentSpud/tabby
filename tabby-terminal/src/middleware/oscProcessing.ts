@@ -19,6 +19,12 @@ const HANDLED_OSC_CODES = new Set([9, 52, 99, 777, 1337])
 /** Handled OSC sequences with a longer payload are passed through to the frontend instead */
 const MAX_OSC_LENGTH = 8 * 1024 * 1024
 
+/**
+ * The only OSC 1337 sequence handled here. Everything else (e.g. `File=` inline images) is
+ * left to xterm.js and its image addon, and streams through as soon as its start differs.
+ */
+const OSC_1337_CURRENT_DIR = '1337;CurrentDir='
+
 /** Highest ConEmu OSC 9 subcommand - an OSC 9 that starts with one of these isn't an iTerm2 notification */
 const MAX_CONEMU_SUBCOMMAND = 12
 
@@ -79,6 +85,8 @@ export class OSCProcessor extends SessionMiddleware {
     private oscLength = 0
     private oscCodeDigits = ''
     private oscCode: number | null = null
+    /** First bytes of the OSC being collected, up to the length of `OSC_1337_CURRENT_DIR` */
+    private oscHead = ''
 
     /**
      * Streams the output through a minimal VT parser that only buffers the payload of the OSC sequences it handles.
@@ -118,6 +126,7 @@ export class OSCProcessor extends SessionMiddleware {
                         this.oscLength = 0
                         this.oscCodeDigits = ''
                         this.oscCode = null
+                        this.oscHead = ''
                     } else {
                         this.state = 'ground'
                     }
@@ -198,6 +207,9 @@ export class OSCProcessor extends SessionMiddleware {
         }
         this.oscChunks.push(chunk)
         this.oscLength += chunk.length
+        for (let i = 0; this.oscHead.length < OSC_1337_CURRENT_DIR.length && i < chunk.length; i++) {
+            this.oscHead += String.fromCharCode(chunk[i])
+        }
         for (let i = 0; this.oscCode === null && i < chunk.length; i++) {
             const byte = chunk[i]
             if (byte >= 0x30 && byte <= 0x39 && this.oscCodeDigits.length < 8) {
@@ -234,6 +246,9 @@ export class OSCProcessor extends SessionMiddleware {
         if (this.oscCode === null) {
             return !ended
         }
+        if (this.oscCode === 1337) {
+            return OSC_1337_CURRENT_DIR.startsWith(this.oscHead)
+        }
         return HANDLED_OSC_CODES.has(this.oscCode)
     }
 
@@ -252,7 +267,8 @@ export class OSCProcessor extends SessionMiddleware {
                 }
                 this.cwdReported.next(reportedCWD)
             } else {
-                console.debug('Unsupported OSC 1337 parameter:', paramString)
+                // Inline images (`File=`) and the rest are for xterm.js
+                return false
             }
         } else if (oscCode === 52) {
             // `?` asks for the clipboard contents, which programs aren't allowed to read

@@ -117,6 +117,43 @@ describe('OSCProcessor stream parsing', () => {
     })
 })
 
+describe('OSCProcessor OSC 1337', () => {
+    it('reports CurrentDir and swallows it', () => {
+        forEverySplit('a\x1b]1337;CurrentDir=/tmp/x\x07b', (t, at) => {
+            assert.equal(t.terminalOutput(), 'ab', `split at ${at}`)
+        })
+        const t = setup()
+        const cwds: string[] = []
+        t.processor.cwdReported$.subscribe(x => cwds.push(x))
+        t.feed('\x1b]1337;CurrentDir=/tmp/x\x1b\\')
+        assert.deepEqual(cwds, ['/tmp/x'])
+        assert.equal(t.terminalOutput(), '')
+    })
+
+    it('passes inline images (File=) through to xterm.js wherever they are split', () => {
+        const image = `\x1b]1337;File=name=${Buffer.from('a.png').toString('base64')};inline=1:${Buffer.from('PNGDATA').toString('base64')}`
+        for (const terminator of ['\x07', '\x1b\\']) {
+            forEverySplit(`x${image}${terminator}y`, (t, at) => {
+                assert.equal(t.terminalOutput(), `x${image}${terminator}y`, `split at ${at}`)
+            })
+        }
+    })
+
+    it('streams an inline image without buffering it', () => {
+        const t = setup()
+        t.feed('\x1b]1337;File=inline=1:AAAA')
+        assert.equal(t.terminalOutput(), '\x1b]1337;File=inline=1:AAAA')
+        t.feed('BBBB\x07')
+        assert.equal(t.terminalOutput(), '\x1b]1337;File=inline=1:AAAABBBB\x07')
+    })
+
+    it('passes other short OSC 1337 sequences through', () => {
+        const t = setup()
+        t.feed('\x1b]1337;SetMark\x07', '\x1b]1337;Curr\x07')
+        assert.equal(t.terminalOutput(), '\x1b]1337;SetMark\x07\x1b]1337;Curr\x07')
+    })
+})
+
 describe('OSCProcessor OSC 9;4 progress', () => {
     it('reports every state', () => {
         const t = setup()
