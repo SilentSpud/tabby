@@ -88,6 +88,8 @@ tab-header {
         top: 2px;
         right: 3px;
         opacity: 0;
+        // Hidden buttons must not catch clicks meant for the tab itself
+        pointer-events: none;
 
         button {
             display: flex;
@@ -121,9 +123,10 @@ tab-header {
         -webkit-mask-position: left, right;
     }
 
-    &:hover .buttons {
+    &:hover .buttons, .buttons:focus-within {
         transition: 0.25s opacity;
         opacity: 1;
+        pointer-events: auto;
     }
 
     &.drag-region {

@@ -154,7 +154,9 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
         </div>
 
         <div class='buttons'>
-            <Show when={!terminalConfig().hideTabOptionsButton}>
+            {/* Only on the active tab: on a narrow inactive tab the button covers most of it, and a
+                click meant to switch tabs would open the menu. Right-click opens it on any tab. */}
+            <Show when={props.active && !terminalConfig().hideTabOptionsButton}>
                 <button class='btn-tab-options' innerHTML={tabOptionsIcon} onClick={e => {
                     e.stopPropagation()
                     onContextMenu(e)
