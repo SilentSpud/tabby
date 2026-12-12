@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { hostPath } from 'tabby-core'
 import { SidebarPlusTempFilesService } from './tempFiles.service'
 
 function fakeBackend (rootIsOurs = true) {
@@ -21,14 +22,16 @@ function fakeBackend (rootIsOurs = true) {
     return { backend: backend as any, mkdirs }
 }
 
+const root = hostPath.join('/tmp', 'tabby-better-sidebar')
+
 describe('SidebarPlusTempFilesService', () => {
     it('keeps its copies under a private root in the shared temp directory', async () => {
         const { backend, mkdirs } = fakeBackend()
         const dir = await new SidebarPlusTempFilesService(backend).makeDir('edit')
-        expect(dir.startsWith('/tmp/tabby-better-sidebar/')).toBe(true)
-        expect(mkdirs).toContainEqual(['/tmp/tabby-better-sidebar', { private: true }])
+        expect(dir.startsWith(root + hostPath.sep)).toBe(true)
+        expect(mkdirs).toContainEqual([root, { private: true }])
         // the root is made private before anything is created inside it
-        expect(mkdirs[0]).toEqual(['/tmp/tabby-better-sidebar', { private: true }])
+        expect(mkdirs[0]).toEqual([root, { private: true }])
     })
 
     it('writes nothing when the root belongs to someone else', async () => {
