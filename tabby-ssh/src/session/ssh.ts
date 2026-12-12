@@ -12,6 +12,7 @@ import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType } 
 import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
 import { supportedAlgorithms } from '../algorithms'
+import { preferredAlgorithmList } from '../algorithmPreferences'
 import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from '../russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
@@ -416,9 +417,11 @@ export class SSHSession {
     async start (): Promise<void> {
         await this.init()
 
-        const algorithms = {}
+        // Offered in the order of the profile's lists, which is the negotiation preference
+        const algorithms = {} as Record<SSHAlgorithmType, string[]>
         for (const key of Object.values(SSHAlgorithmType)) {
-            algorithms[key] = this.profile.options.algorithms[key].filter(x => supportedAlgorithms[key].includes(x))
+            algorithms[key] = preferredAlgorithmList(key, this.profile.options.algorithms[key] ?? [])
+                .filter(x => supportedAlgorithms[key].includes(x))
         }
 
         let transport: russh.SshTransport
@@ -467,11 +470,11 @@ export class SSHSession {
             },
             {
                 preferred: {
-                    ciphers: this.profile.options.algorithms[SSHAlgorithmType.CIPHER].filter(x => supportedAlgorithms[SSHAlgorithmType.CIPHER].includes(x)),
-                    kex: this.profile.options.algorithms[SSHAlgorithmType.KEX].filter(x => supportedAlgorithms[SSHAlgorithmType.KEX].includes(x)),
-                    mac: this.profile.options.algorithms[SSHAlgorithmType.HMAC].filter(x => supportedAlgorithms[SSHAlgorithmType.HMAC].includes(x)),
-                    key: this.profile.options.algorithms[SSHAlgorithmType.HOSTKEY].filter(x => supportedAlgorithms[SSHAlgorithmType.HOSTKEY].includes(x)),
-                    compression: this.profile.options.algorithms[SSHAlgorithmType.COMPRESSION].filter(x => supportedAlgorithms[SSHAlgorithmType.COMPRESSION].includes(x)),
+                    ciphers: algorithms[SSHAlgorithmType.CIPHER],
+                    kex: algorithms[SSHAlgorithmType.KEX],
+                    mac: algorithms[SSHAlgorithmType.HMAC],
+                    key: algorithms[SSHAlgorithmType.HOSTKEY],
+                    compression: algorithms[SSHAlgorithmType.COMPRESSION],
                 },
                 keepaliveIntervalSeconds: this.profile.options.keepaliveInterval ? Math.round(this.profile.options.keepaliveInterval / 1000) : undefined,
                 keepaliveCountMax: this.profile.options.keepaliveCountMax,

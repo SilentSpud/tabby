@@ -10,6 +10,7 @@ import { PasswordStorageService } from '../services/passwordStorage.service'
 import { parseOtpSecret } from '../otp'
 import { ForwardedPortConfig, SSHAlgorithmType, SSHProfile } from '../api'
 import { supportedAlgorithms } from '../algorithms'
+import { preferredAlgorithmList, toggleAlgorithm } from '../algorithmPreferences'
 import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
 
 export type SSHConnectionMode = 'direct'|'proxyCommand'|'jumpHost'|'socksProxy'|'httpProxy'
@@ -52,18 +53,6 @@ function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectio
         options.httpProxyHost = null
         options.httpProxyPort = null
     }
-}
-
-/** Turns an algorithm on or off in a profile's list (sorted, except compression, which is in preference order) */
-function toggleAlgorithm (list: string[], type: SSHAlgorithmType, alg: string, enabled: boolean): string[] {
-    const result = list.filter(x => x !== alg)
-    if (enabled) {
-        result.push(alg)
-    }
-    if (type !== SSHAlgorithmType.COMPRESSION) {
-        result.sort()
-    }
-    return result
 }
 
 type SSHOptions = FullyDefined<SSHProfile>['options']
@@ -482,7 +471,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                                         text={alg}
                                         checked={(options().algorithms?.[section.type] ?? []).includes(alg)}
                                         onChange={v => update(o => {
-                                            o.algorithms[section.type] = toggleAlgorithm(o.algorithms[section.type] ?? [], section.type, alg, v)
+                                            o.algorithms[section.type] = toggleAlgorithm(preferredAlgorithmList(section.type, o.algorithms[section.type] ?? []), section.type, alg, v)
                                         })}
                                     />
                                 </div>
