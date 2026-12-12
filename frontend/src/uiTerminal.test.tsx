@@ -5,10 +5,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { createStore, flush } from 'solid-js'
-import { lastValueFrom } from 'rxjs'
+import { Subject, lastValueFrom } from 'rxjs'
 import { ConfigService, HostAppService, HotkeysService, InjectorProvider, Platform, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
-import { ColorSchemePreview, LoginScriptsSettings, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
+import { ColorSchemePreview, LoginScriptsSettings, SearchPanel, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
 import { EnvironmentEditor, LocalProfilesService, TerminalService } from 'tabby-local'
 import { parseCommandLine, quoteCommandLine } from '../../tabby-local/src/components/commandLineEditor.component'
 import { BOOTSTRAP_DATA } from './boot/boot'
@@ -182,5 +182,64 @@ describe('XTermFrontend Windows IME', () => {
         const mac = await setup(Platform.macOS)
         mac.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: true })
         expect(mac.compositionKeyDown).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('SearchPanel Enter handling', () => {
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    async function setup () {
+        const injector = await boot()
+        vi.useFakeTimers()
+        const findPrevious = vi.fn(() => ({ resultCount: 2 }))
+        const tab = {
+            frontend: { findPrevious, findNext: vi.fn(() => ({ resultCount: 2 })) },
+            pendingSearchText: 'foo',
+            searchFocusRequested$: new Subject<string|null>(),
+        }
+        const root = mount(injector, () => <SearchPanel tab={tab as any} onClose={() => null} />)
+        vi.advanceTimersByTime(1000)   // the debounced search for the initial text
+        findPrevious.mockClear()
+        const input = root.querySelector<HTMLInputElement>('.search-input')!
+        const key = (type: 'keydown'|'keyup') => input.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', bubbles: true }))
+        return { input, findPrevious, key }
+    }
+
+    it('searches once on a tap', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(100)
+        t.key('keyup')
+        expect(t.findPrevious).toHaveBeenCalledTimes(1)
+    })
+
+    it('searches when Enter is released after the hold delay but before the first repeat', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(450)
+        t.key('keyup')
+        expect(t.findPrevious).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not search again on release after repeating', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(750)
+        expect(t.findPrevious).toHaveBeenCalledTimes(3)
+        t.key('keyup')
+        vi.advanceTimersByTime(500)
+        expect(t.findPrevious).toHaveBeenCalledTimes(3)
+    })
+
+    it('does not search when the input loses focus mid-press', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(450)
+        t.input.dispatchEvent(new FocusEvent('blur'))
+        t.key('keyup')
+        vi.advanceTimersByTime(500)
+        expect(t.findPrevious).not.toHaveBeenCalled()
     })
 })

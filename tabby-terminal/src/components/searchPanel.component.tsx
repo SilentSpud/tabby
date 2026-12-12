@@ -47,6 +47,8 @@ export function SearchPanel (props: SearchPanelProps): JSX.Element {
     let currentQuery = ''
     let holdTimer: ReturnType<typeof setTimeout> | null = null
     let repeatTimer: ReturnType<typeof setInterval> | null = null
+    /** Whether the current Enter press has searched yet (by repeating) */
+    let searchedThisPress = false
 
     const queryChanged = new Subject<string>()
     const debounced = queryChanged.pipe(debounceTime(250)).subscribe(() => findPrevious(true))
@@ -79,16 +81,18 @@ export function SearchPanel (props: SearchPanelProps): JSX.Element {
     }
 
     const stopRepeat = (fireOnTap = false) => {
+        const pressed = !!holdTimer || !!repeatTimer
         if (holdTimer) {
             clearTimeout(holdTimer)
             holdTimer = null
-            if (fireOnTap) {
-                findPrevious()
-            }
         }
         if (repeatTimer) {
             clearInterval(repeatTimer)
             repeatTimer = null
+        }
+        // A release between the hold delay and the first repeat still counts as a tap
+        if (fireOnTap && pressed && !searchedThisPress) {
+            findPrevious()
         }
     }
 
@@ -96,9 +100,11 @@ export function SearchPanel (props: SearchPanelProps): JSX.Element {
         if (event.repeat || holdTimer || repeatTimer) {
             return
         }
+        searchedThisPress = false
         holdTimer = setTimeout(() => {
             holdTimer = null
             repeatTimer = setInterval(() => {
+                searchedThisPress = true
                 const result = findPrevious()
                 if (!result?.resultCount) {
                     // nothing to cycle through - one notice is enough
