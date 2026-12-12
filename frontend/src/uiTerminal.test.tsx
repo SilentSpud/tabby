@@ -89,6 +89,30 @@ describe('settings components', () => {
         expect(options.scripts![0]).toMatchObject({ expect: 'login:', send: 'root' })
     })
 
+    it('LoginScriptsSettings reorders scripts with the up/down buttons', async () => {
+        const injector = await boot()
+        const [options, setOptions] = createStore<LoginScriptsOptions>({
+            scripts: [{ expect: 'a', send: '1' }, { expect: 'b', send: '2' }, { expect: 'c', send: '3' }],
+        })
+        const root = mount(injector, () => <LoginScriptsSettings options={options} update={fn => setOptions(fn)} />)
+        const buttons = (label: string) => [...root.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`)]
+        const expects = () => [...root.querySelectorAll<HTMLInputElement>('input[placeholder="Expect"]')].map(x => x.value)
+
+        expect(buttons('Move up').map(b => b.disabled)).toEqual([true, false, false])
+        expect(buttons('Move down').map(b => b.disabled)).toEqual([false, false, true])
+
+        buttons('Move up')[2].click()
+        flush()
+        expect(options.scripts!.map(x => x.expect)).toEqual(['a', 'c', 'b'])
+        expect(expects()).toEqual(['a', 'c', 'b'])
+
+        buttons('Move down')[0].click()
+        flush()
+        expect(options.scripts!.map(x => x.expect + x.send)).toEqual(['c3', 'a1', 'b2'])
+        expect(expects()).toEqual(['c', 'a', 'b'])
+        expect(buttons('Move up').map(b => b.disabled)).toEqual([true, false, false])
+    })
+
     it('EnvironmentEditor emits on blur and on delete', async () => {
         const injector = await boot()
         const changes: Record<string, string>[] = []

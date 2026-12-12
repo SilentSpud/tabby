@@ -1,6 +1,6 @@
 import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Dropdown, PlatformService, TranslateService, useService, useTranslate } from 'tabby-core'
+import { Dropdown, PlatformService, moveItemInArray, TranslateService, useService, useTranslate } from 'tabby-core'
 import type { LoginScript, LoginScriptsOptions } from '../middleware/loginScriptProcessing'
 
 export interface LoginScriptsSettingsProps {
@@ -44,6 +44,12 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
             props.update(o => { o.scripts?.splice(index, 1) })
         }
     }
+
+    const moveScript = (index: number, delta: number) => props.update(o => {
+        if (o.scripts && index + delta >= 0 && index + delta < o.scripts.length) {
+            moveItemInArray(o.scripts, index, index + delta)
+        }
+    })
 
     const addScript = () => props.update(o => {
         o.scripts ??= []
@@ -96,6 +102,24 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                                 </Dropdown.Menu>
                             </Dropdown>
                         </div>
+                        <button
+                            class='btn btn-link btn-sm hover-reveal'
+                            title={t('Move up')}
+                            aria-label={t('Move up')}
+                            disabled={index === 0}
+                            onClick={() => moveScript(index, -1)}
+                        >
+                            <i class='fas fa-fw fa-arrow-up' />
+                        </button>
+                        <button
+                            class='btn btn-link btn-sm hover-reveal'
+                            title={t('Move down')}
+                            aria-label={t('Move down')}
+                            disabled={index === scripts().length - 1}
+                            onClick={() => moveScript(index, 1)}
+                        >
+                            <i class='fas fa-fw fa-arrow-down' />
+                        </button>
                         <button class='btn btn-link btn-sm hover-reveal' onClick={() => deleteScript(index)}>
                             <i class='fas fa-fw fa-trash-alt' />
                         </button>
