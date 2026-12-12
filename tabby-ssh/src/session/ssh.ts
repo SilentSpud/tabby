@@ -1,6 +1,5 @@
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
-import * as shellQuote from 'shell-quote'
 import { _, Injector, ModalService, Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
 import { Socket } from '../net'
 import { Subject, Observable } from 'rxjs'
@@ -17,6 +16,7 @@ import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from '../russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 import { bridgeSocketToChannel } from './socketChannel'
+import { parseProxyCommand } from './proxyCommand'
 import { isOtpPrompt, totp } from '../otp'
 import { sanitizeServerText } from '../serverText'
 
@@ -428,13 +428,12 @@ export class SSHSession {
         if (this.profile.options.proxyCommand) {
             this.emitServiceMessage(colors.bgBlue.black(' Proxy command ') + ` Using ${this.profile.options.proxyCommand}`)
 
-            // parse() yields operator objects for things like && or |, which newCommand
-            // can't run - it spawns a single process, not a shell. Dropping them silently
-            // would turn "a && b" into "a b", so refuse instead.
-            const argv = shellQuote.parse(this.profile.options.proxyCommand)
-            if (!argv.every((x): x is string => typeof x === 'string')) {
-                throw new Error('Proxy command contains shell operators, which are not supported')
-            }
+            const argv = parseProxyCommand(
+                this.profile.options.proxyCommand,
+                this.profile.options.host,
+                this.profile.options.port,
+                this.profile.options.user,
+            )
             transport = await russh.SshTransport.newCommand(argv[0], argv.slice(1))
         } else if (this.jumpChannel) {
             transport = await russh.SshTransport.newSshChannel(this.jumpChannel.take())

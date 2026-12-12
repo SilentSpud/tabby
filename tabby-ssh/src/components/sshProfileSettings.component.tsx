@@ -270,26 +270,27 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         </Dropdown>
                     </div>
 
-                    <Show when={connectionMode() === 'proxyCommand'} fallback={<>
-                        <div class='mb-3 w-100 me-2'>
-                            <label>{t('Host')}</label>
-                            <Show when={!props.profile.isQuickConnect} fallback={
-                                <input class='form-control' type='text' disabled placeholder={t('Asked for when the profile is opened')} />
-                            }>
-                                {textInput('host')}
-                            </Show>
-                        </div>
-                        <div class='mb-3'>
-                            <label>{t('Port')}</label>
-                            {numberInput('port', '22')}
-                        </div>
-                    </>}>
-                        <div class='mb-3 w-100'>
-                            <label>{t('Proxy command')}</label>
-                            {textInput('proxyCommand')}
-                        </div>
-                    </Show>
+                    <div class='mb-3 w-100 me-2'>
+                        <label>{t('Host')}</label>
+                        <Show when={!props.profile.isQuickConnect} fallback={
+                            <input class='form-control' type='text' disabled placeholder={t('Asked for when the profile is opened')} />
+                        }>
+                            {textInput('host')}
+                        </Show>
+                    </div>
+                    <div class='mb-3'>
+                        <label>{t('Port')}</label>
+                        {numberInput('port', '22')}
+                    </div>
                 </div>
+
+                <Show when={connectionMode() === 'proxyCommand'}>
+                    <div class='mb-3'>
+                        <label>{t('Proxy command')}</label>
+                        {textInput('proxyCommand')}
+                        <div class='text-muted small mt-1'>{t('Supports %h (host), %p (port), %r (user) and %% (a literal %).')}</div>
+                    </div>
+                </Show>
 
                 <Show when={connectionMode() === 'jumpHost'}>
                     <div class='mb-3'>

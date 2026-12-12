@@ -780,6 +780,7 @@
   "Store an authenticator (TOTP) secret in the vault to answer one-time code prompts": "Store an authenticator (TOTP) secret in the vault to answer one-time code prompts",
   "Strip": "Strip",
   "Substitutions allowed.": "Substitutions allowed.",
+  "Supports %h (host), %p (port), %r (user) and %% (a literal %).": "Supports %h (host), %p (port), %r (user) and %% (a literal %).",
   "Switch color scheme": "Switch color scheme",
   "Switch profile": "Switch profile",
   "Switch profile in the active pane": "Switch profile in the active pane",
