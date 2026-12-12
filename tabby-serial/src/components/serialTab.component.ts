@@ -1,7 +1,8 @@
 import colors from 'ansi-colors'
 import { _, Injectable, Injector, Platform, SelectorService, TabView, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
-import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
+import { SerialSession, SerialProfile } from '../api'
+import { selectBaudRate } from '../baudRate'
 import { SerialTabView } from './serialTab.view'
 
 /**
@@ -90,12 +91,10 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     }
 
     async changeBaudRate () {
-        const rate = await this.selector.show(
-            this.translate.instant(_('Baud rate')),
-            BAUD_RATES.map(x => ({
-                name: x.toString(), result: x, weight: x,
-            })),
-        )
+        const rate = await selectBaudRate(this.selector, this.translate, this.notifications)
+        if (!rate) {
+            return
+        }
         this.profile.options.baudrate = rate
         this.baudVersion.bump()
         await this.session?.setBaudRate(rate)
