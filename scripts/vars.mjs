@@ -36,6 +36,7 @@ export const packagesWithDocs = [
     ['terminal', 'tabby-terminal'],
     ['local', 'tabby-local'],
     ['settings', 'tabby-settings'],
+    ['linkifier', 'tabby-linkifier'],
 ]
 
 /** Packages published to npm (their `typings/`, for third-party plugin authors) */

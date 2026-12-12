@@ -12,7 +12,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The plugin API docs (typedoc) of tabby-core, tabby-terminal, tabby-local and tabby-settings
+  # The plugin API docs (typedoc) of tabby-core, tabby-terminal, tabby-local, tabby-settings and
+  # tabby-linkifier
   build:
     runs-on: ubuntu-latest
     if: ${{ github.actor != 'dependabot[bot]' }}
@@ -35,6 +36,7 @@ jobs:
     - name: Build
       run: |
         bun install --frozen-lockfile
+        bun run build:typings
         bun run docs
 
     - uses: actions/upload-pages-artifact@v5
