@@ -103,6 +103,7 @@ export class TauriWindowController {
             this.updateVibrancy()
             this.updateDarkMode()
             dockMenu.update()
+            this.ensureNativeFrame().catch(err => console.warn('Could not add the window frame:', err))
         })
 
         config.changed$.subscribe(() => {
@@ -136,6 +137,25 @@ export class TauriWindowController {
                 lastProgress = progress
             })
         })
+    }
+
+    /**
+     * The app shell picks the OS frame from `config.yaml` when it creates the window. If it could
+     * not see `appearance.frame` (an encrypted config written before the plaintext shell settings
+     * existed, see `shellSettings.ts` in tabby-core), it built a frameless window although the user
+     * wants the native frame: add the frame now. Should that fail, the window stays frameless and
+     * the app root draws its own buttons (`HostWindowService.decorated`). The other direction (an
+     * OS frame on a `thin` or `full` window) stays usable and is fixed at the next start. macOS
+     * always has its traffic lights, so it is left alone.
+     */
+    private async ensureNativeFrame (): Promise<void> {
+        if (this.hostApp.platform === Platform.macOS || this.config.store.appearance.frame !== 'native') {
+            return
+        }
+        if (await this.hostWindow.window.isDecorated()) {
+            return
+        }
+        await this.hostWindow.setDecorated(true)
     }
 
     /** The shortcut is process-wide, so only the main window registers it */

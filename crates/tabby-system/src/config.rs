@@ -223,6 +223,28 @@ mod tests {
         assert!(leftovers.is_empty());
     }
 
+    /// An encrypted config (what `encryptedConfigEnvelope` in tabby-core writes): the backend
+    /// reads the plaintext shell settings next to the vault, so windows get the right frame
+    /// before the user unlocks the vault.
+    #[test]
+    fn encrypted_config_exposes_plaintext_shell_settings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = paths(tmp.path());
+        std::fs::create_dir_all(&p.config_dir).unwrap();
+        let text = "appearance:\n  frame: native\n  dock: top\nhideTray: true\nhacks:\n  globalHotkey: false\nelectronFlags:\n  - - force_high_performance_gpu\nvault:\n  version: 2\n  contents: b3BhcXVl\nencrypted: true\n";
+        std::fs::write(&p.config_path, text).unwrap();
+        let state = ConfigState::load(p).unwrap();
+        assert_eq!(state.get_str("appearance.frame").as_deref(), Some("native"));
+        assert_eq!(state.get_str("appearance.dock").as_deref(), Some("top"));
+        assert_eq!(state.get_bool("hideTray"), Some(true));
+        assert_eq!(state.get_bool("hacks.globalHotkey"), Some(false));
+        assert_eq!(state.get("electronFlags").unwrap()[0][0], "force_high_performance_gpu");
+        // An older encrypted config without the copy: every setting is at its default.
+        state.write_raw("vault:\n  contents: b3BhcXVl\nencrypted: true\n").unwrap();
+        assert_eq!(state.get_str("appearance.frame"), None);
+        assert_eq!(state.get_bool("encrypted"), Some(true));
+    }
+
     #[test]
     fn invalid_yaml_fails_load_but_can_be_overwritten() {
         let tmp = tempfile::tempdir().unwrap();
