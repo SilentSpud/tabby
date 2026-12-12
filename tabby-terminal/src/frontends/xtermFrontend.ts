@@ -18,6 +18,7 @@ import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
 import { disposeWebglAddon } from './webglAddon'
+import { WebglRecoveryBudget } from './webglRecoveryBudget'
 import './xterm.css'
 
 const COLOR_NAMES = [
@@ -46,10 +47,6 @@ function isIMETextKey (event: KeyboardEvent): boolean {
     }
     return LINUX_IME_TEXT_KEY_CODES.has(event.code) || event.code === 'Space' && event.shiftKey
 }
-
-// How many times to recreate the WebGL renderer after a lost GPU context
-// before giving up and letting xterm fall back to its DOM renderer.
-const MAX_WEBGL_RECOVERY_ATTEMPTS = 3
 
 class FlowControl {
     private blocked = false
@@ -108,6 +105,7 @@ export class XTermFrontend extends Frontend {
     private ligaturesAddon?: LigaturesAddon
     private ligaturesLoading = false
     private webGLAddon?: WebglAddon
+    private webGLCanvas?: HTMLCanvasElement
     private opened = false
     private resizeObserver?: any
     private hostEventHandlers?: {
@@ -130,7 +128,8 @@ export class XTermFrontend extends Frontend {
     private flowControl: FlowControl
     private pinnedToBottom = true
     private pendingRendererRecovery = false
-    private rendererRecoveryAttempts = 0
+    private rendererRecoveryBudget = new WebglRecoveryBudget()
+    private rendererReleasedWhileHidden = false
 
     private configService: ConfigService
     private hotkeysService: HotkeysService
@@ -575,7 +574,7 @@ export class XTermFrontend extends Frontend {
             this.detach(this.element)
         }
         super.destroy()
-        disposeWebglAddon(this.webGLAddon)
+        this.releaseWebGLAddon()
         this.xterm.dispose()
     }
 
@@ -888,38 +887,90 @@ export class XTermFrontend extends Frontend {
     /**
      * Redraw the terminal and recover the renderer when its tab is shown again.
      * Reactivating clears stale renderer state left behind while the tab was
-     * hidden, and flushes any GPU context recovery deferred until now.
+     * hidden, recreates a renderer released by deactivate(), and flushes any
+     * GPU context recovery deferred until now.
      */
     reactivate (): void {
-        // An app- or window-level GPU reset can blank the canvas without firing
-        // xterm's per-canvas contextlost event, so pendingRendererRecovery stays
-        // unset. Treat a WebGL frontend that has lost its addon as needing
-        // recovery too, so a shown-but-blank pane always gets its context back
-        // instead of relying on a manual window resize.
-        if (this.pendingRendererRecovery || this.enableWebGL && !this.webGLAddon) {
+        if (this.rendererReleasedWhileHidden) {
+            // Released on purpose, not lost: this spends no recovery budget
+            this.rendererReleasedWhileHidden = false
+            if (this.isAttachActive() && !this.webGLAddon) {
+                this.attachWebGLAddon()
+            }
+            this.redraw()
+        } else if (this.pendingRendererRecovery || this.enableWebGL && !this.webGLAddon) {
+            // An app- or window-level GPU reset can blank the canvas without firing
+            // xterm's per-canvas contextlost event, so pendingRendererRecovery stays
+            // unset. Treat a WebGL frontend that has lost its addon as needing
+            // recovery too, so a shown-but-blank pane always gets its context back
+            // instead of relying on a manual window resize.
             this.pendingRendererRecovery = true
             this.recoverRenderer()
         } else {
-            // The pane is shown with a live renderer, so any earlier transient
-            // losses shouldn't count against a future recovery — reset the budget
-            // to avoid permanently downgrading the pane to the DOM renderer.
-            this.rendererRecoveryAttempts = 0
             this.redraw()
         }
+    }
+
+    /**
+     * Frees the WebGL renderer of a tab that has stayed hidden; reactivate() recreates it.
+     * Hidden tabs are parked off-screen, not display:none, so each would otherwise hold a GPU
+     * context, and WebView2 and WebKit keep only about 16 live ones before evicting the oldest.
+     */
+    deactivate (): void {
+        if (!this.isAttachActive() || !this.webGLAddon) {
+            return
+        }
+        this.releaseWebGLAddon()
+        this.rendererReleasedWhileHidden = true
     }
 
     private attachWebGLAddon (): void {
         const addon = new WebglAddon()
         // xterm fires this when the GPU drops the canvas context (driver reset,
-        // backgrounded app, too many live contexts).
-        addon.onContextLoss(() => this.onWebGLContextLoss())
+        // backgrounded app, too many live contexts). A released addon's loss is ours.
+        addon.onContextLoss(() => {
+            if (addon === this.webGLAddon) {
+                this.onWebGLContextLoss()
+            }
+        })
+        const before = new Set(this.canvases())
         this.xterm.loadAddon(addon)
         this.webGLAddon = addon
+        // The renderer's canvas is the new one without an xterm-*-layer class. Holding it lets
+        // release lose its context without getContext() on canvases, which would create one
+        this.webGLCanvas = this.canvases().find(canvas => !before.has(canvas) && !canvas.classList.length)
+    }
+
+    private canvases (): HTMLCanvasElement[] {
+        return Array.from(this.xterm.element?.querySelectorAll('canvas') ?? [])
+    }
+
+    /**
+     * Disposes the WebGL addon and frees its GPU context now: dispose() only detaches the
+     * canvas, and its context stays allocated (and counted against the cap) until GC.
+     */
+    private releaseWebGLAddon (): void {
+        const canvas = this.webGLCanvas
+        disposeWebglAddon(this.webGLAddon)
+        this.webGLAddon = undefined
+        this.webGLCanvas = undefined
+        if (!canvas) {
+            return
+        }
+        try {
+            // The canvas's existing context: it was created as webgl2
+            const gl = canvas.getContext('webgl2')
+            if (gl && !gl.isContextLost()) {
+                gl.getExtension('WEBGL_lose_context')?.loseContext()
+            }
+        } catch { }
+        // WebKit keeps the backing store of a detached canvas until it is resized to nothing
+        canvas.width = 0
+        canvas.height = 0
     }
 
     private onWebGLContextLoss (): void {
-        disposeWebglAddon(this.webGLAddon)
-        this.webGLAddon = undefined
+        this.releaseWebGLAddon()
         this.pendingRendererRecovery = true
         this.recoverRenderer()
     }
@@ -934,16 +985,23 @@ export class XTermFrontend extends Frontend {
             return
         }
         this.pendingRendererRecovery = false
-        if (this.rendererRecoveryAttempts < MAX_WEBGL_RECOVERY_ATTEMPTS) {
-            this.rendererRecoveryAttempts++
+        if (this.rendererRecoveryBudget.trySpend()) {
             this.attachWebGLAddon()
         }
-        // Once the retry budget is exhausted xterm falls back to its DOM renderer.
+        // With the window's budget spent xterm stays on its DOM renderer until attempts age out.
         this.redraw()
     }
 
     private canRecoverRenderer (): boolean {
-        return !!this.element && this.element.offsetParent !== null && document.hasFocus()
+        const element = this.element
+        if (!element || element.offsetParent === null || !document.hasFocus()) {
+            return false
+        }
+        // Hidden tabs are parked off-screen, so offsetParent alone doesn't mean shown, and a
+        // context created there may be evicted before the tab is ever seen
+        const rect = element.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+            && rect.left < window.innerWidth && rect.top < window.innerHeight
     }
 
     private redraw (): void {

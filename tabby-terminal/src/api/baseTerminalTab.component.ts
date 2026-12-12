@@ -448,8 +448,13 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                 takeUntil(this.destroyed$),
             )
             .subscribe(visibility => {
-                if (visibility && this.frontend instanceof XTermFrontend) {
+                if (!(this.frontend instanceof XTermFrontend)) {
+                    return
+                }
+                if (visibility) {
                     this.frontend.reactivate()
+                } else {
+                    this.frontend.deactivate()
                 }
             })
     }
