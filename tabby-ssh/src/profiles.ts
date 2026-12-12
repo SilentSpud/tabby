@@ -1,4 +1,4 @@
-import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
+import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, _ } from 'tabby-core'
 import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
@@ -107,6 +107,27 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
 
     getDescription (profile: PartialProfile<SSHProfile>): string {
         return profile.options?.host ?? ''
+    }
+
+    async getConnectionSummary (profile: SSHProfile): Promise<string[]> {
+        const o = profile.options
+        const lines: string[] = []
+        if (o.host) {
+            lines.push(`${o.user}@${o.host.includes(':') ? `[${o.host}]` : o.host}:${o.port ?? 22}`)
+        } else {
+            lines.push(this.translate.instant(_('User {user}, port {port}'), { user: o.user, port: o.port ?? 22 }))
+        }
+        if (o.proxyCommand) {
+            lines.push(this.translate.instant(_('Through the proxy command {command}'), { command: o.proxyCommand }))
+        } else if (o.jumpHost) {
+            const jump = (await this.injector.get(ProfilesService).getProfiles()).find(x => x.id === o.jumpHost)
+            lines.push(this.translate.instant(_('Through the jump host {name}'), { name: jump?.name ?? o.jumpHost }))
+        } else if (o.socksProxyHost) {
+            lines.push(this.translate.instant(_('Through the SOCKS proxy {host}:{port}'), { host: o.socksProxyHost, port: o.socksProxyPort ?? '' }))
+        } else if (o.httpProxyHost) {
+            lines.push(this.translate.instant(_('Through the HTTP proxy {host}:{port}'), { host: o.httpProxyHost, port: o.httpProxyPort ?? '' }))
+        }
+        return lines
     }
 
     deleteProfile (profile: SSHProfile): void {

@@ -2,7 +2,7 @@ import { For, Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import {
-    ConnectableProfileProvider, ProfilesService, TAB_COLORS, Toggle, Typeahead, Version, autofocus, tooltip,
+    ConnectableProfileProvider, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus, tooltip,
     useActiveModal, useService, useTranslate,
     type ConfigProxy, type FullyDefined, type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     type ProfileProvider, type ProfileSettingsProps,
@@ -97,6 +97,7 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
     const visibleIcons = () => searchIcons(iconBrowserSearch())
 
     const isConnectable = provider instanceof ConnectableProfileProvider
+    const canQuickConnect = provider instanceof QuickConnectProfileProvider && defaultsMode === 'disabled'
     const Settings = dynamic(() => provider.settingsComponent as ((p: ProfileSettingsProps<P>) => JSX.Element) | undefined)
 
     const save = () => {
@@ -184,6 +185,12 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                                 </div>
                             </Show>
                         </div>
+                    </Show>
+
+                    <Show when={canQuickConnect}>
+                        <FormLine title={t('Quick connect')} description={t('Leave the host empty and ask for it each time this profile is opened')}>
+                            <Toggle checked={!!profile().isQuickConnect} onChange={v => update(p => { p.isQuickConnect = v })} />
+                        </FormLine>
                     </Show>
 
                     <FormLine title={t('Color')} />

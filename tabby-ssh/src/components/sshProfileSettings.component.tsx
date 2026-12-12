@@ -98,7 +98,8 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
 
     const profileId = untrack(() => props.profile.id)
     profilesService.getProfiles({ includeBuiltin: false }).then(profiles => {
-        const hosts = profiles.filter(x => x.type === 'ssh' && (!profileId || x.id !== profileId)) as PartialProfile<SSHProfile>[]
+        // A quick connect profile has no host to tunnel through
+        const hosts = profiles.filter(x => x.type === 'ssh' && !x.isQuickConnect && (!profileId || x.id !== profileId)) as PartialProfile<SSHProfile>[]
         hosts.sort(firstBy(x => getJumpHostLabel(x)))
         setJumpHosts(hosts)
     })
@@ -283,7 +284,11 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     <Show when={connectionMode() === 'proxyCommand'} fallback={<>
                         <div class='mb-3 w-100 me-2'>
                             <label>{t('Host')}</label>
-                            {textInput('host')}
+                            <Show when={!props.profile.isQuickConnect} fallback={
+                                <input class='form-control' type='text' disabled placeholder={t('Asked for when the profile is opened')} />
+                            }>
+                                {textInput('host')}
+                            </Show>
                         </div>
                         <div class='mb-3'>
                             <label>{t('Port')}</label>

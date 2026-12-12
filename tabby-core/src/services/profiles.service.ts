@@ -1,6 +1,6 @@
 import { Injectable, Inject, Optional } from '../di'
 import { SETTINGS_TAB } from '../api/views'
-import { TranslateService } from '../ui/i18n'
+import { TranslateService, _ } from '../ui/i18n'
 import { NewTabParameters, TabComponentType } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider } from '../api/profileProvider'
@@ -14,6 +14,17 @@ import deepClone from 'clone-deep'
 import { v4 as uuidv4 } from 'uuid'
 import slugify from 'slugify'
 import { distributeProfilesByGroup } from './profiles.util'
+import { parseQuickConnectTarget, QuickConnectTargetError } from './quickConnectTarget'
+import { ModalService } from '../ui/modal'
+import { QuickConnectModal, QuickConnectModalProps } from '../components/quickConnectModal.component'
+
+const QUICK_CONNECT_ERRORS: Record<QuickConnectTargetError, string> = {
+    empty: _('Enter a host name or IP address'),
+    whitespace: _('A host name can\'t contain spaces or line breaks'),
+    host: _('This is not a valid host name or IP address'),
+    port: _('The port has to be a number from 1 to 65535'),
+    user: _('This is not a valid user name'),
+}
 
 @Injectable({ providedIn: 'root' })
 export class ProfilesService {
@@ -29,6 +40,7 @@ export class ProfilesService {
         weight: 0,
         isBuiltin: false,
         isTemplate: false,
+        isQuickConnect: false,
         terminalColorScheme: null,
         behaviorOnSessionEnd: 'auto',
     }
@@ -40,6 +52,7 @@ export class ProfilesService {
         private selector: SelectorService,
         private translate: TranslateService,
         private platform: PlatformService,
+        private modals: ModalService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: TabComponentType<BaseTabComponent>|null,
     ) { }
@@ -59,6 +72,9 @@ export class ProfilesService {
 
     getDescription <P extends Profile> (profile: PartialProfile<P>): string|null {
         const fullProfile = this.getConfigProxyForProfile(profile)
+        if (this.isQuickConnectProfile(fullProfile)) {
+            return this.translate.instant(_('Quick connect'))
+        }
         return this.providerForProfile(fullProfile)?.getDescription(fullProfile) ?? null
     }
 
@@ -192,6 +208,13 @@ export class ProfilesService {
     }
 
     async newTabParametersForProfile <P extends Profile> (profile: PartialProfile<P>): Promise<NewTabParameters<BaseTabComponent>|null> {
+        if (this.isQuickConnectProfile(profile)) {
+            const target = await this.promptQuickConnectTarget(profile)
+            if (!target) {
+                return null
+            }
+            profile = target
+        }
         const fullProfile = this.getConfigProxyForProfile(profile)
         const params = await this.providerForProfile(fullProfile)?.getNewTabParameters(fullProfile) ?? null
         if (params) {
@@ -211,7 +234,9 @@ export class ProfilesService {
     }
 
     async launchProfile (profile: PartialProfile<Profile>): Promise<void> {
-        await this.openNewTabForProfile(profile)
+        if (!await this.openNewTabForProfile(profile)) {
+            return
+        }
 
         let recentProfiles: PartialProfile<Profile>[] = JSON.parse(window.localStorage['recentProfiles'] ?? '[]')
         if (this.config.store.terminal.showRecentProfiles > 0) {
@@ -222,6 +247,48 @@ export class ProfilesService {
             recentProfiles = []
         }
         window.localStorage['recentProfiles'] = JSON.stringify(recentProfiles)
+    }
+
+    /** Whether opening this profile asks for a host first ([[Profile.isQuickConnect]]) */
+    isQuickConnectProfile (profile: PartialProfile<Profile>): boolean {
+        return !!this.getConfigProxyForProfile(profile).isQuickConnect && this.providerForProfile(profile) instanceof QuickConnectProfileProvider
+    }
+
+    /**
+     * Asks for the host of a quick connect profile and has it confirmed. Resolves with a copy of
+     * the profile pointed at that host, or null when the user backs out.
+     */
+    async promptQuickConnectTarget <P extends Profile> (profile: PartialProfile<P>): Promise<PartialProfile<P>|null> {
+        const provider = this.providerForProfile(profile)
+        if (!(provider instanceof QuickConnectProfileProvider)) {
+            return null
+        }
+        const qcProvider = provider as unknown as QuickConnectProfileProvider<any>
+        const props: QuickConnectModalProps<PartialProfile<P>> = {
+            profileName: profile.name,
+            profileSummary: (await qcProvider.getConnectionSummary(this.getConfigProxyForProfile(profile))).filter(x => x),
+            resolve: async input => {
+                const parsed = parseQuickConnectTarget(input)
+                if ('error' in parsed) {
+                    return { error: this.translate.instant(QUICK_CONNECT_ERRORS[parsed.error]) }
+                }
+                const resolved = qcProvider.applyQuickConnectTarget(deepClone(profile), parsed.target) as PartialProfile<P>
+                const full = this.getConfigProxyForProfile(resolved)
+                resolved.name = `${qcProvider.getSuggestedName(full) ?? parsed.target.host} (${profile.name})`
+                // A copy that keeps the template's id would be taken for the template itself
+                delete resolved.id
+                return {
+                    target: parsed.target.host,
+                    summary: [
+                        this.translate.instant(_('Profile: {name}'), { name: profile.name }),
+                        ...await qcProvider.getConnectionSummary(full),
+                    ],
+                    value: resolved,
+                }
+            },
+        }
+        return this.modals.open<QuickConnectModalProps<PartialProfile<P>>, PartialProfile<P>|null>(QuickConnectModal, props, { backdrop: 'static' })
+            .result.catch(() => null)
     }
 
     static getProfileHotkeyName (profile: PartialProfile<Profile>): string {
@@ -263,14 +330,14 @@ export class ProfilesService {
     selectorOptionForProfile <P extends Profile, T> (profile: PartialProfile<P>): SelectorOption<T> {
         const fullProfile = this.getConfigProxyForProfile(profile)
         const provider = this.providerForProfile(fullProfile)
-        const freeInputEquivalent = provider instanceof QuickConnectProfileProvider ? provider.intoQuickConnectString(fullProfile) ?? undefined : undefined
+        const freeInputEquivalent = provider instanceof QuickConnectProfileProvider && !fullProfile.isQuickConnect ? provider.intoQuickConnectString(fullProfile) ?? undefined : undefined
         return {
             ...profile,
             icon: profile.icon ?? undefined,
             color: profile.color ?? undefined,
             group: this.resolveProfileGroupPath(profile.group ?? '').join(' 🡒 '),
             freeInputEquivalent,
-            description: provider?.getDescription(fullProfile),
+            description: fullProfile.isQuickConnect ? this.translate.instant(_('Quick connect')) : provider?.getDescription(fullProfile),
         }
     }
 

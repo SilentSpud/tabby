@@ -3,6 +3,7 @@ import type { Component } from 'solid-js'
 import type { BaseTabComponent } from '../components/baseTab.component'
 import type { NewTabParameters } from '../services/tabs.service'
 import type { FullyDefined } from '../services/config.service'
+import type { QuickConnectTarget } from '../services/quickConnectTarget'
 
 export interface Profile {
     id: string
@@ -19,6 +20,8 @@ export interface Profile {
     weight: number
     isBuiltin: boolean
     isTemplate: boolean
+    /** Has no host of its own: opening it asks for one and connects with the rest of its settings */
+    isQuickConnect: boolean
 }
 
 export interface ConnectableProfile extends Profile {
@@ -101,5 +104,25 @@ export abstract class QuickConnectProfileProvider<P extends ConnectableProfile> 
     abstract quickConnect (query: string): PartialProfile<P>|null
 
     abstract intoQuickConnectString (profile: P): string|null
+
+    /**
+     * Points a copy of a quick connect profile ([[Profile.isQuickConnect]]) at `target`.
+     * The port and user are only replaced when the target names them.
+     */
+    applyQuickConnectTarget (profile: PartialProfile<P>, target: QuickConnectTarget): PartialProfile<P> {
+        const options: any = { ...profile.options, host: target.host }
+        if (target.port !== undefined) {
+            options.port = target.port
+        }
+        if (target.user !== undefined && 'user' in (this.configDefaults.options ?? {})) {
+            options.user = target.user
+        }
+        return { ...profile, options, isQuickConnect: false }
+    }
+
+    /** Lines describing where a profile connects to and through what, shown before a quick connect */
+    async getConnectionSummary (profile: P): Promise<string[]> {
+        return [this.getDescription(profile)].filter(x => x)
+    }
 
 }
