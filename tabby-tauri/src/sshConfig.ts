@@ -35,6 +35,7 @@ enum SSHProfilePropertyNames {
     AgentForward = 'agentForward',
     ProxyCommand = 'proxyCommand',
     ForwardedPorts = 'forwardedPorts',
+    RemoteCommand = 'remoteCommand',
 }
 
 const decodeFields: Record<string, SSHProfilePropertyNames> = {
@@ -52,6 +53,7 @@ const decodeFields: Record<string, SSHProfilePropertyNames> = {
     localforward: SSHProfilePropertyNames.ForwardedPorts,
     remoteforward: SSHProfilePropertyNames.ForwardedPorts,
     dynamicforward: SSHProfilePropertyNames.ForwardedPorts,
+    remotecommand: SSHProfilePropertyNames.RemoteCommand,
 }
 
 function decodeTarget (property: string): string {
@@ -333,6 +335,15 @@ async function convertHostToSSHProfile (
             case SSHProfilePropertyNames.ProxyCommand:
                 options[targetName] = convertSSHConfigValuesToString(value)
                 break
+
+            case SSHProfilePropertyNames.RemoteCommand: {
+                const command = convertSSHConfigValuesToString(value).trim()
+                // `none` cancels a command a later `Host *` block would supply, as in OpenSSH
+                if (command && command.toLowerCase() !== 'none') {
+                    options[targetName] = command
+                }
+                break
+            }
 
             case SSHProfilePropertyNames.PrivateKeys:
                 options[targetName] = (Array.isArray(value) ? value : [value]).map(s => {

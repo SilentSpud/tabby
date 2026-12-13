@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { defaultAlgorithms, migrateAlgorithmLists, migrateStoredAlgorithmLists, preferredAlgorithmList, toggleAlgorithm } from '../src/algorithmPreferences.ts'
+import { defaultAlgorithms, formerDefaults, migrateAlgorithmLists, migrateStoredAlgorithmLists, preferredAlgorithmList, toggleAlgorithm } from '../src/algorithmPreferences.ts'
 
 const sorted = (list: string[]) => [...list].sort()
+const TYPES = ['kex', 'serverHostKey', 'cipher', 'hmac'] as const
+// The first version's default: alphabetically sorted
+const oldSorted = (type: typeof TYPES[number]) => formerDefaults[type]![0]
 
 test('defaults are in preference order, not alphabetical', () => {
     assert.equal(defaultAlgorithms.kex[0], 'mlkem768x25519-sha256')
@@ -10,24 +13,30 @@ test('defaults are in preference order, not alphabetical', () => {
     assert.equal(defaultAlgorithms.serverHostKey[0], 'ssh-ed25519')
     assert.equal(defaultAlgorithms.cipher[0], 'chacha20-poly1305@openssh.com')
     assert.equal(defaultAlgorithms.hmac[0], 'hmac-sha2-512-etm@openssh.com')
-    for (const type of ['kex', 'serverHostKey', 'cipher', 'hmac'] as const) {
+    for (const type of TYPES) {
         assert.notDeepEqual(defaultAlgorithms[type], sorted(defaultAlgorithms[type]), type)
     }
 })
 
-test('the old sorted default is negotiated in preference order', () => {
-    for (const type of ['kex', 'serverHostKey', 'cipher', 'hmac'] as const) {
-        assert.deepEqual(preferredAlgorithmList(type, sorted(defaultAlgorithms[type])), defaultAlgorithms[type])
+test('every former default is negotiated as the current default', () => {
+    for (const type of TYPES) {
+        assert.equal(sorted(oldSorted(type)).join(), oldSorted(type).join(), type)
+        for (const former of formerDefaults[type]!) {
+            assert.deepEqual(preferredAlgorithmList(type, [...former]), defaultAlgorithms[type])
+        }
     }
+    // The previous preference-ordered lists, before sntrup761 and nistp384
+    assert.deepEqual(preferredAlgorithmList('kex', defaultAlgorithms.kex.filter(x => !x.startsWith('sntrup761'))), defaultAlgorithms.kex)
+    assert.deepEqual(preferredAlgorithmList('serverHostKey', defaultAlgorithms.serverHostKey.filter(x => x !== 'ecdsa-sha2-nistp384')), defaultAlgorithms.serverHostKey)
     // The result is a copy, not the shared default
-    assert.notEqual(preferredAlgorithmList('kex', sorted(defaultAlgorithms.kex)), defaultAlgorithms.kex)
+    assert.notEqual(preferredAlgorithmList('kex', oldSorted('kex')), defaultAlgorithms.kex)
 })
 
 test('customized lists keep their order', () => {
     const custom = ['aes128-ctr', 'chacha20-poly1305@openssh.com']
     assert.equal(preferredAlgorithmList('cipher', custom), custom)
     // A sorted list that leaves one default out was customized
-    const subset = sorted(defaultAlgorithms.hmac).filter(x => x !== 'hmac-sha1')
+    const subset = oldSorted('hmac').filter(x => x !== 'hmac-sha1')
     assert.equal(preferredAlgorithmList('hmac', subset), subset)
     // Same algorithms in another non-default order
     const [a, b, ...rest] = defaultAlgorithms.cipher
@@ -40,28 +49,28 @@ test('customized lists keep their order', () => {
 
 test('migrates stored profiles, profile defaults and group defaults, but not custom lists', () => {
     const customKex = ['curve25519-sha256', 'diffie-hellman-group14-sha256']
-    const customCipher = sorted(defaultAlgorithms.cipher).slice(1)
+    const customCipher = oldSorted('cipher').slice(1)
     const store = {
         profiles: [
             {
                 type: 'ssh',
                 options: {
                     algorithms: {
-                        kex: sorted(defaultAlgorithms.kex),
-                        serverHostKey: sorted(defaultAlgorithms.serverHostKey),
+                        kex: oldSorted('kex'),
+                        serverHostKey: oldSorted('serverHostKey'),
                         cipher: customCipher,
-                        hmac: sorted(defaultAlgorithms.hmac),
+                        hmac: oldSorted('hmac'),
                         compression: ['none'],
                     },
                 },
             },
             { type: 'ssh', options: { algorithms: { kex: customKex } } },
             { type: 'ssh', options: { host: 'no-algorithms' } },
-            { type: 'local', options: { algorithms: { kex: sorted(defaultAlgorithms.kex) } } },
+            { type: 'local', options: { algorithms: { kex: oldSorted('kex') } } },
         ],
-        profileDefaults: { ssh: { options: { algorithms: { cipher: sorted(defaultAlgorithms.cipher) } } } },
+        profileDefaults: { ssh: { options: { algorithms: { cipher: oldSorted('cipher') } } } },
         groups: [
-            { id: 'g', defaults: { ssh: { options: { algorithms: { hmac: sorted(defaultAlgorithms.hmac) } } } } },
+            { id: 'g', defaults: { ssh: { options: { algorithms: { hmac: oldSorted('hmac') } } } } },
             { id: 'h' },
         ],
     }
@@ -75,7 +84,7 @@ test('migrates stored profiles, profile defaults and group defaults, but not cus
     assert.deepEqual(first.compression, ['none'])
     assert.equal(store.profiles[1].options.algorithms!.kex, customKex)
     assert.deepEqual(store.profiles[1].options.algorithms!.kex, ['curve25519-sha256', 'diffie-hellman-group14-sha256'])
-    assert.deepEqual(store.profiles[3].options.algorithms!.kex, sorted(defaultAlgorithms.kex), 'non-SSH profiles are left alone')
+    assert.deepEqual(store.profiles[3].options.algorithms!.kex, oldSorted('kex'), 'non-SSH profiles are left alone')
     assert.deepEqual(store.profileDefaults.ssh.options.algorithms.cipher, defaultAlgorithms.cipher)
     assert.deepEqual(store.groups[0].defaults!.ssh.options.algorithms.hmac, defaultAlgorithms.hmac)
 

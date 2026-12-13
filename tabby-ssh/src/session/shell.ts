@@ -79,7 +79,8 @@ export class SSHShellSession extends BaseSession {
 
         // Must run after the output subscriptions above are wired, otherwise the
         // command echo and anything the remote prints in response is dropped.
-        if (this.profile.options.cwd) {
+        // With a remote command the `cd` would land on that command's stdin
+        if (this.profile.options.cwd && !this.profile.options.remoteCommand?.trim()) {
             this.changeInitialDirectory(this.profile.options.cwd)
         }
     }

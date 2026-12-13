@@ -1090,7 +1090,12 @@ export class SSHSession {
         if (this.profile.options.agentForward && !this.isWeb) {
             await ch.requestAgentForwarding()
         }
-        await ch.requestShell()
+        if (options.remoteCommand) {
+            this.logger.info('Running the profile\'s remote command instead of a shell')
+            await ch.requestExec(options.remoteCommand)
+        } else {
+            await ch.requestShell()
+        }
         return ch
     }
 

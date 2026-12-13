@@ -47,6 +47,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             reuseSession: true,
             input: { backspace: 'backspace' },
             cwd: null,
+            remoteCommand: null,
             rememberCwd: false,
             term: 'xterm-256color',
         },
@@ -64,8 +65,8 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             // In preference order: russh negotiates in the order of these lists
             this.configDefaults.options.algorithms[k] = [...defaultAlgorithms[k]]
         }
-        // Older versions sorted the lists alphabetically and saved them into every profile
-        // that was connected; put the ones that still hold that old default back in order
+        // Older versions saved their default lists (once sorted alphabetically) into every
+        // profile that was connected; move the ones still holding one to the current default
         config.ready$.subscribe(() => {
             if (migrateStoredAlgorithmLists(config.store)) {
                 config.save()

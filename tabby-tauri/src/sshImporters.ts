@@ -28,7 +28,11 @@ let openSSHCache: PartialProfile<SSHProfile>[] | null = null
 let openSSHCacheMtime: number | null = null
 let openSSHCachePromise: Promise<PartialProfile<SSHProfile>[]> | null = null
 
+// Bump when the imported directives change, so caches keyed only by mtime are rebuilt
+const DISK_CACHE_VERSION = 2
+
 interface SSHProfileDiskCache {
+    version?: number
     mtime: number
     profiles: PartialProfile<SSHProfile>[]
 }
@@ -60,7 +64,7 @@ export class TauriOpenSSHImporter extends SSHProfileImporter {
                 const diskCachePath = hostPath.join(await dataDir(this.backend), 'ssh-profiles-cache.json')
                 try {
                     const diskCache: SSHProfileDiskCache = JSON.parse(await this.backend.fs.readTextFile(diskCachePath))
-                    if (diskCache.mtime === mtime) {
+                    if (diskCache.version === DISK_CACHE_VERSION && diskCache.mtime === mtime) {
                         openSSHCache = diskCache.profiles
                         openSSHCacheMtime = mtime
                         return openSSHCache
@@ -70,7 +74,7 @@ export class TauriOpenSSHImporter extends SSHProfileImporter {
                 openSSHCache = await convertToSSHProfiles(config, home)
                 openSSHCacheMtime = mtime
 
-                this.backend.fs.writeFile(diskCachePath, JSON.stringify({ mtime, profiles: openSSHCache }))
+                this.backend.fs.writeFile(diskCachePath, JSON.stringify({ version: DISK_CACHE_VERSION, mtime, profiles: openSSHCache }))
                     .catch(() => { /* ignore write errors */ })
 
                 return openSSHCache
