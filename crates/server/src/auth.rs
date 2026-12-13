@@ -10,6 +10,7 @@ use tabby_core::entities::user;
 use crate::AppState;
 use crate::csrf;
 use crate::error::ApiError;
+use crate::forward_auth;
 use crate::session::Session;
 
 #[derive(Clone, Debug)]
@@ -48,6 +49,7 @@ fn token(req: &Request) -> Option<String> {
 
 pub async fn layer(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
     let session = req.extensions().get::<Session>().cloned().unwrap_or_default();
+    let forwarded = forward_auth::take(&state, &mut req);
     let mut auth = Auth::Anonymous;
     if let Some(t) = token(&req).filter(|t| !t.is_empty()) {
         match tabby_core::users::find_by_sync_token(&state.db, &t).await {
@@ -56,7 +58,29 @@ pub async fn layer(State(state): State<AppState>, mut req: Request, next: Next) 
             Err(e) => tracing::error!("token lookup failed: {e}"),
         }
     }
+    let mut rotate_csrf = None;
     if matches!(auth, Auth::Anonymous)
+        && let Some(uid) = &forwarded
+    {
+        // The proxy decides who this is: a session left from someone else never stands in
+        match forward_auth::login(&state, &session, uid).await {
+            Ok((u, fresh)) => {
+                if fresh {
+                    rotate_csrf = Some(req.headers().clone());
+                }
+                auth = Auth::Session(u);
+            }
+            Err(e) => {
+                match e {
+                    tabby_core::oauth::LoginError::Db(_) => tracing::error!("forward-auth login failed: {e}"),
+                    _ => tracing::info!("forward-auth login refused: {e}"),
+                }
+                if session.user_id().is_some() {
+                    session.flush();
+                }
+            }
+        }
+    } else if matches!(auth, Auth::Anonymous)
         && let Some(id) = session.user_id()
     {
         match user::Entity::find_by_id(id).one(&state.db).await {
@@ -73,6 +97,22 @@ pub async fn layer(State(state): State<AppState>, mut req: Request, next: Next) 
     let mut res = next.run(req).await;
     if is_token {
         res.headers_mut().remove(header::SET_COOKIE);
+    }
+    if let Some(headers) = rotate_csrf {
+        // Replaces any token the handler set, so the browser gets one
+        let prefix = format!("{}=", csrf::COOKIE);
+        let kept: Vec<_> = res
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter(|v| !v.as_bytes().starts_with(prefix.as_bytes()))
+            .cloned()
+            .collect();
+        res.headers_mut().remove(header::SET_COOKIE);
+        for v in kept {
+            res.headers_mut().append(header::SET_COOKIE, v);
+        }
+        csrf::rotate(&state.settings, &headers, &mut res);
     }
     res
 }

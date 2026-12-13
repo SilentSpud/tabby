@@ -75,6 +75,8 @@ Read from the environment, or from `.env` in the working directory.
 | `HSTS_INCLUDE_SUBDOMAINS` | off | Adds `includeSubDomains` |
 | `CSP_GATEWAY_SOURCES` | `ws: wss:` | Where the page may open gateway WebSockets ([CSP](docs/DEPLOYMENT.md#content-security-policy)) |
 | `SOCIAL_AUTH_*` | unset | [Login providers](#authentication-providers) |
+| `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, and the anonymous gateway limit takes the client from their `X-Forwarded-For` |
+| `FORWARD_AUTH_HEADER` | unset | Forward-auth login: the header a trusted proxy names the signed-in user in, e.g. `Remote-User`; needs `TRUSTED_PROXIES` ([details](docs/DEPLOYMENT.md#forward-auth-login)) |
 | `CONNECTION_GATEWAY_AUTH_CA`, `_CERTIFICATE`, `_KEY` | unset | PEM files for gateway admin connections; must exist at startup |
 | `CONNECTION_GATEWAY_TLS_INSECURE` | off | Skip gateway certificate and hostname checks (the Django behaviour) |
 | `CONNECTION_GATEWAY_REQUIRE_LOGIN` | on | Only signed-in users can connect through the shared gateways; `0`/`false`/`off` lets anonymous visitors connect, limited per IP ([details](docs/DEPLOYMENT.md#gateway-access-and-limits)) |
@@ -107,6 +109,8 @@ Behind a reverse proxy the server builds that origin from `BACKEND_URL` if set, 
 Generic OIDC works with any OpenID Connect provider (Keycloak, Authentik, Authelia, Dex, Okta…).
 `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` is the issuer URL, the part before `/.well-known/openid-configuration`, and
 `SOCIAL_AUTH_OIDC_NAME` sets the button text (default `SSO`). Multi-factor authentication is up to the provider.
+Behind Authelia, Authentik or oauth2-proxy you can also skip the login button: with `TRUSTED_PROXIES` and
+`FORWARD_AUTH_HEADER` set, the user the proxy names is signed in ([forward-auth](docs/DEPLOYMENT.md#forward-auth-login)).
 Forgejo and Codeberg should work as generic OIDC with the instance's root URL as the endpoint, but haven't been tested
 against a real instance yet ([recipe](docs/DEPLOYMENT.md#forgejo-and-codeberg)).
 

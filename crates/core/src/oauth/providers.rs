@@ -134,6 +134,7 @@ pub(super) async fn start(
         Backend::Auth0 | Backend::Oidc => {
             (discovery(oauth, backend).await?.authorization_endpoint.clone(), OIDC_SCOPE, true, true)
         }
+        Backend::ForwardAuth => return Err(LoginError::NotConfigured),
     };
     let verifier = pkce.then(|| random_string(64));
     let nonce = nonce.then(|| random_string(32));
@@ -353,6 +354,7 @@ pub(super) async fn finish(
                 claims,
             }
         }
+        Backend::ForwardAuth => return Err(LoginError::NotConfigured),
     };
     if id.uid.is_empty() {
         return Err(LoginError::Provider(format!("{} returned no account id", backend.name())));
