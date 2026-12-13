@@ -289,50 +289,38 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                         this.frontend.clearSelection()
                         this.notifications.notice(this.translate.instant('Copied'))
                     } else {
-                        this.forEachFocusedTerminalPane(tab => tab.sendInput('\x03'))
+                        this.sendUserInput('\x03')
                     }
                     break
                 case 'previous-word':
-                    this.forEachFocusedTerminalPane(tab => {
-                        tab.sendInput({
-                            [Platform.Windows]: '\x1b[1;5D',
-                            [Platform.macOS]: '\x1bb',
-                            [Platform.Linux]: '\x1bb',
-                        }[this.hostApp.platform])
-                    })
+                    this.sendUserInput({
+                        [Platform.Windows]: '\x1b[1;5D',
+                        [Platform.macOS]: '\x1bb',
+                        [Platform.Linux]: '\x1bb',
+                    }[this.hostApp.platform])
                     break
                 case 'next-word':
-                    this.forEachFocusedTerminalPane(tab => {
-                        tab.sendInput({
-                            [Platform.Windows]: '\x1b[1;5C',
-                            [Platform.macOS]: '\x1bf',
-                            [Platform.Linux]: '\x1bf',
-                        }[this.hostApp.platform])
-                    })
+                    this.sendUserInput({
+                        [Platform.Windows]: '\x1b[1;5C',
+                        [Platform.macOS]: '\x1bf',
+                        [Platform.Linux]: '\x1bf',
+                    }[this.hostApp.platform])
                     break
                 case 'delete-line':
-                    this.forEachFocusedTerminalPane(tab => {
-                        tab.sendInput('\x1bw')
-                    })
+                    this.sendUserInput('\x1bw')
                     break
                 case 'delete-previous-word':
-                    this.forEachFocusedTerminalPane(tab => {
-                        tab.sendInput('\u0017')
-                    })
+                    this.sendUserInput('\u0017')
                     break
                 case 'delete-next-word':
-                    this.forEachFocusedTerminalPane(tab => {
-                        tab.sendInput({
-                            [Platform.Windows]: '\x1bd\x1b[3;5~',
-                            [Platform.macOS]: '\x1bd',
-                            [Platform.Linux]: '\x1bd',
-                        }[this.hostApp.platform])
-                    })
+                    this.sendUserInput({
+                        [Platform.Windows]: '\x1bd\x1b[3;5~',
+                        [Platform.macOS]: '\x1bd',
+                        [Platform.Linux]: '\x1bd',
+                    }[this.hostApp.platform])
                     break
                 case 'insert-new-line':
-                    this.forEachFocusedTerminalPane(tab => {
-                        tab.sendInput('\x1b\r')
-                    })
+                    this.sendUserInput('\x1b\r')
                     break
                 case 'scroll-up':
                     this.frontend?.scrollLines(-1)
@@ -437,7 +425,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.frontend.focus()
 
         this.blurred$.subscribe(() => {
-            this.multifocus.cancel()
+            this.multifocus.cancel(this)
         })
 
         this.visibility$
@@ -507,7 +495,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     /**
-     * Feeds input into the active session
+     * Feeds input into this tab's session only
      */
     sendInput (data: string|Uint8Array): void {
         if (typeof data === 'string') {
@@ -516,6 +504,20 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.session?.feedFromTerminal(data)
         if (this.config.store.terminal.scrollOnInput && !bytesEqual(data, OSC_FOCUS_IN) && !bytesEqual(data, OSC_FOCUS_OUT)) {
             this.frontend?.scrollToBottom()
+        }
+    }
+
+    /**
+     * Feeds input the user typed into this tab, which in broadcast mode also goes to every broadcast target
+     */
+    sendUserInput (data: string|Uint8Array): void {
+        if (typeof data === 'string') {
+            data = stringToBytes(data)
+        }
+        // Focus reports describe this terminal's own state, not something typed
+        const focusReport = bytesEqual(data, OSC_FOCUS_IN) || bytesEqual(data, OSC_FOCUS_OUT)
+        for (const tab of focusReport ? [this] : this.multifocus.getInputTargets(this)) {
+            tab.sendInput(data)
         }
     }
 
@@ -552,7 +554,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /** Pastes the clipboard into this tab, and in broadcast mode into every broadcast target */
     async paste (): Promise<void> {
+        const targets = this.multifocus.getInputTargets(this)
+        const sessions = targets.map(tab => tab.session)
         let data = normalizePasteLineEndings(await this.platform.readClipboard())
 
         if (this.config.store.terminal.replaceNewlinesWithSpacesOnPaste) {
@@ -564,39 +569,55 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             data = data.substring(0, data.length - 1)
         }
 
-        if (!this.alternateScreenActive) {
-            if ((data.includes('\r') || data.includes('\n')) && this.config.store.terminal.warnOnMultilinePaste) {
-                const buttons = [
-                    this.translate.instant('Paste'),
-                    this.translate.instant('Cancel'),
-                ]
-                const result = (await this.platform.showMessageBox(
-                    {
-                        type: 'warning',
-                        detail: data.slice(0, 1000),
-                        message: this.translate.instant('Paste multiple lines?'),
-                        buttons,
-                        defaultId: 0,
-                        cancelId: 1,
-                    },
-                )).response
-                if (result === 1) {
-                    return
-                }
-            } else {
-                if (this.config.store.terminal.trimWhitespaceOnPaste) {
-                    data = data.trimEnd()
-                    if (!data.includes('\r')) {
-                        data = data.trimStart()
-                    }
-                }
+        const multiline = data.includes('\r') || data.includes('\n')
+        const warnMultiline = multiline && this.config.store.terminal.warnOnMultilinePaste
+        // A broadcast paste always asks: a password copied for one host would otherwise reach every target
+        const broadcast = targets.length > 1
+        if (broadcast || warnMultiline && targets.some(tab => !tab.alternateScreenActive)) {
+            const count = targets.length
+            let message = this.translate.instant('Paste multiple lines?')
+            if (broadcast) {
+                message = multiline
+                    ? this.translate.instant('Paste multiple lines into {count} tabs?', { count })
+                    : this.translate.instant('Paste into {count} tabs?', { count })
+            }
+            const result = (await this.platform.showMessageBox(
+                {
+                    type: 'warning',
+                    detail: data.slice(0, 1000),
+                    message,
+                    buttons: [
+                        this.translate.instant('Paste'),
+                        this.translate.instant('Cancel'),
+                    ],
+                    defaultId: 0,
+                    cancelId: 1,
+                },
+            )).response
+            if (result === 1) {
+                return
             }
         }
 
-        if (this.config.store.terminal.bracketedPaste && this.frontend?.supportsBracketedPaste()) {
-            data = bracketPaste(data)
+        // The broadcast set or a session may have changed while the clipboard or the user was awaited
+        const current = this.multifocus.getInputTargets(this)
+        if (current.length !== targets.length || targets.some((tab, i) => current[i] !== tab || tab.session !== sessions[i])) {
+            return
         }
-        this.sendInput(data)
+
+        for (const tab of targets) {
+            let tabData = data
+            if (!tab.alternateScreenActive && !warnMultiline && this.config.store.terminal.trimWhitespaceOnPaste) {
+                tabData = tabData.trimEnd()
+                if (!tabData.includes('\r')) {
+                    tabData = tabData.trimStart()
+                }
+            }
+            if (this.config.store.terminal.bracketedPaste && tab.frontend?.supportsBracketedPaste()) {
+                tabData = bracketPaste(tabData)
+            }
+            tab.sendInput(tabData)
+        }
     }
 
     /**
@@ -808,7 +829,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.termContainerSubscriptions.subscribe(this.frontend.input$, data => {
-            this.sendInput(data)
+            this.sendUserInput(data)
         })
 
         this.termContainerSubscriptions.subscribe(this.frontend.resize$.pipe(auditTime(100)), ({ columns, rows }) => {

@@ -4,8 +4,9 @@ import { Subscription } from 'rxjs'
 
 @Injectable({ providedIn: 'root' })
 export class MultifocusService {
-    private inputSubscription: Subscription|null = null
     private currentTab: BaseTerminalTabComponent<any>|null = null
+    private inputTargets: BaseTerminalTabComponent<any>[] = []
+    private sourceDestroyed: Subscription|null = null
     private warningElement: HTMLElement
 
     constructor (
@@ -20,7 +21,7 @@ export class MultifocusService {
     }
 
     start (currentTab: BaseTerminalTabComponent<any>, tabs: BaseTerminalTabComponent<any>[]): void {
-        if (this.inputSubscription) {
+        if (this.currentTab) {
             return
         }
 
@@ -31,29 +32,43 @@ export class MultifocusService {
         }
 
         this.currentTab = currentTab
-        this.inputSubscription = currentTab.frontend?.input$.subscribe(data => {
-            for (const tab of tabs) {
-                if (tab !== currentTab) {
-                    tab.sendInput(data)
-                }
+        this.inputTargets = [...new Set([currentTab, ...tabs])]
+        // Closing the source completes blurred$ without emitting it, which would leave it the source for good
+        this.sourceDestroyed = currentTab.destroyed$.subscribe(() => {
+            if (this.currentTab === currentTab) {
+                this.cancel()
             }
-        }) ?? null
+        })
     }
 
-    cancel (): void {
-        this.warningElement.style.display = 'none'
-        document.querySelector('app-root')!['style'].border = 'none'
+    /** The tabs that input typed into `tab` goes to: every broadcast target if `tab` is the source, else only `tab` */
+    getInputTargets (tab: BaseTerminalTabComponent<any>): BaseTerminalTabComponent<any>[] {
+        return this.currentTab === tab ? this.inputTargets : [tab]
+    }
 
-        if (!this.inputSubscription) {
+    /**
+     * Ends the broadcast.
+     * @param blurredTab The tab whose blur caused this; focusing the source blurs the other split panes,
+     * so only the source's own blur cancels
+     */
+    cancel (blurredTab?: BaseTerminalTabComponent<any>): void {
+        if (blurredTab && blurredTab !== this.currentTab) {
             return
         }
-        this.inputSubscription.unsubscribe()
-        this.inputSubscription = null
-        if (this.currentTab?.parent instanceof SplitTabComponent) {
+        this.warningElement.style.display = 'none'
+        document.querySelector<HTMLElement>('app-root')?.style.setProperty('border', 'none')
+
+        if (!this.currentTab) {
+            return
+        }
+        this.sourceDestroyed?.unsubscribe()
+        this.sourceDestroyed = null
+        if (this.currentTab.parent instanceof SplitTabComponent) {
             this.currentTab.parent._allFocusMode = false
             this.currentTab.parent.layout()
         }
         this.currentTab = null
+        this.inputTargets = []
     }
 
     focusAllTabs (): void {

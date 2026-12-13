@@ -88,10 +88,10 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
             }
             switch (hotkey) {
                 case 'home':
-                    this.sendInput('\x1bOH' )
+                    this.sendUserInput('\x1bOH')
                     break
                 case 'end':
-                    this.sendInput('\x1bOF' )
+                    this.sendUserInput('\x1bOF')
                     break
             }
         })

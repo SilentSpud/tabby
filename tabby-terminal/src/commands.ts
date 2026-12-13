@@ -189,13 +189,13 @@ export class TerminalCommandProvider extends CommandProvider {
                 group: 'terminal:clipboard',
                 weight: -9.9,
                 hotkey: 'paste',
-                run: async () => tab.forEachFocusedTerminalPane(t => t.paste()),
+                run: async () => tab.paste(),
             })
 
             const actions: [string, string, () => any][] = [
                 ['search', this.translate.instant('Search'), () => tab.showSearch()],
                 ['select-all', this.translate.instant('Select all'), () => tab.frontend?.selectAll()],
-                ['clear', this.translate.instant('Clear terminal'), () => tab.forEachFocusedTerminalPane(t => this.clear(t))],
+                ['clear', this.translate.instant('Clear terminal'), () => this.multifocus.getInputTargets(tab).forEach(t => this.clear(t))],
                 ['zoom-in', this.translate.instant('Zoom in'), () => tab.forEachFocusedTerminalPane(t => t.zoomIn())],
                 ['zoom-out', this.translate.instant('Zoom out'), () => tab.forEachFocusedTerminalPane(t => t.zoomOut())],
                 ['reset-zoom', this.translate.instant('Reset zoom'), () => tab.forEachFocusedTerminalPane(t => t.resetZoom())],
