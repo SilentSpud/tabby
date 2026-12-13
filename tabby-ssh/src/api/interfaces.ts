@@ -37,6 +37,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     forwardedPorts: ForwardedPortConfig[]
     socksProxyHost: string | null
     socksProxyPort: number | null
+    /** SOCKS5 username (RFC 1929); the password is kept in the vault or keychain */
+    socksProxyUser?: string | null
     httpProxyHost: string | null
     httpProxyPort: number | null
     reuseSession: boolean

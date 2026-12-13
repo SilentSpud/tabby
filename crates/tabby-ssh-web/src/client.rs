@@ -710,9 +710,10 @@ impl WebSsh {
                 proxy_port,
                 target_host,
                 target_port,
+                auth,
             } => {
                 let mut s = self.host.open_socket(proxy_host, proxy_port).await?;
-                socks5_connect(&mut s, &target_host, target_port).await?;
+                socks5_connect(&mut s, &target_host, target_port, auth.as_ref()).await?;
                 Ok(s)
             }
             TransportSpec::HttpProxy {

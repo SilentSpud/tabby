@@ -50,6 +50,7 @@ function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectio
     if (mode !== 'socksProxy') {
         options.socksProxyHost = null
         options.socksProxyPort = null
+        options.socksProxyUser = null
     }
     if (mode !== 'httpProxy') {
         options.httpProxyHost = null
@@ -383,6 +384,11 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                             <label>{t('SOCKS proxy port')}</label>
                             {numberInput('socksProxyPort', '5000')}
                         </div>
+                    </div>
+                    <div class='mb-3'>
+                        <label>{t('SOCKS proxy username')}</label>
+                        {textInput('socksProxyUser', t('None'))}
+                        <small class='form-text text-muted'>{t('The password is asked for when connecting and can be saved in the keychain or vault')}</small>
                     </div>
                 </Show>
 

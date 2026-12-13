@@ -92,7 +92,7 @@ async fn dynamic_forward_socks5() {
     let mut s = tokio::net::TcpStream::connect(("127.0.0.1", fw.port))
         .await
         .unwrap();
-    tabby_ssh::transport::socks5_connect(&mut s, "127.0.0.1", echo)
+    tabby_ssh::transport::socks5_connect(&mut s, "127.0.0.1", echo, None)
         .await
         .unwrap();
     s.write_all(b"socks").await.unwrap();
@@ -106,7 +106,7 @@ async fn dynamic_forward_socks5() {
         .unwrap();
     let closed = free_port();
     assert!(
-        tabby_ssh::transport::socks5_connect(&mut s, "127.0.0.1", closed)
+        tabby_ssh::transport::socks5_connect(&mut s, "127.0.0.1", closed, None)
             .await
             .is_err()
     );
@@ -319,6 +319,7 @@ async fn socks_and_http_proxy_transports() {
                 proxy_port,
                 target_host: "127.0.0.1".into(),
                 target_port: sshd.port,
+                auth: None,
             }
         };
         let (id, _events) = connect_with(&m, transport, true).await.unwrap();
