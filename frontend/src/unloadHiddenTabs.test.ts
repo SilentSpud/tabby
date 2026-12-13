@@ -83,6 +83,20 @@ function screen (xterm: Terminal) {
 const history = Array.from({ length: 300 }, (_, i) => `${ESC}[3${i % 8}mline ${i}${ESC}[0m`).join('\r\n') + '\r\n$ '
 
 describe('XTermFrontend.unload()', () => {
+    it('loads again before a live save, so a moved tab gets the real buffer', async () => {
+        const { frontend } = await attachedFrontend()
+        await frontend.write(history)
+        expect(await frontend.unload()).toBe(true)
+
+        await frontend.waitForWrites()
+        expect(frontend.isUnloaded).toBe(false)
+        const live = frontend.saveState({ live: true })
+        const ref = await reference(history)
+        const serializer = new SerializeAddon()
+        ref.loadAddon(serializer)
+        expect(live).toBe(serializer.serialize({ scrollback: ref.options.scrollback }))
+    })
+
     it('restores the screen with output from while it was unloaded', async () => {
         const { frontend, written } = await attachedFrontend()
         await written(history)

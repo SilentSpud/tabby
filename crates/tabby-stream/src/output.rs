@@ -7,6 +7,7 @@ use crate::sink::{StreamEvent, StreamSink};
 use crate::utf8::Utf8Splitter;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -18,6 +19,8 @@ pub const FLUSH_INTERVAL: Duration = Duration::from_millis(16);
 /// How long an incomplete trailing UTF-8 sequence is held back before it's sent anyway
 /// (`debounceTime(500)` in `app/lib/pty.ts`).
 pub const UTF8_FLUSH_DELAY: Duration = Duration::from_millis(500);
+/// Most output a held stream keeps; streams without credit (SSH) could otherwise grow it unbounded.
+pub const HOLD_LIMIT: usize = 16 * 1024 * 1024;
 
 /// Per-stream options.
 #[derive(Debug, Clone, Copy)]
@@ -59,10 +62,69 @@ pub(crate) enum Msg {
 
 type OnFinished = Box<dyn FnOnce(u32) + Send>;
 
+enum HeldItem {
+    Data(Vec<u8>),
+    Event(StreamEvent),
+}
+
+#[derive(Default)]
+struct HoldBuffer {
+    items: VecDeque<HeldItem>,
+    bytes: usize,
+    dropped: bool,
+}
+
+/// Where the pump sends: the consumer's sink, or a hold buffer while the stream changes hands.
+/// One lock covers sending and counting, so a hold or attach never splits a chunk from its count.
+pub(crate) struct Target {
+    pub(crate) sink: Arc<dyn StreamSink>,
+    /// Bytes sent to `sink`: the `position` of the next event.
+    position: u64,
+    held: Option<HoldBuffer>,
+    /// The pump ended while held: the registry entry stays until the next attach replays the end.
+    ended_while_held: bool,
+}
+
+impl Target {
+    fn send_data(&mut self, id: u32, data: Vec<u8>) {
+        if let Some(held) = &mut self.held {
+            held.bytes += data.len();
+            held.items.push_back(HeldItem::Data(data));
+            while held.bytes > HOLD_LIMIT {
+                match held.items.iter().position(|i| matches!(i, HeldItem::Data(_))) {
+                    Some(i) => {
+                        if let Some(HeldItem::Data(d)) = held.items.remove(i) {
+                            held.bytes -= d.len();
+                        }
+                        held.dropped = true;
+                    }
+                    None => break,
+                }
+            }
+            return;
+        }
+        self.position += data.len() as u64;
+        if let Err(e) = self.sink.send_data(data) {
+            log::debug!("stream {id}: dropping output: {e}");
+        }
+    }
+
+    fn send_event(&mut self, id: u32, mut event: StreamEvent) {
+        if let Some(held) = &mut self.held {
+            held.items.push_back(HeldItem::Event(event));
+            return;
+        }
+        event.position = self.position;
+        if let Err(e) = self.sink.send_event(&event) {
+            log::debug!("stream {id}: dropping event: {e}");
+        }
+    }
+}
+
 pub(crate) struct Shared {
     pub(crate) id: u32,
     pub(crate) flow: FlowControl,
-    pub(crate) sink: Mutex<Arc<dyn StreamSink>>,
+    pub(crate) target: Mutex<Target>,
     pub(crate) tx: mpsc::UnboundedSender<Msg>,
     pub(crate) finished: AtomicBool,
     pub(crate) on_finished: Mutex<Option<OnFinished>>,
@@ -84,7 +146,12 @@ impl StreamOutput {
         let shared = Arc::new(Shared {
             id,
             flow: FlowControl::new(options.flow),
-            sink: Mutex::new(sink),
+            target: Mutex::new(Target {
+                sink,
+                position: 0,
+                held: None,
+                ended_while_held: false,
+            }),
             tx,
             finished: AtomicBool::new(false),
             on_finished: Mutex::new(None),
@@ -169,10 +236,60 @@ impl StreamOutput {
     }
 
     /// Point the stream at a new consumer (e.g. after a window reload) and forget outstanding
-    /// credit.
+    /// credit. A held stream first replays what it held into `sink`, which then owes credit for it.
     pub fn attach(&self, sink: Arc<dyn StreamSink>) {
-        *self.shared.sink.lock() = sink;
+        let id = self.shared.id;
+        let mut target = self.shared.target.lock();
+        target.sink = sink;
+        target.position = 0;
+        let held = target.held.take();
+        let replayed = held.as_ref().map_or(0, |h| h.bytes);
+        if let Some(held) = held {
+            if held.dropped {
+                log::warn!("stream {id}: output beyond {HOLD_LIMIT} bytes was dropped while held");
+            }
+            for item in held.items {
+                match item {
+                    HeldItem::Data(d) => target.send_data(id, d),
+                    HeldItem::Event(e) => target.send_event(id, e),
+                }
+            }
+        }
+        let ended = std::mem::take(&mut target.ended_while_held);
+        drop(target);
         self.shared.flow.reset();
+        if replayed > 0 && !ended {
+            self.shared.flow.add(replayed);
+        }
+        if ended {
+            if let Some(cb) = self.shared.on_finished.lock().take() {
+                cb(id);
+            }
+        }
+    }
+
+    /// Hold output and events until the next [`attach`](Self::attach), which replays them: the
+    /// stream is changing hands (a tab moving to another window). Returns the bytes sent to the
+    /// current consumer, which has everything from before the hold once it received that many.
+    pub fn hold(&self) -> u64 {
+        let mut target = self.shared.target.lock();
+        if target.held.is_none() {
+            target.held = Some(HoldBuffer::default());
+        }
+        target.position
+    }
+
+    /// Whether the hold buffer's latest output ends with `tail` (tests: the pump caught up).
+    #[cfg(test)]
+    pub(crate) fn held_ends_with(&self, tail: &[u8]) -> bool {
+        let target = self.shared.target.lock();
+        let last = target.held.as_ref().and_then(|h| h.items.back());
+        matches!(last, Some(HeldItem::Data(d)) if d.ends_with(tail))
+    }
+
+    /// Discard the current consumer without holding (a stream that failed to open).
+    pub(crate) fn detach_silently(&self) {
+        self.shared.target.lock().sink = Arc::new(crate::sink::NullSink);
     }
 
     pub(crate) fn set_on_finished(&self, f: OnFinished) {
@@ -185,41 +302,22 @@ struct Pump {
     options: StreamOptions,
     buf: Vec<u8>,
     splitter: Option<Utf8Splitter>,
-    /// The sink output went to last and how many bytes it got: the `position` of events.
-    /// Counting restarts when a new consumer attaches.
-    current: Option<Arc<dyn StreamSink>>,
-    position: u64,
 }
 
 impl Pump {
-    fn sink(&mut self) -> Arc<dyn StreamSink> {
-        let sink = self.shared.sink.lock().clone();
-        let same = self
-            .current
-            .as_ref()
-            .is_some_and(|c| std::ptr::addr_eq(Arc::as_ptr(c), Arc::as_ptr(&sink)));
-        if !same {
-            self.current = Some(sink.clone());
-            self.position = 0;
-        }
-        sink
-    }
-
     fn send_chunks(&mut self, mut data: Vec<u8>) {
         if data.is_empty() {
             return;
         }
-        let sink = self.sink();
+        let id = self.shared.id;
+        let mut target = self.shared.target.lock();
         while !data.is_empty() {
             let rest = if data.len() > self.options.max_chunk {
                 data.split_off(self.options.max_chunk)
             } else {
                 Vec::new()
             };
-            self.position += data.len() as u64;
-            if let Err(e) = sink.send_data(data) {
-                log::debug!("stream {}: dropping output: {e}", self.shared.id);
-            }
+            target.send_data(id, data);
             data = rest;
         }
     }
@@ -249,12 +347,7 @@ impl Pump {
     }
 
     fn send_event(&mut self, event: &StreamEvent) {
-        let sink = self.sink();
-        let mut event = event.clone();
-        event.position = self.position;
-        if let Err(e) = sink.send_event(&event) {
-            log::debug!("stream {}: dropping event: {e}", self.shared.id);
-        }
+        self.shared.target.lock().send_event(self.shared.id, event.clone());
     }
 
     /// Returns `false` when the stream ended.
@@ -293,8 +386,6 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
         options,
         buf: Vec::new(),
         splitter: options.utf8_split.then(Utf8Splitter::new),
-        current: None,
-        position: 0,
     };
     // When the last batch went out; `None` before the first one.
     let mut last_flush: Option<tokio::time::Instant> = None;
@@ -363,6 +454,14 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
     p.flush_all();
     shared.finished.store(true, Ordering::SeqCst);
     shared.flow.close();
+    {
+        let mut target = shared.target.lock();
+        if target.held.is_some() {
+            // Whoever takes the stream over still has to see how it ended.
+            target.ended_while_held = true;
+            return;
+        }
+    }
     if let Some(cb) = shared.on_finished.lock().take() {
         cb(shared.id);
     }

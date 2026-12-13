@@ -30,6 +30,8 @@ pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
         ssh_key_parse,
         ssh_key_free,
         ssh_connect,
+        ssh_client_hold,
+        ssh_client_attach,
         ssh_reply,
         ssh_disconnect,
         ssh_auth_none,

@@ -39,32 +39,11 @@ export class NewSshChannel {
     constructor (readonly id: number, private events: ClientEventInterface) { }
 
     async activate (): Promise<SshChannel> {
-        const subjects = new ChannelSubjects()
-        const receiver = new StreamReceiver({
-            data: d => subjects.data.next(d),
-            extendedData: (ext, d) => subjects.extendedData.next([ext, d]),
-            eof: () => subjects.eof.next(),
-            exit: s => subjects.exit.next(s),
-            error: m => subjects.error.next(m),
-            closed: () => {
-                subjects.closed.next()
-                subjects.complete()
-                this.events.untrack(subjects)
-            },
-        })
-        this.events.track(subjects)
-        try {
-            const { id } = await call<{ id: number }>('ssh_channel_activate', {
-                channel: this.id,
-                onData: receiver.onData,
-                onEvent: receiver.onEvent,
-            })
-            receiver.attach(id)
-            return new SshChannel(id, receiver, subjects)
-        } catch (e) {
-            this.events.untrack(subjects)
-            throw e
-        }
+        return openChannelStream(this.events, (onData, onEvent) => call<{ id: number }>('ssh_channel_activate', {
+            channel: this.id,
+            onData,
+            onEvent,
+        }))
     }
 
     async activateSftp (serverCommand?: string|null): Promise<SftpChannel> {
@@ -79,6 +58,39 @@ export class NewSshChannel {
     /** Extra: reject / close the channel without using it. */
     async drop (): Promise<void> {
         await call('ssh_channel_drop', { channel: this.id })
+    }
+}
+
+/** Extra: an active channel stream that another window held for this one (`stream_attach`). */
+export function adoptChannelStream (streamId: number, events: ClientEventInterface): Promise<SshChannel> {
+    return openChannelStream(events, async (onData, onEvent) => {
+        await call('stream_attach', { id: streamId, onData, onEvent })
+        return { id: streamId }
+    })
+}
+
+async function openChannelStream (events: ClientEventInterface, open: (onData: unknown, onEvent: unknown) => Promise<{ id: number }>): Promise<SshChannel> {
+    const subjects = new ChannelSubjects()
+    const receiver = new StreamReceiver({
+        data: d => subjects.data.next(d),
+        extendedData: (ext, d) => subjects.extendedData.next([ext, d]),
+        eof: () => subjects.eof.next(),
+        exit: s => subjects.exit.next(s),
+        error: m => subjects.error.next(m),
+        closed: () => {
+            subjects.closed.next()
+            subjects.complete()
+            events.untrack(subjects)
+        },
+    })
+    events.track(subjects)
+    try {
+        const { id } = await open(receiver.onData, receiver.onEvent)
+        receiver.attach(id)
+        return new SshChannel(id, receiver, subjects)
+    } catch (e) {
+        events.untrack(subjects)
+        throw e
     }
 }
 
@@ -267,5 +279,21 @@ export class Channel extends Destructible {
 
     async close (): Promise<void> {
         await this.inner.close()
+    }
+
+    /** Extra: hold the output for another window (a tab moving there). */
+    async hold (): Promise<void> {
+        await this.inner.stream.hold()
+    }
+
+    /** Extra: take a held channel back. */
+    async resume (): Promise<void> {
+        await this.inner.stream.resume()
+    }
+
+    /** Extra: the channel lives on in another window; this object goes quiet. */
+    release (): void {
+        this.inner.stream.release()
+        this.destruct()
     }
 }

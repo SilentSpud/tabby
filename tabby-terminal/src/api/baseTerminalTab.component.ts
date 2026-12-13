@@ -4,7 +4,7 @@ import {
     AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
     LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService,
     ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, Injectable,
-    Injector, Version, stringToBytes, bytesEqual, bytesToString, ModalService, showConfirmModal,
+    Injector, Version, stringToBytes, bytesEqual, bytesToString, ModalService, showConfirmModal, RecoveryToken, TabTransfer,
 } from 'tabby-core'
 import bellSound from '../bell.ogg?url'
 
@@ -472,6 +472,46 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             attach()
         } else {
             this.focused$.pipe(take(1)).subscribe(() => attach())
+        }
+    }
+
+    /** Terminal tabs stay put unless their type moves its session live ([[prepareLiveTransfer]]) */
+    async prepareTransfer (): Promise<TabTransfer|null> {
+        return null
+    }
+
+    /**
+     * Moves this terminal to another window without restarting it: holds the session's output,
+     * serializes the screen once everything before the hold was rendered, and lets the other
+     * window replay the rest. `extend` adds what the tab's recovery provider needs to adopt the
+     * session there
+     */
+    protected async prepareLiveTransfer (extend?: (token: RecoveryToken) => void|Promise<void>): Promise<TabTransfer> {
+        const session = this.session
+        if (!session?.open) {
+            throw new Error(this.translate.instant('The session is not running'))
+        }
+        await session.hold()
+        try {
+            let savedState: string|null
+            if (this.frontendIsReady && this.frontend) {
+                await this.frontend.waitForWrites()
+                savedState = this.frontend.saveState({ live: true })
+            } else {
+                savedState = session.peekUnshownOutput()
+            }
+            const token = await this.getRecoveryToken({ includeState: true, includeHistory: false }) as RecoveryToken
+            token.savedState = savedState
+            token.liveTransfer = true
+            await extend?.(token)
+            return {
+                token,
+                commit: async () => session.release(),
+                cancel: async () => session.resume(),
+            }
+        } catch (error) {
+            await session.resume().catch(() => null)
+            throw error
         }
     }
 

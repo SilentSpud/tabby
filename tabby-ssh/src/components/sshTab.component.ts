@@ -1,15 +1,21 @@
 import * as russh from '../russh'
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, TabCloseContext, Version } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, TabCloseContext, TabTransfer, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
-import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
+import { KeyboardInteractivePrompt, SSHSession, SSHSessionTransferState } from '../session/ssh'
 import { SSHPortForwardingModal } from './sshPortForwardingModal.component'
 import { SSHTabView } from './sshTab.view'
 import { SSHProfile } from '../api'
 import { SSHShellSession } from '../session/shell'
 import { SSHMoshSession } from '../session/moshSession'
 import { SSHMultiplexerService } from '../services/sshMultiplexer.service'
+
+/** A connected SSH tab on its way to another window */
+export interface SSHTabTransferState {
+    session: SSHSessionTransferState
+    shellStreamId: number
+}
 
 /**
  * An SSH terminal tab. View: [[SSHTabView]].
@@ -24,6 +30,8 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     sshSession: SSHSession|null = null
     session: SSHShellSession|SSHMoshSession|null = null
     sftpPath = '/'
+    /** Set when the tab moved here from another window: carry on with its connection */
+    sshTransfer: SSHTabTransferState|null = null
 
     private sshState = new Version('ssh-tab')
     private _sftpPanelVisible = false
@@ -153,23 +161,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
             }
         }
 
-        this.attachSessionHandler(session.serviceMessage$, msg => {
-            msg = msg.replace(/\n/g, '\r\n      ')
-            this.write(`\r${colors.black.bgWhite(' SSH ')} ${msg}\r\n`)
-        })
-
-        this.attachSessionHandler(session.willDestroy$, () => {
-            // Lets the auth loop move on instead of waiting on a panel that is gone
-            this.activeKIPrompt?.reject()
-            this.activeKIPrompt = null
-        })
-
-        this.attachSessionHandler(session.keyboardInteractivePrompt$, prompt => {
-            this.activeKIPrompt = prompt
-            setTimeout(() => {
-                this.frontend?.scrollToBottom()
-            })
-        })
+        this.attachSSHSessionHandlers(session)
 
         if (!session.open) {
             this.write('\r\n' + colors.black.bgWhite(' SSH ') + ` Connecting to ${session.profile.name}\r\n`)
@@ -193,6 +185,87 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         }
 
         return session
+    }
+
+    private attachSSHSessionHandlers (session: SSHSession): void {
+        this.attachSessionHandler(session.serviceMessage$, msg => {
+            msg = msg.replace(/\n/g, '\r\n      ')
+            this.write(`\r${colors.black.bgWhite(' SSH ')} ${msg}\r\n`)
+        })
+
+        this.attachSessionHandler(session.willDestroy$, () => {
+            // Lets the auth loop move on instead of waiting on a panel that is gone
+            this.activeKIPrompt?.reject()
+            this.activeKIPrompt = null
+        })
+
+        this.attachSessionHandler(session.keyboardInteractivePrompt$, prompt => {
+            this.activeKIPrompt = prompt
+            setTimeout(() => {
+                this.frontend?.scrollToBottom()
+            })
+        })
+    }
+
+    /** Takes over the connection and shell of a tab another window sent here */
+    private async adoptTransferredSession (state: SSHTabTransferState): Promise<void> {
+        const ssh = new SSHSession(this.injector, this.profile)
+        this.attachSSHSessionHandlers(ssh)
+        await ssh.adopt(state.session)
+        this.sshSession = ssh
+        this.sshMultiplexer.addSession(ssh)
+        const shell = new SSHShellSession(this.injector, ssh, this.profile)
+        this.setSession(shell)
+        this.attachSessionHandler(shell.serviceMessage$, msg => {
+            msg = msg.replace(/\n/g, '\r\n      ')
+            this.write(`\r${colors.black.bgWhite(' SSH ')} ${msg}\r\n`)
+        })
+        await shell.adopt(state.shellStreamId)
+        shell.resize(this.size.columns, this.size.rows)
+    }
+
+    /**
+     * Moves live with its connection when nothing else uses it: another tab reusing it, or a
+     * connection tunnelled through it (a jump host, which may be shared as well)
+     */
+    async prepareTransfer (): Promise<TabTransfer|null> {
+        const ssh = this.sshSession
+        const shell = this.session
+        if (shell instanceof SSHMoshSession) {
+            throw new Error(this.translate.instant(_('Mosh tabs cannot move to another window yet')))
+        }
+        if (!ssh?.open || !shell?.open || !shell.shell) {
+            throw new Error(this.translate.instant(_('The session is not running')))
+        }
+        if (this.profile.options.jumpHost) {
+            throw new Error(this.translate.instant(_('Tabs connected through a jump host cannot move to another window yet')))
+        }
+        if (!ssh.isUsedOnlyBy(1)) {
+            throw new Error(this.translate.instant(_('Another tab uses the same SSH connection')))
+        }
+        this.sftpPanelVisible = false
+        await ssh.hold()
+        let transfer: TabTransfer
+        try {
+            const shellStreamId = shell.shell.id
+            transfer = await this.prepareLiveTransfer(token => {
+                token.sshTransfer = { session: ssh.getTransferState(), shellStreamId } satisfies SSHTabTransferState
+            })
+        } catch (error) {
+            await ssh.resume().catch(() => null)
+            throw error
+        }
+        return {
+            token: transfer.token,
+            commit: async () => {
+                await transfer.commit()
+                ssh.release()
+            },
+            cancel: async () => {
+                await transfer.cancel()
+                await ssh.resume()
+            },
+        }
     }
 
     protected onSessionDestroyed (): void {
@@ -249,6 +322,17 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
             // `behaviorOnSessionEnd: 'reconnect'`, so a host that stays down cannot cause a loop.
             this.lastConnectError = e?.message ?? String(e)
             this.offerReconnection()
+        }
+        const transferred = this.sshTransfer
+        this.sshTransfer = null
+        if (transferred) {
+            // A reconnect later starts a fresh connection
+            try {
+                await this.adoptTransferredSession(transferred)
+            } catch (e) {
+                fail(e)
+            }
+            return
         }
         this.reusedSession = false
         try {

@@ -1,5 +1,6 @@
 import type { BaseTabComponent, GetRecoveryTokenOptions } from './baseTab.component'
 import type { RecoveryToken } from '../api/tabRecovery'
+import type { TabTransfer } from '../api/tabTransfer'
 import type { TabRecoveryService } from '../services/tabRecovery.service'
 
 export type SplitOrientation = 'v' | 'h'
@@ -100,13 +101,21 @@ export class SplitContainer {
         return s
     }
 
-    async serialize (tabsRecovery: Pick<TabRecoveryService, 'getFullRecoveryToken'>, options?: GetRecoveryTokenOptions): Promise<RecoveryToken> {
+    /** `transfers`: the panes' transfer tokens stand in for their recovery tokens */
+    async serialize (
+        tabsRecovery: Pick<TabRecoveryService, 'getFullRecoveryToken'|'decorateToken'>,
+        options?: GetRecoveryTokenOptions,
+        transfers?: Map<BaseTabComponent, TabTransfer>,
+    ): Promise<RecoveryToken> {
         const children: any[] = []
         for (const child of this.children) {
             if (child instanceof SplitContainer) {
-                children.push(await child.serialize(tabsRecovery, options))
+                children.push(await child.serialize(tabsRecovery, options, transfers))
             } else {
-                children.push(await tabsRecovery.getFullRecoveryToken(child, options))
+                const transfer = transfers?.get(child)
+                children.push(transfer
+                    ? tabsRecovery.decorateToken(child, transfer.token)
+                    : await tabsRecovery.getFullRecoveryToken(child, options))
             }
         }
         return {

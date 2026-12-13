@@ -153,6 +153,18 @@ export class TauriStream implements BackendStream {
         await this.mapError(this.client.kill(signal))
     }
 
+    async hold (): Promise<void> {
+        await this.mapError(this.client.hold())
+    }
+
+    async resume (): Promise<void> {
+        await this.mapError(this.client.resume())
+    }
+
+    release (): void {
+        this.client.release()
+    }
+
     private async ignoreClosed (operation: Promise<void>): Promise<void> {
         try {
             await operation

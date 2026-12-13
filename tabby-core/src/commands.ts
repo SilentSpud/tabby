@@ -8,6 +8,7 @@ import { HostAppService, Platform } from './api/hostApp'
 import { HostWindowService } from './api/hostWindow'
 import { ProfilesService } from './services/profiles.service'
 import { AppService } from './services/app.service'
+import { TabTransferService } from './services/tabTransfer.service'
 import { CommandProvider, Command, CommandLocation, CommandContext } from './api/commands'
 import { SplitDirection, SplitTabComponent } from './components/splitTab.component'
 import { BaseTabComponent } from './components/baseTab.component'
@@ -30,6 +31,7 @@ export class CoreCommandProvider extends CommandProvider {
         private modals: ModalService,
         private tabsService: TabsService,
         private hostWindow: HostWindowService,
+        private tabTransfer: TabTransferService,
     ) {
         super()
     }
@@ -53,6 +55,44 @@ export class CoreCommandProvider extends CommandProvider {
         ;(tab.parent as SplitTabComponent).replaceTab(tab, newTab)
 
         tab.destroy()
+    }
+
+    private async moveToWindowCommands (tab: BaseTabComponent): Promise<Command[]> {
+        const targets = await this.tabTransfer.getTargets().catch(() => [])
+        const canDetach = this.app.tabs.length > 1
+        if (!targets.length && !canDetach) {
+            return []
+        }
+        const parent = 'core:move-tab-to-window'
+        const commands: Command[] = [{
+            id: parent,
+            label: this.translate.instant('Move to window'),
+            locations: [CommandLocation.TabHeaderMenu],
+            group: 'core:common',
+            weight: -1.45,
+        }]
+        if (canDetach) {
+            commands.push({
+                id: 'core:move-tab-to-new-window',
+                parent,
+                label: this.translate.instant('New window'),
+                fullLabel: this.translate.instant('Move tab to a new window'),
+                locations: [CommandLocation.TabHeaderMenu],
+                run: async () => void this.tabTransfer.moveTab(tab, null),
+            })
+        }
+        targets.forEach((target, index) => {
+            const title = target.title || this.translate.instant('Window {index}', { index: index + 1 })
+            commands.push({
+                id: `core:move-tab-to-window:${target.id}`,
+                parent,
+                label: title,
+                fullLabel: this.translate.instant('Move tab to {window}', { window: title }),
+                locations: [CommandLocation.TabHeaderMenu],
+                run: async () => void this.tabTransfer.moveTab(tab, target.id),
+            })
+        })
+        return commands
     }
 
     async showProfileSelector () {
@@ -202,6 +242,9 @@ export class CoreCommandProvider extends CommandProvider {
                     hotkey: 'pin-tab',
                     run: async () => this.app.toggleTabPinned(tab),
                 })
+                if (this.tabTransfer.supported) {
+                    commands.push(...await this.moveToWindowCommands(tab))
+                }
             }
 
             if (!tab.parent) {

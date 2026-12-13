@@ -58,3 +58,23 @@ describe('BaseSession.destroy()', () => {
         assert.equal(session.killed, 1)
     })
 })
+
+describe('BaseSession.release()', () => {
+    it('lets go of a session that lives on in another window: no closed$, no kill', async () => {
+        const session = new TestSession()
+        const events: string[] = []
+        session.closed$.subscribe({ next: () => events.push('closed'), complete: () => events.push('closed complete') })
+        session.destroyed$.subscribe({ next: () => events.push('destroyed'), complete: () => events.push('destroyed complete') })
+
+        session.release()
+        await session.destroy()
+
+        assert.deepEqual(events, ['closed complete', 'destroyed complete'])
+        assert.equal(session.open, false)
+        assert.equal(session.killed, 0)
+    })
+
+    it('refuses to hold by default: only session types that can move override it', async () => {
+        await assert.rejects(new TestSession().hold())
+    })
+})

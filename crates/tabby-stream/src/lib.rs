@@ -13,7 +13,7 @@
 //! * credit-based backpressure: producers pause once more than [`MAX_UNACKED`] bytes are
 //!   unacknowledged and resume at [`LOW_WATER`] (port of `app/lib/pty.ts`);
 //! * generic commands `stream_write`, `stream_ack`, `stream_end` (half-close), `stream_resize`,
-//!   `stream_close`, `stream_kill` (plus `stream_exists`, `stream_attach`);
+//!   `stream_close`, `stream_kill` (plus `stream_exists`, `stream_attach`, `stream_hold`);
 //! * [`io`]: any `AsyncRead` + `AsyncWrite` pair as a stream (sockets, serial ports).
 //!
 //! Every backend crate (pty, ssh, net, serial, plugins, dragout) registers its commands as
@@ -85,7 +85,7 @@ pub mod utf8;
 
 pub use error::{blocking, Error, Result};
 pub use flow::{FlowConfig, FlowControl, LOW_WATER, MAX_UNACKED};
-pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, MAX_CHUNK, UTF8_FLUSH_DELAY};
+pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, HOLD_LIMIT, MAX_CHUNK, UTF8_FLUSH_DELAY};
 pub use registration::{CommandRouter, CommandSet};
 pub use io::{IoOptions, IoStream};
 pub use registry::{BoxFuture, StreamBackend, StreamRegistry};
@@ -97,7 +97,7 @@ pub type StreamId = u32;
 /// This crate's commands.
 pub fn command_set<R: tauri::Runtime>() -> CommandSet<R> {
     command_set!(commands; stream_write, stream_ack, stream_end, stream_resize, stream_close,
-        stream_kill, stream_exists, stream_attach)
+        stream_kill, stream_exists, stream_attach, stream_hold)
 }
 
 #[cfg(test)]

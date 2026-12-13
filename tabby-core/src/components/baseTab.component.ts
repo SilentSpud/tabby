@@ -1,6 +1,7 @@
 import { Observable, Subject, BehaviorSubject, distinctUntilChanged, filter, debounce, timer } from 'rxjs'
 import { Injectable, Injector } from '../di'
 import { RecoveryToken } from '../api/tabRecovery'
+import type { TabTransfer } from '../api/tabTransfer'
 import { BaseComponent } from './base.component'
 import { ConfigService } from '../services/config.service'
 import type { TabCloseContext } from '../tabClose'
@@ -252,6 +253,24 @@ export abstract class BaseTabComponent extends BaseComponent {
      */
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<RecoveryToken|null> { // eslint-disable-line @typescript-eslint/no-unused-vars
         return null
+    }
+
+    /**
+     * Gets the tab ready to move to another window (docs/tabs-across-windows.md). The default
+     * recreates it there from its recovery token, which suits tabs without sessions; tabs with
+     * sessions override this to hand them over live, or return `null` (or throw, with the reason
+     * as the message) when they can't move
+     */
+    async prepareTransfer (): Promise<TabTransfer|null> {
+        const token = await this.getRecoveryToken({ includeState: true })
+        if (!token) {
+            return null
+        }
+        return {
+            token,
+            commit: async () => undefined,
+            cancel: async () => undefined,
+        }
     }
 
     /**

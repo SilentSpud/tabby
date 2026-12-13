@@ -299,6 +299,77 @@ async fn attach_redirects_output() {
 }
 
 #[tokio::test]
+async fn hold_replays_into_the_next_consumer() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let id = open_echo(&registry, &first, StreamOptions::default());
+    registry.write(id, b"one").unwrap();
+    first.wait_for(T, |s| s.data() == b"one").await;
+    assert_eq!(registry.hold(id).unwrap(), 3);
+    registry.write(id, b"two").unwrap();
+    registry.output(id).unwrap().event(StreamEvent::new("cwd", None));
+    registry.write(id, b"three").unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(first.data(), b"one", "held output must not reach the old consumer");
+    assert!(first.events().is_empty());
+
+    let second = MemorySink::new();
+    registry.attach(id, Arc::new(second.clone())).unwrap();
+    registry.write(id, b"four").unwrap();
+    second.wait_for(T, |s| s.data() == b"twothreefour").await;
+    let events = second.events();
+    assert_eq!(events, vec![StreamEvent::new("cwd", None)]);
+    assert_eq!(events[0].position, 3, "positions count the replayed output");
+}
+
+#[tokio::test]
+async fn hold_keeps_a_stream_that_ends_until_attached() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let id = open_echo(&registry, &first, StreamOptions::default());
+    registry.hold(id).unwrap();
+    registry.write(id, b"bye").unwrap();
+    registry.close(id).unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(registry.contains(id), "the end is still owed to the next consumer");
+    assert!(first.events().is_empty());
+
+    let second = MemorySink::new();
+    registry.attach(id, Arc::new(second.clone())).unwrap();
+    second.wait_closed(T).await;
+    assert_eq!(second.data(), b"bye");
+    assert_eq!(
+        second.events(),
+        vec![StreamEvent::exit(Some(0), None), StreamEvent::closed()]
+    );
+    assert!(!registry.contains(id));
+}
+
+#[tokio::test]
+async fn hold_caps_its_buffer() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let id = open_echo(&registry, &first, StreamOptions::default());
+    registry.hold(id).unwrap();
+    let chunk = vec![b'x'; 1024 * 1024];
+    for _ in 0..(HOLD_LIMIT / chunk.len() + 4) {
+        registry.output(id).unwrap().try_push(chunk.clone());
+    }
+    registry.write(id, b"end").unwrap();
+    let output = registry.output(id).unwrap();
+    for _ in 0..200 {
+        if output.held_ends_with(b"end") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let second = MemorySink::new();
+    registry.attach(id, Arc::new(second.clone())).unwrap();
+    second.wait_for(T, |s| s.data().ends_with(b"end")).await;
+    assert!(second.data().len() <= HOLD_LIMIT);
+}
+
+#[tokio::test]
 async fn get_as_downcasts() {
     let registry = StreamRegistry::new();
     let sink = MemorySink::new();

@@ -48,6 +48,9 @@ export class ClientEventInterface {
     readonly forward$ = new Subject<ForwardEvent>()
     /** Extra: the reason the server or transport gave for the disconnect, if any. */
     disconnectReason: string | null = null
+    /** Extra: the `onEvent` channel passed to Rust, kept to attach it again after a hold. */
+    channel: unknown = null
+    private released = false
     private live = new Set<Completable>()
 
     constructor (private serverKeyCallback: (key: SshPublicKey) => Promise<boolean>, private reply: (requestId: number, payload: unknown) => Promise<void>) { }
@@ -61,7 +64,16 @@ export class ClientEventInterface {
         this.live.delete(x)
     }
 
+    /** Extra: the client lives on in another window: ignore everything from now on. */
+    release (): void {
+        this.released = true
+        this.live.clear()
+    }
+
     handle (envelope: ClientEventEnvelope): void {
+        if (this.released) {
+            return
+        }
         switch (envelope.event) {
             case 'hostKey': {
                 const { requestId, key } = envelope.data

@@ -142,7 +142,10 @@ describe('split spanner segments', () => {
 
 describe('split layout recovery', () => {
     const recoverer = (lost: string[] = []) => async (token: any) => lost.includes(token.name) ? null : pane(token.name)
-    const tabRecovery = { getFullRecoveryToken: async (tab: any) => ({ type: 'test', name: tab.name }) }
+    const tabRecovery = {
+        getFullRecoveryToken: async (tab: any) => ({ type: 'test', name: tab.name }),
+        decorateToken: (_tab: any, token: any) => token,
+    }
 
     it('loads a layout saved before segments could be isolated', async () => {
         const saved = {

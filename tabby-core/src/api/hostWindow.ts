@@ -1,6 +1,8 @@
 import { Observable, Subject } from 'rxjs'
 import { Version } from '../reactive'
 import { Platform } from './hostApp'
+import type { RecoveryToken } from './tabRecovery'
+import type { IncomingTabTransfer, TabTransferResult, TabTransferTarget } from './tabTransfer'
 
 /**
  * The window frame the app should lay itself out for: `appearance.frame`, except that a window
@@ -86,4 +88,47 @@ export abstract class HostWindowService {
     bringToFront (): void { }
 
     flashFrame (): void { }
+
+    /** Tabs were sent to this window: [[takeIncomingTabs]] has them */
+    get incomingTabs$ (): Observable<void> { return this.incomingTabs }
+    /** The outcome of tabs this window sent ([[sendTab]]) */
+    get tabTransferResult$ (): Observable<TabTransferResult> { return this.tabTransferResult }
+
+    protected incomingTabs = new Subject<void>()
+    protected tabTransferResult = new Subject<TabTransferResult>()
+
+    /** Whether tabs can move between windows; the other tab transfer methods need it */
+    get supportsTabTransfer (): boolean {
+        return false
+    }
+
+    /** The other windows */
+    async getTabTransferTargets (): Promise<TabTransferTarget[]> {
+        return []
+    }
+
+    /** The other window under the mouse cursor, or null (also where the host can't tell) */
+    async findWindowAtCursor (): Promise<string|null> {
+        return null
+    }
+
+    /**
+     * Hands a tab's transfer token to window `target`, or to a new window opened at the mouse
+     * cursor. Resolves to the id [[tabTransferResult$]] reports on
+     */
+    async sendTab (target: string|null, token: RecoveryToken): Promise<number> { // eslint-disable-line @typescript-eslint/no-unused-vars
+        throw new Error('Tabs cannot move between windows here')
+    }
+
+    /** Withdraws a sent tab the target hasn't taken yet; false once taken (wait for the result) */
+    async cancelTabTransfer (id: number): Promise<boolean> { // eslint-disable-line @typescript-eslint/no-unused-vars
+        return true
+    }
+
+    async takeIncomingTabs (): Promise<IncomingTabTransfer[]> {
+        return []
+    }
+
+    /** Reports to the sending window whether an incoming tab was recreated */
+    async finishTabTransfer (id: number, ok: boolean, error?: string): Promise<void> { } // eslint-disable-line @typescript-eslint/no-unused-vars
 }

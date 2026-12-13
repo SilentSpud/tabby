@@ -109,6 +109,46 @@ export abstract class BaseSession {
 
     private destroying = false
 
+    /**
+     * Holds the session's output for the window it is moving to and resolves once everything
+     * sent before the hold reached this window. Sessions that can't move throw
+     */
+    async hold (): Promise<void> {
+        throw new Error('This session cannot move to another window')
+    }
+
+    /** Takes a held session back (the move failed) */
+    async resume (): Promise<void> { }
+
+    /** Drop the session's resources without ending them: the session lives on elsewhere */
+    protected releaseResources (): void { }
+
+    /**
+     * The session continues in another window: let go of it without closing or killing anything.
+     * Unlike [[destroy]] this emits neither `closed$` nor `destroyed$`
+     */
+    release (): void {
+        if (this.destroying) {
+            return
+        }
+        this.destroying = true
+        this.releaseResources()
+        this.open = false
+        this.middleware.close()
+        this.closed.complete()
+        this.destroyed.complete()
+        this.output.complete()
+        this.binaryOutput.complete()
+    }
+
+    /** Output buffered for a terminal that was never shown, or null once it was */
+    peekUnshownOutput (): string|null {
+        if (this.initialDataBufferReleased) {
+            return null
+        }
+        return bytesToString(concatBytes(this.initialDataBuffer))
+    }
+
     async destroy (): Promise<void> {
         // closed$ subscribers can call destroy() again synchronously - closing a local tab
         // runs LocalTerminalTabComponent.ngOnDestroy() -> session.destroy(). That inner call

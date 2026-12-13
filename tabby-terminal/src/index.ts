@@ -58,7 +58,7 @@ export default terminalPlugin
 
 export { TerminalDecorator, TerminalContextMenuItemProvider, TerminalColorSchemeProvider }
 export { Frontend, XTermFrontend, XTermWebGLFrontend }
-export type { SearchOptions, SearchState } from './frontends/frontend'
+export type { SaveStateOptions, SearchOptions, SearchState } from './frontends/frontend'
 export { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 export type { ElementRefLike } from './api/baseTerminalTab.component'
 export { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'

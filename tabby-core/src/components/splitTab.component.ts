@@ -4,6 +4,7 @@ import { Version } from '../reactive'
 import { SplitTabView } from './splitTab.view'
 import { BaseTabComponent, BaseTabProcess, GetRecoveryTokenOptions } from './baseTab.component'
 import { TabRecoveryProvider, RecoveryToken } from '../api/tabRecovery'
+import type { TabTransfer } from '../api/tabTransfer'
 import { TabsService, NewTabParameters } from '../services/tabs.service'
 import { HotkeysService } from '../services/hotkeys.service'
 import { TabRecoveryService } from '../services/tabRecovery.service'
@@ -600,6 +601,35 @@ export class SplitTabComponent extends BaseTabComponent {
         // Panes without a token (tmux panes) would come back as an empty tab
         const hasPane = (t: any): boolean => t.children.some(c => c && (c.type !== 'app:split-tab' || hasPane(c)))
         return hasPane(token) ? token : null
+    }
+
+    /** Moves with every pane, or not at all */
+    async prepareTransfer (): Promise<TabTransfer|null> {
+        const transfers = new Map<BaseTabComponent, TabTransfer>()
+        const cancelAll = () => Promise.all([...transfers.values()].map(t => t.cancel().catch(() => null)))
+        try {
+            for (const tab of this.getAllTabs()) {
+                const transfer = await tab.prepareTransfer()
+                if (!transfer) {
+                    await cancelAll()
+                    return null
+                }
+                transfers.set(tab, transfer)
+            }
+            const token = await this.root.serialize(this.tabRecovery, { includeState: true }, transfers)
+            return {
+                token,
+                commit: async () => {
+                    await Promise.all([...transfers.values()].map(t => t.commit()))
+                },
+                cancel: async () => {
+                    await cancelAll()
+                },
+            }
+        } catch (error) {
+            await cancelAll()
+            throw error
+        }
     }
 
     /** @hidden */

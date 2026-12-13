@@ -5,7 +5,7 @@ import {
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
     binaryStringToBytes, stringToBytes, hostInfo,
 } from 'tabby-core'
-import { Frontend, SearchOptions, SearchState } from './frontend'
+import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { LigaturesAddon } from '@xterm/addon-ligatures'
@@ -108,12 +108,16 @@ class FlowControl {
     private highWatermark = 10
     private bytesWritten = 0
     private bytesThreshold = 1024 * 128
+    /** Writes waiting for the parser to catch up */
+    private waiting = 0
 
     constructor (private xterm: () => Terminal) { }
 
     async write (data: string) {
         if (this.blocked) {
+            this.waiting++
             await firstValueFrom(this.blocked$.pipe(filter(x => !x)))
+            this.waiting--
         }
         this.bytesWritten += data.length
         if (this.bytesWritten > this.bytesThreshold) {
@@ -133,6 +137,14 @@ class FlowControl {
         } else {
             this.xterm().write(data)
         }
+    }
+
+    /** Resolves once everything written so far has been parsed */
+    async drain (): Promise<void> {
+        while (this.blocked || this.waiting) {
+            await (this.blocked ? firstValueFrom(this.blocked$.pipe(filter(x => !x))) : Promise.resolve())
+        }
+        await new Promise<void>(resolve => this.xterm().write('', resolve))
     }
 }
 
@@ -1026,11 +1038,15 @@ export class XTermFrontend extends Frontend {
      * Serializing 1000 lines takes ~25 ms per tab, so the result is reused until the
      * terminal parses output, resizes, is cleared or reconfigured.
      */
-    saveState (): any {
+    saveState (options?: SaveStateOptions): any {
         if (this.unloaded && this.unloaded.phase !== 'draining') {
             // Only history: resizes are left out, and so is the start of a lot of output
             const output = this.unloaded.pending.filter(x => typeof x === 'string').join('')
             return this.unloaded.recoveryState + output.slice(-MAX_RECOVERED_PENDING_OUTPUT)
+        }
+        if (options?.live) {
+            // Another window carries on from this exact state: everything, as it is now
+            return this.serializeAddon.serialize({ scrollback: this.xterm.options.scrollback })
         }
         this.savedStateCache ??= flattenString(this.serializeAddon.serialize({
             excludeAltBuffer: true,
@@ -1038,6 +1054,12 @@ export class XTermFrontend extends Frontend {
             scrollback: 1000,
         }))
         return this.savedStateCache
+    }
+
+    async waitForWrites (): Promise<void> {
+        // A live transfer serializes the real buffer, so an unloaded tab loads first
+        await this.load()
+        await this.flowControl.drain()
     }
 
     restoreState (state: string): void {

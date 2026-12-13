@@ -13,6 +13,7 @@ pub mod i18n;
 pub mod menu;
 pub mod platform;
 pub mod state;
+pub mod tab_transfer;
 pub mod tray;
 pub mod url_handler;
 pub mod vibrancy;
@@ -39,6 +40,7 @@ pub fn router<R: Runtime>() -> CommandRouter<R> {
         .with(tabby_plugins::command_set())
         .with(tabby_dragout::command_set())
         .with(app_command_set())
+        .with(tab_transfer_command_set())
     // Every backend crate registers unprefixed app commands here; none is a Tauri plugin.
     // Their state is managed in `run()` on the one `StreamRegistry`.
 }
@@ -52,6 +54,13 @@ pub fn app_command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
         window_set_dark_mode, window_set_progress, window_flash, window_bring_to_front, window_hide_to_tray,
         docking_dock, docking_get_screens, docking_reposition,
         cli_command_status, cli_command_install, cli_command_uninstall)
+}
+
+/// Moving tabs between windows ([`tab_transfer`]).
+pub fn tab_transfer_command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
+    tabby_stream::command_set!(tab_transfer;
+        tab_transfer_windows, tab_transfer_window_at, tab_transfer_send, tab_transfer_take,
+        tab_transfer_cancel, tab_transfer_done)
 }
 
 fn fatal(title: &str, message: &str) -> ! {
@@ -177,6 +186,7 @@ pub fn run() {
         .manage(tabby_serial::SerialPorts::new(streams))
         .manage(config)
         .manage(state)
+        .manage(tab_transfer::TabTransfers::default())
         .manage(tray::TrayState::<tauri::Wry>(Default::default()))
         .on_window_event(windows::on_window_event)
         .invoke_handler(handler);
@@ -287,12 +297,12 @@ mod tests {
         let router = super::router::<tauri::test::MockRuntime>();
         for name in [
             "stream_write", "stream_ack", "stream_end", "stream_resize", "stream_close",
-            "stream_kill", "stream_exists", "stream_attach",
+            "stream_kill", "stream_exists", "stream_attach", "stream_hold",
             "tcp_connect", "tcp_listen", "tcp_unlisten", "tcp_accept", "tcp_reject",
             "serial_list", "serial_open", "serial_update",
             "plugins_list_installed", "plugins_search", "plugin_install", "plugin_uninstall",
             "drag_out_start",
-            "ssh_connect", "ssh_channel_activate", "ssh_agent_connect", "sftp_start",
+            "ssh_connect", "ssh_client_hold", "ssh_client_attach", "ssh_channel_activate", "ssh_agent_connect", "sftp_start",
             "pty_spawn", "pty_get_cwd", "pty_has_children", "pty_get_pid",
             "config_path", "config_read", "config_write", "config_dir",
             "keychain_get", "keychain_set", "keychain_delete",
@@ -304,6 +314,8 @@ mod tests {
             "app_ready", "app_new_window", "app_relaunch", "app_set_dock_menu", "app_set_jump_list",
             "window_set_opacity", "window_set_traffic_light_position", "window_set_vibrancy", "window_set_progress",
             "window_flash", "docking_dock", "docking_get_screens",
+            "tab_transfer_windows", "tab_transfer_window_at", "tab_transfer_send", "tab_transfer_take",
+            "tab_transfer_cancel", "tab_transfer_done",
         ] {
             assert!(router.contains(name), "{name} is not registered");
         }

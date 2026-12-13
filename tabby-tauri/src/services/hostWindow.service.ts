@@ -1,7 +1,7 @@
 import { Injectable, Inject, Optional, BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
 import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
-import type { BootstrapData } from 'tabby-core'
+import type { BootstrapData, IncomingTabTransfer, RecoveryToken, TabTransferResult, TabTransferTarget } from 'tabby-core'
 import { tauriIPC } from '../ipc'
 
 export interface Bounds {
@@ -49,6 +49,9 @@ export class TauriHostWindow extends HostWindowService {
             }
         })
         this.window.onResized(() => this.refreshState())
+        // src-tauri `tab_transfer.rs`
+        this.window.listen('tab-transfer', () => this.incomingTabs.next()).catch(() => null)
+        this.window.listen<TabTransferResult>('tab-transfer-result', event => this.tabTransferResult.next(event.payload)).catch(() => null)
         this.window.listen('host:became-main-window', () => {
             if (this.bootstrapData) {
                 this.bootstrapData.isMainWindow = true
@@ -169,6 +172,35 @@ export class TauriHostWindow extends HostWindowService {
             await this.window.unminimize()
             await this.window.setFocus()
         }).then(() => this.markShown()).catch(() => null)
+    }
+
+    get supportsTabTransfer (): boolean {
+        return true
+    }
+
+    async getTabTransferTargets (): Promise<TabTransferTarget[]> {
+        const windows = await tauriIPC.invoke<{ label: string, title: string }[]>('tab_transfer_windows')
+        return windows.map(w => ({ id: w.label, title: w.title }))
+    }
+
+    async findWindowAtCursor (): Promise<string|null> {
+        return tauriIPC.invoke<string|null>('tab_transfer_window_at')
+    }
+
+    async sendTab (target: string|null, token: RecoveryToken): Promise<number> {
+        return tauriIPC.invoke<number>('tab_transfer_send', { target, token })
+    }
+
+    async cancelTabTransfer (id: number): Promise<boolean> {
+        return tauriIPC.invoke<boolean>('tab_transfer_cancel', { id })
+    }
+
+    async takeIncomingTabs (): Promise<IncomingTabTransfer[]> {
+        return tauriIPC.invoke<IncomingTabTransfer[]>('tab_transfer_take')
+    }
+
+    async finishTabTransfer (id: number, ok: boolean, error?: string): Promise<void> {
+        await tauriIPC.invoke('tab_transfer_done', { id, ok, error: error ?? null })
     }
 
     flashFrame (): void {
