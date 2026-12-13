@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach, expect } from 'vitest'
+import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest'
 import { Subject, of } from 'rxjs'
 import { Platform, setHostInfo, hostInfo } from 'tabby-core'
 import { TauriWindowController } from './index'
@@ -32,7 +32,7 @@ afterEach(() => {
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 10))
 
-function controller (platform: Platform, store: any) {
+function controller (platform: Platform, store: any, decorated = true) {
     const config = { ready$: of(true), changed$: new Subject<void>(), store }
     const effects: string[] = []
     const hostWindow = {
@@ -41,7 +41,9 @@ function controller (platform: Platform, store: any) {
         window: {
             setEffects: async (e: any) => { effects.push(`set:${e.effects.join(',')}`) },
             clearEffects: async () => { effects.push('clear') },
+            isDecorated: async () => decorated,
         },
+        setDecorated: async (value: boolean) => { effects.push(`decorated:${value}`); return value },
         setOpacity: (o: number) => effects.push(`opacity:${o}`),
         setTrafficLightPosition: () => null,
         setProgressBar: () => null,
@@ -121,6 +123,69 @@ describe('TauriWindowController', () => {
         linux.config.changed$.next()
         await tick()
         expect(shellCalls()).toEqual([{ cmd: 'window_set_dark_mode', args: { mode: 'auto' } }])
+    })
+})
+
+describe('TauriWindowController window frame', () => {
+    const frameEffects = (effects: string[]) => effects.filter(e => e.startsWith('decorated:'))
+
+    it('adds the OS frame when the window was created without one but the config wants it', async () => {
+        // An encrypted config: the app shell could not read `appearance.frame` and built a
+        // frameless window
+        setHostInfo({ platform: 'win32', release: '10.0.22631' })
+        const win = controller(Platform.Windows, { appearance: appearance({ frame: 'native' }), hacks: {}, hotkeys: {} }, false)
+        await tick()
+        expect(frameEffects(win.effects)).toEqual(['decorated:true'])
+
+        setHostInfo({ platform: 'linux', release: '6.0' })
+        const linux = controller(Platform.Linux, { appearance: appearance({ frame: 'native' }), hacks: {}, hotkeys: {} }, false)
+        await tick()
+        expect(frameEffects(linux.effects)).toEqual(['decorated:true'])
+    })
+
+    it('leaves a matching frame, other frame settings and macOS alone', async () => {
+        setHostInfo({ platform: 'win32', release: '10.0.22631' })
+        const native = controller(Platform.Windows, { appearance: appearance({ frame: 'native' }), hacks: {}, hotkeys: {} }, true)
+        const thin = controller(Platform.Windows, { appearance: appearance({ frame: 'thin' }), hacks: {}, hotkeys: {} }, false)
+        setHostInfo({ platform: 'darwin', release: '24.0.0' })
+        const mac = controller(Platform.macOS, { appearance: appearance({ frame: 'native' }), hacks: {}, hotkeys: {} }, false)
+        await tick()
+        expect(frameEffects(native.effects)).toEqual([])
+        expect(frameEffects(thin.effects)).toEqual([])
+        expect(frameEffects(mac.effects)).toEqual([])
+    })
+})
+
+describe('TauriHostWindow.setDecorated', () => {
+    it('changes the frame and reports the resulting state', async () => {
+        const self = Object.create(TauriHostWindow.prototype)
+        let decorated = false
+        self._decorated = false
+        self.windowState = { bump: () => null, track: () => null }
+        self.window = {
+            setDecorations: async (v: boolean) => { decorated = v },
+            isDecorated: async () => decorated,
+            isMaximized: async () => false,
+            isFullscreen: async () => false,
+        }
+        expect(await self.setDecorated(true)).toBe(true)
+        expect(self.decorated).toBe(true)
+    })
+
+    it('reports a frameless window if the platform refuses', async () => {
+        const self = Object.create(TauriHostWindow.prototype)
+        self._decorated = false
+        self.windowState = { bump: () => null, track: () => null }
+        self.window = {
+            setDecorations: async () => { throw new Error('unsupported') },
+            isDecorated: async () => false,
+            isMaximized: async () => false,
+            isFullscreen: async () => false,
+        }
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => null)
+        expect(await self.setDecorated(true)).toBe(false)
+        expect(self.decorated).toBe(false)
+        warn.mockRestore()
     })
 })
 

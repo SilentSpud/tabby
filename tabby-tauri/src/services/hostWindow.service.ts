@@ -170,13 +170,36 @@ export class TauriHostWindow extends HostWindowService {
         }).catch(() => null)
     }
 
-    private refreshState (): void {
-        Promise.all([this.window.isMaximized(), this.window.isFullscreen()]).then(([maximized, fullscreen]) => {
-            if (maximized !== this._maximized || fullscreen !== this._isFullscreen) {
+    /**
+     * Add or remove the OS frame. The app shell picks the frame from `config.yaml` when it creates
+     * the window, which can disagree with the loaded config (see `TauriWindowController`).
+     * Resolves to the frame state afterwards.
+     */
+    async setDecorated (decorated: boolean): Promise<boolean> {
+        try {
+            await this.window.setDecorations(decorated)
+        } catch (error) {
+            console.warn('Could not change the window frame:', error)
+        }
+        await this.refreshState()
+        return this._decorated ?? false
+    }
+
+    private async refreshState (): Promise<void> {
+        try {
+            const [maximized, fullscreen, decorated] = await Promise.all([
+                this.window.isMaximized(),
+                this.window.isFullscreen(),
+                this.window.isDecorated(),
+            ])
+            if (maximized !== this._maximized || fullscreen !== this._isFullscreen || decorated !== this._decorated) {
                 this._maximized = maximized
                 this._isFullscreen = fullscreen
+                this._decorated = decorated
                 this.windowState.bump()
             }
-        }).catch(() => null)
+        } catch {
+            // The window is gone, or a test double
+        }
     }
 }

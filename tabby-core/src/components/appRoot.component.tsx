@@ -12,7 +12,7 @@ import { AppService } from '../services/app.service'
 import { ConfigService } from '../services/config.service'
 import { CommandService } from '../services/commands.service'
 import { HostAppService, Platform } from '../api/hostApp'
-import { HostWindowService } from '../api/hostWindow'
+import { HostWindowService, effectiveFrame } from '../api/hostWindow'
 import { PlatformService, type FileTransfer } from '../api/platform'
 import { UpdaterService } from '../services/updater.service'
 import { Command, CommandLocation } from '../api/commands'
@@ -81,7 +81,14 @@ export function AppRoot (): JSX.Element {
     const tabsLocation = (): string => appearance().tabsLocation
     const isMacOS = hostApp.platform === Platform.macOS
     const hasVerticalTabs = () => tabsLocation() === 'left' || tabsLocation() === 'right'
-    const thinFrame = () => appearance().frame === 'thin'
+    /**
+     * The frame the layout follows: `appearance.frame`, except that a frameless window on Windows
+     * or Linux is laid out as `thin` (with drawn buttons) even when the config says `native`. The
+     * app shell creates the window before the config is loaded, so the two can disagree (an
+     * encrypted config, or a frame change waiting for a restart).
+     */
+    const frame = (): string => effectiveFrame(appearance().frame, hostApp.platform, hostWindow.decorated)
+    const thinFrame = () => frame() === 'thin'
     /**
      * Frameless windows draw their own buttons on Windows and Linux. Electron
      * used the native Window Controls Overlay on Windows; Tauri has none.
@@ -89,7 +96,7 @@ export function AppRoot (): JSX.Element {
     const drawsWindowButtons = hostApp.platform === Platform.Windows || hostApp.platform === Platform.Linux
 
     /** Same rule as before, except that Windows now draws its own window buttons (no WCO in Tauri) */
-    const isTitleBarNeeded = () => appearance().frame === 'full'
+    const isTitleBarNeeded = () => frame() === 'full'
         || !isMacOS
             && thinFrame()
             && tabsLocation() !== 'top'

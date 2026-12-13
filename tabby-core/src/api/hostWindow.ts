@@ -1,5 +1,18 @@
 import { Observable, Subject } from 'rxjs'
 import { Version } from '../reactive'
+import { Platform } from './hostApp'
+
+/**
+ * The window frame the app should lay itself out for: `appearance.frame`, except that a window
+ * without an OS frame on Windows or Linux gets `thin` (drawn window buttons) instead of `native`,
+ * so it is never left without buttons. `decorated` is [[HostWindowService.decorated]].
+ */
+export function effectiveFrame (frame: string, platform: Platform, decorated: boolean|null): string {
+    if (frame === 'native' && decorated === false && (platform === Platform.Windows || platform === Platform.Linux)) {
+        return 'thin'
+    }
+    return frame
+}
 
 export abstract class HostWindowService {
 
@@ -29,6 +42,18 @@ export abstract class HostWindowService {
     }
 
     protected _maximized = false
+
+    /**
+     * Whether the OS draws a frame (title bar and buttons) around the window, or `null` if the
+     * host can't tell (reactive). The app draws its own window buttons when this is `false`,
+     * whatever `appearance.frame` says, so a frameless window always has buttons.
+     */
+    get decorated (): boolean|null {
+        this.windowState.track()
+        return this._decorated
+    }
+
+    protected _decorated: boolean|null = null
 
     /**
      * Bump after changing `_maximized` or fullscreen state; reactive getters

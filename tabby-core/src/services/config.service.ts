@@ -10,6 +10,7 @@ import { serializeConfig } from '../api/configSerialization'
 import { PlatformService } from '../api/platform'
 import { HostAppService } from '../api/hostApp'
 import { Vault, VaultService } from './vault.service'
+import { encryptedConfigEnvelope, pickShellSettings } from './shellSettings'
 import { deepEqual, serializeFunction } from '../utils'
 import { PartialProfileGroup, ProfileGroup } from '../api/profileProvider'
 import deepmerge from 'deepmerge'
@@ -253,7 +254,9 @@ export class ConfigService {
         } else {
             this._store = { version: LATEST_VERSION }
         }
+        const onDisk = this._store
         this._store = await this.maybeDecryptConfig(this._store)
+        await this.refreshShellSettings(onDisk, this._store)
         this.migrate(this._store)
         this.store = new ConfigProxy(this._store, this.defaults, this.epoch)
         this.vault.setStore(this.store.vault)
@@ -561,10 +564,28 @@ export class ConfigService {
         delete vault.config.vault
         delete vault.config.encrypted
         delete vault.config.configSync
-        return {
-            vault: await this.vault.encrypt(vault),
-            encrypted: true,
-            configSync: store.configSync,
+        return encryptedConfigEnvelope(await this.vault.encrypt(vault), store.configSync, store)
+    }
+
+    /**
+     * An encrypted config keeps a plaintext copy of the settings the app shell reads itself
+     * (see `shellSettings.ts`). If the copy on disk is missing or stale (a config encrypted by an
+     * older version, by upstream Tabby, or edited by hand), rewrite the file with the same vault
+     * and a fresh copy, so the shell sees the settings now (docking, tray, hotkey policy) and the
+     * next start creates the window with the right frame.
+     */
+    private async refreshShellSettings (onDisk: any, decrypted: any): Promise<void> {
+        if (!onDisk?.encrypted || !decrypted?.encrypted) {
+            return
+        }
+        const wanted = pickShellSettings(decrypted)
+        if (deepEqual(pickShellSettings(onDisk), wanted)) {
+            return
+        }
+        try {
+            await this.platform.saveConfig(serializeConfig(encryptedConfigEnvelope(onDisk.vault, onDisk.configSync, decrypted)))
+        } catch (e) {
+            console.warn('Could not update the plaintext shell settings of the encrypted config:', e)
         }
     }
 }
