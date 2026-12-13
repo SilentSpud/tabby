@@ -1,10 +1,11 @@
 import colors from 'ansi-colors'
 import * as ZModem from 'zmodem.js'
-import { Observable, filter, first } from 'rxjs'
-import { Injector, inject, Injectable, runInInjectionContext, LogService, Logger, PlatformService, FileUpload, TranslateService, stringToBytes } from 'tabby-core'
+import { Observable, filter } from 'rxjs'
+import { Injector, inject, Injectable, runInInjectionContext, ConfigService, LogService, Logger, PlatformService, FileUpload, TranslateService, stringToBytes } from 'tabby-core'
 import { TerminalDecorator } from '../api/decorator'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SessionMiddleware } from '../api/middleware'
+import { ZModemWriteBudget, ZModemWriteBuffer } from './zmodemWriteBuffer'
 
 const SPACER = '            '
 
@@ -18,6 +19,9 @@ export class ZModemMiddleware extends SessionMiddleware {
     private logger: Logger
     private activeSession: any = null
     private cancelEvent: Observable<any>
+    private receiveBudget = new ZModemWriteBudget()
+    /** Cancels each download in progress, for a protocol error or a closed tab */
+    private receiveCancels = new Set<() => void>()
 
     // While non-null, terminal output is buffered here instead of being sent
     // straight to the terminal. Used to hold back a receive session's trailing
@@ -40,6 +44,7 @@ export class ZModemMiddleware extends SessionMiddleware {
     private log = inject(LogService)
     private translate = inject(TranslateService)
     private platform = inject(PlatformService)
+    private config = inject(ConfigService)
 
     constructor () {
         super()
@@ -127,9 +132,15 @@ export class ZModemMiddleware extends SessionMiddleware {
             try {
                 this.sentry.consume(data)
             } catch (e) {
+                if (this.endAfterMissingOO()) {
+                    return
+                }
                 this.showMessage(colors.bgRed.black(' Error ') + ' ' + e)
                 this.logger.error('protocol error', e)
-                this.activeSession?.abort()
+                this.cancelReceives()
+                try {
+                    this.activeSession?.abort()
+                } catch { }
                 this.activeSession = null
                 this.isActive = false
                 // Don't forward the problematic data to terminal
@@ -146,6 +157,40 @@ export class ZModemMiddleware extends SessionMiddleware {
                 this.logger.error('zmodem detection error', e)
                 this.outputToTerminal.next(data)
             }
+        }
+    }
+
+    /**
+     * lrzsz's sz sometimes exits without the "OO" that follows the ZFIN exchange, and zmodem.js
+     * throws on the shell output after it. The transfer is complete by then: end the session
+     * and pass that output on, rather than abort() into the shell.
+     */
+    private endAfterMissingOO (): boolean {
+        const session = this.activeSession
+        if (session?.type !== 'receive' || !session._got_ZFIN || session.has_ended()) {
+            return false
+        }
+        this.logger.warn('sender ended without "OO"')
+        const trailing = Uint8Array.from(session._input_buffer as number[])
+        session._input_buffer = []
+        session._bytes_after_OO = []
+        session._on_session_end()
+        if (this.trailingBuffer) {
+            this.trailingBuffer.push(trailing)
+        } else {
+            this.outputToTerminal.next(trailing)
+        }
+        return true
+    }
+
+    close (): void {
+        this.cancelReceives()
+        super.close()
+    }
+
+    private cancelReceives () {
+        for (const cancel of [...this.receiveCancels]) {
+            cancel()
         }
     }
 
@@ -172,8 +217,11 @@ export class ZModemMiddleware extends SessionMiddleware {
                 this.showMessage(colors.bgBlue.black(' ZMODEM ') + ' Complete')
             } else {
                 const pendingReceives: Promise<void>[] = []
+                let receiveError: Error|null = null
                 zsession.on('offer', xfer => {
-                    pendingReceives.push(this.receiveFile(xfer, zsession))
+                    pendingReceives.push(this.receiveFile(xfer, zsession).catch(error => {
+                        receiveError ??= error
+                    }))
                 })
 
                 // session_end fires synchronously inside sentry.consume(),
@@ -192,7 +240,12 @@ export class ZModemMiddleware extends SessionMiddleware {
                 await new Promise(resolve => zsession.on('session_end', resolve))
                 await Promise.all(pendingReceives)
 
-                this.showMessage(colors.bgBlue.black(' ZMODEM ') + ' Complete')
+                // The sender has already exited, so this must not abort() into the shell
+                if (receiveError) {
+                    this.showMessage(colors.bgRed.black(' ZMODEM ') + ` Session failed: ${(receiveError as Error).message}`)
+                } else {
+                    this.showMessage(colors.bgBlue.black(' ZMODEM ') + ' Complete')
+                }
                 this.flushTrailingBuffer()
             }
         } catch (error) {
@@ -213,13 +266,27 @@ export class ZModemMiddleware extends SessionMiddleware {
         }
     }
 
-    private async receiveFile (xfer, zsession) {
+    /** Bytes, 0 for no limit (`terminal.zmodemMaxDownloadSize` is in MiB) */
+    private maxDownloadSize (): number {
+        const mib = Number(this.config.store.terminal?.zmodemMaxDownloadSize)
+        return mib > 0 ? mib * 1024 * 1024 : 0
+    }
+
+    /** Rejects when the file was not saved, so that the session reports a failure */
+    private async receiveFile (xfer, zsession): Promise<void> {
         const details: {
             name: string,
             size: number,
         } = xfer.get_details()
         this.showMessage(colors.bgYellow.black(' Offered ') + ' ' + details.name, true)
         this.logger.info('offered', xfer)
+
+        const maxSize = this.maxDownloadSize()
+        if (maxSize && details.size > maxSize) {
+            this.showMessage(colors.bgRed.black(' Rejected ') + ` ${details.name}: larger than the maximum download size`)
+            xfer.skip()
+            return
+        }
 
         const transfer = await this.platform.startDownload(details.name, 0o644, details.size)
         if (!transfer) {
@@ -229,14 +296,25 @@ export class ZModemMiddleware extends SessionMiddleware {
         }
 
         let canceled = false
-        const cancelSubscription = this.cancelEvent.subscribe(() => {
-            try {
-                zsession._skip()
-            } catch {}
+        let skipped = false
+        const writer = new ZModemWriteBuffer(data => transfer.write(data), this.receiveBudget)
+        // ZSKIP makes the sender move on to its next file, so one failed file doesn't end the session
+        const fail = (error: unknown) => {
+            writer.abort(error)
+            if (!skipped) {
+                skipped = true
+                try {
+                    zsession._skip()
+                } catch { }
+            }
+        }
+        const cancel = () => {
             canceled = true
-        })
+            fail(new Error('Canceled'))
+        }
+        const cancelSubscription = this.cancelEvent.subscribe(cancel)
+        this.receiveCancels.add(cancel)
 
-        let writeQueue: Promise<void> = Promise.resolve()
         let receivedBytes = 0
         let lastUpdateTime = 0
 
@@ -244,11 +322,22 @@ export class ZModemMiddleware extends SessionMiddleware {
             await Promise.race([
                 xfer.accept({
                     on_input: chunk => {
-                        if (canceled) {
+                        if (skipped) {
+                            return
+                        }
+                        receivedBytes += chunk.length
+                        // The offer's size is only a claim
+                        if (maxSize && receivedBytes > maxSize) {
+                            fail(new Error('larger than the maximum download size'))
+                            return
+                        }
+                        try {
+                            writer.push(chunk)
+                        } catch (error) {
+                            fail(error)
                             return
                         }
 
-                        receivedBytes += chunk.length
                         const now = Date.now()
                         if (now - lastUpdateTime > 500) {
                             lastUpdateTime = now
@@ -256,31 +345,26 @@ export class ZModemMiddleware extends SessionMiddleware {
                             const percentStr = percent.toString().padStart(3, ' ')
                             this.showMessage(colors.bgYellow.black(` ${percentStr}% `) + ' ' + details.name, true)
                         }
-
-                        writeQueue = writeQueue
-                            .then(() => transfer.write(Uint8Array.from(chunk)))
-                            .catch(err => {
-                                this.logger.error('Zmodem write error', err)
-                            })
                     },
                 }),
-                this.cancelEvent.pipe(first()).toPromise(),
+                writer.failed,
             ])
-
-            await writeQueue
-
+            await writer.finish()
+            transfer.close()
+            this.showMessage(colors.bgGreen.black(' Received ') + ' ' + details.name)
+        } catch (error) {
+            transfer.cancel()
             if (canceled) {
-                transfer.cancel()
                 this.showMessage(colors.bgRed.black(' Canceled ') + ' ' + details.name)
-            } else {
-                transfer.close()
-                this.showMessage(colors.bgGreen.black(' Received ') + ' ' + details.name)
+                return
             }
-        } catch {
-            this.showMessage(colors.bgRed.black(' Error ') + ' ' + details.name)
+            this.logger.error('download failed', error)
+            this.showMessage(colors.bgRed.black(' Error ') + ` ${details.name}: ${error.message}`)
+            throw error
+        } finally {
+            cancelSubscription.unsubscribe()
+            this.receiveCancels.delete(cancel)
         }
-
-        cancelSubscription.unsubscribe()
     }
 
     private async sendFile (zsession, transfer: FileUpload, filesRemaining, sizeRemaining) {

@@ -169,6 +169,22 @@ export function TerminalSettingsTab (): JSX.Element {
         </div>
 
         <div class='mt-4'>
+            <h3>{t('File transfers')}</h3>
+            <FormLine
+                title={t('Maximum ZMODEM download size (MiB)')}
+                description={t('Larger files sent with sz are skipped. 0 means no limit.')}
+            >
+                <input
+                    class='form-control'
+                    type='number'
+                    min='0'
+                    value={terminal().zmodemMaxDownloadSize ?? 0}
+                    onInput={e => setTerminal('zmodemMaxDownloadSize', Math.max(0, e.currentTarget.valueAsNumber || 0))}
+                />
+            </FormLine>
+        </div>
+
+        <div class='mt-4'>
             <h3>{t('Sound')}</h3>
 
             <FormLine title={t('Terminal bell')}>

@@ -15,6 +15,7 @@ const PROBES: { name: string, envVar: string, load: () => Promise<ProbeRunner> }
     { name: 'Terminal', envVar: 'TABBY_TERMINAL_PROBE', load: () => import('./terminalProbe').then(m => m.runTerminalProbe) },
     { name: 'Perf', envVar: 'TABBY_PERF_PROBE', load: () => import('./perfProbe').then(m => m.runPerfProbe) },
     { name: 'Polish', envVar: 'TABBY_POLISH_PROBE', load: () => import('./polishProbe').then(m => m.runPolishProbe) },
+    { name: 'ZMODEM', envVar: 'TABBY_ZMODEM_PROBE', load: () => import('./zmodemProbe').then(m => m.runZmodemProbe) },
 ]
 
 export async function runProbes (injector: Injector): Promise<void> {

@@ -76,6 +76,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 alternateScreen: true,
                 rules: [],
             },
+            /** MiB; 0 for no limit */
+            zmodemMaxDownloadSize: 0,
         },
     }
 
