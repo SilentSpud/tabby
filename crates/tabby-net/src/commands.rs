@@ -32,7 +32,7 @@ pub struct Accepted {
     id: StreamId,
 }
 
-/// `{host, port}` for TCP or `{path}` for a Unix-domain socket.
+/// `{host, port}` for TCP or `{path}` for a Unix-domain socket or Windows named pipe.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn tcp_connect(
@@ -45,7 +45,7 @@ pub async fn tcp_connect(
     net: State<'_, Net>,
 ) -> Result<Connected, NetError> {
     let target = match (path, host, port) {
-        (Some(path), _, _) => ConnectTarget::Unix { path },
+        (Some(path), _, _) => ConnectTarget::Local { path },
         (None, Some(host), Some(port)) => ConnectTarget::Tcp { host, port },
         _ => return Err(NetError::InvalidArgs("either path or host and port are required".into())),
     };

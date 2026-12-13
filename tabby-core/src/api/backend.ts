@@ -116,7 +116,7 @@ export type TcpConnectOptions = {
     host: string
     port: number
 } | {
-    /** Unix-domain socket (X11 `/tmp/.X11-unix/X0`); Unix only */
+    /** Unix-domain socket (X11, QEMU) on Unix; named pipe under `\\.\pipe\` on Windows */
     path: string
 }
 

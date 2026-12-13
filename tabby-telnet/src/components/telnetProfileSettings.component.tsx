@@ -1,6 +1,7 @@
-import { Nav, ProfileSettingsProps, useTranslate } from 'tabby-core'
+import { Show } from 'solid-js'
+import { HostAppService, Nav, Platform, ProfileSettingsProps, useService, useTranslate } from 'tabby-core'
 import { InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
-import type { TelnetProfile } from '../session'
+import { examplePipePath, type TelnetProfile, type TelnetTransport } from '../session'
 
 /**
  * The Telnet / raw socket part of the profile editor
@@ -8,6 +9,9 @@ import type { TelnetProfile } from '../session'
  */
 export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile>) {
     const t = useTranslate()
+    const hostApp = useService(HostAppService)
+    const isWeb = hostApp.platform === Platform.Web
+    const isPipe = () => props.profile.options.transport === 'pipe'
     const options = () => props.profile.options
     const update = (fn: (o: TelnetProfile['options']) => void) => props.update(p => fn(p.options))
 
@@ -20,32 +24,68 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
             </Nav.List>
 
             <Nav.Content value='general'>
-                <div class='mb-3'>
-                    <label>{t('Host')}</label>
-                    <input
-                        class='form-control'
-                        type='text'
-                        value={options().host ?? ''}
-                        onInput={e => {
-                            const value = e.currentTarget.value
-                            update(o => { o.host = value })
-                        }}
-                    />
-                </div>
+                <Show when={!isWeb || isPipe()}>
+                    <div class='mb-3'>
+                        <label>{t('Connect to')}</label>
+                        <select
+                            class='form-control'
+                            disabled={isWeb}
+                            onChange={e => {
+                                const value = e.currentTarget.value as TelnetTransport
+                                update(o => { o.transport = value })
+                            }}
+                        >
+                            <option value='tcp' selected={!isPipe()}>{t('Host and port')}</option>
+                            <option value='pipe' selected={isPipe()}>{t('Named pipe / Unix socket')}</option>
+                        </select>
+                    </div>
+                </Show>
 
-                <div class='mb-3'>
-                    <label>{t('Port')}</label>
-                    <input
-                        class='form-control'
-                        type='number'
-                        placeholder='22'
-                        value={options().port ?? ''}
-                        onInput={e => {
-                            const value = e.currentTarget.valueAsNumber
-                            update(o => { o.port = value })
-                        }}
-                    />
-                </div>
+                <Show when={isPipe()} fallback={<>
+                    <div class='mb-3'>
+                        <label>{t('Host')}</label>
+                        <input
+                            class='form-control'
+                            type='text'
+                            value={options().host ?? ''}
+                            onInput={e => {
+                                const value = e.currentTarget.value
+                                update(o => { o.host = value })
+                            }}
+                        />
+                    </div>
+
+                    <div class='mb-3'>
+                        <label>{t('Port')}</label>
+                        <input
+                            class='form-control'
+                            type='number'
+                            placeholder='22'
+                            value={options().port ?? ''}
+                            onInput={e => {
+                                const value = e.currentTarget.valueAsNumber
+                                update(o => { o.port = value })
+                            }}
+                        />
+                    </div>
+                </>}>
+                    <div class='mb-3'>
+                        <label>{t('Pipe or socket path')}</label>
+                        <input
+                            class='form-control'
+                            type='text'
+                            placeholder={examplePipePath(hostApp.platform)}
+                            value={options().pipePath ?? ''}
+                            onInput={e => {
+                                const value = e.currentTarget.value
+                                update(o => { o.pipePath = value })
+                            }}
+                        />
+                        <small class='form-text text-muted'>{hostApp.platform === Platform.Windows
+                            ? t('A named pipe, such as a Hyper-V or VirtualBox COM port')
+                            : t('A Unix-domain socket, such as a QEMU serial console')}</small>
+                    </div>
+                </Show>
 
                 <StreamProcessingSettings options={options()} update={fn => update(o => fn(o))} />
             </Nav.Content>

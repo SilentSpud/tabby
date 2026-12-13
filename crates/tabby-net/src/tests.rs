@@ -283,11 +283,123 @@ async fn unix_socket_connect() {
     let net = net();
     let (sink, mut rx) = stream_sink();
     let c = net
-        .connect(ConnectTarget::Unix { path: path.to_string_lossy().into_owned() }, None, sink)
+        .connect(ConnectTarget::Local { path: path.to_string_lossy().into_owned() }, None, sink)
         .await
         .unwrap();
     net.streams().write_async(c.id, b"x11".to_vec()).await.unwrap();
     assert_eq!(collect(&mut rx, 3).await, b"x11");
     net.streams().close(c.id).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn pipe_paths_stay_under_the_local_pipe_namespace() {
+    for ok in [r"\\.\pipe\com1", r"\\.\PIPE\vm\com_1", r"\\.\pipe\a.b"] {
+        assert!(validate_pipe_path(ok).is_ok(), "{ok}");
+    }
+    for bad in [
+        r"\\.\pipe\",
+        r"\\server\pipe\com1",
+        r"\\.\pipe\..\C:\Windows\win.ini",
+        r"\\.\pipe\x\..\..\PhysicalDrive0",
+        r"\\.\pipe\x/../y",
+        r"\\.\COM1",
+        r"C:\temp\x",
+        "com1",
+        "",
+    ] {
+        assert_eq!(validate_pipe_path(bad).unwrap_err().kind(), "invalidArgument", "{bad}");
+    }
+}
+
+#[cfg(windows)]
+mod named_pipe {
+    use super::*;
+    use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
+
+    fn pipe_name(tag: &str) -> String {
+        format!(r"\\.\pipe\tabby-net-test-{}-{tag}", std::process::id())
+    }
+
+    /// A single-instance pipe, as Hyper-V and VirtualBox create for a VM's COM port.
+    fn server(name: &str) -> NamedPipeServer {
+        ServerOptions::new().first_pipe_instance(true).max_instances(1).create(name).unwrap()
+    }
+
+    #[tokio::test]
+    async fn echo_then_server_hangs_up() {
+        let name = pipe_name("echo");
+        let srv = server(&name);
+        let task = tokio::spawn(async move {
+            srv.connect().await.unwrap();
+            let mut srv = srv;
+            srv.write_all(b"login: ").await.unwrap();
+            let mut buf = [0u8; 4];
+            srv.read_exact(&mut buf).await.unwrap();
+            srv.write_all(&buf).await.unwrap();
+            srv.disconnect().unwrap();
+        });
+
+        let net = net();
+        let (sink, mut rx) = stream_sink();
+        let c = net.connect(ConnectTarget::Local { path: name }, Some(Duration::from_secs(5)), sink).await.unwrap();
+        assert_eq!(c.remote_address, None);
+        assert_eq!(collect(&mut rx, 7).await, b"login: ");
+        net.streams().write_async(c.id, b"root".to_vec()).await.unwrap();
+        assert_eq!(collect(&mut rx, 4).await, b"root");
+        task.await.unwrap();
+        // A hang-up reads as the end of the stream, not an error; like a TCP FIN it leaves our
+        // half open until we end it too.
+        assert!(matches!(recv(&mut rx).await, Out::Event(e) if e == StreamEvent::end()));
+        net.streams().end(c.id).await.unwrap();
+        assert!(matches!(recv(&mut rx).await, Out::Event(e) if e.is_closed()));
+        wait_empty(&net).await;
+    }
+
+    #[tokio::test]
+    async fn busy_pipe_waits_for_the_instance() {
+        let name = pipe_name("busy");
+        let mut first = server(&name);
+        let holder = tokio::net::windows::named_pipe::ClientOptions::new().open(&name).unwrap();
+        first.connect().await.unwrap();
+
+        let net = net();
+        let (sink, mut rx) = stream_sink();
+        let path = name.clone();
+        let connecting = tokio::spawn({
+            let net = net.clone();
+            async move { net.connect(ConnectTarget::Local { path }, None, sink).await }
+        });
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!connecting.is_finished(), "must retry while the only instance is taken");
+
+        // Like Hyper-V, the server recycles its one instance for the next client.
+        drop(holder);
+        first.disconnect().unwrap();
+        first.connect().await.unwrap();
+        let c = connecting.await.unwrap().unwrap();
+        first.write_all(b"ok").await.unwrap();
+        assert_eq!(collect(&mut rx, 2).await, b"ok");
+        net.streams().close(c.id).unwrap();
+    }
+
+    #[tokio::test]
+    async fn missing_pipe_is_an_io_error() {
+        let (sink, _rx) = stream_sink();
+        let err = net()
+            .connect(ConnectTarget::Local { path: pipe_name("missing") }, None, sink)
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind(), "io");
+    }
+
+    #[tokio::test]
+    async fn non_pipe_path_is_refused() {
+        let (sink, _rx) = stream_sink();
+        let err = net()
+            .connect(ConnectTarget::Local { path: r"C:\Windows\win.ini".into() }, None, sink)
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind(), "invalidArgument");
+    }
 }
