@@ -9,7 +9,7 @@ import { TabsService, NewTabParameters } from '../services/tabs.service'
 import { HotkeysService } from '../services/hotkeys.service'
 import { TabRecoveryService } from '../services/tabRecovery.service'
 import { AppService } from '../services/app.service'
-import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment } from './splitContainer'
+import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment, moveSpanner } from './splitContainer'
 import { canCloseTabs, TabCloseContext } from '../tabClose'
 
 export type SplitDirection = 'r' | 't' | 'b' | 'l'
@@ -667,12 +667,7 @@ export class SplitTabComponent extends BaseTabComponent {
         const target = isolateSpannerSegment(c, spanner.index, (at - origin) / length) ?? spanner
         // Lays out the new containers so their size is known
         this.layout()
-        const { container, index } = target
-        let diff = delta / (container.orientation === 'h' ? container.w : container.h)
-        diff = Math.max(diff, -container.ratios[index - 1] + 0.1)
-        diff = Math.min(diff, container.ratios[index] - 0.1)
-        container.ratios[index - 1] += diff
-        container.ratios[index] -= diff
+        moveSpanner(target, delta)
         this.recoveryStateChangedHint.next()
         this.onSpannerAdjusted(target)
     }

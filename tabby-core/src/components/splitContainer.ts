@@ -164,6 +164,24 @@ export interface SplitSpannerRef {
     index: number
 }
 
+/** Smallest share of its container a pane keeps while a spanner is dragged */
+const MIN_RATIO = 0.1
+
+/**
+ * Moves a spanner by `delta`, in percent of the whole tab along the
+ * container's axis (as its x/y/w/h are), keeping both panes at least
+ * [[MIN_RATIO]] of the container. Returns the ratio change applied.
+ */
+export function moveSpanner (spanner: SplitSpannerRef, delta: number): number {
+    const { container, index } = spanner
+    let diff = delta / (container.orientation === 'h' ? container.w : container.h)
+    diff = Math.max(diff, -container.ratios[index - 1] + MIN_RATIO)
+    diff = Math.min(diff, container.ratios[index] - MIN_RATIO)
+    container.ratios[index - 1] += diff
+    container.ratios[index] -= diff
+    return diff
+}
+
 // Ratios drift by float error only, a user's drag is never this precise
 const CUT_EPSILON = 1e-3
 
