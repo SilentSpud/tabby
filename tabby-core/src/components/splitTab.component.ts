@@ -378,6 +378,36 @@ export class SplitTabComponent extends BaseTabComponent {
         }
     }
 
+    /**
+     * Replaces the whole pane tree, e.g. from a layout owned elsewhere (tmux). Panes kept
+     * in `root` stay attached; the caller destroys the ones it dropped.
+     */
+    async setLayout (root: SplitContainer): Promise<void> {
+        const previous = this.getAllTabs()
+        const next = root.getAllTabs()
+        this.root = root
+        for (const tab of previous) {
+            if (!next.includes(tab)) {
+                tab.removeFromContainer()
+                tab.parent = null
+                this.viewRefs.delete(tab)
+                this.clearProgressFrom(tab)
+                this.tabRemoved.next(tab)
+            }
+        }
+        await this.initialized$.toPromise()
+        for (const tab of next) {
+            if (!previous.includes(tab)) {
+                tab.parent = this
+                tab.emitVisibility(this.visibility.value)
+                this.attachTabView(tab)
+                this.onAfterTabAdded(tab)
+            }
+        }
+        this.layout()
+        this.recoveryStateChangedHint.next()
+    }
+
     replaceTab (tab: BaseTabComponent, newTab: BaseTabComponent): void {
         const parent = this.getParentOf(tab)
         if (!parent) {
@@ -566,7 +596,10 @@ export class SplitTabComponent extends BaseTabComponent {
 
     /** @hidden */
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<any> {
-        return this.root.serialize(this.tabRecovery, options)
+        const token = await this.root.serialize(this.tabRecovery, options)
+        // Panes without a token (tmux panes) would come back as an empty tab
+        const hasPane = (t: any): boolean => t.children.some(c => c && (c.type !== 'app:split-tab' || hasPane(c)))
+        return hasPane(token) ? token : null
     }
 
     /** @hidden */

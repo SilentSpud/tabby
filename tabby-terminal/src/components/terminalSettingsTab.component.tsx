@@ -211,6 +211,7 @@ export function TerminalSettingsTab (): JSX.Element {
             </Show>
 
             {toggle('desktopNotifications', t('Desktop notifications'), t('Show notifications sent by programs (OSC 9, 777 and 99) when their terminal is not focused'))}
+            {toggle('tmuxIntegration', t('tmux integration'), t('Open the windows and panes of `tmux -CC` as tabs and splits'))}
 
             <Show when={terminal().bell !== 'audible' && (terminal().profile || '').startsWith('wsl')}>
                 <div class='alert alert-info d-flex align-items-center'>
