@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { OSCProcessor, TerminalNotification, TerminalProgress } from '../src/middleware/oscProcessing.ts'
+import { OSCProcessor, TerminalNotification, TerminalProgress, isLocalCWDHost, parseOSC7 } from '../src/middleware/oscProcessing.ts'
 
 const MB = 1024 * 1024
 
@@ -74,8 +74,8 @@ describe('OSCProcessor stream parsing', () => {
     })
 
     it('passes ConEmu subcommands it does not handle through', () => {
-        forEverySplit('\x1b]9;9;/home/user\x1b\\', (t, at) => {
-            assert.equal(t.terminalOutput(), '\x1b]9;9;/home/user\x1b\\', `split at ${at}`)
+        forEverySplit('\x1b]9;10;1\x1b\\', (t, at) => {
+            assert.equal(t.terminalOutput(), '\x1b]9;10;1\x1b\\', `split at ${at}`)
             assert.equal(t.notifications.length, 0)
         })
     })
@@ -151,6 +151,79 @@ describe('OSCProcessor OSC 1337', () => {
         const t = setup()
         t.feed('\x1b]1337;SetMark\x07', '\x1b]1337;Curr\x07')
         assert.equal(t.terminalOutput(), '\x1b]1337;SetMark\x07\x1b]1337;Curr\x07')
+    })
+})
+
+function reportedCWDs (...chunks: string[]) {
+    const t = setup()
+    const cwds: string[] = []
+    t.processor.cwdReported$.subscribe(x => cwds.push(x))
+    t.feed(...chunks)
+    return { cwds, output: t.terminalOutput(), processor: t.processor }
+}
+
+describe('OSCProcessor OSC 7', () => {
+    it('reports the percent-decoded path and swallows the sequence', () => {
+        forEverySplit('a\x1b]7;file://box/tmp/my%20dir\x07b', (t, at) => {
+            assert.equal(t.terminalOutput(), 'ab', `split at ${at}`)
+        })
+        assert.deepEqual(reportedCWDs('\x1b]7;file://box/tmp/my%20dir%3Bx\x1b\\').cwds, ['/tmp/my dir;x'])
+        assert.deepEqual(reportedCWDs('\x1b]7;file:///home/u\x07').cwds, ['/home/u'])
+    })
+
+    it('turns a Windows path into a native one', () => {
+        assert.deepEqual(parseOSC7('file://pc/C:/Users/me'), { host: 'pc', path: 'C:\\Users\\me' })
+        assert.deepEqual(parseOSC7('file://pc/d:'), { host: 'pc', path: 'd:\\' })
+    })
+
+    it('rejects what is not a usable path', () => {
+        for (const url of [
+            'http://box/tmp',
+            'file://box',
+            'file:relative',
+            'file://box/tmp/%0Aevil',
+            'file://box/tmp/%1b]0;x',
+            'file://box/bad%E0%A4%A',
+            'file://box/' + 'a'.repeat(5000),
+        ]) {
+            assert.equal(parseOSC7(url), null, url)
+        }
+        const { cwds, output } = reportedCWDs('\x1b]7;file://box/tmp/%07\x07z')
+        assert.deepEqual(cwds, [])
+        assert.equal(output, 'z')
+    })
+
+    it('ignores hosts the session rejects', () => {
+        const t = setup()
+        const cwds: string[] = []
+        t.processor.cwdReported$.subscribe(x => cwds.push(x))
+        t.processor.acceptCWDHost = host => isLocalCWDHost(host, 'Laptop.example.com')
+        t.feed(
+            '\x1b]7;file://remote/srv\x07',
+            '\x1b]7;file://laptop/home/a\x07',
+            '\x1b]7;file://LAPTOP.example.com/home/b\x07',
+            '\x1b]7;file://localhost/home/c\x07',
+            '\x1b]7;file:///home/d\x07',
+        )
+        assert.deepEqual(cwds, ['/home/a', '/home/b', '/home/c', '/home/d'])
+    })
+
+    it('only trusts an empty host or localhost while the hostname is unknown', () => {
+        assert.equal(isLocalCWDHost('', null), true)
+        assert.equal(isLocalCWDHost('localhost', null), true)
+        assert.equal(isLocalCWDHost('laptop', null), false)
+    })
+})
+
+describe('OSCProcessor OSC 9;9', () => {
+    it('reports the ConEmu working directory, quoted or not', () => {
+        const { cwds, output } = reportedCWDs('\x1b]9;9;"C:\\Users\\me"\x07', '\x1b]9;9;D:\\a;b\x1b\\', 'x')
+        assert.deepEqual(cwds, ['C:\\Users\\me', 'D:\\a;b'])
+        assert.equal(output, 'x')
+    })
+
+    it('ignores control characters', () => {
+        assert.deepEqual(reportedCWDs('\x1b]9;9;C:\\a\x01b\x07').cwds, [])
     })
 })
 

@@ -303,3 +303,43 @@ describe('XTermFrontend Alt+arrow', () => {
         expect(await altArrow(Platform.macOS, true)).toEqual(['\x1b[1;3D', '\x1b[1;3C'])
     })
 })
+
+describe('HotkeysService wheel hotkeys', () => {
+    function wheel (time: number, deltaY: number, init: WheelEventInit = { ctrlKey: true }) {
+        const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true, ...init })
+        Object.defineProperty(event, 'timeStamp', { value: time })
+        document.body.dispatchEvent(event)
+        return event
+    }
+
+    async function setup () {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        config.store.hotkeys['zoom-in'] = ['Ctrl-WheelUp']
+        config.store.hotkeys['zoom-out'] = ['Ctrl-WheelDown']
+        const hotkeys: string[] = []
+        const sub = injector.get(HotkeysService).hotkey$.subscribe(h => hotkeys.push(h))
+        cleanup.push(() => sub.unsubscribe())
+        // The service starts listening once it has read the hotkey descriptions
+        await new Promise(resolve => setTimeout(resolve, 0))
+        return hotkeys
+    }
+
+    it('zooms once per mouse wheel notch and claims the event', async () => {
+        const hotkeys = await setup()
+        const events = [wheel(1000, -100), wheel(1050, -100), wheel(1500, 100)]
+        expect(hotkeys).toEqual(['zoom-in', 'zoom-out'])
+        expect(events.map(e => e.defaultPrevented)).toEqual([true, true, true])
+        expect(wheel(2000, -100, {}).defaultPrevented).toBe(false)
+    })
+
+    it('damps a fast pinch that arrives as many small Ctrl+wheel events', async () => {
+        const hotkeys = await setup()
+        for (let i = 0; i < 60; i++) {
+            wheel(1000 + i * 8, -10)
+        }
+        // 480 ms of gesture: the first event, then at most one step per interval
+        expect(hotkeys.length).toBeGreaterThan(1)
+        expect(hotkeys.length).toBeLessThanOrEqual(5)
+    })
+})

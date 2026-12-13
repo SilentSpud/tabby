@@ -21,6 +21,7 @@ export interface KeyEventData {
     code?: string
     deltaX?: number
     deltaY?: number
+    deltaMode?: number
     button?: number
     eventName: string
     time: number
@@ -99,4 +100,35 @@ export function getKeystrokeName (keys: KeyName[]): Keystroke {
         ...keys.filter(k => !strictOrdering.includes(k)),
     ]
     return keys.join('-')
+}
+
+const WHEEL_DELTA_MODE_PX = [1, 40, 800]
+const WHEEL_STEP_PX = 50
+const WHEEL_STEP_INTERVAL_MS = 120
+const WHEEL_GESTURE_GAP_MS = 250
+
+/**
+ * Decides which wheel events of a gesture count as a hotkey step. Trackpads (and pinch,
+ * which arrives as Ctrl+wheel) send dozens of small events per gesture, so after the
+ * first one it waits for a notch's worth of movement, at a bounded rate.
+ */
+export class WheelStepDamper {
+    private keystroke: Keystroke|null = null
+    private accumulated = 0
+    private lastEventTime = -Infinity
+    private lastStepTime = -Infinity
+
+    step (keystroke: Keystroke, event: Pick<KeyEventData, 'deltaX'|'deltaY'|'deltaMode'>, time: number): boolean {
+        const newGesture = keystroke !== this.keystroke || time - this.lastEventTime > WHEEL_GESTURE_GAP_MS
+        this.keystroke = keystroke
+        this.lastEventTime = time
+        const delta = Math.max(Math.abs(event.deltaX ?? 0), Math.abs(event.deltaY ?? 0))
+        this.accumulated = (newGesture ? 0 : this.accumulated) + delta * (WHEEL_DELTA_MODE_PX[event.deltaMode ?? 0] ?? 1)
+        if (!newGesture && (this.accumulated < WHEEL_STEP_PX || time - this.lastStepTime < WHEEL_STEP_INTERVAL_MS)) {
+            return false
+        }
+        this.accumulated = 0
+        this.lastStepTime = time
+        return true
+    }
 }

@@ -95,10 +95,12 @@ export class TerminalConfigProvider extends ConfigProvider {
                 'zoom-in': [
                     '⌘-=',
                     '⌘-Shift-=',
+                    '⌘-WheelUp',
                 ],
                 'zoom-out': [
                     '⌘--',
                     '⌘-Shift--',
+                    '⌘-WheelDown',
                 ],
                 'reset-zoom': [
                     '⌘-0',
@@ -149,10 +151,12 @@ export class TerminalConfigProvider extends ConfigProvider {
                 'zoom-in': [
                     'Ctrl-=',
                     'Ctrl-Shift-=',
+                    'Ctrl-WheelUp',
                 ],
                 'zoom-out': [
                     'Ctrl--',
                     'Ctrl-Shift--',
+                    'Ctrl-WheelDown',
                 ],
                 'reset-zoom': [
                     'Ctrl-0',
@@ -201,10 +205,12 @@ export class TerminalConfigProvider extends ConfigProvider {
                 'zoom-in': [
                     'Ctrl-=',
                     'Ctrl-Shift-=',
+                    'Ctrl-WheelUp',
                 ],
                 'zoom-out': [
                     'Ctrl--',
                     'Ctrl-Shift--',
+                    'Ctrl-WheelDown',
                 ],
                 'reset-zoom': [
                     'Ctrl-0',

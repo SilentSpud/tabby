@@ -1,7 +1,7 @@
 import type { Injector } from 'tabby-core'
 import { Subscription } from 'rxjs'
 import { HostAppService, ConfigService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, isWindowsBuild, Platform, BootstrapData, BOOTSTRAP_DATA, LogService, Backend, PtyStream, bytesToString, stringToBytes, hostInfo } from 'tabby-core'
-import { BaseSession } from 'tabby-terminal'
+import { BaseSession, isLocalCWDHost } from 'tabby-terminal'
 import { SessionOptions, ChildProcess } from './api'
 import { getEnvironment, substituteEnv } from './environment'
 import { resolveGuestCWD } from './wslPath'
@@ -44,6 +44,10 @@ export class Session extends BaseSession {
         this.hostApp = injector.get(HostAppService)
         this.backend = injector.get(Backend)
         this.bootstrapData = injector.get(BOOTSTRAP_DATA)
+
+        let hostname: string|null = null
+        this.backend.system.osInfo().then(info => hostname = info.hostname, () => null)
+        this.oscProcessor.acceptCWDHost = host => isLocalCWDHost(host, hostname)
     }
 
     async start (options: SessionOptions): Promise<void> {

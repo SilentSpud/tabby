@@ -4,6 +4,10 @@ Tabby follows the remote shell's current directory (for SFTP, "copy path" and ne
 the shell reports it with the `OSC 1337;CurrentDir=<path>` escape sequence after each prompt. Add one of these to
 the shell's startup file on the remote host.
 
+Shells that already send `OSC 7;file://<host>/<path>` (fish, and the VTE integration many distributions enable for
+bash and zsh) or ConEmu's `OSC 9;9;<path>` work as they are. A local tab ignores an `OSC 7` that names another host,
+so a remote shell run inside it can't change its folder.
+
 **bash** (`~/.bashrc`):
 
 ```bash

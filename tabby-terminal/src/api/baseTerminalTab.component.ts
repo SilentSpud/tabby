@@ -804,6 +804,14 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                 }
             }
             if (event.type === 'mouseup') {
+                if (event.which === 2) {
+                    // WebKitGTK pastes the primary selection on the release unless it's cancelled,
+                    // on top of the paste above. Left alone, that native paste is the OS behaviour.
+                    if (this.config.store.terminal.pasteOnMiddleClick) {
+                        event.preventDefault()
+                    }
+                    return
+                }
                 if (event.which === 3 || event.which === 1 && event.ctrlKey) {
                     if (!this.rightClickLeftToApp) {
                         this.handleRightMouseUp(event)
