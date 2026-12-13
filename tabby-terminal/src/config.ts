@@ -25,6 +25,7 @@ export class TerminalConfigProvider extends ConfigProvider {
             bell: 'off',
             bellFlashFrame: false,
             desktopNotifications: true,
+            tmuxIntegration: true,
             clipboardWrite: 'ask',
             clipboardWriteAllowedHosts: [],
             bracketedPaste: true,

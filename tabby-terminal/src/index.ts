@@ -12,6 +12,7 @@ import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
 import { TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider } from './settings'
 import { DebugDecorator } from './features/debug'
 import { ZModemDecorator } from './features/zmodem'
+import { TmuxDecorator } from './tmux/decorator'
 import { TerminalConfigProvider } from './config'
 import { TerminalHotkeyProvider } from './hotkeys'
 import { TerminalCommandProvider } from './commands'
@@ -41,6 +42,7 @@ export const terminalPlugin = definePlugin({
         { provide: HotkeyProvider, useClass: TerminalHotkeyProvider, multi: true },
         { provide: TerminalDecorator, useClass: ZModemDecorator, multi: true },
         { provide: TerminalDecorator, useClass: DebugDecorator, multi: true },
+        { provide: TerminalDecorator, useClass: TmuxDecorator, multi: true },
 
         { provide: CommandProvider, useExisting: TerminalCommandProvider, multi: true },
 
