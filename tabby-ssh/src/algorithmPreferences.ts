@@ -12,6 +12,8 @@ type AlgorithmLists = Record<AlgorithmType, string[]>
 export const defaultAlgorithms: AlgorithmLists = {
     kex: [
         'mlkem768x25519-sha256',
+        'sntrup761x25519-sha512',
+        'sntrup761x25519-sha512@openssh.com',
         'curve25519-sha256',
         'curve25519-sha256@libssh.org',
         'diffie-hellman-group16-sha512',
@@ -24,6 +26,7 @@ export const defaultAlgorithms: AlgorithmLists = {
     serverHostKey: [
         'ssh-ed25519',
         'ecdsa-sha2-nistp256',
+        'ecdsa-sha2-nistp384',
         'ecdsa-sha2-nistp521',
         'rsa-sha2-256',
         'rsa-sha2-512',
@@ -49,15 +52,38 @@ export const defaultAlgorithms: AlgorithmLists = {
     ],
 }
 
+// The kex and host key defaults before sntrup761 and nistp384 were added
+const previousKex = [
+    'mlkem768x25519-sha256',
+    'curve25519-sha256',
+    'curve25519-sha256@libssh.org',
+    'diffie-hellman-group16-sha512',
+    'diffie-hellman-group14-sha256',
+    'ext-info-c',
+    'ext-info-s',
+    'kex-strict-c-v00@openssh.com',
+    'kex-strict-s-v00@openssh.com',
+]
+const previousServerHostKey = [
+    'ssh-ed25519',
+    'ecdsa-sha2-nistp256',
+    'ecdsa-sha2-nistp521',
+    'rsa-sha2-256',
+    'rsa-sha2-512',
+    'ssh-rsa',
+]
+const sorted = (list: string[]) => [...list].sort()
+
 /**
- * What older versions used as the default: the lists above sorted alphabetically (compression
- * was never sorted). Profiles that were ever connected have these saved in them.
+ * Lists that older versions used as the default, and so saved into profiles that were ever
+ * connected: the alphabetically sorted lists (compression was never sorted), then the
+ * preference-ordered ones before the last change to the defaults.
  */
-const legacySortedDefaults: Partial<AlgorithmLists> = {
-    kex: [...defaultAlgorithms.kex].sort(),
-    serverHostKey: [...defaultAlgorithms.serverHostKey].sort(),
-    cipher: [...defaultAlgorithms.cipher].sort(),
-    hmac: [...defaultAlgorithms.hmac].sort(),
+export const formerDefaults: Partial<Record<AlgorithmType, string[][]>> = {
+    kex: [sorted(previousKex), previousKex],
+    serverHostKey: [sorted(previousServerHostKey), previousServerHostKey],
+    cipher: [sorted(defaultAlgorithms.cipher)],
+    hmac: [sorted(defaultAlgorithms.hmac)],
 }
 
 function sameList (a: string[], b: string[]): boolean {
@@ -65,24 +91,23 @@ function sameList (a: string[], b: string[]): boolean {
 }
 
 /**
- * The list to negotiate with: the old alphabetically sorted default becomes the current
- * default in preference order. Any other list (customized by the user) is returned as is.
+ * The list to negotiate with: a former default becomes the current default. Any other list
+ * (customized by the user) is returned as is.
  */
 export function preferredAlgorithmList (type: AlgorithmType, list: string[]): string[] {
-    const legacy = legacySortedDefaults[type]
-    if (legacy && Array.isArray(list) && sameList(list, legacy)) {
+    if (Array.isArray(list) && formerDefaults[type]?.some(former => sameList(list, former))) {
         return [...defaultAlgorithms[type]]
     }
     return list
 }
 
-/** Rewrites, in place, the lists of one `algorithms` object that hold the old sorted default */
+/** Rewrites, in place, the lists of one `algorithms` object that hold a former default */
 export function migrateAlgorithmLists (algorithms: Partial<Record<string, unknown>> | null | undefined): boolean {
     if (!algorithms || typeof algorithms !== 'object') {
         return false
     }
     let changed = false
-    for (const type of Object.keys(legacySortedDefaults) as AlgorithmType[]) {
+    for (const type of Object.keys(formerDefaults) as AlgorithmType[]) {
         const list = algorithms[type]
         if (!Array.isArray(list)) {
             continue
@@ -98,7 +123,7 @@ export function migrateAlgorithmLists (algorithms: Partial<Record<string, unknow
 
 /**
  * Migrates the algorithm lists stored in the config: SSH profiles, the global SSH profile
- * defaults and group defaults. Only lists equal to the old sorted default are touched.
+ * defaults and group defaults. Only lists equal to a former default are touched.
  * Returns whether anything changed (and the config should be saved).
  */
 export function migrateStoredAlgorithmLists (store: any): boolean {

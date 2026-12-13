@@ -10,7 +10,8 @@ tabby-stream = { workspace = true }
 base64 = "0.22"
 bytes = "1"
 log = "0.4"
-russh = "0.66"
+# Defaults plus sntrup761x25519, which OpenSSH 9.0-9.8 offers first
+russh = { version = "0.66", features = ["kex-sntrup"] }
 russh-sftp = "4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
