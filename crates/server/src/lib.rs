@@ -7,6 +7,7 @@ pub mod csrf;
 pub mod error;
 pub mod forward_auth;
 pub mod health;
+pub mod login_limits;
 pub mod origin;
 pub mod router;
 pub mod security;

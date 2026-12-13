@@ -70,6 +70,9 @@ services:
         # - TRUSTED_PROXIES=172.16.0.0/12
         # - FORWARD_AUTH_HEADER=Remote-User
         #
+        # Username and password login for accounts made with `tabby user create` (off by default):
+        # - LOCAL_LOGIN=1
+        #
         # Connection gateway admin TLS (paths inside the container):
         # - CONNECTION_GATEWAY_AUTH_CA=/certs/ca.pem
         # - CONNECTION_GATEWAY_AUTH_CERTIFICATE=/certs/client.pem

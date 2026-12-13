@@ -67,7 +67,8 @@ Cross-cutting behaviour:
   installed in the image).
 
 Dead code to drop rather than port: `GatewayConnection` in `gateway.py` (unused), the `GatewayConnection`-style
-`localhost:9000` URL, the Django `ModelBackend`/password validators (no password login exists).
+`localhost:9000` URL, the Django `ModelBackend`/password validators (no password login exists; §3.4a later added
+one of its own).
 
 ### 1.2 Database schema (owned by Django today)
 
@@ -290,6 +291,30 @@ for the Rust layout.
 `SOCIAL_AUTH_ALLOWED_REDIRECT_HOSTS = ["*"]` today allows any `next` — an open redirect. Restrict to
 `FRONTEND_URL`/`BACKEND_URL` hosts and relative paths, and say so in the commit body.
 
+### 3.4a Local password login (added after Phase 3)
+
+The plan first ruled password login out, to keep password handling out of the project and point small installs at
+a local IdP behind generic OIDC. It was the most-requested upstream feature (Eugeny/tabby-web#33, #116; PRs #139,
+#148), so it was added on 2026-12-12 (decision 8), opt-in and narrow:
+
+- **Off unless `LOCAL_LOGIN` is set.** With it off, nothing changes: no form, no endpoint (404).
+- **No sign-up.** Only a superuser creates local accounts and sets or clears passwords: `tabby user create`,
+  `tabby user set-password` (prompt or stdin, never argv), `tabby user clear-password`, and the admin zone. Each
+  change writes its audit row in the same transaction; setting a password ends the user's sessions. Plain staff
+  can't: a password is the whole account.
+- **Storage.** argon2id PHC strings (OWASP parameters) in `app_user.password`, which Django already had; no
+  migration. Only `$argon2id$` verifies, so Django's unusable `!…` and any `pbkdf2_sha256$`/`argon2$` hash stay
+  unusable.
+- **`POST /api/1/auth/local/login`** `{username, password}`: double-submit CSRF and the `Origin` check even though
+  the caller is anonymous (login CSRF), exact username match, one argon2 verification whatever the account
+  (unknown, inactive and password-less users verify against a dummy hash), then Django's `login()`: new session key
+  and new CSRF token, `last_login` updated. Never logs the password or the attempted username.
+- **Rate limits** in process memory (`login_limits`): 5 free failures per account (case-folded) and 20 per client
+  address, then a lockout of 30 s doubling per further failure up to an hour; a locked attempt is refused with 429
+  and `Retry-After` before any hashing. Counts are per replica and reset on restart.
+- **Rollback.** Django ignores `$argon2id$` hashes, as it has no password login; local-only accounts can't log in
+  under Django but keep their data.
+
 ### 3.5 Endpoints
 
 - **configs**: every query filters `user_id = current user` (AGENTS.md). `POST` ignores `id`, `user`,
@@ -422,8 +447,8 @@ the default role. Resolution runs in `core::roles` and is cached per user for 30
   login, so a group change in the IdP takes effect at the user's next login. The admin zone shows when each user's
   groups were last refreshed.
 - *LDAP*: not spoken directly. LDAP directories reach Tabby Web through an OIDC bridge (Keycloak, Authentik, Dex,
-  Authelia) that maps LDAP groups into the token's groups claim. That keeps password handling and LDAP code out of
-  this project. `DEPLOYMENT.md` gets a short Keycloak/Authentik recipe.
+  Authelia) that maps LDAP groups into the token's groups claim. That keeps LDAP code out of this project. (Password
+  handling was kept out too, until §3.4a reversed that for admin-made local accounts.) `DEPLOYMENT.md` gets a short Keycloak/Authentik recipe.
 - *Staff* and *logged in* are built-in rule kinds for convenience.
 
 **Compatibility and migration.**
@@ -726,4 +751,9 @@ Made on 2026-12-07:
 6. **Web admin zone and CLI**, both on one service layer (§3.7).
 7. **Leptos** for the UI with full SSR; the Tabby bridge stays TypeScript built with Bun (§4).
 
-No open decisions remain. New ones get added here as Phase 0 turns them up.
+Made on 2026-12-12:
+
+8. **Local password login**, reversing the earlier "no password handling" stance (§1.1, §3.9): opt-in with
+   `LOCAL_LOGIN`, accounts and passwords from a superuser only (§3.4a).
+
+No open decisions remain.

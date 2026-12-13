@@ -7,6 +7,7 @@ use tabby_core::gateways::limits::Limits;
 use tabby_core::gateways::relay::Tickets;
 use tabby_core::oauth::OAuth;
 
+use crate::login_limits::LoginLimits;
 use crate::web::WebAssets;
 
 /// Shared by every handler. Area work adds its own fields (caches, clients) here.
@@ -23,6 +24,8 @@ pub struct AppState {
     pub gateway_limits: Arc<Limits>,
     /// Relay tickets `gateways/choose` handed out that no connection has used yet.
     pub gateway_tickets: Arc<Tickets>,
+    /// Failed local logins per account and address, for this process.
+    pub login_limits: Arc<LoginLimits>,
 }
 
 impl AppState {
@@ -31,6 +34,15 @@ impl AppState {
         let web = Arc::new(WebAssets::load(&crate::ui::site_root(&leptos)));
         let settings = Arc::new(settings);
         let oauth = Arc::new(OAuth::new(settings.clone()));
-        AppState { settings, db, web, leptos, oauth, gateway_limits: Arc::default(), gateway_tickets: Arc::default() }
+        AppState {
+            settings,
+            db,
+            web,
+            leptos,
+            oauth,
+            gateway_limits: Arc::default(),
+            gateway_tickets: Arc::default(),
+            login_limits: Arc::default(),
+        }
     }
 }

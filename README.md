@@ -79,8 +79,9 @@ Read from the environment, or from `.env` in the working directory.
 | `HSTS_INCLUDE_SUBDOMAINS` | off | Adds `includeSubDomains` |
 | `CSP_GATEWAY_SOURCES` | `ws: wss:` | Where the page may open gateway WebSockets ([CSP](docs/DEPLOYMENT.md#content-security-policy)) |
 | `SOCIAL_AUTH_*` | unset | [Login providers](#authentication-providers) |
-| `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, and the anonymous gateway limit takes the client from their `X-Forwarded-For` |
+| `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, and the anonymous gateway limit and local login lockouts take the client from their `X-Forwarded-For` |
 | `FORWARD_AUTH_HEADER` | unset | Forward-auth login: the header a trusted proxy names the signed-in user in, e.g. `Remote-User`; needs `TRUSTED_PROXIES` ([details](docs/DEPLOYMENT.md#forward-auth-login)) |
+| `LOCAL_LOGIN` | off | Username and password login for accounts an administrator creates ([local login](docs/DEPLOYMENT.md#local-password-login)) |
 | `CONNECTION_GATEWAY_AUTH_CA`, `_CERTIFICATE`, `_KEY` | unset | PEM files for gateway admin connections; must exist at startup |
 | `CONNECTION_GATEWAY_TLS_INSECURE` | off | Skip gateway certificate and hostname checks (the Django behaviour) |
 | `CONNECTION_GATEWAY_REQUIRE_LOGIN` | on | Only signed-in users can connect through the shared gateways; `0`/`false`/`off` lets anonymous visitors connect, limited per IP ([details](docs/DEPLOYMENT.md#gateway-access-and-limits)) |

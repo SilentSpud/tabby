@@ -15,6 +15,7 @@ This guide covers deploying Tabby Web in production, and upgrading an instance t
 - [OAuth Provider Setup](#oauth-provider-setup)
 - [Forward-Auth Login](#forward-auth-login)
 - [Administrators](#administrators)
+- [Local Password Login](#local-password-login)
 - [Roles and Connection Limits](#roles-and-connection-limits)
 - [The Tabby App](#the-tabby-app)
 - [Connection Gateway](#connection-gateway)
@@ -617,9 +618,10 @@ auth_request_set $user $upstream_http_remote_user;
 proxy_set_header Remote-User $user;
 ```
 
-`TRUSTED_PROXIES` also changes how [anonymous gateway limits](#gateway-access-and-limits) find the client: the
-rightmost `X-Forwarded-For` hop that isn't a trusted proxy, and only on a trusted peer's request. `X-Forwarded-Host`
-and `X-Forwarded-Proto` are read as before, from anyone (see [Reverse Proxy Configuration](#reverse-proxy-configuration)).
+`TRUSTED_PROXIES` also changes how [anonymous gateway limits](#gateway-access-and-limits) and local login lockouts
+find the client: the rightmost `X-Forwarded-For` hop that isn't a trusted proxy, and only on a trusted peer's request.
+`X-Forwarded-Host` and `X-Forwarded-Proto` are read as before, from anyone (see [Reverse Proxy
+Configuration](#reverse-proxy-configuration)).
 
 Groups from the proxy aren't read yet, so roles can't match them; generic OIDC can, if you need that.
 
@@ -637,6 +639,32 @@ Existing `is_staff` and `is_superuser` flags carry over. Only a superuser can ch
 another staff or superuser account at all (flags, gateway, token, logins, configs, role grants, merge, delete);
 plain staff manage regular users and their own account. Admin actions accept a browser session only, never a sync
 token, and every change writes an audit entry.
+
+## Local Password Login
+
+Without an identity provider, set `LOCAL_LOGIN=1` and the login page gains a username and password form. There is
+no sign-up: a superuser creates each account and sets its password, from the CLI or the user's page in the admin
+zone (which also lists **New user** while local login is on).
+
+```bash
+docker compose exec tabby tabby user create alice --email alice@example.com
+docker compose exec -it tabby tabby user set-password alice     # prompts twice; never pass it as an argument
+echo "$PASSWORD" | docker compose exec -T tabby tabby user set-password alice   # scripts: first line of stdin
+docker compose exec tabby tabby user clear-password alice
+```
+
+Passwords need at least 12 characters and are stored as argon2id hashes in `app_user.password`. Setting one ends
+the user's browser sessions; every change is in the audit log (`user.create`, `user.set_password`,
+`user.clear_password`), never the password itself. Existing provider accounts can be given a password too, and keep
+their provider logins.
+
+Failed logins are limited per account and per client address (5 and 20 free failures, then a lockout that starts at
+30 seconds and doubles up to an hour). Behind a proxy the address comes from `X-Forwarded-For` as for the gateways,
+so the proxy must set it. The counts live in each server process: with several replicas each keeps its own, and a
+restart clears them. A locked-out user waits it out; there is no unlock command.
+
+For SSO, groups for roles, or two-factor login, run a small identity provider (Authelia, Dex, Kanidm) and use
+[generic OpenID Connect](#generic-openid-connect) instead.
 
 ## Roles and Connection Limits
 
@@ -850,7 +878,9 @@ no Django table, apart from regenerating sync tokens that collide (rare).
 ### Rollback
 
 The new migrations add tables, columns and indexes, so the previous Django image runs on the same database for one
-release. Stop the new container and start the old image; everyone is logged out once more. Changes made in between
+release. Stop the new container and start the old image; everyone is logged out once more. Local login passwords
+(`LOCAL_LOGIN`) stay in `app_user.password`, but Django has no password login, so accounts that only had a password
+can't log in until you move forward again. Changes made in between
 (new users, configs, merges) are kept, but roles, sessions and the audit log are invisible to Django. Sync tokens
 are the exception: they are stored hashed now (m0007), which can't be undone, so after a rollback **every desktop
 app stops syncing** until its user copies the token Django shows in Settings (Django shows the stored value, and
@@ -867,7 +897,7 @@ The log names the variable: `SECRET_KEY is invalid` (set one, or enable `DEBUG` 
 
 ### No login buttons
 
-No provider has all its variables set:
+No provider has all its variables set (and `LOCAL_LOGIN` is off):
 
 ```bash
 docker compose exec tabby printenv | grep SOCIAL_AUTH

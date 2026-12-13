@@ -170,6 +170,10 @@ impl Backend {
         })
     }
 
+    pub fn local_login(&self) -> bool {
+        self.settings.local_login
+    }
+
     pub async fn providers(&self) -> Vec<Provider> {
         oauth::providers(&self.settings)
             .into_iter()
@@ -271,6 +275,8 @@ impl Backend {
         let resolution = roles::resolve(&self.db, model.as_ref()).await?;
         Ok(AdminUserDetail {
             user: admin_user(d.summary),
+            has_password: model.as_ref().is_some_and(|m| tabby_core::passwords::is_usable(&m.password)),
+            local_login: self.settings.local_login,
             custom_connection_gateway: d.custom_connection_gateway,
             has_gateway_token: d.has_custom_gateway_token,
             social: d
@@ -315,6 +321,28 @@ impl Backend {
             custom_connection_gateway_token: patch.custom_connection_gateway_token,
         };
         Ok(admin_user(admin::update_user(&self.db, &actor, id, patch).await?))
+    }
+
+    /// The admin zone manages passwords only while they can be used; the CLI can prepare them beforehand.
+    fn local_login_on(&self) -> BResult<()> {
+        if self.settings.local_login { Ok(()) } else { Err(BackendError::new(400, "Local login is turned off.")) }
+    }
+
+    pub async fn admin_create_user(&self, viewer: &Viewer, username: String, email: String) -> BResult<AdminUser> {
+        self.local_login_on()?;
+        let (_, actor) = self.actor(viewer).await?;
+        Ok(admin_user(admin::create_local_user(&self.db, &actor, &username, &email).await?))
+    }
+
+    pub async fn admin_set_password(&self, viewer: &Viewer, id: i64, password: String) -> BResult<()> {
+        self.local_login_on()?;
+        let (_, actor) = self.actor(viewer).await?;
+        Ok(admin::set_password(&self.db, &actor, id, &password).await?)
+    }
+
+    pub async fn admin_clear_password(&self, viewer: &Viewer, id: i64) -> BResult<()> {
+        let (_, actor) = self.actor(viewer).await?;
+        Ok(admin::clear_password(&self.db, &actor, id).await?)
     }
 
     pub async fn admin_regenerate_token(&self, viewer: &Viewer, id: i64) -> BResult<String> {

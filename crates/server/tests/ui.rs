@@ -213,6 +213,41 @@ async fn admin_toggle_writes_an_audit_row() {
 }
 
 #[tokio::test]
+async fn local_login_form_and_admin_password() {
+    let _pages = common::rendering_pages().await;
+    let e = env_with(&[("LOCAL_LOGIN", "1")]).await;
+    let (status, h, body) = page(&e.app, "/login", &Who::Anonymous).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("autocomplete=\"current-password\""), "the form is rendered");
+    let cookies: Vec<_> = h.get_all(header::SET_COOKIE).iter().map(|v| v.to_str().unwrap().to_owned()).collect();
+    assert!(cookies.iter().any(|c| c.starts_with("XSRF-TOKEN=")), "the form's CSRF cookie: {cookies:?}");
+
+    let alice = make_staff(&e.db, "alice", true).await;
+    let bob = user::Entity::find().all(&e.db).await.unwrap().into_iter().find(|u| u.username == "bob").unwrap();
+    let key = session_for(&e.db, alice.id).await;
+    let form = format!("id={}&password=correct+horse+battery", bob.id);
+    let (status, body) = server_fn(&e.app, "/_sf/admin/set_password", &form, &Who::Session(&key), "same-origin").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let bob = user::Entity::find_by_id(bob.id).one(&e.db).await.unwrap().unwrap();
+    assert!(tabby_core::passwords::is_usable(&bob.password));
+    let (_, body) =
+        server_fn(&e.app, "/_sf/admin/audit", "actor=alice&action=user.&page=1", &Who::Session(&key), "same-origin")
+            .await;
+    let audit: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(audit["items"][0]["action"], "user.set_password");
+    assert!(!body.contains("correct horse"));
+
+    // Without LOCAL_LOGIN the page has no form and the admin zone sets no passwords
+    let off = env().await;
+    let (_, _, body) = page(&off.app, "/login", &Who::Anonymous).await;
+    assert!(!body.contains("current-password"));
+    let alice = make_staff(&off.db, "alice", true).await;
+    let key = session_for(&off.db, alice.id).await;
+    let (status, _) = server_fn(&off.app, "/_sf/admin/set_password", &form, &Who::Session(&key), "same-origin").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn b15_settings_disconnects_any_login_but_the_last() {
     let _pages = common::rendering_pages().await;
     let e = env().await;

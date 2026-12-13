@@ -705,7 +705,35 @@ async fn schema_round_trip_on_other_dialects() {
     for url in urls.split(',').map(str::trim).filter(|u| !u.is_empty()) {
         schema_round_trip(url).await;
         migrations_backfill(url).await;
+        local_passwords(url).await;
     }
+}
+
+/// Local accounts and passwords (plan §3.4a): the hash fits `app_user.password` and round-trips on every dialect.
+async fn local_passwords(url: &str) {
+    let db = db::connect(url).await.unwrap();
+    db::migrate(&db).await.unwrap();
+    let cli = Actor::cli();
+    let name = format!("local-{}", util::random_string(8).to_lowercase());
+    let u = create_local_user(&db, &cli, &name, "").await.unwrap();
+    assert!(crate::passwords::authenticate(&db, &name, "").await.unwrap().is_none(), "{url}");
+    set_password(&db, &cli, u.id, "correct horse battery").await.unwrap();
+    let found = crate::passwords::authenticate(&db, &name, "correct horse battery").await.unwrap();
+    assert_eq!(found.map(|f| f.id), Some(u.id), "{url}");
+    assert!(crate::passwords::authenticate(&db, &name, "wrong horse battery").await.unwrap().is_none(), "{url}");
+    crate::passwords::record_login(&db, u.id).await.unwrap();
+    clear_password(&db, &cli, u.id).await.unwrap();
+    assert!(crate::passwords::authenticate(&db, &name, "correct horse battery").await.unwrap().is_none(), "{url}");
+    let filter = AuditFilter { target_id: Some(u.id.to_string()), ..Default::default() };
+    let rows = audit::list(&db, &filter, PageRequest::default()).await.unwrap();
+    let actions: Vec<_> = rows.items.iter().rev().map(|e| e.action.as_str()).collect();
+    assert_eq!(actions, ["user.create", "user.set_password", "user.clear_password"], "{url}");
+    delete_user(&db, &cli, u.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn local_passwords_on_sqlite() {
+    local_passwords("sqlite::memory:").await;
 }
 
 /// What the migrations after m0005 do to existing rows (sessions, sync tokens, provider tokens). Rolls back to m0005 first, so safe on a used database.

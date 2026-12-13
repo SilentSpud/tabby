@@ -59,12 +59,12 @@ pub async fn get_providers() -> Result<Vec<Provider>, ServerFnError> {
     Ok(b.providers().await)
 }
 
-/// Whether the caller is signed in, so `/login` can redirect (F15).
+/// Whether the caller is signed in, so `/login` can redirect (F15), and what it offers otherwise.
 #[server(prefix = "/_sf", endpoint = "login_state")]
-pub async fn get_login_state() -> Result<(bool, Vec<Provider>), ServerFnError> {
+pub async fn get_login_state() -> Result<LoginState, ServerFnError> {
     let (b, v) = ctx::get()?;
     let logged_in = b.session_state(&v).await.map_err(ctx::err)?.user.is_some();
-    Ok((logged_in, b.providers().await))
+    Ok(LoginState { logged_in, providers: b.providers().await, local_login: b.local_login() })
 }
 
 #[server(prefix = "/_sf", endpoint = "select_config")]
@@ -148,6 +148,31 @@ pub mod admin {
     pub async fn regenerate_token(id: i64) -> Result<String, ServerFnError> {
         let (b, v) = ctx::get()?;
         b.admin_regenerate_token(&v, id).await.map_err(ctx::err)
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "local_login")]
+    pub async fn local_login() -> Result<bool, ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_me(&v).await.map_err(ctx::err)?;
+        Ok(b.local_login())
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "create_user")]
+    pub async fn create_user(username: String, email: String) -> Result<AdminUser, ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_create_user(&v, username, email).await.map_err(ctx::err)
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "set_password")]
+    pub async fn set_password(id: i64, password: String) -> Result<(), ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_set_password(&v, id, password).await.map_err(ctx::err)
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "clear_password")]
+    pub async fn clear_password(id: i64) -> Result<(), ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_clear_password(&v, id).await.map_err(ctx::err)
     }
 
     #[server(prefix = "/_sf/admin", endpoint = "delete_user")]
