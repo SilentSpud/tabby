@@ -114,7 +114,9 @@ mod tests {
         opts.cwd = Some(dir.path().to_string_lossy().into_owned());
         let (id, stream) = spawn(&registry, Arc::new(sink.clone()), opts).unwrap();
         let deadline = std::time::Instant::now() + T;
-        while process::children(stream.pid()).is_empty() && std::time::Instant::now() < deadline {
+        // Until it execs, the forked child still shows as the shell.
+        let is_sleep = |kids: &[process::ProcessInfo]| kids.first().is_some_and(|k| k.command.ends_with("sleep"));
+        while !is_sleep(&process::children(stream.pid())) && std::time::Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         // Before the true pid is resolved, children of the spawned shell are reported.
