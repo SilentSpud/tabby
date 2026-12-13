@@ -334,6 +334,7 @@ with the reason in the body. Frontend bugs are in §4.6.
 | B13 | A gateway that accepts TLS and never answers costs about 20 s (the websockets open timeout), then a 500, because `TimeoutError` isn't the `ConnectionError` the loop catches, so the other gateways are never tried. Errors are `print`ed | 5 s timeout per gateway, any failure moves on to the next, 503 when none answer, `tracing` warning without secrets |
 | B14 | Generic OIDC (`oidc`) is listed as a login button but 404s: `OpenIdConnectAuth` has no backend name in the locked social-core 4.1.0 | Working OIDC login (§3.4); no legacy rows to match |
 | B15 | Connecting a second GitHub account (Settings allows it, and B10 can do it too) makes every `/api/1/user` a 500: `social_auth.get(provider="github")` raises `MultipleObjectsReturned` | Sponsor check across all GitHub links; `github_username` from the oldest; Settings shows each link with a Disconnect button |
+| B16 | Config `content` is a DRF `CharField`, which trims, so YAML `\|+` block scalars lose their trailing lines on every sync (upstream #155) | Content stored as sent; `name` still trimmed |
 
 ### 3.7 Admin: web admin zone and CLI on one service layer
 
