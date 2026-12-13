@@ -13,13 +13,15 @@ export class SSHMultiplexerService {
     async addSession (session: SSHSession): Promise<void> {
         const state = { destroyed: false }
         let key: string|null = null
-        // Observe destruction before resolving a possibly asynchronous jump-host key.
-        const subscription = session.willDestroy$.subscribe(() => {
+        const forget = () => {
             state.destroyed = true
             if (key && this.sessions.get(key) === session) {
                 this.sessions.delete(key)
             }
-        })
+        }
+        // Observe destruction before resolving a possibly asynchronous jump-host key. `complete` also
+        // fires for a session destroyed already, whose `next` has gone by.
+        const subscription = session.willDestroy$.subscribe({ next: forget, complete: forget })
         try {
             key = await this.getMultiplexerKey(session.profile)
         } catch (error) {

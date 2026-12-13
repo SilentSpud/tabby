@@ -141,7 +141,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
                     })
                 } catch (err) {
                     // A failure on a reused connection is retried on a fresh one first
-                    if (!multiplex) {
+                    if (!multiplex || !this.reusedSession) {
                         this.notifications.error(
                             this.translate.instant(_('Could not set up port forward on {host}'), { host: jumpConnection.name }),
                             err.toString(),
@@ -175,9 +175,13 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
             this.startSpinner(this.translate.instant(_('Connecting')))
 
+            // Only this tab has the session until it is connected. `complete` also fires if the tab is closed already.
+            const starting = session
+            const tabSubscription = this.destroyed$.subscribe({ complete: () => void starting.destroy() })
             try {
                 await session.start()
             } finally {
+                tabSubscription.unsubscribe()
                 this.stopSpinner()
             }
 
@@ -220,6 +224,10 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         this.lastConnectError = null
         await super.initializeSession()
         const fail = (e: any) => {
+            if (!this.frontend) {
+                // The tab has been closed
+                return
+            }
             console.error('SSH session initialization failed', e)
             this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
             // Don't leave a dead tab: offer to try again. Only the user retries, even with
@@ -233,7 +241,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         } catch (e) {
             // Retrying a fresh connection only helps when a reused one failed: after a rejected
             // login it would just ask for the same credentials again
-            if (!this.reusedSession) {
+            if (!this.reusedSession || !this.frontend) {
                 fail(e)
                 return
             }
