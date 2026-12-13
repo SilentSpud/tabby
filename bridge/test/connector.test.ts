@@ -49,6 +49,23 @@ describe('handshake', () => {
   })
 })
 
+describe('host actions', () => {
+  test('lists and runs only what the page offers, and only while loaded', async () => {
+    const { bridge, connector } = await boot()
+    const ran: string[] = []
+    bridge.setHostActions(['settings', 'bogus', 'logout'])
+    bridge.onHostAction(action => ran.push(action))
+    expect(await connector.getHostActions()).toEqual(['settings', 'logout'])
+    await connector.runHostAction('logout')
+    await connector.runHostAction('admin')
+    expect(ran).toEqual(['logout'])
+    await bridge.unload()
+    expect(await connector.getHostActions()).toEqual([])
+    await connector.runHostAction('settings')
+    expect(ran).toEqual(['logout'])
+  })
+})
+
 describe('config load and save', () => {
   test('loads the content from the API once', async () => {
     const { connector, http } = await boot()

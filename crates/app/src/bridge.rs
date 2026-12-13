@@ -49,6 +49,10 @@ mod imp {
         fn on_limit_reached(this: &TabbyBridge, f: &JsValue);
         #[wasm_bindgen(method, js_name = onSaveFailed)]
         fn on_save_failed(this: &TabbyBridge, f: &JsValue);
+        #[wasm_bindgen(method, js_name = onHostAction)]
+        fn on_host_action(this: &TabbyBridge, f: &JsValue);
+        #[wasm_bindgen(method, js_name = setHostActions)]
+        fn set_host_actions_js(this: &TabbyBridge, actions: &js_sys::Array);
     }
 
     fn get() -> Option<TabbyBridge> {
@@ -122,11 +126,18 @@ mod imp {
         }
     }
 
+    /// What the terminal's Tabby Web settings tab may ask for (`HOST_ACTIONS` in bridge/src/protocol.ts).
+    pub fn set_host_actions(actions: &[&str]) {
+        let list: js_sys::Array = actions.iter().map(|a| JsValue::from_str(a)).collect();
+        when_ready(move |b| b.set_host_actions_js(&list));
+    }
+
     /// Registers the callbacks once; closures live for the page's lifetime.
     pub fn register(
         sockets: impl Fn(Vec<SocketInfo>) + 'static,
         limit: impl Fn() -> Promise + 'static,
         save_failed: impl Fn(String) + 'static,
+        host_action: impl Fn(String) + 'static,
     ) {
         when_ready(move |b| {
             let s = Closure::<dyn Fn(JsValue)>::new(move |list: JsValue| {
@@ -142,6 +153,11 @@ mod imp {
             });
             b.on_save_failed(f.as_ref());
             f.forget();
+            let h = Closure::<dyn Fn(JsValue)>::new(move |action: JsValue| {
+                host_action(action.as_string().unwrap_or_default());
+            });
+            b.on_host_action(h.as_ref());
+            h.forget();
         });
     }
 

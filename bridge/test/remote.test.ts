@@ -98,12 +98,30 @@ describe('terminal on its own origin', () => {
     expect(port.replies).toContainEqual({ socket: 1, event: 'close' })
   })
 
+  test('host actions go through the page', async () => {
+    const { bridge, win, iframe, ports } = await boot()
+    const ran: string[] = []
+    bridge.setHostActions(['configs', 'logout'])
+    bridge.onHostAction(action => ran.push(action))
+    win.dispatch({ data: REQUEST_CONNECTOR, source: iframe.contentWindow, origin: APP })
+    const port = ports[0]!
+    port.send({ id: 1, call: 'hostActions' })
+    port.send({ id: 2, call: 'hostAction', action: 'logout' })
+    // Not offered to this user
+    port.send({ id: 3, call: 'hostAction', action: 'admin' })
+    await tick()
+    expect(port.replies).toContainEqual({ id: 1, result: '["configs","logout"]' })
+    expect(port.replies).toContainEqual({ id: 2 })
+    expect(ran).toEqual(['logout'])
+  })
+
   test('malformed requests are dropped', () => {
     for (const bad of [
       null, 'loadConfig', { call: 'loadConfig' }, { id: 0, call: 'loadConfig' }, { id: 1, call: 'saveConfig' },
       { id: 1, call: 'saveConfig', content: 5 }, { call: 'createSocket' }, { call: 'createSocket', socket: -1 },
       { id: 1, call: 'connect', socket: 1, host: 'h', port: 70000 }, { call: 'write', socket: 1, data: [1] },
       { call: 'close', socket: 1, error: 5 }, { id: 1, call: 'fetch', url: '/api/1/user' },
+      { call: 'hostActions' }, { id: 1, call: 'hostAction' }, { id: 1, call: 'hostAction', action: 'navigate' },
     ]) {
       expect(parseRequest(bad)).toBeNull()
     }

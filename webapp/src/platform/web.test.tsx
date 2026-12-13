@@ -6,7 +6,7 @@ import {
 } from 'tabby-core'
 import { mount, settle, keydown } from '../../tabby/tabby-core/src/ui/test-utils'
 import {
-    WebBackend, WebPlatformService, createWebPlatform, detectConfigPlatform, resolveWebConnector, showContextMenu,
+    TabbyWebSettingsTab, TabbyWebSettingsTabProvider, WEB_CONNECTOR, WebBackend, WebPlatformService, createWebPlatform, detectConfigPlatform, resolveWebConnector, showContextMenu,
     type WebConnector, type WebConnectorSocket,
 } from './index'
 
@@ -88,6 +88,10 @@ describe('resolveWebConnector', () => {
                 const reply = (data: any) => queueMicrotask(() => port.onmessage?.({ data }))
                 if (message.call === 'loadConfig') {
                     reply({ id: message.id, result: 'from the page' })
+                } else if (message.call === 'hostActions') {
+                    reply({ id: message.id, result: '["configs","logout"]' })
+                } else if (message.call === 'hostAction') {
+                    reply({ id: message.id })
                 } else if (message.call === 'connect') {
                     reply({ id: message.id })
                     reply({ socket: message.socket, event: 'connect' })
@@ -119,6 +123,9 @@ describe('resolveWebConnector', () => {
         await new Promise(r => setTimeout(r, 5))
         expect(events).toEqual(['connect', 'data 7', 'close'])
         expect(received.map(m => m.call)).toEqual(['loadConfig', 'createSocket', 'connect', 'write'])
+        expect(await connector.getHostActions!()).toEqual(['configs', 'logout'])
+        await connector.runHostAction!('logout')
+        expect(received.at(-1)).toMatchObject({ call: 'hostAction', action: 'logout' })
     })
 
     it('rejects when no connector arrives', async () => {
@@ -340,5 +347,31 @@ describe('context menu', () => {
         expect(document.activeElement?.textContent).toBe('A')
         keydown(document.body, 'Escape')
         await settle()
+    })
+})
+
+describe('Tabby Web settings tab', () => {
+    it('offers the page controls and runs the one clicked', async () => {
+        const ran: string[] = []
+        const connector = {
+            ...fakeConnector(),
+            getHostActions: async () => ['configs', 'settings', 'logout'] as const,
+            runHostAction: async (action: string) => { ran.push(action) },
+        }
+        const { container, dispose } = mount(() => <TabbyWebSettingsTab />, [{ provide: WEB_CONNECTOR, useValue: connector }])
+        await settle()
+        const buttons = [...container.querySelectorAll('button')]
+        expect(buttons.map(b => b.textContent)).toEqual(['Manage configs', 'Account settings', 'Log out'])
+        buttons[2]!.click()
+        await settle()
+        expect(ran).toEqual(['logout'])
+        dispose()
+    })
+
+    it('is only registered when the page can run host actions', () => {
+        const providers = (c: WebConnector) => createWebPlatform(c).plugin.providers ?? []
+        const hasTab = (c: WebConnector) => providers(c).some((p: any) => p.useClass === TabbyWebSettingsTabProvider)
+        expect(hasTab(fakeConnector())).toBe(false)
+        expect(hasTab({ ...fakeConnector(), getHostActions: async () => [], runHostAction: async () => {} })).toBe(true)
     })
 })

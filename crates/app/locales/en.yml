@@ -28,8 +28,6 @@ main:
   save_hint: "To save profiles and settings, %{link}."
   save_hint_link: "log in"
   save_failed: "Couldn't save the config: %{message}"
-  hide_rail: "Hide the sidebar"
-  show_rail: "Show the sidebar"
 
 login:
   no_providers: "No authentication providers configured."

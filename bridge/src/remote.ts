@@ -1,13 +1,16 @@
 // The page's side of the connector for a terminal on another origin (`APP_ORIGIN`): what `__connector__` offers,
 // as messages on a MessagePort, so the app never shares this page's realm, cookies or API.
 // The app's side is webapp/src/platform/remote.ts; keep the two message shapes in step.
-import type { TabbyConnector, TabbySocket } from './protocol'
+import { isHostAction } from './protocol'
+import type { HostAction, TabbyConnector, TabbySocket } from './protocol'
 
 // app → page
 export type PortRequest =
   | { id: number, call: 'loadConfig' }
   | { id: number, call: 'saveConfig', content: string }
   | { id: number, call: 'connect', socket: number, host: string, port: number }
+  | { id: number, call: 'hostActions' }
+  | { id: number, call: 'hostAction', action: HostAction }
   | { call: 'createSocket', socket: number }
   | { call: 'write', socket: number, data: Uint8Array }
   | { call: 'close', socket: number, error?: string }
@@ -38,16 +41,20 @@ export function parseRequest (data: unknown): PortRequest | null {
     return null
   }
   const { call } = data
-  if ((call === 'loadConfig' || call === 'saveConfig' || call === 'connect') && !isId(data.id)) {
+  const unary = call === 'loadConfig' || call === 'saveConfig' || call === 'hostActions' || call === 'hostAction'
+  if ((unary || call === 'connect') && !isId(data.id)) {
     return null
   }
-  if (call !== 'loadConfig' && call !== 'saveConfig' && !isId(data.socket)) {
+  if (!unary && !isId(data.socket)) {
     return null
   }
   switch (call) {
     case 'loadConfig':
     case 'createSocket':
+    case 'hostActions':
       return data as PortRequest
+    case 'hostAction':
+      return isHostAction(data.action) ? data as PortRequest : null
     case 'saveConfig':
       return typeof data.content === 'string' ? data as PortRequest : null
     case 'connect':
@@ -91,6 +98,13 @@ export function serveConnector (connector: TabbyConnector, port: PortLike): { cl
         return
       case 'saveConfig':
         answer(req.id, connector.saveConfig(req.content).then(() => undefined))
+        return
+      case 'hostActions':
+        // A port reply carries a string
+        answer(req.id, connector.getHostActions().then(list => JSON.stringify(list)))
+        return
+      case 'hostAction':
+        answer(req.id, connector.runHostAction(req.action).then(() => undefined))
         return
       case 'createSocket': {
         if (sockets.has(req.socket) || sockets.size >= MAX_SOCKETS) {

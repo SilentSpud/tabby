@@ -19,6 +19,8 @@ import { WebBackend } from './backend'
 import { WEB_CONNECTOR, type WebConnector } from './connector'
 import { installWebSSH } from './ssh'
 import { webSerial } from './serial'
+import { TabbyWebSettingsTabProvider } from './hostActions'
+import { SettingsTabProvider } from 'tabby-settings'
 
 export { WebBackend, WebPlatformService, WebHostApp, WebHostWindow, ConsoleLogService, NullUpdaterService, WebConfigProvider }
 export { HTMLFileDownload } from './platform'
@@ -29,6 +31,7 @@ export * from './connector'
 export { CHOOSE_PORT_PATH, WebSerialAPI, WebSerialStream, webSerial } from './serial'
 export type { WebSerial, WebSerialPort } from './serial'
 export { createSSHIPC, gatewaySockets, installWebSSH } from './ssh'
+export { TabbyWebSettingsTab, TabbyWebSettingsTabProvider } from './hostActions'
 export type { OpenSocket, SSHIPC, SSHSocket } from './ssh'
 
 /** A browser tab has no screens to dock to */
@@ -75,6 +78,9 @@ export function createWebPlatform (connector: WebConnector): WebPlatform {
             { provide: HostAppService, useClass: WebHostApp },
             { provide: DockingService, useClass: WebDockingService },
             { provide: ConfigProvider, useClass: WebConfigProvider, multi: true },
+            ...connector.getHostActions
+                ? [{ provide: SettingsTabProvider, useClass: TabbyWebSettingsTabProvider, multi: true }]
+                : [],
         ],
         bootstrap (injector) {
             const translate = injector.get(TranslateService)

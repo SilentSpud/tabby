@@ -20,12 +20,22 @@ export interface TabbySocket {
   close: (error?: Error) => void
 }
 
+// The page's own controls, which the terminal's Tabby Web settings tab offers in place of the old rail.
+export const HOST_ACTIONS = ['configs', 'settings', 'admin', 'login', 'logout'] as const
+export type HostAction = typeof HOST_ACTIONS[number]
+
+export function isHostAction (x: unknown): x is HostAction {
+  return (HOST_ACTIONS as readonly unknown[]).includes(x)
+}
+
 // `window.__connector__` inside the terminal iframe.
 export interface TabbyConnector {
   loadConfig: () => Promise<string>
   saveConfig: (content: string) => Promise<void>
   getAppVersion: () => string
   createSocket: () => TabbySocket
+  getHostActions: () => Promise<HostAction[]>
+  runHostAction: (action: HostAction) => Promise<void>
 }
 
 // JSON text frames on the connection gateway's WebSocket; binary frames are the raw stream.

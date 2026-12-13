@@ -1,5 +1,6 @@
 import { CONNECTOR_READY, REQUEST_CONNECTOR } from './protocol'
-import type { TabbyConnector, TabbySocket } from './protocol'
+import { isHostAction } from './protocol'
+import type { HostAction, TabbyConnector, TabbySocket } from './protocol'
 import { serveConnector } from './remote'
 import type { PortLike } from './remote'
 import { GatewaySocket, asError } from './socket'
@@ -65,6 +66,7 @@ type SocketsListener = (sockets: SocketInfo[]) => void
 type LimitListener = () => Promise<boolean> | boolean
 type SavedListener = (configId: number, modifiedAt: string) => void
 type SaveFailedListener = (configId: number, message: string) => void
+type HostActionListener = (action: HostAction) => void
 
 interface PendingSave {
   content: string
@@ -87,6 +89,8 @@ export class Bridge {
   private limitListener: LimitListener | null = null
   private savedListener: SavedListener | null = null
   private saveFailedListener: SaveFailedListener | null = null
+  private hostActionListener: HostActionListener | null = null
+  private hostActions: HostAction[] = []
 
   constructor (private readonly env: BridgeEnv) {
     env.window.addEventListener('message', this.onMessage)
@@ -107,6 +111,15 @@ export class Bridge {
 
   onSaveFailed (fn: SaveFailedListener | null): void {
     this.saveFailedListener = fn
+  }
+
+  // What the terminal may ask the page to do; anything else it asks for is ignored.
+  setHostActions (actions: string[]): void {
+    this.hostActions = actions.filter(isHostAction)
+  }
+
+  onHostAction (fn: HostActionListener | null): void {
+    this.hostActionListener = fn
   }
 
   // Boots `version` with `configId` in the iframe. Saves still pending for the previous config are written first.
@@ -165,6 +178,16 @@ export class Bridge {
   }
 
   // Called by PageConnector.
+
+  listHostActions (): HostAction[] {
+    return [...this.hostActions]
+  }
+
+  runHostAction (action: HostAction): void {
+    if (this.hostActions.includes(action)) {
+      this.hostActionListener?.(action)
+    }
+  }
 
   async readConfig (options: LoadOptions): Promise<string> {
     if (options.temporary) {
@@ -386,6 +409,15 @@ export class PageConnector implements TabbyConnector {
     return this.options.version
   }
 
+  async getHostActions (): Promise<HostAction[]> {
+    return this.attached ? this.bridge.listHostActions() : []
+  }
+
+  async runHostAction (action: HostAction): Promise<void> {
+    if (this.attached) {
+      this.bridge.runHostAction(action)
+    }
+  }
 
   createSocket (): TabbySocket {
     return this.bridge.createSocket(this.options)

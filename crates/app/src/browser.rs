@@ -10,6 +10,17 @@ pub fn logout_everywhere() {
     post_then_home("/api/1/auth/logout-everywhere");
 }
 
+/// Full navigation once the terminal's pending saves are written.
+pub fn go_after_flush(_path: &'static str) {
+    #[cfg(feature = "hydrate")]
+    leptos::task::spawn_local(async move {
+        crate::bridge::flush().await;
+        if let Some(w) = web_sys::window() {
+            let _ = w.location().set_href(_path);
+        }
+    });
+}
+
 fn post_then_home(_path: &'static str) {
     #[cfg(feature = "hydrate")]
     leptos::task::spawn_local(async move {

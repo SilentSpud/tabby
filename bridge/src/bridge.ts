@@ -7,10 +7,10 @@ import type { WebSocketFactory } from './socket'
 export { Bridge, PageConnector, SAVE_DEBOUNCE_MS } from './connector'
 export type { BridgeEnv, IframeLike, LoadOptions, MessageEventLike, SocketInfo, WindowLike } from './connector'
 export type { GatewayCredentials } from './socket'
-export { CONNECTOR_READY, REQUEST_CONNECTOR } from './protocol'
+export { CONNECTOR_READY, HOST_ACTIONS, REQUEST_CONNECTOR, isHostAction } from './protocol'
 export { parseRequest, serveConnector } from './remote'
 export type { PortLike, PortReply, PortRequest } from './remote'
-export type { SocketOptions, TabbyConnector, TabbySocket } from './protocol'
+export type { HostAction, SocketOptions, TabbyConnector, TabbySocket } from './protocol'
 
 export function readCookie (cookies: string, name: string): string | null {
   for (const part of cookies.split(';')) {

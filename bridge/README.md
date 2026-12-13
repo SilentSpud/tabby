@@ -36,6 +36,7 @@ flush(): Promise<void>
 closeSocket(id: number): void
 listSockets(): SocketInfo[]
 copyTemporaryConfig(fromId: number, toId: number): void
+setHostActions(actions: HostAction[]): void  // 'configs' | 'settings' | 'admin' | 'login' | 'logout'
 
 interface LoadOptions {
   iframe: HTMLIFrameElement
@@ -59,6 +60,8 @@ interface SocketInfo { id: number, host: string, port: number, url: string | nul
 - `closeSocket` closes a connection as the connection list's close button did (Tabby sees "Connection closed by
   user").
 - `copyTemporaryConfig` gives an anonymous duplicate its own copy of the content (F10); only the bridge holds it.
+- `setHostActions` lists the page controls the terminal's Tabby Web settings tab may offer (the page has no rail);
+  the terminal can run only those.
 
 The bridge does **not** record `last_used_with_version`; the old `loadApp` PATCH belongs in Leptos's
 `select_config`.
@@ -72,6 +75,7 @@ onSockets(fn: (sockets: SocketInfo[]) => void): void              // called at o
 onLimitReached(fn: () => Promise<boolean> | boolean): void        // true: "skip once" and connect anyway
 onSaved(fn: (configId: number, modifiedAt: string) => void): void // after each successful PATCH
 onSaveFailed(fn: (configId: number, message: string) => void): void
+onHostAction(fn: (action: HostAction) => void): void              // one of setHostActions' list
 ```
 
 Without an `onLimitReached` callback a connection past the limit is refused. The "skip once" session flag
@@ -109,6 +113,8 @@ in `webapp/src/platform/remote.ts`); the app wraps it in a connector and sets it
 | `{call: 'createSocket', socket}` | `{socket, event: 'connect' \| 'close'}`, `{socket, event: 'data', data}`, `{socket, event: 'error', message}` |
 | `{id, call: 'connect', socket, host, port}` | `{id}` or `{id, error}` |
 | `{call: 'write', socket, data}`, `{call: 'close', socket, error?}` | |
+| `{id, call: 'hostActions'}` | `{id, result}`, the list as JSON |
+| `{id, call: 'hostAction', action}` | `{id}` |
 
 The page drops anything malformed. The app never sees the page, its cookies or a gateway token or relay ticket, and the port
 closes on the next `load`/`unload`.
@@ -121,6 +127,8 @@ closes on the next `load`/`unload`.
 | `saveConfig(content)` | `Promise<void>` | Resolves at once; `PATCH /api/1/configs/<id> {content}` after 1 s without another save, keyed to this load's config id (F12). Temporary configs: kept in the page |
 | `getAppVersion()` | `string` | `LoadOptions.version` |
 | `createSocket()` | socket | See below |
+| `getHostActions()` | `Promise<HostAction[]>` | `setHostActions`' list; empty once the next load detached this connector |
+| `runHostAction(action)` | `Promise<void>` | Calls `onHostAction` if the action is listed and this connector is still attached |
 
 A connector stays bound to its own load: after the next `load`, its saves are ignored instead of landing in the
 new config.

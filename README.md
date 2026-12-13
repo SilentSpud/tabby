@@ -20,9 +20,8 @@ connections through a [separate gateway service](https://github.com/Eugeny/tabby
 One binary, `tabby`, holds the REST API (`/api/1/`), the OAuth flow, the UI, the admin zone (`/admin`) and the
 command-line admin tools. It migrates the database at startup.
 
-For a terminal-only view, collapse the sidebar with the arrow under the logo (remembered per browser), or open
-`/?kiosk=1` to start without it, e.g. when embedding Tabby Web in another page. Either way a small tab on the left
-edge of the terminal brings the sidebar back.
+The terminal fills the page. Managing configs, account settings, the admin zone and logging in or out are under
+**Settings → Tabby Web** inside the terminal; while no terminal can load, a bar at the top of the page offers them.
 
 # Documentation
 

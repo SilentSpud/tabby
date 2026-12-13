@@ -19,6 +19,9 @@ export interface WebConnectorSocket {
     close (error?: Error): void
 }
 
+/** The page controls the terminal can ask for: bridge/src/protocol.ts `HOST_ACTIONS` */
+export type HostAction = 'configs' | 'settings' | 'admin' | 'login' | 'logout'
+
 /**
  * The object the page (bridge/src/connector.ts `PageConnector`) hands to the
  * app as `window.__connector__`. Only `loadConfig`, `saveConfig` and
@@ -29,6 +32,9 @@ export interface WebConnector {
     saveConfig (content: string): Promise<void>|void
     getAppVersion (): string
     createSocket? (): WebConnectorSocket
+    /** What the page lets the Tabby Web settings tab offer; pages older than the tab lack both */
+    getHostActions? (): Promise<HostAction[]>
+    runHostAction? (action: HostAction): Promise<void>
     /** Called with the root injector once all plugins have started (optional; used by tests and embedders) */
     onAppStarted? (injector: unknown): void
     [key: string]: any

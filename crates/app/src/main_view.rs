@@ -1,6 +1,6 @@
-//! `/`: the rail, the warnings and the terminal iframe (Angular's `MainComponent`).
+//! `/`: the terminal iframe and the warnings (Angular's `MainComponent`). The rail's controls live in the terminal's
+//! Tabby Web settings tab now (bridge host actions); the page shows them itself only while there is no terminal.
 use leptos::prelude::*;
-use leptos_router::hooks::use_query_map;
 
 use crate::api::{self, types::SessionState};
 use crate::browser;
@@ -9,8 +9,6 @@ use crate::state::AppCtx;
 use crate::ui::{ErrorLine, Fa, Icon};
 
 const VERSIONS_HELP: &str = "https://github.com/SilentSpud/tabby-web#building-the-tabby-app";
-/// localStorage key remembering a collapsed rail.
-const RAIL_HIDDEN: &str = "tabby-rail-hidden";
 
 #[component]
 pub fn MainView() -> impl IntoView {
@@ -51,53 +49,48 @@ fn Main(state: SessionState) -> impl IntoView {
 
     terminal_effect(ctx, iframe);
     #[cfg(feature = "hydrate")]
-    register_bridge(ctx, upgrade_open);
+    register_bridge(ctx, upgrade_open, config_open, settings_open);
 
     let logged_in = move || ctx.logged_in();
     let is_staff = move || ctx.user.with(|u| u.as_ref().is_some_and(|u| u.is_staff));
     let no_versions = move || ctx.versions.with(Vec::is_empty);
-    let rail = Rail::new();
+    // Same condition terminal_effect loads on, but readable during SSR so the bar doesn't flash
+    let has_terminal = move || ctx.active_config().is_some() && ctx.version.with(Option::is_some);
 
     view! {
-        <div class="main" class:main-rail-hidden=move || rail.hidden()>
-            <nav class="main-rail">
-                <img class="main-logo" src="/logo.svg" alt="Tabby" />
-                <button class="main-rail-btn main-rail-collapse" title=tr!("main.hide_rail") on:click=move |_| rail.hide()>
-                    <Fa i=Icon::ChevronLeft />
-                </button>
-                <div class="main-rail-spacer"></div>
-                <Show when=is_staff>
-                    <a class="main-rail-btn" href="/admin" rel="external" title=tr!("main.admin")>
-                        <Fa i=Icon::Shield class="fa-lg" />
-                    </a>
-                </Show>
-                <button class="main-rail-btn" title=tr!("main.manage_configs") on:click=move |_| config_open.set(true)>
-                    <Fa i=Icon::File class="fa-lg" />
-                </button>
-                <Show
-                    when=logged_in
-                    fallback=|| {
-                        view! {
-                            <a class="main-rail-btn main-rail-gap" href="/login" rel="external" title=tr!("main.log_in")>
-                                <Fa i=Icon::SignIn class="fa-lg" />
-                            </a>
-                        }
-                    }
-                >
-                    <button class="main-rail-btn" title=tr!("main.settings") on:click=move |_| settings_open.set(true)>
-                        <Fa i=Icon::Gear class="fa-lg" />
-                    </button>
-                    <button class="main-rail-btn main-rail-gap" title=tr!("main.log_out") on:click=|_| browser::logout()>
-                        <Fa i=Icon::SignOut class="fa-lg" />
-                    </button>
-                </Show>
-            </nav>
+        <div class="main">
             <div class="main-terminal">
-                // A thin tab on the left edge, so a hidden rail can't lock anyone out of settings and logout
-                <Show when=move || rail.hidden()>
-                    <button class="main-rail-peek" title=tr!("main.show_rail") on:click=move |_| rail.show()>
-                        <Fa i=Icon::ChevronRight />
-                    </button>
+                // Without a terminal nothing else offers these
+                <Show when=move || !has_terminal()>
+                    <nav class="main-bar">
+                        <img class="main-logo" src="/logo.svg" alt="Tabby" />
+                        <div class="main-bar-spacer"></div>
+                        <Show when=is_staff>
+                            <a class="main-bar-btn" href="/admin" rel="external" title=tr!("main.admin")>
+                                <Fa i=Icon::Shield class="fa-lg" />
+                            </a>
+                        </Show>
+                        <button class="main-bar-btn" title=tr!("main.manage_configs") on:click=move |_| config_open.set(true)>
+                            <Fa i=Icon::File class="fa-lg" />
+                        </button>
+                        <Show
+                            when=logged_in
+                            fallback=|| {
+                                view! {
+                                    <a class="main-bar-btn" href="/login" rel="external" title=tr!("main.log_in")>
+                                        <Fa i=Icon::SignIn class="fa-lg" />
+                                    </a>
+                                }
+                            }
+                        >
+                            <button class="main-bar-btn" title=tr!("main.settings") on:click=move |_| settings_open.set(true)>
+                                <Fa i=Icon::Gear class="fa-lg" />
+                            </button>
+                            <button class="main-bar-btn" title=tr!("main.log_out") on:click=|_| browser::logout()>
+                                <Fa i=Icon::SignOut class="fa-lg" />
+                            </button>
+                        </Show>
+                    </nav>
                 </Show>
                 // Serial profiles (Web Serial) and Ctrl+Shift+V; a cross-origin frame (APP_ORIGIN) gets neither by default
                 <iframe
@@ -141,52 +134,6 @@ fn Main(state: SessionState) -> impl IntoView {
     }
 }
 
-/// Whether the rail shows: `?kiosk=1` hides it for this page view only, the collapse button for this browser.
-#[derive(Clone, Copy)]
-struct Rail {
-    kiosk: bool,
-    /// Kiosk mode only: shown through the peek tab.
-    revealed: RwSignal<bool>,
-    collapsed: RwSignal<bool>,
-}
-
-impl Rail {
-    fn new() -> Self {
-        let kiosk = use_query_map().with_untracked(|q| q.get("kiosk").is_some_and(|v| kiosk_value(&v)));
-        let collapsed = RwSignal::new(false);
-        // localStorage only exists in the browser; reading it after hydration keeps the SSR markup matching
-        #[cfg(feature = "hydrate")]
-        Effect::new(move |_| collapsed.set(crate::browser::flag(false, RAIL_HIDDEN)));
-        Self { kiosk, revealed: RwSignal::new(false), collapsed }
-    }
-
-    fn hidden(self) -> bool {
-        if self.kiosk { !self.revealed.get() } else { self.collapsed.get() }
-    }
-
-    fn hide(self) {
-        if self.kiosk {
-            self.revealed.set(false);
-        } else {
-            crate::browser::set_flag(false, RAIL_HIDDEN);
-            self.collapsed.set(true);
-        }
-    }
-
-    fn show(self) {
-        if self.kiosk {
-            self.revealed.set(true);
-        } else {
-            crate::browser::clear_flag(false, RAIL_HIDDEN);
-            self.collapsed.set(false);
-        }
-    }
-}
-
-fn kiosk_value(v: &str) -> bool {
-    !matches!(v.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
-}
-
 /// Points the iframe at the active config and version whenever either changes. Browser only.
 fn terminal_effect(ctx: AppCtx, iframe: NodeRef<leptos::html::Iframe>) {
     #[cfg(feature = "hydrate")]
@@ -224,9 +171,14 @@ fn terminal_effect(ctx: AppCtx, iframe: NodeRef<leptos::html::Iframe>) {
     let _ = (ctx, iframe);
 }
 
-/// The bridge's callbacks: socket list, connection limit, failed saves.
+/// The bridge's callbacks: socket list, connection limit, failed saves, and the page controls the terminal offers.
 #[cfg(feature = "hydrate")]
-fn register_bridge(ctx: AppCtx, upgrade_open: RwSignal<bool>) {
+fn register_bridge(
+    ctx: AppCtx,
+    upgrade_open: RwSignal<bool>,
+    config_open: RwSignal<bool>,
+    settings_open: RwSignal<bool>,
+) {
     use crate::bridge;
     use crate::dialogs::upgrade::{SKIP_ACTIVE, UpgradeAnswer};
 
@@ -244,5 +196,25 @@ fn register_bridge(ctx: AppCtx, upgrade_open: RwSignal<bool>) {
             promise
         },
         move |message| ctx.error.set(Some(tr!("main.save_failed", message = message))),
+        move |action| match action.as_str() {
+            "configs" => config_open.set(true),
+            "settings" => settings_open.set(true),
+            "admin" => browser::go_after_flush("/admin"),
+            "login" => browser::go_after_flush("/login"),
+            "logout" => browser::logout(),
+            _ => {}
+        },
     );
+    Effect::new(move |_| {
+        let mut actions = vec!["configs"];
+        if ctx.user.with(|u| u.as_ref().is_some_and(|u| u.is_staff)) {
+            actions.push("admin");
+        }
+        if ctx.logged_in() {
+            actions.extend(["settings", "logout"]);
+        } else {
+            actions.push("login");
+        }
+        bridge::set_host_actions(&actions);
+    });
 }
