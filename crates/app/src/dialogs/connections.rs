@@ -3,7 +3,7 @@ use leptos::prelude::*;
 
 use crate::bridge;
 use crate::state::AppCtx;
-use crate::ui::{Fa, Icon};
+use crate::ui::{Icon, Nf};
 
 #[component]
 pub fn ConnectionList() -> impl IntoView {
@@ -12,13 +12,13 @@ pub fn ConnectionList() -> impl IntoView {
         <div class="list">
             <For each=move || ctx.sockets.get() key=|s| s.id let:socket>
                 <div class="list-row">
-                    <Fa i=Icon::Circle class="text-success" />
+                    <Nf i=Icon::Circle class="text-success" />
                     <div class="grow mono">
                         <div>{format!("{}:{}", socket.host, socket.port)}</div>
                         <div class="text-muted">{tr!("connections.via", url = socket.url.clone().unwrap_or_else(|| tr!("connections.custom_gateway")))}</div>
                     </div>
                     <button class="btn btn-link" title=tr!("connections.close") on:click=move |_| bridge::close_socket(socket.id)>
-                        <Fa i=Icon::Close />
+                        <Nf i=Icon::Close />
                     </button>
                 </div>
             </For>

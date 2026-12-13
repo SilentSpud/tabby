@@ -11,7 +11,7 @@ use leptos_router::components::{A, Outlet};
 use leptos_router::{LazyRoute, lazy_route};
 
 use crate::api::{self, types::AdminUser};
-use crate::ui::{Fa, Icon};
+use crate::ui::{Icon, Nf};
 
 /// A page as its own WASM chunk under `cargo leptos --split`: visitors who never open the admin zone never
 /// download it. Pages fetch their own data, so `data()` has nothing to start.
@@ -88,7 +88,7 @@ pub fn AdminLayout() -> impl IntoView {
 fn Section(href: &'static str, icon: Icon, label: String) -> impl IntoView {
     view! {
         <A href=href attr:class="adm-rail-item">
-            <Fa i=icon />
+            <Nf i=icon />
             <span>{label}</span>
         </A>
     }
@@ -103,7 +103,7 @@ fn Refused(message: String) -> impl IntoView {
                 <p>{message}</p>
                 <p class="text-muted">{tr!("admin.refused")}</p>
                 <a class="btn btn-secondary" href="/" rel="external">
-                    <Fa i=Icon::Back />
+                    <Nf i=Icon::Back />
                     <span>{tr!("common.back_to_tabby")}</span>
                 </a>
             </div>

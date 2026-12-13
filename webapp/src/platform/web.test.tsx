@@ -306,7 +306,7 @@ describe('context menu', () => {
         const items = [...menu.querySelectorAll<HTMLButtonElement>('.dropdown-item')]
         expect(items.map(x => x.textContent?.trim())).toEqual(['Copy', 'Disabled', 'Wrap', 'More', 'Nested'])
         expect(items[1].disabled).toBe(true)
-        expect(items[2].querySelector('.fa-check')).not.toBeNull()
+        expect(items[2].querySelector('.nf-fa-check')).not.toBeNull()
 
         items[3].dispatchEvent(new MouseEvent('mouseenter'))
         items[3].parentElement!.dispatchEvent(new MouseEvent('mouseenter'))

@@ -191,7 +191,7 @@ const DIFFS = [
   'Baselines are 1280×800 and 390×844; Leptos shots are 1440×900, 900×700 and 390×844, so compare layout, not pixels.',
   'Tabby runs in the iframe in both; the Leptos shots run a newer Tabby build than the baselines.',
   'Not captured on the real server: "no versions" and "no providers", which need a differently configured server.',
-  'Rail: same 64 px width, logo and icon sizes; icons are Font Awesome 6 shapes (slightly different gear and sign-in/out glyphs than FA 5). Staff users get an extra shield button above the config button.',
+  'Rail: same 64 px width, logo and icon sizes; icons are the Font Awesome glyphs of Symbols Nerd Font (slightly different gear and sign-in/out shapes than FA 5). Staff users get an extra shield button above the config button.',
   'Settings: the sync token gains a Regenerate button beside Copy (B5); the token field is masked in both captures.',
   'Dialogs are native <dialog> with a fade/slide-in; the backdrop is a flat 50% black like Bootstrap\'s.',
   'Font: Source Sans 3 (the maintained successor of Source Sans Pro) - letterforms are nearly identical.',

@@ -9,11 +9,11 @@ import { SettingsTabProvider } from 'tabby-settings'
 import { WEB_CONNECTOR, type HostAction, type WebConnector } from './connector'
 
 const LABELS: Record<HostAction, { icon: string, label: string }> = {
-    configs: { icon: 'fa-file', label: 'Manage configs' },
-    settings: { icon: 'fa-gear', label: 'Account settings' },
-    admin: { icon: 'fa-shield-halved', label: 'Admin' },
-    login: { icon: 'fa-right-to-bracket', label: 'Log in' },
-    logout: { icon: 'fa-right-from-bracket', label: 'Log out' },
+    configs: { icon: 'nf-fa-file', label: 'Manage configs' },
+    settings: { icon: 'nf-fa-gear', label: 'Account settings' },
+    admin: { icon: 'nf-fa-shield_halved', label: 'Admin' },
+    login: { icon: 'nf-fa-right_to_bracket', label: 'Log in' },
+    logout: { icon: 'nf-fa-right_from_bracket', label: 'Log out' },
 }
 
 export function TabbyWebSettingsTab (): JSX.Element {
@@ -26,7 +26,7 @@ export function TabbyWebSettingsTab (): JSX.Element {
         <div class='d-flex flex-column gap-2 align-items-start'>
             <For each={actions()}>{action =>
                 <button class='btn btn-secondary' onClick={() => void connector.runHostAction?.(action)}>
-                    <i class={['fas fa-fw me-2', LABELS[action].icon]} />
+                    <i class={['nf nf-fw me-2', LABELS[action].icon]} />
                     {t(LABELS[action].label)}
                 </button>
             }</For>
@@ -38,7 +38,7 @@ export function TabbyWebSettingsTab (): JSX.Element {
 @Injectable()
 export class TabbyWebSettingsTabProvider extends SettingsTabProvider {
     id = 'tabby-web'
-    icon = 'globe'
+    icon = 'nf-fa-globe'
     title = 'Tabby Web'
     // Ahead of the app's own tabs: these used to be one click away
     weight = -10

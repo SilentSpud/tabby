@@ -7,7 +7,7 @@ use crate::api;
 use crate::browser;
 use crate::logic;
 use crate::state::AppCtx;
-use crate::ui::{Dialog, DialogHeader, ErrorLine, Fa, Icon};
+use crate::ui::{Dialog, DialogHeader, ErrorLine, Icon, Nf};
 
 #[component]
 pub fn SettingsDialog(open: RwSignal<bool>) -> impl IntoView {
@@ -77,11 +77,11 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
                 <h5>{tr!("settings.logins")}</h5>
                 <LoginList error />
                 {user.is_sponsor.then(|| view! {
-                    <div class="alert alert-success"><Fa i=Icon::Check /><div>{tr!("settings.sponsor_thanks")}</div></div>
+                    <div class="alert alert-success"><Nf i=Icon::Check /><div>{tr!("settings.sponsor_thanks")}</div></div>
                 })}
                 <Show when=move || ctx.github_login && !has_github()>
                     <a class="btn btn-info" href="/api/1/auth/social/login/github" rel="external">
-                        <Fa i=Icon::Github />
+                        <Nf i=Icon::Github />
                         <span>{tr!("settings.connect_github")}</span>
                     </a>
                 </Show>
@@ -94,7 +94,7 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
                         <div class="row">
                             <small class="text-muted grow">{tr!("settings.sync_hidden")}</small>
                             <button class="btn btn-dark" title=tr!("settings.regenerate") on:click=move |_| confirm_regen.set(true)>
-                                <Fa i=Icon::Rotate />
+                                <Nf i=Icon::Rotate />
                                 <span>{tr!("settings.regenerate")}</span>
                             </button>
                         </div>
@@ -106,11 +106,11 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
                             <label for="dlg-sync-token">{tr!("settings.sync_token")}</label>
                         </div>
                         <button class="btn btn-dark" title=tr!("settings.copy") on:click=move |_| browser::copy_to_clipboard(sync_token.get_untracked().unwrap_or_default())>
-                            <Fa i=Icon::Copy />
+                            <Nf i=Icon::Copy />
                         </button>
                     </div>
                     <div class="alert alert-warning dlg-confirm">
-                        <Fa i=Icon::Warning />
+                        <Nf i=Icon::Warning />
                         <div class="grow">{tr!("settings.sync_once")}</div>
                     </div>
                 </Show>
@@ -126,7 +126,7 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
                 <h5>{tr!("settings.sessions")}</h5>
                 <small class="text-muted d-block mb-2">{tr!("settings.sessions_help")}</small>
                 <button class="btn btn-secondary" on:click=move |_| confirm_logout.set(true)>
-                    <Fa i=Icon::SignOut />
+                    <Nf i=Icon::SignOut />
                     <span>{tr!("settings.log_out_everywhere")}</span>
                 </button>
                 <Show when=move || confirm_logout.get()>
@@ -180,11 +180,11 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
                 <h5>{tr!("settings.about")}</h5>
                 <div class="row-wrap">
                     <a class="btn btn-secondary" href="https://github.com/SilentSpud/tabby-web" target="_blank" rel="noopener">
-                        <Fa i=Icon::Github />
+                        <Nf i=Icon::Github />
                         <span>"SilentSpud/tabby-web"</span>
                     </a>
                     <a class="btn btn-secondary" href="https://github.com/SilentSpud/tabby" target="_blank" rel="noopener">
-                        <Fa i=Icon::Github />
+                        <Nf i=Icon::Github />
                         <span>"SilentSpud/tabby"</span>
                     </a>
                 </div>
@@ -225,7 +225,7 @@ fn LoginList(error: RwSignal<Option<String>>) -> impl IntoView {
         <ul class="login-list">
             <For each=move || ctx.links.get() key=|l| l.id let:link>
                 <li>
-                    <Fa i=Icon::for_provider(link.provider.split('-').next().unwrap_or_default()) />
+                    <Nf i=Icon::for_provider(link.provider.split('-').next().unwrap_or_default()) />
                     <span class="grow">
                         <span class="text-muted">{link.provider.clone()} " "</span>
                         <strong>{link.label.clone()}</strong>

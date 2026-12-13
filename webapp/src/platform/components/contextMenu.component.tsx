@@ -63,7 +63,7 @@ function MenuItems (props: { items: MenuItemOptions[], onPick: (item: MenuItemOp
                         onClick={e => placeSubmenu(e.currentTarget.parentElement!)}
                     >
                         <span class='label'>{item.label}</span>
-                        <i class='fas fa-fw fa-caret-right ms-auto' />
+                        <i class='nf nf-fw nf-fa-caret_right ms-auto' />
                     </button>
                     <div class='dropdown-menu context-menu' role='menu'>
                         <MenuItems items={item.submenu} onPick={props.onPick} />
@@ -79,7 +79,7 @@ function MenuItems (props: { items: MenuItemOptions[], onPick: (item: MenuItemOp
                     onClick={() => props.onPick(item)}
                 >
                     <Show when={item.checked !== undefined}>
-                        <i class={['fas', 'fa-fw', item.checked ? 'fa-check' : '']} />
+                        <i class={['nf', 'nf-fw', { 'nf-fa-check': item.checked }]} />
                     </Show>
                     <span class='label'>{item.label}</span>
                     <Show when={item.sublabel}>

@@ -6,7 +6,7 @@ use leptos_router::hooks::use_params_map;
 use super::{AdminMe, Pager, TypedConfirm, short_time, yes_no};
 use crate::api::{self, admin, types::*};
 use crate::logic;
-use crate::ui::{ErrorLine, Fa, Icon};
+use crate::ui::{ErrorLine, Icon, Nf};
 
 #[component]
 pub fn Users() -> impl IntoView {
@@ -172,7 +172,7 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
 
     view! {
         <header class="adm-header">
-            <a class="btn btn-link" href="/admin/users" title=tr!("admin.users.all")><Fa i=Icon::Back /></a>
+            <a class="btn btn-link" href="/admin/users" title=tr!("admin.users.all")><Nf i=Icon::Back /></a>
             <h3>{d.user.username.clone()}</h3>
             <span class="text-muted mono">"#" {id} " · " {d.user.email.clone()}</span>
         </header>
@@ -213,7 +213,7 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                         Err(e) => error.set(Some(api::error_text(&e))),
                     }
                 })>
-                    <Fa i=Icon::Rotate /><span>{tr!("admin.users.regenerate")}</span>
+                    <Nf i=Icon::Rotate /><span>{tr!("admin.users.regenerate")}</span>
                 </button>
                 <Show when=move || new_token.with(Option::is_some)>
                     <p class="mono adm-token">{move || new_token.get().unwrap_or_default()}</p>
@@ -239,7 +239,7 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                                     <td>{s.provider.clone()}</td>
                                     <td class="mono">{s.uid.clone()}</td>
                                     <td class="mono">{s.groups_refreshed_at.as_deref().map(short_time).unwrap_or_else(|| "–".into())}</td>
-                                    <td><button class="btn btn-link btn-sm" title=tr!("common.disconnect") on:click=move |_| run(Box::pin(admin::delete_social(id, sid)))><Fa i=Icon::Close /></button></td>
+                                    <td><button class="btn btn-link btn-sm" title=tr!("common.disconnect") on:click=move |_| run(Box::pin(admin::delete_social(id, sid)))><Nf i=Icon::Close /></button></td>
                                 </tr>
                             }
                         }).collect_view()}
@@ -260,7 +260,7 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                                     <td class="mono">{format!("{} B", c.size)}</td>
                                     <td class="mono">{c.last_used_with_version.clone().unwrap_or_default()}</td>
                                     <td class="mono">{short_time(&c.modified_at)}</td>
-                                    <td><button class="btn btn-link btn-sm" title=tr!("admin.users.delete_config") on:click=move |_| run(Box::pin(admin::delete_config(cid)))><Fa i=Icon::Trash /></button></td>
+                                    <td><button class="btn btn-link btn-sm" title=tr!("admin.users.delete_config") on:click=move |_| run(Box::pin(admin::delete_config(cid)))><Nf i=Icon::Trash /></button></td>
                                 </tr>
                             }
                         }).collect_view()}
@@ -274,7 +274,7 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                 <h5>{tr!("admin.users.delete")}</h5>
                 <p class="text-muted">{tr!("admin.users.delete_help")}</p>
                 <button class="btn btn-danger btn-sm" on:click=move |_| delete_open.set(true)>
-                    <Fa i=Icon::Trash /><span>{tr!("admin.users.delete")}</span>
+                    <Nf i=Icon::Trash /><span>{tr!("admin.users.delete")}</span>
                 </button>
             </section>
         </div>

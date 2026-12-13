@@ -3,7 +3,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use crate::api::{self, admin, types::*};
-use crate::ui::{ErrorLine, Fa, Icon};
+use crate::ui::{ErrorLine, Icon, Nf};
 
 #[component]
 pub fn Gateways() -> impl IntoView {
@@ -70,7 +70,7 @@ pub fn Gateways() -> impl IntoView {
                                                         Err(e) => error.set(Some(api::error_text(&e))),
                                                     }
                                                 })>
-                                                    <Fa i=Icon::Plug /><span>{tr!("admin.gateways.probe")}</span>
+                                                    <Nf i=Icon::Plug /><span>{tr!("admin.gateways.probe")}</span>
                                                 </button>
                                                 {move || probes.with(|p| p.get(&id).cloned()).map(|r| view! {
                                                     <span class=if r.ok { "text-success" } else { "text-danger" }>{format!(" {} ({} ms)", r.message, r.millis)}</span>
@@ -78,7 +78,7 @@ pub fn Gateways() -> impl IntoView {
                                             </td>
                                             <td>
                                                 <button class="btn btn-link btn-sm" title=tr!("common.remove") on:click=move |_| spawn_local(async move { done(admin::delete_gateway(id).await) })>
-                                                    <Fa i=Icon::Trash />
+                                                    <Nf i=Icon::Trash />
                                                 </button>
                                             </td>
                                         </tr>
@@ -98,7 +98,7 @@ pub fn Gateways() -> impl IntoView {
                 <label class="adm-field"><span>{tr!("admin.gateways.port")}</span><input class="input mono" type="text" inputmode="numeric" bind:value=port /></label>
                 <label class="adm-field"><span>{tr!("admin.gateways.admin_port")}</span><input class="input mono" type="text" inputmode="numeric" bind:value=admin_port /></label>
             </div>
-            <button class="btn btn-primary btn-sm" on:click=add><Fa i=Icon::Plus /><span>{tr!("admin.gateways.add")}</span></button>
+            <button class="btn btn-primary btn-sm" on:click=add><Nf i=Icon::Plus /><span>{tr!("admin.gateways.add")}</span></button>
         </section>
     }
 }
