@@ -20,6 +20,41 @@ use tower_http::timeout::TimeoutBody;
 /// How long open requests get to finish after the shutdown signal.
 const DRAIN: Duration = Duration::from_secs(10);
 
+/// Resolves on the first stop request: SIGINT or SIGTERM (`docker stop`, Kubernetes, systemd), or Ctrl+C,
+/// Ctrl+Break or closing the console on Windows. The handlers are installed before it returns, so a signal that
+/// arrives before the future is first polled still drains instead of killing the process.
+pub fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut int = signal(SignalKind::interrupt())?;
+        let mut term = signal(SignalKind::terminate())?;
+        Ok(async move {
+            let name = tokio::select! {
+                _ = int.recv() => "SIGINT",
+                _ = term.recv() => "SIGTERM",
+            };
+            tracing::info!("{name}: shutting down");
+        })
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows;
+        let mut c = windows::ctrl_c()?;
+        let mut brk = windows::ctrl_break()?;
+        // Windows ends the process a few seconds after a close event, whatever the drain has left
+        let mut close = windows::ctrl_close()?;
+        Ok(async move {
+            let name = tokio::select! {
+                _ = c.recv() => "Ctrl+C",
+                _ = brk.recv() => "Ctrl+Break",
+                _ = close.recv() => "console close",
+            };
+            tracing::info!("{name}: shutting down");
+        })
+    }
+}
+
 /// Serves `app` until `shutdown` resolves. Upgraded connections (WebSockets) are past the header and body
 /// timeouts, which only apply to reading requests: responses can stream for as long as they like.
 pub async fn run(listener: TcpListener, app: Router, timeouts: HttpTimeouts, shutdown: impl Future<Output = ()>) {

@@ -153,8 +153,6 @@ ENV PORT=8080 \
 EXPOSE 8080
 # /readyz on PORT through the binary itself: the slim image has no curl. The start period covers migrations
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD ["tabby", "healthcheck"]
-# The server shuts down gracefully on SIGINT only
-STOPSIGNAL SIGINT
 # Starts as root to fix up volumes from older images, then `tabby` runs as the tabby user
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["tabby", "serve"]
