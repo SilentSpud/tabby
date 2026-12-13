@@ -133,8 +133,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
-      # The SSH client (scripts/ssh-wasm.mjs); clang is on the runner. The version is
-      # crates/tabby-ssh-web's pin; without wasm-opt it is just bigger.
+      # ring compiles C for wasm32 with clang, which not every runner image has
+      - run: command -v clang || (sudo apt-get update && sudo apt-get install -y --no-install-recommends clang)
+      # The SSH client (scripts/ssh-wasm.mjs). The version is crates/tabby-ssh-web's pin; without wasm-opt
+      # it is just bigger.
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
