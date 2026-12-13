@@ -470,7 +470,26 @@ Works with Keycloak, Authentik, Authelia, Dex, Okta and any other OIDC provider 
 4. Optional: `SOCIAL_AUTH_OIDC_NAME` for the button text, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` if groups aren't in
    `groups`
 
+The discovery document's `issuer` must equal `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` (a trailing slash aside), as OIDC
+Discovery requires; a mismatch fails the login with an error in the log. Only keys marked for signing (`use` `sig` or
+absent) whose algorithm fits the ID token's are used, so a JWKS that also lists encryption keys (Keycloak's) works.
+
 Generic OIDC never worked on the Django version, so there are no old accounts to match.
+
+#### Forgejo and Codeberg
+
+Not yet tested against a real Forgejo or Codeberg; this follows their documented OIDC provider. Gitea should work the
+same way.
+
+1. In Forgejo, **Settings → Applications → Manage OAuth2 applications** (an organisation's or the site
+   administrator's settings work too): create an application with the redirect URI
+   `https://tabby.example.com/api/1/auth/social/complete/oidc/`, and keep it confidential
+2. `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` is the instance's root URL, e.g. `https://codeberg.org` or
+   `https://forgejo.example.com`; its discovery document is at `/.well-known/openid-configuration`
+3. `SOCIAL_AUTH_OIDC_KEY` and `SOCIAL_AUTH_OIDC_SECRET` are the application's client ID and secret, and
+   `SOCIAL_AUTH_OIDC_NAME=Codeberg` (or `Forgejo`) labels the button
+
+Tabby asks for `openid profile email`, so Forgejo sends no `groups` claim and roles can't match its teams.
 
 ### Accounts and email addresses
 

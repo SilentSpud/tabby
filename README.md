@@ -93,7 +93,7 @@ exactly as shown, trailing slash included.
 | Microsoft (any account) | `SOCIAL_AUTH_MICROSOFT_GRAPH_KEY`, `SOCIAL_AUTH_MICROSOFT_GRAPH_SECRET` | `/api/1/auth/social/complete/microsoft-graph/` |
 | Azure AD (one tenant) | `SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_KEY`, `_SECRET`, `_TENANT_ID` | `/api/1/auth/social/complete/azuread-tenant-oauth2/` |
 | Auth0 | `SOCIAL_AUTH_AUTH0_DOMAIN`, `SOCIAL_AUTH_AUTH0_KEY`, `SOCIAL_AUTH_AUTH0_SECRET`, optional `SOCIAL_AUTH_AUTH0_GROUPS_CLAIM` | `/api/1/auth/social/complete/auth0/` |
-| Generic OIDC | `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT`, `SOCIAL_AUTH_OIDC_KEY`, `SOCIAL_AUTH_OIDC_SECRET`, optional `SOCIAL_AUTH_OIDC_NAME`, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` | `/api/1/auth/social/complete/oidc/` |
+| Generic OIDC (Keycloak, Authentik, Forgejo/Codeberg…) | `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT`, `SOCIAL_AUTH_OIDC_KEY`, `SOCIAL_AUTH_OIDC_SECRET`, optional `SOCIAL_AUTH_OIDC_NAME`, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` | `/api/1/auth/social/complete/oidc/` |
 
 Prefix each callback with your public origin, e.g. `https://tabby.example.com/api/1/auth/social/complete/github/`.
 Behind a reverse proxy the server builds that origin from `BACKEND_URL` if set, else from `X-Forwarded-Proto` and
@@ -103,6 +103,8 @@ Behind a reverse proxy the server builds that origin from `BACKEND_URL` if set, 
 Generic OIDC works with any OpenID Connect provider (Keycloak, Authentik, Authelia, Dex, Okta…).
 `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` is the issuer URL, the part before `/.well-known/openid-configuration`, and
 `SOCIAL_AUTH_OIDC_NAME` sets the button text (default `SSO`). Multi-factor authentication is up to the provider.
+Forgejo and Codeberg should work as generic OIDC with the instance's root URL as the endpoint, but haven't been tested
+against a real instance yet ([recipe](docs/DEPLOYMENT.md#forgejo-and-codeberg)).
 
 # Administration
 
