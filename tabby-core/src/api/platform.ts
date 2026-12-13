@@ -139,6 +139,18 @@ export class DirectoryUpload {
 
 export type PlatformTheme = 'light'|'dark'
 
+/** The `tabby` command as a symlink the app manages (macOS, the Linux AppImage) */
+export interface CLICommandStatus {
+    /** e.g. `/usr/local/bin/tabby` */
+    link: string
+    target: string
+    installed: boolean
+    /** Something else already has the link's name */
+    conflict: boolean
+    /** The link's folder is on PATH */
+    onPath: boolean
+}
+
 export abstract class PlatformService {
     supportsWindowControls = false
 
@@ -255,6 +267,19 @@ export abstract class PlatformService {
     }
 
     async uninstallShellIntegration (): Promise<void> {
+        throw new Error('Not implemented')
+    }
+
+    /** `null` where the app doesn't manage the command (the installer or package does) */
+    async getCLICommandStatus (): Promise<CLICommandStatus|null> {
+        return null
+    }
+
+    async installCLICommand (): Promise<CLICommandStatus> {
+        throw new Error('Not implemented')
+    }
+
+    async uninstallCLICommand (): Promise<CLICommandStatus> {
         throw new Error('Not implemented')
     }
 

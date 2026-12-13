@@ -43,6 +43,19 @@ pub unsafe fn set_opacity(hwnd: *mut c_void, opacity: f64) -> windows::core::Res
     SetLayeredWindowAttributes(hwnd, COLORREF(0), (opacity.clamp(0.0, 1.0) * 255.0).round() as u8, LWA_ALPHA)
 }
 
+/// Release builds are GUI-subsystem programs, so `tabby --help` in a terminal prints nothing
+/// unless it borrows the terminal's console. Output that is already redirected is left alone.
+pub fn attach_parent_console() {
+    use windows::Win32::System::Console::{AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_OUTPUT_HANDLE};
+    // SAFETY: plain Win32 calls without pointers.
+    unsafe {
+        if GetStdHandle(STD_OUTPUT_HANDLE).is_ok_and(|h| !h.is_invalid() && !h.0.is_null()) {
+            return;
+        }
+        let _ = AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
+
 /// Set the process's AppUserModelID (Electron's `app.setAppUserModelId`). It must match the
 /// ID the installer writes into Tabby's shortcuts (the bundle identifier), or windows that get a
 /// taskbar button later split from the pinned icon and the jump list is saved under another ID.

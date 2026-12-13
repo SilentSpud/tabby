@@ -46,6 +46,24 @@ pub fn app_ready<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState
     }
 }
 
+/// Whether `tabby` is linked onto PATH; `None` where the app doesn't manage that (Windows:
+/// the installer; deb/rpm: `/usr/bin`).
+#[tauri::command]
+pub fn cli_command_status() -> Option<crate::cli_command::CliCommandStatus> {
+    crate::cli_command::status()
+}
+
+/// Link `tabby` onto PATH, behind the system's password prompt on macOS.
+#[tauri::command]
+pub async fn cli_command_install() -> Result<crate::cli_command::CliCommandStatus> {
+    tauri::async_runtime::spawn_blocking(crate::cli_command::install).await.map_err(|e| Error::other(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn cli_command_uninstall() -> Result<crate::cli_command::CliCommandStatus> {
+    tauri::async_runtime::spawn_blocking(crate::cli_command::uninstall).await.map_err(|e| Error::other(e.to_string()))?
+}
+
 /// `app:new-window`. Returns the new window's label.
 #[tauri::command]
 pub fn app_new_window<R: Runtime>(app: AppHandle<R>, hidden: Option<bool>) -> Result<String> {

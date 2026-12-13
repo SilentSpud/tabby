@@ -53,3 +53,6 @@ _version: 1
 # "Start minimized":
 # "Show version number":
 # "Show help":
+
+# macOS password prompt of Settings > "tabby" command
+# "Tabby wants to change the 'tabby' command in /usr/local/bin.":
