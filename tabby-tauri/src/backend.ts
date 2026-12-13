@@ -352,6 +352,7 @@ class TauriStreamsAPI implements StreamsAPI {
             cols: options.cols,
             rows: options.rows,
             useConptyDll: options.useConptyDll ?? false,
+            elevated: options.elevated ?? false,
             onData: stream.dataChannel,
             onEvent: stream.eventChannel,
         }))

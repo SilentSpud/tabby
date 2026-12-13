@@ -2,8 +2,7 @@
   "bundle": {
     "targets": ["nsis"],
     "resources": {
-      "../extras/clink/": "extras/clink/",
-      "../extras/UAC.exe": "extras/UAC.exe"
+      "../extras/clink/": "extras/clink/"
     },
     "windows": {
       "digestAlgorithm": "sha256",

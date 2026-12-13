@@ -109,6 +109,7 @@ export class Session extends BaseSession {
                 // The bundled ConPTY passes VT mouse tracking through to fullscreen TUIs,
                 // which the one built into Windows swallows. It needs Windows 10 2004+.
                 useConptyDll: this.config.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED),
+                elevated: options.elevated ?? false,
             }
 
             try {

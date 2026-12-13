@@ -6371,11 +6371,13 @@ dependencies = [
  "parking_lot",
  "portable-pty",
  "serde",
+ "serde_json",
  "sysinfo",
  "tabby-stream",
  "tauri",
  "tempfile",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6445,6 +6447,7 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "sysinfo",
+ "tabby-pty",
  "tabby-stream",
  "tauri",
  "tempfile",

@@ -28,7 +28,9 @@ app-shell gaps left by rust-core, ts-backend, core-api, stream-unify and ui-core
 - **`run` arguments.** The Rust parser treats flags after `run` as Tabby flags (`run htop -d`
   gives `command: ["htop"], debug: true`), as rust-core's tests say. Use `run -- htop -d`. The
   TS fallback parser keeps everything after `run`.
-- **UAC: one design.** Elevated tabs work as in Electron: `TauriUACService` patches the session
+- **UAC: one design.** (Superseded on 2026-12-12: elevated tabs now run through the app's own
+  executable, `tabby --uac-host`, and `UAC.exe` is gone. See `crates/tabby-pty/src/elevated.rs`.)
+  At the time, elevated tabs worked as in Electron: `TauriUACService` patches the session
   so `pty_spawn` runs `UAC.exe <command> <args>`.
   - The helper path comes from Rust: `app_info().uacHelperPath`, resolved with the same lookup as
     `uac_available`.

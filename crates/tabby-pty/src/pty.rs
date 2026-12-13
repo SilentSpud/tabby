@@ -1,5 +1,6 @@
 //! A local pseudo-terminal as a [`StreamBackend`].
 
+use crate::elevated::Control;
 use crate::process;
 use parking_lot::{Condvar, Mutex};
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
@@ -22,7 +23,7 @@ const EXIT_GRACE: Duration = Duration::from_secs(1);
 pub const TRUE_PID_DELAY: Duration = Duration::from_secs(2);
 
 /// Options for [`spawn`], the payload of `pty_spawn` minus the channels.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpawnOptions {
     pub command: String,
@@ -34,6 +35,10 @@ pub struct SpawnOptions {
     pub env: Option<HashMap<String, String>>,
     pub cols: Option<u16>,
     pub rows: Option<u16>,
+    /// Windows: run elevated ("Run as administrator"), through Tabby's own executable in its
+    /// elevated host mode (see [`crate::elevated`]).
+    #[serde(default)]
+    pub elevated: bool,
 }
 
 /// Result of `pty_spawn`.
@@ -55,7 +60,9 @@ pub struct PtyStream {
     pid: u32,
     master: Mutex<Option<Box<dyn MasterPty + Send>>>,
     writer: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
-    killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    killer: Mutex<Option<Box<dyn ChildKiller + Send + Sync>>>,
+    /// Elevated terminals: resizes and kills go to the elevated host over its control pipe.
+    control: Option<Control>,
     exited: AtomicBool,
     true_pid: OnceLock<u32>,
 }
@@ -165,6 +172,12 @@ impl StreamBackend for PtyStream {
         if cols == 0 || rows == 0 {
             return Err(Error::invalid_argument("terminal size must be positive"));
         }
+        if let Some(control) = &self.control {
+            if self.has_exited() {
+                return Ok(());
+            }
+            return control.resize(cols, rows);
+        }
         match &*self.master.lock() {
             Some(m) => m
                 .resize(PtySize {
@@ -189,6 +202,10 @@ impl StreamBackend for PtyStream {
         if self.has_exited() {
             return Ok(());
         }
+        if let Some(control) = &self.control {
+            let _ = signal;
+            return control.kill();
+        }
         #[cfg(unix)]
         if self.pid != 0 {
             let sig = match signal {
@@ -206,7 +223,10 @@ impl StreamBackend for PtyStream {
             return Ok(());
         }
         let _ = signal;
-        self.killer.lock().kill().map_err(Into::into)
+        match &mut *self.killer.lock() {
+            Some(killer) => killer.kill().map_err(Into::into),
+            None => Ok(()),
+        }
     }
 
     fn as_any(self: Arc<Self>) -> Arc<dyn std::any::Any + Send + Sync> {
@@ -214,25 +234,11 @@ impl StreamBackend for PtyStream {
     }
 }
 
-/// Spawn `options.command` in a new pty and register it as a stream.
-pub fn spawn(
-    registry: &StreamRegistry,
-    sink: Arc<dyn StreamSink>,
-    options: SpawnOptions,
-) -> Result<(u32, Arc<PtyStream>)> {
+/// The command line, environment and working directory of `options` for portable-pty.
+pub(crate) fn command_builder(options: &SpawnOptions) -> Result<CommandBuilder> {
     if options.command.is_empty() {
         return Err(Error::invalid_argument("no command given"));
     }
-    let size = PtySize {
-        rows: options.rows.filter(|r| *r > 0).unwrap_or(30),
-        cols: options.cols.filter(|c| *c > 0).unwrap_or(80),
-        pixel_width: 0,
-        pixel_height: 0,
-    };
-    let pair = native_pty_system()
-        .openpty(size)
-        .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
-
     let mut cmd = CommandBuilder::new(&options.command);
     cmd.args(&options.args);
     if let Some(env) = &options.env {
@@ -252,6 +258,37 @@ pub fn spawn(
         }
         cmd.cwd(cwd);
     }
+    Ok(cmd)
+}
+
+/// The initial size of the terminal in `options` (80x30 by default).
+pub(crate) fn initial_size(options: &SpawnOptions) -> PtySize {
+    PtySize {
+        rows: options.rows.filter(|r| *r > 0).unwrap_or(30),
+        cols: options.cols.filter(|c| *c > 0).unwrap_or(80),
+        pixel_width: 0,
+        pixel_height: 0,
+    }
+}
+
+/// Spawn `options.command` in a new pty and register it as a stream.
+pub fn spawn(
+    registry: &StreamRegistry,
+    sink: Arc<dyn StreamSink>,
+    options: SpawnOptions,
+) -> Result<(u32, Arc<PtyStream>)> {
+    if options.elevated {
+        #[cfg(windows)]
+        return crate::elevated::spawn(registry, sink, options);
+        #[cfg(not(windows))]
+        return Err(Error::unsupported(
+            "elevated terminals are only available on Windows",
+        ));
+    }
+    let cmd = command_builder(&options)?;
+    let pair = native_pty_system()
+        .openpty(initial_size(&options))
+        .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
 
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| {
         let mut message = e.to_string();
@@ -264,29 +301,77 @@ pub fn spawn(
     drop(pair.slave);
 
     let pid = child.process_id().unwrap_or(0);
-    let mut reader = pair
+    let reader = pair
         .master
         .try_clone_reader()
         .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
-    let mut writer = pair
+    let writer = pair
         .master
         .take_writer()
         .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
     let killer = child.clone_killer();
-    let master = pair.master;
+
+    open_stream(
+        registry,
+        sink,
+        StreamParts {
+            pid,
+            master: Some(pair.master),
+            killer: Some(killer),
+            control: None,
+            reader,
+            writer,
+            wait: Box::new(move || match child.wait() {
+                Ok(status) => StreamEvent::exit(
+                    Some(status.exit_code() as i32),
+                    status.signal().map(str::to_string),
+                ),
+                Err(e) => StreamEvent::error(e.to_string()),
+            }),
+        },
+    )
+}
+
+/// What [`open_stream`] needs to run a terminal, local or elevated.
+pub(crate) struct StreamParts {
+    pub pid: u32,
+    pub master: Option<Box<dyn MasterPty + Send>>,
+    pub killer: Option<Box<dyn ChildKiller + Send + Sync>>,
+    pub control: Option<Control>,
+    pub reader: Box<dyn Read + Send>,
+    pub writer: Box<dyn Write + Send>,
+    /// Blocks until the process exits and returns its exit event.
+    pub wait: Box<dyn FnOnce() -> StreamEvent + Send>,
+}
+
+/// Register a running terminal as a stream and start its threads.
+pub(crate) fn open_stream(
+    registry: &StreamRegistry,
+    sink: Arc<dyn StreamSink>,
+    parts: StreamParts,
+) -> Result<(u32, Arc<PtyStream>)> {
+    let StreamParts {
+        pid,
+        master,
+        killer,
+        control,
+        mut reader,
+        mut writer,
+        wait,
+    } = parts;
 
     registry.open(sink, StreamOptions::terminal(), move |output| {
         let (tx, rx) = mpsc::channel::<Vec<u8>>();
         let stream = Arc::new(PtyStream {
             output: output.clone(),
             pid,
-            master: Mutex::new(Some(master)),
+            master: Mutex::new(master),
             writer: Mutex::new(Some(tx)),
             killer: Mutex::new(killer),
+            control,
             exited: AtomicBool::new(false),
             true_pid: OnceLock::new(),
         });
-
         let weak = Arc::downgrade(&stream);
         std::thread::Builder::new()
             .name(format!("pty-{}-true-pid", output.id()))
@@ -350,7 +435,7 @@ pub fn spawn(
         std::thread::Builder::new()
             .name(format!("pty-{}-waiter", output.id()))
             .spawn(move || {
-                let status = child.wait();
+                let event = wait();
                 if let Some(s) = waiter_stream.upgrade() {
                     s.exited.store(true, Ordering::SeqCst);
                     // ConPTY only reports EOF to the reader once the pseudoconsole is closed.
@@ -368,13 +453,6 @@ pub fn spawn(
                     s.drop_master();
                     s.writer.lock().take();
                 }
-                let event = match status {
-                    Ok(status) => StreamEvent::exit(
-                        Some(status.exit_code() as i32),
-                        status.signal().map(str::to_string),
-                    ),
-                    Err(e) => StreamEvent::error(e.to_string()),
-                };
                 waiter_output.finish(Some(event));
             })
             .map_err(Error::from)?;

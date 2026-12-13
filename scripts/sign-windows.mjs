@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Signs one file with DigiCert KeyLocker (`smctl`), as scripts/build-windows.mjs did for
-// electron-builder. Used as Tauri's `bundle.windows.signCommand` (see tauri-ci-config.mjs) and
-// for extras/UAC.exe in CI. smctl exits 0 even when signing fails, so its output is checked.
+// electron-builder. Used as Tauri's `bundle.windows.signCommand` (see tauri-ci-config.mjs).
+// smctl exits 0 even when signing fails, so its output is checked.
 //
 //   node scripts/sign-windows.mjs <file>     needs SM_KEYPAIR_ALIAS (and smctl's own SM_* env)
 import { execFileSync } from 'node:child_process'
