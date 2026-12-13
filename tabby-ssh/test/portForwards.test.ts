@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import ts from 'typescript'
+
+// SSHSession needs the DI container and the native client, so its forward methods are compiled
+// on their own against stubs.
+function extractClass (path: string, className: string, names: string[], params: string[]): (...args: any[]) => any {
+    const file = new URL(path, import.meta.url)
+    const ast = ts.createSourceFile(file.pathname, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+    const cls = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === className) as ts.ClassDeclaration
+    const methods = names.map(name => cls.members.find(n => n.name?.getText(ast) === name)!.getText(ast))
+    const code = ts.transpileModule(`return class { ${methods.join('\n')} }`, {
+        compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    return new Function(...params, code) as any
+}
+
+class Forward {
+    host = '127.0.0.1'
+    toString () { return `forward ${(this as any).port}` }
+}
+class AuthenticatedSSHClient {}
+const PortForwardType = { Local: 'Local', Remote: 'Remote', Dynamic: 'Dynamic' }
+const Session = extractClass('../src/session/ssh.ts', 'SSHSession', [
+    'applyProfilePortForwards', 'addPortForward', 'requestRemoteForward', 'cancelRemoteForwards', 'destroy',
+], ['ForwardedPort', 'PortForwardType', '_', 'russh'])(Forward, PortForwardType, (x: string) => x, { AuthenticatedSSHClient })
+
+const forward = (port = 1000, extra: Record<string, unknown> = {}): any => ({ type: 'Local', host: '127.0.0.1', port, targetAddress: 'localhost', targetPort: 22, ...extra })
+const profile = (...forwardedPorts: any[]) => ({ options: { forwardedPorts } })
+const logger = { info () { /* quiet */ }, warn () { /* quiet */ }, error () { /* quiet */ } }
+const deniedError = () => Object.assign(new Error('Request denied'), { kind: 'requestDenied' })
+
+function fixture () {
+    const calls: any[] = [], errors: any[] = []
+    const session = Object.assign(new Session(), {
+        isWeb: false, open: true, logger, forwardedPorts: [] as any[], pendingProfileForwards: new Map(),
+        notifications: { error: (...args: any[]) => errors.push(args) },
+        translate: { instant: (x: string) => x },
+    })
+    session.addPortForward = async (fw: any) => { calls.push(fw); session.forwardedPorts.push(fw) }
+    return { session, calls, errors }
+}
+
+function remoteSession (ssh: Record<string, unknown>) {
+    return Object.assign(new Session(), {
+        open: true, logger, forwardedPorts: [] as any[],
+        ssh: Object.assign(new AuthenticatedSSHClient(), ssh),
+    })
+}
+
+test('a reused connection gains the forwards it lacks and keeps the ones it has', async () => {
+    const f = fixture()
+    await f.session.applyProfilePortForwards(profile(forward()))
+    await f.session.applyProfilePortForwards(profile(forward(2000)))
+    await f.session.applyProfilePortForwards(profile())
+    assert.deepEqual(f.session.forwardedPorts.map((x: any) => x.port), [1000, 2000])
+})
+
+test('active forwards and duplicate entries are not forwarded again, whatever their description', async () => {
+    const f = fixture()
+    f.session.forwardedPorts.push(forward(1000, { description: 'Manual' }))
+    await f.session.applyProfilePortForwards(profile(forward(1000, { description: 'Profile' }), forward(2000), forward(2000)))
+    assert.deepEqual(f.calls.map(x => x.port), [2000])
+})
+
+test('a different target on the same port is a different tunnel', async () => {
+    const f = fixture()
+    f.session.forwardedPorts.push(forward())
+    await f.session.applyProfilePortForwards(profile(forward(1000, { targetPort: 2222 })))
+    assert.equal(f.calls.length, 1)
+})
+
+test('dynamic forwards match without their unused target', async () => {
+    const f = fixture()
+    f.session.forwardedPorts.push(forward(1080, { type: 'Dynamic', targetPort: 80 }))
+    await f.session.applyProfilePortForwards(profile(forward(1080, { type: 'Dynamic', targetPort: 443 })))
+    assert.equal(f.calls.length, 0)
+})
+
+test('an omitted bind host matches the default one', async () => {
+    const f = fixture()
+    f.session.forwardedPorts.push(forward())
+    const config = forward()
+    delete config.host
+    await f.session.applyProfilePortForwards(profile(config))
+    assert.equal(f.calls.length, 0)
+})
+
+test('concurrent tabs share one in-flight forward and both wait for it', async () => {
+    const f = fixture()
+    let release = () => { /* set below */ }
+    const gate = new Promise<void>(resolve => { release = resolve })
+    f.session.addPortForward = async (fw: any) => { f.calls.push(fw); await gate; f.session.forwardedPorts.push(fw) }
+    let secondDone = false
+    const first = f.session.applyProfilePortForwards(profile(forward()))
+    const second = f.session.applyProfilePortForwards(profile(forward())).then(() => { secondDone = true })
+    await Promise.resolve()
+    assert.equal(f.calls.length, 1)
+    assert.equal(secondDone, false)
+    release()
+    await Promise.all([first, second])
+    assert.equal(f.session.forwardedPorts.length, 1)
+})
+
+test('a failed forward is reported once and can be retried', async () => {
+    const f = fixture()
+    const add = f.session.addPortForward
+    f.session.addPortForward = async () => { throw new Error('Address in use') }
+    await Promise.all([
+        f.session.applyProfilePortForwards(profile(forward())),
+        f.session.applyProfilePortForwards(profile(forward())),
+    ])
+    assert.equal(f.errors.length, 1)
+    assert.equal(f.session.pendingProfileForwards.size, 0)
+    f.session.addPortForward = add
+    await f.session.applyProfilePortForwards(profile(forward()))
+    assert.equal(f.session.forwardedPorts.length, 1)
+})
+
+test('the browser build forwards nothing', async () => {
+    const f = fixture()
+    f.session.isWeb = true
+    await f.session.applyProfilePortForwards(profile(forward()))
+    assert.equal(f.calls.length, 0)
+})
+
+test('a local bind that completes after the session closed is stopped and dropped', async () => {
+    const session = Object.assign(new Session(), { open: true, logger, forwardedPorts: [] as any[] })
+    let bound = () => { /* set below */ }
+    const listening = new Promise<void>(resolve => { bound = resolve })
+    let stopped = 0
+    const fw = Object.assign(new Forward(), forward(), {
+        startLocalListener: () => listening,
+        stopLocalListener: () => { stopped++ },
+    })
+    const adding = session.addPortForward(fw)
+    session.open = false
+    bound()
+    await assert.rejects(adding, /Connection closed before the port forward was ready/)
+    assert.equal(stopped, 1)
+    assert.equal(session.forwardedPorts.length, 0)
+})
+
+test('a remote forward granted after the session closed is cancelled and dropped', async () => {
+    let granted = () => { /* set below */ }
+    const granting = new Promise<void>(resolve => { granted = resolve })
+    const cancelled: any[] = []
+    const session = remoteSession({
+        forwardTCPPort: () => granting,
+        stopForwardingTCPPort: async (...args: any[]) => { cancelled.push(args); throw new Error('gone') },
+    })
+    const adding = session.addPortForward(Object.assign(new Forward(), forward(2000, { type: 'Remote' })))
+    session.open = false
+    granted()
+    await assert.rejects(adding, /Connection closed before the port forward was ready/)
+    assert.deepEqual(cancelled, [['127.0.0.1', 2000]])
+    assert.equal(session.forwardedPorts.length, 0)
+})
+
+test('a remote forward is retried while the server denies the port', async () => {
+    let attempts = 0
+    const session = remoteSession({
+        forwardTCPPort: async () => { if (++attempts < 3) { throw deniedError() } return 2000 },
+    })
+    await session.requestRemoteForward(session.ssh, forward(2000, { type: 'Remote' }), 3, 0)
+    assert.equal(attempts, 3)
+})
+
+test('a remote forward gives up after the last denial, and does not retry other errors', async () => {
+    let attempts = 0
+    const denied = remoteSession({ forwardTCPPort: async () => { attempts++; throw deniedError() } })
+    await assert.rejects(denied.requestRemoteForward(denied.ssh, forward(2000, { type: 'Remote' }), 3, 0), /Request denied/)
+    assert.equal(attempts, 3)
+
+    attempts = 0
+    const broken = remoteSession({ forwardTCPPort: async () => { attempts++; throw new Error('RequestDenied') } })
+    await assert.rejects(broken.requestRemoteForward(broken.ssh, forward(2000, { type: 'Remote' }), 3, 0))
+    assert.equal(attempts, 1)
+})
+
+function destroyable (ssh: Record<string, unknown>) {
+    const session = remoteSession(ssh)
+    const events: string[] = []
+    return Object.assign(session, {
+        events, destroyed: false, previouslyDisconnected: false,
+        willDestroy: { next: () => events.push('willDestroy'), complete () { /* stub */ } },
+        serviceMessage: { complete () { /* stub */ } },
+    })
+}
+
+test('destroy cancels remote forwards before disconnecting', async () => {
+    const session = destroyable({
+        stopForwardingTCPPort: async (host: string, port: number) => { session.events.push(`cancel ${port}`) },
+        disconnect: async () => { session.events.push('disconnect') },
+    })
+    session.forwardedPorts = [
+        forward(1000),
+        forward(2000, { type: 'Remote' }),
+        forward(3000, { type: 'Remote' }),
+    ]
+    await session.destroy()
+    assert.deepEqual(session.events, ['willDestroy', 'cancel 2000', 'cancel 3000', 'disconnect'])
+})
+
+test('destroy disconnects even when a cancel fails or never answers', async () => {
+    const session = destroyable({
+        stopForwardingTCPPort: (host: string, port: number) => port === 2000
+            ? Promise.reject(new Error('denied'))
+            : new Promise(() => { /* half-dead connection */ }),
+        disconnect: async () => { session.events.push('disconnect') },
+    })
+    session.forwardedPorts = [forward(2000, { type: 'Remote' }), forward(3000, { type: 'Remote' })]
+    session.cancelRemoteForwards = Session.prototype.cancelRemoteForwards.bind(session, 10)
+    await session.destroy()
+    assert.deepEqual(session.events, ['willDestroy', 'disconnect'])
+})
+
+test('destroy after the server disconnected sends nothing', async () => {
+    let calls = 0
+    const session = destroyable({
+        stopForwardingTCPPort: async () => { calls++ },
+        disconnect: async () => { calls++ },
+    })
+    session.previouslyDisconnected = true
+    session.forwardedPorts = [forward(2000, { type: 'Remote' })]
+    await session.destroy()
+    assert.equal(calls, 0)
+})
+
+test('a reused connection applies the tab profile forwards without waiting for them', async () => {
+    const Tab = extractClass('../src/components/sshTab.component.ts', 'SSHTabComponent', ['setupOneSession'], [])()
+    let requested: any = null
+    const session = { open: true, applyProfilePortForwards: (p: any) => { requested = p; return new Promise(() => { /* slow bind */ }) } }
+    const tab = Object.assign(new Tab(), {
+        sshMultiplexer: { getSession: async () => session },
+        attachSessionHandler () { /* stub */ },
+    })
+    const tabProfile = { options: { reuseSession: true, forwardedPorts: [forward()] } }
+    assert.equal(await tab.setupOneSession({}, tabProfile), session)
+    assert.equal(requested, tabProfile)
+})

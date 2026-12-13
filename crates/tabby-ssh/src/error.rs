@@ -26,8 +26,14 @@ impl Error {
         Self::new("invalidArgument", message)
     }
 
+    /// A refused global request (e.g. a remote forward on a port still bound) gets its own
+    /// kind, so the frontend can tell it from a broken connection.
     pub fn ssh(e: russh::Error) -> Self {
-        Self::new("ssh", e.to_string())
+        let kind = match e {
+            russh::Error::RequestDenied => "requestDenied",
+            _ => "ssh",
+        };
+        Self::new(kind, e.to_string())
     }
 
     pub fn io(e: std::io::Error) -> Self {
@@ -95,5 +101,16 @@ impl From<tabby_stream::Error> for Error {
             _ => "stream",
         };
         Self::new(kind, e.message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_denied_has_its_own_kind() {
+        assert_eq!(Error::from(russh::Error::RequestDenied).kind, "requestDenied");
+        assert_eq!(Error::from(russh::Error::Disconnect).kind, "ssh");
     }
 }

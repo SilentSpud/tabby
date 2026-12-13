@@ -143,6 +143,7 @@ export class SSHSession {
     private privateKeyImporters: AutoPrivateKeyLocator[]
     private previouslyDisconnected = false
     private destroyed = false
+    private pendingProfileForwards = new Map<string, Promise<void>>()
 
     get isReusable (): boolean {
         return this.open && !this.previouslyDisconnected && this.ssh instanceof russh.AuthenticatedSSHClient
@@ -541,15 +542,6 @@ export class SSHSession {
         if (this.isWeb && this.profile.options.forwardedPorts.length) {
             this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' Port forwarding is not available in the browser; the forwards of this profile are skipped')
         }
-        for (const fwConfig of this.isWeb ? [] : this.profile.options.forwardedPorts) {
-            const fw = Object.assign(new ForwardedPort(), fwConfig)
-            this.addPortForward(fw).catch(e => {
-                this.notifications.error(
-                    this.translate.instant(_('Failed to forward port {fw}'), { fw: fw.toString() }),
-                    e.toString(),
-                )
-            })
-        }
 
         this.open = true
 
@@ -611,6 +603,9 @@ export class SSHSession {
             agent.data$.subscribe(data => channel.write(data), undefined, () => channel.close())
             channel.closed$.subscribe(() => agent.close())
         })
+
+        // After `open`: addPortForward drops a bind that finishes once the session is closed
+        void this.applyProfilePortForwards(this.profile)
     }
 
     /**
@@ -917,6 +912,37 @@ export class SSHSession {
         return null
     }
 
+    /** Adds the profile's forwards this connection lacks; a reused connection keeps the union of its tabs' forwards. */
+    async applyProfilePortForwards (profile: SSHProfile): Promise<void> {
+        if (this.isWeb) {
+            return
+        }
+        // Identity of a tunnel: descriptions don't matter, nor a dynamic forward's unused target
+        const keyFor = (port: ForwardedPort) => JSON.stringify([
+            port.type, port.host, port.port,
+            ...port.type === PortForwardType.Dynamic ? [] : [port.targetAddress, port.targetPort],
+        ])
+        await Promise.all(profile.options.forwardedPorts.map(async fwConfig => {
+            const fw = Object.assign(new ForwardedPort(), fwConfig)
+            const key = keyFor(fw)
+            if (this.forwardedPorts.some(port => keyFor(port) === key)) {
+                return
+            }
+            const pending = this.pendingProfileForwards.get(key)
+            if (pending) {
+                return pending
+            }
+            const adding = this.addPortForward(fw).catch(e => {
+                this.notifications.error(
+                    this.translate.instant(_('Failed to forward port {fw}'), { fw: fw.toString() }),
+                    e.toString(),
+                )
+            }).finally(() => this.pendingProfileForwards.delete(key))
+            this.pendingProfileForwards.set(key, adding)
+            return adding
+        }))
+    }
+
     async addPortForward (fw: ForwardedPort): Promise<void> {
         if (fw.type === PortForwardType.Local || fw.type === PortForwardType.Dynamic) {
             await fw.startLocalListener(async (accept, reject, sourceAddress, sourcePort, targetAddress, targetPort) => {
@@ -940,6 +966,10 @@ export class SSHSession {
 
                 this.setupSocketChannelEvents(channel, socket, 'Local forward')
             }).then(() => {
+                if (!this.open) {
+                    fw.stopLocalListener()
+                    throw new Error('Connection closed before the port forward was ready')
+                }
                 this.logger.info(`Forwarded ${fw}`)
                 this.forwardedPorts.push(fw)
             }).catch(e => {
@@ -951,15 +981,65 @@ export class SSHSession {
             if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
                 throw new Error('Cannot add remote port forward before auth')
             }
-            try {
-                await this.ssh.forwardTCPPort(fw.host, fw.port)
-            } catch (err) {
-                this.logger.error(`Remote rejected port forwarding for ${fw}: ${err}`)
-                throw err
+            const ssh = this.ssh
+            await this.requestRemoteForward(ssh, fw)
+            if (!this.open) {
+                // Nothing would serve it; the server may already be gone, so cancelling is best-effort
+                ssh.stopForwardingTCPPort(fw.host, fw.port).catch(err => {
+                    this.logger.warn(`Could not cancel ${fw} after the connection closed: ${err}`)
+                })
+                throw new Error('Connection closed before the port forward was ready')
             }
             this.logger.info(`Forwarded ${fw}`)
             this.forwardedPorts.push(fw)
         }
+    }
+
+    /** Retries while the server denies the port: a previous session of ours may still hold it. */
+    private async requestRemoteForward (ssh: russh.AuthenticatedSSHClient, fw: ForwardedPort, attempts = 3, retryDelay = 700): Promise<void> {
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await ssh.forwardTCPPort(fw.host, fw.port)
+                return
+            } catch (err) {
+                if (attempt >= attempts || err?.kind !== 'requestDenied') {
+                    this.logger.error(`Remote rejected port forwarding for ${fw}: ${err}`)
+                    throw err
+                }
+                this.logger.warn(`Remote denied ${fw} (attempt ${attempt}/${attempts}), retrying`)
+                await new Promise(resolve => setTimeout(resolve, retryDelay))
+            }
+        }
+    }
+
+    /**
+     * sshd keeps a remote forward bound while its side of the session lives, which can outlast
+     * our connection (e.g. behind a proxy), so cancel them while the connection still works.
+     * Bounded: a half-dead connection must not hold up teardown.
+     */
+    private async cancelRemoteForwards (timeout = 2000): Promise<void> {
+        if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
+            return
+        }
+        const ssh = this.ssh
+        const cancels = this.forwardedPorts.filter(fw => fw.type === PortForwardType.Remote).map(fw =>
+            ssh.stopForwardingTCPPort(fw.host, fw.port).catch(err => {
+                this.logger.warn(`Failed to cancel remote forward ${fw}: ${err}`)
+            }))
+        if (!cancels.length) {
+            return
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([
+            Promise.all(cancels),
+            new Promise<void>(resolve => {
+                timer = setTimeout(() => {
+                    this.logger.warn('Timed out cancelling remote forwards')
+                    resolve()
+                }, timeout)
+            }),
+        ])
+        clearTimeout(timer)
     }
 
     async removePortForward (fw: ForwardedPort): Promise<void> {
@@ -990,6 +1070,7 @@ export class SSHSession {
         this.serviceMessage.complete()
         // `ssh` is only assigned once start() has connected
         if (!this.previouslyDisconnected && this.ssh) {
+            await this.cancelRemoteForwards()
             try {
                 await this.ssh.disconnect()
             } catch (error) {

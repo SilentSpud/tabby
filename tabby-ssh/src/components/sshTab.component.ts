@@ -176,6 +176,9 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
             }
 
             this.sshMultiplexer.addSession(session)
+        } else {
+            // Not awaited: a slow bind must not keep the shell from taking its connection reference
+            void session.applyProfilePortForwards(profile)
         }
 
         return session
