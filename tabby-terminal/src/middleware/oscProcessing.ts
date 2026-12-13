@@ -14,7 +14,7 @@ const BEL_BUFFER = new Uint8Array([BEL])
 const OSC_PREFIX = new Uint8Array([ESC, OSC_INTRODUCER])
 
 /** OSC codes handled here - all other sequences stream straight through to the frontend */
-const HANDLED_OSC_CODES = new Set([9, 52, 99, 777, 1337])
+const HANDLED_OSC_CODES = new Set([7, 9, 52, 99, 777, 1337])
 
 /** Handled OSC sequences with a longer payload are passed through to the frontend instead */
 const MAX_OSC_LENGTH = 8 * 1024 * 1024
@@ -24,6 +24,9 @@ const MAX_OSC_LENGTH = 8 * 1024 * 1024
  * left to xterm.js and its image addon, and streams through as soon as its start differs.
  */
 const OSC_1337_CURRENT_DIR = '1337;CurrentDir='
+
+/** Longest working directory a program may report */
+const MAX_CWD_LENGTH = 4096
 
 /** Highest ConEmu OSC 9 subcommand - an OSC 9 that starts with one of these isn't an iTerm2 notification */
 const MAX_CONEMU_SUBCOMMAND = 12
@@ -54,6 +57,47 @@ export interface TerminalProgress {
 
 type ParserState = 'ground' | 'escape' | 'osc' | 'oscPassthrough'
 
+/** Rejects what can't be a path - the program on the other end controls it */
+function sanitizeCWD (path: string): string|null {
+    // eslint-disable-next-line no-control-regex
+    if (!path || path.length > MAX_CWD_LENGTH || /[\x00-\x1f\x7f]/.test(path)) {
+        return null
+    }
+    return path
+}
+
+/**
+ * Parses the `file://host/path` URL of an OSC 7. A Windows path comes as `/C:/dir`.
+ * See https://gitlab.freedesktop.org/terminal-wg/specifications/-/merge_requests/7
+ */
+export function parseOSC7 (url: string): { host: string, path: string }|null {
+    const match = /^file:\/\/([^/]*)(\/.*)$/i.exec(url)
+    if (!match) {
+        return null
+    }
+    let path: string
+    try {
+        path = decodeURIComponent(match[2])
+    } catch {
+        return null
+    }
+    if (/^\/[a-zA-Z]:(\/|$)/.test(path)) {
+        // `C:` alone would mean the drive's own current directory
+        path = path.substring(1).replace(/\//g, '\\').replace(/^([a-zA-Z]:)$/, '$1\\')
+    }
+    const sanitized = sanitizeCWD(path)
+    return sanitized ? { host: match[1], path: sanitized } : null
+}
+
+/** Whether an OSC 7 host names this machine - `hostname` may be short or fully qualified on either side */
+export function isLocalCWDHost (host: string, hostname: string|null): boolean {
+    host = host.toLowerCase()
+    if (host === '' || host === 'localhost') {
+        return true
+    }
+    return !!hostname && host.split('.')[0] === hostname.toLowerCase().split('.')[0]
+}
+
 function isOSCTerminator (byte: number): boolean {
     return byte === BEL || byte === ESC || byte === CAN || byte === SUB
 }
@@ -67,6 +111,12 @@ export class OSCProcessor extends SessionMiddleware {
     get notificationCloseRequested$ (): Observable<string> { return this.notificationCloseRequested }
     /** Progress reported via OSC 9;4 (ConEmu / Windows Terminal), null when cleared */
     get progressReported$ (): Observable<TerminalProgress|null> { return this.progressReported }
+
+    /**
+     * Decides whether an OSC 7 from `host` describes this session's machine. Local sessions
+     * set it so that a remote shell run inside them (e.g. via `ssh`) can't set their directory.
+     */
+    acceptCWDHost: (host: string) => boolean = () => true
 
     private cwdReported = new Subject<string>()
     private copyRequested = new Subject<string>()
@@ -265,10 +315,15 @@ export class OSCProcessor extends SessionMiddleware {
                 if (reportedCWD.startsWith('~') && homedir) {
                     reportedCWD = homedir + reportedCWD.substring(1)
                 }
-                this.cwdReported.next(reportedCWD)
+                this.reportCWD(reportedCWD)
             } else {
                 // Inline images (`File=`) and the rest are for xterm.js
                 return false
+            }
+        } else if (oscCode === 7) {
+            const cwd = parseOSC7(oscParams.join(';'))
+            if (cwd && this.acceptCWDHost(cwd.host)) {
+                this.cwdReported.next(cwd.path)
             }
         } else if (oscCode === 52) {
             // `?` asks for the clipboard contents, which programs aren't allowed to read
@@ -303,6 +358,11 @@ export class OSCProcessor extends SessionMiddleware {
     private handleOSC9 (params: string[]): boolean {
         const subcommand = /^\d+$/.test(params[0] ?? '') ? parseInt(params[0]) : null
         if (params.length > 1 && subcommand !== null && subcommand >= 1 && subcommand <= MAX_CONEMU_SUBCOMMAND) {
+            if (subcommand === 9) {
+                // 9;9;<cwd>, the path optionally quoted
+                this.reportCWD(params.slice(1).join(';').replace(/^"(.*)"$/, '$1'))
+                return true
+            }
             if (subcommand !== 4) {
                 return false
             }
@@ -314,6 +374,13 @@ export class OSCProcessor extends SessionMiddleware {
             this.notificationRequested.next({ body, occasion: 'unfocused', focusOnClick: true, reportClick: false })
         }
         return true
+    }
+
+    private reportCWD (path: string): void {
+        const sanitized = sanitizeCWD(path)
+        if (sanitized) {
+            this.cwdReported.next(sanitized)
+        }
     }
 
     /**
