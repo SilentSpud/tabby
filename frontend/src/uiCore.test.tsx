@@ -250,6 +250,68 @@ describe('AppRoot', () => {
         expect(headers(root)[0].classList.contains('vertical')).toBe(false)
     })
 
+    it('resizes a side tab bar from its inner edge and remembers the width', async () => {
+        const { root, injector } = await boot('enableWelcomeTab: false\nappearance:\n  tabsLocation: left\n')
+        const config = injector.get(ConfigService)
+        const main = root.querySelector<HTMLElement>('.content.main')!
+        const handle = () => root.querySelector<HTMLElement>('.tab-bar-resize-handle')!
+        // jsdom has no layout: give the shared space and the bar a size
+        Object.defineProperty(main, 'clientWidth', { configurable: true, value: 1000 })
+        const bar = root.querySelector<HTMLElement>('.tab-bar')!
+        bar.getBoundingClientRect = () => ({ width: Number.parseFloat(main.style.getPropertyValue('--side-tab-width')) || 200 }) as DOMRect
+        expect(handle().previousElementSibling).toBe(bar)
+        expect(handle().getAttribute('role')).toBe('separator')
+
+        const captured = new Set<number>()
+        Object.assign(handle(), {
+            setPointerCapture: (id: number) => captured.add(id),
+            hasPointerCapture: (id: number) => captured.has(id),
+            releasePointerCapture: (id: number) => captured.delete(id),
+        })
+        const drag = (type: string, x: number) => handle().dispatchEvent(new PointerEvent(type, {
+            bubbles: true, cancelable: true, clientX: x, button: 0, isPrimary: true, pointerId: 1,
+        }))
+        drag('pointerdown', 200)
+        drag('pointermove', 2000)
+        await settle()
+        expect(main.classList.contains('tab-bar-resizing')).toBe(true)
+        expect(main.style.getPropertyValue('--side-tab-width')).toBe('600px')
+        expect(config.store.appearance.sideTabWidth).toBeNull()
+        drag('pointermove', 350)
+        drag('pointerup', 350)
+        await settle()
+        expect(main.classList.contains('tab-bar-resizing')).toBe(false)
+        expect(captured.size).toBe(0)
+        expect(config.store.appearance.sideTabWidth).toBe(350)
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).toContain('sideTabWidth: 350')
+        expect(main.style.getPropertyValue('--side-tab-width')).toBe('350px')
+
+        handle().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+        await settle()
+        expect(config.store.appearance.sideTabWidth).toBe(340)
+
+        // A right-hand bar grows toward the left
+        config.store.appearance.tabsLocation = 'right'
+        await settle()
+        handle().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }))
+        await settle()
+        expect(config.store.appearance.sideTabWidth).toBe(390)
+
+        handle().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        await settle()
+        expect(config.store.appearance.sideTabWidth).toBeNull()
+        expect(main.style.getPropertyValue('--side-tab-width')).toBe('')
+
+        config.store.appearance.tabsLocation = 'top'
+        await settle()
+        expect(root.querySelector('.tab-bar-resize-handle')).toBeNull()
+    })
+
+    it('ignores an out-of-range stored side tab width', async () => {
+        const { root } = await boot('enableWelcomeTab: false\nappearance:\n  tabsLocation: left\n  sideTabWidth: 5000\n')
+        expect(root.querySelector<HTMLElement>('.content.main')!.style.getPropertyValue('--side-tab-width')).toBe('')
+    })
+
     it('draws window buttons in a frameless Linux window, unless a slot claims the corner', async () => {
         const { root, injector } = await boot('enableWelcomeTab: false\n', [
             { provide: HostAppService, useClass: LinuxHostApp },

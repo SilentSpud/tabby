@@ -10,6 +10,8 @@ appearance:
   flexTabs: false
   tabsLocation: top
   tabsInFullscreen: false
+  # Left/right tab bar width in px; null follows the theme
+  sideTabWidth: null
   cycleTabs: true
   theme: Follow the color scheme
   frame: thin

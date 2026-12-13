@@ -25,6 +25,8 @@ import { WindowControls, maximizeOnDoubleClick } from './windowControls.componen
 import { StartPage } from './startPage.component'
 import { TransfersMenu } from './transfersMenu.component'
 import { SafeModeModal } from './safeModeModal.component'
+import { SideTabResizer } from './sideTabResizer.component'
+import { parseSideTabWidth } from './sideTabWidth'
 import transfersIcon from '../icons/transfers.svg?raw'
 import giftIcon from '../icons/gift.svg?raw'
 import './appRoot.component.scss'
@@ -223,6 +225,15 @@ export function AppRoot (): JSX.Element {
         app.moveTabToIndex(tab, event.currentIndex)
     }
 
+    // Left/right tab bar width: the drag's preview wins over the stored width until it ends
+    const [dragWidth, setDragWidth] = createSignal<number|null>(null)
+    const storedSideTabWidth = () => parseSideTabWidth(appearance().sideTabWidth)
+    const sideTabWidth = () => dragWidth() ?? storedSideTabWidth()
+    const saveSideTabWidth = (width: number|null) => {
+        appearance().sideTabWidth = width
+        config.save().catch(error => console.error('Could not save the tab bar width:', error))
+    }
+
     const onTabBarDoubleClick = (event: MouseEvent) => {
         if (!isTitleBarNeeded()) {
             maximizeOnDoubleClick(hostWindow)(event)
@@ -252,7 +263,7 @@ export function AppRoot (): JSX.Element {
                     'tabs-on-left': tabsLocation() === 'left',
                     'tabs-on-right': tabsLocation() === 'right',
                     'tabs-titlebar-enabled': isTitleBarNeeded(),
-                }]}>
+                }]} style={{ '--side-tab-width': hasVerticalTabs() && sideTabWidth() !== null ? `${sideTabWidth()}px` : undefined }}>
                     <Show when={showTabBar()}>
                         <div
                             class={['tab-bar', { 'tab-bar-no-controls-overlay': isMacOS }]}
@@ -331,6 +342,15 @@ export function AppRoot (): JSX.Element {
                                 <WindowControls class='background' />
                             </Show>
                         </div>
+                    </Show>
+
+                    <Show when={showTabBar() && hasVerticalTabs()}>
+                        <SideTabResizer
+                            location={tabsLocation()}
+                            width={sideTabWidth()}
+                            onPreview={setDragWidth}
+                            onCommit={saveSideTabWidth}
+                        />
                     </Show>
 
                     <div class='content'>
