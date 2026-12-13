@@ -979,8 +979,15 @@ impl SshManager {
         Ok(self.inner.sftp(sftp_id)?.canonicalize(path).await?)
     }
 
-    pub async fn sftp_open(&self, sftp_id: u32, path: &str, mode: u32) -> Result<u32> {
-        let file = sftp::open(&*self.inner.sftp(sftp_id)?, path, mode).await?;
+    /// `permissions`: see [`sftp::open`].
+    pub async fn sftp_open(
+        &self,
+        sftp_id: u32,
+        path: &str,
+        mode: u32,
+        permissions: Option<u32>,
+    ) -> Result<u32> {
+        let file = sftp::open(&*self.inner.sftp(sftp_id)?, path, mode, permissions).await?;
         let id = self.inner.id();
         self.inner.files.lock().unwrap().insert(
             id,

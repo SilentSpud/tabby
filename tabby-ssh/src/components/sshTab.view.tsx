@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { Dropdown, HostAppService, Platform, PlatformService, useService, useTranslate, type TabViewProps } from 'tabby-core'
+import { Dropdown, HostAppService, autofocus, Platform, PlatformService, useService, useTranslate, type TabViewProps } from 'tabby-core'
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SSHTabComponent } from './sshTab.component'
 import type { SSHShellSession } from '../session/shell'
@@ -76,6 +76,39 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                     onPathChange={path => { tab.sftpPath = path }}
                     onClosed={() => { tab.sftpPanelVisible = false }}
                 />
+            </div>
+        </Show>
+
+        <Show when={tab.reconnectDialogMessage !== null}>
+            <div class='ssh-reconnect-overlay'>
+                <div
+                    class='ssh-reconnect-dialog bg-dark'
+                    role='alertdialog'
+                    aria-labelledby='ssh-reconnect-title'
+                    onClick={e => e.stopPropagation()}
+                    onKeyDown={e => {
+                        if (e.key === 'Escape') {
+                            e.stopPropagation()
+                            tab.dismissReconnectDialog()
+                        }
+                    }}
+                >
+                    <h5 class='mb-2' id='ssh-reconnect-title'>
+                        <i class='fas fa-plug text-danger me-2' />
+                        {t('Disconnected')}
+                    </h5>
+                    <div class='text-muted mb-1'>{options().user}@{options().host}:{options().port}</div>
+                    <div class='ssh-reconnect-message mb-3'>{tab.reconnectDialogMessage}</div>
+                    <div class='d-flex justify-content-end'>
+                        <button class='btn btn-secondary me-2 ssh-reconnect-close' onClick={() => tab.destroy()}>
+                            {t('Close tab')}
+                        </button>
+                        <button class='btn btn-primary ssh-reconnect-retry' ref={autofocus} onClick={() => tab.reconnect()}>
+                            <i class='fas fa-redo me-1' />
+                            {t('Reconnect')}
+                        </button>
+                    </div>
+                </div>
             </div>
         </Show>
 

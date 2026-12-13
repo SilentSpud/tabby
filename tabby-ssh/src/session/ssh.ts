@@ -410,7 +410,15 @@ export class SSHSession {
             throw new Error('Cannot open SFTP session before auth')
         }
         if (!this.sftp) {
-            this.sftp = await this.ssh.activateSFTP(await this.ssh.openSessionChannel())
+            const sftp = await this.ssh.activateSFTP(await this.ssh.openSessionChannel())
+            this.sftp = sftp
+            // Reopen next time once the channel has closed (`complete` alone: the connection went away)
+            const forget = () => {
+                if (this.sftp === sftp) {
+                    this.sftp = undefined
+                }
+            }
+            sftp.closed$.subscribe({ next: forget, complete: forget })
         }
         return new SFTPSession(this.sftp, this.injector)
     }

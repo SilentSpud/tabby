@@ -531,8 +531,9 @@ pub async fn sftp_open(
     sftp_id: u32,
     path: String,
     mode: u32,
+    permissions: Option<u32>,
 ) -> Result<FileOpened> {
-    let file_id = state.sftp_open(sftp_id, &path, mode).await?;
+    let file_id = state.sftp_open(sftp_id, &path, mode, permissions).await?;
     Ok(FileOpened { file_id })
 }
 

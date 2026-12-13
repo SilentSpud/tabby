@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { posix as posixPath } from 'node:path'
-import { publishUpload } from '../src/session/sftpPublish.ts'
+import { applyPermissions, destinationPermissions, preservedPermissions, publishUpload } from '../src/session/sftpPublish.ts'
 
 const TEMP = '/dir/.tabby-upload-1'
 const BACKUP = '/dir/.tabby-backup-1'
@@ -122,5 +122,58 @@ describe('publishUpload', () => {
         await assert.rejects(publishUpload(server, TEMP, DEST, BACKUP), /Could not publish/)
         assert.equal(server.renames.length, 1)
         assert.equal(server.files.get(DEST), 'old')
+    })
+})
+
+describe('keeping permissions on overwrite', () => {
+    it('keeps the rwx bits of a regular file and nothing else', () => {
+        assert.equal(preservedPermissions({ mode: 0o100600, isDirectory: false }), 0o600)
+        assert.equal(preservedPermissions({ mode: 0o100755, isDirectory: false }), 0o755)
+        // setuid/setgid/sticky are not carried over to new content
+        assert.equal(preservedPermissions({ mode: 0o106755, isDirectory: false }), 0o755)
+        // a server that sends no file type bits
+        assert.equal(preservedPermissions({ mode: 0o640, isDirectory: false }), 0o640)
+    })
+
+    it('keeps nothing for directories, special files or a missing mode', () => {
+        assert.equal(preservedPermissions({ mode: 0o40755, isDirectory: true }), null)
+        assert.equal(preservedPermissions({ mode: 0o755, isDirectory: true }), null)
+        assert.equal(preservedPermissions({ mode: 0o10644, isDirectory: false }), null)
+        assert.equal(preservedPermissions({ mode: 0, isDirectory: false }), null)
+    })
+
+    it('reads the destination, treating any stat error as no file', async () => {
+        const fs = {
+            stat: async (path: string) => {
+                if (path === '/dir/key') {
+                    return { mode: 0o100600, isDirectory: false }
+                }
+                throw new Error('No such file')
+            },
+            chmod: async () => undefined,
+        }
+        assert.equal(await destinationPermissions(fs, '/dir/key'), 0o600)
+        assert.equal(await destinationPermissions(fs, '/dir/new'), null)
+    })
+
+    it('sets the permissions, and only warns when the server refuses', async () => {
+        const chmods: string[] = []
+        const warnings: unknown[][] = []
+        const fs = {
+            stat: async () => ({ mode: 0, isDirectory: false }),
+            chmod: async (path: string, mode: number) => {
+                chmods.push(`${path} ${mode.toString(8)}`)
+            },
+        }
+        await applyPermissions(fs, TEMP, 0o600, (...args) => warnings.push(args))
+        assert.deepEqual(chmods, [`${TEMP} 600`])
+        assert.equal(warnings.length, 0)
+
+        fs.chmod = async () => {
+            throw new Error('Permission denied')
+        }
+        await applyPermissions(fs, TEMP, 0o755, (...args) => warnings.push(args))
+        assert.equal(warnings.length, 1)
+        assert.match(String(warnings[0][0]), /755/)
     })
 })

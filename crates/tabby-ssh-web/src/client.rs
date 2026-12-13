@@ -591,8 +591,13 @@ impl WebSsh {
             ),
             "sftp_open" => {
                 let sftp_id: u32 = arg(a, "sftpId")?;
-                let file = sftp::open(&*self.sftp(a)?, &arg::<String>(a, "path")?, arg(a, "mode")?)
-                    .await?;
+                let file = sftp::open(
+                    &*self.sftp(a)?,
+                    &arg::<String>(a, "path")?,
+                    arg(a, "mode")?,
+                    arg(a, "permissions")?,
+                )
+                .await?;
                 let file_id = self.id();
                 self.state.borrow_mut().files.insert(
                     file_id,

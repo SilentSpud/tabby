@@ -147,8 +147,22 @@ pub async fn symlink(s: &SftpSession, target: &str, link_path: &str) -> Result<(
     Ok(s.symlink(target, link_path).await?)
 }
 
-pub async fn open(s: &SftpSession, path: &str, mode: u32) -> Result<File> {
-    Ok(s.open_with_flags(path, OpenFlags::from_bits_truncate(mode)).await?)
+/// Opens `path` with the `SSH_FXF_*` flags in `mode`. `permissions`, when given, is sent in the
+/// open request's attributes, so a file it creates starts out with those permission bits (less the
+/// server's umask) rather than the server default. Only the `0o777` bits are sent: an upload must
+/// not create a setuid or setgid file.
+pub async fn open(
+    s: &SftpSession,
+    path: &str,
+    mode: u32,
+    permissions: Option<u32>,
+) -> Result<File> {
+    let attrs = Metadata {
+        permissions: permissions.map(|p| p & 0o777),
+        ..Metadata::empty()
+    };
+    let flags = OpenFlags::from_bits_truncate(mode);
+    Ok(s.open_with_flags_and_attributes(path, flags, attrs).await?)
 }
 
 /// Most bytes one `read` returns: `len` comes from the web view and the buffer is allocated up

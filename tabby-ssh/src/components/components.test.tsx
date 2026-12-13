@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flush } from 'solid-js'
+import { Subject } from 'rxjs'
 import { CommandService, LocaleService, ModalHost, ModalService, NotificationsService, PlatformService } from 'tabby-core'
 import { Mounted, keydown, mount, settle } from '../../../tabby-core/src/ui/test-utils'
 import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
@@ -230,8 +231,9 @@ describe('SFTPPanel', () => {
             mkdir: vi.fn(async () => undefined),
             download: vi.fn(async () => undefined),
             upload: vi.fn(async () => undefined),
+            closed$: new Subject<void>(),
         }
-        const session = { openSFTP: async () => sftp }
+        const session = { openSFTP: vi.fn(async () => sftp) }
         const platform = {
             startDownload: vi.fn(async (name: string) => ({ name })),
             startUpload: vi.fn(async () => []),
@@ -321,6 +323,62 @@ describe('SFTPPanel', () => {
         await settle()
         expect(env.notifications.error).toHaveBeenCalledWith('No such file: /nope')
         expect(names()).toEqual(['alpha', 'beta', 'gamma'])
+    })
+
+    function mountPanel (env: ReturnType<typeof setup>, path = '/') {
+        mounted = mount(() => <SFTPPanel session={env.session as any} path={path} />, [
+            { provide: PlatformService, useValue: env.platform },
+            { provide: NotificationsService, useValue: env.notifications },
+            { provide: CommandService, useValue: env.commands },
+            { provide: LocaleService, useValue: { getLocale: () => 'en-US' } },
+        ])
+        return mounted
+    }
+
+    const names = () => [...mounted!.container.querySelectorAll('.sftp-item .name')].map(x => x.textContent)
+    const uploadButton = () => [...mounted!.container.querySelectorAll<HTMLButtonElement>('.header button')].find(b => b.textContent === 'Upload files')!
+
+    it('shows why SFTP could not start, and retries on request', async () => {
+        const env = setup({ '/': [entry('alpha')] })
+        env.session.openSFTP.mockRejectedValueOnce(new Error('Unable to request subsystem sftp'))
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        mountPanel(env)
+        await settle()
+        errors.mockRestore()
+        const alert = mounted!.container.querySelector('.sftp-connection-error')!
+        expect(alert).not.toBeNull()
+        expect(alert.querySelector('.sftp-connection-error-message')!.textContent).toBe('Unable to request subsystem sftp')
+        expect(mounted!.container.textContent).not.toContain('Connecting')
+        expect(uploadButton().disabled).toBe(true)
+        // no automatic retry
+        expect(env.session.openSFTP).toHaveBeenCalledTimes(1)
+
+        mounted!.container.querySelector<HTMLButtonElement>('.sftp-retry')!.click()
+        await settle()
+        expect(env.session.openSFTP).toHaveBeenCalledTimes(2)
+        expect(mounted!.container.querySelector('.sftp-connection-error')).toBeNull()
+        expect(names()).toEqual(['alpha'])
+        expect(uploadButton().disabled).toBe(false)
+    })
+
+    it('reports a channel that closes later and opens a new one on retry', async () => {
+        const env = setup({ '/': [entry('alpha')] })
+        mountPanel(env)
+        await settle()
+        expect(names()).toEqual(['alpha'])
+
+        env.sftp.closed$.next()
+        env.sftp.closed$.complete()
+        flush()
+        expect(mounted!.container.querySelector('.sftp-connection-error-message')!.textContent).toBe('The SFTP channel was closed')
+        expect(uploadButton().disabled).toBe(true)
+
+        env.sftp.closed$ = new Subject<void>()
+        mounted!.container.querySelector<HTMLButtonElement>('.sftp-retry')!.click()
+        await settle()
+        expect(env.session.openSFTP).toHaveBeenCalledTimes(2)
+        expect(mounted!.container.querySelector('.sftp-connection-error')).toBeNull()
+        expect(names()).toEqual(['alpha'])
     })
 
     it('formats modes like ls', () => {

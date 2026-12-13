@@ -55,6 +55,8 @@ export class SFTPPanelComponent {
     private _showFilter = false
     private _filterText = ''
     private navigationGeneration = 0
+    private _connecting = false
+    private _connectionError: string|null = null
 
     get sftp (): SFTPSession { this.changed.track(); return this._sftp }
     set sftp (value: SFTPSession) { this._sftp = value; this.changed.bump() }
@@ -73,6 +75,14 @@ export class SFTPPanelComponent {
     set showFilter (value: boolean) { this._showFilter = value; this.changed.bump() }
     get filterText (): string { this.changed.track(); return this._filterText }
     set filterText (value: string) { this._filterText = value; this.changed.bump() }
+    /** True while (re)opening the SFTP channel */
+    get connecting (): boolean { this.changed.track(); return this._connecting }
+    set connecting (value: boolean) { this._connecting = value; this.changed.bump() }
+    /** Why the SFTP channel could not be opened, or why it went away; null while it works */
+    get connectionError (): string|null { this.changed.track(); return this._connectionError }
+    set connectionError (value: string|null) { this._connectionError = value; this.changed.bump() }
+    /** Whether file actions can run: the channel is open */
+    get connected (): boolean { return !!this.sftp && !this.connecting && this.connectionError === null }
 
     constructor (
         protected modals: ModalService,
@@ -81,8 +91,43 @@ export class SFTPPanelComponent {
         protected commands: CommandService,
     ) { }
 
+    /**
+     * Opens the SFTP channel and lists `path`. Rejects when the channel cannot be opened (subclasses
+     * rely on that); the error is also kept in `connectionError` for the view, which offers
+     * [[retry]].
+     */
     async ngOnInit (): Promise<void> {
-        this.sftp = await this.session.openSFTP()
+        await this.connect()
+    }
+
+    /** Opens the SFTP channel again after it failed or closed. Errors show in the panel. */
+    async retry (): Promise<void> {
+        if (this._connecting) {
+            return
+        }
+        await this.connect().catch(error => console.warn('SFTP panel could not reconnect:', error))
+    }
+
+    protected async connect (): Promise<void> {
+        this.connecting = true
+        this.connectionError = null
+        let sftp: SFTPSession
+        try {
+            sftp = await this.session.openSFTP()
+        } catch (error) {
+            this.connectionError = error instanceof Error ? error.message : String(error)
+            throw error
+        } finally {
+            this.connecting = false
+        }
+        this.sftp = sftp
+        sftp.closed$.subscribe({
+            complete: () => {
+                if (this._sftp === sftp && this._connectionError === null) {
+                    this.connectionError = 'The SFTP channel was closed'
+                }
+            },
+        })
         try {
             await this.navigate(this._path)
         } catch (error) {

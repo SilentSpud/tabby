@@ -41,7 +41,7 @@ async fn sftp_operations() {
     // open/write/read 1 MiB
     let data: Vec<u8> = (0..(1u32 << 20)).map(|i| (i * 31 % 251) as u8).collect();
     let f = m
-        .sftp_open(sftp, &p("dir/file"), WRITE | CREATE | TRUNCATE)
+        .sftp_open(sftp, &p("dir/file"), WRITE | CREATE | TRUNCATE, None)
         .await
         .unwrap();
     for chunk in data.chunks(100_000) {
@@ -52,7 +52,7 @@ async fn sftp_operations() {
     assert!(m.sftp_file_read(f, 10).await.is_err(), "closed handle");
     assert_eq!(std::fs::read(p("dir/file")).unwrap(), data);
 
-    let f = m.sftp_open(sftp, &p("dir/file"), READ).await.unwrap();
+    let f = m.sftp_open(sftp, &p("dir/file"), READ, None).await.unwrap();
     let mut back = Vec::new();
     loop {
         let chunk = m.sftp_file_read(f, 70_000).await.unwrap();
@@ -66,24 +66,44 @@ async fn sftp_operations() {
     assert_eq!(back, data);
 
     // A huge requested length (IPC input) is clamped, not allocated up front
-    let f = m.sftp_open(sftp, &p("dir/file"), READ).await.unwrap();
+    let f = m.sftp_open(sftp, &p("dir/file"), READ, None).await.unwrap();
     let chunk = m.sftp_file_read(f, usize::MAX / 2).await.unwrap();
     assert!(!chunk.is_empty() && chunk.len() <= tabby_ssh::sftp::MAX_READ_LEN);
     m.sftp_file_close(f).await.unwrap();
 
     // append
-    let f = m.sftp_open(sftp, &p("dir/file"), WRITE | APPEND).await.unwrap();
+    let f = m.sftp_open(sftp, &p("dir/file"), WRITE | APPEND, None).await.unwrap();
     m.sftp_file_write(f, b"tail").await.unwrap();
     m.sftp_file_close(f).await.unwrap();
     assert!(std::fs::read(p("dir/file")).unwrap().ends_with(b"tail"));
 
     // exclusive create of an existing file fails, opening a missing file fails
     assert!(
-        m.sftp_open(sftp, &p("dir/file"), WRITE | CREATE | EXCLUDE)
+        m.sftp_open(sftp, &p("dir/file"), WRITE | CREATE | EXCLUDE, None)
             .await
             .is_err()
     );
-    assert!(m.sftp_open(sftp, &p("missing"), READ).await.is_err());
+    assert!(m.sftp_open(sftp, &p("missing"), READ, None).await.is_err());
+
+    // permissions given to open apply to the file it creates; setuid is never sent
+    let f = m
+        .sftp_open(sftp, &p("private"), WRITE | CREATE | EXCLUDE, Some(0o100600))
+        .await
+        .unwrap();
+    m.sftp_file_close(f).await.unwrap();
+    let f = m
+        .sftp_open(sftp, &p("script"), WRITE | CREATE | EXCLUDE, Some(0o4700))
+        .await
+        .unwrap();
+    m.sftp_file_close(f).await.unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |name: &str| std::fs::metadata(p(name)).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode("private"), 0o600);
+        assert_eq!(mode("script"), 0o700);
+    }
+    std::fs::remove_file(p("private")).unwrap();
+    std::fs::remove_file(p("script")).unwrap();
 
     // stat metadata
     std::fs::write(p("small"), b"12345").unwrap();
@@ -158,7 +178,7 @@ async fn sftp_closed_on_disconnect() {
     let ch = m.open_session_channel(id).await.unwrap();
     let (on_event, mut sftp_events) = sink::<SftpEvent>();
     let sftp = m.sftp_start(ch, on_event).await.unwrap();
-    let f = m.sftp_open(sftp, "/etc/hostname", READ).await;
+    let f = m.sftp_open(sftp, "/etc/hostname", READ, None).await;
     m.disconnect(id).await.unwrap();
     assert!(matches!(recv(&mut sftp_events).await, SftpEvent::Closed));
     if let Ok(f) = f {
@@ -189,7 +209,7 @@ async fn sftp_throughput() {
     let mb = SIZE as f64 / 1048576.0;
 
     let start = std::time::Instant::now();
-    let f = m.sftp_open(sftp, &remote, WRITE | CREATE | TRUNCATE).await.unwrap();
+    let f = m.sftp_open(sftp, &remote, WRITE | CREATE | TRUNCATE, None).await.unwrap();
     for chunk in data.chunks(CHUNK) {
         m.sftp_file_write(f, chunk).await.unwrap();
     }
@@ -197,7 +217,7 @@ async fn sftp_throughput() {
     let up = start.elapsed().as_secs_f64();
 
     let start = std::time::Instant::now();
-    let f = m.sftp_open(sftp, &remote, READ).await.unwrap();
+    let f = m.sftp_open(sftp, &remote, READ, None).await.unwrap();
     let mut total = 0;
     loop {
         let chunk = m.sftp_file_read(f, CHUNK).await.unwrap();

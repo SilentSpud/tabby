@@ -70,3 +70,54 @@ export async function publishUpload (
     }
     await fs.unlink(backupPath).catch(e => warn('Could not remove upload backup', backupPath, e))
 }
+
+const S_IFMT = 0o170000
+const S_IFREG = 0o100000
+
+/**
+ * The permission bits an upload replacing `existing` should get, or null when there is nothing to
+ * keep: not a regular file, or the server sent no mode (`mode` 0). Setuid, setgid and sticky are
+ * dropped - new content should not inherit them. Servers that leave the file type out of the mode
+ * are taken at their `isDirectory` word.
+ */
+export function preservedPermissions (existing: { mode: number, isDirectory: boolean }): number | null {
+    const type = existing.mode & S_IFMT
+    if (!existing.mode || existing.isDirectory || type !== 0 && type !== S_IFREG) {
+        return null
+    }
+    return existing.mode & 0o777
+}
+
+/** The SFTP operations keeping permissions needs */
+export interface PermissionsTarget {
+    stat: (path: string) => Promise<{ mode: number, isDirectory: boolean }>
+    chmod: (path: string, mode: number) => Promise<void>
+}
+
+/**
+ * The permissions of the file an upload to `path` will replace (see [[preservedPermissions]]).
+ * Any stat error counts as "nothing there": usually there is not, and otherwise the upload
+ * just gets the server's default permissions, as it did before.
+ */
+export async function destinationPermissions (fs: PermissionsTarget, path: string): Promise<number | null> {
+    const existing = await fs.stat(path).catch(() => null)
+    return existing ? preservedPermissions(existing) : null
+}
+
+/**
+ * Gives the upload at `tempPath` exactly `permissions`. The open request already asked for them,
+ * but servers apply their umask to it, or ignore it. A server that refuses chmod (chrooted or
+ * restricted SFTP) leaves the server default; that is logged and the upload goes on.
+ */
+export async function applyPermissions (
+    fs: PermissionsTarget,
+    tempPath: string,
+    permissions: number,
+    warn: (...args: unknown[]) => void = () => null,
+): Promise<void> {
+    try {
+        await fs.chmod(tempPath, permissions)
+    } catch (e) {
+        warn(`Could not set the permissions of ${tempPath} to ${permissions.toString(8)}; the upload keeps the server default`, e)
+    }
+}
