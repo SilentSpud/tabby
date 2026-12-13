@@ -443,6 +443,9 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                     this.frontend.reactivate()
                 } else {
                     this.frontend.deactivate()
+                    if (this.config.store.terminal.unloadHiddenTabs) {
+                        this.frontend.unload()
+                    }
                 }
             })
     }

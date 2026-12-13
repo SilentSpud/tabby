@@ -15,13 +15,19 @@ export class LinkHighlighterDecorator extends TerminalDecorator {
     }
 
     attach (tab: BaseTerminalTabComponent<any>): void {
-        if (!(tab.frontend instanceof XTermFrontend)) {
+        const frontend = tab.frontend
+        if (!(frontend instanceof XTermFrontend)) {
             // not xterm
             return
         }
+        this.setup(tab, frontend.xterm)
+        // An unloaded tab's xterm is re-created when it is shown
+        frontend.xtermReplaced$.subscribe(xterm => this.setup(tab, xterm))
+    }
 
+    private setup (tab: BaseTerminalTabComponent<any>, xterm: XTermFrontend['xterm']): void {
         // OSC 8 hyperlinks
-        tab.frontend.xterm.options.linkHandler = {
+        xterm.options.linkHandler = {
             allowNonHttpProtocols: true,
             activate: (event, uri) => {
                 if (!this.willHandleEvent(event)) {
@@ -52,7 +58,7 @@ export class LinkHighlighterDecorator extends TerminalDecorator {
             },
         )
 
-        tab.frontend.xterm.loadAddon(addon)
+        xterm.loadAddon(addon)
     }
 
     private willHandleEvent (event: MouseEvent) {
