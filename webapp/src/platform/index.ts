@@ -5,7 +5,7 @@
  */
 import {
     Backend, ConfigProvider, DockingService, HostAppService, HostWindowService, Injectable, LogService, PlatformService,
-    UpdaterService, corePlugin, definePlugin,
+    TranslateService, UpdaterService, corePlugin, definePlugin,
 } from 'tabby-core'
 import type { PluginDefinition, Screen } from 'tabby-core'
 
@@ -18,6 +18,7 @@ import { WebConfigProvider } from './config'
 import { WebBackend } from './backend'
 import { WEB_CONNECTOR, type WebConnector } from './connector'
 import { installWebSSH } from './ssh'
+import { webSerial } from './serial'
 
 export { WebBackend, WebPlatformService, WebHostApp, WebHostWindow, ConsoleLogService, NullUpdaterService, WebConfigProvider }
 export { HTMLFileDownload } from './platform'
@@ -25,6 +26,8 @@ export { detectConfigPlatform } from './services/hostApp.service'
 export { MessageBoxModal } from './components/messageBoxModal.component'
 export { ContextMenu, showContextMenu, closeContextMenu } from './components/contextMenu.component'
 export * from './connector'
+export { CHOOSE_PORT_PATH, WebSerialAPI, WebSerialStream, webSerial } from './serial'
+export type { WebSerial, WebSerialPort } from './serial'
 export { createSSHIPC, gatewaySockets, installWebSSH } from './ssh'
 export type { OpenSocket, SSHIPC, SSHSocket } from './ssh'
 
@@ -36,6 +39,11 @@ export class WebDockingService extends DockingService {
     getScreens (): Screen[] {
         return []
     }
+}
+
+/** Leaves out the serial plugin where the browser has no Web Serial (Firefox, Safari), so no profile offers it */
+export function webBuiltinPlugins (plugins: PluginDefinition[], nav: Navigator = navigator): PluginDefinition[] {
+    return webSerial(nav) ? plugins : plugins.filter(plugin => plugin.id !== 'tabby-serial')
 }
 
 export interface WebPlatform {
@@ -69,6 +77,8 @@ export function createWebPlatform (connector: WebConnector): WebPlatform {
             { provide: ConfigProvider, useClass: WebConfigProvider, multi: true },
         ],
         bootstrap (injector) {
+            const translate = injector.get(TranslateService)
+            backend.translate = (key, params) => translate.instant(key, params)
             // bootstrap hooks run in plugin order; let the later ones finish first
             queueMicrotask(() => connector.onAppStarted?.(injector))
         },

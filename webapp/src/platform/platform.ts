@@ -1,5 +1,6 @@
 import {
-    DirectoryUpload, FileDownload, HTMLFileUpload, Inject, Injectable, ModalService, PlatformService,
+    DirectoryUpload, FileDownload, HTMLFileUpload, Inject, Injectable, Injector, ModalService, NotificationsService,
+    Platform, PlatformService, TranslateService, _,
 } from 'tabby-core'
 import type {
     ClipboardContent, DirectoryDownload, FileUpload, FileUploadOptions, MenuItemOptions, MessageBoxOptions, MessageBoxResult,
@@ -8,6 +9,7 @@ import type {
 import { MessageBoxModal } from './components/messageBoxModal.component'
 import { showContextMenu } from './components/contextMenu.component'
 import { WEB_CONNECTOR, type WebConnector } from './connector'
+import { detectConfigPlatform } from './services/hostApp.service'
 
 /** Copies text without the async Clipboard API, which needs a secure context and permission (was `copy-text-to-clipboard`) */
 function copyWithExecCommand (text: string): boolean {
@@ -39,6 +41,7 @@ export class WebPlatformService extends PlatformService {
     constructor (
         @Inject(WEB_CONNECTOR) private connector: WebConnector,
         private modals: ModalService,
+        private injector: Injector,
     ) {
         super()
         this.fileSelector = document.createElement('input')
@@ -50,7 +53,15 @@ export class WebPlatformService extends PlatformService {
     async readClipboard (): Promise<string> {
         try {
             return await navigator.clipboard.readText()
-        } catch {
+        } catch (error) {
+            // Firefox and blocked permissions: only the browser's own paste shortcut can read it
+            console.warn('Could not read the clipboard', error)
+            const translate = this.injector.get(TranslateService)
+            // On macOS ⌘V is Tabby's own paste hotkey, the one that just failed
+            const hint = detectConfigPlatform() === Platform.macOS
+                ? translate.instant(_('Paste from the browser\'s Edit menu instead'))
+                : translate.instant(_('Paste with {shortcut} instead'), { shortcut: 'Ctrl+V' })
+            this.injector.get(NotificationsService).error(translate.instant(_('The browser did not allow reading the clipboard')), hint)
             return ''
         }
     }

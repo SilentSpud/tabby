@@ -5,6 +5,7 @@ import type {
     StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection,
 } from 'tabby-core'
 import { WEB_CONNECTOR, type WebConnector, type WebConnectorSocket } from './connector'
+import { WebSerialAPI, webSerial, type Translate } from './serial'
 
 function notSupported (what: string): () => Promise<never> {
     return async () => {
@@ -75,9 +76,13 @@ export class WebBackend extends Backend {
         restorePty: async () => null,
         openTcp: (options: TcpConnectOptions) => this.openTcp(options),
         listenTcp: notSupported('Listening on TCP ports'),
-        listSerialPorts: notSupported('Serial ports'),
-        openSerial: notSupported('Serial ports'),
+        listSerialPorts: () => this.serial.listPorts(),
+        openSerial: options => this.serial.open(options),
     }
+
+    /** The UI's translator, once the app has booted (`createWebPlatform` sets it) */
+    translate: Translate = key => key
+    private serial = new WebSerialAPI(webSerial(), () => this.translate)
 
     config: ConfigAPI = {
         path: notSupported('A config file path'),

@@ -393,6 +393,14 @@ Check it: `curl -sI https://tabby-terminal.example.net/terminal` shows
 https://tabby-terminal.example.net/api/1/user` prints `404`, and the terminal works at `https://tabby.example.com`.
 Unset both variables to go back to one origin.
 
+### Serial ports and the clipboard
+
+The page frames the app with `allow="serial; clipboard-read"`, so serial profiles (the browser's Web Serial API:
+Chrome, Edge and Opera, over HTTPS or on `localhost`) and Ctrl+Shift+V work from `APP_ORIGIN` as they do on one
+origin. The server sends no `Permissions-Policy`. If the proxy adds one, it has to allow both features for the app:
+`serial=(self "https://tabby-terminal.example.net"), clipboard-read=(self "https://tabby-terminal.example.net")` on
+the site, and `serial=(self), clipboard-read=(self)` on `APP_ORIGIN` (just `(self)` on both with one origin).
+
 ## OAuth Provider Setup
 
 Callback URLs are `https://<your host>/api/1/auth/social/complete/<backend>/`, trailing slash included. The table in
