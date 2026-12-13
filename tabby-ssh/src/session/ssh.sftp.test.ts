@@ -4,7 +4,7 @@ import * as russh from '../russh'
 import { SSHSession } from './ssh'
 
 /** An authenticated session whose `activateSFTP` hands out fake channels with a controllable `closed$` */
-function session () {
+function session (sftpServerCommand: string|null = null) {
     const s = Object.create(SSHSession.prototype) as SSHSession
     const channels: { closed: Subject<void> }[] = []
     const ssh = Object.create(russh.AuthenticatedSSHClient.prototype)
@@ -18,12 +18,22 @@ function session () {
     const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() }
     Object.assign(s, {
         ssh,
+        profile: { options: { sftpServerCommand } },
         injector: { get: () => ({ create: () => logger }) },
     })
     return { s, ssh, channels }
 }
 
 describe('SSHSession.openSFTP', () => {
+    it('starts SFTP with the profile\'s server command', async () => {
+        const { s, ssh } = session('/usr/libexec/sftp-server')
+        await s.openSFTP()
+        expect(ssh.activateSFTP).toHaveBeenCalledWith(expect.anything(), '/usr/libexec/sftp-server')
+        const plain = session()
+        await plain.s.openSFTP()
+        expect(plain.ssh.activateSFTP).toHaveBeenCalledWith(expect.anything(), null)
+    })
+
     it('reuses the open SFTP channel', async () => {
         const { s, ssh } = session()
         await s.openSFTP()

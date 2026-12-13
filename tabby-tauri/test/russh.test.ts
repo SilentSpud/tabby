@@ -340,12 +340,22 @@ test('disconnect completes open channels', async () => {
     assert.deepEqual(plugin.callsOf('ssh_disconnect')[0].args, { clientId: 7 })
 })
 
+test('sftp with a server command', async () => {
+    const { client } = await authenticated()
+    plugin.on('ssh_open_session_channel', () => ({ channel: 5 }))
+    plugin.on('sftp_start', () => ({ sftpId: 10 }))
+    await client.activateSFTP(await client.openSessionChannel(), '/usr/libexec/sftp-server')
+    await client.activateSFTP(await client.openSessionChannel(), '')
+    assert.deepEqual(plugin.callsOf('sftp_start').map(c => c.args.serverCommand), ['/usr/libexec/sftp-server', null])
+})
+
 test('sftp', async () => {
     const { client } = await authenticated()
     let sftpEvents!: MockChannel
     plugin.on('ssh_open_session_channel', () => ({ channel: 4 }))
     plugin.on('sftp_start', args => {
         assert.equal(args.channel, 4)
+        assert.equal(args.serverCommand, null)
         sftpEvents = args.onEvent
         return { sftpId: 9 }
     })

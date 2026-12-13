@@ -555,6 +555,13 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     </div>
                     {textInput('remoteCommand', 'tmux new -A -s main')}
                 </div>
+                <div class='form-line'>
+                    <div class='header'>
+                        <div class='title'>{t('SFTP server command')}</div>
+                        <div class='description'>{t('Run this command to start SFTP when the server\'s sftp subsystem is broken; leave empty to use the subsystem')}</div>
+                    </div>
+                    {textInput('sftpServerCommand', '/usr/lib/openssh/sftp-server')}
+                </div>
                 {formLine(t('Keep Alive Interval (Milliseconds)'), numberInput('keepaliveInterval', '0'))}
                 {formLine(t('Max Keep Alive Count'), numberInput('keepaliveCountMax', '3'))}
                 {formLine(t('Ready Timeout (Milliseconds)'), numberInput('readyTimeout', '20000'))}

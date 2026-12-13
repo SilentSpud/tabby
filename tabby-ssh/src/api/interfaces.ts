@@ -44,6 +44,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     cwd: string | null
     /** ssh_config RemoteCommand: run instead of the login shell */
     remoteCommand?: string | null
+    /** Run as a remote command to start SFTP instead of the `sftp` subsystem; only ever set by the user */
+    sftpServerCommand?: string | null
     rememberCwd: boolean
     term?: string
 }

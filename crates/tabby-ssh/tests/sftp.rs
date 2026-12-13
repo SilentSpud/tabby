@@ -22,7 +22,7 @@ async fn sftp_operations() {
     let (id, _events) = login(&m, &sshd).await;
     let ch = m.open_session_channel(id).await.unwrap();
     let (on_event, mut sftp_events) = sink::<SftpEvent>();
-    let sftp = m.sftp_start(ch, on_event).await.unwrap();
+    let sftp = m.sftp_start(ch, None, on_event).await.unwrap();
 
     let root = tempfile::tempdir().unwrap();
     let base = std::fs::canonicalize(root.path()).unwrap();
@@ -177,7 +177,7 @@ async fn sftp_closed_on_disconnect() {
     let (id, _events) = login(&m, &sshd).await;
     let ch = m.open_session_channel(id).await.unwrap();
     let (on_event, mut sftp_events) = sink::<SftpEvent>();
-    let sftp = m.sftp_start(ch, on_event).await.unwrap();
+    let sftp = m.sftp_start(ch, None, on_event).await.unwrap();
     let f = m.sftp_open(sftp, "/etc/hostname", READ, None).await;
     m.disconnect(id).await.unwrap();
     assert!(matches!(recv(&mut sftp_events).await, SftpEvent::Closed));
@@ -198,7 +198,7 @@ async fn sftp_throughput() {
     let (id, _events) = login(&m, &sshd).await;
     let ch = m.open_session_channel(id).await.unwrap();
     let (on_event, _sftp_events) = sink::<SftpEvent>();
-    let sftp = m.sftp_start(ch, on_event).await.unwrap();
+    let sftp = m.sftp_start(ch, None, on_event).await.unwrap();
     let root = tempfile::tempdir().unwrap();
     let base = std::fs::canonicalize(root.path()).unwrap();
     let remote = format!("{}/big", base.to_str().unwrap());
@@ -256,4 +256,37 @@ async fn sftp_throughput() {
         rate(scp_up),
         rate(scp_down)
     );
+}
+
+#[tokio::test]
+async fn sftp_through_a_server_command() {
+    require_sshd!();
+    let Some(server) = [
+        "/usr/lib/openssh/sftp-server",
+        "/usr/libexec/openssh/sftp-server",
+        "/usr/libexec/sftp-server",
+        "/usr/lib/ssh/sftp-server",
+    ]
+    .into_iter()
+    .find(|p| std::path::Path::new(p).exists()) else {
+        eprintln!("skipped: no sftp-server binary");
+        return;
+    };
+    let sshd = Sshd::start();
+    let m = SshManager::new();
+    let (id, _events) = login(&m, &sshd).await;
+    let ch = m.open_session_channel(id).await.unwrap();
+    let (on_event, _sftp_events) = sink::<SftpEvent>();
+    let sftp = m.sftp_start(ch, Some(server), on_event).await.unwrap();
+    assert_eq!(m.sftp_stat(sftp, "/").await.unwrap().file_type, TYPE_DIRECTORY);
+
+    let ch = m.open_session_channel(id).await.unwrap();
+    let (on_event, _sftp_events) = sink::<SftpEvent>();
+    let started = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        m.sftp_start(ch, Some("/nonexistent/sftp-server"), on_event),
+    )
+    .await
+    .expect("sftp_start hung on a missing server");
+    assert!(started.is_err());
 }

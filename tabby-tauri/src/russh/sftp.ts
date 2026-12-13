@@ -77,7 +77,8 @@ export class SFTPFile {
 export class SftpChannel {
     private constructor (readonly sftpId: number, readonly closed: BufferedSubject<void>) { }
 
-    static async start (pendingChannel: number, events: ClientEventInterface): Promise<SftpChannel> {
+    /** `serverCommand` runs that SFTP server with exec in place of the `sftp` subsystem */
+    static async start (pendingChannel: number, events: ClientEventInterface, serverCommand?: string|null): Promise<SftpChannel> {
         const closed = new BufferedSubject<void>()
         const tracked = { complete: () => closed.complete() }
         const onEvent = channel<{ event: 'closed' }>(e => {
@@ -89,7 +90,7 @@ export class SftpChannel {
         })
         events.track(tracked)
         try {
-            const { sftpId } = await call<{ sftpId: number }>('sftp_start', { channel: pendingChannel, onEvent })
+            const { sftpId } = await call<{ sftpId: number }>('sftp_start', { channel: pendingChannel, serverCommand: serverCommand || null, onEvent })
             return new SftpChannel(sftpId, closed)
         } catch (e) {
             events.untrack(tracked)

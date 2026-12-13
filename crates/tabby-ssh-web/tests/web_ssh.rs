@@ -530,6 +530,64 @@ fn sftp_round_trip() {
     });
 }
 
+/// OpenSSH's `sftp-server` binary, where the distribution puts it.
+fn sftp_server_binary() -> Option<&'static str> {
+    [
+        "/usr/lib/openssh/sftp-server",
+        "/usr/libexec/openssh/sftp-server",
+        "/usr/libexec/sftp-server",
+        "/usr/lib/ssh/sftp-server",
+    ]
+    .into_iter()
+    .find(|p| Path::new(p).exists())
+}
+
+#[test]
+fn sftp_through_a_server_command() {
+    let Some(sshd) = Sshd::start() else { return };
+    let Some(server) = sftp_server_binary() else {
+        eprintln!("skipped: no sftp-server binary");
+        return;
+    };
+    run(async {
+        let h = Harness::new(true);
+        let client = logged_in(&h, &sshd).await;
+        let r = h
+            .call("ssh_open_session_channel", json!({ "clientId": client }))
+            .await
+            .unwrap();
+        let r = h
+            .call(
+                "sftp_start",
+                json!({ "channel": r["channel"], "serverCommand": server, "onEvent": 20 }),
+            )
+            .await
+            .unwrap();
+        let dir = sshd.dir.path().display().to_string();
+        let stat = h
+            .call("sftp_stat", json!({ "sftpId": r["sftpId"], "path": dir }))
+            .await
+            .unwrap();
+        assert_eq!(stat["type"], 0);
+
+        // A missing binary fails the start instead of leaving it waiting
+        let r = h
+            .call("ssh_open_session_channel", json!({ "clientId": client }))
+            .await
+            .unwrap();
+        let started = tokio::time::timeout(
+            TIMEOUT,
+            h.call(
+                "sftp_start",
+                json!({ "channel": r["channel"], "serverCommand": "/nonexistent/sftp-server", "onEvent": 21 }),
+            ),
+        )
+        .await
+        .expect("sftp_start hung on a missing server");
+        assert!(started.is_err());
+    });
+}
+
 #[test]
 fn jump_host_over_a_direct_tcpip_channel() {
     let Some(sshd) = Sshd::start() else { return };
