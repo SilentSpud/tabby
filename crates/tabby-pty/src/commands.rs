@@ -14,9 +14,10 @@ fn pty(registry: &StreamRegistry, id: u32) -> Result<Arc<PtyStream>> {
     registry.get_as::<PtyStream>(id)
 }
 
-/// `pty_spawn({command, args, cwd, env, cols, rows, onData, onEvent}) -> {id, pid}`.
+/// `pty_spawn({command, args, cwd, env, cols, rows, elevated, onData, onEvent}) -> {id, pid}`.
 ///
 /// `env` is the complete environment of the new process; omit it to inherit the app's.
+/// `elevated` (Windows) runs it as administrator, after the UAC prompt.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn pty_spawn(
@@ -26,6 +27,7 @@ pub async fn pty_spawn(
     env: Option<HashMap<String, String>>,
     cols: Option<u16>,
     rows: Option<u16>,
+    elevated: Option<bool>,
     on_data: Channel<InvokeResponseBody>,
     on_event: Channel<StreamEvent>,
     registry: State<'_, StreamRegistry>,
@@ -37,6 +39,7 @@ pub async fn pty_spawn(
         env,
         cols,
         rows,
+        elevated: elevated.unwrap_or(false),
     };
     let registry = registry.inner().clone();
     let sink = ChannelSink::new(on_data, on_event).boxed();

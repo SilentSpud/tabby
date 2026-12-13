@@ -63,10 +63,16 @@ describe('TauriBackend streams', () => {
         const [spawn] = ipc.callsTo('pty_spawn')
         assert.deepEqual(
             { ...spawn.args, onData: undefined, onEvent: undefined },
-            { command: '/bin/sh', args: ['-l'], cwd: '/tmp', env: { A: 'b' }, cols: 80, rows: 24, useConptyDll: false, onData: undefined, onEvent: undefined },
+            { command: '/bin/sh', args: ['-l'], cwd: '/tmp', env: { A: 'b' }, cols: 80, rows: 24, useConptyDll: false, elevated: false, onData: undefined, onEvent: undefined },
         )
         assert.equal(spawn.args.onData, ipc.channels[0])
         assert.equal(spawn.args.onEvent, ipc.channels[1])
+    })
+
+    it('asks for an elevated PTY when told to', async () => {
+        ipc.handlers.pty_spawn = () => ({ id: 8, pid: 99 })
+        await backend.streams.openPty({ command: 'cmd.exe', args: [], env: {}, cols: 80, rows: 24, elevated: true })
+        assert.equal(ipc.callsTo('pty_spawn')[0].args.elevated, true)
     })
 
     it('delivers output that arrived before anyone subscribed, as Uint8Array', async () => {

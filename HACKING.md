@@ -16,10 +16,8 @@ Requirements:
   - **Fedora:** `sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel dbus-devel fontconfig-devel libsecret-devel openssl-devel`
   - **macOS:** Xcode Command Line Tools (`xcode-select --install`)
   - **Windows:** Visual Studio 2022 (or Build Tools) with "Desktop development with C++" and the
-    Windows SDK; WebView2 Runtime (preinstalled on Windows 11). For elevated tabs build the UAC helper
-    once: `msbuild tabby-uac\UAC.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0`
-    and copy the resulting `UAC.exe` to `extras\UAC.exe` (a debug build finds it there; release
-    bundles require it).
+    Windows SDK; WebView2 Runtime (preinstalled on Windows 11). Elevated tabs need nothing extra:
+    the app runs itself as administrator (`tabby --uac-host`, see `crates/tabby-pty/src/elevated.rs`).
 
 Install the JavaScript dependencies once, at the repository root (a Bun workspace covering
 `frontend/` and every `tabby-*` package):

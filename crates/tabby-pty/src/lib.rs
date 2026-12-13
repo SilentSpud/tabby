@@ -7,8 +7,12 @@
 //! every stream), `pty_get_pid`, `pty_get_cwd`, `pty_has_children`, `pty_get_children`,
 //! `pty_graceful_kill`. Writing, resizing, acking and
 //! killing go through the generic `stream_*` commands.
+//!
+//! With `elevated: true` (Windows), the terminal runs as administrator through Tabby's own
+//! executable in its elevated host mode; see [`elevated`].
 
 pub mod commands;
+pub mod elevated;
 pub mod process;
 pub mod pty;
 
@@ -34,6 +38,16 @@ mod tests {
             args: vec!["-c".into(), script.into()],
             ..Default::default()
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn elevated_is_windows_only() {
+        let registry = StreamRegistry::new();
+        let mut opts = sh("true");
+        opts.elevated = true;
+        let err = spawn(&registry, Arc::new(MemorySink::new()), opts).err().unwrap();
+        assert_eq!(err.kind, "unsupported");
+        assert!(registry.is_empty());
     }
 
     fn exit_code(sink: &MemorySink) -> Option<i64> {

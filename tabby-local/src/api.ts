@@ -55,6 +55,8 @@ export interface SessionOptions {
     shellType: ShellType | null
     pauseAfterExit: boolean
     runAsAdministrator: boolean
+    /** Set by {@link UACService.patchSessionOptionsForUAC}: open the PTY elevated */
+    elevated?: boolean
 
     /**
      * Base path to which cwd is relative, e.g. `\\wsl$\Ubuntu` for WSL shells.

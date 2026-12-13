@@ -53,15 +53,13 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
 
         const session = new Session(this.injector)
 
-        if (this.profile.options.runAsAdministrator && this.uac?.isAvailable) {
-            this.profile = {
-                ...this.profile,
-                options: this.uac.patchSessionOptionsForUAC(this.profile.options),
-            }
-        }
+        // Elevation applies to this session only; the profile itself stays as it is.
+        const options = this.profile.options.runAsAdministrator && this.uac?.isAvailable
+            ? this.uac.patchSessionOptionsForUAC(this.profile.options)
+            : this.profile.options
 
         session.start({
-            ...this.profile.options,
+            ...options,
             width: columns,
             height: rows,
         })

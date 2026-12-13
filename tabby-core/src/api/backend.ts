@@ -78,6 +78,8 @@ export interface PtySpawnOptions {
     rows: number
     /** Windows: use the ConPTY DLL bundled with the app instead of the system one */
     useConptyDll?: boolean
+    /** Windows: run as administrator, after the UAC prompt */
+    elevated?: boolean
 }
 
 export interface ChildProcessInfo {
@@ -253,8 +255,6 @@ export interface AppInfo {
     executable?: string
     /** Directory with bundled resources (`extras/` lives here) */
     resourcesDir?: string
-    /** The installed UAC helper (`UAC.exe`, Windows), used to run elevated tabs */
-    uacHelperPath?: string
     /** Directory for logs and caches (`userData` in Electron) */
     dataDir?: string
     dev?: boolean
@@ -375,8 +375,8 @@ export interface ProcessAPI {
     /** `open_path` */
     openPath (path: string): Promise<void>
     /**
-     * `uac_spawn` (Windows): starts `command` elevated through the bundled UAC helper, detached.
-     * Elevated terminal tabs don't use this: they run the helper as the PTY command instead
+     * `uac_spawn` (Windows): starts `command` elevated and detached, after the UAC prompt.
+     * Elevated terminal tabs don't use this: they open a PTY with `elevated: true` instead
      * (see `UACService.patchSessionOptionsForUAC`).
      */
     uacSpawn (options: SpawnDetachedOptions): Promise<void>

@@ -212,7 +212,8 @@ Windows:
       install (shortcuts, taskbar pin and Explorer integration kept, old entry removed from Apps).
 - [ ] Jump list and taskbar grouping (AppUserModelID `org.tabby`).
 - [ ] Acrylic and blur vibrancy, opacity with WebView2.
-- [ ] Elevated tabs through `extras/UAC.exe`.
+- [ ] Elevated tabs: the UAC prompt appears, the shell runs as administrator (`net session`
+      succeeds), typing, resizing, closing the tab and cancelling the prompt all behave.
 - [ ] Credential Manager passwords from the Electron app.
 - [ ] arm64 build, portable zip, signed binaries.
 - [ ] `electronFlags` in the config passed to WebView2.

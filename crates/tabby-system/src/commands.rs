@@ -121,8 +121,6 @@ pub struct AppInfo {
     pub resources_dir: Option<String>,
     /// Directory for logs and caches (Electron's `userData`), same as `user_data_dir`.
     pub data_dir: String,
-    /// `UAC.exe` if it is installed (Windows), for elevated tabs.
-    pub uac_helper_path: Option<String>,
 }
 
 #[tauri::command]
@@ -143,7 +141,6 @@ pub fn app_info<R: Runtime>(app: AppHandle<R>, config: State<'_, ConfigState>) -
         dev: cfg!(debug_assertions) || std::env::var_os("TABBY_DEV").is_some_and(|v| !v.is_empty()),
         resources_dir: app.path().resource_dir().ok().map(|p| s(&p)),
         data_dir: s(&paths.user_data_dir),
-        uac_helper_path: if cfg!(windows) { uac_helper(&app).map(|p| s(&p)) } else { None },
     }
 }
 
@@ -299,42 +296,29 @@ pub async fn open_path(path: String) -> Result<()> {
     blocking(move || process::open_path(&path)).await
 }
 
-fn uac_helper<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let resource_dir = app.path().resource_dir().ok();
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf));
-    process::uac_helper_candidates(resource_dir.as_deref(), exe_dir.as_deref())
-        .into_iter()
-        .find(|p| p.is_file())
-}
-
-/// Whether elevated tabs are possible (Windows 10 1809+ with the helper installed).
+/// Whether elevated tabs are possible (Windows 10 1809+, for ConPTY). Elevation goes through
+/// the app's own executable (`tabby_pty::elevated`), so there is no helper to look for.
 #[tauri::command]
-pub fn uac_available<R: Runtime>(app: AppHandle<R>) -> bool {
-    cfg!(windows)
-        && info::windows_build().is_some_and(|b| b >= process::WIN_BUILD_CONPTY_SUPPORTED)
-        && uac_helper(&app).is_some()
+pub fn uac_available() -> bool {
+    cfg!(windows) && info::windows_build().is_some_and(|b| b >= process::WIN_BUILD_CONPTY_SUPPORTED)
 }
 
-/// `ProcessAPI.uacSpawn`: start `command` elevated through the UAC helper, detached (Windows
-/// only). Returns the helper's pid.
+/// `ProcessAPI.uacSpawn`: start `command` elevated and detached, after the UAC prompt (Windows
+/// only). Returns its pid.
 ///
-/// Elevated *tabs* do not use this: tabby-tauri's `TauriUACService` runs the helper as the PTY
-/// command through `pty_spawn` (as Electron did), with the path from `app_info().uacHelperPath`.
+/// Elevated *tabs* do not use this: they are `pty_spawn` with `elevated: true`.
 #[tauri::command]
-pub async fn uac_spawn<R: Runtime>(
-    app: AppHandle<R>,
-    command: String,
-    args: Option<Vec<String>>,
-    cwd: Option<String>,
-) -> Result<u32> {
-    if !cfg!(windows) {
-        return Err(Error::unsupported("elevated processes are only available on Windows"));
+pub async fn uac_spawn(command: String, args: Option<Vec<String>>, cwd: Option<String>) -> Result<u32> {
+    #[cfg(windows)]
+    return blocking(move || {
+        tabby_pty::elevated::spawn_detached(&command, &args.unwrap_or_default(), cwd.as_deref())
+    })
+    .await;
+    #[cfg(not(windows))]
+    {
+        let _ = (command, args, cwd);
+        Err(Error::unsupported("elevated processes are only available on Windows"))
     }
-    let helper = uac_helper(&app).ok_or_else(|| Error::unsupported("the UAC helper (UAC.exe) is missing"))?;
-    let (command, args) = process::uac_wrap(&helper, &command, &args.unwrap_or_default());
-    blocking(move || process::spawn_detached(&command, &args, cwd.as_deref(), None)).await
 }
 
 // --- registry (Windows) ----------------------------------------------------------------------
