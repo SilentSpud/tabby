@@ -137,23 +137,51 @@ profiles, tab recovery, collapsed groups, sidebar layout) lived in Chromium's Le
 
 - **Base config** (`tauri.conf.json`):
   - The updater `pubkey` is `REPLACE_WITH_THE_TAURI_UPDATER_PUBLIC_KEY`.
-  - The endpoint is `https://updates.tabby.invalid/...`.
+  - The endpoint is `https://github.com/SilentSpud/tabby/releases/latest/download/latest.json`:
+    the release job uploads `latest.json` to every release, and GitHub serves the newest
+    published (not draft or pre-release) one at that URL.
   - `createUpdaterArtifacts` is `false`.
-  - **Choosing an update host is still open.**
 - **CI overlay** (`scripts/tauri-ci-config.mjs`, passed as `tauri build --config <file>`):
   - Secret `TAURI_SIGNING_PRIVATE_KEY` (and `_PASSWORD`) turns on updater artifacts.
-  - Repository variable `TAURI_UPDATER_PUBKEY` sets the public key. It is required whenever the
-    private key is set.
-  - Repository variable `TAURI_UPDATER_ENDPOINT` sets the manifest URL or URLs. For GitHub
-    releases, use `https://github.com/Eugeny/tabby/releases/latest/download/latest.json`.
-- **Manifest:** `scripts/updater-manifest.mjs` builds `latest.json` in the release job.
+  - Repository variable `TAURI_UPDATER_PUBKEY` sets the public key. A key committed to
+    `tauri.conf.json` instead works too. One of them is required whenever the private key is set.
+  - Repository variable `TAURI_UPDATER_ENDPOINT` overrides the manifest URL or URLs (comma
+    separated). Not needed for GitHub releases of this repository.
+  - **On a `v*` tag it fails the build** while the public key is the placeholder or the private
+    key is missing, so no release ships an updater that can't verify. The build steps call it on
+    a line of its own: a failing `$(...)` inside the build command's arguments wouldn't stop
+    the step.
+- **Manifest:** `scripts/updater-manifest.mjs` builds `latest.json` in the release job, which
+  fails without signed bundles.
   - It writes only installer-specific keys: `windows-*-nsis`, `darwin-*-app` and
     `linux-*-appimage`.
   - It leaves out generic `{os}-{arch}` keys on purpose. Without them, a .deb or .rpm install
     finds no entry instead of replacing itself with an AppImage. Those users update through
     packagecloud.
-- **Key generation:** `npx tauri signer generate -w tabby-updater.key`. Store the private key and
-  password as secrets and the `.pub` content as `TAURI_UPDATER_PUBKEY`.
+- **Key generation:** `bun run tauri signer generate -w tabby-updater.key`. Store the private key
+  and password as secrets and the `.pub` content as `TAURI_UPDATER_PUBKEY`.
+
+### AppImage update information (Eugeny/tabby#12030)
+
+- Release builds embed `gh-releases-zsync|<owner>|<repo>|latest|tabby-*-linux-<arch>.AppImage.zsync`
+  for AppImageUpdate and AppImage managers (AppManager, Gear Lever).
+  - Tauri's bundler runs linuxdeploy with the job's environment, and linuxdeploy-plugin-appimage
+    passes `LDAI_UPDATE_INFORMATION` to appimagetool as `-u`. No separate appimagetool run.
+  - The plugin treats an empty variable as set, so the build step exports it only on `v*` tags.
+    Branch builds carry no update information and don't offer to "update" to the last release.
+  - A tag build checks the result with `<AppImage> --appimage-updateinformation`.
+- `zsyncmake` writes `tabby-<v>-linux-<arch>.AppImage.zsync` after `collect-artifacts.mjs`
+  renames the AppImage, since the .zsync names the file and its URL relative to itself.
+  appimagetool's own .zsync, under Tauri's file name, is not collected. The .zsync is made on
+  every build, so the step is exercised before a release, and published with the release.
+- **Both updaters stay on for the AppImage.** They install the same file from the same release:
+  the in-app Tauri updater (`latest.json`, signature-checked) for users without an AppImage
+  manager, and zsync for managers, which download only the changed blocks. Whichever runs first
+  brings the version up to date, and the other then finds nothing newer. Turning off the Tauri
+  updater for AppImages would leave users without a manager with no updates.
+- **Not done:** the `X-AppImage-*` desktop entry keys the issue also suggests. The AppImage
+  takes its desktop file from the .deb's template, and managers read the embedded update
+  information instead.
 
 ## Electron → Tauri bridge
 
