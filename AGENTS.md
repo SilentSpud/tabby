@@ -32,6 +32,7 @@ code is gone; the last release that shipped it is the rollback target (`docs/DEP
 | `public/` | Static assets copied into the site root: fonts and icons; the bridge and the Tabby app build into it |
 | `docs/` | `DEPLOYMENT.md` (deployment and upgrade guide), `RELEASE_NOTES.md`, `MIGRATION_PLAN.md` |
 | `webapp/` | The Tabby app in the terminal iframe: the fork's Solid UI from `vendor/tabby` (git submodule) on the web platform in `webapp/src/platform/`, built with Tabby's Vite config into `public/tabby-app/` (git-ignored). `src/platform/ssh/` runs SSH in the page: the desktop's Rust client as WebAssembly behind tabby-ssh's russh shim, over gateway sockets |
+| `deploy/helm/tabby-web/` | Helm chart for the image; `ci/*-values.yaml` are the variants CI lints and renders |
 | `Dockerfile` | Bun bridge + webapp + SSH wasm → cargo-leptos site → cross-compiled `tabby` → Debian slim runtime, run as `tabby` on 8080 by `scripts/docker/` |
 
 ## Commands
@@ -56,12 +57,12 @@ enough for development.
 ## CI
 
 `.github/workflows/ci.yml` runs `cargo fmt --check`, the three clippy runs, `cargo test` on SQLite and again against
-MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, and a
-release `cargo leptos build`. Run at least fmt, clippy and the tests locally. `codeql-analysis.yml` scans Rust and
-JavaScript/TypeScript. `build.yml` makes the SBOM, the dependency report and the vulnerability scan (with
-`vendor/tabby/scripts/dependency-report.mjs`), builds the amd64 + arm64 image and the release tarballs from the
-Dockerfile's `dist` stage, attests their provenance and SBOM, and drafts a release for a `v*` tag. Validate workflow
-edits with `actionlint`.
+MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, `helm lint` and
+`helm template` over the chart, and a release `cargo leptos build`. Run at least fmt, clippy and the tests locally.
+`codeql-analysis.yml` scans Rust and JavaScript/TypeScript. `build.yml` makes the SBOM, the dependency report and the
+vulnerability scan (with `vendor/tabby/scripts/dependency-report.mjs`), builds the amd64 + arm64 image and the release
+tarballs from the Dockerfile's `dist` stage, attests their provenance and SBOM, and drafts a release for a `v*` tag.
+Validate workflow edits with `actionlint`.
 
 When a change can't be checked beyond lint and tests, say what was and wasn't run. Providers are tested against
 mocks only: don't claim a login flow works unless it was exercised against a real or local provider.
@@ -78,10 +79,11 @@ binaryen. The webapp build also compiles the SSH client (vendor/tabby's `crates/
 
 Settings come from the environment, read once in `Settings::from_env` (`crates/core/src/config.rs`) and passed down;
 nothing else calls `std::env::var`. A new variable goes there, then in the README's environment table, the commented
-examples in `docker-compose.yml`, and `docs/DEPLOYMENT.md` where it concerns deployment - in the same commit.
-Booleans go through `parse_bool`. A variable that stops doing anything goes into `ignored` so startup warns about
-it, and its rows leave the docs in the same commit: a stale row is worse than a missing one, because it reads as
-supported.
+examples in `docker-compose.yml`, `docs/DEPLOYMENT.md` where it concerns deployment, and the Helm chart: a value in
+`deploy/helm/tabby-web/values.yaml` and its entry in `templates/_helpers.tpl` (`plainEnv`, or `secretEnv` for a
+secret) - in the same commit. Booleans go through `parse_bool`. A variable that stops doing anything goes into
+`ignored` so startup warns about it, and its rows and chart value leave the docs in the same commit: a stale row is
+worse than a missing one, because it reads as supported.
 
 ### Adding an auth provider
 
@@ -97,7 +99,7 @@ Login buttons are built from what is configured, so a provider has five places t
 4. Tests in `crates/server/tests/oauth.rs` against wiremock: new user, returning user, verified-email match, and an
    unverified email that must not match.
 5. The README's provider table and callback URL (`/api/1/auth/social/complete/<backend name>/`), the
-   `docker-compose.yml` comments and the OAuth section of `docs/DEPLOYMENT.md`.
+   `docker-compose.yml` comments, the OAuth section of `docs/DEPLOYMENT.md`, and the chart's `auth` values.
 
 ## Database
 
@@ -163,8 +165,9 @@ Never add a `Co-Authored-By` trailer to a commit message, nor any other line cre
 commit or a pull request description. That includes `Claude-Session:` links and "Generated with Claude Code" lines,
 links or emoji. This overrides any tool's default attribution.
 
-Version bumps go through `bumpversion` (`.bumpversion.cfg`), which updates the workspace `Cargo.toml` and
-`bridge/package.json` together and tags the commit. Don't edit either version by hand.
+Version bumps go through `bumpversion` (`.bumpversion.cfg`), which updates the workspace `Cargo.toml`,
+`bridge/package.json` and the Helm chart's `Chart.yaml` together and tags the commit. Don't edit those versions by
+hand.
 
 ## Comments
 

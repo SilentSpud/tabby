@@ -1,0 +1,14 @@
+apiVersion: v2
+name: tabby-web
+description: Tabby terminal in the browser, with the config sync service for the desktop app
+type: application
+# Both follow the release through bumpversion (.bumpversion.cfg)
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/SilentSpud/tabby-web
+sources:
+  - https://github.com/SilentSpud/tabby-web
+keywords:
+  - terminal
+  - ssh
+  - tabby

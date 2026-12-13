@@ -137,3 +137,23 @@ jobs:
         working-directory: bridge
       - run: cargo leptos build --release --split --cargo-locked
 
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      # The defaults on their own must fail (no database), then each ci/ values file must render
+      - name: Lint and render
+        working-directory: deploy/helm
+        run: |
+          if helm template t tabby-web >/dev/null 2>&1; then
+            echo "rendered without a database" >&2
+            exit 1
+          fi
+          for values in tabby-web/ci/*-values.yaml; do
+            helm lint --strict tabby-web -f "$values"
+            helm template t tabby-web -f "$values" >/dev/null
+          done

@@ -8,6 +8,7 @@ This guide covers deploying Tabby Web in production, and upgrading an instance t
 - [Prerequisites](#prerequisites)
 - [Docker Compose Deployment](#docker-compose-deployment)
 - [Prebuilt Images and Tarballs](#prebuilt-images-and-tarballs)
+- [Kubernetes (Helm)](#kubernetes-helm)
 - [Health Checks](#health-checks)
 - [Reverse Proxy Configuration](#reverse-proxy-configuration)
 - [Security Headers and Timeouts](#security-headers-and-timeouts)
@@ -198,6 +199,39 @@ export SECRET_KEY=... DATABASE_URL=sqlite:////var/lib/tabby-web/tabby.sqlite3
 
 Run it as an unprivileged user, under a service manager such as systemd, and stop it with SIGINT: that is the
 signal it shuts down gracefully on.
+
+## Kubernetes (Helm)
+
+`deploy/helm/tabby-web/` is a Helm chart for the [prebuilt image](#prebuilt-images-and-tarballs): a Deployment
+with the [probes](#kubernetes), a Service, an optional Ingress, and a Secret. It bundles **no database**: point
+`database.url` at an existing MariaDB, MySQL or Postgres server, or enable `persistence` for SQLite on a volume
+(one replica only).
+
+```bash
+git clone https://github.com/SilentSpud/tabby-web && cd tabby-web
+helm install tabby deploy/helm/tabby-web -n tabby --create-namespace \
+    --set database.url='mysql://tabby:...@mariadb.db:3306/tabby' \
+    --set auth.github.key=... --set auth.github.secret=... \
+    --set ingress.enabled=true --set 'ingress.hosts[0].host=tabby.example.com' \
+    --set 'ingress.hosts[0].paths[0].path=/' --set 'ingress.hosts[0].paths[0].pathType=Prefix'
+```
+
+Every [environment variable](../README.md#environment-variables) has a value in `values.yaml`; an empty one keeps
+the server's default.
+
+- **Secrets.** `SECRET_KEY` comes from `secretKey`, or is generated on install and kept across upgrades. The
+  database URL and the OAuth secrets go into the chart's Secret. To keep them out of values files, create a Secret
+  whose keys are variable names (`DATABASE_URL`, `SECRET_KEY`, `SOCIAL_AUTH_GITHUB_SECRET`...) and set
+  `existingSecret`: its keys override the chart's.
+- **Security.** The pod runs as `tabby` (uid and gid 1000) with a read-only root filesystem, no capabilities and
+  the runtime's default seccomp profile, so the entrypoint's root-only fix-ups don't run: a SQLite volume is made
+  writable through `fsGroup`, and the gateway files (`gateway.authSecret`) are mounted group-readable.
+- **Shutdown.** The server drains requests on SIGINT only, which Kubernetes doesn't send; a `preStop` hook sends it.
+- **Ingress.** Keep the gateway relay's WebSockets open while idle, e.g.
+  `nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"` with ingress-nginx. Several replicas need sticky
+  sessions for the [gateway limits](#gateway-access-and-limits).
+- **First administrator.** After your first login:
+  `kubectl -n tabby exec deploy/tabby-tabby-web -- tabby user set-staff <username> true --superuser`.
 
 ## Health Checks
 
