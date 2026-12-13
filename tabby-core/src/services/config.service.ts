@@ -32,6 +32,63 @@ function isNonStructuralObjectMember (v): boolean {
 
 type AnyRec = Record<string, any>
 
+interface LentDefault { copy: any, pristine: any, source: unknown }
+
+/*
+ * Array and `__nonStructural` defaults are handed out as copies that stay out of the stored
+ * config until they are changed in place; storing them on read froze the defaults of the
+ * moment into every profile that was ever connected (Eugeny/tabby#12009).
+ */
+const lentDefaults = new WeakMap<object, Map<PropertyKey, LentDefault>>()
+/** Sections ConfigProxy added to the stored config; left out of the file while empty */
+const createdSections = new WeakSet<object>()
+
+function cloneDefault (value: any): any {
+    const copy = deepClone(value)
+    if (copy instanceof Object) {
+        delete copy.__nonStructural
+    }
+    return copy
+}
+
+/** Stores the lent copies of `holder` that were changed in place since they were read */
+function materializeLent (holder: AnyRec): void {
+    const lent = lentDefaults.get(holder)
+    for (const [key, entry] of lent ?? []) {
+        if (holder[key as string] === undefined && !deepEqual(entry.copy, entry.pristine)) {
+            holder[key as string] = entry.copy
+        }
+        if (holder[key as string] !== undefined) {
+            lent!.delete(key)
+        }
+    }
+}
+
+function isEmptySection (value: unknown): boolean {
+    if (!(value instanceof Object) || !createdSections.has(value)) {
+        return false
+    }
+    materializeLent(value)
+    return Object.values(value).every(v => v === undefined || isEmptySection(v))
+}
+
+/**
+ * Plain copy of a stored config for writing out: changed lent defaults are stored first,
+ * empty sections ConfigProxy added and undefined values are dropped.
+ * @hidden
+ */
+export function plainConfig<T> (store: T): T {
+    return JSON.parse(JSON.stringify(store, (_key, value) => {
+        if (value instanceof Object) {
+            if (isEmptySection(value)) {
+                return undefined
+            }
+            materializeLent(value)
+        }
+        return value
+    }) ?? '{}')
+}
+
 type IsRecord<T> = T extends object
     // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     ? (T extends Function ? false : true)
@@ -50,7 +107,9 @@ export type FullyDefined<T> = T extends object
 
 /**
  * Live view of the config: reads fall back to defaults, writes go to the
- * stored object (and drop values equal to the default).
+ * stored object (and drop values equal to the default). Array and
+ * `__nonStructural` defaults are read as copies that are stored only once
+ * changed in place, at the next read of the key or at `ConfigService.save()`.
  *
  * Reactive for Solid: reading a leaf inside a computation tracks that key and
  * the store-wide `epoch`; assigning a leaf re-runs readers of that key;
@@ -66,6 +125,7 @@ export class ConfigProxy<T extends AnyRec> {
             if (isStructuralMember(defaults[key])) {
                 if (!real[key]) {
                     real[key] = {} as any
+                    createdSections.add(real[key] as any)
                 }
                 const proxy = new ConfigProxy(real[key] as any, defaults[key], epoch)
                 Object.defineProperty(
@@ -103,19 +163,34 @@ export class ConfigProxy<T extends AnyRec> {
         this.__getValue = (key: keyof T) => {
             if (real[key] !== undefined) {
                 return real[key]
-            } else {
-                if (isNonStructuralObjectMember(defaults[key])) {
-                    // The object might be modified outside
-                    real[key] = this.__getDefault(key)
-                    delete real[key].__nonStructural
-                    return real[key]
-                }
+            }
+            if (!isNonStructuralObjectMember(defaults[key])) {
                 return this.__getDefault(key)
             }
+            let lent = lentDefaults.get(real)
+            const entry = lent?.get(key)
+            if (entry) {
+                if (!deepEqual(entry.copy, entry.pristine)) {
+                    // Changed in place (e.g. `profile.options.privateKeys.push()`): now a user value
+                    real[key] = entry.copy
+                    lent!.delete(key)
+                    return entry.copy
+                }
+                if (entry.source === defaults[key]) {
+                    return entry.copy
+                }
+            }
+            if (!lent) {
+                lent = new Map()
+                lentDefaults.set(real, lent)
+            }
+            const copy = this.__getDefault(key)
+            lent.set(key, { copy, pristine: this.__getDefault(key), source: defaults[key] })
+            return copy
         }
 
         this.__getDefault = (key: keyof T) => {
-            return deepClone(defaults[key])
+            return cloneDefault(defaults[key])
         }
 
         this.__setDefaults = (newDefaults: T) => {
@@ -128,7 +203,12 @@ export class ConfigProxy<T extends AnyRec> {
         }
 
         this.__setValue = (key: keyof T, value: any) => {
-            if (deepEqual(value, this.__getDefault(key))) {
+            const lent = lentDefaults.get(real)
+            const isDefault = deepEqual(value, this.__getDefault(key))
+            if (lent?.get(key)?.copy !== value || !isDefault) {
+                lent?.delete(key)
+            }
+            if (isDefault) {
                 delete real[key]
             } else {
                 real[key] = value
@@ -267,8 +347,7 @@ export class ConfigService {
         if (!this._store) {
             throw new Error('Cannot save an empty store')
         }
-        // Scrub undefined values
-        let cleanStore = JSON.parse(JSON.stringify(this._store))
+        let cleanStore = plainConfig(this._store)
         cleanStore = await this.maybeEncryptConfig(cleanStore)
         this.epoch.bump()
         await this.platform.saveConfig(serializeConfig(cleanStore))
@@ -279,8 +358,7 @@ export class ConfigService {
      * Reads config YAML as string
      */
     readRaw (): string {
-        // Scrub undefined values
-        const cleanStore = JSON.parse(JSON.stringify(this._store))
+        const cleanStore = plainConfig(this._store)
         return serializeConfig(cleanStore)
     }
 
