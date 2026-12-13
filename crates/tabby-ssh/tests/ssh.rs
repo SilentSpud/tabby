@@ -22,6 +22,11 @@ async fn host_key_banner_and_publickey_auth() {
     let ClientEvent::HostKey { key, .. } = recv(&mut events).await.event else {
         panic!("expected the host key first")
     };
+    // mosh-client connects to the address the socket transport reached
+    assert_eq!(
+        m.peer_address(id),
+        Some(std::net::IpAddr::from([127, 0, 0, 1]))
+    );
     assert_eq!(key.algorithm, "ssh-ed25519");
     assert!(sshd.host_pub.contains(&key.base64), "host key must be the server's");
     assert!(key.fingerprint.starts_with("SHA256:"));

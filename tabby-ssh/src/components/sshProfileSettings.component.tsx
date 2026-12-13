@@ -535,6 +535,23 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
 
             <Nav.Content value='advanced'>
                 <Show when={!isWeb}>
+                    {toggleLine('mosh', t('Use mosh'), t('Log in over SSH to start mosh-server, then connect with the local mosh-client over UDP'))}
+                    <Show when={options().mosh}>
+                        <div class='form-line'>
+                            <div class='header'>
+                                <div class='title'>{t('mosh-server command')}</div>
+                                <div class='description'>{t('Run on the remote host; set a full path if mosh-server is not in the PATH of non-interactive shells')}</div>
+                            </div>
+                            {textInput('moshServer', 'mosh-server')}
+                        </div>
+                        <div class='form-line'>
+                            <div class='header'>
+                                <div class='title'>{t('mosh-client path')}</div>
+                                <div class='description'>{t('Leave empty to look for mosh-client in PATH')}</div>
+                            </div>
+                            {textInput('moshClient', 'mosh-client')}
+                        </div>
+                    </Show>
                     {toggleLine('x11', t('X11 forwarding'))}
                     {toggleLine('agentForward', t('Agent forwarding'), t('The server can use every key in the agent, not only the one picked for login'))}
                 </Show>

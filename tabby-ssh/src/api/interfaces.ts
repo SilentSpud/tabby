@@ -46,6 +46,12 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     remoteCommand?: string | null
     rememberCwd: boolean
     term?: string
+    /** Desktop only: start mosh-server over SSH, then run the local mosh-client */
+    mosh?: boolean
+    /** Remote command that starts mosh-server; `mosh-server` when empty */
+    moshServer?: string | null
+    /** Local mosh-client executable; looked up in PATH when empty */
+    moshClient?: string | null
 }
 
 export enum PortForwardType {

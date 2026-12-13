@@ -58,6 +58,7 @@ fn id_and_bytes(request: &Request<'_>, header: &str) -> Result<(u32, Bytes)> {
 #[serde(rename_all = "camelCase")]
 pub struct ClientCreated {
     client_id: u32,
+    peer_address: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -125,7 +126,11 @@ pub async fn ssh_connect(
     let client_id = state
         .connect(transport, config.unwrap_or_default(), event_sink(on_event))
         .await?;
-    Ok(ClientCreated { client_id })
+    let peer_address = state.peer_address(client_id).map(|ip| ip.to_string());
+    Ok(ClientCreated {
+        client_id,
+        peer_address,
+    })
 }
 
 #[tauri::command]
