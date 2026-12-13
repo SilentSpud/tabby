@@ -697,6 +697,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <a class='group-context-menu-item' onClick={() => void ctrl.launchProfileFromMenu(profile())} href='#'>
                     <div class='fa fa-fw fas fa-play me-2' />{t('Launch the session')}
                 </a>
+                <Show when={ctrl.contextMenuOpenTab}>
+                    <a class='group-context-menu-item' onClick={() => ctrl.goToOpenTab()} href='#'>
+                        <div class='fa fa-fw fas fa-arrow-up-right-from-square me-2' />{t('Go to open tab')}
+                    </a>
+                </Show>
                 <a class='group-context-menu-item' onClick={() => void ctrl.editProfile(profile())} href='#'>
                     <div class='fa fa-fw fas fa-pen me-2' />{t('Edit...')}
                 </a>

@@ -1256,6 +1256,19 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await Promise.all(profiles.map(profile => this.launchProfile(profile)))
     }
 
+    /** The context menu profile's live tab, for "Go to open tab". */
+    get contextMenuOpenTab (): SSHTabComponent|null {
+        return this.contextMenuProfile ? this.connectedTabForProfile(this.contextMenuProfile) : null
+    }
+
+    goToOpenTab (): void {
+        const tab = this.contextMenuOpenTab
+        this.closeContextMenu()
+        if (tab) {
+            focusTab(this.app, tab)
+        }
+    }
+
     /**
      * Launches the group's direct profiles, each in its own tab.
      *
