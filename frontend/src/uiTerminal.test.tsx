@@ -5,10 +5,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { createStore, flush } from 'solid-js'
-import { lastValueFrom } from 'rxjs'
-import { ConfigService, InjectorProvider, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
+import { Subject, lastValueFrom } from 'rxjs'
+import { ConfigService, HostAppService, HotkeysService, InjectorProvider, Platform, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
-import { ColorSchemePreview, LoginScriptsSettings, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
+import { ColorSchemePreview, LoginScriptsSettings, SearchPanel, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
 import { EnvironmentEditor, LocalProfilesService, TerminalService } from 'tabby-local'
 import { parseCommandLine, quoteCommandLine } from '../../tabby-local/src/components/commandLineEditor.component'
 import { BOOTSTRAP_DATA } from './boot/boot'
@@ -89,6 +89,30 @@ describe('settings components', () => {
         expect(options.scripts![0]).toMatchObject({ expect: 'login:', send: 'root' })
     })
 
+    it('LoginScriptsSettings reorders scripts with the up/down buttons', async () => {
+        const injector = await boot()
+        const [options, setOptions] = createStore<LoginScriptsOptions>({
+            scripts: [{ expect: 'a', send: '1' }, { expect: 'b', send: '2' }, { expect: 'c', send: '3' }],
+        })
+        const root = mount(injector, () => <LoginScriptsSettings options={options} update={fn => setOptions(fn)} />)
+        const buttons = (label: string) => [...root.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`)]
+        const expects = () => [...root.querySelectorAll<HTMLInputElement>('input[placeholder="Expect"]')].map(x => x.value)
+
+        expect(buttons('Move up').map(b => b.disabled)).toEqual([true, false, false])
+        expect(buttons('Move down').map(b => b.disabled)).toEqual([false, false, true])
+
+        buttons('Move up')[2].click()
+        flush()
+        expect(options.scripts!.map(x => x.expect)).toEqual(['a', 'c', 'b'])
+        expect(expects()).toEqual(['a', 'c', 'b'])
+
+        buttons('Move down')[0].click()
+        flush()
+        expect(options.scripts!.map(x => x.expect + x.send)).toEqual(['c3', 'a1', 'b2'])
+        expect(expects()).toEqual(['c', 'a', 'b'])
+        expect(buttons('Move up').map(b => b.disabled)).toEqual([true, false, false])
+    })
+
     it('EnvironmentEditor emits on blur and on delete', async () => {
         const injector = await boot()
         const changes: Record<string, string>[] = []
@@ -140,5 +164,142 @@ describe('XTermFrontend.saveState', () => {
         frontend.xterm.resize(100, 30)
         frontend.saveState()
         expect(serialize).toHaveBeenCalledTimes(3)
+    })
+})
+
+describe('XTermFrontend Windows IME', () => {
+    // Runs xterm 6's own _keyDown, which calls the custom key handler before CompositionHelper.keydown
+    async function setup (platform: Platform) {
+        const injector = await boot()
+        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const frontend = new XTermFrontend(injector)
+        cleanup.push(() => frontend.destroy())
+        frontend['hostApp'] = { platform } as HostAppService
+        const core = frontend['xtermCore']
+        const compositionKeyDown = vi.fn(() => false)
+        core._compositionHelper = { keydown: compositionKeyDown }
+        const pushKeyEvent = vi.spyOn(injector.get(HotkeysService), 'pushKeyEvent')
+        const keyDown = (init: KeyboardEventInit & { keyCode: number }) => {
+            core._keyDownSeen = false
+            const event = new KeyboardEvent('keydown', init)
+            Object.defineProperty(event, 'keyCode', { value: init.keyCode })
+            core._keyDown(event)
+            return core._keyDownSeen as boolean
+        }
+        return { keyDown, compositionKeyDown, pushKeyEvent }
+    }
+
+    it('drops the keyCode 252 keydown a Windows IME synthesizes mid-composition', async () => {
+        const t = await setup(Platform.Windows)
+        expect(t.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: true })).toBe(true)
+        expect(t.compositionKeyDown).not.toHaveBeenCalled()
+        expect(t.pushKeyEvent).not.toHaveBeenCalled()
+    })
+
+    it('lets every other keydown reach the composition helper', async () => {
+        const t = await setup(Platform.Windows)
+        t.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: false })
+        t.keyDown({ key: 'Process', keyCode: 229, isComposing: true })
+        t.keyDown({ key: 'Enter', keyCode: 13, isComposing: true })
+        expect(t.compositionKeyDown).toHaveBeenCalledTimes(3)
+
+        const mac = await setup(Platform.macOS)
+        mac.keyDown({ key: 'Unidentified', keyCode: 252, isComposing: true })
+        expect(mac.compositionKeyDown).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('SearchPanel Enter handling', () => {
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    async function setup () {
+        const injector = await boot()
+        vi.useFakeTimers()
+        const findPrevious = vi.fn(() => ({ resultCount: 2 }))
+        const tab = {
+            frontend: { findPrevious, findNext: vi.fn(() => ({ resultCount: 2 })) },
+            pendingSearchText: 'foo',
+            searchFocusRequested$: new Subject<string|null>(),
+        }
+        const root = mount(injector, () => <SearchPanel tab={tab as any} onClose={() => null} />)
+        vi.advanceTimersByTime(1000)   // the debounced search for the initial text
+        findPrevious.mockClear()
+        const input = root.querySelector<HTMLInputElement>('.search-input')!
+        const key = (type: 'keydown'|'keyup') => input.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', bubbles: true }))
+        return { input, findPrevious, key }
+    }
+
+    it('searches once on a tap', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(100)
+        t.key('keyup')
+        expect(t.findPrevious).toHaveBeenCalledTimes(1)
+    })
+
+    it('searches when Enter is released after the hold delay but before the first repeat', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(450)
+        t.key('keyup')
+        expect(t.findPrevious).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not search again on release after repeating', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(750)
+        expect(t.findPrevious).toHaveBeenCalledTimes(3)
+        t.key('keyup')
+        vi.advanceTimersByTime(500)
+        expect(t.findPrevious).toHaveBeenCalledTimes(3)
+    })
+
+    it('does not search when the input loses focus mid-press', async () => {
+        const t = await setup()
+        t.key('keydown')
+        vi.advanceTimersByTime(450)
+        t.input.dispatchEvent(new FocusEvent('blur'))
+        t.key('keyup')
+        vi.advanceTimersByTime(500)
+        expect(t.findPrevious).not.toHaveBeenCalled()
+    })
+})
+
+describe('XTermFrontend Alt+arrow', () => {
+    async function altArrow (platform: Platform, altArrowIsMeta?: boolean) {
+        const injector = await boot()
+        if (altArrowIsMeta !== undefined) {
+            injector.get(ConfigService).store.terminal.altArrowIsMeta = altArrowIsMeta
+        }
+        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const frontend = new XTermFrontend(injector)
+        cleanup.push(() => frontend.destroy())
+        frontend['hostApp'] = { platform } as HostAppService
+        const core = frontend['xtermCore']
+        // The terminal isn't opened: stub what _keyDown touches in the DOM
+        core._compositionHelper = { keydown: () => true }
+        core.updateCursorStyle = () => null
+        core._showCursor = () => null
+        const sent: string[] = []
+        frontend.input$.subscribe(data => sent.push(new TextDecoder().decode(data)))
+        for (const [key, keyCode] of [['ArrowLeft', 37], ['ArrowRight', 39]] as const) {
+            const event = new KeyboardEvent('keydown', { key, altKey: true })
+            Object.defineProperty(event, 'keyCode', { value: keyCode })
+            core._keyDown(event)
+        }
+        return sent
+    }
+
+    it('sends word jumps by default', async () => {
+        expect(await altArrow(Platform.Linux)).toEqual(['\x1b[1;5D', '\x1b[1;5C'])
+        expect(await altArrow(Platform.macOS)).toEqual(['\x1bb', '\x1bf'])
+    })
+
+    it('sends Meta-modified arrows when altArrowIsMeta is on', async () => {
+        expect(await altArrow(Platform.Linux, true)).toEqual(['\x1b[1;3D', '\x1b[1;3C'])
+        expect(await altArrow(Platform.macOS, true)).toEqual(['\x1b[1;3D', '\x1b[1;3C'])
     })
 })

@@ -13,11 +13,12 @@ import { ISearchOptions, SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { SerializeAddon } from '@xterm/addon-serialize'
-import { ImageAddon } from '@xterm/addon-image'
+import { ImageAddon, type IImageAddonOptions } from '@xterm/addon-image'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
 import { disposeWebglAddon } from './webglAddon'
+import { isWindowsIMESyntheticKeyDown } from './windowsIme'
 import './xterm.css'
 
 const COLOR_NAMES = [
@@ -50,6 +51,17 @@ function isIMETextKey (event: KeyboardEvent): boolean {
 // How many times to recreate the WebGL renderer after a lost GPU context
 // before giving up and letting xterm fall back to its DOM renderer.
 const MAX_WEBGL_RECOVERY_ATTEMPTS = 3
+
+/**
+ * Limits for SIXEL and iTerm2 inline images, which come from untrusted program output.
+ * Each terminal keeps its own image storage, so it is kept well below the addon's 128 MB default.
+ */
+const IMAGE_ADDON_OPTIONS: IImageAddonOptions = {
+    pixelLimit: 4096 * 4096,
+    storageLimit: 32,
+    sixelSizeLimit: 8 * 1024 * 1024,
+    iipSizeLimit: 8 * 1024 * 1024,
+}
 
 class FlowControl {
     private blocked = false
@@ -215,7 +227,7 @@ export class XTermFrontend extends Frontend {
         this.xterm.unicode.activeVersion = '11'
 
         if (this.configService.store.terminal.sixel) {
-            this.xterm.loadAddon(new ImageAddon())
+            this.xterm.loadAddon(new ImageAddon(IMAGE_ADDON_OPTIONS))
         }
 
         const keyboardEventHandler = (name: string, event: KeyboardEvent) => {
@@ -254,6 +266,11 @@ export class XTermFrontend extends Frontend {
         }
 
         this.xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+            if (isWindowsIMESyntheticKeyDown(this.hostApp.platform === Platform.Windows, event)) {
+                // Not a real keystroke: keep it away from the hotkeys and from xterm's
+                // CompositionHelper, which would flush the preedit (Eugeny/tabby#11916)
+                return false
+            }
             if (this.hostApp.platform !== Platform.Web) {
                 if (
                     event.getModifierState('Meta') && event.key.toLowerCase() === 'v' ||
@@ -277,8 +294,9 @@ export class XTermFrontend extends Frontend {
             }
 
             // xterm 6 sends Alt+Left/Right as ESC[1;3D/C, which shells don't bind by default.
-            // Keep xterm 5's word-jump sequences.
+            // Keep xterm 5's word-jump sequences unless the user wants the Meta-modified arrows.
             if (
+                !this.configService.store.terminal.altArrowIsMeta &&
                 event.type === 'keydown' && event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey &&
                 (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
             ) {
