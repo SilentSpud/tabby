@@ -4,10 +4,10 @@ Branch `migration/ws-core-api`. The contract for tab views is CONTRACTS.md 3.6, 
 
 ## Deviations and things other workstreams must know (read first)
 
-1. **`tabby-core` resolves to `tabby-core/src/index.ts`**, which is now the `definePlugin()` module
+1. **`tabby-core` resolves to `plugins/tabby-core/src/index.ts`**, which is now the `definePlugin()` module
    (`corePlugin`, the default export, imports `coreUIPlugin`). `src/solid.ts` only re-exports it. The
    frontend `tsconfig.json` paths and the Vite alias were changed to match (these are shared files).
-   `tabby-tauri` is also aliased to `tabby-tauri/src/index.ts`.
+   `tabby-tauri` is also aliased to `plugins/tabby-tauri/src/index.ts`.
 2. **Platform plugins.** The frontend picks the platform in `entry.tsx`:
    - Inside Tauri (`__TAURI_INTERNALS__`) it uses `tauriPlugin` from tabby-tauri, as a lazy chunk.
    - Otherwise it uses `browserPlatformPlugin` from `frontend/src/platform/browser.ts`, which keeps config
@@ -21,10 +21,10 @@ Branch `migration/ws-core-api`. The contract for tab views is CONTRACTS.md 3.6, 
    `cli`, and `windowID`. `windowID` is the window *label* (a string), not a number.
 4. **The `TauriModule` constructor** became `TauriWindowController`, instantiated in the plugin's
    `bootstrap`. Providers that need tabby-terminal, tabby-ssh or tabby-local are in
-   `tabby-tauri/src/integrations.ts` (`tauriIntegrationsPlugin`). That plugin is *not* in the built-ins
+   `plugins/tabby-tauri/src/integrations.ts` (`tauriIntegrationsPlugin`). That plugin is *not* in the built-ins
    until those packages are ported (ui-terminal / ui-connections should add it).
 5. **AppModule constructor and the non-visual AppRoot logic** are in `bootstrapCore()` in
-   `tabby-core/src/index.ts`:
+   `plugins/tabby-core/src/index.ts`:
    - opens the welcome tab
    - hotkeys (profiles, selectors, commands, `tab-N`)
    - MRU commit and close requests
@@ -66,7 +66,7 @@ Fixed on the TS side:
 - **Global hotkey.** The JS global-shortcut API is not permitted by the capabilities, and Rust already
   owns the toggle. TS now calls `app_register_global_hotkey({ specs })`.
 - **Quit.** `tauri-plugin-process` is not registered, so `quit()` invokes `app_quit`.
-- **Tests.** `tabby-core/test/{commandSelector,vaultPassphrase}.test.mjs` stub `modals.open` instead of
+- **Tests.** `plugins/tabby-core/test/{commandSelector,vaultPassphrase}.test.mjs` stub `modals.open` instead of
   `ngbModal.open`.
 
 Rust / stream-unify follow-ups (not done here):

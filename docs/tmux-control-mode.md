@@ -6,7 +6,7 @@ tab, its panes become splits, and closing Tabby (or detaching) leaves everything
 the reference client; two third-party Tabby plugins exist (`ruanimal/tabby-tmux`, `dmarcelino/tabby-tomux`).
 
 This page is the design and records what the first slice does. Protocol facts below were checked against tmux 3.6
-(transcripts in `tabby-terminal/src/tmux/fixtures.ts`, sanitised).
+(transcripts in `plugins/tabby-terminal/src/tmux/fixtures.ts`, sanitised).
 
 ## Why built in, not a plugin
 
@@ -50,7 +50,7 @@ host tab (local/SSH)                       tmux windows
           send-keys / refresh-client └── TmuxPaneSession.write()/resize()
 ```
 
-`tabby-terminal/src/tmux/`:
+`plugins/tabby-terminal/src/tmux/`:
 
 | File | Role |
 | --- | --- |
@@ -123,7 +123,7 @@ tmux commands.
 
 ## Status of the first slice
 
-The parser is covered by `tabby-terminal/src/tmux/protocol.test.ts` (recorded transcripts, every chunking down to
+The parser is covered by `plugins/tabby-terminal/src/tmux/protocol.test.ts` (recorded transcripts, every chunking down to
 1 byte). The middleware and the wire commands were driven against tmux 3.6 (WSL) by a throwaway harness: DCS
 detection after shell output, `display`/`list-windows` round trips, `send-keys -H` with escapes, UTF-8 and
 backslashes, `split-window` → `%layout-change`, `refresh-client -C @w:WxH`, `capture-pane` + cursor in one line,

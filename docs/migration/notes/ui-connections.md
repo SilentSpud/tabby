@@ -11,7 +11,7 @@ Names are kept; shapes changed as follows.
 |---|---|---|
 | `SSHTabComponent` | Angular component | Tab class (CONTRACTS 3.6), `static view = SSHTabView`, `hostTag = 'ssh-tab'`. Same fields: `sshSession`, `session` (`SSHShellSession`), `profile`, `openSFTP()`, `reconnect()`, `showPortForwarding()`. `sftpPanelVisible` / `sftpPath` / `activeKIPrompt` are reactive getters/setters. |
 | `SFTPPanelComponent` | Angular component | **Plain class** (still subclassable, `instanceof` works, `SFTPPanelComponent['sftp']` is still `SFTPSession`). `@Injectable()`, constructor `(modals: ModalService, notifications, platform, commands)`. Inputs are fields set before `ngOnInit()`: `session`, `path`, `cwdDetectionAvailable`. Outputs are RxJS `EventEmitter`s: `closed`, `pathChange`. `static view = SFTPPanelView`. Reactive getters: `sftp`, `path`, `fileList`, `filteredFileList`, `pathSegments`, `editingPath`, `showFilter`, `filterText`, `shouldShowCWDTip`. Methods unchanged: `navigate`, `open`, `goUp`, `upload`, `uploadFolder`, `uploadOne`, `uploadOneFolder`, `download`, `downloadItem`, `downloadFolder`, `openCreateDirectoryModal`, `buildContextMenu`, `showContextMenu`, `getIcon`, `getModeString`, `clearFilter`, `close`, ... `updateFilteredList` and the version counter `changed` are `protected` (was private) so subclasses can extend the list logic. |
-| `SFTPPanelView` (new) | – | Solid view `(props: { panel: SFTPPanelComponent, class?: string })`, from `tabby-ssh/src/components/sftpPanel.view.tsx`. |
+| `SFTPPanelView` (new) | – | Solid view `(props: { panel: SFTPPanelComponent, class?: string })`, from `plugins/tabby-ssh/src/components/sftpPanel.view.tsx`. |
 | `SFTPPanel` (new) | `sftp-panel` element | Solid component that mounts a panel: `{ session?, path?, cwdDetectionAvailable?, onPathChange?, onClosed?, panel?: SFTPPanelComponent, panelType?: Type<SFTPPanelComponent>, class? }`. Pass `panelType` to instantiate a subclass (its `static view` renders it) or `panel` for an instance you made yourself (then you set inputs and call `ngOnInit()`). |
 | `SFTPFile`, `SFTPSession` | | unchanged (`session/sftp.ts`) |
 | `SSHSession`, `KeyboardInteractivePrompt` | | unchanged; `SSHSession` now opens modals with `ModalService` |
@@ -41,8 +41,8 @@ Modals (Solid, open with `ModalService.open(C, props)`): `HostKeyPromptModal {se
   tab; SSH, telnet and serial profile editors (with the serial port and baud typeaheads). The SSH session
   now uses `ModalService` for its username, password and passphrase prompts.
 - Tests:
-  - `tabby-ssh/src/components/components.test.tsx` has 11 vitest cases.
-  - `tabby-ssh/test/*.test.ts` (node) passes; the multiplexer test now stubs `tabby-core`.
+  - `plugins/tabby-ssh/src/components/components.test.tsx` has 11 vitest cases.
+  - `plugins/tabby-ssh/test/*.test.ts` (node) passes; the multiplexer test now stubs `tabby-core`.
   - frontend `tsc`, `vitest` and `vite build` are green.
   - `npm run test:unit` passes all 212 tests.
 - **Real app (`frontend/scripts/connectionsProbe.sh [screenshot-dir]`, report `ok: true`):**
@@ -96,5 +96,5 @@ don't own those crates. The probe passes only with that patch applied: `git appl
 - `frontend/src/builtins.ts`: four plugins, plus the comment.
 - `frontend/src/entry.tsx`: the tabby-ssh shared module, the connections probe hook, and
   `tauriIntegrationsPlugin` in extras.
-- `tabby-auto-sudo-password/src/index.ts`: `imports` (ui-misc asked for this).
+- `plugins/tabby-auto-sudo-password/src/index.ts`: `imports` (ui-misc asked for this).
 - New: `frontend/src/connectionsProbe.ts` and `frontend/scripts/connectionsProbe.sh`.

@@ -4,10 +4,10 @@ import type { BootBackend } from './backend'
 import { selectThirdPartyPlugins, type PluginInfo } from './discovery'
 import { loadThirdPartyPlugins, type PluginLoadFailure, type PluginLoadResult, type ProgressCallback } from './loader'
 
-/** Same value as `BOOTSTRAP_DATA` in tabby-core/src/api/mainProcess.ts: services keep `@Inject(BOOTSTRAP_DATA)` */
+/** Same value as `BOOTSTRAP_DATA` in plugins/tabby-core/src/api/mainProcess.ts: services keep `@Inject(BOOTSTRAP_DATA)` */
 export const BOOTSTRAP_DATA = 'BOOTSTRAP_DATA'
 
-/** `BootstrapData` of tabby-core/src/api/mainProcess.ts, as far as the frontend knows it */
+/** `BootstrapData` of plugins/tabby-core/src/api/mainProcess.ts, as far as the frontend knows it */
 export interface BootstrapData {
     config: Record<string, any>
     executable: string

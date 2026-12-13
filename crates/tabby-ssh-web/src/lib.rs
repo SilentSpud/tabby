@@ -1,6 +1,6 @@
 //! The desktop SSH client (`crates/tabby-ssh`) for the browser build: russh compiled to
 //! WebAssembly, answering the same `ssh_*` / `sftp_*` / `stream_*` commands so that the russh
-//! shim (`tabby-tauri/src/russh`) and the tabby-ssh plugin run unchanged in tabby-web. The
+//! shim (`plugins/tabby-tauri/src/russh`) and the tabby-ssh plugin run unchanged in tabby-web. The
 //! connection runs end to end in the page; the connection gateway only relays ciphertext.
 //!
 //! [`client::WebSsh`] is the target-independent core (tested natively against OpenSSH);

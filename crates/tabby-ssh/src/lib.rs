@@ -2,7 +2,7 @@
 //!
 //! The app registers [`command_set`] in its `CommandRouter` and manages an
 //! [`SshManager::with_registry`] on the app-wide `StreamRegistry`. JS invokes the commands
-//! unprefixed (`ssh_*` / `sftp_*`); `tabby-tauri/src/russh/` wraps them in the API of the
+//! unprefixed (`ssh_*` / `sftp_*`); `plugins/tabby-tauri/src/russh/` wraps them in the API of the
 //! `russh` npm package (CONTRACTS 2.3). Activated channels and agent connections are
 //! `tabby-stream` streams, driven with the generic `stream_*` commands.
 //!

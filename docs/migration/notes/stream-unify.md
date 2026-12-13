@@ -30,7 +30,7 @@ Branch `migration/ws-stream-unify`, based on `migration/tauri-solid` at `a9ca740
   into the app's `CommandRouter`. tabby-plugins also exports `setup(builder, dir)` for its state and
   the `tabby-plugin://` scheme. Their `build.rs`, `permissions/` and capability entries are removed;
   app commands are not ACL-restricted.
-- **One TS client.** `tabby-tauri/src/streamClient.ts`:
+- **One TS client.** `plugins/tabby-tauri/src/streamClient.ts`:
   - It handles position ordering, writes and `end` serialized until the id is known, deferred
     close, and acks coalesced per microtask.
   - `TauriStream`, `TauriBackend`, the `net` shim and the russh `StreamReceiver` are all built on
@@ -64,7 +64,7 @@ Branch `migration/ws-stream-unify`, based on `migration/tauri-solid` at `a9ca740
   calls are removed.
 - `src-tauri/Cargo.toml` and `src-tauri/capabilities/default.json`.
 - tabby-telnet `session.ts` and tabby-serial `api.ts`: one line each.
-- Not touched: tabby-core, tabby-pty, `tabby-tauri/src/services/*`, `tabby-tauri/src/index.ts`.
+- Not touched: tabby-core, tabby-pty, `plugins/tabby-tauri/src/services/*`, `plugins/tabby-tauri/src/index.ts`.
 
 ## Verified
 
@@ -79,17 +79,17 @@ Branch `migration/ws-stream-unify`, based on `migration/tauri-solid` at `a9ca740
 - `npm run test:unit` at the root: 207/208. The one failure is the known
   tabby-auto-sudo-password `ansi-colors` issue.
 - `npx tsc -p <pkg> --noEmit` is clean for tabby-tauri, tabby-ssh, tabby-local, tabby-serial,
-  tabby-telnet and tabby-plugin-manager, and so is `tsc -p tabby-tauri/tsconfig.russh.json`.
+  tabby-telnet and tabby-plugin-manager, and so is `tsc -p plugins/tabby-tauri/tsconfig.russh.json`.
   This needs `yarn --ignore-scripts` in `app/` and in each package.
-- **Real app:** `tabby-tauri/e2e/run.sh` writes an e2e page to `frontend/dist`, builds with
+- **Real app:** `plugins/tabby-tauri/e2e/run.sh` writes an e2e page to `frontend/dist`, builds with
   `--features custom-protocol`, and runs the app under `xvfb-run`. Through the real IPC it:
   - Round-trips a PTY: input, output, `exit` code 3, and `end` → `unsupported`.
   - Echoes 1 MiB over TCP via the `net` shim and socat, with `end` and `close` at the right
     positions.
 
-## invoke() audit (tabby-tauri/src, frontend/src, packages)
+## invoke() audit (plugins/tabby-tauri/src, frontend/src, packages)
 
-Every invoked command is registered, except these four, which live in `tabby-tauri/src/services`
+Every invoked command is registered, except these four, which live in `plugins/tabby-tauri/src/services`
 (core-api's scope) and have no Rust command yet:
 
 - `app_set_dock_menu` and `app_set_jump_list`.
@@ -104,7 +104,7 @@ capabilities file has no permission entries for them. Check this when the app bo
 CARGO_BUILD_JOBS=6 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cd tabby-tauri && npm test && cd ..
-tabby-tauri/e2e/run.sh          # needs xvfb-run, dbus-run-session, socat; overwrites frontend/dist
+plugins/tabby-tauri/e2e/run.sh          # needs xvfb-run, dbus-run-session, socat; overwrites frontend/dist
 ```
 
 Debugging the webview under xvfb: set `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:<port>`, then list

@@ -10,7 +10,7 @@
 //! * `protocol: "socks5"` makes the listener a SOCKS5 server (no auth, CONNECT): the handshake runs
 //!   here and the requested destination arrives as `targetAddress`/`targetPort`. Accepting sends the
 //!   success reply, rejecting the failure reply. This replaces `@luminati-io/socksv5` in
-//!   `tabby-ssh/src/session/forwards.ts`.
+//!   `plugins/tabby-ssh/src/session/forwards.ts`.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};

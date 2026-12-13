@@ -109,7 +109,7 @@ impl From<reqwest::Error> for PluginError {
 
 tabby_stream::impl_ipc_error_serialize!(PluginError);
 
-/// Same shape as `PluginInfo` in `tabby-core/src/api/mainProcess.ts`.
+/// Same shape as `PluginInfo` in `plugins/tabby-core/src/api/mainProcess.ts`.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginInfo {

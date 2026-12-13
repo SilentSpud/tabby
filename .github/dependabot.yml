@@ -1,6 +1,6 @@
 version: 2
 updates:
-# One bun workspace at the root covers frontend/ and every tabby-* package
+# One bun workspace at the root covers frontend/ and every plugins/tabby-* package
 - package-ecosystem: bun
   directory: "/"
   schedule:

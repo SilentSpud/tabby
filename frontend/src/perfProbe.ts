@@ -30,7 +30,7 @@ import { AppService, Backend, ConfigService, HostAppService, hostInfo, type Inje
 import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
 import { Terminal } from '@xterm/xterm'
-import { Highlighter } from '../../tabby-terminal/src/features/highlight/highlighter'
+import { Highlighter } from '../../plugins/tabby-terminal/src/features/highlight/highlighter'
 import type { ProbeEnv } from './probeKit'
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))

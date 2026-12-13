@@ -9,9 +9,9 @@ import { Subject, lastValueFrom } from 'rxjs'
 import { ConfigService, HostAppService, HotkeysService, InjectorProvider, Platform, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
 import { ColorSchemePreview, LoginScriptsSettings, SearchPanel, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
-import { HighlightSettingsTab } from '../../tabby-terminal/src/components/highlightSettingsTab.component'
+import { HighlightSettingsTab } from '../../plugins/tabby-terminal/src/components/highlightSettingsTab.component'
 import { EnvironmentEditor, LocalProfilesService, TerminalService } from 'tabby-local'
-import { parseCommandLine, quoteCommandLine } from '../../tabby-local/src/components/commandLineEditor.component'
+import { parseCommandLine, quoteCommandLine } from '../../plugins/tabby-local/src/components/commandLineEditor.component'
 import { BOOTSTRAP_DATA } from './boot/boot'
 import { builtinPlugins } from './builtins'
 import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from './platform/browser'
@@ -169,7 +169,7 @@ describe('settings components', () => {
 describe('XTermFrontend.saveState', () => {
     it('reuses the serialized buffer until the terminal changes', async () => {
         const injector = await boot()
-        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const { XTermFrontend } = await import('../../plugins/tabby-terminal/src/frontends/xtermFrontend')
         const frontend = new XTermFrontend(injector)
         cleanup.push(() => frontend.destroy())
         const write = (data: string) => new Promise<void>(resolve => frontend.xterm.write(data, resolve))
@@ -195,7 +195,7 @@ describe('XTermFrontend Windows IME', () => {
     // Runs xterm 6's own _keyDown, which calls the custom key handler before CompositionHelper.keydown
     async function setup (platform: Platform) {
         const injector = await boot()
-        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const { XTermFrontend } = await import('../../plugins/tabby-terminal/src/frontends/xtermFrontend')
         const frontend = new XTermFrontend(injector)
         cleanup.push(() => frontend.destroy())
         frontend['hostApp'] = { platform } as HostAppService
@@ -298,7 +298,7 @@ describe('XTermFrontend Alt+arrow', () => {
         if (altArrowIsMeta !== undefined) {
             injector.get(ConfigService).store.terminal.altArrowIsMeta = altArrowIsMeta
         }
-        const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+        const { XTermFrontend } = await import('../../plugins/tabby-terminal/src/frontends/xtermFrontend')
         const frontend = new XTermFrontend(injector)
         cleanup.push(() => frontend.destroy())
         frontend['hostApp'] = { platform } as HostAppService

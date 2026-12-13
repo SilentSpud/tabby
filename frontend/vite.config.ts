@@ -29,25 +29,25 @@ export default defineConfig(_env => ({
             // webpack-style `~package/...` imports in the existing SCSS
             { find: /^~(.+)$/, replacement: '$1' },
             // tabby-core is a definePlugin() module (src/index.ts)
-            { find: /^tabby-core$/, replacement: path.join(repoRoot, 'tabby-core/src/index.ts') },
+            { find: /^tabby-core$/, replacement: path.join(repoRoot, 'plugins/tabby-core/src/index.ts') },
             // the Tauri platform plugin (src/index.ts), loaded by entry.tsx inside the app
-            { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'tabby-tauri/src/index.ts') },
+            { find: /^tabby-tauri$/, replacement: path.join(repoRoot, 'plugins/tabby-tauri/src/index.ts') },
             // its providers for the built-in tabby-ssh/terminal/local (a separate chunk)
-            { find: /^tabby-tauri\/integrations$/, replacement: path.join(repoRoot, 'tabby-tauri/src/integrations.ts') },
-            { find: /^tabby-linkifier$/, replacement: path.join(repoRoot, 'tabby-linkifier/src/index.ts') },
-            { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'tabby-community-color-schemes/src/index.ts') },
+            { find: /^tabby-tauri\/integrations$/, replacement: path.join(repoRoot, 'plugins/tabby-tauri/src/integrations.ts') },
+            { find: /^tabby-linkifier$/, replacement: path.join(repoRoot, 'plugins/tabby-linkifier/src/index.ts') },
+            { find: /^tabby-community-color-schemes$/, replacement: path.join(repoRoot, 'plugins/tabby-community-color-schemes/src/index.ts') },
             // ported built-in packages (definePlugin() modules)
-            { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'tabby-terminal/src/index.ts') },
+            { find: /^tabby-terminal$/, replacement: path.join(repoRoot, 'plugins/tabby-terminal/src/index.ts') },
             // ships only an ESM build (lib/*.mjs) although its `main` names a .js file
             { find: /^@xterm\/addon-ligatures$/, replacement: LIGATURES_ESM },
-            { find: /^tabby-local$/, replacement: path.join(repoRoot, 'tabby-local/src/index.ts') },
-            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'tabby-settings/src/index.ts') },
-            { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'tabby-plugin-manager/src/index.ts') },
-            { find: /^tabby-ssh$/, replacement: path.join(repoRoot, 'tabby-ssh/src/index.ts') },
-            { find: /^tabby-telnet$/, replacement: path.join(repoRoot, 'tabby-telnet/src/index.ts') },
-            { find: /^tabby-serial$/, replacement: path.join(repoRoot, 'tabby-serial/src/index.ts') },
-            { find: /^tabby-auto-sudo-password$/, replacement: path.join(repoRoot, 'tabby-auto-sudo-password/src/index.ts') },
-            { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'tabby-better-sidebar/src/index.ts') },
+            { find: /^tabby-local$/, replacement: path.join(repoRoot, 'plugins/tabby-local/src/index.ts') },
+            { find: /^tabby-settings$/, replacement: path.join(repoRoot, 'plugins/tabby-settings/src/index.ts') },
+            { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'plugins/tabby-plugin-manager/src/index.ts') },
+            { find: /^tabby-ssh$/, replacement: path.join(repoRoot, 'plugins/tabby-ssh/src/index.ts') },
+            { find: /^tabby-telnet$/, replacement: path.join(repoRoot, 'plugins/tabby-telnet/src/index.ts') },
+            { find: /^tabby-serial$/, replacement: path.join(repoRoot, 'plugins/tabby-serial/src/index.ts') },
+            { find: /^tabby-auto-sudo-password$/, replacement: path.join(repoRoot, 'plugins/tabby-auto-sudo-password/src/index.ts') },
+            { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'plugins/tabby-better-sidebar/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // `.tsx` before `.ts` (from the Angular port, when both existed; no file has both now)
@@ -94,7 +94,7 @@ export default defineConfig(_env => ({
         dir: repoRoot,
         include: [
             'frontend/src/**/*.test.{ts,tsx}',
-            'tabby-*/src/**/*.test.{ts,tsx}',
+            'plugins/tabby-*/src/**/*.test.{ts,tsx}',
         ],
         exclude: ['**/node_modules/**', '**/dist/**'],
         environment: 'jsdom',

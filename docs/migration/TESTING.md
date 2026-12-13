@@ -65,8 +65,8 @@ All are Linux and headless (Xvfb). Build the frontend and app first
 |---|---|
 | `python3 frontend/scripts/polish/run.py [section ...]` | real mouse and keyboard input: hotkeys, CLI, SSH (forwards, X11, agent, auth prompts), terminal (context menu, links, zmodem, file drop), recovery, vault, plugins, release notes and config sync, sidebar. `TABBY_BIN` selects the binary. `--shots DIR` saves screenshots |
 | `frontend/scripts/connectionsProbe.sh` | SSH key auth and host key prompt, SFTP, telnet, serial |
-| `tabby-tauri/e2e/run.sh` | PTY and TCP streams through the real IPC (builds its own page into a debug binary) |
-| `tabby-tauri/e2e/app-shell.sh` | CLI, second instance, `tabby://` URLs, window commands, relaunch |
+| `plugins/tabby-tauri/e2e/run.sh` | PTY and TCP streams through the real IPC (builds its own page into a debug binary) |
+| `plugins/tabby-tauri/e2e/app-shell.sh` | CLI, second instance, `tabby://` URLs, window commands, relaunch |
 | `TABBY_BOOT_PROBE`, `TABBY_TERMINAL_PROBE`, `TABBY_SIDEBAR_PROBE` | environment-gated self-tests |
 | `frontend/scripts/realAppProbes.sh <repo> <log-dir>` | all of the above plus the bundle probes, against `target/release/tabby` |
 
@@ -261,7 +261,7 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
 - A restored split's title is `" | User default"` until its panes report their titles.
 - Background tabs start their session when first shown (as before).
 - The sidebar's translation tables have 36 unused keys from dropped features and miss
-  "Filter results" and "Ungrouped" (`node tabby-better-sidebar/scripts/lint-i18n.js`).
+  "Filter results" and "Ungrouped" (`node plugins/tabby-better-sidebar/scripts/lint-i18n.js`).
 
 ## 4. What needs the repository owner
 

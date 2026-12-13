@@ -139,7 +139,7 @@ impl PluginStore {
     /// Searches for this fork's plugin keyword ([`SEARCH_KEYWORD`]). Upstream's `tabby-plugin`
     /// and `terminus-plugin` packages are not searched: they are built for upstream's plugin API
     /// and do not load here. Relevance ranking stays in the frontend
-    /// (`tabby-plugin-manager/src/services/pluginSearchRanking.ts`).
+    /// (`plugins/tabby-plugin-manager/src/services/pluginSearchRanking.ts`).
     pub async fn search(&self, query: &str) -> Result<Vec<PluginInfo>, PluginError> {
         Ok(merge(vec![self.search_keyword(SEARCH_KEYWORD, PLUGIN_PREFIX, query).await?]))
     }

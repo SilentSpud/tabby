@@ -2,7 +2,7 @@
 
 The desktop SSH client for the browser build ([tabby-web](https://github.com/SilentSpud/tabby-web)): russh compiled to
 WebAssembly. It answers the same `ssh_*`, `sftp_*` and `stream_*` commands as `crates/tabby-ssh` does over Tauri IPC,
-so the russh shim (`tabby-tauri/src/russh`) and the whole tabby-ssh plugin (auth flow, host key prompt, known hosts,
+so the russh shim (`plugins/tabby-tauri/src/russh`) and the whole tabby-ssh plugin (auth flow, host key prompt, known hosts,
 keyboard-interactive and one-time codes, SFTP panel) run unchanged in the browser. tabby-web plugs it in with
 `setSSHBackend` from `tabby-ssh`.
 

@@ -1,6 +1,6 @@
 //! The browser's SSH client: the `ssh_*`, `sftp_*` and `stream_*` commands of the desktop's
 //! tabby-ssh plugin (`crates/tabby-ssh/src/commands.rs`), answered here instead of over Tauri
-//! IPC, so the russh shim (`tabby-tauri/src/russh`) and everything above it run unchanged.
+//! IPC, so the russh shim (`plugins/tabby-tauri/src/russh`) and everything above it run unchanged.
 //!
 //! The connection runs over a byte stream the page opens through the connection gateway
 //! ([`Host::open_socket`]); the gateway only sees ciphertext. Everything that needs the local

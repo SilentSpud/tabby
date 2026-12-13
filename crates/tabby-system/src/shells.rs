@@ -22,7 +22,7 @@ pub const WIN_BUILD_WSL_EXE_DISTRO_FLAG: u32 = 17763;
 /// Windows build from which `wsl.exe --cd ~` works.
 pub const WIN_BUILD_WSL_EXE_CD_FLAG: u32 = 19041;
 
-/// Same shape as `Shell` in `tabby-local/src/api.ts`.
+/// Same shape as `Shell` in `plugins/tabby-local/src/api.ts`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Shell {

@@ -1,4 +1,4 @@
-//! Vault format 2, byte for byte the construction in `tabby-core/src/services/vault.crypto.ts`:
+//! Vault format 2, byte for byte the construction in `plugins/tabby-core/src/services/vault.crypto.ts`:
 //! Argon2id derives a 256-bit key, AES-256-GCM encrypts `JSON.stringify(content)` with the header
 //! `[version, cipher, algorithm, salt, memory, iterations, parallelism]` as additional data.
 

@@ -31,7 +31,7 @@ tabby-core now contains no `@angular/*`, `@ng-bootstrap/*`, `ngx-*` imports, `.p
 2. **Custom element tags are kept.** The components render elements named after the old selectors
    (`<tab-header>`, `<tab-body>`, `<title-bar>`, `<window-controls>`, `<start-page>`, `<profile-icon>`,
    `<split-tab-spanner>`, `<split-tab-drop-zone>`, `<split-tab-pane-label>`), so `theme.new.scss`, user CSS
-   and third-party themes still match. JSX typing for them is in `tabby-core/src/ui/elements.ts` (module
+   and third-party themes still match. JSX typing for them is in `plugins/tabby-core/src/ui/elements.ts` (module
    augmentation of `@solidjs/web/jsx-runtime`); add tags there if you need more. The root is a
    `div.app-root` inside `<app-root>`; its host classes (`platform-*`, `vibrant`, `no-tabs`) are mirrored
    onto `<app-root>` as before.
@@ -88,7 +88,7 @@ tabby-core now contains no `@angular/*`, `@ng-bootstrap/*`, `ngx-*` imports, `.p
    - The periodic update check moved from `bootstrapCore` to AppRoot (it shows the "update available"
      button); the safe-mode toast was replaced by `SafeModeModal`.
 
-8. **tabby-core/package.json**: Angular peer dependencies replaced by `solid-js`, `@solidjs/web`, `rxjs`;
+8. **plugins/tabby-core/package.json**: Angular peer dependencies replaced by `solid-js`, `@solidjs/web`, `rxjs`;
    `messageformat`, `ngx-translate-messageformat-compiler` and the unused `mixpanel` removed (lockfile
    updated). Root dependencies untouched (Wave 3). `theme.vendor.scss` (ngx-toastr styles) deleted; the
    toast look is in `frontend/src/styles/toasts.scss`. `webpack.config.mjs` / `tsconfig*.json` of tabby-core
@@ -107,7 +107,7 @@ tabby-core now contains no `@angular/*`, `@ng-bootstrap/*`, `ngx-*` imports, `.p
 
 ## Done and verified
 
-- Components ported and Angular files deleted: see table above. `grep -rE "@angular|@ng-bootstrap|from 'ngx-|NgZone" tabby-core/src`
+- Components ported and Angular files deleted: see table above. `grep -rE "@angular|@ng-bootstrap|from 'ngx-|NgZone" plugins/tabby-core/src`
   finds only doc comments; no `.pug` remains in tabby-core.
 - `cd frontend && npx tsc -p . --noEmit`: clean. `npx vitest run`: 131/131 (15 new in `uiCore.test.tsx`:
   start page, headers/bodies/selection, body order kept on reorder, pointer drag reorder, rename/close/

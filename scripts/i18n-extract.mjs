@@ -50,7 +50,7 @@ function literalText (node) {
 /** `key -> ['file:line', …]` for every translatable string in the sources */
 export function extract () {
     const found = new Map()
-    const files = fs.globSync('tabby-*/src/**/*.{ts,tsx}', { cwd: root })
+    const files = fs.globSync('plugins/tabby-*/src/**/*.{ts,tsx}', { cwd: root })
         .filter(file => !/\.test\.tsx?$/.test(file))
         .sort()
     for (const file of files) {

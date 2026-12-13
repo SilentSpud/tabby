@@ -7,7 +7,7 @@
 use serde::Serialize;
 use std::path::PathBuf;
 
-/// Same shape as `ChildProcess` in `tabby-local/src/api.ts`.
+/// Same shape as `ChildProcess` in `plugins/tabby-local/src/api.ts`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProcessInfo {

@@ -37,7 +37,7 @@ changes whenever the KDF parameters are raised or a format 1 vault is upgraded, 
 passphrase keeps working across those re-keys.
 
 The passphrase never goes back to the web view. Rust decrypts the vault itself (format 2:
-Argon2id + AES-256-GCM, the same construction as `tabby-core/src/services/vault.crypto.ts`) and keeps
+Argon2id + AES-256-GCM, the same construction as `plugins/tabby-core/src/services/vault.crypto.ts`) and keeps
 the passphrase in a per-window session that expires after the "remember for" period the user chose.
 While the session lasts, the web view asks Rust to decrypt or re-encrypt the vault and gets only the
 vault contents or the new ciphertext. Format 1 vaults are not handled in Rust; the vault is upgraded

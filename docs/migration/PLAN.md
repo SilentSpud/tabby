@@ -10,7 +10,7 @@ Status: proposal, revised after evaluation · Date: 2026-12-08
 | UI framework | Angular 15 + zone.js, Pug templates, ng-bootstrap 14, `@angular/cdk` drag-drop, ngx-toastr, ngx-translate + messageformat | 74 components, ~80 `.pug` files |
 | Plugin API | Angular DI: NgModules with `multi: true` providers (CommandProvider ×12, SettingsTabProvider ×11, ShellProvider ×10, ConfigProvider ×10, HotkeyProvider ×8, ProfileProvider ×6, CLIHandler ×6, TerminalDecorator ×5, TabRecoveryProvider ×5, LinkHandler ×4, …), RxJS Subjects as the public event API (68 in core + terminal) | |
 | Plugin loading | `app/src/plugins.ts` patches Node `require`, scans `node_modules` folders, shares Angular/rxjs/ng-bootstrap instances through a module registry; installs via `@npmcli/arborist` in the main process | |
-| Platform layer | `tabby-core/src/api/platform.ts` (`PlatformService`, `HostAppService`, `HostWindowService`, `FileProvider`, …) implemented by `tabby-electron` (Electron) and `tabby-web` (browser) | `tabby-electron` ~3.5k LOC |
+| Platform layer | `plugins/tabby-core/src/api/platform.ts` (`PlatformService`, `HostAppService`, `HostWindowService`, `FileProvider`, …) implemented by `tabby-electron` (Electron) and `tabby-web` (browser) | `tabby-electron` ~3.5k LOC |
 | Native/Node in renderer | `russh` NAPI binding (SSH/SFTP/agent/X11/forwards), `net` (telnet, SSH sockets/forwards), `keytar`, `serialport`, `fs`/`mz/fs`, `crypto` (vault), `windows-native-registry`, `fontmanager-redux`, process-tree libs, `@electron/remote`; ~80 `Buffer.` call sites | |
 | IPC | `pty:*` (spawn/write/resize/kill/ack-data/get-pid/exists), `app:*`, ~15 `window-*` commands, ~13 `host:*` events, `updater:*` | |
 | Terminal | `@xterm/xterm` 6 + fit/image/ligatures/search/serialize/webgl addons; `BaseSession` → middleware stack (`streamProcessing`, `oscProcessing`, `inputProcessing`, `loginScriptProcessing`, `utf8Splitter`) → `XTermFrontend` | `tabby-terminal` ~5.5k LOC |
@@ -60,7 +60,7 @@ Things that help:
    - The import map must exist before the first module loads: generate `index.html` at boot, or use `es-module-shims`.
    - The CSP must allow the `tabby-plugin:` scheme.
    - Tauri capabilities can't isolate plugins that share the webview. Plugins keep full trust, as today; document this.
-6. **Keep SSH orchestration in TypeScript; replace only the `russh` layer.** `tabby-ssh/src/session` is 1,752 lines (`ssh.ts` alone is 1,000) but calls only about 20 `russh` methods: `openSessionChannel`, `activateChannel`, the `authenticateWith*` family, keyboard-interactive, `forwardTCPPort`/`stopForwardingTCPPort`, `openTCPForwardChannel`, `agentChannelOpen`, `activateSFTP`, `disconnect`. A Rust Tauri plugin exposes exactly those as commands plus stream handles, and a TypeScript module keeps the same class shapes. Auth method selection, jump hosts, forwards and known-hosts prompts stay in TypeScript and keep working under both Angular and Solid. Do the same with small shims for `net` (telnet, forwards, X11, proxies), `serialport` and `keytar`. If the Rust source of the existing `russh` npm wrapper is available, lift from it (not checked: `node_modules` was not installed).
+6. **Keep SSH orchestration in TypeScript; replace only the `russh` layer.** `plugins/tabby-ssh/src/session` is 1,752 lines (`ssh.ts` alone is 1,000) but calls only about 20 `russh` methods: `openSessionChannel`, `activateChannel`, the `authenticateWith*` family, keyboard-interactive, `forwardTCPPort`/`stopForwardingTCPPort`, `openTCPForwardChannel`, `agentChannelOpen`, `activateSFTP`, `disconnect`. A Rust Tauri plugin exposes exactly those as commands plus stream handles, and a TypeScript module keeps the same class shapes. Auth method selection, jump hosts, forwards and known-hosts prompts stay in TypeScript and keep working under both Angular and Solid. Do the same with small shims for `net` (telnet, forwards, X11, proxies), `serialport` and `keytar`. If the Rust source of the existing `russh` npm wrapper is available, lift from it (not checked: `node_modules` was not installed).
 7. **tabby-better-sidebar replaces the built-in profile tree.** It is already a built-in package, `tabby-better-sidebar`, and the vanilla sidebar is gone. See section 5a.
 
 ## 3. Library mapping
@@ -101,14 +101,14 @@ The guiding rule: keep the app shippable at every phase. Swap the backend first 
 ### Phase 0 — Groundwork
 - Monorepo tooling: add a Cargo workspace (`src-tauri/`, `crates/tabby-*`) and move the JS build to Vite. Keep Webpack for Angular until Phase 3 if a mixed build gets painful.
 - Upgrade TypeScript (the repo is on 4; Kobalte builds with TypeScript 7) and ESLint 8 / typescript-eslint 6.
-- Extend the existing unit tests (23 files under `tabby-*/test`, run by `test:unit` and `test:ssh-term`) rather than starting from scratch; there is no E2E suite yet.
+- Extend the existing unit tests (23 files under `plugins/tabby-*/test`, run by `test:unit` and `test:ssh-term`) rather than starting from scratch; there is no E2E suite yet.
 - Write golden tests for things that must not regress: config load/save round-trip, vault encrypt/decrypt with existing fixtures, profile migration, `.po` extraction, terminal middleware (OSC 7/1337, login scripts, UTF-8 splitting).
 - Add an E2E harness: WebDriver via `tauri-driver` for Linux/Windows; record the current Electron flows as the baseline.
 - Decide the plugin API v2 surface (section 5) and announce the deprecation.
 
 ### Phase 1 — Remove Node from the renderer, still on Electron
 Goal: everything outside one adapter package talks only to a `Backend` interface. After this phase, swapping Electron for Tauri means writing a second adapter.
-- Define a `tabby-core/src/api/backend.ts` contract: `streams` (open pty/ssh/serial/telnet/tcp, write, resize, close, output observable), `fs` (read/write/stat/list, used by SFTP drop and the linkifier), `keychain`, `fonts`, `processes`, `shells`, `config`, `plugins`, `window`, `updater`.
+- Define a `plugins/tabby-core/src/api/backend.ts` contract: `streams` (open pty/ssh/serial/telnet/tcp, write, resize, close, output observable), `fs` (read/write/stat/list, used by SFTP drop and the linkifier), `keychain`, `fonts`, `processes`, `shells`, `config`, `plugins`, `window`, `updater`.
 - Implement it in `tabby-electron` by **wrapping the existing Node code where it runs today**. Don't move it into the Electron main process: it gets rewritten in Rust in Phase 2, so moving it is throwaway work.
 - Make blocking calls async. Tauri has no synchronous IPC, so these change:
   - `ipcRenderer.sendSync` in `tabby-electron/src/pty.ts` for `pty:spawn`, `pty:exists` and `pty:get-pid`.
@@ -147,7 +147,7 @@ Mount Solid islands inside Angular host components, then replace the shell last.
 - Use one shared overlay host for modals, dropdowns and toasts from both frameworks, so focus trapping, stacking order and Escape handling don't compete; route hotkeys through one path.
 - When Solid code updates Angular services, wrap the update in `NgZone.run` inside the bridge, or Angular won't notice the change.
 - **3a. Foundations**
-  - The service container (`tabby-core/src/di`), a context provider, and an `inject()` helper.
+  - The service container (`plugins/tabby-core/src/di`), a context provider, and an `inject()` helper.
   - An RxJS→Solid bridge (`useObservable(obs) = createMemo(() => from(obs))`).
   - Kobalte-based primitives: `Modal` service equivalent to `NgbModal.open()` returning a promise, `Dropdown`, `Tabs`, `Tooltip`, `Typeahead`.
   - i18n wrapper, toasts.
@@ -200,7 +200,7 @@ Phases 2 and 3b can overlap once Phase 1 is done.
 
 ## 5a. Built-in sidebar: tabby-better-sidebar (done in the current codebase)
 
-[`tabby-better-sidebar`](https://github.com/TooMuhtsh/tabby-better-sidebar) by TooMuhtsh (MIT) now replaces the vanilla profile sidebar. It was imported in commit `2b5d1178` on branch `feature/builtin-better-sidebar` from upstream commit `e8f3726` (plugin version 1.0.11) as the built-in package `tabby-better-sidebar/`. See `tabby-better-sidebar/UPSTREAM.md`.
+[`tabby-better-sidebar`](https://github.com/TooMuhtsh/tabby-better-sidebar) by TooMuhtsh (MIT) now replaces the vanilla profile sidebar. It was imported in commit `2b5d1178` on branch `feature/builtin-better-sidebar` from upstream commit `e8f3726` (plugin version 1.0.11) as the built-in package `plugins/tabby-better-sidebar/`. See `plugins/tabby-better-sidebar/UPSTREAM.md`.
 
 **What it brings:**
 - A profile tree with pinned favourites, tags, live connection status and an active-sessions dock.
@@ -321,7 +321,7 @@ An evaluation of the first draft against the code found these gaps and optimizat
 6. Keyboard behaviour differs across webviews, and WebKitGTK has known Wayland/NVIDIA issues → first spike and risks.
 7. Plugin loader traps: Solid singleton, version pinning, import-map timing, CSP, no isolation → design decision 5.
 8. Angular and Solid side by side: competing overlays and hotkeys, zone change detection → Phase 3.
-9. No E2E suite (unit tests exist under `tabby-*/test`) and an old toolchain (TypeScript 4, ESLint 8) → Phase 0.
+9. No E2E suite (unit tests exist under `plugins/tabby-*/test`) and an old toolchain (TypeScript 4, ESLint 8) → Phase 0.
 10. `tabby-web` is deployed by a separate server project → Phase 4.
 
 **Optimizations:**

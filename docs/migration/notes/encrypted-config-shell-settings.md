@@ -17,7 +17,7 @@ so the shell saw only defaults:
 
 Every key the shell reads (grep for `get_str(`, `get_bool(`, `get_f64(` and `.get("` on
 `ConfigState` in `src-tauri/src` and `crates/tabby-system/src`) is listed in
-`tabby-core/src/services/shellSettings.ts` (`SHELL_SETTING_PATHS`). A test
+`plugins/tabby-core/src/services/shellSettings.ts` (`SHELL_SETTING_PATHS`). A test
 (`shellSettings.test.ts`) scans the Rust sources and fails when a new key is missing from that list.
 
 ## Decision
@@ -70,11 +70,11 @@ host and password never appear in the plaintext part.
 
 ## Tests
 
-- `tabby-core/src/services/shellSettings.test.ts` (vitest): picking, the envelope (no secrets),
+- `plugins/tabby-core/src/services/shellSettings.test.ts` (vitest): picking, the envelope (no secrets),
   `maybeEncryptConfig`, the load-time self-repair (rewrites only when stale, keeps the vault, never
   for plain or erased configs, and a failed write doesn't block loading), `effectiveFrame`, and the
   Rust key-list sync check.
-- `tabby-tauri/src/windowController.test.ts` (vitest): the frame is added only for `native` and a
+- `plugins/tabby-tauri/src/windowController.test.ts` (vitest): the frame is added only for `native` and a
   frameless window on Windows and Linux. `setDecorated` reports the resulting state, also when the
   platform refuses.
 - `crates/tabby-system/src/config.rs`: `encrypted_config_exposes_plaintext_shell_settings`.

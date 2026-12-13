@@ -27,12 +27,12 @@ OS, packaging and the plugin API.
 | `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins`, `tabby-dragout` |
 | `crates/tabby-ssh-web/` | The SSH client compiled to WebAssembly for Tabby Web; its own workspace |
 | `frontend/` | The Vite app: entry, boot, plugin loader (`src/builtins.ts`), global styles, and the Vitest config |
-| `tabby-core/` | Base UI, tabs, profiles, the DI container and the Solid UI primitives (`src/ui/`) |
-| `tabby-tauri/` | Tauri platform services and the `Backend` implementation |
-| `tabby-terminal/`, `tabby-local/` | Terminal tabs; local shells and their profiles |
-| `tabby-ssh/`, `tabby-telnet/`, `tabby-serial/` | Connection profiles and tabs |
-| `tabby-settings/`, `tabby-plugin-manager/`, `tabby-better-sidebar/` | The settings tab, the plugin installer, the profile/SFTP sidebar |
-| `tabby-community-color-schemes/`, `tabby-linkifier/`, `tabby-auto-sudo-password/` | Smaller built-in plugins |
+| `plugins/tabby-core/` | Base UI, tabs, profiles, the DI container and the Solid UI primitives (`src/ui/`) |
+| `plugins/tabby-tauri/` | Tauri platform services and the `Backend` implementation |
+| `plugins/tabby-terminal/`, `plugins/tabby-local/` | Terminal tabs; local shells and their profiles |
+| `plugins/tabby-ssh/`, `plugins/tabby-telnet/`, `plugins/tabby-serial/` | Connection profiles and tabs |
+| `plugins/tabby-settings/`, `plugins/tabby-plugin-manager/`, `plugins/tabby-better-sidebar/` | The settings tab, the plugin installer, the profile/SFTP sidebar |
+| `plugins/tabby-community-color-schemes/`, `plugins/tabby-linkifier/`, `plugins/tabby-auto-sudo-password/` | Smaller built-in plugins |
 | `locale/` | UI translations (JSON); `en-US.json` is generated (`docs/TRANSLATING.md`) |
 | `scripts/` | Typings, docs, i18n, versioning, packaging and probe scripts |
 | `build/`, `extras/` | Bundle resources (icons, desktop file, installer hooks); the UAC helper on Windows |
@@ -50,7 +50,7 @@ OS, packaging and the plugin API.
 | `bun run test` | Vitest, the `node --test` unit tests, `cargo test --workspace` and `crates/tabby-ssh-web`'s tests; `test:frontend`, `test:unit`, `test:ssh-term` and `test:rust` run one part |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Rust lint; also `--manifest-path crates/tabby-ssh-web/Cargo.toml`, with and without `--target wasm32-unknown-unknown --lib` |
 | `bun run i18n:extract` | Regenerates `locale/en-US.json` from the sources; run it after adding or changing UI text |
-| `bun run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
+| `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |
 | `bun run check:commands` | Checks Tauri commands against the capability permissions |
 | `scripts/probe-bundle.sh <deb or AppImage>` | Runs a Linux bundle headless and checks the boot probe |
 
@@ -77,7 +77,7 @@ Bumping a toolchain or a major dependency is its own change on a `deps/` branch,
 
 UI is Solid 2 components following `docs/migration/SOLID_PORTING.md`. Services are `@Injectable` classes from
 `tabby-core`'s DI; plugins register providers through a `definePlugin()` default export. Everything a third-party
-plugin can import goes through `tabby-core/src/api/index.ts` and the other packages' `api` modules, so a new
+plugin can import goes through `plugins/tabby-core/src/api/index.ts` and the other packages' `api` modules, so a new
 extension point is exported there and keeps working against `build:typings`. User-facing text goes through
 `t()` / `translate.instant()` (`_()` marks a key outside them) and lands in `locale/en-US.json` via
 `i18n:extract` in the same commit. Never commit a real secret, a signing key, or build output.

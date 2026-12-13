@@ -80,7 +80,7 @@ async function boot (): Promise<Injector> {
  */
 async function webglFrontend ({ attached = true } = {}) {
     const injector = await boot()
-    const { XTermWebGLFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+    const { XTermWebGLFrontend } = await import('../../plugins/tabby-terminal/src/frontends/xtermFrontend')
     const frontend = new XTermWebGLFrontend(injector)
     cleanup.push(() => frontend.destroy())
     const host = document.createElement('div')

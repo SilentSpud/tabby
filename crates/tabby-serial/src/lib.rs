@@ -1,7 +1,7 @@
 //! Serial ports as streams: `serial_list()`, `serial_open({...})` and
 //! `serial_update({id, baudRate})` (the serial tab's baud-rate picker; Node's `port.update()`).
 //!
-//! Options mirror what `tabby-serial/src/api.ts` passes to Node's `SerialPortStream`:
+//! Options mirror what `plugins/tabby-serial/src/api.ts` passes to Node's `SerialPortStream`:
 //! `path, baudRate, dataBits (5-8), stopBits (1 | 1.5 | 2), parity, rtscts, xon, xoff, xany`.
 //! Differences from Node `serialport`, all rejected with an `unsupported` error rather than
 //! silently ignored:

@@ -90,7 +90,7 @@ is a string literal. A string passed through a variable is not seen: mark it wit
 is defined. The value of each key in `en-US.json` is the key itself, except for `id.*` keys, whose
 English text the script keeps from the existing file (add it there by hand for a new `id.*` key).
 Strings used only outside this repository, by Tabby Web's platform code, are marked in
-`tabby-core/src/webPlatformStrings.ts` so the catalogue keeps them; update it when that code changes.
+`plugins/tabby-core/src/webPlatformStrings.ts` so the catalogue keeps them; update it when that code changes.
 
 `i18n:update` never adds anything to a translation: new strings are simply missing until someone
 translates them. It prints, per language, how many strings are translated, missing and obsolete,
@@ -121,7 +121,7 @@ value is empty and that placeholders match.
 
 ## Adding a language
 
-1. Add the code and the language's own name to `ALL_LANGUAGES` in `tabby-core/src/ui/i18n.ts`
+1. Add the code and the language's own name to `ALL_LANGUAGES` in `plugins/tabby-core/src/ui/i18n.ts`
    (the order there is the order of the settings menu).
 2. Create `locale/nl-NL.json` containing `{}` and add translations to it; `locale/en-US.json` lists
    the keys. The file is bundled automatically.

@@ -7,7 +7,7 @@ Branch `migration/ws-ui-terminal`. Scope: tabby-terminal and tabby-local.
 `tabby-terminal` (`src/index.ts`) and `tabby-local` are `definePlugin()` modules: default exports
 `terminalPlugin` (`id: 'tabby-terminal'`, imports core) and `localPlugin` (`id: 'tabby-local'`, imports
 core + terminal). Aliases `tabby-terminal`, `tabby-local` are in `frontend/vite.config.ts` and
-`frontend/tsconfig.json`. `tabby-settings` is temporarily aliased to `tabby-settings/src/api.ts`
+`frontend/tsconfig.json`. `tabby-settings` is temporarily aliased to `plugins/tabby-settings/src/api.ts`
 (only `SettingsTabProvider`); ui-settings should point it at `src/index.ts`.
 
 All old export names are kept; Angular component names are aliases of the Solid components.
@@ -74,12 +74,12 @@ replaces the `panelSlide` animation. `TerminalToolbar` root is `div.terminal-too
 - `frontend/src/coreBoot.test.tsx` (ui-core's test): destroys the split before the injector. Without
   that, an unhandled "Injector(root) has been destroyed" from `SplitTabPaneLabel` failed the vitest
   run. This happens on `origin/migration/tauri-solid` as well, with or without the terminal plugins.
-- `tabby-tauri/src/integrations.ts`: the local-terminal providers (`TauriShellProvider`, `TauriUACService`,
+- `plugins/tabby-tauri/src/integrations.ts`: the local-terminal providers (`TauriShellProvider`, `TauriUACService`,
   `TauriPathDropDecorator`, `TauriExportTerminalContextMenu`) moved to the new
-  `tabby-tauri/src/integrations.local.ts` (`tauriLocalIntegrationsPlugin`), which imports tabby-local.
+  `plugins/tabby-tauri/src/integrations.local.ts` (`tauriLocalIntegrationsPlugin`), which imports tabby-local.
   `integrations.ts` keeps the SSH/SFTP part.
 - `scripts/test-hooks.mjs`: `Version` stub in the tabby-core test stub.
-- `tabby-terminal/package.json`, `tabby-local/package.json`: Angular/ng-bootstrap peers replaced by
+- `plugins/tabby-terminal/package.json`, `plugins/tabby-local/package.json`: Angular/ng-bootstrap peers replaced by
   `solid-js`/`@solidjs/web`; `ngx-colors` dropped.
 
 ## Verification

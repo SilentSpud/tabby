@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn payloads_match_the_frontend() {
-        // tabby-tauri/src/services/dockMenu.service.ts
+        // plugins/tabby-tauri/src/services/dockMenu.service.ts
         let items: Vec<DockMenuItem> =
             serde_json::from_value(serde_json::json!([{ "id": "profile-0", "label": "SSH" }])).unwrap();
         assert_eq!(items[0].id, "profile-0");

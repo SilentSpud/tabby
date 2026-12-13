@@ -3,7 +3,7 @@ node_modules
 
 dist
 */dist
-*/typings
+plugins/*/typings
 *.tsbuildinfo
 
 *.xcworkspacedata

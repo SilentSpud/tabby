@@ -21,7 +21,7 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
     `prepackage-plugins.mjs`, `sentry-upload.mjs`
   - the tabby-terminal `patches/` (the zmodem.js patch moved to the root `patches/`; the
     ansi-color patch was unused)
-  - `tabby-tauri/tsconfig.{russh,test}.json`, `tabby-tauri/e2e/webpack.config.cjs` (replaced by
+  - `plugins/tabby-tauri/tsconfig.{russh,test}.json`, `plugins/tabby-tauri/e2e/webpack.config.cjs` (replaced by
     `e2e/vite.config.mjs`)
 
   No `@angular`, `webpack`, `.pug` or `electron` imports remain, apart from the dead
@@ -61,7 +61,7 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
     Vite config, node tests and e2e pages.
   - Each package has a composite `tsconfig.json` that emits declarations to `typings/`.
     `tsconfig.typings.json` runs `tsc -b` over them.
-  - `tabby-tauri/tsconfig.shims.json` is a separate project for the russh/net shims that
+  - `plugins/tabby-tauri/tsconfig.shims.json` is a separate project for the russh/net shims that
     tabby-ssh compiles, which avoids a project cycle.
   - TS 4.9 is gone.
 - **Typings build** (`scripts/build-typings.mjs`): it runs `tsc -b`, then rewrites the emitted
@@ -76,7 +76,7 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
   - typescript-eslint 8, type-aware with an explicit `project` list
   - `@stylistic` with the old formatting rules
   - `eslint-plugin-solid` 0.20 `v2` preset, which supports Solid 2, on `frontend/src` and
-    `tabby-*/src`
+    `plugins/tabby-*/src`
 
   Result: 0 errors and 54 warnings, all warn-level in the Solid v2 preset (46 `solid/reactivity`,
   7 `prefer-structured-class`, 1 `components-return-once`). They are left as a review backlog for
@@ -85,7 +85,7 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
   disables carry reasons. `supportedAlgorithms.ts` is exempt from quote rules because a Rust test
   parses it as JSON.
 - **Node globals:** no `setImmediate`, `nodeRequire`, `process.*`, `__dirname` or `Buffer` remain
-  in `frontend/src` or `tabby-*/src`. Other changes:
+  in `frontend/src` or `plugins/tabby-*/src`. Other changes:
   - `shellIcons.ts` uses `import.meta.glob` instead of webpack `require`
   - filesize 11 is used through its named export
   - FORCE_ENABLE / builtin lists name tabby-tauri, not tabby-electron
@@ -119,7 +119,7 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
   - `build:frontend`, `build:web`, `build:demo` and `build:typings` (plus the sample plugin)
     pass, and `npm run docs` works.
   - The e2e runs pass: `tabby-web/test/e2e/run.sh`, `tabby-web-demo/test/e2e/run.sh`,
-    `tabby-tauri/e2e/run.sh` and `tabby-tauri/e2e/app-shell.sh`.
+    `plugins/tabby-tauri/e2e/run.sh` and `plugins/tabby-tauri/e2e/app-shell.sh`.
 - **Real app** (`target/debug/tabby`, custom-protocol, `xvfb-run -a dbus-run-session`, temp XDG
   dirs): `TABBY_BOOT_PROBE`, `TABBY_TERMINAL_PROBE`, `TABBY_SIDEBAR_PROBE` (step 1, then step 2
   after a restart) and `frontend/scripts/connectionsProbe.sh` (ssh, sftp, telnet, serial) all
@@ -136,7 +136,7 @@ import map at runtime (CONTRACTS plugin loading is unchanged). `@angular/*` peer
   `frontend/vite.config.ts` (demo mode and the `tabby-web-demo` alias); `.gitignore`;
   `.editorconfig`.
 - **Frontend:** `frontend/src/entry.tsx` (demo flavour).
-- **Packages:** every `tabby-*/package.json`, plus mechanical lint fixes across packages: merged
+- **Packages:** every `plugins/tabby-*/package.json`, plus mechanical lint fixes across packages: merged
   duplicate imports, quotes, `cause` on rethrown errors, curly braces.
 - **e2e:** `tabby-web/test/e2e/run.sh` sets `NO_AT_BRIDGE=1`, because AT-SPI on a live session
   bus crashes python-gi WebKit at startup.
@@ -164,12 +164,12 @@ ui-connections notes.
     scripts.
   - `.mergify.yml` still names the removed build checks.
 - **Electron leftovers kept on purpose:**
-  - `tabby-better-sidebar/src/osClipboard.ts` keeps its dead `load('electron')` path (feature
+  - `plugins/tabby-better-sidebar/src/osClipboard.ts` keeps its dead `load('electron')` path (feature
     dropped, covered by a test).
   - Context-menu ids `electron:*` in tabby-tauri are unchanged (stable ids).
   - The `electronFlags` config key is still used by src-tauri on Windows.
   - Historical comments mention Electron/webpack/Pug ("was X.pug"), and so does
-    `tabby-better-sidebar/UPSTREAM.md`.
+    `plugins/tabby-better-sidebar/UPSTREAM.md`.
 - **Demo e2e caveat:** xterm's WebGL renderer segfaults python-gi WebKit under xvfb, so the demo
   e2e seeds `terminal.frontend: xterm` (the DOM renderer). The real browser demo uses WebGL.
 - **Lint backlog:** the 54 Solid-lint warnings are left for w3-polish.

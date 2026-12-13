@@ -6,7 +6,7 @@
 #
 # Prints one PASS/FAIL line per probe (also in <log-dir>/probes.txt); logs and reports go to the
 # log dir. About 25 minutes. Needs what the polish harness needs (frontend/scripts/polish/run.py).
-# The last step (tabby-tauri/e2e/run.sh) overwrites frontend/dist and the debug binary.
+# The last step (plugins/tabby-tauri/e2e/run.sh) overwrites frontend/dist and the debug binary.
 set -uo pipefail
 C="$1"; L="$2"
 mkdir -p "$L"
@@ -71,7 +71,7 @@ for step in 1 2; do
 done
 
 frontend/scripts/connectionsProbe.sh > "$L/connections.log" 2>&1 && res connectionsProbe PASS || res connectionsProbe FAIL
-tabby-tauri/e2e/app-shell.sh > "$L/app-shell.log" 2>&1 && res app-shell.sh PASS || res app-shell.sh FAIL
+plugins/tabby-tauri/e2e/app-shell.sh > "$L/app-shell.log" 2>&1 && res app-shell.sh PASS || res app-shell.sh FAIL
 POLISH_WORK=$(mktemp -d) python3 frontend/scripts/polish/run.py > "$L/polish.log" 2>&1 && res polish PASS || res polish FAIL
 # Last: rebuilds frontend/dist with its test page into a debug binary
-tabby-tauri/e2e/run.sh > "$L/e2e-run.log" 2>&1 && res e2e-run.sh PASS || res e2e-run.sh FAIL
+plugins/tabby-tauri/e2e/run.sh > "$L/e2e-run.log" 2>&1 && res e2e-run.sh PASS || res e2e-run.sh FAIL

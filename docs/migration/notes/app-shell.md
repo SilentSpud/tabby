@@ -7,7 +7,7 @@ app-shell gaps left by rust-core, ts-backend, core-api, stream-unify and ui-core
 
 - **Rust commands instead of more JS plugins.** The TS side no longer imports
   `@tauri-apps/plugin-cli`, `-os`, `-process` or `-deep-link`. None of them is registered, and
-  their packages were removed from `tabby-tauri/package.json`:
+  their packages were removed from `plugins/tabby-tauri/package.json`:
   - Startup CLI comes from `app_ready().cli`.
   - Later CLI arrives as the `cli` event.
   - OS facts come from `os_info`/`app_info`.
@@ -18,7 +18,7 @@ app-shell gaps left by rust-core, ts-backend, core-api, stream-unify and ui-core
 - **CLI payload.** `cli` events and `app_ready().cli` carry `{argv, cwd, secondInstance}`:
   - `argv` is the argv object Rust already parsed (`cli.rs` / `url_handler.rs`), not a string
     array. ts-backend's notes assumed a string array.
-  - `normalizeCLIEvent` (`tabby-tauri/src/cli.ts`) accepts both forms.
+  - `normalizeCLIEvent` (`plugins/tabby-tauri/src/cli.ts`) accepts both forms.
   - Rust sends the event to one window, the last one, as Electron did. So every window now
     listens, not only the main one.
   - `cliMatchesToArgv` (plugin-cli) is gone.
@@ -75,7 +75,7 @@ app-shell gaps left by rust-core, ts-backend, core-api, stream-unify and ui-core
 
 `scripts/check-commands.mjs` (`npm run check:commands`):
 
-1. **App commands.** It extracts the command names from `tabby-*/src` and `frontend/src`. This
+1. **App commands.** It extracts the command names from `plugins/tabby-*/src` and `frontend/src`. This
    covers `invoke(`, `call(ipc, ...)`, `this.call(`, `this.registry(` and similar calls with
    snake_case strings.
    - It compares them with the router's names, which it gets from the ignored Rust test
@@ -109,7 +109,7 @@ name both call sites.
 - `cd tabby-tauri && npm test`: 74 pass, including the new `normalizeCLIEvent` tests.
 - `npm run test:unit`: 214/214. `frontend`: `npx tsc -p . --noEmit` is clean, and
   `npx vitest run` passes 131/131.
-- **Real binary, Linux, xvfb + dbus: `tabby-tauri/e2e/app-shell.sh`** passes. It builds the
+- **Real binary, Linux, xvfb + dbus: `plugins/tabby-tauri/e2e/app-shell.sh`** passes. It builds the
   frontend and the app, then:
   - `tabby open /tmp` reaches the frontend as the startup CLI event:
     `directory: /tmp`, `secondInstance: false`.
@@ -125,7 +125,7 @@ name both call sites.
   - `TABBY_BOOT_PROBE_SHELL`, `TABBY_BOOT_PROBE_CLI_WAIT` and `TABBY_BOOT_PROBE_RELAUNCH`.
   - The report gains `shell`, `cli` and `relaunched`.
   - `TauriHostAppService.cliEvent$` replays dispatched CLI events.
-- `tabby-tauri/e2e/run.sh` (stream-unify) passes. It failed 3 times out of 3 under load: the
+- `plugins/tabby-tauri/e2e/run.sh` (stream-unify) passes. It failed 3 times out of 3 under load: the
   PTY check called `stream_end` after the shell had already exited. The test now calls `end`
   before writing.
 
@@ -133,8 +133,8 @@ name both call sites.
 
 - `frontend/src/bootProbe.ts`: additive probe options.
 - Root `package.json`: the `check:commands` script.
-- `tabby-core/src/api/backend.ts`: `AppInfo.uacHelperPath`.
-- `tabby-tauri/e2e/streams.ts`: the `end` ordering fix.
+- `plugins/tabby-core/src/api/backend.ts`: `AppInfo.uacHelperPath`.
+- `plugins/tabby-tauri/e2e/streams.ts`: the `end` ordering fix.
 - `docs/migration/CONTRACTS.md`: the window and process rows.
 - `Cargo.lock`: gtk, objc2, objc2-app-kit, objc2-foundation, muda and windows as target deps of
   tabby-app. They are versions Tauri already uses.
@@ -147,7 +147,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 scripts/check-platform-modules.sh          # needs the aarch64-apple-darwin and x86_64-pc-windows-msvc targets
 node scripts/check-commands.mjs --verbose
 (cd tabby-tauri && npm test) && npm run test:unit
-tabby-tauri/e2e/app-shell.sh               # builds frontend/dist + app; xvfb-run, dbus-run-session
+plugins/tabby-tauri/e2e/app-shell.sh               # builds frontend/dist + app; xvfb-run, dbus-run-session
 ```
 
 Use absolute paths for `XDG_CONFIG_HOME`/`XDG_DATA_HOME` in manual runs. A relative path is

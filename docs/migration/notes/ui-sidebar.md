@@ -5,7 +5,7 @@ Branch `migration/ws-ui-sidebar`. Scope: tabby-better-sidebar on Solid + tabby-c
 ## Done and verified
 
 - **No Angular left**: no `.pug`, no `@angular/*`, `@ng-bootstrap/*`, `ngx-*` or `NgZone` in
-  `tabby-better-sidebar/src` (grep is empty), and none in its `package.json` peer deps
+  `plugins/tabby-better-sidebar/src` (grep is empty), and none in its `package.json` peer deps
   (now `solid-js`, `@solidjs/web`). `webpack.config.mjs` / `tsconfig*.json` of the package
   still describe the old Angular build (Wave 3, like the other packages).
 - **Plugin**: `src/index.ts` is `definePlugin({ id: 'tabby-better-sidebar' })` with the config,
@@ -94,6 +94,6 @@ The probe uses group ids `g-prod`, `g-stage` and profiles `web-1`, `stage-1` (id
 - `frontend/src/entry.tsx`: one `import('./sidebarProbe')` block; `frontend/src/sidebarProbe.ts` (new).
 - `frontend/src/uiCore.test.tsx`: `boot()` appends `sidebarPlus: { enabled: false }` so the app
   root's own chrome tests are not affected by the built-in sidebar.
-- `tabby-ssh/src/index.ts`: `export type { SFTPFile }` (a value re-export of an interface broke
+- `plugins/tabby-ssh/src/index.ts`: `export type { SFTPFile }` (a value re-export of an interface broke
   the Vite build under `isolatedModules`).
-- `tabby-serial/src/api.ts`: merge resolution (`'end'` event from stream-unify).
+- `plugins/tabby-serial/src/api.ts`: merge resolution (`'end'` event from stream-unify).

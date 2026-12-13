@@ -38,7 +38,7 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run test` | Vitest, the `node --test` unit tests, `cargo test --workspace` and the tests of `crates/tabby-ssh-web` |
 | `bun run i18n:extract` | Regenerates the source catalogue `locale/en-US.json` from the sources |
 | `bun run i18n:update` | Drops keys that left `en-US.json` from every `locale/*.json` and prints each language's coverage |
-| `bun run build:typings` | Declaration files for plugin authors in `tabby-*/typings` |
+| `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |
 
 `bun run tauri <args>` runs the Tauri CLI directly, e.g. `bun run tauri build --debug --bundles deb`.
 
@@ -139,7 +139,7 @@ declarations only: add them as dev dependencies to compile against the app's API
 `scripts/typings-check/plugin.tsx` is a minimal example that is compiled against them on every
 `bun run build:typings`.
 
-See `tabby-core/src/api/index.ts`, `tabby-settings/src/api.ts`, `tabby-local/src/api.ts` and `tabby-terminal/src/api/` for the available extension points.
+See `plugins/tabby-core/src/api/index.ts`, `plugins/tabby-settings/src/api.ts`, `plugins/tabby-local/src/api.ts` and `plugins/tabby-terminal/src/api/` for the available extension points.
 
 Declare the Solid version you built against as a peer dependency, e.g.
 `"peerDependencies": { "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" }`: Tabby refuses to load a

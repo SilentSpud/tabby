@@ -10,7 +10,7 @@ import ts from 'typescript'
 
 // Framework-free tabby-core modules re-exported as they are
 const TABBY_CORE_REAL_MODULES = ['bytes', 'hostInfo', 'paths', 'api/backend', 'utfSplitter']
-    .map(name => `export * from '${new URL(`../tabby-core/src/${name}.ts`, import.meta.url).href}'`)
+    .map(name => `export * from '${new URL(`../plugins/tabby-core/src/${name}.ts`, import.meta.url).href}'`)
     .join('\n')
 
 const TABBY_CORE_STUB = `

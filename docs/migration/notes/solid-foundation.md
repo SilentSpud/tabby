@@ -11,12 +11,12 @@ Branch `migration/ws-solid-foundation`. Porting guide for Wave 2: `docs/migratio
    convention for components is `options` (read) + `update(draft => …)` (write).
 2. **Writes are staged**: after `setX(v)`, `x()` returns the old value until the microtask flush (or `flush()`).
 3. **Where `tabby-core` resolves.** In the Vite app and the plugin import map, `tabby-core` is
-   `tabby-core/src/solid.ts` (DI + UI layer), not the Angular `index.ts`. Ported services should be exported
+   `plugins/tabby-core/src/solid.ts` (DI + UI layer), not the Angular `index.ts`. Ported services should be exported
    from `solid.ts` until `index.ts` itself becomes the `definePlugin()` module.
 4. **Dependencies live in the root `package.json`** (devDependencies, additive): solid-js 2.0.5, @solidjs/web 2.0.5,
    @solidjs/vite-plugin, @kobalte/core 2.1.0, solid-sonner, @solid-primitives/i18n, intl-messageformat,
    @floating-ui/dom, es-module-shims, vite 8, vitest 5, jsdom, testing-library, js-yaml, semver. A single copy is
-   needed for both `frontend/` and the `tabby-*/src` files it compiles. `frontend/package.json` only holds
+   needed for both `frontend/` and the `plugins/tabby-*/src` files it compiles. `frontend/package.json` only holds
    TypeScript 5.9 (the root keeps 4.9 for Angular) and `@xterm/xterm`.
 5. **Plugin ids**: the UI layer is `coreUIPlugin` (`id: 'tabby-core-ui'`); frontend wiring is `frontendPlugin`
    (`'tabby-frontend'`: .po loader and initial language). The real `tabby-core` plugin will import them.
@@ -58,7 +58,7 @@ Branch `migration/ws-solid-foundation`. Porting guide for Wave 2: `docs/migratio
     toasts out at a fixed width (300px) instead of toastr's auto width.
 16. **i18n**: lookup falls back to `en-US.po` before the key, as LocaleService did. `msgctxt` entries are keyed
     `context\u0004id` (the old loader ignored them; nothing reads them yet).
-17. **Theme**: until ThemesService is ported, `entry.tsx` injects `tabby-core/src/theme.new.scss` into
+17. **Theme**: until ThemesService is ported, `entry.tsx` injects `plugins/tabby-core/src/theme.new.scss` into
     `<style id="theme-css">`; ThemesService should take over that element.
 18. **BootstrapData** keeps its shape; `executable`, `windowID` and `userPluginsPath` are placeholders until the
     Backend provides them. Token value is still the string `'BOOTSTRAP_DATA'`.
@@ -67,18 +67,18 @@ Branch `migration/ws-solid-foundation`. Porting guide for Wave 2: `docs/migratio
 ## Shared files touched (all additive)
 
 - `package.json` (root devDependencies), `yarn.lock`, `.gitignore` (`frontend/node_modules`, `frontend/dist`).
-- `tabby-*/tsconfig.json` and `tabby-*/tsconfig.typings.json`: `exclude` gains `src/**/*.tsx` and
+- `plugins/tabby-*/tsconfig.json` and `plugins/tabby-*/tsconfig.typings.json`: `exclude` gains `src/**/*.tsx` and
   `src/**/*.test.ts` (tabby-core also `src/solid.ts`, `src/di`, `src/ui`), so the Angular build ignores Solid
   files while both coexist.
 - `scripts/i18n-extract.mjs`: also extracts `t('…')` and scans `.tsx` (tests excluded).
 
 ## Done and verified
 
-- `tabby-core/src/di`: container (useClass/useValue/useFactory/useExisting, deps, multi, child injectors,
+- `plugins/tabby-core/src/di`: container (useClass/useValue/useFactory/useExisting, deps, multi, child injectors,
   `providedIn: 'root'`, InjectionToken factories, `@Inject/@Optional/@Self/@SkipSelf/@Host`, `inject()`,
   forwardRef, cycle detection, inherited constructors under Oxc, destroy hooks), `definePlugin`,
   `bootstrapPlugins`, Solid integration.
-- `tabby-core/src/ui`: ModalService/ModalHost (Kobalte Dialog: stacking, focus trap, Escape, static backdrop,
+- `plugins/tabby-core/src/ui`: ModalService/ModalHost (Kobalte Dialog: stacking, focus trap, Escape, static backdrop,
   beforeDismiss, per-modal providers), Dropdown, Nav, Accordion, tooltip, Typeahead, Checkbox, Toggle,
   ColorPicker, pointer-events drag and drop (sortable lists, connected groups, previews, Escape cancel),
   autofocus/alwaysVisibleTypeahead/fastHtmlBind/dropZone/infiniteScroll/listen refs, NotificationsService on
@@ -94,7 +94,7 @@ Branch `migration/ws-solid-foundation`. Porting guide for Wave 2: `docs/migratio
   services (i18n, toasts, rx, refs, filesize) 18, boot/loader/import map/locale 12, examples 9.
   The import-map test executes a generated shim module.
 - `cd frontend && npm run typecheck` (TypeScript 5.9, strict) and `npx vite build` pass without warnings.
-- `npx tsc -p tabby-core/tsconfig.json --noEmit` (TS 4.9, Angular build config): the only errors are
+- `npx tsc -p plugins/tabby-core/tsconfig.json --noEmit` (TS 4.9, Angular build config): the only errors are
   `@ngx-translate/core` not being installed in this worktree (an `app/` dependency); none come from the new files.
 
 ## Not verified
@@ -111,7 +111,7 @@ Branch `migration/ws-solid-foundation`. Porting guide for Wave 2: `docs/migratio
 npx yarn@1.22.22 install --ignore-scripts                    # repo root
 (cd frontend && npx yarn@1.22.22 install --ignore-scripts)   # TypeScript 5 + xterm for the frontend
 cd frontend
-npx vitest run            # all tests (frontend/src and tabby-*/src)
+npx vitest run            # all tests (frontend/src and plugins/tabby-*/src)
 npm run typecheck
 npx vite build            # dist/
 npx vite --port 0         # dev server in a browser: dev shell with modal, toasts, dropdown, languages

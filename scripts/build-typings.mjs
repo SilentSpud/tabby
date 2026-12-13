@@ -13,9 +13,10 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const config = JSON.parse(fs.readFileSync(path.join(root, 'tsconfig.typings.json'), 'utf8'))
 const packages = config.references.map(r => path.basename(r.path))
+const plugins = path.join(root, 'plugins')
 
 for (const pkg of packages) {
-    fs.rmSync(path.join(root, pkg, 'typings'), { recursive: true, force: true })
+    fs.rmSync(path.join(plugins, pkg, 'typings'), { recursive: true, force: true })
 }
 fs.rmSync(path.join(root, 'node_modules/.cache/typings'), { recursive: true, force: true })
 
@@ -35,7 +36,7 @@ function * walk (dir) {
 const specifier = /((?:from|import)\s*\(?\s*)(['"])([^'"]+)\2/g
 let rewritten = 0
 for (const pkg of packages) {
-    const typingsDir = path.join(root, pkg, 'typings')
+    const typingsDir = path.join(plugins, pkg, 'typings')
     for (const file of walk(typingsDir)) {
         const source = fs.readFileSync(file, 'utf8')
         const output = source.replace(specifier, (match, prefix, quote, spec) => {
@@ -43,7 +44,7 @@ for (const pkg of packages) {
                 return match
             }
             // the source module this specifier pointed at
-            const sourceDir = path.join(root, pkg, 'src', path.relative(typingsDir, path.dirname(file)))
+            const sourceDir = path.join(plugins, pkg, 'src', path.relative(typingsDir, path.dirname(file)))
             const base = path.resolve(sourceDir, spec).replace(/\.tsx?$/, '')
             const module = [
                 ['.ts', '.js'], ['.tsx', '.js'], ['/index.ts', '/index.js'], ['/index.tsx', '/index.js'],
@@ -51,12 +52,12 @@ for (const pkg of packages) {
             if (!module) {
                 return match
             }
-            const target = path.relative(root, base + module[1]).split(path.sep)
+            const target = path.relative(plugins, base + module[1]).split(path.sep)
             let result
             if (target[0] !== pkg && target[0]?.startsWith('tabby-') && target[1] === 'src') {
                 result = [target[0], 'typings', ...target.slice(2)].join('/')
             } else {
-                result = path.relative(path.dirname(file), path.join(root, pkg, 'typings', ...target.slice(2))).split(path.sep).join('/')
+                result = path.relative(path.dirname(file), path.join(plugins, pkg, 'typings', ...target.slice(2))).split(path.sep).join('/')
                 if (!result.startsWith('.')) {
                     result = './' + result
                 }

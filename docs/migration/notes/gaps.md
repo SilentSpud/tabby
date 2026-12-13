@@ -29,7 +29,7 @@ already matched Electron; the frontend did not call them.
 
 ### 1. Close prompt names the running process (R12)
 
-- `tabby-tauri/src/backend.ts`: `TauriPtyStream.getChildProcesses()` calls `pty_get_children`
+- `plugins/tabby-tauri/src/backend.ts`: `TauriPtyStream.getChildProcesses()` calls `pty_get_children`
   (`{pid,ppid,command,arguments?}`, children of the true pid, like Electron's
   `getChildProcesses`); `hasChildren()` calls `pty_has_children`. Before, the list came from
   `pty_has_children` (a boolean), so `TerminalTabComponent.canClose()` asked
@@ -39,8 +39,8 @@ already matched Electron; the frontend did not call them.
   Cancel), `SplitTabComponent.canClose()`, `AppService.closeTab(tab, true)` and
   `closeWindow()` → `closeAllTabs()` on the window manager's close (`onCloseRequested`).
   Local tabs never had a `warnOnClose` setting (that is SSH's, unchanged).
-- Tests: node `tabby-tauri/test/backend.test.ts` (command, names, boolean fallback); vitest
-  `tabby-local/src/components/terminalTab.test.ts` (no prompt when idle; message names the
+- Tests: node `plugins/tabby-tauri/test/backend.test.ts` (command, names, boolean fallback); vitest
+  `plugins/tabby-local/src/components/terminalTab.test.ts` (no prompt when idle; message names the
   process; Kill/Cancel).
 - **Real app**: polish section `close` (new, in the default list):
   idle shell closes without a prompt; `sleep 300` is listed by name; closing the tab asks
@@ -63,7 +63,7 @@ already matched Electron; the frontend did not call them.
   `presentAllWindows`), so a second instance raised the window before; what was lost is the
   frontend path (`bringToFront()` from a handler or a notification click didn't apply docked
   styles or update the tray).
-- Tests: vitest `tabby-tauri/src/windowController.test.ts` (command used; fallback).
+- Tests: vitest `plugins/tabby-tauri/src/windowController.test.ts` (command used; fallback).
 - **Real app** (openbox): polish `cli` gains: window minimized → second instance `open /tmp` →
   un-minimized and focused, and `window_bring_to_front` was called; `bringToFront()` restores a
   minimized and a hidden window and focuses it. All PASS. app-shell e2e (no WM):
@@ -94,7 +94,7 @@ already matched Electron; the frontend did not call them.
 
 ## Left (from the sweep reports)
 
-- R13 `pty_graceful_kill` vs the JS timer in `tabby-local/src/session.ts`: duplicate, no lost
+- R13 `pty_graceful_kill` vs the JS timer in `plugins/tabby-local/src/session.ts`: duplicate, no lost
   behaviour; a refactor choice.
 - R17 `window_set_progress`, `window_flash`, `docking_*`, `serial_update`: the JS Window API
   versions do the same (progress, attention, docking geometry in `dockGeometry.ts`); dropping
@@ -113,7 +113,7 @@ already matched Electron; the frontend did not call them.
 bun install
 bun run typecheck && bun run lint && bun run test && bun run check:commands
 CARGO_BUILD_JOBS=6 cargo clippy --workspace --all-targets -- -D warnings
-bash tabby-tauri/e2e/app-shell.sh                     # builds frontend + app, xvfb
+bash plugins/tabby-tauri/e2e/app-shell.sh                     # builds frontend + app, xvfb
 python3 frontend/scripts/polish/run.py close cli      # needs the build from above
 ```
 
@@ -124,5 +124,5 @@ commands used, was 110); app-shell e2e PASS; polish `close` 9/9 and `cli` 17/17 
 ## Shared files touched
 
 None of the listed shared files. `frontend/src/bootProbe.ts`, `frontend/src/polishProbe.ts`
-(`h.tauri()`), `frontend/scripts/polish/{sections,sec_app}.py`, `tabby-tauri/e2e/app-shell.sh`.
+(`h.tauri()`), `frontend/scripts/polish/{sections,sec_app}.py`, `plugins/tabby-tauri/e2e/app-shell.sh`.
 Nothing in stream/terminal-output code.

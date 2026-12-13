@@ -35,7 +35,7 @@ Neither package contains `@angular/*`, `@ng-bootstrap/*`, `ngx-*`, `.pug`, `NgZo
 
 - `npm run typecheck` in `frontend/` is clean.
 - `npx vitest run`: 141/141 tests pass.
-  - New files: `tabby-settings/src/settings.test.tsx` (8 tests) and `tabby-plugin-manager/src/pluginManager.test.tsx`.
+  - New files: `plugins/tabby-settings/src/settings.test.tsx` (8 tests) and `plugins/tabby-plugin-manager/src/pluginManager.test.tsx`.
   - There is 1 unhandled error, "Injector(root) has been destroyed", from ui-core's `coreBoot.test.tsx`. It still happens with my plugins removed from builtins, so it is not caused by this workstream.
 - **In the real app:**
   - Build steps: `vite build`, then `cargo build -p tabby-app --features custom-protocol`, then xvfb with `TABBY_BOOT_PROBE`.
@@ -49,7 +49,7 @@ Neither package contains `@angular/*`, `@ng-bootstrap/*`, `ngx-*`, `.pug`, `NgZo
 
 ## Deviations (read first)
 
-1. **`ConfigService.restartRequested` is now reactive.** It is a getter/setter backed by a `Version` in `tabby-core/src/services/config.service.ts`. This is a small additive change in core, needed for the restart button.
+1. **`ConfigService.restartRequested` is now reactive.** It is a getter/setter backed by a `Version` in `plugins/tabby-core/src/services/config.service.ts`. This is a small additive change in core, needed for the restart button.
 2. **Profile settings slot.**
    - `EditProfileModal` hands the provider's `settingsComponent` a `ProfileSettingsProps<P>`: `{ profile, update, onSave }`.
    - `profile` is the ConfigProxy for the profile and is re-read reactively.
@@ -97,7 +97,7 @@ To open the page directly: `useService(SettingsCommandProvider).open('my-page')`
 
 ## Shared files touched (additive)
 
-- `tabby-core/src/services/config.service.ts`: the reactive `restartRequested` (see deviation 1).
+- `plugins/tabby-core/src/services/config.service.ts`: the reactive `restartRequested` (see deviation 1).
 - `frontend/vite.config.ts` and `frontend/tsconfig.json`: aliases and paths for `tabby-settings` and `tabby-plugin-manager`.
 - `frontend/src/builtins.ts`: two imports and two plugin entries.
 - `frontend/src/entry.tsx`: `registerSharedModule('tabby-settings', ...)`.

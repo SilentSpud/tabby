@@ -3,7 +3,7 @@
  * Checks that the frontend only calls what the Tauri app provides:
  *
  * 1. Every app command the TS code invokes (`invoke('x')`, `call(ipc, 'x')`, `this.call('x')`,
- *    ... in `tabby-*\/src` and `frontend/src`) is registered in the app's `CommandRouter`
+ *    ... in `plugins/tabby-*\/src` and `frontend/src`) is registered in the app's `CommandRouter`
  *    (names from `cargo test -p tabby-app --lib print_registered_commands`).
  * 2. Every Tauri plugin the TS code uses (`@tauri-apps/plugin-*` imports, `'plugin:x|y'`
  *    strings) is registered in `src-tauri/src/lib.rs`.
@@ -48,9 +48,9 @@ function walk (dir, out = []) {
 }
 
 function sourceFiles () {
-    const dirs = fs.readdirSync(root)
+    const dirs = fs.readdirSync(path.join(root, 'plugins'))
         .filter(d => d.startsWith('tabby-') && !EXCLUDED_PACKAGES.has(d))
-        .map(d => path.join(root, d, 'src'))
+        .map(d => path.join(root, 'plugins', d, 'src'))
     dirs.push(path.join(root, 'frontend', 'src'))
     return dirs.flatMap(d => walk(d))
 }
@@ -179,7 +179,7 @@ const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'fu
 
 /** Units (functions and methods) of every `@tauri-apps/*` dist file: name -> [{ file, invokes, calls }] */
 function analyzeTauriPackages () {
-    const pkgRoots = [path.join(root, 'tabby-tauri', 'node_modules', '@tauri-apps'), path.join(root, 'node_modules', '@tauri-apps')]
+    const pkgRoots = [path.join(root, 'plugins', 'tabby-tauri', 'node_modules', '@tauri-apps'), path.join(root, 'node_modules', '@tauri-apps')]
     const modules = new Map()
     for (const base of pkgRoots) {
         if (!fs.existsSync(base)) {

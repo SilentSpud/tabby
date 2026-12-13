@@ -1,18 +1,18 @@
 # Porting Angular components to Solid 2
 
 How to turn an Angular 15 component (class + Pug + SCSS) into a Solid 2 `.tsx` component on top of
-`tabby-core`'s DI container (`tabby-core/src/di`) and UI primitives (`tabby-core/src/ui`).
+`tabby-core`'s DI container (`plugins/tabby-core/src/di`) and UI primitives (`plugins/tabby-core/src/ui`).
 Read this together with CONTRACTS.md §3.3–3.5.
 
 Worked examples, each with tests, live next to the originals:
 
 | Example | Angular original | Solid port | Shows |
 |---|---|---|---|
-| 1 | `tabby-core/src/components/promptModal.component.{ts,pug}` | `promptModal.component.tsx` | modal, `@Input`, `[(ngModel)]`, `@ViewChild` focus, `*ngIf`, key events |
-| 2 | `tabby-terminal/src/components/streamProcessingSettings.component.{ts,pug}` | `streamProcessingSettings.component.tsx` | settings form, dropdown + `*ngFor`, `<select>` with `null` values, translations, editing a store |
-| 3 | `tabby-core/src/components/transfersMenu.component.{ts,pug,scss}` (deleted) | `transfersMenu.component.tsx` + `transfersMenu.component.scss` | `*ngFor` over mutable objects, `@HostBinding`, two-way `@Output`, inline SVG, tooltip, progress bar, `filesize`, async confirm |
+| 1 | `plugins/tabby-core/src/components/promptModal.component.{ts,pug}` | `promptModal.component.tsx` | modal, `@Input`, `[(ngModel)]`, `@ViewChild` focus, `*ngIf`, key events |
+| 2 | `plugins/tabby-terminal/src/components/streamProcessingSettings.component.{ts,pug}` | `streamProcessingSettings.component.tsx` | settings form, dropdown + `*ngFor`, `<select>` with `null` values, translations, editing a store |
+| 3 | `plugins/tabby-core/src/components/transfersMenu.component.{ts,pug,scss}` (deleted) | `transfersMenu.component.tsx` + `transfersMenu.component.scss` | `*ngFor` over mutable objects, `@HostBinding`, two-way `@Output`, inline SVG, tooltip, progress bar, `filesize`, async confirm |
 
-Tests: `tabby-core/src/components/examples.test.tsx`, `tabby-terminal/src/components/streamProcessingSettings.test.tsx`.
+Tests: `plugins/tabby-core/src/components/examples.test.tsx`, `plugins/tabby-terminal/src/components/streamProcessingSettings.test.tsx`.
 
 ---
 
@@ -26,7 +26,7 @@ Tests: `tabby-core/src/components/examples.test.tsx`, `tabby-terminal/src/compon
 5. Injected services → `useService(Token)` (or `inject(Token)`) in the component body.
 6. Mutable state → `createSignal` / `createStore`. Values that Angular picked up through change detection need an
    explicit signal (§4.6).
-7. ng-bootstrap, cdk and ngx-* → `tabby-core/src/ui` (§6, §7).
+7. ng-bootstrap, cdk and ngx-* → `plugins/tabby-core/src/ui` (§6, §7).
 8. Translations → `const t = useTranslate()` and `t('literal')` (§9).
 9. Test with Vitest (§11). `bun run test:frontend -- <name>`, then `bun run typecheck`.
 
@@ -36,9 +36,9 @@ Tests: `tabby-core/src/components/examples.test.tsx`, `tabby-terminal/src/compon
 
 ### 1.1 Where things go
 
-- Components: `tabby-*/src/**/x.component.tsx`, beside the Angular file. Services stay in `.ts`.
-- (During the migration every `tabby-*/tsconfig.json` excluded the Solid files from the Angular webpack build; both
-  are gone, and the root `tsconfig.json` now type-checks every `tabby-*/src`.)
+- Components: `plugins/tabby-*/src/**/x.component.tsx`, beside the Angular file. Services stay in `.ts`.
+- (During the migration every `plugins/tabby-*/tsconfig.json` excluded the Solid files from the Angular webpack build; both
+  are gone, and the root `tsconfig.json` now type-checks every `plugins/tabby-*/src`.)
 - The frontend type-checks `../tabby-*/src/**/*.tsx` (frontend/tsconfig.json), so a `.tsx` and everything it imports
   must compile under TypeScript 5 `strict` with `noImplicitAny: false`. Don't import Angular files (`@angular/*`,
   `@ng-bootstrap/*`, `@ngx-translate/*`) from a `.tsx`. If a type lives in a file that still imports Node or Angular
@@ -57,7 +57,7 @@ Vite also prefers `.tsx` over `.ts` (`resolve.extensions` in frontend/vite.confi
 an Angular sibling by accident. Drop the extension once the `.ts` is gone.
 
 Inside tabby-core, import the primitives relatively (`'../ui'`, `'../di'`). Other packages import from
-`'tabby-core'`, which resolves to `tabby-core/src/index.ts` (the `definePlugin()` module; it exports the DI
+`'tabby-core'`, which resolves to `plugins/tabby-core/src/index.ts` (the `definePlugin()` module; it exports the DI
 container, the UI layer and every service).
 
 ### 1.3 Styles
@@ -636,10 +636,10 @@ const t = useTranslate()
 ## 11. Testing
 
 Run from `frontend/`: `npx vitest run` (all) or `npx vitest run transfersMenu`. Tests live beside the code as
-`*.test.ts(x)` in any `tabby-*/src` and in `frontend/src`.
+`*.test.ts(x)` in any `plugins/tabby-*/src` and in `frontend/src`.
 
 ```tsx
-import { mount, settle, keydown } from '../ui/test-utils'      // tabby-core/src/ui/test-utils.tsx
+import { mount, settle, keydown } from '../ui/test-utils'      // plugins/tabby-core/src/ui/test-utils.tsx
 
 const { container, injector, dispose } = mount(() => <TransfersMenu … />, [
     { provide: PlatformService, useValue: platformStub },     // providers for a fresh root injector
@@ -655,7 +655,7 @@ const { container, injector, dispose } = mount(() => <TransfersMenu … />, [
 - **Keyboard:** use `keydown(target, key)`, which also sends `keyup` (Kobalte's Escape handling ignores a second
   keydown without a keyup in between).
 - **Clicks on Kobalte triggers** need `pointerdown`/`pointerup` + `click` (see `click()` in
-  `tabby-core/src/ui/widgets.test.tsx`).
+  `plugins/tabby-core/src/ui/widgets.test.tsx`).
 - **Layout:** jsdom has none. Mock `getBoundingClientRect`, `clientHeight` etc. where needed (dnd.test.tsx).
 - **Import the Solid file explicitly** (`./x.component.tsx`) or the test loads the Angular one.
 - **Solid libraries are inlined** (`test.server.deps.inline` in frontend/vite.config.ts). Without that Node loads
@@ -722,7 +722,7 @@ modal's own Escape dismissal. Callers change from `componentInstance` assignment
 
 ### 12.2 StreamProcessingSettings (settings form)
 
-What changed (full file: `tabby-terminal/src/components/streamProcessingSettings.component.tsx`):
+What changed (full file: `plugins/tabby-terminal/src/components/streamProcessingSettings.component.tsx`):
 
 - The option lists move out of the class into module constants, still wrapped in `_()` for extraction.
 - `div(ngbDropdown)` with `a(*ngFor, ngbDropdownItem)` → a small `ModeDropdown` component with `<Dropdown>` +
@@ -734,7 +734,7 @@ What changed (full file: `tabby-terminal/src/components/streamProcessingSettings
 
 ### 12.3 TransfersMenu (lists of mutable objects)
 
-What changed (full file: `tabby-core/src/components/transfersMenu.component.tsx`):
+What changed (full file: `plugins/tabby-core/src/components/transfersMenu.component.tsx`):
 
 - `@Input() transfers` + `@Output() transfersChange` (`[(transfers)]`) → `transfers` + `onTransfersChange`. Removing
   items emits a new array instead of reassigning the input.

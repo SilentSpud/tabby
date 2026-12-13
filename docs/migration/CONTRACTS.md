@@ -32,8 +32,8 @@ crates/tabby-serial/       # serial ports
 crates/tabby-system/       # config IO, keychain, fonts, shells, OS info, UAC helper, portable mode
 crates/tabby-plugins/      # npm registry search/install/uninstall, tabby-plugin:// scheme
 frontend/                  # Vite app: index.html, entry, plugin loader, import map, global styles
-tabby-tauri/               # TS package: platform services + Backend implementation on @tauri-apps/api
-tabby-*/                   # existing packages, ported to Solid in place (src/**/*.tsx)
+plugins/tabby-tauri/               # TS package: platform services + Backend implementation on @tauri-apps/api
+plugins/tabby-*/                   # existing packages, ported to Solid in place (src/**/*.tsx)
 ```
 
 ## 2. Rust ↔ frontend protocol
@@ -47,7 +47,7 @@ Every byte stream is registered in the one `tabby-stream` `StreamRegistry` (back
 `StreamBackend`; AsyncRead/AsyncWrite backends use `tabby_stream::io::spawn_io`) and identified by
 `id: u32`. Every command, the `stream_*` ones included, is an unprefixed app command (no
 `plugin:x|` prefix; the crates contribute `CommandSet`s to the app's `CommandRouter`).
-The TS client of this protocol is `tabby-tauri/src/streamClient.ts`, used by `TauriBackend`, the
+The TS client of this protocol is `plugins/tabby-tauri/src/streamClient.ts`, used by `TauriBackend`, the
 `net` shim and the russh shim.
 
 - Opening commands take two channels and return `{ id: number, ...extra }`:
@@ -97,8 +97,8 @@ The TS client of this protocol is `tabby-tauri/src/streamClient.ts`, used by `Ta
 
 ### 2.3 SSH
 
-`crates/tabby-ssh` plus `tabby-tauri/src/russh/` (TS) re-create the API of the `russh` npm package
-that `tabby-ssh/src/session/*` and `tabby-better-sidebar` use today, with the same class and method
+`crates/tabby-ssh` plus `plugins/tabby-tauri/src/russh/` (TS) re-create the API of the `russh` npm package
+that `plugins/tabby-ssh/src/session/*` and `tabby-better-sidebar` use today, with the same class and method
 names so that session orchestration code keeps working with minimal edits:
 `SSHClient.connect`, `AuthenticatedSSHClient` (`authenticateWithPassword`, `authenticateWithKeyPair`,
 `authenticateWithAgent`, `authenticateWithAgentIdentity`, `authenticateNone`,
@@ -116,7 +116,7 @@ with `ssh_reply(clientId, requestId, payload)`.
 
 ## 3. Frontend contracts
 
-### 3.1 Backend (tabby-core/src/api/backend.ts)
+### 3.1 Backend (plugins/tabby-core/src/api/backend.ts)
 
 ```ts
 export abstract class Backend {
@@ -149,7 +149,7 @@ These become async (`Promise`-returning) everywhere, callers updated:
 `maximized` field kept current from window events), `PlatformService.getOSRelease` and
 `getAppVersion` (cached at boot by `tabby-tauri`, so they may stay sync), PTY spawn/exists/pid.
 
-### 3.3 Dependency injection (tabby-core/src/di)
+### 3.3 Dependency injection (plugins/tabby-core/src/di)
 
 Angular DI is replaced by a small container with the same shapes, so services port mechanically:
 - `@Injectable({ providedIn?: 'root' })`, `@Inject(token)`, `@Optional()` decorators exported from

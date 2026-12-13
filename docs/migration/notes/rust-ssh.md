@@ -1,8 +1,8 @@
 # rust-ssh: notes
 
 Branch `migration/ws-rust-ssh`. Scope: `crates/tabby-ssh` (russh 0.66 + russh-sftp 4 Tauri
-plugin), `tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch of
-`tabby-ssh/src` to that shim.
+plugin), `plugins/tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch of
+`plugins/tabby-ssh/src` to that shim.
 
 ## Deviations from CONTRACTS.md (read first)
 
@@ -77,7 +77,7 @@ plugin), `tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch 
     non-root sshd can't check passwords without PAM / root, so only their failure paths
     (`PasswordAuthentication no` → `remainingMethods`) run.
 - **`cargo clippy -p tabby-ssh --all-targets -- -D warnings`: clean.** `cargo build`: OK.
-- **TS shim** (`tabby-tauri/src/russh/`):
+- **TS shim** (`plugins/tabby-tauri/src/russh/`):
   - Same class, method and type names as npm russh 0.1.38 (`index.d.ts`, `channel.d.ts`,
     `sftp.d.ts`, `agent.d.ts`, `native.d.ts`).
   - Behaviour kept:
@@ -97,9 +97,9 @@ plugin), `tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch 
     - `SFTP`: `lstat`, `symlink(target, linkPath)`, `realpath`.
     - Constants: `OPEN_EXCLUSIVE`, `setBackend`.
     - `listAgentIdentities(spec)`, for picking a profile's agent key.
-  - 20 unit tests with a mocked plugin (`tabby-tauri/test/`), and `tsc` with
+  - 20 unit tests with a mocked plugin (`plugins/tabby-tauri/test/`), and `tsc` with
     `strict` + `isolatedModules`: both pass.
-- **tabby-ssh switched.** `tabby-ssh/src/russh.ts` re-exports the shim by relative path; bare
+- **tabby-ssh switched.** `plugins/tabby-ssh/src/russh.ts` re-exports the shim by relative path; bare
   `russh` and `tabby-*` imports are webpack externals. `session/*.ts`, `algorithms.ts` and
   `components/sshTab.component.ts` import it. Running `tsc -p tabby-ssh` adds no new errors,
   so Tabby's real usage now typechecks against the shim. Before, `russh` didn't resolve, so
@@ -109,7 +109,7 @@ plugin), `tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch 
 
 ## Not switched (non-mechanical): what's left
 
-These parts of `tabby-ssh/src/session/ssh.ts` still use Node APIs. The ts-backend /
+These parts of `plugins/tabby-ssh/src/session/ssh.ts` still use Node APIs. The ts-backend /
 ui-connections porting should replace them:
 
 - **Remote forward handling** (`tcpChannelOpen$` → `net.Socket`): use
@@ -133,7 +133,7 @@ cd tabby-tauri && npx yarn@1.22.22 install --ignore-scripts && npx tsc -p . && \
 ```
 
 `algorithms::tests::ts_shim_lists_match` fails, printing the expected object, if
-`tabby-tauri/src/russh/supportedAlgorithms.ts` drifts from russh's lists.
+`plugins/tabby-tauri/src/russh/supportedAlgorithms.ts` drifts from russh's lists.
 
 ## Known limitations
 
@@ -153,7 +153,7 @@ cd tabby-tauri && npx yarn@1.22.22 install --ignore-scripts && npx tsc -p . && \
   same file. Keep one and merge the `members` lists.
 - `Cargo.lock`.
 - `.gitignore` (`/target`).
-- New `tabby-tauri/package.json`, `tsconfig.json` and `yarn.lock`. ts-backend shares
-  `tabby-tauri/`; I only added `src/russh/` and `test/russh*.ts`. Merge `package.json`
+- New `plugins/tabby-tauri/package.json`, `tsconfig.json` and `yarn.lock`. ts-backend shares
+  `plugins/tabby-tauri/`; I only added `src/russh/` and `test/russh*.ts`. Merge `package.json`
   dependencies: `@tauri-apps/api`, `rxjs`, plus dev `typescript` and `@types/node`.
-- New `tabby-ssh/src/russh.ts`, and the import lines of 7 tabby-ssh files.
+- New `plugins/tabby-ssh/src/russh.ts`, and the import lines of 7 tabby-ssh files.

@@ -26,11 +26,11 @@ gaps, then a full verification from a fresh clone and the hand-off (`../TESTING.
   kind `network`, `timeout` or `invalidArgument` (non-http(s) schemes, bad URL or method).
   4 Rust tests against a local HTTP server on a random port: method/headers/body round trip,
   repeated response headers, 404 and empty 204, bad input, refused connection, timeout.
-- `tabby-core/src/api/backend.ts`: `HttpAPI`, `fetchHttpAPI`; `tabby-tauri/src/backend.ts`:
+- `plugins/tabby-core/src/api/backend.ts`: `HttpAPI`, `fetchHttpAPI`; `plugins/tabby-tauri/src/backend.ts`:
   `TauriHttpAPI`. The web flavour keeps the `fetch` default.
 - `ConfigSyncService` and the release notes tab use `Backend.http`.
-- Tests: node `tabby-tauri/test/backend.test.ts` (payload, error mapping); vitest
-  `tabby-settings/src/settings.test.tsx` (sync host rule; the service through a stubbed
+- Tests: node `plugins/tabby-tauri/test/backend.test.ts` (payload, error mapping); vitest
+  `plugins/tabby-settings/src/settings.test.tsx` (sync host rule; the service through a stubbed
   `Backend.http`: GET/POST/DELETE, 204, error status).
 - **Real app:** `frontend/scripts/polish/syncserver.py` is a mock of the sync API (no CORS headers,
   OPTIONS refused, like api.tabby.sh). The polish `network` section now checks: release notes tab;
@@ -40,7 +40,7 @@ gaps, then a full verification from a fresh clone and the hand-off (`../TESTING.
   without `configSync`; download applies the remote config (font size 21 in the store and file)
   and keeps the sync settings; delete; every request carries the token. All pass.
   Screenshot: `../screenshots/final/config-sync.png`.
-- `check:commands` passes and lists `http_request` (tabby-tauri/src/backend.ts).
+- `check:commands` passes and lists `http_request` (plugins/tabby-tauri/src/backend.ts).
 
 ### 2. Native context menu light on Linux
 
@@ -81,8 +81,8 @@ gaps, then a full verification from a fresh clone and the hand-off (`../TESTING.
 ### 4. Other open items fixed
 
 - Updater fallback (GitHub releases) reported an update whenever the versions differed; it now
-  compares semver (`tabby-tauri/src/version.ts`, tested).
-- `tabby-better-sidebar/scripts/lint-i18n.js` scanned `.pug` (gone); it now extracts `t('...')`
+  compares semver (`plugins/tabby-tauri/src/version.ts`, tested).
+- `plugins/tabby-better-sidebar/scripts/lint-i18n.js` scanned `.pug` (gone); it now extracts `t('...')`
   from `.tsx` views and skips tests. It reports 36 unused keys (dropped features) and 2 missing
   ("Filter results", "Ungrouped"); translations were left alone.
 - `RELEASE_NOTES.md`: the sidebar clipboard paste was listed as removed but w3-polish restored it;
@@ -120,11 +120,11 @@ Real-app probes against that release build (`frontend/scripts/realAppProbes.sh`,
 | Terminal probe (`TABBY_TERMINAL_PROBE`, WebGL) | PASS |
 | Sidebar probe step 1 and step 2 (restart) | PASS, PASS. The first run failed because my fixture nested Staging inside Prod; re-run with the documented fixture (Prod > Nested, Staging), which the script now writes |
 | `frontend/scripts/connectionsProbe.sh` (SSH key auth + host key, SFTP, telnet, serial) | PASS |
-| `tabby-tauri/e2e/app-shell.sh` (CLI, second instance, `tabby://`, window commands, relaunch) | PASS |
+| `plugins/tabby-tauri/e2e/app-shell.sh` (CLI, second instance, `tabby://`, window commands, relaunch) | PASS |
 | `frontend/scripts/polish/run.py` (all sections, real X input) | PASS: 105 checks, 0 failures |
 | `tabby-web/test/e2e/run.sh` | PASS |
 | `tabby-web-demo/test/e2e/run.sh` | PASS |
-| `tabby-tauri/e2e/run.sh` (streams; builds its own page into a debug binary) | PASS |
+| `plugins/tabby-tauri/e2e/run.sh` (streams; builds its own page into a debug binary) | PASS |
 
 Not run: anything on macOS or Windows, arm64, signing, the updater against a real host (see
 `../TESTING.md`).
@@ -133,7 +133,7 @@ Not run: anything on macOS or Windows, arm64, signing, the updater against a rea
 
 - `crates/tabby-system` (new `http` module, `shells.rs`), `crates/tabby-serial`, `src-tauri/src/platform/{mod,linux}.rs`,
   `src-tauri/src/windows.rs` (`set_dark_mode`), `Cargo.lock` (reqwest/tempfile already in the tree).
-- `tabby-core/src/api/backend.ts`, `tabby-tauri/{package.json,src/backend.ts,src/version.ts,src/services/updater.service.ts}`,
+- `plugins/tabby-core/src/api/backend.ts`, `plugins/tabby-tauri/{package.json,src/backend.ts,src/version.ts,src/services/updater.service.ts}`,
   `bun.lock` (one line: semver for tabby-tauri).
 - `docs/migration/{CONTRACTS,RELEASE_NOTES,STATUS,TESTING}.md`.
 - New harness pieces: `frontend/scripts/polish/syncserver.py`, the `network` section of

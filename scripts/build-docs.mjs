@@ -8,7 +8,7 @@ import log from 'npmlog'
 vars.packagesWithDocs.forEach(([dest, src]) => {
     log.info('docs', src)
     // shelljs's exec doesn't stop on a failed command, so typedoc's errors would leave a section out
-    const { code } = sh.exec(`bunx typedoc --out docs/api/${dest} --tsconfig ${src}/tsconfig.json --excludePrivate --excludeExternals ${src}/src/index.ts`)
+    const { code } = sh.exec(`bunx typedoc --out docs/api/${dest} --tsconfig plugins/${src}/tsconfig.json --excludePrivate --excludeExternals plugins/${src}/src/index.ts`)
     if (code !== 0) {
         log.error('docs', `typedoc failed for ${src}`)
         process.exit(code)

@@ -10,8 +10,8 @@ execSync('node scripts/build-typings.mjs', { stdio: 'inherit' })
 
 vars.allPackages.forEach(plugin => {
     log.info('bump', plugin)
-    sh.cd(plugin)
+    sh.cd(`plugins/${plugin}`)
     sh.exec('npm --no-git-tag-version version ' + version, { fatal: true })
     execSync('npm publish --tag latest', { stdio: 'inherit' })
-    sh.cd('..')
+    sh.cd('../..')
 })

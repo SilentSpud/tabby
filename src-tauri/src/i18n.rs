@@ -9,7 +9,7 @@
 //! every config change; it returns `true` when the language changed so that already built
 //! menus can be rebuilt.
 
-/// The languages Tabby ships, the same codes as `ALL_LANGUAGES` in `tabby-core/src/ui/i18n.ts`
+/// The languages Tabby ships, the same codes as `ALL_LANGUAGES` in `plugins/tabby-core/src/ui/i18n.ts`
 /// and `locale/*.json`.
 pub const LANGUAGES: &[&str] = &[
     "af-ZA", "id-ID", "cs-CZ", "da-DK", "de-DE", "en-GB", "en-US", "es-ES", "fr-FR", "hr-HR",

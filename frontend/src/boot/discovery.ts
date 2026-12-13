@@ -3,7 +3,7 @@ import validRange from 'semver/ranges/valid'
 import type { InstalledPlugin, PluginPackageJson } from './backend'
 import { BUILTIN_ONLY_PLUGINS, PLUGIN_BLACKLIST } from './blacklist'
 
-/** Same shape as `PluginInfo` in tabby-core/src/api/mainProcess.ts (BootstrapData.installedPlugins) */
+/** Same shape as `PluginInfo` in plugins/tabby-core/src/api/mainProcess.ts (BootstrapData.installedPlugins) */
 export interface PluginInfo {
     name: string
     description: string

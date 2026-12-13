@@ -1,7 +1,7 @@
 # rust-io: notes
 
 Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-serial`, `tabby-plugins`,
-`tabby-dragout`. TS shims: `tabby-tauri/src/{io,net,serial,plugins,dragout}`.
+`tabby-dragout`. TS shims: `plugins/tabby-tauri/src/{io,net,serial,plugins,dragout}`.
 
 ## Deviations from CONTRACTS.md (read first)
 
@@ -9,7 +9,7 @@ Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-se
    JS, `tcp_connect` is invoked as `plugin:tabby-net|tcp_connect`. The other plugins follow the same
    pattern: `plugin:tabby-serial|…`, `plugin:tabby-plugins|…`, `plugin:tabby-dragout|…` and
    `plugin:tabby-io-stream|…`. The command names themselves are exactly as in the contract. The shims
-   build the names with `command(plugin, name)` in `tabby-tauri/src/io/transport.ts`.
+   build the names with `command(plugin, name)` in `plugins/tabby-tauri/src/io/transport.ts`.
 2. **Stand-in for `tabby-stream`.** rust-core owns `crates/tabby-stream`, so `crates/tabby-io-stream`
    provides a minimal local version: `StreamSink` trait, `StreamRegistry`, and the commands
    `stream_write`, `stream_ack`, `stream_end`, `stream_close`, `stream_kill` and `stream_resize`. It is
@@ -32,7 +32,7 @@ Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-se
        accepts it as a stream. Pending connections that aren't accepted are dropped after 30 s.
      - `tcp_listen` takes `protocol: "tcp" | "socks5"`. The built-in SOCKS5 server (no auth,
        CONNECT only) replaces `@luminati-io/socksv5` for SSH dynamic forwarding. That dependency is
-       removed from `tabby-ssh/package.json`.
+       removed from `plugins/tabby-ssh/package.json`.
      - `tcp_connect` also accepts `path` (unix socket) and `timeoutMs`.
    - A SOCKS *client* was not needed: tabby-ssh has no SOCKS-client use.
 4. **serial**:
@@ -61,7 +61,7 @@ Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-se
      release uses gtk 0.18, which conflicts with Tauri 2.13's gtk 0.19 (`links = "gdk-3"`).
    - `tauri-plugin-drag` is a thin wrapper over the same crate with the same pin problem, so it isn't
      used.
-7. **BackendError** is defined locally in `tabby-tauri/src/io/transport.ts` (`{kind, message}` →
+7. **BackendError** is defined locally in `plugins/tabby-tauri/src/io/transport.ts` (`{kind, message}` →
    `Error` with `.kind` and `.code`). Merge it with rust-core's version when both land.
 
 ## Shared files touched
@@ -69,8 +69,8 @@ Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-se
 - `Cargo.toml` (new root workspace: `members = ["crates/*"]`). rust-core will likely add `src-tauri`
   as a member.
 - `.gitignore`: `+ /target`.
-- `tabby-tauri/` (new package: package.json, tsconfig, test config).
-- `tabby-ssh/package.json` and `yarn.lock`: removed `@luminati-io/socksv5`.
+- `plugins/tabby-tauri/` (new package: package.json, tsconfig, test config).
+- `plugins/tabby-ssh/package.json` and `yarn.lock`: removed `@luminati-io/socksv5`.
 
 ## Done and verified
 
@@ -115,8 +115,8 @@ Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-se
   - `npm run test:ssh-term` gives 31/31.
 - Call sites switched:
   - The telnet session, and the ssh socket channel, x11 and forwards (both TCP and SOCKS listeners)
-    → `tabby-tauri/src/net`.
-  - tabby-serial (`SerialService.createConnection`) → `tabby-tauri/src/serial`. The web platform
+    → `plugins/tabby-tauri/src/net`.
+  - tabby-serial (`SerialService.createConnection`) → `plugins/tabby-tauri/src/serial`. The web platform
     still uses WSABinding.
   - The plugin manager's `listAvailable` → `searchPlugins`.
   - Sidebar drag-out → `dragOutStart` when Electron isn't present.
@@ -134,7 +134,7 @@ Branch `migration/ws-rust-io`. Crates: `tabby-io-stream`, `tabby-net`, `tabby-se
 ```sh
 CARGO_BUILD_JOBS=6 cargo test --workspace          # needs socat for the serial test
 cargo clippy --workspace --all-targets -- -D warnings
-cd tabby-tauri && yarn && npm test                 # shim tests against tabby-tauri/test/mockBackend.ts
+cd tabby-tauri && yarn && npm test                 # shim tests against plugins/tabby-tauri/test/mockBackend.ts
 npm run test:ssh-term                              # repo root
 ```
 
@@ -152,7 +152,7 @@ npm run test:ssh-term                              # repo root
   `tabby-plugins:default` and `tabby-dragout:default`.
 - CSP: allow `tabby-plugin:` and `http://tabby-plugin.localhost` for script, style, img and font
   sources.
-- Swap `tabby-io-stream` for rust-core's `tabby-stream`. On the TS side, `tabby-tauri/src/io/stream.ts`
+- Swap `tabby-io-stream` for rust-core's `tabby-stream`. On the TS side, `plugins/tabby-tauri/src/io/stream.ts`
   is the only consumer.
 - Remove the sidebar's HTTP/DownloadURL drag server and the Electron `startDrag` path once Electron is
   gone (wave 3).

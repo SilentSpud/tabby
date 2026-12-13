@@ -42,7 +42,7 @@ Unit and build checks (after merging bun + w3-cleanup): `bun run typecheck`, `bu
 
 Final run on the last build: 99 checks pass across all sections (`terminal` also with the DOM
 renderer); config sync is reported, not checked (see "Left open"). Existing probes:
-`tabby-tauri/e2e/app-shell.sh` ok (cli + shell, relaunch), `frontend/scripts/connectionsProbe.sh`
+`plugins/tabby-tauri/e2e/app-shell.sh` ok (cli + shell, relaunch), `frontend/scripts/connectionsProbe.sh`
 ok, `scripts/check-commands.mjs` ok.
 
 | Item | Result |

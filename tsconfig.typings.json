@@ -3,43 +3,43 @@
   "files": [],
   "references": [
     {
-      "path": "./tabby-auto-sudo-password"
+      "path": "./plugins/tabby-auto-sudo-password"
     },
     {
-      "path": "./tabby-better-sidebar"
+      "path": "./plugins/tabby-better-sidebar"
     },
     {
-      "path": "./tabby-community-color-schemes"
+      "path": "./plugins/tabby-community-color-schemes"
     },
     {
-      "path": "./tabby-core"
+      "path": "./plugins/tabby-core"
     },
     {
-      "path": "./tabby-linkifier"
+      "path": "./plugins/tabby-linkifier"
     },
     {
-      "path": "./tabby-local"
+      "path": "./plugins/tabby-local"
     },
     {
-      "path": "./tabby-plugin-manager"
+      "path": "./plugins/tabby-plugin-manager"
     },
     {
-      "path": "./tabby-serial"
+      "path": "./plugins/tabby-serial"
     },
     {
-      "path": "./tabby-settings"
+      "path": "./plugins/tabby-settings"
     },
     {
-      "path": "./tabby-ssh"
+      "path": "./plugins/tabby-ssh"
     },
     {
-      "path": "./tabby-tauri"
+      "path": "./plugins/tabby-tauri"
     },
     {
-      "path": "./tabby-telnet"
+      "path": "./plugins/tabby-telnet"
     },
     {
-      "path": "./tabby-terminal"
+      "path": "./plugins/tabby-terminal"
     }
   ]
 }

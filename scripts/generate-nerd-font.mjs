@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Generates tabby-core/src/nerdFont/{nerdFont.css,glyphs.json,legacyIcons.json} from Nerd Fonts' glyphnames.json.
+// Generates plugins/tabby-core/src/nerdFont/{nerdFont.css,glyphs.json,legacyIcons.json} from Nerd Fonts' glyphnames.json.
 // Usage: node scripts/generate-nerd-font.mjs <glyphnames.json> [<Font Awesome metadata/icons.yml>]
-// The fonts themselves are vendored by hand: see tabby-core/src/nerdFont/PROVENANCE.md.
+// The fonts themselves are vendored by hand: see plugins/tabby-core/src/nerdFont/PROVENANCE.md.
 import jsYaml from 'js-yaml'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as url from 'node:url'
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url))
-const outDir = path.resolve(__dirname, '../tabby-core/src/nerdFont')
+const outDir = path.resolve(__dirname, '../plugins/tabby-core/src/nerdFont')
 const [glyphnamesPath, faMetadataPath] = process.argv.slice(2)
 if (!glyphnamesPath) {
     console.error('usage: generate-nerd-font.mjs <glyphnames.json> [<fontawesome icons.yml>]')

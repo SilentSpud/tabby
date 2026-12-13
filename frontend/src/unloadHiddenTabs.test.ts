@@ -46,7 +46,7 @@ async function attachedFrontend () {
         (window as any).ResizeObserver = class { observe () { } disconnect () { } }
         cleanup.push(() => delete (window as any).ResizeObserver)
     }
-    const { XTermFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
+    const { XTermFrontend } = await import('../../plugins/tabby-terminal/src/frontends/xtermFrontend')
     const frontend = new XTermFrontend(injector)
     cleanup.push(() => frontend.destroy())
     frontend.xterm.resize(60, 12)

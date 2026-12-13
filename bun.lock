@@ -46,11 +46,11 @@
         "intl-messageformat": "^12.2.1",
       },
     },
-    "tabby-auto-sudo-password": {
+    "plugins/tabby-auto-sudo-password": {
       "name": "tabby-auto-sudo-password",
       "version": "1.0.231-nightly.0",
     },
-    "tabby-better-sidebar": {
+    "plugins/tabby-better-sidebar": {
       "name": "tabby-better-sidebar",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -72,7 +72,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-community-color-schemes": {
+    "plugins/tabby-community-color-schemes": {
       "name": "tabby-community-color-schemes",
       "version": "1.0.231-nightly.0",
       "peerDependencies": {
@@ -80,7 +80,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-core": {
+    "plugins/tabby-core": {
       "name": "tabby-core",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -111,14 +111,14 @@
         "solid-js": "^2.0.5",
       },
     },
-    "tabby-linkifier": {
+    "plugins/tabby-linkifier": {
       "name": "tabby-linkifier",
       "version": "1.0.231-nightly.0",
       "dependencies": {
         "@xterm/addon-web-links": "^0.12.0",
       },
     },
-    "tabby-local": {
+    "plugins/tabby-local": {
       "name": "tabby-local",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -134,7 +134,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-plugin-manager": {
+    "plugins/tabby-plugin-manager": {
       "name": "tabby-plugin-manager",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -151,7 +151,7 @@
         "tabby-settings": "*",
       },
     },
-    "tabby-serial": {
+    "plugins/tabby-serial": {
       "name": "tabby-serial",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -167,7 +167,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-settings": {
+    "plugins/tabby-settings": {
       "name": "tabby-settings",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -182,7 +182,7 @@
         "tabby-core": "*",
       },
     },
-    "tabby-ssh": {
+    "plugins/tabby-ssh": {
       "name": "tabby-ssh",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -198,7 +198,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-tauri": {
+    "plugins/tabby-tauri": {
       "name": "tabby-tauri",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -220,7 +220,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-telnet": {
+    "plugins/tabby-telnet": {
       "name": "tabby-telnet",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -234,7 +234,7 @@
         "tabby-terminal": "*",
       },
     },
-    "tabby-terminal": {
+    "plugins/tabby-terminal": {
       "name": "tabby-terminal",
       "version": "1.0.231-nightly.0",
       "dependencies": {
@@ -1021,33 +1021,33 @@
 
     "supports-preserve-symlinks-flag": ["supports-preserve-symlinks-flag@1.0.0", "", {}, "sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w=="],
 
-    "tabby-auto-sudo-password": ["tabby-auto-sudo-password@workspace:tabby-auto-sudo-password"],
+    "tabby-auto-sudo-password": ["tabby-auto-sudo-password@workspace:plugins/tabby-auto-sudo-password"],
 
-    "tabby-better-sidebar": ["tabby-better-sidebar@workspace:tabby-better-sidebar"],
+    "tabby-better-sidebar": ["tabby-better-sidebar@workspace:plugins/tabby-better-sidebar"],
 
-    "tabby-community-color-schemes": ["tabby-community-color-schemes@workspace:tabby-community-color-schemes"],
+    "tabby-community-color-schemes": ["tabby-community-color-schemes@workspace:plugins/tabby-community-color-schemes"],
 
-    "tabby-core": ["tabby-core@workspace:tabby-core"],
+    "tabby-core": ["tabby-core@workspace:plugins/tabby-core"],
 
     "tabby-frontend": ["tabby-frontend@workspace:frontend"],
 
-    "tabby-linkifier": ["tabby-linkifier@workspace:tabby-linkifier"],
+    "tabby-linkifier": ["tabby-linkifier@workspace:plugins/tabby-linkifier"],
 
-    "tabby-local": ["tabby-local@workspace:tabby-local"],
+    "tabby-local": ["tabby-local@workspace:plugins/tabby-local"],
 
-    "tabby-plugin-manager": ["tabby-plugin-manager@workspace:tabby-plugin-manager"],
+    "tabby-plugin-manager": ["tabby-plugin-manager@workspace:plugins/tabby-plugin-manager"],
 
-    "tabby-serial": ["tabby-serial@workspace:tabby-serial"],
+    "tabby-serial": ["tabby-serial@workspace:plugins/tabby-serial"],
 
-    "tabby-settings": ["tabby-settings@workspace:tabby-settings"],
+    "tabby-settings": ["tabby-settings@workspace:plugins/tabby-settings"],
 
-    "tabby-ssh": ["tabby-ssh@workspace:tabby-ssh"],
+    "tabby-ssh": ["tabby-ssh@workspace:plugins/tabby-ssh"],
 
-    "tabby-tauri": ["tabby-tauri@workspace:tabby-tauri"],
+    "tabby-tauri": ["tabby-tauri@workspace:plugins/tabby-tauri"],
 
-    "tabby-telnet": ["tabby-telnet@workspace:tabby-telnet"],
+    "tabby-telnet": ["tabby-telnet@workspace:plugins/tabby-telnet"],
 
-    "tabby-terminal": ["tabby-terminal@workspace:tabby-terminal"],
+    "tabby-terminal": ["tabby-terminal@workspace:plugins/tabby-terminal"],
 
     "thenby": ["thenby@1.4.1", "", {}, "sha512-D5a/bO0KdalOE3q8MlrRmSxjbKZHT3MQmXkJP+r97Vw8MMwOZKOwUSEyTtK7eSMj2y0kyAjpYMRMZmmLw1FtNQ=="],
 

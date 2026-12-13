@@ -1,5 +1,5 @@
 /**
- * The part of the native Backend (CONTRACTS 3.1, `tabby-core/src/api/backend.ts`,
+ * The part of the native Backend (CONTRACTS 3.1, `plugins/tabby-core/src/api/backend.ts`,
  * owned by the ts-backend workstream) the boot sequence needs: the config text
  * and the list of installed plugins. Declared structurally so the real
  * `Backend` (and the browser platform's) satisfies it without this file

@@ -18,7 +18,9 @@ export default tseslint.config(
             'target/**',
             'src-tauri/gen/**',
             'docs/**',
-            'tabby-better-sidebar/src/dashboardIcons.json',
+            // Tabby Web checks its own TypeScript (web/AGENTS.md)
+            'web/**',
+            'plugins/tabby-better-sidebar/src/dashboardIcons.json',
         ],
     },
 
@@ -34,7 +36,7 @@ export default tseslint.config(
         },
     },
     {
-        files: ['tabby-better-sidebar/scripts/**/*.js'],
+        files: ['plugins/tabby-better-sidebar/scripts/**/*.js'],
         languageOptions: { sourceType: 'commonjs' },
     },
 
@@ -111,19 +113,19 @@ export default tseslint.config(
     // Solid 2 (eslint-plugin-solid's `v2` preset) for the frontend and the packages
     {
         ...solid,
-        files: ['frontend/src/**/*.{ts,tsx}', 'tabby-*/src/**/*.{ts,tsx}'],
+        files: ['frontend/src/**/*.{ts,tsx}', 'plugins/tabby-*/src/**/*.{ts,tsx}'],
     },
 
     // Node-side TypeScript: the Vite config and `node --test` suites
     {
-        files: ['frontend/vite.config.ts', 'tabby-*/test/**/*.ts', 'tabby-*/e2e/**/*.ts'],
+        files: ['frontend/vite.config.ts', 'plugins/tabby-*/test/**/*.ts', 'plugins/tabby-*/e2e/**/*.ts'],
         languageOptions: { globals: { ...globals.node } },
     },
 
     // Tests build fixtures and mocks: they read props outside tracked scopes, assert on
     // unbound mock methods and throw plain `{ kind, message }` objects like Tauri's `invoke`
     {
-        files: ['**/*.test.ts', '**/*.test.tsx', 'tabby-*/test/**/*.ts', 'frontend/src/test/**'],
+        files: ['**/*.test.ts', '**/*.test.tsx', 'plugins/tabby-*/test/**/*.ts', 'frontend/src/test/**'],
         rules: {
             'solid/reactivity': 'off',
             '@typescript-eslint/unbound-method': 'off',
@@ -132,7 +134,7 @@ export default tseslint.config(
     },
     {
         // The object is parsed as JSON by the Rust test algorithms::tests::ts_shim_lists_match
-        files: ['tabby-tauri/src/russh/supportedAlgorithms.ts'],
+        files: ['plugins/tabby-tauri/src/russh/supportedAlgorithms.ts'],
         rules: {
             '@stylistic/quotes': 'off',
             '@stylistic/comma-dangle': 'off',
