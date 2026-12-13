@@ -63,9 +63,11 @@ export function ConfigSyncSettingsTab (): JSX.Element {
             return
         }
         configSync.setConfig(cfg)
-        await configSync.upload()
+        const uploaded = await configSync.upload()
         loadConfigs()
-        notifications.info(translate.instant('Config uploaded'))
+        if (uploaded) {
+            notifications.info(translate.instant('Config uploaded'))
+        }
     }
 
     const uploadAsNew = async () => {
