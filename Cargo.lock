@@ -6356,6 +6356,7 @@ dependencies = [
  "tabby-system",
  "tauri",
  "tauri-build",
+ "tauri-plugin-caption-buttons",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
@@ -6722,6 +6723,17 @@ dependencies = [
  "serde_json",
  "tauri-utils",
  "walkdir",
+]
+
+[[package]]
+name = "tauri-plugin-caption-buttons"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "windows 0.62.2",
 ]
 
 [[package]]

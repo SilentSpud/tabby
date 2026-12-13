@@ -8,7 +8,7 @@ import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import {
     APP_ROOT_SLOT, AppChromeService, AppService, AppShell, BaseTabComponent, Command, CommandLocation, CommandProvider,
-    ConfigService, HostAppService, Injectable, Injector, ModalService, Platform, PlatformService, SelectorService,
+    ConfigService, HostAppService, HostWindowService, Injectable, Injector, ModalService, Platform, PlatformService, SelectorService,
     SplitTabComponent, TabsService, bootstrapPlugins, definePlugin, type PluginDefinition, type TabViewProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
@@ -330,6 +330,24 @@ describe('AppRoot', () => {
         await settle()
         expect(root.querySelector('title-bar window-controls')).not.toBeNull()
         expect(root.querySelector('title-bar .title')!.hasAttribute('data-tauri-drag-region')).toBe(true)
+    })
+
+    it('reports the window buttons to the host and shows the state it reports', async () => {
+        const { root, injector } = await boot('enableWelcomeTab: false\n', [
+            { provide: HostAppService, useClass: LinuxHostApp },
+        ])
+        const hostWindow = injector.get(HostWindowService) as any
+        const reported = vi.spyOn(hostWindow, 'setWindowButtons')
+        window.dispatchEvent(new Event('resize'))
+        await settle()
+        const last = reported.mock.calls.at(-1)!
+        expect((last[1] as any[]).map(b => b.button)).toEqual(['minimize', 'maximize', 'close'])
+
+        hostWindow.windowButtonState.next({ hovered: 'close', pressed: 'minimize' })
+        await settle()
+        expect(root.querySelector('.tab-bar .btn-close-window')!.classList.contains('hover')).toBe(true)
+        expect(root.querySelector('.tab-bar .btn-minimize')!.classList.contains('pressed')).toBe(true)
+        expect(root.querySelector('.tab-bar .btn-maximize')!.classList.contains('hover')).toBe(false)
     })
 
     it('opens the safe mode modal when plugins were disabled', async () => {

@@ -28,6 +28,30 @@ window-controls > button.btn {
         box-shadow: none;
     }
 
+    // Windows 11's own. `.hover` and `.pressed` come from the host where it takes the mouse
+    // (`HostWindowService.windowButtonState$`)
+    &:hover, &.hover {
+        background: color-mix(in srgb, currentColor 10%, transparent) !important;
+    }
+
+    &:active, &.pressed {
+        background: color-mix(in srgb, currentColor 6%, transparent) !important;
+    }
+
+    &.btn-close-window:hover, &.btn-close-window.hover {
+        background: #c42b1c !important;
+        color: #fff !important;
+    }
+
+    &.btn-close-window:active, &.btn-close-window.pressed {
+        background: #c42b1ce6 !important;
+        color: #ffffffb3 !important;
+    }
+
+    &.btn-close-window:hover svg, &.btn-close-window.hover svg, &.btn-close-window.pressed svg {
+        fill: currentColor !important;
+    }
+
     svg {
         width: 10px;
         height: 10px;

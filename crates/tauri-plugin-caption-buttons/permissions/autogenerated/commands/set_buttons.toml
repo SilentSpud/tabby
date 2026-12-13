@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-buttons"
+description = "Enables the set_buttons command without any pre-configured scope."
+commands.allow = ["set_buttons"]
+
+[[permission]]
+identifier = "deny-set-buttons"
+description = "Denies the set_buttons command without any pre-configured scope."
+commands.deny = ["set_buttons"]

@@ -1,0 +1,5 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Lets the page tell where its window buttons are."
+permissions = ["allow-set-buttons"]

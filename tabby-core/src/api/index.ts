@@ -26,7 +26,7 @@ export type { ClipboardContent, MessageBoxResult, MessageBoxOptions, FileUploadO
 export type { MenuItemOptions } from './menu'
 export { BOOTSTRAP_DATA } from './mainProcess'
 export type { BootstrapData, PluginInfo } from './mainProcess'
-export { HostWindowService, effectiveFrame } from './hostWindow'
+export { HostWindowService, effectiveFrame, type WindowButton, type WindowButtonRect, type WindowButtonState } from './hostWindow'
 export { HostAppService, Platform } from './hostApp'
 export { FileProvider } from './fileProvider'
 export { ProfileProvider, ConnectableProfileProvider, QuickConnectProfileProvider } from './profileProvider'

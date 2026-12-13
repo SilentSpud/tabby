@@ -7,6 +7,7 @@
   },
   "include": [
     "frontend/src",
-    "tabby-*/src"
+    "tabby-*/src",
+    "crates/*/guest-js"
   ]
 }

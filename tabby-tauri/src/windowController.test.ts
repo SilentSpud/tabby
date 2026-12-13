@@ -220,3 +220,26 @@ describe('TauriHostWindow.bringToFront', () => {
         expect(log).toEqual(['show', 'unminimize', 'setFocus', 'shown$'])
     })
 })
+
+describe('TauriHostWindow.setWindowButtons', () => {
+    const rect = (button: string, x: number) => ({ button, x, y: 0.4, width: 40, height: 38 }) as any
+
+    it('sends every owner\'s buttons, rounded, and only when they change', async () => {
+        const self = Object.create(TauriHostWindow.prototype)
+        self.windowButtons = new Map()
+        self.sentWindowButtons = '[]'
+        const tabBar = {}
+        const dock = {}
+        self.setWindowButtons(tabBar, [rect('minimize', 0.6), rect('close', 80)])
+        self.setWindowButtons(tabBar, [rect('minimize', 0.6), rect('close', 80)])
+        self.setWindowButtons(dock, [rect('maximize', 40)])
+        self.setWindowButtons(tabBar, [])
+        await tick()
+        const sent = calls.filter(c => c.cmd === 'plugin:caption-buttons|set_buttons').map(c => c.args.buttons.map((b: any) => `${b.button}@${b.x},${b.y}`))
+        expect(sent).toEqual([
+            ['minimize@1,0', 'close@80,0'],
+            ['minimize@1,0', 'close@80,0', 'maximize@40,0'],
+            ['maximize@40,0'],
+        ])
+    })
+})

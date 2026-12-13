@@ -1,7 +1,7 @@
 import { Injectable, Inject, Optional, BOOTSTRAP_DATA, HostWindowService } from 'tabby-core'
 import { getCurrentWindow, LogicalPosition, LogicalSize, ProgressBarStatus, UserAttentionType, Window as TauriWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
-import type { BootstrapData, IncomingTabTransfer, RecoveryToken, TabTransferResult, TabTransferTarget } from 'tabby-core'
+import type { BootstrapData, IncomingTabTransfer, WindowButtonRect, WindowButtonState, RecoveryToken, TabTransferResult, TabTransferTarget } from 'tabby-core'
 import { tauriIPC } from '../ipc'
 
 export interface Bounds {
@@ -52,6 +52,8 @@ export class TauriHostWindow extends HostWindowService {
         // src-tauri `tab_transfer.rs`
         this.window.listen('tab-transfer', () => this.incomingTabs.next()).catch(() => null)
         this.window.listen<TabTransferResult>('tab-transfer-result', event => this.tabTransferResult.next(event.payload)).catch(() => null)
+        // `tauri-plugin-caption-buttons` (crates/), Windows only
+        this.window.listen<WindowButtonState>('caption-buttons://state', event => this.windowButtonState.next(event.payload)).catch(() => null)
         this.window.listen('host:became-main-window', () => {
             if (this.bootstrapData) {
                 this.bootstrapData.isMainWindow = true
@@ -225,6 +227,23 @@ export class TauriHostWindow extends HostWindowService {
         await this.refreshState()
         return this._decorated ?? false
     }
+
+    setWindowButtons (owner: object, buttons: WindowButtonRect[]): void {
+        if (buttons.length) {
+            this.windowButtons.set(owner, buttons)
+        } else {
+            this.windowButtons.delete(owner)
+        }
+        const all = [...this.windowButtons.values()].flat().map(b => ({ ...b, x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }))
+        const key = JSON.stringify(all)
+        if (key !== this.sentWindowButtons) {
+            this.sentWindowButtons = key
+            invoke('plugin:caption-buttons|set_buttons', { buttons: all }).catch(() => null)
+        }
+    }
+
+    private windowButtons = new Map<object, WindowButtonRect[]>()
+    private sentWindowButtons = '[]'
 
     private async refreshState (): Promise<void> {
         try {

@@ -155,6 +155,7 @@ pub fn run() {
                 .with_handler(|app, _shortcut, event| hotkey::on_shortcut(app, event.state()))
                 .build(),
         )
+        .plugin(tauri_plugin_caption_buttons::init())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(

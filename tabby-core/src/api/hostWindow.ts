@@ -16,6 +16,23 @@ export function effectiveFrame (frame: string, platform: Platform, decorated: bo
     return frame
 }
 
+export type WindowButton = 'minimize' | 'maximize' | 'close'
+
+/** A window button the app draws, in device pixels of the page (CSS pixels × `devicePixelRatio`) */
+export interface WindowButtonRect {
+    button: WindowButton
+    x: number
+    y: number
+    width: number
+    height: number
+}
+
+/** The window button under the mouse, and the one held down */
+export interface WindowButtonState {
+    hovered: WindowButton|null
+    pressed: WindowButton|null
+}
+
 export abstract class HostWindowService {
 
     /**
@@ -56,6 +73,18 @@ export abstract class HostWindowService {
     }
 
     protected _decorated: boolean|null = null
+
+    /**
+     * Where the app draws its window buttons, so the host can make them behave like the OS's own
+     * (on Windows 11: snap layouts over maximize). `owner` keeps several sets apart; an empty list
+     * removes its set. Where the host does this, mouse input on the buttons goes to the host,
+     * which performs the action and reports [[windowButtonState$]] instead.
+     */
+    setWindowButtons (owner: object, buttons: WindowButtonRect[]): void { } // eslint-disable-line @typescript-eslint/no-unused-vars
+
+    /** Hover and press state of the buttons given to [[setWindowButtons]], where the host tracks them */
+    get windowButtonState$ (): Observable<WindowButtonState> { return this.windowButtonState }
+    protected windowButtonState = new Subject<WindowButtonState>()
 
     /**
      * Bump after changing `_maximized` or fullscreen state; reactive getters
