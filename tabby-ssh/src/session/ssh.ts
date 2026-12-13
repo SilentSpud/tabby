@@ -19,8 +19,7 @@ import { bridgeSocketToChannel } from './socketChannel'
 import { parseProxyCommand } from './proxyCommand'
 import { isOtpPrompt, totp } from '../otp'
 import { sanitizeServerText } from '../serverText'
-
-const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
+import { resolveAgentSpec } from './agentSpec'
 
 async function digest (algorithm: 'SHA-256'|'SHA-512', data: Uint8Array): Promise<Uint8Array> {
     return new Uint8Array(await crypto.subtle.digest(algorithm, data as BufferSource))
@@ -196,43 +195,53 @@ export class SSHSession {
             if (!spec) {
                 // getAgentConnectionSpec() already emitted a detailed reason.
             } else {
-                // If user configured specific private keys, try to load their corresponding
-                // .pub files and use them first for agent-identity authentication
-                if (this.profile.options.privateKeys.length) {
-                    for (let pk of this.profile.options.privateKeys) {
-                        pk = pk.replace('%h', this.profile.options.host)
-                        pk = pk.replace('%r', this.profile.options.user)
-
-                        // Try to load as public key file
-                        let pubKeyPath = pk
-                        if (!pk.endsWith('.pub')) {
-                            pubKeyPath = pk + '.pub'
-                        }
-
-                        try {
-                            const pubKeyContent = await this.fileProviders.retrieveFile(pubKeyPath)
-                            const publicKey = russh.parsePublicKey(bytesToString(pubKeyContent))
-                            this.allAuthMethods.push({
-                                type: 'agent',
-                                ...spec,
-                                publicKey,
-                            } as AuthMethod)
-                            this.emitServiceMessage(`Loaded public key for agent auth: ${pubKeyPath}`)
-                        } catch (error) {
-                            // Not a public key file or doesn't exist, skip
-                            this.emitServiceMessage(
-                                `Could not load public key for agent auth from ${pubKeyPath}: ${error}. ` +
-                                `Agent-identity authentication will not be attempted for this key.`,
-                            )
-                        }
+                const selected = this.profile.options.auth === 'agent' ? this.profile.options.agentPublicKey : null
+                if (selected) {
+                    try {
+                        this.allAuthMethods.push({ type: 'agent', ...spec, publicKey: russh.parsePublicKey(selected) } as AuthMethod)
+                    } catch (error) {
+                        this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` The selected agent key is invalid: ${error}`)
                     }
                 }
+                if (!selected || !this.profile.options.agentIdentitiesOnly) {
+                    // If user configured specific private keys, try to load their corresponding
+                    // .pub files and use them first for agent-identity authentication
+                    if (this.profile.options.privateKeys.length) {
+                        for (let pk of this.profile.options.privateKeys) {
+                            pk = pk.replace('%h', this.profile.options.host)
+                            pk = pk.replace('%r', this.profile.options.user)
 
-                // Always add fallback agent auth that tries all keys
-                this.allAuthMethods.push({
-                    type: 'agent',
-                    ...spec,
-                })
+                            // Try to load as public key file
+                            let pubKeyPath = pk
+                            if (!pk.endsWith('.pub')) {
+                                pubKeyPath = pk + '.pub'
+                            }
+
+                            try {
+                                const pubKeyContent = await this.fileProviders.retrieveFile(pubKeyPath)
+                                const publicKey = russh.parsePublicKey(bytesToString(pubKeyContent))
+                                this.allAuthMethods.push({
+                                    type: 'agent',
+                                    ...spec,
+                                    publicKey,
+                                } as AuthMethod)
+                                this.emitServiceMessage(`Loaded public key for agent auth: ${pubKeyPath}`)
+                            } catch (error) {
+                                // Not a public key file or doesn't exist, skip
+                                this.emitServiceMessage(
+                                    `Could not load public key for agent auth from ${pubKeyPath}: ${error}. ` +
+                                    `Agent-identity authentication will not be attempted for this key.`,
+                                )
+                            }
+                        }
+                    }
+
+                    // Fallback agent auth that tries all keys
+                    this.allAuthMethods.push({
+                        type: 'agent',
+                        ...spec,
+                    })
+                }
             }
         }
 
@@ -336,73 +345,14 @@ export class SSHSession {
         return this.environment
     }
 
-    private async getAgentConnectionSpec (): Promise<russh.AgentConnectionSpec|null> {
-        if (this.hostApp.platform === Platform.Windows) {
-            if (this.config.store.ssh.agentType === 'auto') {
-                let pipeExists = false
-                try {
-                    await this.backend.fs.stat(WINDOWS_OPENSSH_AGENT_PIPE)
-                    pipeExists = true
-                } catch (e) {
-                    // A pipe with all instances busy exists too (EBUSY / ERROR_PIPE_BUSY)
-                    if (e.code === 'EBUSY' || e.kind === 'busy' || /EBUSY|pipe.*busy|os error 231/i.test(String(e.message ?? e))) {
-                        pipeExists = true
-                    }
-                }
-
-                if (pipeExists) {
-                    return {
-                        kind: 'named-pipe',
-                        path: WINDOWS_OPENSSH_AGENT_PIPE,
-                    }
-                } else if (russh.isPageantRunning()) {
-                    return {
-                        kind: 'pageant',
-                    }
-                } else {
-                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Agent auth selected, but no running Agent process is found`)
-                }
-            } else if (this.config.store.ssh.agentType === 'pageant') {
-                return {
-                    kind: 'pageant',
-                }
-            } else {
-                return {
-                    kind: 'named-pipe',
-                    path: this.config.store.ssh.agentPath || WINDOWS_OPENSSH_AGENT_PIPE,
-                }
-            }
-        } else {
-            const configuredPath = (this.config.store.ssh.agentPath ?? '').trim()
-            const envPath = ((await this.getEnvironment()).SSH_AUTH_SOCK ?? '').trim()
-            const agentSocketPath = configuredPath || envPath
-
-            if (!agentSocketPath) {
-                this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' Agent auth selected, but SSH_AUTH_SOCK is not set')
-                return null
-            }
-
-            // Skip filesystem checks for abstract namespace sockets.
-            if (!agentSocketPath.startsWith('@')) {
-                try {
-                    const stat = await this.backend.fs.stat(agentSocketPath)
-                    // FileStat has no socket flag; a socket is neither a file nor a directory
-                    if (stat.isFile || stat.isDirectory) {
-                        this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Agent socket path is not a Unix socket: ${agentSocketPath}`)
-                        return null
-                    }
-                } catch (e) {
-                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Could not access agent socket ${agentSocketPath}: ${e}`)
-                    return null
-                }
-            }
-
-            return {
-                kind: 'unix-socket',
-                path: agentSocketPath,
-            }
-        }
-        return null
+    private getAgentConnectionSpec (): Promise<russh.AgentConnectionSpec|null> {
+        return resolveAgentSpec({
+            platform: this.hostApp.platform,
+            config: this.config,
+            backend: this.backend,
+            getEnvironment: () => this.getEnvironment(),
+            report: message => this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' ' + message),
+        })
     }
 
     async openSFTP (): Promise<SFTPSession> {

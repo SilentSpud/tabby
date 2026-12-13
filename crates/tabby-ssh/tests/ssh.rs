@@ -275,6 +275,13 @@ async fn agent_authentication_and_identity() {
     };
     let m = SshManager::new();
 
+    let listed = tabby_ssh::agent::list_identities(&spec).await.unwrap();
+    assert_eq!(listed.len(), 2);
+    let agent_info = tabby_ssh::keys::PublicKeyInfo::new(
+        &tabby_ssh::keys::parse_public_key(&sshd.key("id_agent.pub")).unwrap(),
+    );
+    assert!(listed.iter().any(|i| i.public_key == agent_info));
+
     let (id, _e) = connect(&m, &sshd).await;
     let r = m.auth_agent(id, &sshd.user, &spec, None).await.unwrap();
     assert!(r.success, "{r:?}");

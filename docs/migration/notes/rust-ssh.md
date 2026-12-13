@@ -58,7 +58,7 @@ plugin), `tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch 
   - SFTP: readdir, stat / lstat (full metadata), open / read / write / flush / close, mkdir,
     rmdir, unlink, rename, chmod, readlink, symlink, realpath, and a closed event.
   - Key helpers: `ssh_key_parse` / `ssh_key_free`, `ssh_public_key_parse`,
-    `ssh_is_pageant_running`.
+    `ssh_is_pageant_running`, `ssh_agent_identities` (lists the agent's keys, never signs).
 - **Tests: `cargo test -p tabby-ssh`, 47 passing.**
   - 19 unit tests.
   - 28 integration tests against a real `/usr/sbin/sshd`, started per test as non-root on a
@@ -96,6 +96,7 @@ plugin), `tabby-tauri/src/russh/` (the npm `russh` API over it), and the switch 
     - `AuthenticatedSSHClient`: `startForward` / `stopForward` / `forward$`.
     - `SFTP`: `lstat`, `symlink(target, linkPath)`, `realpath`.
     - Constants: `OPEN_EXCLUSIVE`, `setBackend`.
+    - `listAgentIdentities(spec)`, for picking a profile's agent key.
   - 20 unit tests with a mocked plugin (`tabby-tauri/test/`), and `tsc` with
     `strict` + `isolatedModules`: both pass.
 - **tabby-ssh switched.** `tabby-ssh/src/russh.ts` re-exports the shim by relative path; bare

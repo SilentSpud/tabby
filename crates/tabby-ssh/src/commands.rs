@@ -89,6 +89,11 @@ pub fn ssh_is_pageant_running() -> bool {
     agent::is_pageant_running()
 }
 
+#[tauri::command]
+pub async fn ssh_agent_identities(agent: AgentSpec) -> Result<Vec<agent::AgentIdentityInfo>> {
+    agent::list_identities(&agent).await
+}
+
 /// Async so it runs off the main thread: decrypting a passphrase-protected OpenSSH key runs
 /// bcrypt-pbkdf (~0.2 s for the default 16 rounds), which would freeze the window.
 #[tauri::command]
