@@ -1,9 +1,9 @@
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    ConfigService, Dropdown, ModalService, PlatformService, PromptModal, Toggle, TranslateService, VaultService,
-    VAULT_SECRET_TYPE_FILE, base64ToBytes, bytesToBase64, useService, useSubscription, useTranslate,
-    type PromptResult, type Vault, type VaultFileSecret, type VaultSecret,
+    BackendError, ConfigService, Dropdown, ModalService, NotificationsService, PlatformService, PromptModal, Toggle,
+    TranslateService, VaultService, VAULT_SECRET_TYPE_FILE, base64ToBytes, bytesToBase64, useService, useSubscription,
+    useTranslate, type PromptResult, type Vault, type VaultBiometricStatus, type VaultFileSecret, type VaultSecret,
 } from 'tabby-core'
 import { SetVaultPassphraseModal } from './setVaultPassphraseModal.component'
 import { ShowSecretModal } from './showSecretModal.component'
@@ -42,6 +42,7 @@ export function VaultSettingsTab (): JSX.Element {
     const platform = useService(PlatformService)
     const modals = useService(ModalService)
     const translate = useService(TranslateService)
+    const notifications = useService(NotificationsService)
 
     const [contents, setContents] = createSignal<Vault|null>(null)
     const [searchTerm, setSearchTerm] = createSignal('')
@@ -51,6 +52,11 @@ export function VaultSettingsTab (): JSX.Element {
     useSubscription(vault.contentChanged$, bump)
     useSubscription(config.changed$, bump)
     const enabled = () => (revision(), vault.isEnabled())
+
+    const [biometric, setBiometric] = createSignal<VaultBiometricStatus|null>(null)
+    const refreshBiometric = async () => setBiometric(await vault.biometricStatus())
+    refreshBiometric()
+    useSubscription(vault.contentChanged$, () => { refreshBiometric() })
 
     const label = (secret: VaultSecret) => getSecretLabel(translate, secret)
     const filteredSecrets = () => {
@@ -113,6 +119,34 @@ export function VaultSettingsTab (): JSX.Element {
             config.store.encrypted = !config.store.encrypted
             throw e
         }
+    }
+
+    const biometricTitle = () => biometric()?.method === 'touch-id' ? t('Unlock with Touch ID') : t('Unlock with Windows Hello')
+
+    const toggleBiometric = async () => {
+        if (biometric()?.enrolled) {
+            await vault.disableBiometric()
+            await refreshBiometric()
+            return
+        }
+        // Always typed here, even with the vault open: enrolling stores this passphrase
+        const result = await modals.open<any, PromptResult|null>(PromptModal, {
+            prompt: translate.instant('Master passphrase'),
+            password: true,
+        }).result.catch(() => null)
+        if (result?.value) {
+            try {
+                await vault.enrollBiometric(result.value)
+            } catch (error) {
+                const e = BackendError.from(error)
+                if (e.kind === 'bad_decrypt') {
+                    notifications.error(translate.instant('Incorrect passphrase'))
+                } else if (e.kind !== 'cancelled') {
+                    notifications.error(translate.instant('Could not set up biometric unlock'), e.message)
+                }
+            }
+        }
+        await refreshBiometric()
     }
 
     const showSecret = (secret: VaultSecret) => {
@@ -259,6 +293,14 @@ export function VaultSettingsTab (): JSX.Element {
                 <FormLine title={t('Encrypt config file')} description={t('Puts all of Tabby\'s configuration into the vault')}>
                     <Toggle checked={!!config.store.encrypted} onChange={() => toggleConfigEncrypted()} />
                 </FormLine>
+                <Show when={biometric()?.method}>
+                    <FormLine
+                        title={biometricTitle()}
+                        description={t('The system releases the master passphrase only after its own check; the passphrase keeps working. Changing the passphrase turns this off.')}
+                    >
+                        <Toggle checked={!!biometric()?.enrolled} onChange={() => toggleBiometric()} />
+                    </FormLine>
+                </Show>
             </>}</Show>
         </Show>
     </div>

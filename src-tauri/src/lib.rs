@@ -289,6 +289,8 @@ mod tests {
             "pty_spawn", "pty_get_cwd", "pty_has_children", "pty_get_pid",
             "config_path", "config_read", "config_write", "config_dir",
             "keychain_get", "keychain_set", "keychain_delete",
+            "vault_biometric_status", "vault_biometric_enroll", "vault_biometric_unlock", "vault_biometric_disable",
+            "vault_session_decrypt", "vault_session_encrypt", "vault_session_end",
             "os_info", "fonts_list", "shells_detect", "env_vars", "app_info",
             "fs_stat", "fs_read_dir", "fs_read_file", "fs_write_file", "fs_mkdir", "fs_remove",
             "fs_exists", "temp_dir", "process_spawn_detached", "open_path", "uac_spawn",

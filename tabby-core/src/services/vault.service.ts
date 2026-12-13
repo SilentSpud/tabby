@@ -1,12 +1,13 @@
 import { Injectable } from '../di'
 import { AsyncSubject, Subject, Observable } from 'rxjs'
 import { serializeFunction } from '../utils'
-import { UnlockVaultModal, UnlockVaultResult } from '../components/unlockVaultModal.component.tsx'
+import { UnlockVaultBiometric, UnlockVaultModal, UnlockVaultProps, UnlockVaultResult } from '../components/unlockVaultModal.component.tsx'
 import { ModalService } from '../ui/modal'
 import { NotificationsService } from './notifications.service'
 import { SelectorService } from './selector.service'
 import { FileProvider } from '../api/fileProvider'
 import { PlatformService } from '../api/platform'
+import { Backend, BackendError, VaultBiometricAPI, VaultBiometricStatus } from '../api/backend'
 import { base64ToBytes, bytesToBase64, bytesToHex, randomBytes } from '../bytes'
 import {
     StoredVault, StoredVaultV1, StoredVaultV2, Vault, VaultSecret, VaultSecretKey, VaultDecryptionError,
@@ -25,8 +26,14 @@ export interface VaultFileSecret extends VaultSecret {
 
 export const VAULT_SECRET_TYPE_FILE = 'file'
 
-// Don't make it accessible through VaultService fields
-let _rememberedPassphrase: string|null = null
+/**
+ * What opened the vault in this window: the typed passphrase, or a native biometric session that
+ * holds the passphrase on the Rust side (docs/biometric-vault-unlock.md). Kept out of VaultService
+ * fields so it isn't reachable through the service.
+ */
+type VaultKey = { passphrase: string } | { native: true }
+let _remembered: VaultKey|null = null
+let _forgetTimer: ReturnType<typeof setTimeout>|undefined
 
 @Injectable({ providedIn: 'root' })
 export class VaultService {
@@ -38,11 +45,13 @@ export class VaultService {
     store: StoredVault|null = null
     private ready = new AsyncSubject<boolean>()
     private contentChanged = new Subject<void>()
+    private unlocking: Promise<VaultKey>|null = null
 
     /** @hidden */
     private constructor (
         private notifications: NotificationsService,
         private modals: ModalService,
+        private backend: Backend,
     ) {
         this.getPassphrase = serializeFunction(this.getPassphrase.bind(this))
     }
@@ -54,28 +63,39 @@ export class VaultService {
             }
         } else {
             this.store = null
+            this.forgetPassphrase()
+            await this.disableBiometric()
             this.contentChanged.next()
         }
     }
 
     isOpen (): boolean {
-        return !!_rememberedPassphrase
+        return !!_remembered
     }
 
     forgetPassphrase (): void {
-        _rememberedPassphrase = null
+        if (_remembered && 'native' in _remembered) {
+            this.backend.vaultBiometric?.endSession().catch(() => null)
+        }
+        _remembered = null
+        clearTimeout(_forgetTimer)
         clearVaultKeyCache()
     }
 
     async decrypt (storage: StoredVault, passphrase?: string): Promise<Vault> {
-        if (!passphrase) {
-            passphrase = await this.getPassphrase()
-        }
+        const key = passphrase ? { passphrase } : await this.unlock(storage)
         try {
-            return await decryptVault(storage, passphrase)
+            if ('passphrase' in key) {
+                return await decryptVault(storage, key.passphrase)
+            }
+            return migrateVaultContent(await this.biometric().decrypt(storage))
         } catch (e) {
             this.forgetPassphrase()
-            if (e instanceof VaultDecryptionError) {
+            if (!passphrase && BackendError.from(e).kind === 'locked') {
+                // The native session ran out before the timer here fired
+                return this.decrypt(storage)
+            }
+            if (e instanceof VaultDecryptionError || BackendError.from(e).kind === 'bad_decrypt') {
                 this.notifications.error('Incorrect passphrase')
             }
             throw e
@@ -90,39 +110,115 @@ export class VaultService {
     }
 
     async encrypt (vault: Vault, passphrase?: string): Promise<StoredVault|null> {
-        if (!passphrase) {
-            passphrase = await this.getPassphrase()
+        if (passphrase) {
+            if (_remembered) {
+                const remembered = 'passphrase' in _remembered
+                this.forgetPassphrase()
+                if (remembered) {
+                    _remembered = { passphrase }
+                }
+            }
+            // Always writes the current format: an older vault is upgraded here
+            return encryptVault(vault, passphrase, this.store)
         }
-        if (_rememberedPassphrase) {
-            _rememberedPassphrase = passphrase
+        const key = await this.unlock(this.store)
+        if ('passphrase' in key) {
+            return encryptVault(vault, key.passphrase, this.store)
         }
-        // Always writes the current format: an older vault is upgraded here
-        return encryptVault(vault, passphrase, this.store)
+        try {
+            return await this.biometric().encrypt(vault, this.store)
+        } catch (e) {
+            this.forgetPassphrase()
+            if (BackendError.from(e).kind === 'locked') {
+                return this.encrypt(vault)
+            }
+            throw e
+        }
     }
 
+    /** Saving with an explicit passphrase sets it, so a biometric enrolment of the old one is dropped */
     async save (vault: Vault, passphrase?: string): Promise<void> {
         await this.ready$.toPromise()
+        if (passphrase) {
+            await this.disableBiometric()
+        }
         this.store = await this.encrypt(vault, passphrase)
         this.contentChanged.next()
     }
 
+    /** The typed passphrase; asks for it even while a biometric session has the vault open */
     async getPassphrase (): Promise<string> {
-        if (!_rememberedPassphrase) {
-            const modal = this.modals.open<Record<string, never>, UnlockVaultResult|null>(UnlockVaultModal, {})
-            const result = await modal.result.catch(() => null)
-            if (!result?.passphrase) {
-                throw new Error('Vault unlock cancelled')
-            }
-            const { passphrase, rememberFor } = result
-            setTimeout(() => {
-                _rememberedPassphrase = null
-                clearVaultKeyCache()
-                // avoid multiple consequent prompts
-            }, Math.max(1000, rememberFor * 60000))
-            _rememberedPassphrase = passphrase
+        if (!_remembered || !('passphrase' in _remembered)) {
+            const result = await this.openUnlockModal(null)
+            this.forgetPassphrase()
+            this.remember({ passphrase: result.passphrase }, result.rememberFor)
         }
+        return (_remembered as { passphrase: string }).passphrase
+    }
 
-        return _rememberedPassphrase!
+    /** Whether Windows Hello / Touch ID can unlock the vault here, and whether it is set up */
+    async biometricStatus (): Promise<VaultBiometricStatus> {
+        return await this.backend.vaultBiometric?.status().catch(() => null) ?? { method: null, enrolled: false }
+    }
+
+    /** Sets up biometric unlock with the typed passphrase, which the native side checks against the vault */
+    async enrollBiometric (passphrase: string): Promise<void> {
+        await this.ready$.toPromise()
+        if (!this.store) {
+            throw new Error('The vault is not enabled')
+        }
+        if (this.store.version !== 2) {
+            // The native side reads format 2 only
+            await this.save(await this.decrypt(this.store, passphrase), passphrase)
+        }
+        await this.biometric().enroll(passphrase, this.store!)
+    }
+
+    async disableBiometric (): Promise<void> {
+        await this.backend.vaultBiometric?.disable().catch(() => null)
+    }
+
+    private biometric (): VaultBiometricAPI {
+        if (!this.backend.vaultBiometric) {
+            throw new Error('Biometric unlock is not available')
+        }
+        return this.backend.vaultBiometric
+    }
+
+    private remember (key: VaultKey, rememberFor: number): void {
+        _remembered = key
+        clearTimeout(_forgetTimer)
+        // At least a second, to avoid several prompts in a row
+        _forgetTimer = setTimeout(() => this.forgetPassphrase(), Math.max(1000, rememberFor * 60000))
+    }
+
+    /** One unlock dialog at a time: concurrent callers share it */
+    private unlock (storage: StoredVault|null): Promise<VaultKey> {
+        if (_remembered) {
+            return Promise.resolve(_remembered)
+        }
+        this.unlocking ??= this.openUnlockModal(storage).then(result => {
+            const key: VaultKey = result.biometric ? { native: true } : { passphrase: result.passphrase }
+            this.remember(key, result.rememberFor)
+            return key
+        }).finally(() => { this.unlocking = null })
+        return this.unlocking
+    }
+
+    /** Offers biometric unlock when it is set up and the native side can open `storage` */
+    private async openUnlockModal (storage: StoredVault|null): Promise<UnlockVaultResult> {
+        const status = storage?.version === 2 ? await this.biometricStatus() : null
+        const biometric: UnlockVaultBiometric|undefined = status?.enrolled && status.method ? {
+            method: status.method,
+            // Rust's session ends a second after "Do not remember", like the timer above
+            unlock: rememberFor => this.biometric().unlock(storage!, Math.max(rememberFor, 1 / 60)),
+        } : undefined
+        const modal = this.modals.open<UnlockVaultProps, UnlockVaultResult|null>(UnlockVaultModal, { biometric })
+        const result = await modal.result.catch(() => null)
+        if (!result?.passphrase && !result?.biometric) {
+            throw new Error('Vault unlock cancelled')
+        }
+        return result
     }
 
     /**

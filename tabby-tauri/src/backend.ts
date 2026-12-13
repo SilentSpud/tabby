@@ -7,7 +7,8 @@ import {
     AppInfo, Backend, BackendError, BackendStream, ChildProcessInfo, ConfigAPI, DetectedShell, DirEntry, EnvVarsOptions,
     FileStat, FsAPI, HttpAPI, HttpRequestOptions, HttpResponse, InstalledPluginInfo, KeychainAPI, MkdirOptions, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
     ProcessAPI, PtySpawnOptions, PtyStream, ReadFileOptions, SerialOpenOptions, SerialPortInfo, SpawnDetachedOptions,
-    StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, TcpListenOptions, TcpListener, WriteFileOptions,
+    StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, TcpListenOptions, TcpListener, VaultBiometricAPI,
+    VaultBiometricStatus, WriteFileOptions,
     bytesToString, stringToBytes,
 } from 'tabby-core'
 import { IPCChannel, TauriIPC } from './ipc'
@@ -446,6 +447,18 @@ class TauriKeychainAPI implements KeychainAPI {
     }
 }
 
+class TauriVaultBiometricAPI implements VaultBiometricAPI {
+    constructor (private ipc: TauriIPC) { }
+
+    status (): Promise<VaultBiometricStatus> { return call(this.ipc, 'vault_biometric_status') }
+    async enroll (passphrase: string, vault: object): Promise<void> { await call(this.ipc, 'vault_biometric_enroll', { passphrase, vault }) }
+    async unlock (vault: object, rememberFor: number): Promise<void> { await call(this.ipc, 'vault_biometric_unlock', { vault, rememberFor }) }
+    async disable (): Promise<boolean> { return !!await call<boolean|null>(this.ipc, 'vault_biometric_disable') }
+    decrypt (vault: object): Promise<any> { return call(this.ipc, 'vault_session_decrypt', { vault }) }
+    encrypt (content: object, previous: object|null): Promise<any> { return call(this.ipc, 'vault_session_encrypt', { content, previous }) }
+    async endSession (): Promise<void> { await call(this.ipc, 'vault_session_end') }
+}
+
 class TauriSystemAPI implements SystemAPI {
     private osInfoCache: Promise<OSInfo>|null = null
     private appInfoCache: Promise<AppInfo>|null = null
@@ -574,6 +587,7 @@ export class TauriBackend extends Backend {
         this.process = new TauriProcessAPI(ipc)
         this.plugins = new TauriPluginsAPI(ipc)
         this.http = new TauriHttpAPI(ipc)
+        this.vaultBiometric = new TauriVaultBiometricAPI(ipc)
     }
 
     /** Invokes any command with `BackendError` mapping (for window_* / docking_* helpers) */
