@@ -692,6 +692,10 @@ the user's browser sessions; every change is in the audit log (`user.create`, `u
 `user.clear_password`), never the password itself. Existing provider accounts can be given a password too, and keep
 their provider logins.
 
+A user always keeps one way in. While `LOCAL_LOGIN` is on, a user with a password may disconnect their last provider
+login (in Settings, or `tabby user unlink` and the admin zone); with it off, or without a password, the last link is
+refused. Clearing a password is refused while the user has no provider link left: link one first, or delete the user.
+
 Failed logins are limited per account and per client address (5 and 20 free failures, then a lockout that starts at
 30 seconds and doubles up to an hour). Behind a proxy the address comes from `X-Forwarded-For` as for the gateways,
 so the proxy must set it. The counts live in each server process: with several replicas each keeps its own, and a

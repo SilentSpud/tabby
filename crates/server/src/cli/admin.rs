@@ -442,7 +442,7 @@ async fn user(
             println!("{token}");
         }
         UserCmd::Unlink { user, social_id } => {
-            admin::unlink_social(db, actor, user_id(db, &user).await?, social_id).await?;
+            admin::unlink_social(db, actor, user_id(db, &user).await?, social_id, local_login).await?;
             println!("unlinked social link {social_id}");
         }
         UserCmd::DeleteConfig { config_id } => {

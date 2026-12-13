@@ -2,12 +2,12 @@
 //!
 //! All of it needs a superuser: a password is the whole account, so plain staff setting one could become anyone.
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
-use sea_orm::{IntoActiveModel, TransactionTrait};
+use sea_orm::{IntoActiveModel, PaginatorTrait, TransactionTrait};
 use serde_json::json;
 
 use super::users::{UserSummary, load, summaries};
 use crate::audit::{self, Actor};
-use crate::entities::user;
+use crate::entities::{social_auth, user};
 use crate::{CoreError, CoreResult, passwords, util};
 
 const USERNAME_MAX: usize = 150;
@@ -95,13 +95,16 @@ pub async fn set_password(db: &DatabaseConnection, actor: &Actor, id: i64, passw
     txn.commit().await.map_err(Into::into)
 }
 
-/// Back to Django's unusable form: the user logs in through a provider only.
+/// Back to Django's unusable form: the user logs in through a provider only, so one must be linked.
 pub async fn clear_password(db: &DatabaseConnection, actor: &Actor, id: i64) -> CoreResult<()> {
     actor.require_superuser()?;
     let txn = db.begin().await?;
     let u = load(&txn, id).await?;
     if !passwords::is_usable(&u.password) {
         return Err(CoreError::field("password", "This user has no password."));
+    }
+    if social_auth::Entity::find().filter(social_auth::Column::UserId.eq(id)).count(&txn).await? == 0 {
+        return Err(CoreError::field("password", "This is the user's last way to log in."));
     }
     let mut m = u.into_active_model();
     m.password = Set(util::unusable_password());

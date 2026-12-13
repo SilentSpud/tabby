@@ -124,16 +124,22 @@ pub async fn own_links(db: &impl ConnectionTrait, user_id: i64) -> CoreResult<Ve
         .collect())
 }
 
-/// Removes one of the caller's own logins. Refuses the last: without one the account can't be reached.
-pub async fn unlink_own(db: &DatabaseConnection, user_id: i64, social_id: i32) -> CoreResult<()> {
+/// Whether `u` can log in with a password, so needs no provider link.
+pub fn password_login(u: &user::Model, local_login: bool) -> bool {
+    local_login && crate::passwords::is_usable(&u.password)
+}
+
+/// Removes one of the caller's own logins. Refuses the last unless a local password still reaches the account.
+pub async fn unlink_own(db: &DatabaseConnection, user_id: i64, social_id: i32, local_login: bool) -> CoreResult<()> {
     let txn = db.begin().await?;
+    let u = user::Entity::find_by_id(user_id).one(&txn).await?.ok_or(CoreError::NotFound)?;
     social_auth::Entity::find_by_id(social_id)
         .filter(social_auth::Column::UserId.eq(user_id))
         .one(&txn)
         .await?
         .ok_or(CoreError::NotFound)?;
     let count = social_auth::Entity::find().filter(social_auth::Column::UserId.eq(user_id)).count(&txn).await?;
-    if count <= 1 {
+    if count <= 1 && !password_login(&u, local_login) {
         return Err(CoreError::field("social", "This is your last way to log in."));
     }
     social_auth::Entity::delete_by_id(social_id).exec(&txn).await?;
