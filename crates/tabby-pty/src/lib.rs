@@ -10,9 +10,12 @@
 //!
 //! With `elevated: true` (Windows), the terminal runs as administrator through Tabby's own
 //! executable in its elevated host mode; see [`elevated`].
+//!
+//! In a Flatpak sandbox, shells run on the host through `flatpak-spawn --host`; see [`flatpak`].
 
 pub mod commands;
 pub mod elevated;
+pub mod flatpak;
 pub mod process;
 pub mod pty;
 

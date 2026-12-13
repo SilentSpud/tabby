@@ -688,13 +688,87 @@ impl Probe for SystemProbe {
     }
 }
 
+/// Inside a Flatpak sandbox: the host's files and programs, through `flatpak-spawn --host`, since
+/// the shells it lists are started there (the sandbox's `/etc/passwd` always says `/bin/sh`).
+#[derive(Default)]
+pub struct HostProbe {
+    resolved: std::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
+}
+
+impl HostProbe {
+    fn host(&self, args: &[&str]) -> Option<String> {
+        let out = std::process::Command::new(tabby_pty::flatpak::FLATPAK_SPAWN)
+            .arg("--host")
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+}
+
+impl Probe for HostProbe {
+    fn env(&self, name: &str) -> Option<String> {
+        SystemProbe.env(name)
+    }
+    fn exists(&self, path: &str) -> bool {
+        self.host(&["test", "-e", path]).is_some()
+    }
+    fn is_dir(&self, path: &str) -> bool {
+        self.host(&["test", "-d", path]).is_some()
+    }
+    fn list_dir(&self, path: &str) -> Vec<String> {
+        self.host(&["ls", "-A", path])
+            .map(|out| out.lines().map(str::to_string).collect())
+            .unwrap_or_default()
+    }
+    fn read_to_string(&self, path: &str) -> Option<String> {
+        self.host(&["cat", path])
+    }
+    fn which(&self, name: &str) -> Option<String> {
+        self.host(&["sh", "-c", "command -v \"$1\"", "sh", name])
+            .map(|out| out.trim().to_string())
+            .filter(|p| !p.is_empty())
+    }
+    fn windows_build(&self) -> Option<u32> {
+        None
+    }
+    fn run(&self, program: &str, args: &[&str]) -> Option<String> {
+        let mut all = vec![program];
+        all.extend_from_slice(args);
+        self.host(&all)
+    }
+    fn canonicalize(&self, path: &str) -> Option<String> {
+        // `/etc/shells` repeats the same few folders; each lookup is a D-Bus round trip.
+        let mut cache = self.resolved.lock().unwrap_or_else(|e| e.into_inner());
+        cache
+            .entry(path.to_string())
+            .or_insert_with(|| {
+                self.host(&["readlink", "-f", path])
+                    .map(|out| out.trim().to_string())
+                    .filter(|p| !p.is_empty())
+            })
+            .clone()
+    }
+}
+
 /// Detect the shells installed on this machine.
 pub fn detect(identification: Option<String>) -> Vec<Shell> {
     let registry = crate::registry::system_registry();
+    let host_probe;
+    let probe: &dyn Probe = if tabby_pty::flatpak::is_sandboxed() {
+        host_probe = HostProbe::default();
+        &host_probe
+    } else {
+        &SystemProbe
+    };
     let ctx = Context {
         platform: crate::info::node_platform(),
         registry: registry.as_ref(),
-        probe: &SystemProbe,
+        probe,
         exe_dir: std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|p| p.to_string_lossy().into_owned()))
