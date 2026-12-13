@@ -3,9 +3,10 @@ import { render } from '@solidjs/web'
 import { createMemo, createRoot, flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import {
-    AppService, AppShell, BaseTabComponent, ConfigProxy, ConfigService, Injectable, Injector, SplitTabComponent,
-    TabsService, bootstrapPlugins, type TabViewProps,
+    AppService, AppShell, BaseTabComponent, ConfigProxy, ConfigService, Injectable, Injector, ProfilesService,
+    SplitTabComponent, TabsService, bootstrapPlugins, type TabViewProps,
 } from 'tabby-core'
+import * as yaml from 'js-yaml'
 import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
 import { builtinPlugins } from './builtins'
 import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from './platform/browser'
@@ -115,6 +116,29 @@ describe('core plugin boot with the browser platform', () => {
         expect(localStorage.getItem(CONFIG_STORAGE_KEY)).toContain('tabsLocation: left')
         seen.dispose()
         injector.destroy()
+    })
+
+    it('saves only what was set: defaults read through a profile stay out of the file', async () => {
+        const injector = await bootCore(
+            'enableWelcomeTab: false\nprofiles:\n  - id: ssh:custom:a\n    type: ssh\n    name: A\n    options:\n      host: example.com\n',
+        )
+        const config = injector.get(ConfigService)
+        const saved = () => yaml.load(localStorage.getItem(CONFIG_STORAGE_KEY)!) as any
+        await config.save()
+        const before = saved()
+        expect(before.profiles[0].options).toEqual({ host: 'example.com' })
+
+        // What connecting reads (Eugeny/tabby#12009)
+        const profile: any = injector.get(ProfilesService).getConfigProxyForProfile(config.store.profiles[0])
+        expect(profile.options.privateKeys).toEqual([])
+        expect(profile.options.algorithms.kex.length).toBeGreaterThan(0)
+        void [profile.options.forwardedPorts, profile.options.scripts, config.store.pluginBlacklist]
+        await config.save()
+        expect(saved()).toEqual(before)
+
+        profile.options.privateKeys.push('~/.ssh/id_ed25519')
+        await config.save()
+        expect(saved().profiles[0].options).toEqual({ host: 'example.com', privateKeys: ['~/.ssh/id_ed25519'] })
     })
 
     it('opens the welcome tab when enabled and renders it in the app root', async () => {
