@@ -6,6 +6,7 @@ pub mod cookies;
 pub mod csrf;
 pub mod error;
 pub mod health;
+pub mod login_limits;
 pub mod origin;
 pub mod router;
 pub mod security;

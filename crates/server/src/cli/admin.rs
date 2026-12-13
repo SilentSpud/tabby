@@ -73,6 +73,16 @@ pub enum UserCmd {
     },
     /// Set a custom connection gateway; omit the URL to clear it
     SetGateway { user: String, url: Option<String>, token: Option<String> },
+    /// Create a user for local login (LOCAL_LOGIN); set their password with set-password
+    Create {
+        username: String,
+        #[arg(long, default_value = "")]
+        email: String,
+    },
+    /// Set a user's local login password, read from a prompt or stdin (never an argument); ends their sessions
+    SetPassword { user: String },
+    /// Remove a user's password, so they log in through a provider only
+    ClearPassword { user: String },
     /// Issue a new sync token and print it; desktop apps using the old one stop syncing
     RegenerateToken { user: String },
     /// Remove one social link (not the last)
@@ -187,7 +197,7 @@ pub async fn run(cmd: Command, settings: Settings) -> anyhow::Result<()> {
     let db = db::connect(&settings.database_url).await.context("connecting to the database")?;
     let actor = Actor::cli();
     let result = match cmd {
-        Command::User { cmd, json } => user(&db, &actor, cmd, json).await,
+        Command::User { cmd, json } => user(&db, &actor, cmd, json, settings.local_login).await,
         Command::Gateway { cmd, json } => gateway(&db, &actor, &settings, cmd, json).await,
         Command::Audit { args, json } => audit_log(&db, args, json).await,
     };
@@ -262,7 +272,34 @@ async fn patch_user(
     Ok(())
 }
 
-async fn user(db: &DatabaseConnection, actor: &Actor, cmd: UserCmd, json: bool) -> anyhow::Result<()> {
+/// A prompt (twice, unechoed) on a terminal; else the first line of stdin, for scripts. Never argv, which other
+/// local users can read.
+fn read_password() -> anyhow::Result<String> {
+    use std::io::IsTerminal;
+    if std::io::stdin().is_terminal() {
+        let first = rpassword::prompt_password("New password: ")?;
+        let again = rpassword::prompt_password("Again: ")?;
+        if first != again {
+            bail!("the passwords don't match");
+        }
+        return Ok(first);
+    }
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).context("reading the password from stdin")?;
+    let password = line.strip_suffix('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).unwrap_or(&line).to_owned();
+    if password.is_empty() {
+        bail!("no password on stdin");
+    }
+    Ok(password)
+}
+
+async fn user(
+    db: &DatabaseConnection,
+    actor: &Actor,
+    cmd: UserCmd,
+    json: bool,
+    local_login: bool,
+) -> anyhow::Result<()> {
     match cmd {
         UserCmd::List { q, staff, inactive, page } => {
             let filter = UserFilter { q, staff_only: staff, inactive_only: inactive };
@@ -372,6 +409,29 @@ async fn user(db: &DatabaseConnection, actor: &Actor, cmd: UserCmd, json: bool) 
                 ..Default::default()
             };
             patch_user(db, actor, &user, patch, json).await?
+        }
+        UserCmd::Create { username, email } => {
+            let u = admin::create_local_user(db, actor, &username, &email).await?;
+            if json {
+                return print_json(&u);
+            }
+            println!(
+                "created {} (id {}); give them a password with `tabby user set-password {}`",
+                u.username, u.id, u.username
+            );
+        }
+        UserCmd::SetPassword { user } => {
+            let id = user_id(db, &user).await?;
+            let password = read_password()?;
+            admin::set_password(db, actor, id, &password).await?;
+            println!("password set for {user}; their browser sessions were ended");
+            if !local_login {
+                eprintln!("note: LOCAL_LOGIN is off, so the password works only once it is turned on");
+            }
+        }
+        UserCmd::ClearPassword { user } => {
+            admin::clear_password(db, actor, user_id(db, &user).await?).await?;
+            println!("password cleared for {user}");
         }
         UserCmd::RegenerateToken { user } => {
             let token = admin::regenerate_token(db, actor, user_id(db, &user).await?).await?;
@@ -667,6 +727,9 @@ mod tests {
         parse(&["tabby", "user", "set-staff", "alice", "true", "--superuser"]).unwrap();
         parse(&["tabby", "user", "merge", "old", "new", "--dry-run", "--json"]).unwrap();
         parse(&["tabby", "user", "duplicates", "--dry-run"]).unwrap();
+        parse(&["tabby", "user", "create", "carol", "--email", "carol@example.test"]).unwrap();
+        parse(&["tabby", "user", "set-password", "carol"]).unwrap();
+        assert!(parse(&["tabby", "user", "set-password", "carol", "hunter2hunter2"]).is_err(), "never on argv");
         parse(&["tabby", "gateway", "add", "gw.example", "--port", "9000", "--insecure"]).unwrap();
         parse(&["tabby", "gateway", "edit", "3", "--secure", "false"]).unwrap();
         parse(&["tabby", "audit", "--since", "7d", "--actor", "cli", "--action", "user."]).unwrap();

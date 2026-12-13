@@ -40,6 +40,8 @@ pub struct Settings {
     pub gateway_tls: GatewayTls,
     /// `CONNECTION_GATEWAY_REQUIRE_LOGIN`, on unless set to a false value: only signed-in users get gateway tokens.
     pub gateway_require_login: bool,
+    /// `LOCAL_LOGIN`: username and password login for accounts an admin gave a password (plan §3.4a). Off by default.
+    pub local_login: bool,
     pub github_eligible_sponsorships: Vec<String>,
     pub github_sponsors_min_payment: Option<u32>,
     pub http: HttpTimeouts,
@@ -290,6 +292,7 @@ impl Settings {
             social,
             gateway_tls,
             gateway_require_login: get(env, "CONNECTION_GATEWAY_REQUIRE_LOGIN").is_none_or(|v| parse_bool(Some(&v))),
+            local_login: parse_bool(get(env, "LOCAL_LOGIN").as_deref()),
             github_eligible_sponsorships: get(env, "GITHUB_ELIGIBLE_SPONSORSHIPS")
                 .map(|v| v.split(',').map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default(),
@@ -488,6 +491,9 @@ mod tests {
         assert_eq!(s.session_cookie(), CookiePolicy { domain: None, secure: false, same_site: Some("Lax") });
         assert_eq!(s.ignored, vec!["GA_ID"]);
         assert!(s.gateway_require_login, "on by default");
+        assert!(!s.local_login, "off by default");
+        let s = settings(&[("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k"), ("LOCAL_LOGIN", "1")]).unwrap();
+        assert!(s.local_login);
     }
 
     #[test]

@@ -32,22 +32,27 @@ pub fn ensure(settings: &Settings, parts_headers: &http::HeaderMap, res: &mut Re
 
 /// Enforced for session-authenticated unsafe requests only, as DRF's `SessionAuthentication` did.
 pub fn check(parts: &Parts, settings: &Settings) -> Result<(), ApiError> {
-    if let Some(origin) = parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
-        && !same_origin(origin, parts)
+    check_headers(&parts.headers, settings)
+}
+
+/// [`check`] for a request that has no session yet: the local login, which must not be forged either.
+pub fn check_headers(headers: &http::HeaderMap, settings: &Settings) -> Result<(), ApiError> {
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
+        && !same_origin(origin, headers)
         && !settings.csrf_trusted_origins().iter().any(|o| o == origin)
     {
         return Err(ApiError::forbidden(format!(
             "CSRF Failed: Origin checking failed - {origin} does not match any trusted origins."
         )));
     }
-    let cookie = cookies::get(&parts.headers, COOKIE).unwrap_or_default();
-    let sent = parts.headers.get(HEADER).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let cookie = cookies::get(headers, COOKIE).unwrap_or_default();
+    let sent = headers.get(HEADER).and_then(|v| v.to_str().ok()).unwrap_or_default();
     if cookie.is_empty() || !util::secure_eq(&cookie, sent) {
         return Err(ApiError::forbidden("CSRF Failed: CSRF token missing or incorrect."));
     }
     Ok(())
 }
 
-fn same_origin(origin: &str, parts: &Parts) -> bool {
-    crate::origin::request_host(&parts.headers).is_some_and(|host| util::origin_names_host(origin, host))
+fn same_origin(origin: &str, headers: &http::HeaderMap) -> bool {
+    crate::origin::request_host(headers).is_some_and(|host| util::origin_names_host(origin, host))
 }

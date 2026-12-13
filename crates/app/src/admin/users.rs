@@ -13,6 +13,8 @@ pub fn Users() -> impl IntoView {
     let q = RwSignal::new(String::new());
     let page = RwSignal::new(1u32);
     let list = Resource::new(move || (q.get(), page.get()), |(q, p)| admin::users(q, p));
+    let local = Resource::new(|| (), |_| admin::local_login());
+    let me = expect_context::<AdminMe>().0;
     view! {
         <header class="adm-header">
             <h3>{tr!("admin.nav.users")}</h3>
@@ -21,6 +23,12 @@ pub fn Users() -> impl IntoView {
                 <label for="adm-q">{tr!("admin.users.search")}</label>
             </div>
         </header>
+        <Transition>
+            {move || Suspend::new(async move {
+                let show = me.is_superuser && local.await.unwrap_or(false);
+                show.then(|| view! { <NewUser /> })
+            })}
+        </Transition>
         <Transition>
             {move || Suspend::new(async move {
                 match list.await {
@@ -57,6 +65,40 @@ pub fn Users() -> impl IntoView {
                 }
             })}
         </Transition>
+    }
+}
+
+/// Local login accounts only come from here and `tabby user create`: there is no sign-up.
+#[component]
+fn NewUser() -> impl IntoView {
+    let username = RwSignal::new(String::new());
+    let email = RwSignal::new(String::new());
+    let error = RwSignal::new(None::<String>);
+    let navigate = leptos_router::hooks::use_navigate();
+    let create = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        let navigate = navigate.clone();
+        spawn_local(async move {
+            match admin::create_user(username.get_untracked(), email.get_untracked()).await {
+                Ok(u) => navigate(&format!("/admin/users/{}", u.id), Default::default()),
+                Err(e) => error.set(Some(api::error_text(&e))),
+            }
+        });
+    };
+    view! {
+        <form class="adm-card adm-inline-form" on:submit=create>
+            <h5>{tr!("admin.users.new_user")}</h5>
+            <ErrorLine message=error />
+            <div class="field">
+                <input class="input" id="adm-new-username" required placeholder=" " autocomplete="off" bind:value=username />
+                <label for="adm-new-username">{tr!("admin.col.username")}</label>
+            </div>
+            <div class="field">
+                <input class="input" id="adm-new-email" type="email" placeholder=" " autocomplete="off" bind:value=email />
+                <label for="adm-new-email">{tr!("admin.col.email")}</label>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit">{tr!("admin.users.create")}</button>
+        </form>
     }
 }
 
@@ -225,6 +267,9 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                     </tbody>
                 </table>
             </section>
+            <Show when={let on = d.local_login; move || on}>
+                <PasswordCard id has_password=d.has_password can=me.is_superuser refresh />
+            </Show>
             <section class="adm-card adm-danger">
                 <h5>{tr!("admin.users.delete")}</h5>
                 <p class="text-muted">{tr!("admin.users.delete_help")}</p>
@@ -248,5 +293,51 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                 });
             }
         />
+    }
+}
+
+#[component]
+fn PasswordCard(id: i64, has_password: bool, can: bool, refresh: RwSignal<u32>) -> impl IntoView {
+    let password = RwSignal::new(String::new());
+    let error = RwSignal::new(None::<String>);
+    let saved = RwSignal::new(false);
+    let finish = move |r: Result<(), ServerFnError>| match r {
+        Ok(()) => {
+            password.set(String::new());
+            error.set(None);
+            saved.set(true);
+            refresh.update(|n| *n += 1);
+        }
+        Err(e) => error.set(Some(api::error_text(&e))),
+    };
+    let set = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        spawn_local(async move { finish(admin::set_password(id, password.get_untracked()).await) });
+    };
+    let title = (!can).then(|| tr!("admin.users.needs_superuser"));
+    view! {
+        <section class="adm-card">
+            <h5>{tr!("admin.users.password")}</h5>
+            <p>{if has_password { tr!("admin.users.password_set") } else { tr!("admin.users.password_none") }}</p>
+            <p class="text-muted">{tr!("admin.users.password_help")}</p>
+            <ErrorLine message=error />
+            <Show when=move || saved.get()>
+                <p class="text-success">{tr!("admin.users.password_saved")}</p>
+            </Show>
+            <form on:submit=set title=title>
+                <div class="field">
+                    <input class="input" id="adm-password" type="password" required minlength="12" placeholder=" "
+                        autocomplete="new-password" disabled=!can bind:value=password />
+                    <label for="adm-password">{tr!("admin.users.new_password")}</label>
+                </div>
+                <button class="btn btn-warning btn-sm" type="submit" disabled=!can>{tr!("admin.users.set_password")}</button>
+                <Show when=move || has_password>
+                    <button class="btn btn-semi btn-sm" type="button" disabled=!can
+                        on:click=move |_| spawn_local(async move { finish(admin::clear_password(id).await) })>
+                        {tr!("admin.users.clear_password")}
+                    </button>
+                </Show>
+            </form>
+        </section>
     }
 }

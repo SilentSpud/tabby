@@ -193,6 +193,10 @@ select.input { width: auto; }
 .login-buttons > .btn > span { margin: auto; }
 .login-none { text-align: center; color: var(--ink-muted); }
 .login-none p { margin: .5rem 0; }
+.login-stack { display: flex; flex-direction: column; min-width: 260px; }
+.login-stack > .login-view { margin: 0; }
+.login-local { display: flex; flex-direction: column; gap: .75rem; }
+.login-or { text-align: center; margin: 1rem 0; }
 
 /* dialogs on <dialog>, menus on popover */
 .dlg {
@@ -256,6 +260,8 @@ select.input { width: auto; }
 .adm-pager { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; }
 .adm-pager > span { margin-right: auto; }
 .adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 1rem; align-items: start; }
+.adm-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.adm-inline-form > h5 { margin: 0; }
 .adm-card { padding: 1rem 1.25rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--row); }
 .adm-wide { grid-column: 1 / -1; }
 .adm-danger { border-color: rgba(217, 83, 79, .4); }

@@ -50,6 +50,14 @@ pub struct Provider {
     pub cls: String,
 }
 
+/// What `/login` offers: a redirect once signed in, else the providers and, with `LOCAL_LOGIN`, the form.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoginState {
+    pub logged_in: bool,
+    pub providers: Vec<Provider>,
+    pub local_login: bool,
+}
+
 /// A role that would raise the viewer's connection limit, for the upgrade dialog (F13).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoleOffer {
@@ -152,6 +160,9 @@ pub struct AdminUserDetail {
     pub configs: Vec<AdminConfig>,
     pub roles: Vec<EffectiveRole>,
     pub connection_limit: Option<u32>,
+    /// Whether the user has a local login password; only shown when `local_login` is on.
+    pub has_password: bool,
+    pub local_login: bool,
 }
 
 /// `PATCH users/<id>`: only the fields that are `Some` change.

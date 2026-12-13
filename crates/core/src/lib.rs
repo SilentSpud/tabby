@@ -11,6 +11,7 @@ pub mod audit;
 pub mod configs;
 pub mod gateways;
 pub mod oauth;
+pub mod passwords;
 pub mod roles;
 pub mod sponsors;
 pub mod users;

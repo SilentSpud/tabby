@@ -5,6 +5,7 @@
 //! finer rules, such as staff changes needing a superuser.
 mod duplicates;
 mod gateways;
+mod passwords;
 mod roles;
 mod users;
 
@@ -21,6 +22,7 @@ pub use gateways::{
     GatewayInfo, GatewayPatch, NewGateway, ProbeResult, add_gateway, edit_gateway, get_gateway, list_gateways,
     probe_gateway, remove_gateway,
 };
+pub use passwords::{clear_password, create_local_user, set_password};
 pub use roles::{
     UserRoles, add_role, add_role_rule, edit_role, grant_role, list_roles, preview_rule, remove_role, remove_role_rule,
     revoke_role, user_roles, user_roles_with,

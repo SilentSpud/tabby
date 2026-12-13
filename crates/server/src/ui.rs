@@ -51,7 +51,9 @@ async fn viewer(State(state): State<AppState>, mut req: Request, next: Next) -> 
     req.extensions_mut().insert(Viewer { user_id });
     let nonce: std::sync::Arc<str> = leptos::nonce::Nonce::new().as_inner().clone();
     req.extensions_mut().insert(CspNonce(nonce.clone()));
-    let page = req.method() == Method::GET && user_id.is_some();
+    // The login form posts to the REST API, so its page needs the cookie too
+    let login_form = state.settings.local_login && req.uri().path() == "/login";
+    let page = req.method() == Method::GET && (user_id.is_some() || login_form);
     let headers = page.then(|| req.headers().clone());
     let mut res = next.run(req).await;
     let html = res.headers().get(header::CONTENT_TYPE).is_some_and(|v| v.as_bytes().starts_with(b"text/html"));

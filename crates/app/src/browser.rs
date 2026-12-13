@@ -29,6 +29,44 @@ fn post_then_home(_path: &'static str) {
     });
 }
 
+/// `POST /api/1/auth/local/login` with the CSRF header; the response status, or 0 when the request failed.
+pub async fn local_login(username: String, password: String) -> u16 {
+    #[cfg(feature = "hydrate")]
+    {
+        let Some(w) = web_sys::window() else { return 0 };
+        let init = web_sys::RequestInit::new();
+        init.set_method("POST");
+        init.set_credentials(web_sys::RequestCredentials::SameOrigin);
+        let headers = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&headers, &"Content-Type".into(), &"application/json".into());
+        if let Some(t) = cookie("XSRF-TOKEN") {
+            let _ = js_sys::Reflect::set(&headers, &"X-XSRF-TOKEN".into(), &t.into());
+        }
+        init.set_headers(&headers);
+        let body = serde_json::json!({ "username": username, "password": password }).to_string();
+        init.set_body(&body.into());
+        let Ok(req) = web_sys::Request::new_with_str_and_init("/api/1/auth/local/login", &init) else { return 0 };
+        use wasm_bindgen::JsCast;
+        match wasm_bindgen_futures::JsFuture::from(w.fetch_with_request(&req)).await {
+            Ok(res) => res.dyn_into::<web_sys::Response>().map(|r| r.status()).unwrap_or(0),
+            Err(_) => 0,
+        }
+    }
+    #[cfg(not(feature = "hydrate"))]
+    {
+        let _ = (username, password);
+        0
+    }
+}
+
+/// Full navigation, so the server renders the next page with the new session.
+pub fn go(_path: &str) {
+    #[cfg(feature = "hydrate")]
+    if let Some(w) = web_sys::window() {
+        let _ = w.location().set_href(_path);
+    }
+}
+
 #[cfg(feature = "hydrate")]
 fn cookie(name: &str) -> Option<String> {
     use wasm_bindgen::JsCast;
