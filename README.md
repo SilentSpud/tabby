@@ -52,6 +52,10 @@ docker compose exec tabby tabby user set-staff <your username> true --superuser
 
 For SSH and Telnet, enter your connection gateway address and auth token in Settings once logged in.
 
+`GET /healthz` (the process is up) and `GET /readyz` (the database answers, else 503) are there for probes; the
+image's `HEALTHCHECK` runs `tabby healthcheck`. Kubernetes and Compose examples are in the
+[deployment guide](docs/DEPLOYMENT.md#health-checks).
+
 ## Environment variables
 
 Read from the environment, or from `.env` in the working directory.
@@ -114,6 +118,7 @@ same actions are available from the command line:
 ```
 tabby serve [--no-migrate]          run the server
 tabby migrate                       bring the schema up to date
+tabby healthcheck                   exit 0 if /readyz on PORT answers 200, else 1
 tabby user list | show | enable | disable | set-staff | set-pro | set-gateway | regenerate-token
            | unlink | delete-config | delete | duplicates [--dry-run] | merge | email-index
 tabby gateway list | add | edit | enable | disable | rm

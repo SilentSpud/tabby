@@ -200,14 +200,23 @@ impl Settings {
         Self::from_env(&|key| std::env::var(key).ok())
     }
 
+    /// `PORT` alone, for `tabby healthcheck`: the rest of the configuration is the server's to check.
+    pub fn port_from_process_env() -> Result<u16, ConfigError> {
+        Self::port(&|key| std::env::var(key).ok())
+    }
+
+    fn port(env: Env) -> Result<u16, ConfigError> {
+        match get(env, "PORT") {
+            Some(p) => p.parse().map_err(|_| ConfigError::Invalid { name: "PORT", reason: p }),
+            None => Ok(80),
+        }
+    }
+
     pub fn from_env(env: Env) -> Result<Self, ConfigError> {
         let debug = parse_bool(get(env, "DEBUG").as_deref());
         let database_url =
             translate_database_url(&get(env, "DATABASE_URL").ok_or(ConfigError::Missing("DATABASE_URL"))?)?;
-        let port = match get(env, "PORT") {
-            Some(p) => p.parse().map_err(|_| ConfigError::Invalid { name: "PORT", reason: p })?,
-            None => 80,
-        };
+        let port = Self::port(env)?;
         let secret_key = get(env, "SECRET_KEY")
             .or_else(|| get(env, "DJANGO_SECRET_KEY"))
             .unwrap_or_else(|| INSECURE_DEFAULT_KEY.to_owned());
