@@ -22,6 +22,7 @@ import { HotkeysService } from './services/hotkeys.service'
 import { LocaleService } from './services/locale.service'
 import { CommandService } from './services/commands.service'
 import { ThemesService } from './services/themes.service'
+import { ProfileReconnectService } from './services/profileReconnect.service'
 import { LogService } from './services/log.service'
 
 import { NewTheme } from './theme'
@@ -145,6 +146,9 @@ function bootstrapCore (injector: Injector): void {
     // Eagerly created as before: they react to config changes on their own
     injector.get(LocaleService)
     injector.get(ThemesService)
+
+    const profileReconnect = injector.get(ProfileReconnectService)
+    app.tabsRecovered$.subscribe(() => void profileReconnect.restore())
 
     logger.info('v', platform.getAppVersion())
 

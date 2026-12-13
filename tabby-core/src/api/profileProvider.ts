@@ -16,6 +16,8 @@ export interface Profile {
     color: string | null
     disableDynamicTitle: boolean
     behaviorOnSessionEnd: 'auto'|'keep'|'reconnect'|'close'
+    /** Open again when Tabby starts if it was open when Tabby closed ([[ProfileReconnectService]]) */
+    reconnectOnStart: boolean
 
     weight: number
     isBuiltin: boolean
@@ -87,6 +89,19 @@ export abstract class ProfileProvider<P extends Profile> {
     abstract getBuiltinProfiles (): Promise<PartialProfile<P>[]>
 
     abstract getNewTabParameters (profile: P): Promise<NewTabParameters<BaseTabComponent>>
+
+    /** Starts a profile that opens no tab, such as an SSH connection kept only for its tunnels; true when it did */
+    async launchWithoutTab (profile: P): Promise<boolean> {
+        return false
+    }
+
+    /**
+     * Ids of the profiles running without a tab right now. Call
+     * [[ProfileReconnectService.notifyRunningChanged]] when they change.
+     */
+    getRunningProfileIds (): string[] {
+        return []
+    }
 
     getSuggestedName (profile: PartialProfile<P>): string|null {
         return null

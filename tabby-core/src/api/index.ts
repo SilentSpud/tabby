@@ -61,6 +61,7 @@ export { LinkConfirmationService, LINK_ACTIONS } from '../services/linkConfirmat
 export type { LinkAction, LinkConfirmation } from '../services/linkConfirmation.service'
 export { ThemesService } from '../services/themes.service'
 export { ProfilesService } from '../services/profiles.service'
+export { ProfileReconnectService } from '../services/profileReconnect.service'
 export { SelectorService } from '../services/selector.service'
 export { TabRecoveryService } from '../services/tabRecovery.service'
 export { TabTransferService } from '../services/tabTransfer.service'
