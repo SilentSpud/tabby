@@ -8,125 +8,13 @@ import { TabsService, NewTabParameters } from '../services/tabs.service'
 import { HotkeysService } from '../services/hotkeys.service'
 import { TabRecoveryService } from '../services/tabRecovery.service'
 import { AppService } from '../services/app.service'
+import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment } from './splitContainer'
 import { canCloseTabs, TabCloseContext } from '../tabClose'
 
-export type SplitOrientation = 'v' | 'h'
 export type SplitDirection = 'r' | 't' | 'b' | 'l'
 export type ResizeDirection = 'v' | 'h' | 'dv' | 'dh'
-
-/**
- * Describes a horizontal or vertical split row or column
- */
-export class SplitContainer {
-    orientation: SplitOrientation = 'h'
-
-    /**
-     * Children could be tabs or other containers
-     */
-    children: (BaseTabComponent | SplitContainer)[] = []
-
-    /**
-     * Relative sizes of children, between 0 and 1. Total sum is 1
-     */
-    ratios: number[] = []
-
-    x: number
-    y: number
-    w: number
-    h: number
-
-    /**
-     * @return Flat list of all tabs inside this container
-     */
-    getAllTabs (): BaseTabComponent[] {
-        let r: BaseTabComponent[] = []
-        for (const child of this.children) {
-            if (child instanceof SplitContainer) {
-                r = r.concat(child.getAllTabs())
-            } else {
-                r.push(child)
-            }
-        }
-        return r
-    }
-
-    /**
-     * Remove unnecessarily nested child containers and renormalizes [[ratios]]
-     */
-    normalize (): void {
-        for (let i = 0; i < this.children.length; i++) {
-            const child = this.children[i]
-
-            if (child instanceof SplitContainer) {
-                child.normalize()
-
-                if (child.children.length === 0) {
-                    this.children.splice(i, 1)
-                    this.ratios.splice(i, 1)
-                    i--
-                    continue
-                } else if (child.children.length === 1) {
-                    this.children[i] = child.children[0]
-                } else if (child.orientation === this.orientation) {
-                    const ratio = this.ratios[i]
-                    this.children.splice(i, 1)
-                    this.ratios.splice(i, 1)
-                    for (let j = 0; j < child.children.length; j++) {
-                        this.children.splice(i, 0, child.children[j])
-                        this.ratios.splice(i, 0, child.ratios[j] * ratio)
-                        i++
-                    }
-                }
-            }
-        }
-
-        let s = 0
-        for (const x of this.ratios) {
-            s += x
-        }
-        this.ratios = this.ratios.map(x => x / s)
-    }
-
-    /**
-     * Makes all tabs have the same size
-     */
-    equalize (): void {
-        for (const child of this.children) {
-            if (child instanceof SplitContainer) {
-                child.equalize()
-            }
-        }
-        this.ratios.fill(1 / this.ratios.length)
-    }
-
-    /**
-     * Gets the left/top side offset for the given element index (between 0 and 1)
-     */
-    getOffsetRatio (index: number): number {
-        let s = 0
-        for (let i = 0; i < index; i++) {
-            s += this.ratios[i]
-        }
-        return s
-    }
-
-    async serialize (tabsRecovery: TabRecoveryService, options?: GetRecoveryTokenOptions): Promise<RecoveryToken> {
-        const children: any[] = []
-        for (const child of this.children) {
-            if (child instanceof SplitContainer) {
-                children.push(await child.serialize(tabsRecovery, options))
-            } else {
-                children.push(await tabsRecovery.getFullRecoveryToken(child, options))
-            }
-        }
-        return {
-            type: 'app:split-tab',
-            ratios: this.ratios,
-            orientation: this.orientation,
-            children,
-        }
-    }
-}
+export { SplitContainer }
+export type { SplitOrientation }
 
 /**
  * Represents a spanner (draggable border between two split areas)
@@ -692,6 +580,40 @@ export class SplitTabComponent extends BaseTabComponent {
         this.splitAdjusted.next(spanner)
     }
 
+    /**
+     * The part of a spanner that moves on its own when dragged with Shift at
+     * `at` (percent of the tab along the spanner), in percent of the tab
+     * @hidden
+     */
+    getSpannerSegment (spanner: SplitSpannerInfo, at: number): { start: number, end: number }|null {
+        const c = spanner.container
+        const [origin, length] = c.orientation === 'h' ? [c.y, c.h] : [c.x, c.w]
+        const segment = findSpannerSegment(c, spanner.index, (at - origin) / length)
+        return segment && { start: origin + segment.start * length, end: origin + segment.end * length }
+    }
+
+    /**
+     * Moves only the segment of a spanner around `at` by `delta`, both in
+     * percent of the tab, restructuring the tree so the panes along the rest
+     * of the spanner keep their size
+     * @hidden
+     */
+    resizeSpannerSegment (spanner: SplitSpannerInfo, at: number, delta: number): void {
+        const c = spanner.container
+        const [origin, length] = c.orientation === 'h' ? [c.y, c.h] : [c.x, c.w]
+        const target = isolateSpannerSegment(c, spanner.index, (at - origin) / length) ?? spanner
+        // Lays out the new containers so their size is known
+        this.layout()
+        const { container, index } = target
+        let diff = delta / (container.orientation === 'h' ? container.w : container.h)
+        diff = Math.max(diff, -container.ratios[index - 1] + 0.1)
+        diff = Math.min(diff, container.ratios[index] - 0.1)
+        container.ratios[index - 1] += diff
+        container.ratios[index] -= diff
+        this.recoveryStateChangedHint.next()
+        this.onSpannerAdjusted(target)
+    }
+
     /** @hidden */
     onSpannerResizing (state: boolean): void {
         this._spannerResizing = state
@@ -987,34 +909,16 @@ export class SplitTabComponent extends BaseTabComponent {
     }
 
     private async recoverContainer (root: SplitContainer, state: any) {
-        const children: (SplitContainer | BaseTabComponent)[] = []
-        root.orientation = state.orientation
-        root.ratios = state.ratios
-        root.children = children
-        for (const childState of state.children) {
-            if (!childState) {
-                continue
+        await SplitContainer.deserialize(state, async childState => {
+            const recovered = await this.tabRecovery.recoverTab(childState)
+            if (!recovered) {
+                return null
             }
-            if (childState.type === 'app:split-tab') {
-                const child = new SplitContainer()
-                await this.recoverContainer(child, childState)
-                children.push(child)
-            } else {
-                const recovered = await this.tabRecovery.recoverTab(childState)
-                if (recovered) {
-                    const tab = this.tabsService.create(recovered)
-                    children.push(tab)
-                    tab.parent = this
-                    this.attachTabView(tab)
-                } else {
-                    state.ratios.splice(state.children.indexOf(childState), 0)
-                }
-            }
-        }
-        while (root.ratios.length < root.children.length) {
-            root.ratios.push(1)
-        }
-        root.normalize()
+            const tab = this.tabsService.create(recovered)
+            tab.parent = this
+            this.attachTabView(tab)
+            return tab
+        }, root)
     }
 }
 

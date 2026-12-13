@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { useService } from '../di'
-import { dragState, draggable, dropList, useSubscription } from '../ui'
+import { dragState, draggable, dropList, useSubscription, useTranslate } from '../ui'
 import { AppService } from '../services/app.service'
 import { HotkeysService } from '../services/hotkeys.service'
 import type { TabViewProps } from './tabHost'
@@ -56,6 +56,7 @@ export function SplitTabView (props: TabViewProps<SplitTabComponent>): JSX.Eleme
 
 /** Port of `<split-tab-spanner>` */
 function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpannerInfo }): JSX.Element {
+    const t = useTranslate()
     const [active, setActive] = createSignal(false)
     const container = () => props.spanner.container
     const index = () => props.spanner.index
@@ -98,6 +99,17 @@ function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpan
         let current = start
         const oldPosition = isVertical ? element.offsetTop : element.offsetLeft
 
+        const bounds = parentElement.getBoundingClientRect()
+        const at = isVertical
+            ? (event.clientX - bounds.left) / bounds.width * 100
+            : (event.clientY - bounds.top) / bounds.height * 100
+        const segment = event.shiftKey ? props.parent.getSpannerSegment(props.spanner, at) : null
+        if (segment) {
+            Object.assign(element.style, isVertical
+                ? { left: `${segment.start}%`, width: `${segment.end - segment.start}%` }
+                : { top: `${segment.start}%`, height: `${segment.end - segment.start}%` })
+        }
+
         const dragHandler = (dragEvent: MouseEvent) => {
             current = isVertical ? dragEvent.pageY : dragEvent.pageX
             const newPosition = oldPosition + (current - start)
@@ -112,6 +124,16 @@ function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpan
             cleanupDrag?.()
             setActive(false)
             props.parent.onSpannerResizing(false)
+
+            if (segment) {
+                const extent = isVertical ? parentElement.clientHeight : parentElement.clientWidth
+                if (current !== start) {
+                    props.parent.resizeSpannerSegment(props.spanner, at, (current - start) / extent * 100)
+                }
+                // The spanner may be gone after the restructure; if not, it spans its container again
+                Object.assign(element.style, position())
+                return
+            }
 
             const c = container()
             const i = index()
@@ -142,6 +164,7 @@ function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpan
         ref={element}
         class={{ active: active(), h: !vertical(), v: vertical() }}
         style={position()}
+        title={t('Drag to resize, Shift+drag to resize only the panes beside this part, double-click to even out')}
         onMouseDown={onMouseDown}
         onDblClick={reset}
     />
