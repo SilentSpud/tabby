@@ -8,6 +8,7 @@ import { SSHPortForwardingModal } from './sshPortForwardingModal.component'
 import { SSHTabView } from './sshTab.view'
 import { SSHProfile } from '../api'
 import { SSHShellSession } from '../session/shell'
+import { SSHMoshSession } from '../session/moshSession'
 import { SSHMultiplexerService } from '../services/sshMultiplexer.service'
 
 /**
@@ -21,7 +22,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     Platform = Platform
     sshSession: SSHSession|null = null
-    session: SSHShellSession|null = null
+    session: SSHShellSession|SSHMoshSession|null = null
     sftpPath = '/'
 
     private sshState = new Version('ssh-tab')
@@ -203,8 +204,22 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         }
     }
 
+    /** True when this tab runs mosh-client rather than an SSH shell */
+    get usesMosh (): boolean {
+        return !!this.profile.options.mosh && this.hostApp.platform !== Platform.Web
+    }
+
     private async initializeSessionMaybeMultiplex (multiplex = true): Promise<void> {
         this.sshSession = await this.setupOneSession(this.injector, this.profile, multiplex)
+        if (this.usesMosh) {
+            const mosh = new SSHMoshSession(this.injector, this.sshSession, this.profile)
+            this.attachSessionHandler(mosh.serviceMessage$, msg => {
+                this.write(`\r${colors.black.bgWhite(' mosh ')} ${msg}\r\n`)
+            })
+            this.setSession(mosh)
+            await mosh.start(this.size)
+            return
+        }
         const session = new SSHShellSession(this.injector, this.sshSession, this.profile)
 
         this.setSession(session)

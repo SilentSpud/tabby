@@ -151,7 +151,8 @@ export interface Config {
 
 /** The plugin's handle to a connection (npm russh's native `SshClient`). */
 class SshClientHandle {
-    constructor (readonly clientId: number) { }
+    /** Extra: the IP the client reached the server at, over a direct socket only */
+    constructor (readonly clientId: number, readonly peerAddress: string|null = null) { }
 
     call<T = void> (command: string, args: Record<string, unknown> = {}): Promise<T> {
         return call<T>(command, { clientId: this.clientId, ...args })
@@ -177,7 +178,7 @@ export class SSHClient extends Destructible {
             events.clientId ??= envelope.clientId
             events.handle(envelope)
         })
-        const { clientId } = await call<{ clientId: number }>('ssh_connect', {
+        const { clientId, peerAddress } = await call<{ clientId: number, peerAddress?: string|null }>('ssh_connect', {
             transport: transport.spec,
             config: {
                 preferred: config?.preferred ?? null,
@@ -188,7 +189,7 @@ export class SSHClient extends Destructible {
             onEvent,
         })
         events.clientId = clientId
-        return new SSHClient(new SshClientHandle(clientId), events)
+        return new SSHClient(new SshClientHandle(clientId, peerAddress ?? null), events)
     }
 
     protected destruct (): void {
@@ -311,6 +312,11 @@ export class AuthenticatedSSHClient extends Destructible {
         })))
         this.agentChannelOpen$ = this.events.agentChannelOpen$.pipe(map(([ch]) => new NewChannel(ch)))
         this.forward$ = this.events.forward$.asObservable()
+    }
+
+    /** Extra: the IP the server was reached at; null behind a jump host or proxy */
+    get peerAddress (): string|null {
+        return this.client.peerAddress
     }
 
     async openSessionChannel (): Promise<NewChannel> {

@@ -52,6 +52,9 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             sftpServerCommand: null,
             rememberCwd: false,
             term: 'xterm-256color',
+            mosh: false,
+            moshServer: null,
+            moshClient: null,
         },
         clearServiceMessagesOnConnect: true,
     }

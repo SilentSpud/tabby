@@ -328,6 +328,8 @@ impl client::Handler for ClientHandler {
 struct Client {
     shared: Arc<ClientShared>,
     handle: RwLock<client::Handle<ClientHandler>>,
+    /// Only for a direct socket transport: where the server was reached (mosh connects there)
+    peer: Option<std::net::IpAddr>,
 }
 
 struct PendingChannel {
@@ -548,15 +550,22 @@ impl SshManager {
         };
         let inner = self.inner.clone();
         let connect = async move {
+            let mut peer = None;
             let stream: BoxedDuplex = match &transport {
                 TransportSpec::SshChannel { channel } => {
                     Box::new(inner.take_pending(*channel)?.channel.into_stream())
                 }
+                TransportSpec::Socket { address } => {
+                    let (host, port) = transport::split_host_port(address)?;
+                    let socket = transport::tcp_connect(&host, port).await?;
+                    peer = socket.peer_addr().ok().map(|a| a.ip().to_canonical());
+                    Box::new(socket)
+                }
                 other => transport::open(other).await?,
             };
-            client::connect_stream(ssh_config, stream, handler).await
+            Ok::<_, Error>((client::connect_stream(ssh_config, stream, handler).await?, peer))
         };
-        let handle = match secs(config.connection_timeout_seconds) {
+        let (handle, peer) = match secs(config.connection_timeout_seconds) {
             None => connect.await?,
             Some(timeout) => {
                 let timer = async {
@@ -577,9 +586,15 @@ impl SshManager {
             Arc::new(Client {
                 shared,
                 handle: RwLock::new(handle),
+                peer,
             }),
         );
         Ok(id)
+    }
+
+    /// The server's IP address, when the client connected to it directly.
+    pub fn peer_address(&self, client_id: u32) -> Option<std::net::IpAddr> {
+        self.inner.client(client_id).ok().and_then(|c| c.peer)
     }
 
     /// Answer a server callback (`ssh_reply`).

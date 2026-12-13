@@ -3,6 +3,7 @@ import { Dropdown, HostAppService, autofocus, Platform, PlatformService, useServ
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SSHTabComponent } from './sshTab.component'
 import type { SSHShellSession } from '../session/shell'
+import type { SSHMoshSession } from '../session/moshSession'
 import { SFTPPanel } from './sftpPanelHost'
 import { KeyboardInteractiveAuthPanel } from './keyboardInteractiveAuthPanel.component'
 import './sshTab.component.scss'
@@ -14,7 +15,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
     const hostApp = useService(HostAppService)
     const platform = useService(PlatformService)
     const tab = props.tab
-    const session = () => tab.liveSession as SSHShellSession|null
+    const session = () => tab.liveSession as SSHShellSession|SSHMoshSession|null
     const isOpen = () => !!session()?.open
     const options = () => tab.profile.options
 
@@ -27,7 +28,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                 {options().user}@{options().host}:{options().port}
             </strong>
 
-            <Show when={session() && !session()!.supportsWorkingDirectory()}>
+            <Show when={session() && !session()!.supportsWorkingDirectory() && !tab.usesMosh}>
                 <div class='me-2'>
                     <Dropdown placement='bottom-end'>
                         <Dropdown.Toggle class='btn btn-sm btn-link'>
@@ -51,14 +52,14 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                 <span>{t('Reconnect')}</span>
             </button>
 
-            <Show when={isOpen()}>
+            <Show when={isOpen() && !tab.usesMosh}>
                 <button class='btn btn-sm btn-link me-2 ssh-open-sftp' onClick={() => tab.openSFTP()}>
                     <i class='far fa-folder-open' />
                     <span>SFTP</span>
                 </button>
             </Show>
 
-            <Show when={isOpen() && hostApp.platform !== Platform.Web}>
+            <Show when={isOpen() && hostApp.platform !== Platform.Web && !tab.usesMosh}>
                 <button class='btn btn-sm btn-link ssh-ports' onClick={() => tab.showPortForwarding()}>
                     <i class='fas fa-plug' />
                     <span>{t('Ports')}</span>
