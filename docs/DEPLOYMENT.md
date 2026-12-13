@@ -304,6 +304,11 @@ send them; a proxy that rewrites `Host` without `X-Forwarded-Host` gets 403 on e
 the `Secure` flag when `X-Forwarded-Proto` is `https`, or when a split deployment's `FRONTEND_URL` is `https`.
 `BACKEND_URL`, when set, overrides the forwarded headers for the OAuth callback.
 
+Without `TRUSTED_PROXIES` these headers are read from anyone, so only the proxy should be able to reach the server.
+With it set, they are read only on a connection whose peer is in the list; anyone else's are dropped, and the
+request is taken at its `Host` over plain HTTP. List every proxy that talks to the server, or writes from the UI fail
+the CSRF check and the OAuth callback URL loses its public host and `https`.
+
 These headers are only trustworthy when the proxy overwrites them (as the configs below do), and when nothing but
 the proxy can reach the server: publish its port on `127.0.0.1` or an internal network. A client talking to the
 server directly can claim any host. Browsers can't set these headers on a cross-site request, so this doesn't open
@@ -654,7 +659,7 @@ proxy_set_header Remote-User $user;
 
 `TRUSTED_PROXIES` also changes how [anonymous gateway limits](#gateway-access-and-limits) and local login lockouts
 find the client: the rightmost `X-Forwarded-For` hop that isn't a trusted proxy, and only on a trusted peer's request.
-`X-Forwarded-Host` and `X-Forwarded-Proto` are read as before, from anyone (see [Reverse Proxy
+`X-Forwarded-Host` and `X-Forwarded-Proto` are likewise read only from a trusted peer (see [Reverse Proxy
 Configuration](#reverse-proxy-configuration)).
 
 Groups from the proxy aren't read yet, so roles can't match them; generic OIDC can, if you need that.

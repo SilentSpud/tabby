@@ -61,7 +61,8 @@ config:
   hstsIncludeSubdomains: null
   # CSP_GATEWAY_SOURCES
   cspGatewaySources: ""
-  # TRUSTED_PROXIES: the ingress controller's addresses or CIDR blocks, as the pod sees them
+  # TRUSTED_PROXIES: the ingress controller's addresses or CIDR blocks, as the pod sees them; once set, only
+  # their X-Forwarded-Host/-Proto/-For are read
   trustedProxies: ""
   # FORWARD_AUTH_HEADER: needs trustedProxies (DEPLOYMENT.md: Forward-Auth Login)
   forwardAuthHeader: ""

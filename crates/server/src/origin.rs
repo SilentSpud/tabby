@@ -1,12 +1,41 @@
 //! The scheme and host the browser used, shared by the CSRF check and the OAuth callback so they agree behind a
-//! proxy. The forwarded headers are trusted as Django's `USE_X_FORWARDED_HOST` and `SECURE_PROXY_SSL_HEADER` did.
+//! proxy. The forwarded headers are trusted as Django's `USE_X_FORWARDED_HOST` and `SECURE_PROXY_SSL_HEADER` did,
+//! unless `TRUSTED_PROXIES` narrows that to its peers ([`drop_untrusted_forwarding`]).
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
-use http::{HeaderMap, header};
+use axum::extract::{ConnectInfo, Request, State};
+use axum::middleware::Next;
+use axum::response::Response;
+use http::{HeaderMap, HeaderName, header};
 use tabby_core::config::IpNet;
 use tabby_core::util;
 
+use crate::AppState;
 use crate::cookies;
+
+const FORWARDED_HOST_PROTO: [HeaderName; 2] =
+    [HeaderName::from_static("x-forwarded-host"), HeaderName::from_static("x-forwarded-proto")];
+
+/// Outermost layer: with `TRUSTED_PROXIES` set, another peer's `X-Forwarded-Host` and `X-Forwarded-Proto` are
+/// removed, so every reader (CSRF, OAuth callback, HSTS, cookies, the app origin split) falls back to `Host`
+/// and plain HTTP. Unset, nothing changes: deployments behind a proxy relied on reading them from anyone.
+pub async fn drop_untrusted_forwarding(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
+    strip_untrusted(&state.settings.trusted_proxies, &mut req);
+    next.run(req).await
+}
+
+fn strip_untrusted(trusted: &[IpNet], req: &mut Request) {
+    if trusted.is_empty() {
+        return;
+    }
+    let peer = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|ConnectInfo(p)| p.ip());
+    if peer.is_some_and(|ip| trusted.iter().any(|net| net.contains(ip))) {
+        return;
+    }
+    for name in FORWARDED_HOST_PROTO {
+        req.headers_mut().remove(name);
+    }
+}
 
 pub fn request_host(headers: &HeaderMap) -> Option<&str> {
     let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
@@ -60,6 +89,36 @@ pub fn client_ip(trusted: &[IpNet], headers: &HeaderMap, peer: Option<SocketAddr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn forwarded_request(peer: Option<&str>) -> Request {
+        let mut req = Request::builder()
+            .header(header::HOST, "backend:8080")
+            .header("x-forwarded-host", "tabby.example.com")
+            .header("x-forwarded-proto", "https")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        if let Some(p) = peer {
+            req.extensions_mut().insert(ConnectInfo(p.parse::<SocketAddr>().unwrap()));
+        }
+        req
+    }
+
+    #[test]
+    fn forwarded_host_and_proto_only_from_trusted_peers() {
+        let trusted = [IpNet::parse("10.0.0.0/8").unwrap()];
+        let mut req = forwarded_request(Some("10.0.0.2:5000"));
+        strip_untrusted(&trusted, &mut req);
+        assert_eq!(request_origin(req.headers()), ("https", "tabby.example.com".to_owned()));
+        for peer in [Some("192.168.0.9:5000"), None] {
+            let mut req = forwarded_request(peer);
+            strip_untrusted(&trusted, &mut req);
+            assert_eq!(request_origin(req.headers()), ("http", "backend:8080".to_owned()));
+        }
+        // Unset: anyone's headers are read, as before
+        let mut req = forwarded_request(Some("192.0.2.1:5000"));
+        strip_untrusted(&[], &mut req);
+        assert_eq!(request_origin(req.headers()), ("https", "tabby.example.com".to_owned()));
+    }
 
     #[test]
     fn client_ip_trusts_forwarded_only_from_a_proxy() {

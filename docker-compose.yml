@@ -66,7 +66,8 @@ services:
         #
         # Forward-auth login behind Authelia/Authentik/oauth2-proxy (see docs/DEPLOYMENT.md). Only the proxy's
         # addresses: anyone else who can reach this port could then name any user. Let /api/1/configs and
-        # /api/1/user through the proxy without its login, for the desktop app's sync token:
+        # /api/1/user through the proxy without its login, for the desktop app's sync token. Once set, only these
+        # peers' X-Forwarded-Host/-Proto/-For are read:
         # - TRUSTED_PROXIES=172.16.0.0/12
         # - FORWARD_AUTH_HEADER=Remote-User
         #

@@ -53,7 +53,8 @@ pub fn first_header_value(value: &str) -> Option<&str> {
 }
 
 /// The host the browser used: `X-Forwarded-Host` over `Host`, as Django's `get_host()` with
-/// `USE_X_FORWARDED_HOST`. Only meaningful behind a proxy that overwrites the header (docs/DEPLOYMENT.md).
+/// `USE_X_FORWARDED_HOST`. Only meaningful behind a proxy that overwrites the header; with `TRUSTED_PROXIES` set,
+/// the server drops other peers' copies first (docs/DEPLOYMENT.md).
 pub fn request_host<'a>(forwarded_host: Option<&'a str>, host: Option<&'a str>) -> Option<&'a str> {
     forwarded_host.and_then(first_header_value).or_else(|| host.and_then(first_header_value))
 }

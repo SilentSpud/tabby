@@ -909,6 +909,49 @@ async fn csrf_and_callback_follow_the_forwarded_host() {
     assert_eq!(q["redirect_uri"], "https://tabby.example.com/api/1/auth/social/complete/github/");
 }
 
+/// With `TRUSTED_PROXIES` set, only a listed peer may name the host and scheme: anyone else's forwarded headers
+/// are dropped, so a spoofed one neither passes the CSRF origin check nor steers the callback.
+#[tokio::test]
+async fn forwarded_host_needs_a_trusted_peer() {
+    let e = env_with(&[("TRUSTED_PROXIES", "10.0.0.0/8")]).await;
+    let mut jar = Jar::new();
+    e.login("github", "dave", None, &mut jar).await;
+    let forwarded = [("x-forwarded-host", "tabby.example.com"), ("x-forwarded-proto", "https")];
+    let send = |req: http::request::Builder, peer: &str| {
+        let mut req = req.header(header::HOST, "backend:8080");
+        for (k, v) in forwarded {
+            req = req.header(k, v);
+        }
+        let mut req = req.body(Body::empty()).unwrap();
+        req.extensions_mut().insert(axum::extract::ConnectInfo(peer.parse::<std::net::SocketAddr>().unwrap()));
+        e.app.clone().oneshot(req)
+    };
+    let logout = || {
+        let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        Request::post("/api/1/auth/logout-everywhere")
+            .header(header::COOKIE, cookies.join("; "))
+            .header("x-xsrf-token", jar["XSRF-TOKEN"].clone())
+            .header("origin", "https://tabby.example.com")
+    };
+    let redirect_uri = |res: Response<Body>| {
+        let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
+        location.query_pairs().find(|(k, _)| k == "redirect_uri").unwrap().1.into_owned()
+    };
+    let login = || Request::get("/api/1/auth/social/login/github/");
+
+    let res = send(logout(), "192.0.2.1:5000").await.unwrap();
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "an untrusted peer's forwarded host is ignored");
+    let res = send(login(), "192.0.2.1:5000").await.unwrap();
+    assert!(!res.headers().contains_key(header::STRICT_TRANSPORT_SECURITY), "nor its forwarded proto");
+    assert_eq!(redirect_uri(res), "http://backend:8080/api/1/auth/social/complete/github/");
+
+    let res = send(login(), "10.0.0.2:5000").await.unwrap();
+    assert!(res.headers().contains_key(header::STRICT_TRANSPORT_SECURITY));
+    assert_eq!(redirect_uri(res), "https://tabby.example.com/api/1/auth/social/complete/github/");
+    let res = send(logout(), "10.0.0.2:5000").await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "a trusted proxy's is honoured");
+}
+
 /// With `BACKEND_URL` set the callback comes from it, whatever the proxy forwards (upstream #118, #124).
 #[tokio::test]
 async fn backend_url_sets_the_callback() {

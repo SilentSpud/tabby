@@ -7,10 +7,10 @@ use tower::ServiceExt;
 use tower_http::trace::TraceLayer;
 
 use crate::AppState;
-use crate::{api, auth, health, security, session, ui, web};
+use crate::{api, auth, health, origin, security, session, ui, web};
 
-/// Layers run outside in: headers, the app origin's own router, CORS, session, auth, then the handler; static
-/// files skip session and auth. The health probes skip all of it.
+/// Layers run outside in: untrusted forwarded headers dropped, headers, the app origin's own router, CORS,
+/// session, auth, then the handler; static files skip session and auth. The health probes skip all of it.
 pub fn build(state: AppState) -> Router {
     let health = health::routes(state.clone());
     let main = Router::new()
@@ -34,6 +34,7 @@ pub fn build(state: AppState) -> Router {
         .layer(TraceLayer::new_for_http().make_span_with(
             |req: &Request| tracing::debug_span!("request", method = %req.method(), uri = %redacted(req.uri())),
         ))
+        .layer(from_fn_with_state(state.clone(), origin::drop_untrusted_forwarding))
         .with_state(state)
         .merge(health)
 }
