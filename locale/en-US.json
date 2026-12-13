@@ -540,6 +540,7 @@
   "Open a recent profile": "Open a recent profile",
   "Open all in group": "Open all in group",
   "Open an SSH profile — the panel will follow the selected tab.": "Open an SSH profile — the panel will follow the selected tab.",
+  "Open selected ({count})": "Open selected ({count})",
   "Open settings tab: {tab}": "Open settings tab: {tab}",
   "Open the SFTP of this session": "Open the SFTP of this session",
   "Open the author profile on GitHub": "Open the author profile on GitHub",

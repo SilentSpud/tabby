@@ -688,6 +688,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     <ProfileIcon class='me-2' icon={profile().icon} color={profile().color} />
                     <span class='no-wrap'>{profile().name}</span>
                 </div>
+                <Show when={ctrl.canLaunchSelection}>
+                    <a class='group-context-menu-item' onClick={() => void ctrl.launchSelectedProfiles()} href='#'>
+                        <div class='fa fa-fw fas fa-play me-2' />
+                        {t('Open selected ({count})', { count: ctrl.selectedProfileIds.size })}
+                    </a>
+                </Show>
                 <a class='group-context-menu-item' onClick={() => void ctrl.launchProfileFromMenu(profile())} href='#'>
                     <div class='fa fa-fw fas fa-play me-2' />{t('Launch the session')}
                 </a>

@@ -1234,6 +1234,28 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await this.launchProfile(profile)
     }
 
+    /** "Open selected" shows only on a selected row's menu: right-clicking outside the selection clears it. */
+    get canLaunchSelection (): boolean {
+        return this.selectedProfileIds.size > 1 && !!this.contextMenuProfile && this.isProfileSelected(this.contextMenuProfile)
+    }
+
+    /** Launches every selected profile in tree order, each in its own tab — the multi-select twin of launchGroupSessions(). */
+    async launchSelectedProfiles (): Promise<void> {
+        this.closeContextMenu()
+        const seen = new Set<string>()
+        const profiles: PartialProfile<Profile>[] = []
+        for (const group of this.profileGroups) {
+            for (const profile of group.profiles ?? []) {
+                if (profile.id && this.selectedProfileIds.has(profile.id) && !seen.has(profile.id)) {
+                    seen.add(profile.id)
+                    profiles.push(profile)
+                }
+            }
+        }
+        this.clearSelection()
+        await Promise.all(profiles.map(profile => this.launchProfile(profile)))
+    }
+
     /**
      * Launches the group's direct profiles, each in its own tab.
      *
