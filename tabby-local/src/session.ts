@@ -149,7 +149,7 @@ export class Session extends BaseSession {
         this.ptySubscriptions.push(pty.output$.subscribe(data => {
             this.emitOutput(data)
             // Acknowledge once the middleware stack has consumed the chunk (backpressure)
-            pty!.ack(data.length)
+            this.ackOutput(pty!, data.length)
             if (this.hostApp.platform === Platform.Windows) {
                 this.guessWindowsCWD(bytesToString(data))
             }

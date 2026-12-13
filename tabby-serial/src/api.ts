@@ -163,7 +163,7 @@ export class SerialSession extends BaseSession {
 
         this.serialSubscriptions.push(serial.output$.subscribe(data => {
             this.emitOutput(data)
-            serial.ack(data.length)
+            this.ackOutput(serial, data.length)
         }))
 
         this.serialSubscriptions.push(serial.events$.subscribe(event => {

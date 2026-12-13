@@ -2,26 +2,45 @@
 const WRITE_BATCH_SIZE = 128 * 1024
 
 /**
- * zmodem.js can't pause the sender (lrzsz ignores the receive window anyway), so data the disk
- * hasn't taken yet is capped instead. Large enough to ride out a disk stall of a few seconds.
+ * Last resort when the sender can't be slowed (SSH channels take no stream credit, see
+ * crates/tabby-ssh/src/channel.rs). Large enough to ride out a disk stall of a few seconds.
  */
 export const MAX_BUFFERED_BYTES = 64 * 1024 * 1024
+
+/** Above this the session holds stream credit, so pty/telnet/serial senders block */
+export const BACKPRESSURE_HIGH_WATER = 8 * 1024 * 1024
+export const BACKPRESSURE_LOW_WATER = 2 * 1024 * 1024
 
 /** Memory held by all downloads of a session, including files still flushing after their ZEOF */
 export class ZModemWriteBudget {
     used = 0
+    /** Between the marks this keeps its last state, so credit isn't toggled per batch */
+    pressure = false
 
-    constructor (readonly limit = MAX_BUFFERED_BYTES) { }
+    constructor (
+        readonly limit = MAX_BUFFERED_BYTES,
+        private onPressure: (on: boolean) => void = () => undefined,
+        readonly highWater = BACKPRESSURE_HIGH_WATER,
+        readonly lowWater = BACKPRESSURE_LOW_WATER,
+    ) { }
 
     reserve (bytes: number): void {
         if (bytes > this.limit - this.used) {
             throw new Error('disk writes cannot keep up with incoming data')
         }
         this.used += bytes
+        if (!this.pressure && this.used >= this.highWater) {
+            this.pressure = true
+            this.onPressure(true)
+        }
     }
 
     release (bytes: number): void {
         this.used -= bytes
+        if (this.pressure && this.used <= this.lowWater) {
+            this.pressure = false
+            this.onPressure(false)
+        }
     }
 }
 

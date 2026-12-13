@@ -1,5 +1,6 @@
 /**
- * Real-app ZMODEM check: `sz` and `rz` (lrzsz) over an SSH tab.
+ * Real-app ZMODEM check: `sz` and `rz` (lrzsz) over an SSH tab, or a telnet tab on a raw TCP
+ * shell (`"telnet": { "host", "port" }` instead of `ssh`, e.g. socat with a pty).
  *
  * Runs only when the process environment has `TABBY_ZMODEM_PROBE=<file>`, a JSON spec:
  *
@@ -7,24 +8,28 @@
  * { "report": "/tmp/x/report.json",
  *   "ssh": { "host": "127.0.0.1", "port": 2222, "user": "me", "key": "/tmp/x/id" },
  *   "downloads": ["small.txt", "big.bin"], "downloadDir": "/tmp/x/down",
- *   "upload": "/tmp/x/up.bin", "oversized": "big.bin", "quit": true }
+ *   "upload": "/tmp/x/up.bin", "oversized": "big.bin", "quit": true,
+ *   "slow": { "name": "big.bin", "delayMs": 20 } }
  * ```
  *
  * The session prompt is answered by stubbing `showMessageBox` and the native file dialogs are
  * bypassed by passing paths to PlatformService; everything else runs through the SSH tab.
  * `oversized` is downloaded with a 1 MiB `terminal.zmodemMaxDownloadSize`; a download that
- * fails on write is run against the first entry of `downloads`.
+ * fails on write is run against the first entry of `downloads`. `slow` downloads with every
+ * batch write delayed and samples the ZMODEM buffer and backpressure while it runs.
  */
 import { Backend, ConfigService, HostAppService, PlatformService, ProfilesService, type Injector } from 'tabby-core'
 import { readProbeEnv, sleep, waitFor, writeJson, type ProbeEnv } from './probeKit'
 
 interface ProbeSpec {
     report: string
-    ssh: { host: string, port: number, user: string, key: string }
+    ssh?: { host: string, port: number, user: string, key: string }
+    telnet?: { host: string, port: number }
     downloads?: string[]
     downloadDir?: string
     upload?: string
     oversized?: string
+    slow?: { name: string, delayMs: number }
     quit?: boolean
 }
 
@@ -68,15 +73,20 @@ export async function runZmodemProbe (injector: Injector, env?: ProbeEnv): Promi
     const done = /ZMODEM\s+(Complete|Session failed)/
 
     try {
-        tab = await injector.get(ProfilesService).openNewTabForProfile({
+        tab = await injector.get(ProfilesService).openNewTabForProfile(spec.telnet ? {
+            type: 'telnet',
+            name: 'Probe ZMODEM',
+            // Raw: the telnet defaults rewrite LF and echo input, which breaks binary transfers
+            options: { host: spec.telnet.host, port: spec.telnet.port, inputMode: null, outputMode: null, inputNewlines: null, outputNewlines: null },
+        } as any : {
             type: 'ssh',
             name: 'Probe ZMODEM',
             options: {
-                host: spec.ssh.host,
-                port: spec.ssh.port,
-                user: spec.ssh.user,
+                host: spec.ssh!.host,
+                port: spec.ssh!.port,
+                user: spec.ssh!.user,
                 auth: 'publicKey',
-                privateKeys: [`file://${spec.ssh.key}`],
+                privateKeys: [`file://${spec.ssh!.key}`],
                 reuseSession: false,
             },
         } as any)
@@ -132,6 +142,46 @@ export async function runZmodemProbe (injector: Injector, env?: ProbeEnv): Promi
             steps.oversizedOk = !/Received/.test(text)
         }
 
+        if (spec.slow) {
+            const { name, delayMs } = spec.slow
+            platform.startDownload = async (n, mode, size) => {
+                const transfer = (await originalStartDownload(n, mode, size, downloadTo(`slow-${n}`)))!
+                const write = transfer.write.bind(transfer)
+                transfer.write = async data => { await sleep(delayMs); await write(data) }
+                return transfer
+            }
+            const zmodem = (tab.session.middleware as any).stack.find((m: any) => m.receiveBudget)
+            let maxBuffered = 0
+            let maxHeap = 0
+            let heldMs = 0
+            let holds = 0
+            let heldSince: number|null = null
+            const pressureSub = tab.session.middleware.backpressure$.subscribe((on: boolean) => {
+                if (on) {
+                    holds++
+                    heldSince = Date.now()
+                } else if (heldSince !== null) {
+                    heldMs += Date.now() - heldSince
+                    heldSince = null
+                }
+            })
+            const sampler = setInterval(() => {
+                maxBuffered = Math.max(maxBuffered, zmodem?.receiveBudget.used ?? 0)
+                maxHeap = Math.max(maxHeap, (performance as any).memory?.usedJSHeapSize ?? 0)
+            }, 50)
+            const started = Date.now()
+            const text = await run(`sz ${name}`, done, 600000)
+            clearInterval(sampler)
+            pressureSub.unsubscribe()
+            platform.startDownload = originalStartDownload
+            const data = await backend.fs.readFile(downloadTo(`slow-${name}`)).catch(() => null)
+            const sha = data ? await sha256(data) : null
+            const sums = await run(`sha256sum ${name}; echo sums-done`, /sums-done\s*$/m)
+            steps.slowOutput = text
+            steps.slow = { seconds: (Date.now() - started) / 1000, size: data?.length ?? null, sha256: sha, maxBuffered, maxHeap, holds, heldMs }
+            steps.slowOk = /Complete/.test(text) && !!sha && sums.includes(sha)
+        }
+
         if (spec.upload) {
             const originalStartUpload = platform.startUpload.bind(platform)
             platform.startUpload = (options?: any) => originalStartUpload(options, [spec.upload!])
@@ -150,7 +200,7 @@ export async function runZmodemProbe (injector: Injector, env?: ProbeEnv): Promi
     }
     steps.tail = plain(output).slice(-3000)
 
-    const failed = ['downloadOk', 'writeFailureOk', 'oversizedOk', 'uploadOk'].filter(k => k in steps && !steps[k])
+    const failed = ['downloadOk', 'writeFailureOk', 'oversizedOk', 'slowOk', 'uploadOk'].filter(k => k in steps && !steps[k])
     const report = { ok: !errors.length && !failed.length, failed, steps, errors }
     console.log('ZMODEM probe:', JSON.stringify(report))
     await writeJson(backend, spec.report, report)

@@ -29,6 +29,7 @@ interface SetupOptions {
     response?: number
     maxDownloadSize?: number
     write?: (data: Uint8Array) => Promise<void>
+    watermarks?: { high: number, low: number }
 }
 
 function setup (options: SetupOptions = {}) {
@@ -53,13 +54,17 @@ function setup (options: SetupOptions = {}) {
             },
         },
     ])
-    const middleware = runInInjectionContext(injector, () => new ZModemMiddleware())
+    const middleware = runInInjectionContext(injector, () => new ZModemMiddleware(options.watermarks))
+    const pressure: boolean[] = []
+    middleware.backpressure$.subscribe(x => pressure.push(x))
     const terminal: Uint8Array[] = []
     middleware.outputToTerminal$.subscribe(x => terminal.push(x))
     const sent: Uint8Array[] = []
     middleware.outputToSession$.subscribe(x => sent.push(x))
     return {
         middleware,
+        /** Every backpressure$ state, starting with the initial false */
+        pressure,
         prompts,
         downloads,
         terminal,
@@ -239,6 +244,62 @@ describe('ZModemMiddleware', () => {
             await until('download started', () => env.downloads.length > 0)
             env.middleware.close()
             await until('canceled', () => env.downloads[0].isCancelled())
+        })
+    })
+
+    describe('backpressure', () => {
+        const payload = (n: number) => Uint8Array.from({ length: n }, (_, i) => (i * 7) % 253)
+        // A 128 KiB batch stays in flight after a cancel, so the low mark sits at or above it
+        const watermarks = { high: 512 * 1024, low: 128 * 1024 }
+
+        function gatedWrites () {
+            let open!: () => void
+            const gate = new Promise<void>(resolve => { open = resolve })
+            return { write: () => gate, open }
+        }
+
+        it('holds credit while writes lag and releases it once they catch up', async () => {
+            const gate = gatedWrites()
+            const env = setup({ response: 0, watermarks, write: gate.write })
+            const sender = await connectSender(env)
+            const xfer = await sender.send_offer({ name: 'big.bin', size: 2 * 1024 * 1024 })
+            const sent = xfer.end([...payload(2 * 1024 * 1024)])
+            await until('pressure', () => env.pressure.at(-1) === true)
+            gate.open()
+            await sent
+            await sender.close()
+            await until('session end', () => /ZMODEM +(Complete|Session failed)/.test(env.plain()))
+            expect(env.plain()).toMatch(/Received +big\.bin/)
+            expect(env.pressure).toEqual([false, true, false])
+            expect(Uint8Array.from(env.downloads[0].data)).toEqual(payload(2 * 1024 * 1024))
+        })
+
+        it('lets go when the transfer is canceled', async () => {
+            const env = setup({ response: 0, watermarks, write: () => new Promise(() => null) })
+            const sender = await connectSender(env)
+            const xfer = await sender.send_offer({ name: 'big.bin', size: 2 * 1024 * 1024 })
+            xfer.send([...payload(1024 * 1024)])
+            await until('pressure', () => env.pressure.at(-1) === true)
+            env.middleware.feedFromTerminal(Uint8Array.of(3))
+            await until('released', () => env.pressure.at(-1) === false)
+            await until('canceled', () => env.downloads[0].isCancelled())
+            env.middleware.close()
+        })
+
+        it('lets go when the tab closes', async () => {
+            const env = setup({ response: 0, watermarks, write: () => new Promise(() => null) })
+            const sender = await connectSender(env)
+            const xfer = await sender.send_offer({ name: 'big.bin', size: 2 * 1024 * 1024 })
+            xfer.send([...payload(1024 * 1024)])
+            await until('pressure', () => env.pressure.at(-1) === true)
+            env.middleware.close()
+            expect(env.pressure.at(-1)).toBe(false)
+        })
+
+        it('never holds for plain output', () => {
+            const env = setup({ watermarks })
+            env.feed('hello\r\n'.repeat(100000))
+            expect(env.pressure).toEqual([false])
         })
     })
 })

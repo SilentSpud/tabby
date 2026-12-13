@@ -112,7 +112,7 @@ export class SSHMoshSession extends BaseSession {
 
         this.ptySubscriptions.push(pty.output$.subscribe(data => {
             this.emitOutput(data)
-            pty.ack(data.length)
+            this.ackOutput(pty, data.length)
         }))
         this.ptySubscriptions.push(pty.events$.subscribe(event => {
             if (event.event === 'error') {

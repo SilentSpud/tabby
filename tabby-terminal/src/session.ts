@@ -4,6 +4,11 @@ import { LoginScriptProcessor, LoginScriptsOptions } from './middleware/loginScr
 import { OSCProcessor } from './middleware/oscProcessing'
 import { SessionMiddlewareStack } from './api/middleware'
 
+/** A stream that takes credit for consumed output (`BackendStream.ack`) */
+export interface AckableStream {
+    ack (bytes: number): void
+}
+
 /** Output kept for a session whose terminal hasn't been shown yet (tab never focused) */
 const MAX_INITIAL_DATA_BUFFER = 8 * 1024 * 1024
 
@@ -38,6 +43,8 @@ export abstract class BaseSession {
     private initialDataBufferLength = 0
     private initialDataBufferTruncated = false
     private initialDataBufferReleased = false
+    private holdingAcks = false
+    private heldAcks = new Map<AckableStream, number>()
 
     get output$ (): Observable<string> { return this.output }
     get binaryOutput$ (): Observable<Uint8Array> { return this.binaryOutput }
@@ -69,6 +76,33 @@ export abstract class BaseSession {
         })
 
         this.middleware.outputToSession$.subscribe(data => this.write(data))
+
+        this.middleware.backpressure$.subscribe(on => {
+            this.holdingAcks = on
+            if (!on) {
+                this.releaseAcks()
+            }
+        })
+    }
+
+    /**
+     * Credits `stream` with `bytes` of consumed output, or keeps the credit while a middleware
+     * asks for backpressure: the backend then stops reading and the sender has to wait
+     */
+    protected ackOutput (stream: AckableStream, bytes: number): void {
+        if (this.holdingAcks) {
+            this.heldAcks.set(stream, (this.heldAcks.get(stream) ?? 0) + bytes)
+        } else {
+            stream.ack(bytes)
+        }
+    }
+
+    private releaseAcks (): void {
+        const held = [...this.heldAcks]
+        this.heldAcks.clear()
+        for (const [stream, bytes] of held) {
+            stream.ack(bytes)
+        }
     }
 
     feedFromTerminal (data: Uint8Array): void {
@@ -132,6 +166,8 @@ export abstract class BaseSession {
             return
         }
         this.destroying = true
+        // The window taking the stream over starts with fresh credit
+        this.heldAcks.clear()
         this.releaseResources()
         this.open = false
         this.middleware.close()
