@@ -217,7 +217,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             const identity = await selector.show(translate.instant(_('Select an SSH agent key')), identities.map(i => ({
                 name: i.comment || i.publicKey.algorithm(),
                 description: `${i.publicKey.algorithm()} · ${i.publicKey.fingerprint()}`,
-                icon: 'fas fa-key',
+                icon: 'nf nf-fa-key',
                 result: i,
             }))).catch(() => null)
             if (identity) {
@@ -281,11 +281,11 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
     </div>
 
     const AUTH_METHODS: { value: SSHOptions['auth'], id: string, icon: string, label: string, web: boolean }[] = [
-        { value: null, id: 'authAuto', icon: 'far fa-lightbulb', label: _('Auto'), web: true },
-        { value: 'password', id: 'authPassword', icon: 'fas fa-font', label: _('Password'), web: true },
-        { value: 'publicKey', id: 'authPublicKey', icon: 'fas fa-key', label: _('Key'), web: true },
-        { value: 'agent', id: 'authAgent', icon: 'fas fa-user-secret', label: _('Agent'), web: false },
-        { value: 'keyboardInteractive', id: 'authKeyboardInteractive', icon: 'far fa-keyboard', label: _('Interactive'), web: true },
+        { value: null, id: 'authAuto', icon: 'nf nf-fa-lightbulb_o', label: _('Auto'), web: true },
+        { value: 'password', id: 'authPassword', icon: 'nf nf-fa-font', label: _('Password'), web: true },
+        { value: 'publicKey', id: 'authPublicKey', icon: 'nf nf-fa-key', label: _('Key'), web: true },
+        { value: 'agent', id: 'authAgent', icon: 'nf nf-fa-user_secret', label: _('Agent'), web: false },
+        { value: 'keyboardInteractive', id: 'authKeyboardInteractive', icon: 'nf nf-fa-keyboard_o', label: _('Interactive'), web: true },
     ]
 
     const ALGORITHM_SECTIONS: { type: SSHAlgorithmType, title: string }[] = [
@@ -405,6 +405,10 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     </div>
                 </Show>
 
+                {toggleLine('proxyOnly', t('Tunnels only'), isWeb
+                    ? t('Connect without a terminal, to serve as a jump host; the connection shows in the sidebar instead of a tab')
+                    : t('Connect without a terminal, for the port forwards, SOCKS proxy and as a jump host; the connection shows in the sidebar instead of a tab'))}
+
                 <div class='mb-3'>
                     <label>{t('Username')}</label>
                     {textInput('user', t('Ask every time'))}
@@ -440,12 +444,12 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         </div>
                         <Show when={hasSavedPassword()} fallback={
                             <button class='btn btn-success ms-4' onClick={setPassword}>
-                                <i class='fas fa-key' />
+                                <i class='nf nf-fa-key' />
                                 <span>{t('Set password')}</span>
                             </button>
                         }>
                             <button class='btn btn-danger ms-4' onClick={clearSavedPassword}>
-                                <i class='fas fa-trash-alt' />
+                                <i class='nf nf-fa-trash_can' />
                                 <span>{t('Forget')}</span>
                             </button>
                         </Show>
@@ -465,12 +469,12 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         <Show when={vault.isEnabled()}>
                             <Show when={hasOtpSecret()} fallback={
                                 <button class='btn btn-success ms-4' onClick={setOtpSecret}>
-                                    <i class='fas fa-clock' />
+                                    <i class='nf nf-fa-clock' />
                                     <span>{t('Set secret')}</span>
                                 </button>
                             }>
                                 <button class='btn btn-danger ms-4' onClick={clearOtpSecret}>
-                                    <i class='fas fa-trash-alt' />
+                                    <i class='nf nf-fa-trash_can' />
                                     <span>{t('Forget')}</span>
                                 </button>
                             </Show>
@@ -484,18 +488,18 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         <Show when={options().agentPublicKey}>
                             <div class='list-group mb-2'>
                                 <div class='list-group-item d-flex align-items-center p-1 ps-3'>
-                                    <i class='fas fa-key' />
+                                    <i class='nf nf-fa-key' />
                                     <div class='no-wrap me-auto' title={options().agentPublicKey ?? ''}>
                                         {selectedAgentKey() ? [selectedAgentKey()!.comment, selectedAgentKey()!.fingerprint].filter(x => x).join(' · ') : t('Invalid public key')}
                                     </div>
                                     <button class='btn btn-link' onClick={clearAgentKey}>
-                                        <i class='fas fa-trash' />
+                                        <i class='nf nf-fa-trash' />
                                     </button>
                                 </div>
                             </div>
                         </Show>
                         <button class='btn btn-secondary' onClick={chooseAgentKey} disabled={loadingAgentKeys()}>
-                            <i class='fas fa-user-secret' />
+                            <i class='nf nf-fa-user_secret' />
                             <span>{t('Choose from agent')}</span>
                         </button>
                         <Show when={agentKeyError()}>
@@ -513,16 +517,16 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         <div class='list-group mb-2'>
                             <For each={options().privateKeys}>{path =>
                                 <div class='list-group-item d-flex align-items-center p-1 ps-3'>
-                                    <i class='fas fa-key' />
+                                    <i class='nf nf-fa-key' />
                                     <div class='no-wrap me-auto' title={path}>{path}</div>
                                     <button class='btn btn-link' onClick={() => removePrivateKey(path)}>
-                                        <i class='fas fa-trash' />
+                                        <i class='nf nf-fa-trash' />
                                     </button>
                                 </div>
                             }</For>
                         </div>
                         <button class='btn btn-secondary' onClick={addPrivateKey}>
-                            <i class='fas fa-folder-open' />
+                            <i class='nf nf-fa-folder_open' />
                             <span>{t('Add a private key')}</span>
                         </button>
                     </div>

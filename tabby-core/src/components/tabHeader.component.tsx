@@ -16,6 +16,7 @@ import { PlatformService } from '../api/platform'
 import { CommandContext, CommandLocation } from '../api/commands'
 import type { MenuItemOptions } from '../api/menu'
 import { ProfileIcon } from './profileIcon.component'
+import { tabCloseButtonClicks } from './tabHeaderClose'
 import tabOptionsIcon from '../icons/tab-options.svg?raw'
 import '../ui/elements'
 import './tabHeader.component.scss'
@@ -73,6 +74,13 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
     const tintedBackground = () => props.active && props.tab.color
         ? `color-mix(in srgb, ${props.tab.color} 20%, var(--body-bg))`
         : undefined
+    let closeButton: HTMLButtonElement | undefined
+    const closeClicks = tabCloseButtonClicks({
+        get tab () { return props.tab },
+        get active () { return props.active },
+        get terminal () { return terminalConfig() },
+        get closeButton () { return closeButton },
+    }, app)
 
     const onContextMenu = async (event: MouseEvent) => {
         event.preventDefault()
@@ -109,9 +117,10 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
         onClick={e => props.onClick?.(e)}
         onDblClick={e => {
             e.stopPropagation()
-            app.renameTab(props.tab)
+            closeClicks.onDoubleClick()
         }}
         onMouseDown={e => {
+            closeClicks.onMouseDown(e)
             if (e.button === 1) {
                 e.preventDefault()
             }
@@ -146,10 +155,10 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
         </Show>
 
         <Show when={props.tab.pinned}>
-            <div class='pin-indicator'><i class='fas fa-thumbtack' /></div>
+            <div class='pin-indicator'><i class='nf nf-fa-thumbtack' /></div>
         </Show>
 
-        <div class={['name', { 'no-hover': terminalConfig().hideCloseButton && terminalConfig().hideTabOptionsButton }]}>
+        <div class={['name', { 'no-hover': (terminalConfig().hideCloseButton || closeClicks.hidden()) && terminalConfig().hideTabOptionsButton }]}>
             {props.tab.customTitle || props.tab.title}
         </div>
 
@@ -163,10 +172,15 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
                 }} />
             </Show>
             <Show when={!terminalConfig().hideCloseButton && !props.tab.effectivelyPinned}>
-                <button class='btn-tab-close' onClick={e => {
-                    e.stopPropagation()
-                    app.closeTab(props.tab, true)
-                }}>&times;</button>
+                <button
+                    class='btn-tab-close'
+                    ref={el => { closeButton = el }}
+                    style={{ visibility: closeClicks.hidden() ? 'hidden' : undefined }}
+                    onClick={e => {
+                        e.stopPropagation()
+                        closeClicks.onCloseButtonClick(e)
+                    }}
+                >&times;</button>
             </Show>
         </div>
         {props.children}

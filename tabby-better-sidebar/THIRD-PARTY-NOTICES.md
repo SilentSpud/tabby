@@ -38,8 +38,8 @@ plugin's bundle) for full license text.
 
 ## Iconify icon sets (Material Design Icons, Tabler Icons)
 
-The icon picker's search results are sourced, in addition to Font Awesome
-(via Tabby's own `icons.json`, see below), from two icon sets distributed in
+The icon picker's search results are sourced, in addition to Nerd Fonts
+(via Tabby's own font, see below), from two icon sets distributed in
 [Iconify](https://iconify.design) JSON format as the `@iconify-json/mdi` and
 `@iconify-json/tabler` npm packages, embedded as static data in this plugin:
 
@@ -75,13 +75,9 @@ self-hosted service by its own logo when naming an SSH profile or folder, not
 an endorsement or affiliation of any kind, by either this plugin or the
 services depicted.
 
-## Font Awesome icon names (via Tabby)
+## Nerd Fonts glyph names (via Tabby)
 
-The Font Awesome icon list comes from `tabby-core` (`FONT_AWESOME_ICONS`, its
-`src/icons.json`; this plugin used to embed a copy before it was built in),
-itself derived from
-[Font Awesome Free](https://fontawesome.com) (icons: CC BY 4.0, code: MIT).
-This plugin only stores/searches Font Awesome *class name strings* (e.g.
-`"fas fa-star"`) that Tabby's own already-bundled Font Awesome font/CSS
-renders — no Font Awesome font files or icon glyphs are themselves
-redistributed by this plugin.
+The Nerd Fonts glyph list comes from `tabby-core` (`loadNerdFontGlyphs()`), which bundles the
+[Nerd Fonts](https://www.nerdfonts.com) symbols font (MIT; the glyphs keep their upstream licences).
+This plugin only stores/searches class name strings (e.g. `"nf nf-md-server"`) that Tabby's own font
+renders; it redistributes no font files or glyphs itself.

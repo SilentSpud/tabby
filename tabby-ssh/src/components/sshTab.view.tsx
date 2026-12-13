@@ -21,8 +21,8 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
 
     return <BaseTerminalTabView tab={tab} class='ssh-tab'>
         <TerminalToolbar tab={tab}>
-            <Show when={isOpen()} fallback={<i class='fas fa-xs fa-circle text-danger me-2' />}>
-                <i class='fas fa-xs fa-circle text-success me-2' />
+            <Show when={isOpen()} fallback={<i class='nf nf-xs nf-fa-circle text-danger me-2' />}>
+                <i class='nf nf-xs nf-fa-circle text-success me-2' />
             </Show>
             <strong class='me-auto' style={{ 'user-select': 'text', cursor: 'text' }} onClick={e => e.stopPropagation()}>
                 {options().user}@{options().host}:{options().port}
@@ -32,7 +32,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                 <div class='me-2'>
                     <Dropdown placement='bottom-end'>
                         <Dropdown.Toggle class='btn btn-sm btn-link'>
-                            <i class='far fa-lightbulb text-primary' />
+                            <i class='nf nf-fa-lightbulb_o text-primary' />
                         </Dropdown.Toggle>
                         <Dropdown.Menu class='bg-dark'>
                             <Dropdown.Item class='d-flex align-items-center' onSelect={() => platform.openExternal(CWD_DETECTION_HELP_URL)}>
@@ -40,7 +40,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                                     <strong>{t('Working directory detection')}</strong>
                                     <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>
                                 </div>
-                                <i class='fas fa-arrow-right ms-4' />
+                                <i class='nf nf-fa-arrow_right ms-4' />
                             </Dropdown.Item>
                         </Dropdown.Menu>
                     </Dropdown>
@@ -48,20 +48,20 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
             </Show>
 
             <button class='btn btn-sm btn-link me-2' onClick={() => tab.reconnect()}>
-                <i class='fas fa-redo' />
+                <i class='nf nf-fa-arrow_rotate_right' />
                 <span>{t('Reconnect')}</span>
             </button>
 
             <Show when={isOpen() && !tab.usesMosh}>
                 <button class='btn btn-sm btn-link me-2 ssh-open-sftp' onClick={() => tab.openSFTP()}>
-                    <i class='far fa-folder-open' />
+                    <i class='nf nf-fa-folder_open_o' />
                     <span>SFTP</span>
                 </button>
             </Show>
 
             <Show when={isOpen() && hostApp.platform !== Platform.Web && !tab.usesMosh}>
                 <button class='btn btn-sm btn-link ssh-ports' onClick={() => tab.showPortForwarding()}>
-                    <i class='fas fa-plug' />
+                    <i class='nf nf-fa-plug' />
                     <span>{t('Ports')}</span>
                 </button>
             </Show>
@@ -95,7 +95,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                     }}
                 >
                     <h5 class='mb-2' id='ssh-reconnect-title'>
-                        <i class='fas fa-plug text-danger me-2' />
+                        <i class='nf nf-fa-plug text-danger me-2' />
                         {t('Disconnected')}
                     </h5>
                     <div class='text-muted mb-1'>{options().user}@{options().host}:{options().port}</div>
@@ -105,7 +105,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                             {t('Close tab')}
                         </button>
                         <button class='btn btn-primary ssh-reconnect-retry' ref={autofocus} onClick={() => tab.reconnect()}>
-                            <i class='fas fa-redo me-1' />
+                            <i class='nf nf-fa-arrow_rotate_right me-1' />
                             {t('Reconnect')}
                         </button>
                     </div>

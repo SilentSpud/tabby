@@ -259,7 +259,7 @@ export function ProfilesSettingsTab (): JSX.Element {
         await config.save()
     }
 
-    const newProfileGroup = () => editProfileGroup({ id: 'new', name: '', icon: 'far fa-folder' })
+    const newProfileGroup = () => editProfileGroup({ id: 'new', name: '', icon: 'nf nf-fa-folder_o' })
 
     const deleteProfileGroup = async (group: PartialProfileGroup<ProfileGroup>) => {
         if (!await confirmDelete(translate.instant('Delete "{name}"?', group))) {
@@ -329,34 +329,34 @@ export function ProfilesSettingsTab (): JSX.Element {
             <div class='me-auto' />
             <Show when={!profile.isTemplate}>
                 <button class='btn btn-link hover-reveal ms-1' aria-label={t('Launch')} onClick={e => { e.stopPropagation(); launchProfile(profile) }}>
-                    <i class='fas fa-play' />
+                    <i class='nf nf-fa-play' />
                 </button>
             </Show>
             <div class='ms-1 hover-reveal' onClick={e => e.stopPropagation()}>
                 <Dropdown placement='bottom-end'>
                     <Dropdown.Toggle class='btn btn-link ms-1' aria-label={t('Options')}>
-                        <i class='fas fa-fw fa-ellipsis-vertical' />
+                        <i class='nf nf-fw nf-fa-ellipsis_vertical' />
                     </Dropdown.Toggle>
                     <Dropdown.Menu>
                         <Dropdown.Item onSelect={() => newProfile(profile)}>
-                            <i class='fas fa-fw fa-copy' />
+                            <i class='nf nf-fw nf-fa-copy' />
                             <span>{t('Duplicate')}</span>
                         </Dropdown.Item>
                         <Show when={profile.id && !isProfileBlacklisted(profile)}>
                             <Dropdown.Item onSelect={() => setBlacklisted(profile, true)}>
-                                <i class='fas fa-fw fa-eye-slash' />
+                                <i class='nf nf-fw nf-fa-eye_slash' />
                                 <span>{t('Hide')}</span>
                             </Dropdown.Item>
                         </Show>
                         <Show when={profile.id && isProfileBlacklisted(profile)}>
                             <Dropdown.Item onSelect={() => setBlacklisted(profile, false)}>
-                                <i class='fas fa-fw fa-eye' />
+                                <i class='nf nf-fw nf-fa-eye' />
                                 <span>{t('Show')}</span>
                             </Dropdown.Item>
                         </Show>
                         <Show when={!profile.isBuiltin}>
                             <Dropdown.Item onSelect={() => deleteProfile(profile)}>
-                                <i class='fas fa-fw fa-trash-alt' />
+                                <i class='nf nf-fw nf-fa-trash_can' />
                                 <span>{t('Delete')}</span>
                             </Dropdown.Item>
                         </Show>
@@ -365,7 +365,7 @@ export function ProfilesSettingsTab (): JSX.Element {
             </div>
             <div class={`ms-1 badge text-bg-${getTypeColorClass(profile)}`}>{getTypeLabel(profile)}</div>
             <Show when={isProfileBlacklisted(profile)}>
-                <div class='ms-1 text-danger fas fa-eye-slash' />
+                <div class='ms-1 text-danger nf nf-fa-eye_slash' />
             </Show>
         </div>
     }
@@ -374,14 +374,14 @@ export function ProfilesSettingsTab (): JSX.Element {
         const group = nodeProps.group
         return <>
             <div class='collapse-item d-flex align-items-center p-1' data-group-id={group.id} onClick={() => toggleGroupCollapse(group)}>
-                <ProfileIcon class='ms-1' icon={group.icon ?? (isCollapsed(group) ? 'far fa-folder' : 'far fa-folder-open')} color={group.color} />
+                <ProfileIcon class='ms-1' icon={group.icon ?? (isCollapsed(group) ? 'nf nf-fa-folder_o' : 'nf nf-fa-folder_open_o')} color={group.color} />
                 <span class='ms-3 me-auto'>{group.name || t('Ungrouped')}</span>
                 <Show when={group.editable && group.name}>
                     <button class='btn btn-sm btn-link hover-reveal ms-2' aria-label={t('Edit')} onClick={e => { e.stopPropagation(); editProfileGroup(group) }}>
-                        <i class='fas fa-pencil-alt' />
+                        <i class='nf nf-fa-pencil' />
                     </button>
                     <button class='btn btn-sm btn-link hover-reveal ms-2' aria-label={t('Delete')} onClick={e => { e.stopPropagation(); deleteProfileGroup(group) }}>
-                        <i class='fas fa-trash-alt' />
+                        <i class='nf nf-fa-trash_can' />
                     </button>
                 </Show>
             </div>
@@ -429,23 +429,23 @@ export function ProfilesSettingsTab (): JSX.Element {
 
                     <div class='d-flex mb-3'>
                         <div class='input-group'>
-                            <div class='input-group-text'><i class='fas fa-fw fa-search' /></div>
+                            <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
                             <input class='form-control' type='search' placeholder={t('Filter')}
                                 value={filter()} onInput={e => setFilter(e.currentTarget.value)} />
                         </div>
                         <div class='d-inline-block flex-shrink-0 ms-3'>
                             <Dropdown placement='bottom-end'>
                                 <Dropdown.Toggle class='btn btn-primary' caret data-testid='new-menu'>
-                                    <i class='fas fa-fw fa-plus' />
+                                    <i class='nf nf-fw nf-fa-plus' />
                                     <span>{t('New')}</span>
                                 </Dropdown.Toggle>
                                 <Dropdown.Menu>
                                     <Dropdown.Item onSelect={() => newProfile()}>
-                                        <i class='fas fa-fw fa-plus' />
+                                        <i class='nf nf-fw nf-fa-plus' />
                                         <span>{t('New profile')}</span>
                                     </Dropdown.Item>
                                     <Dropdown.Item onSelect={newProfileGroup}>
-                                        <i class='fas fa-fw fa-plus' />
+                                        <i class='nf nf-fw nf-fa-plus' />
                                         <span>{t('New profile group')}</span>
                                     </Dropdown.Item>
                                 </Dropdown.Menu>
@@ -512,7 +512,7 @@ export function ProfilesSettingsTab (): JSX.Element {
                                 <div class='me-auto' />
                                 <button class='btn btn-link hover-reveal ms-1' aria-label={t('Restore settings to defaults ?')}
                                     onClick={e => { e.stopPropagation(); deleteDefaults(provider) }}>
-                                    <i class='fas fa-trash-arrow-up' />
+                                    <i class='nf nf-fa-trash_arrow_up' />
                                 </button>
                             </a>
                         }</For>

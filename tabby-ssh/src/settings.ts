@@ -7,7 +7,7 @@ import { SSHSettingsTab } from './components/sshSettingsTab.component'
 @Injectable()
 export class SSHSettingsTabProvider extends SettingsTabProvider {
     id = 'ssh'
-    icon = 'globe'
+    icon = 'nf-fa-globe'
     title = 'SSH'
 
     getComponentType (): any {

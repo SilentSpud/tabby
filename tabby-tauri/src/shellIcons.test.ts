@@ -9,7 +9,7 @@ describe('resolveShellIcon', () => {
     })
 
     it('passes other keys through and ignores empty ones', () => {
-        expect(resolveShellIcon('fas fa-terminal')).toBe('fas fa-terminal')
+        expect(resolveShellIcon('nf nf-fa-terminal')).toBe('nf nf-fa-terminal')
         expect(resolveShellIcon(undefined)).toBeUndefined()
     })
 })

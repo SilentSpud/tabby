@@ -42,6 +42,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     httpProxyHost: string | null
     httpProxyPort: number | null
     reuseSession: boolean
+    /** Connect without a shell or tab, for the port forwards and as a jump host; shown in the sidebar */
+    proxyOnly?: boolean
     input: InputProcessingOptions,
     cwd: string | null
     /** ssh_config RemoteCommand: run instead of the login shell */

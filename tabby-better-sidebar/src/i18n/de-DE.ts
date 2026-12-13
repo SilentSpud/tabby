@@ -94,8 +94,8 @@ const de_DE: Record<string, string> = {
         'Senden von {failed, plural, one {# Datei} other {# Dateien}} von {total} fehlgeschlagen',
 
     // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Better Sidebar':
-        'Ordner nach außen ziehen ist deaktiviert — aktivieren Sie es unter Einstellungen → Better Sidebar',
+    'Dragging folders out is disabled — enable it in Settings → Sidebar':
+        'Ordner nach außen ziehen ist deaktiviert — aktivieren Sie es unter Einstellungen → Seitenleiste',
 
     // sftpBrowser.component.ts — receiveMove()
     '{name} cannot be moved into itself': '{name} kann nicht in sich selbst verschoben werden',
@@ -405,7 +405,6 @@ const de_DE: Record<string, string> = {
     'Delete the workspace': 'Arbeitsbereich löschen',
     'Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.':
         '„{name}“ löschen? Ausgeblendete Profile und Ordner werden überall sonst wieder sichtbar. Diese Aktion ist unwiderruflich.',
-    'Better Sidebar settings': 'Better-Sidebar-Einstellungen',
 
     // sidebarTree.component.ts — snippets notices, workspaces, pinned group
     'Variables to fill in on "{name}"': 'Auszufüllende Variablen bei „{name}“',
@@ -556,7 +555,7 @@ const de_DE: Record<string, string> = {
     'One row per pane, not per tab.': 'Eine Zeile je Teilfenster, nicht je Tab.',
     'Open SSH connections, at the top or bottom of the sidebar.': 'Offene SSH-Verbindungen, oben oder unten in der Sidebar.',
     'Position in the sidebar': 'Position in der Sidebar',
-    'At the bottom, the block sits under the profiles and above the footer.': 'Unten steht der Block unter den Profilen und über der Fußleiste.',
+    'At the bottom, the block sits under the profiles.': 'Unten steht der Block unter den Profilen.',
     'At the top': 'Oben',
     'At the bottom': 'Unten',
     'Latency probe, in seconds': 'Latenzmessung, in Sekunden',
@@ -668,12 +667,10 @@ const de_DE: Record<string, string> = {
     'More': 'Weitere',
 
     // settingsTab.component.ts — Seitenkopf, dem von Better Vault nachgebildet
-    'Enhanced connection sidebar': 'Erweiterte Verbindungs-Seitenleiste',
+    'Sidebar': 'Seitenleiste',
     'Every block below can be switched off; the sidebar itself can too.': 'Jeder Block unten lässt sich abschalten, die Seitenleiste selbst ebenfalls.',
 
     // sidebarTree.component.pug — ausgehende Links in der Fußzeile
-    'Open the project repository': 'Projekt-Repository öffnen',
-    'Open the author profile on GitHub': 'Autorenprofil auf GitHub öffnen',
 
     // Toasts, dialogs and captions that used to be hard-coded in French —    // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,    // editorLauncher.service.ts, mount.service.ts / hostCompat.ts, hotkeys.ts,    // snippets.service.ts, sftpBrowser.component.pug (preparing marker).
     'Could not download {path}': '{path} konnte nicht heruntergeladen werden',
@@ -702,9 +699,9 @@ const de_DE: Record<string, string> = {
     'active sessions, SFTP and tunnels': 'aktive Sitzungen, SFTP und Tunnel',
     'the SFTP panel': 'das SFTP-Panel',
     'profile creation and editing': 'das Anlegen und Bearbeiten von Profilen',
-    'Insert a line break (Better Sidebar)': 'Zeilenumbruch einfügen (Better Sidebar)',
-    'Filter the profiles (Better Sidebar)': 'Profile filtern (Better Sidebar)',
-    'Show or hide the sidebar (Better Sidebar)': 'Sidebar ein- oder ausblenden (Better Sidebar)',
+    'Insert a line break': 'Zeilenumbruch einfügen',
+    'Filter the sidebar profiles': 'Profile der Seitenleiste filtern',
+    'Show or hide the sidebar': 'Seitenleiste ein- oder ausblenden',
     'here': 'hier',
     'folder': 'Ordner',
     'profile': 'Profil',

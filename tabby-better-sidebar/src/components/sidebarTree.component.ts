@@ -1,6 +1,3 @@
-// Shown in the footer bar. Imported from package.json (resolveJsonModule) so it
-// tracks the real version at every bump rather than a hand-kept copy.
-import { version as PLUGIN_VERSION } from '../../package.json'
 import FuzzySearch from 'fuzzy-search'
 import { merge, Subscription, timer } from 'rxjs'
 import {
@@ -32,8 +29,10 @@ import {
     TAB_COLORS,
     TabsService,
 } from 'tabby-core'
-import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabComponent } from '../host'
+import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabComponent, SSHTunnelSessionsService } from '../host'
+import type { SSHSession } from '../host'
 import { settingsTabRequest } from './settingsTab.component.tsx'
+import { SIDEBAR_SETTINGS_TAB_ID } from '../settings'
 import type { SidebarPlusSftpComponent } from './sftpPanel.component'
 import { SnippetsModal, SnippetsModalResult } from './snippetsModal.component.tsx'
 import { NoteModal } from './noteModal.component.tsx'
@@ -67,7 +66,6 @@ import { buildPayload, countPayload, describePurge, isEmptyReport, parsePayload,
 import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniqueWorkspaceName } from '../workspaceShare'
 import { formatTunnel, tunnelKey } from '../tunnels'
 import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTags'
-import { BetterPanelContribution, electBetterPanelHost, SIDEBAR_PANEL_TOKEN } from '../betterPanel'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
 import { clampInViewport } from '../viewport'
@@ -88,7 +86,10 @@ interface ProfileBackedTab {
 
 /** One row of the "Tunnels actifs" section — a single live port forward, tied back to the session carrying it. */
 interface ActiveTunnel {
-    tab: SSHTabComponent
+    /** Null for a tunnels-only connection, which has no tab: its row leads to the profile's tunnels instead */
+    tab: SSHTabComponent|null
+    /** The tunnels-only connection's profile, when `tab` is null */
+    profileId: string|null
     /** Owning session's display name, so a tunnel can be read without cross-referencing the sessions list. */
     sessionName: string
     /** What the row shows: the user's own description when there is one, since that is what they named it for. */
@@ -170,6 +171,17 @@ interface ActiveSession {
     transferLabel: string
 }
 
+/** A tunnels-only SSH connection (`proxyOnly` profile) in "Sessions actives": it has no tab to focus */
+interface TunnelSessionRow {
+    profileId: string
+    name: string
+    icon: string
+    color: string|null
+    connected: boolean
+    forwardCount: number
+    tooltip: string
+}
+
 /**
  * The sidebar's logic: what the Angular component was, minus Angular. The
  * view is `sidebarTree.view.tsx`, which reads this controller's fields
@@ -179,11 +191,6 @@ interface ActiveSession {
  */
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
-    /** Shown in the footer bar next to the plugin name. */
-    readonly pluginVersion = PLUGIN_VERSION
-    /** Footer links. Constants rather than template literals: the template must not compute (piège #54). */
-    readonly repositoryUrl = 'https://github.com/TooMuhtsh/tabby-better-sidebar'
-    readonly authorUrl = 'https://github.com/TooMuhtsh?tab=repositories'
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
     /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Actifs" tab is on — see setRootGroups(). */
     rootGroups: PartialProfileGroup<ProfileGroup>[] = []
@@ -346,6 +353,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * lose track of it.
      */
     activeSessions: ActiveSession[] = []
+    tunnelSessionRows: TunnelSessionRow[] = []
     /** tab → when it was first seen live, the only record of a session's age there is (see sessionUptime()). */
     private sessionOpenedAt = new Map<SSHTabComponent, number>()
     /** The row under the pointer and the tooltip text held still for it — see sessionTooltip(). */
@@ -520,7 +528,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     // Angular decodes the entities before parsing the expression. Verified by
     // compiling this very template — sixteen bindings elsewhere in it rely on
     // quoted literals and work (`activeWorkspaceId === "all"`,
-    // `group.icon ?? "far fa-folder"`, and the connection status dot among
+    // `group.icon ?? "nf nf-fa-folder_o"`, and the connection status dot among
     // them). So these getters are a readability choice, not a workaround: a
     // new mode does not *have* to get one.
     get isMenuMode (): boolean {
@@ -693,6 +701,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // trailing the user's own tab switch by up to two seconds reads as
             // a bug.
             this.app.activeTabChange$,
+            ...this.tunnelSessions ? [this.tunnelSessions.changed$] : [],
             // Nothing emits when a session merely *dies* (server-side drop,
             // network loss): the tab lives on showing "Reconnecter" while
             // `sshSession.open` has already flipped. Hence the poll — it is
@@ -1592,7 +1601,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 id: 'search',
                 editable: false,
                 name: this.i18n.t('Filter results'),
-                icon: 'fas fa-magnifying-glass',
+                icon: 'nf nf-fa-magnifying_glass',
                 profiles: matches,
             },
         ])
@@ -2655,7 +2664,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             {
                 id: 'favorites',
                 name: this.i18n.t('Pinned'),
-                icon: 'fas fa-star',
+                icon: 'nf nf-fa-star',
                 editable: false,
                 profiles: favoriteProfiles,
             } as PartialProfileGroup<ProfileGroup>,
@@ -2681,6 +2690,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 statuses.set(profileId, 'connected')
             } else if (!statuses.has(profileId)) {
                 statuses.set(profileId, 'error')
+            }
+        }
+        for (const session of this.tunnelSessions?.sessions ?? []) {
+            if (session.profile.id && session.state === 'connected') {
+                statuses.set(session.profile.id, 'connected')
             }
         }
         // Swapped in only when it differs. This runs every 2s and on every tab
@@ -2803,6 +2817,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (this.activeSessions.length) {
                 this.activeSessions = []
             }
+            if (this.tunnelSessionRows.length) {
+                this.tunnelSessionRows = []
+            }
             if (this.activeTunnels.length) {
                 this.activeTunnels = []
             }
@@ -2827,6 +2844,70 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const seenForwards = new Set<LiveForward>()
         // First mounted wins for a local listener — see the dedup note below.
         const localOwners = new Map<string, string>()
+        // Tunnels-only connections first: their forwards are their whole purpose, so they keep a
+        // local port a tab mounts as well
+        const tunnelSessionRows: TunnelSessionRow[] = []
+        for (const session of this.tunnelSessions?.sessions ?? []) {
+            const profile = session.profile
+            if (!profile.id) {
+                continue
+            }
+            const forwards = (session.ssh?.forwardedPorts ?? []) as LiveForward[]
+            let mounted = 0
+            for (const forward of forwards) {
+                if (seenForwards.has(forward)) {
+                    continue
+                }
+                seenForwards.add(forward)
+                const key = tunnelKey(forward)
+                if (forward.type !== PortForwardType.Remote) {
+                    const owner = localOwners.get(key)
+                    if (owner !== undefined) {
+                        this.dismountDuplicate(session.ssh, forward, owner, profile.name)
+                        continue
+                    }
+                    localOwners.set(key, profile.name)
+                }
+                mounted++
+                const keys = liveTunnelKeys.get(profile.id) ?? new Set<string>()
+                keys.add(key)
+                liveTunnelKeys.set(profile.id, keys)
+                if (wantTunnels) {
+                    const detail = formatTunnel(forward)
+                    const label = forward.description?.trim() || detail
+                    tunnels.push({
+                        tab: null,
+                        profileId: profile.id,
+                        sessionName: profile.name,
+                        label,
+                        detail,
+                        url: SidebarPlusTreeComponent.tunnelUrl(forward),
+                        state: 'live',
+                        tooltip: SidebarPlusTreeComponent.tunnelTooltip(label, detail, detail),
+                        key,
+                    })
+                }
+            }
+            tunnelCounts.set(profile.id, (tunnelCounts.get(profile.id) ?? 0) + mounted)
+            tunnelSessionRows.push({
+                profileId: profile.id,
+                name: profile.name,
+                icon: profile.icon || 'nf nf-fa-network_wired',
+                color: profile.color ?? null,
+                connected: session.state === 'connected',
+                forwardCount: mounted,
+                tooltip: [
+                    profile.name,
+                    session.state === 'connected' ? this.i18n.t('Tunnels only, no terminal') : this.i18n.t('Connecting...'),
+                    ...forwards.map(forward => formatTunnel(forward)),
+                ].join('\n'),
+            })
+        }
+        // Same identity guard as the sessions list below
+        const nextTunnelSessionRows = wantSessions ? tunnelSessionRows : []
+        if (JSON.stringify(nextTunnelSessionRows) !== JSON.stringify(this.tunnelSessionRows)) {
+            this.tunnelSessionRows = nextTunnelSessionRows
+        }
         for (const tab of getAllOpenTabs(this.app)) {
             // Same narrowing as the SFTP panel, through the same helper: it
             // only holds while `tabby-ssh` stays out of node_modules
@@ -2877,7 +2958,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 sessions.push({
                     tab,
                     name: sessionName,
-                    icon: profile?.icon || tab.icon || 'fas fa-terminal',
+                    icon: profile?.icon || tab.icon || 'nf nf-fa-terminal',
                     color: profile?.color ?? tab.color ?? null,
                     title: tab.title,
                     focused: tab === focused,
@@ -2915,7 +2996,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 if (forward.type !== PortForwardType.Remote) {
                     const owner = localOwners.get(key)
                     if (owner !== undefined) {
-                        this.dismountDuplicate(tab, forward, owner, sessionName)
+                        this.dismountDuplicate(tab.sshSession, forward, owner, sessionName)
                         continue
                     }
                     localOwners.set(key, sessionName)
@@ -2924,6 +3005,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 const label = forward.description?.trim() || detail
                 tabRows.push({
                     tab,
+                    profileId: null,
                     sessionName,
                     label,
                     detail,
@@ -3287,6 +3369,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private static sameTunnels (a: ActiveTunnel[], b: ActiveTunnel[]): boolean {
         return a.length === b.length && a.every((tunnel, i) =>
             tunnel.tab === b[i].tab &&
+            tunnel.profileId === b[i].profileId &&
             tunnel.label === b[i].label &&
             tunnel.detail === b[i].detail &&
             tunnel.url === b[i].url &&
@@ -3321,6 +3404,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         for (const row of entry.rows) {
             into.push({
                 tab,
+                profileId: null,
                 sessionName: row.sessionName,
                 label: row.label,
                 detail: row.detail,
@@ -3352,6 +3436,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             ghosts = previous.rows.filter(row => !liveKeys.has(row.key)).map(row => ({
                 row: {
                     tab,
+                    profileId: null,
                     sessionName: row.sessionName,
                     label: row.label,
                     detail: row.detail,
@@ -3386,13 +3471,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * pass from dismounting (or announcing) the same object again while the
      * removal is still in flight.
      */
-    private dismountDuplicate (tab: SSHTabComponent, forward: LiveForward, ownerName: string, sessionName: string): void {
+    private dismountDuplicate (ssh: SSHSession|null, forward: LiveForward, ownerName: string, sessionName: string): void {
         if (this.dismountedForwards.has(forward)) {
             return
         }
         this.dismountedForwards.add(forward)
         const detail = formatTunnel(forward)
-        tab.sshSession?.removePortForward(forward).catch(() => {
+        ssh?.removePortForward(forward).catch(() => {
             // The listener may already be gone with its session; either way the
             // next poll re-reads reality rather than trusting this call.
         })
@@ -3508,7 +3593,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     focusTunnelSession (tunnel: ActiveTunnel, event: MouseEvent): void {
         event.preventDefault()
         event.stopPropagation()
-        focusTab(this.app, tunnel.tab)
+        if (tunnel.tab) {
+            focusTab(this.app, tunnel.tab)
+        } else if (tunnel.profileId) {
+            this.openTunnelsOfConnection(tunnel.profileId)
+        }
     }
 
     /**
@@ -3573,7 +3662,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const modal = this.modals.open(TunnelsModal, {
             profile,
             isLive: (forward: ForwardedPortConfig) => this.isTunnelLive(forward, profile.id),
-            hasLiveSession: () => !!this.connectedTabForProfile(profile),
+            hasLiveSession: () => !!this.connectedTabForProfile(profile) || !!this.tunnelSessions?.forProfile(profile.id),
         }, { size: 'lg' })
         await modal.result.catch(() => null)
     }
@@ -3581,6 +3670,51 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     toggleActiveSessions (): void {
         this.activeSessionsCollapsed = !this.activeSessionsCollapsed
         window.localStorage.sidebarPlusActiveSessionsCollapsed = this.activeSessionsCollapsed
+    }
+
+    /**
+     * tabby-ssh's tunnels-only connections; null on a host without them (or in tests mocking `../host`),
+     * where the sidebar simply has none to show
+     */
+    private get tunnelSessions (): SSHTunnelSessionsService|null {
+        if (this.tunnelSessionsCache === undefined) {
+            try {
+                const service = SSHTunnelSessionsService ? this.injector.get(SSHTunnelSessionsService) : null
+                this.tunnelSessionsCache = service?.changed$ ? service : null
+            } catch {
+                this.tunnelSessionsCache = null
+            }
+        }
+        return this.tunnelSessionsCache
+    }
+    private tunnelSessionsCache: SSHTunnelSessionsService|null|undefined
+
+    /** The context menu profile's tunnels-only connection, for "Disconnect" */
+    get contextMenuTunnelSession (): boolean {
+        return !!this.contextMenuProfile && !!this.tunnelSessions?.forProfile(this.contextMenuProfile.id)
+    }
+
+    async disconnectTunnelSession (profileId: string|undefined, event?: MouseEvent): Promise<void> {
+        event?.preventDefault()
+        event?.stopPropagation()
+        this.closeContextMenu()
+        if (profileId) {
+            await this.tunnelSessions?.stop(profileId)
+        }
+    }
+
+    /** A tunnels-only row has no tab: clicking it opens the profile's tunnels instead */
+    openTunnelSessionTunnels (row: TunnelSessionRow, event: MouseEvent): void {
+        event.preventDefault()
+        this.openTunnelsOfConnection(row.profileId)
+    }
+
+    private openTunnelsOfConnection (profileId: string): void {
+        const profile = this.tunnelSessions?.forProfile(profileId)?.profile
+        if (profile) {
+            this.contextMenuProfile = profile
+            void this.openProfileTunnels()
+        }
     }
 
     focusSession (session: ActiveSession, event?: MouseEvent): void {
@@ -5787,42 +5921,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         if (result.action === 'library') {
             settingsTabRequest.section = 'snippets'
-            this.openPluginSettings()
+            this.openSettingsTab(SIDEBAR_SETTINGS_TAB_ID)
             return
         }
         await this.runSnippet(result.snippet, profile)
     }
 
-    /**
-     * Opens one of the footer's outbound links in the user's browser.
-     *
-     * `platform.openExternal()`, never a plain `href`: an anchor left to
-     * navigate would replace the whole Electron window with the target page,
-     * taking every open session down with it. Same call the tunnel rows make.
-     */
-    openExternalLink (url: string, event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        this.platform.openExternal(url)
-    }
-
-    /**
-     * Opens the plugin's settings tab, resolving whichever tab id currently
-     * hosts it — 'better-tabby' when the "Better *" family is unified,
-     * 'better-sidebar' when this plugin is alone. Never hardcode the id (see
-     * `electBetterPanelHost()`); callers that want a specific section set
-     * `SidebarPlusSettingsTabComponent.requestedSection` first.
-     */
-    openPluginSettings (): void {
-        const election = electBetterPanelHost(this.injector)
-        if (election.unified) {
-            // Whichever plugin hosts the panel reads this at construction
-            // and pre-selects our tab, so a section request above lands
-            // even when the vault carries the settings.
-            this.injector.get<BetterPanelContribution>(SIDEBAR_PANEL_TOKEN as any).openRequested = true
-        }
-        this.openSettingsTab(election.settingsTabId)
-    }
 
     /**
      * Writes a snippet into the profile's session.

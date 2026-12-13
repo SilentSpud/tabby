@@ -99,13 +99,13 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
                     <div class='me-auto' />
                     <div class='btn-toolbar'>
                         <button class='btn btn-secondary' onClick={() => setEditing(true)}>
-                            <i class='fas fa-pen' />
+                            <i class='nf nf-fa-pen' />
                             <span>{t('Edit')}</span>
                         </button>
                         <div class='me-1' />
                         <Show when={currentCustom()}>
                             <button class='btn btn-danger' onClick={() => deleteScheme(current())}>
-                                <i class='fas fa-trash' />
+                                <i class='nf nf-fa-trash' />
                                 <span>{t('Delete')}</span>
                             </button>
                         </Show>
@@ -155,12 +155,12 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
                 <div class='btn-toolbar d-flex mt-2'>
                     <div class='me-auto' />
                     <button class='btn btn-primary' onClick={saveScheme}>
-                        <i class='fas fa-check' />
+                        <i class='nf nf-fa-check' />
                         <span>{t('Save')}</span>
                     </button>
                     <div class='me-1' />
                     <button class='btn btn-secondary' onClick={() => setEditing(false)}>
-                        <i class='fas fa-times' />
+                        <i class='nf nf-fa-xmark' />
                         <span>{t('Cancel')}</span>
                     </button>
                 </div>
@@ -169,7 +169,7 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
             <hr class='mt-3 mb-4' />
 
             <div class='input-group mb-3'>
-                <div class='input-group-text'><i class='fas fa-fw fa-search' /></div>
+                <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
                 <input
                     class='form-control'
                     type='search'
@@ -189,7 +189,7 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
                         onClick={() => selectScheme(scheme)}
                     >
                         <div class='d-flex w-100 align-items-center'>
-                            <i class={['fas', 'fa-fw', { 'fa-check': selected() === scheme }]} />
+                            <i class={['nf', 'nf-fw', { 'nf-fa-check': selected() === scheme }]} />
                             <div class='ms-2' />
                             <div class='me-auto'>
                                 <span>{scheme.name}</span>

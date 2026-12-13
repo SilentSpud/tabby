@@ -14,8 +14,8 @@
  */
 import * as tabbySettings from 'tabby-settings'
 
-export { SSHTabComponent, SFTPSession, PortForwardType } from 'tabby-ssh'
-export type { SFTPFile, SSHSession, ForwardedPortConfig } from 'tabby-ssh'
+export { SSHTabComponent, SFTPSession, PortForwardType, SSHTunnelSessionsService } from 'tabby-ssh'
+export type { SFTPFile, SSHSession, ForwardedPortConfig, SSHTunnelSession } from 'tabby-ssh'
 export { BaseTerminalTabComponent } from 'tabby-terminal'
 export { SettingsTabProvider } from 'tabby-settings'
 

@@ -1,14 +1,13 @@
-import { For, Show, createSignal, untrack } from 'solid-js'
+import { Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import {
-    ConnectableProfileProvider, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus, tooltip,
+    ConnectableProfileProvider, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus,
     useActiveModal, useService, useTranslate,
     type ConfigProxy, type FullyDefined, type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     type ProfileProvider, type ProfileSettingsProps,
-    ProfileIcon,
 } from 'tabby-core'
-import { searchIcons } from './icons'
+import { IconField } from './iconField.component'
 import { FormLine } from './settingsForm'
 import './editProfileModal.component.scss'
 
@@ -92,10 +91,6 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
         })
     }
 
-    const [iconBrowserOpen, setIconBrowserOpen] = createSignal(false)
-    const [iconBrowserSearch, setIconBrowserSearch] = createSignal('')
-    const visibleIcons = () => searchIcons(iconBrowserSearch())
-
     const isConnectable = provider instanceof ConnectableProfileProvider
     const canQuickConnect = provider instanceof QuickConnectProfileProvider && defaultsMode === 'disabled'
     const Settings = dynamic(() => provider.settingsComponent as ((p: ProfileSettingsProps<P>) => JSX.Element) | undefined)
@@ -148,42 +143,7 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
 
                         <div class='mb-3'>
                             <label>{t('Icon')}</label>
-                            <div class='input-group'>
-                                <button type='button' class='input-group-text icon-browser-toggle' ref={tooltip(() => t('Browse icons'))}
-                                    onClick={() => setIconBrowserOpen(!iconBrowserOpen())}>
-                                    <i class='fas fa-ellipsis-h' />
-                                </button>
-                                <Typeahead
-                                    class='form-control'
-                                    value={profile().icon ?? ''}
-                                    onChange={v => update(p => { p.icon = v })}
-                                    search={term => searchIcons(term, 10)}
-                                    renderResult={icon => <><i class={`fa-fw ${icon}`} /><span class='ms-2'>{icon}</span></>}
-                                    openOnFocus
-                                />
-                                <div class='input-group-text'>
-                                    <ProfileIcon icon={profile().icon} color={profile().color} />
-                                </div>
-                            </div>
-
-                            <Show when={iconBrowserOpen()}>
-                                <div class='icon-browser'>
-                                    <input class='form-control form-control-sm icon-browser-search' type='text' placeholder='Search icons'
-                                        value={iconBrowserSearch()} onInput={e => setIconBrowserSearch(e.currentTarget.value)} />
-                                    <div class='icon-browser-grid'>
-                                        <For each={visibleIcons()}>{icon =>
-                                            <button type='button' title={icon}
-                                                class={['icon-browser-item', { selected: profile().icon === icon }]}
-                                                onClick={() => {
-                                                    update(p => { p.icon = icon })
-                                                    setIconBrowserOpen(false)
-                                                }}>
-                                                <i class={`fa-fw ${icon}`} />
-                                            </button>
-                                        }</For>
-                                    </div>
-                                </div>
-                            </Show>
+                            <IconField value={profile().icon} color={profile().color} onChange={v => update(p => { p.icon = v })} />
                         </div>
                     </Show>
 
@@ -223,6 +183,12 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                             <option value='close' selected={profile().behaviorOnSessionEnd === 'close'}>{t('Close')}</option>
                         </select>
                     </FormLine>
+
+                    <Show when={!profile().isQuickConnect}>
+                        <FormLine title={t('Reconnect when Tabby starts')} description={t('If it was open when Tabby closed')}>
+                            <Toggle checked={!!profile().reconnectOnStart} onChange={v => update(p => { p.reconnectOnStart = v })} />
+                        </FormLine>
+                    </Show>
 
                     <Show when={isConnectable}>
                         <FormLine title={t('Clear terminal after connection')}>

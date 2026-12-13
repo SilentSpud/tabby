@@ -10,7 +10,7 @@ import { ProfilesSettingsTab } from './components/profilesSettingsTab.component'
 @Injectable()
 export class HotkeySettingsTabProvider extends SettingsTabProvider {
     id = 'hotkeys'
-    icon = 'keyboard'
+    icon = 'nf-fa-keyboard'
     title = this.translate.instant('Hotkeys')
 
     constructor (private translate: TranslateService) { super() }
@@ -25,7 +25,7 @@ export class HotkeySettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class WindowSettingsTabProvider extends SettingsTabProvider {
     id = 'window'
-    icon = 'window-maximize'
+    icon = 'nf-fa-window_maximize'
     title = this.translate.instant('Window')
 
     constructor (private translate: TranslateService) { super() }
@@ -40,7 +40,7 @@ export class WindowSettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class VaultSettingsTabProvider extends SettingsTabProvider {
     id = 'vault'
-    icon = 'key'
+    icon = 'nf-fa-key'
     title = 'Vault'
 
     getComponentType (): ViewComponent<any> {
@@ -53,7 +53,7 @@ export class VaultSettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class ProfilesSettingsTabProvider extends SettingsTabProvider {
     id = 'profiles'
-    icon = 'window-restore'
+    icon = 'nf-fa-window_restore'
     title = this.translate.instant('Profiles & connections')
     prioritized = true
 
@@ -68,7 +68,7 @@ export class ProfilesSettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class ConfigSyncSettingsTabProvider extends SettingsTabProvider {
     id = 'config-sync'
-    icon = 'cloud'
+    icon = 'nf-fa-cloud'
     title = this.translate.instant('Config sync')
 
     constructor (private translate: TranslateService) { super() }

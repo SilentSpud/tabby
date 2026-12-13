@@ -3,9 +3,8 @@ import type { JSX } from '@solidjs/web'
 import {
     PlatformService, ProfilesService, TranslateService, Typeahead, Version, autofocus, useActiveModal, useService, useTranslate,
     type PartialProfileGroup, type Profile, type ProfileGroup, type ProfileProvider,
-    ProfileIcon,
 } from 'tabby-core'
-import { searchIcons } from './icons'
+import { IconField } from './iconField.component'
 import { colorName, searchColors } from './editProfileModal.component'
 
 export interface EditProfileGroupModalProps<G extends ProfileGroup> {
@@ -127,19 +126,7 @@ export function EditProfileGroupModal<G extends ProfileGroup> (props: EditProfil
 
                     <div class='mb-3'>
                         <label>{t('Icon')}</label>
-                        <div class='input-group'>
-                            <Typeahead
-                                class='form-control'
-                                value={group().icon ?? ''}
-                                onChange={v => update(g => { g.icon = v })}
-                                search={term => searchIcons(term, 10)}
-                                renderResult={icon => <><i class={`fa-fw ${icon}`} /><span class='ms-2'>{icon}</span></>}
-                                openOnFocus
-                            />
-                            <div class='input-group-text'>
-                                <ProfileIcon icon={group().icon} color={group().color} />
-                            </div>
-                        </div>
+                        <IconField value={group().icon} color={group().color} onChange={v => update(g => { g.icon = v })} />
                     </div>
 
                     <div class='mb-3'>
@@ -176,7 +163,7 @@ export function EditProfileGroupModal<G extends ProfileGroup> (props: EditProfil
                                     <div class='me-auto' />
                                     <button class='btn btn-link hover-reveal ms-1' aria-label={t('Restore settings to inherited defaults ?')}
                                         onClick={e => { e.stopPropagation(); deleteDefaults(provider) }}>
-                                        <i class='fas fa-trash-arrow-up' />
+                                        <i class='nf nf-fa-trash_arrow_up' />
                                     </button>
                                 </a>
                             }</For>

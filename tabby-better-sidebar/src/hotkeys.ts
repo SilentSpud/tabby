@@ -28,9 +28,9 @@ export const TOGGLE_SIDEBAR_HOTKEY = 'sidebar-plus-toggle-sidebar'
  * lint script reads them through EXTRA_SOURCES, since `name:` is not one of
  * the literal shapes it extracts.
  */
-export const INSERT_NEWLINE_HOTKEY_NAME = 'Insert a line break (Better Sidebar)'
-export const FOCUS_FILTER_HOTKEY_NAME = 'Filter the profiles (Better Sidebar)'
-export const TOGGLE_SIDEBAR_HOTKEY_NAME = 'Show or hide the sidebar (Better Sidebar)'
+export const INSERT_NEWLINE_HOTKEY_NAME = 'Insert a line break'
+export const FOCUS_FILTER_HOTKEY_NAME = 'Filter the sidebar profiles'
+export const TOGGLE_SIDEBAR_HOTKEY_NAME = 'Show or hide the sidebar'
 
 /**
  * A hotkey that inserts a line break in the focused terminal.

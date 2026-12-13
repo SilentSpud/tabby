@@ -80,11 +80,11 @@ export function SidebarPlusTransfers (): JSX.Element {
         <Show when={transfers.entries.length}>
             <div class='sidebar-plus-transfers'>
                 <a class='transfers-header' href='#' onClick={toggle}>
-                    <div class={['fa fa-fw fas me-1', { 'fa-chevron-down': !collapsed(), 'fa-chevron-right': collapsed() }]} />
+                    <div class={['nf nf-fw me-1', { 'nf-fa-chevron_down': !collapsed(), 'nf-fa-chevron_right': collapsed() }]} />
                     <span>{t('Transfers')}</span>
                     <span class={['transfers-count', { active: transfers.activeCount > 0 }]} title={transfers.summaryTitle}>{transfers.summary}</span>
                     <div class='transfer-clear ms-auto' onClick={clear} title={t('Clear the list — running transfers will be cancelled')}>
-                        <div class='fa fa-fw fas fa-broom' />
+                        <div class='nf nf-fw nf-fa-broom' />
                     </div>
                 </a>
                 <Show when={!collapsed()}>
@@ -99,7 +99,7 @@ export function SidebarPlusTransfers (): JSX.Element {
                                 }]}
                                 title={e().tooltip}
                             >
-                                <div class={['fa fa-fw fas transfer-arrow', e().icon]} />
+                                <div class={['nf nf-fw transfer-arrow', e().icon]} />
                                 <span class='transfer-name no-wrap me-auto'>{e().name}</span>
                                 <Show when={e().otherSession}>
                                     <span class='transfer-session no-wrap' title={t('Belongs to another session ({label})', { label: e().sessionLabel })}>{e().sessionLabel}</span>
@@ -129,7 +129,7 @@ export function SidebarPlusTransfers (): JSX.Element {
                                 <span class='transfer-time' title={t('Elapsed time')}>{e().elapsedLabel}</span>
                                 <Show when={(e().state === 'failed' || e().state === 'cancelled') && e().transfer.resume}>
                                     <div class='transfer-resume' onClick={ev => resume(entry, ev)} title={t('Resume this download')}>
-                                        <div class='fa fa-fw fas fa-rotate-right' />
+                                        <div class='nf nf-fw nf-fa-rotate_right' />
                                     </div>
                                 </Show>
                                 <div
@@ -137,7 +137,7 @@ export function SidebarPlusTransfers (): JSX.Element {
                                     onClick={ev => remove(entry, ev)}
                                     title={e().state === 'active' ? t('Cancel this transfer and remove it') : t('Remove from the list')}
                                 >
-                                    <div class='fa fa-fw fas fa-trash' />
+                                    <div class='nf nf-fw nf-fa-trash' />
                                 </div>
                                 <div class='transfer-progress'>
                                     <div class='transfer-progress-fill' style={{ width: `${e().percent}%` }} />

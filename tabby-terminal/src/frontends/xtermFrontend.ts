@@ -3,7 +3,7 @@ import {
     ConfigService, Injector, deepEqual, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
-    binaryStringToBytes, stringToBytes, hostInfo,
+    binaryStringToBytes, stringToBytes, hostInfo, NERD_FONT_MONO_FAMILY,
 } from 'tabby-core'
 import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
@@ -528,6 +528,15 @@ export class XTermFrontend extends Frontend {
 
         this.xterm.open(host)
         this.opened = true
+
+        // The bundled Nerd Font fallback only downloads once something asks for it; glyphs drawn before
+        // then were cached by the WebGL atlas as missing
+        document.fonts?.load(`16px "${NERD_FONT_MONO_FAMILY}"`).then(faces => {
+            if (faces.length && !this.disposed) {
+                this.webGLAddon?.clearTextureAtlas()
+                this.xterm.refresh(0, this.xterm.rows - 1)
+            }
+        }, () => null)
 
         // Work around font loading bugs
         await new Promise(resolve => setTimeout(resolve, this.hostApp.platform === Platform.Web ? 1000 : 0))
@@ -1422,6 +1431,8 @@ export class XTermFrontend extends Frontend {
         const before = new Set(this.canvases())
         this.xterm.loadAddon(addon)
         this.webGLAddon = addon
+        // A tab shown before it was attached asked for recovery; this renderer answers it
+        this.pendingRendererRecovery = false
         // The renderer's canvas is the new one without an xterm-*-layer class. Holding it lets
         // release lose its context without getContext() on canvases, which would create one
         this.webGLCanvas = this.canvases().find(canvas => !before.has(canvas) && !canvas.classList.length)
@@ -1467,7 +1478,7 @@ export class XTermFrontend extends Frontend {
      * tab is hidden and is retried on reactivation or window focus.
      */
     private recoverRenderer (): void {
-        if (!this.pendingRendererRecovery || this.unloaded || !this.canRecoverRenderer()) {
+        if (!this.pendingRendererRecovery || this.unloaded || this.webGLAddon || !this.canRecoverRenderer()) {
             return
         }
         this.pendingRendererRecovery = false

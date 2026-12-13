@@ -130,10 +130,10 @@ export function SelectorModal<T> (props: SelectorModalProps<T>) {
                         </Show>
                         <div class='ms-auto' />
                         <Show when={selected() === i() && canEditSelected()}>
-                            <div class='no-wrap badge text-bg-secondary ms-2'><span>BACKSPACE</span><i class='fas fa-pencil ms-1' /></div>
+                            <div class='no-wrap badge text-bg-secondary ms-2'><span>BACKSPACE</span><i class='nf nf-fa-pencil ms-1' /></div>
                         </Show>
                         <Show when={selected() === i()}>
-                            <div class='no-wrap badge text-bg-secondary ms-2'><span>ENTER</span><i class='fas fa-arrow-right ms-1' /></div>
+                            <div class='no-wrap badge text-bg-secondary ms-2'><span>ENTER</span><i class='nf nf-fa-arrow_right ms-1' /></div>
                         </Show>
                     </a>
                 </>}</For>

@@ -22,6 +22,7 @@ import { HotkeysService } from './services/hotkeys.service'
 import { LocaleService } from './services/locale.service'
 import { CommandService } from './services/commands.service'
 import { ThemesService } from './services/themes.service'
+import { ProfileReconnectService } from './services/profileReconnect.service'
 import { LogService } from './services/log.service'
 
 import { NewTheme } from './theme'
@@ -56,7 +57,10 @@ export { WelcomeTabView } from './components/welcomeTab.view'
 export { RenameTabModal } from './components/renameTabModal.component.tsx'
 export { UnlockVaultModal } from './components/unlockVaultModal.component.tsx'
 export type { UnlockVaultResult } from './components/unlockVaultModal.component.tsx'
-export { FONT_AWESOME_ICONS } from './fontAwesomeIcons'
+export { iconClass, nerdFontNameForFontAwesome, loadNerdFontGlyphs, NERD_FONT_SETS, NERD_FONT_FAMILY, NERD_FONT_MONO_FAMILY } from './icons'
+export type { NerdFontGlyph } from './icons'
+export { IconPicker, IconPickerModal } from './components/iconPicker.component'
+export type { IconPickerProps, IconPickerModalProps } from './components/iconPicker.component'
 
 // Deprecations
 export type { ToolbarButton as IToolbarButton, HotkeyDescription as IHotkeyDescription } from './api'
@@ -102,7 +106,7 @@ async function showProfileSelector (injector: Injector, provider: ProfileProvide
         options.push({
             name: translate.instant('Quick connect'),
             freeInputPattern: translate.instant('Connect to "%s"...'),
-            icon: 'fas fa-arrow-right',
+            icon: 'nf nf-fa-arrow_right',
             description: `(${provider.name.toUpperCase()})`,
             callback: query => {
                 const p = provider.quickConnect(query)
@@ -145,6 +149,9 @@ function bootstrapCore (injector: Injector): void {
     // Eagerly created as before: they react to config changes on their own
     injector.get(LocaleService)
     injector.get(ThemesService)
+
+    const profileReconnect = injector.get(ProfileReconnectService)
+    app.tabsRecovered$.subscribe(() => void profileReconnect.restore())
 
     logger.info('v', platform.getAppVersion())
 

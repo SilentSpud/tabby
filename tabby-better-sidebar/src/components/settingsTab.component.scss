@@ -21,8 +21,7 @@
         opacity: 0.7;
     }
 
-    // The tab strip's styling lives in settingsNav.scss, shared with the
-    // "Better Tabby" host panel — see the note there (piège #56).
+    // The tab strip's styling lives in settingsNav.scss (piège #56).
 
     // A block whose host support is gone: the row stays readable but says
     // plainly that the choice is not the user's any more.
@@ -377,7 +376,7 @@
     // The icon inside a button keeps its distance from the label even if a
     // future Bootstrap drops the `me-*` utilities — the spacing is part of the
     // button here, not of the markup.
-    .btn i.fas {
+    .btn i.nf {
         margin-right: 0.4rem;
     }
 }

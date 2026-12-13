@@ -115,10 +115,10 @@ export interface TransferEntry {
  */
 function iconFor (direction: TransferDirection, state: TransferState): string {
     switch (state) {
-        case 'done': return 'fa-check'
-        case 'cancelled': return 'fa-ban'
-        case 'unsound': return 'fa-circle-exclamation'
-        default: return direction === 'down' ? 'fa-arrow-down' : 'fa-arrow-up'
+        case 'done': return 'nf-fa-check'
+        case 'cancelled': return 'nf-fa-ban'
+        case 'unsound': return 'nf-fa-circle_exclamation'
+        default: return direction === 'down' ? 'nf-fa-arrow_down' : 'nf-fa-arrow_up'
     }
 }
 

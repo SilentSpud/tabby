@@ -155,7 +155,7 @@ They are configured and type-checked, but nobody has seen them work there.
 - [ ] Uninstall works.
 - [ ] Angular-era plugins are listed as incompatible and do not break start-up.
 
-### Sidebar (Better Sidebar)
+### Sidebar
 
 - [ ] Profile tree: groups, drag to reorder, favourites, workspaces, filter (Ctrl-F), notes.
 - [ ] Built-in profiles: no duplicate shells, no dead `ttyS*` serial entries.

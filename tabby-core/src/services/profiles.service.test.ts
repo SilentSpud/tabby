@@ -67,3 +67,18 @@ describe('ProfilesService.refreshConfigProxyForProfile', () => {
         expect(service.refreshConfigProxyForProfile(plain)).toBe(plain)
     })
 })
+
+describe('ProfilesService.newTabParametersForProfile', () => {
+    it('opens no tab for a profile its provider launched without one', async () => {
+        const { service } = profiles([])
+        const launched: any[] = []
+        Object.assign(provider, { launchWithoutTab: async (p: any) => { launched.push(p.name); return p.options.host === 'tunnels' } })
+        try {
+            expect(await service.newTabParametersForProfile({ type: 'ssh', name: 'T', options: { host: 'tunnels' } } as any)).toBeNull()
+            expect(await service.newTabParametersForProfile({ type: 'ssh', name: 'S', options: { host: 'shell' } } as any)).toMatchObject({ inputs: { title: 'S' } })
+            expect(launched).toEqual(['T', 'S'])
+        } finally {
+            delete (provider as any).launchWithoutTab
+        }
+    })
+})

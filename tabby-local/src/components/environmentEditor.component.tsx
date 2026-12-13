@@ -76,7 +76,7 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
                     <button class='btn btn-secondary' onClick={() => {
                         editAndEmit(vars => { vars.splice(i, 1) })
                     }}>
-                        <i class='fas fa-fw fa-trash' />
+                        <i class='nf nf-fw nf-fa-trash' />
                     </button>
                 </div>
             </div>
@@ -84,7 +84,7 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
 
         <div class='d-flex'>
             <button class='btn btn-secondary' onClick={() => setState(s => { s.vars.push({ key: '', value: '' }) })}>
-                <i class='fas fa-plus me-2' />
+                <i class='nf nf-fa-plus me-2' />
                 <span>{t('Add')}</span>
             </button>
 

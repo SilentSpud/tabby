@@ -171,7 +171,7 @@ export function SidebarPlusSftpDock (): JSX.Element {
                 onClick={() => view.hide()}
                 title={i18n.t('Hide the SFTP panel')}
             >
-                <div class='fa fa-fw fas fa-chevron-right' />
+                <div class='nf nf-fw nf-fa-chevron_right' />
             </button>
         </div>
         <div class='sftp-dock-main'>

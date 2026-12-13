@@ -28,7 +28,8 @@ describe('local terminal tab close prompt', () => {
         expect(cancel.boxes[0].buttons).toEqual(['Kill', 'Cancel'])
         expect(await cancel.self.getCurrentProcess()).toEqual({ name: 'sleep' })
 
+        // It asked, so "Ask before closing a tab" doesn't ask again
         const kill = tab(children, 0)
-        expect(await kill.self.canClose()).toBe(true)
+        expect(await kill.self.canClose()).toBe('confirmed')
     })
 })

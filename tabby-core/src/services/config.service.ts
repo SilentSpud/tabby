@@ -453,7 +453,7 @@ export class ConfigService {
                 const p = {
                     id: `ssh:${uuidv4()}`,
                     type: 'ssh',
-                    icon: 'fas fa-desktop',
+                    icon: 'nf nf-fa-desktop',
                     name: c.name,
                     group: c.group ?? undefined,
                     color: c.color,
@@ -473,7 +473,7 @@ export class ConfigService {
                 const p = {
                     id: `serial:${uuidv4()}`,
                     type: 'serial',
-                    icon: 'fas fa-microchip',
+                    icon: 'nf nf-fa-microchip',
                     name: c.name,
                     group: c.group ?? undefined,
                     color: c.color,

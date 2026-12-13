@@ -24,7 +24,7 @@ export function ShowSecretModal (props: ShowSecretModalProps): JSX.Element {
             <div class='input-group w-100'>
                 <input class='form-control' type='text' value={props.secret.value} disabled />
                 <button class='btn btn-secondary' aria-label={t('Copy')} onClick={copySecret}>
-                    <i class='fas fa-copy' />
+                    <i class='nf nf-fa-copy' />
                 </button>
             </div>
         </div>

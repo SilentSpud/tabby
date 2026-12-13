@@ -1,8 +1,4 @@
-// The Font Awesome list is tabby-core's (built in now, so no embedded copy is needed).
-import { FONT_AWESOME_ICONS } from 'tabby-core'
-
-/** Style codes as used by FONT_AWESOME_ICONS: 's' = solid, 'r' = regular, 'b' = brand. */
-const STYLE_PREFIX: Record<string, string> = { s: 'fas', r: 'far', b: 'fab' }
+import { loadNerdFontGlyphs } from 'tabby-core'
 
 /** One searchable icon: `name` is matched against the user's query, `value` is what gets stored as profile/group `icon`. */
 export interface PickerIcon {
@@ -12,7 +8,7 @@ export interface PickerIcon {
      * Extra lowercase search terms matched in addition to `name`, but never
      * shown anywhere (dashboard-icons' upstream aliases, e.g. "claude"/
      * "claude-ai" for the "anthropic" logo). `undefined` for every other
-     * source — Font Awesome and Iconify names are the only term they offer.
+     * source — Nerd Font and Iconify names are the only term they offer.
      */
     searchTerms?: string[]
     /**
@@ -81,13 +77,6 @@ function dashboardIconEntries (data: Record<string, DashboardIconEntry>): Picker
     })
 }
 
-/** Every "{prefix} fa-{name}" class string Tabby's own icon pickers offer, e.g. "fas fa-server". */
-const faEntries: PickerIcon[] = Object.entries(FONT_AWESOME_ICONS)
-    .flatMap(([name, styles]) => styles.map(style => {
-        const value = `${STYLE_PREFIX[style]} fa-${name}`
-        return { name: value, value }
-    }))
-
 let entriesPromise: Promise<PickerIcon[]>|null = null
 
 /**
@@ -99,7 +88,7 @@ let entriesPromise: Promise<PickerIcon[]>|null = null
  * must: `@iconify-json/*` are devDependencies, absent from a user's install,
  * and dashboard-icons has no npm package at all (vendored, see above).
  * dashboard-icons.json gets its own chunk rather than joining "icon-sets":
- * a user who only ever searches Font Awesome/MDI/Tabler names never pays for
+ * a user who only ever searches Nerd Font/MDI/Tabler names never pays for
  * it, and vice versa is not true the other way around — every entry ends up
  * in the same merged, sorted list regardless of which chunk it came from.
  *
@@ -109,7 +98,8 @@ let entriesPromise: Promise<PickerIcon[]>|null = null
  */
 export function loadIconEntries (): Promise<PickerIcon[]> {
     entriesPromise ??= (async () => {
-        const [mdi, tabler, dashboardIcons] = await Promise.all([
+        const [glyphs, mdi, tabler, dashboardIcons] = await Promise.all([
+            loadNerdFontGlyphs(),
             import('@iconify-json/mdi/icons.json'),
             import('@iconify-json/tabler/icons.json'),
             import('./dashboardIcons.json'),
@@ -118,7 +108,7 @@ export function loadIconEntries (): Promise<PickerIcon[]> {
         // the object itself if anything ever loads this through plain CommonJS.
         const unwrap = (mod: any): any => mod.default ?? mod
         return [
-            ...faEntries,
+            ...glyphs.map(g => ({ name: `nf-${g.name}`, value: `nf nf-${g.name}` })),
             ...iconifyEntries(unwrap(mdi)),
             ...iconifyEntries(unwrap(tabler)),
             ...dashboardIconEntries(unwrap(dashboardIcons)),

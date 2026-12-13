@@ -6,7 +6,7 @@ import { ShellSettingsTab } from './components/shellSettingsTab.component'
 @Injectable()
 export class ShellSettingsTabProvider extends SettingsTabProvider {
     id = 'terminal-shell'
-    icon = 'list-ul'
+    icon = 'nf-fa-list_ul'
     title = 'Shell'
 
     constructor (private hostApp: HostAppService) {

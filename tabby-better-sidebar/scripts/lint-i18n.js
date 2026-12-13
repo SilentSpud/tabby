@@ -2,7 +2,7 @@
  * Vérifie que les tables de `src/i18n/` collent aux chaînes sources du code.
  *
  * Adapté du `tools/lint-i18n.js` de tabby-better-vault — contrat dupliqué
- * entre les plugins Better, comme betterPanel.ts. La raison d'être est la
+ * entre les plugins Better. La raison d'être est la
  * même : le mécanisme de traduction de Tabby utilise la chaîne source
  * anglaise comme clé et rend la clé elle-même faute de traduction — une clé
  * désuète ne provoque NI erreur NI avertissement, la phrase retombe juste en

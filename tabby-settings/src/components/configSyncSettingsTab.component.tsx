@@ -134,7 +134,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                             />
                             <Show when={sync().host}>
                                 <button class='btn btn-secondary' aria-label={t('Open')} onClick={openSyncHost}>
-                                    <i class='fas fa-external-link-alt' />
+                                    <i class='nf nf-fa-up_right_from_square' />
                                 </button>
                             </Show>
                         </div>
@@ -155,13 +155,13 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                     <div class='input-group-text'>
                                         <Switch>
                                             <Match when={connectionSuccessful() === null}>
-                                                <i class='fas fa-fw fa-circle-notch fa-spin text-warning' />
+                                                <i class='nf nf-fw nf-fa-circle_notch nf-spin text-warning' />
                                             </Match>
                                             <Match when={connectionSuccessful()}>
-                                                <i class='fas fa-fw fa-check text-success' />
+                                                <i class='nf nf-fw nf-fa-check text-success' />
                                             </Match>
                                             <Match when={connectionSuccessful() === false}>
-                                                <i class='fas fa-fw fa-exclamation-triangle text-danger' />
+                                                <i class='nf nf-fw nf-fa-triangle_exclamation text-danger' />
                                             </Match>
                                         </Switch>
                                     </div>
@@ -182,7 +182,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
 
                     <Show when={sync().token && connectionSuccessful() === false}>
                         <div class='alert alert-danger'>
-                            <i class='fas fa-exclamation-triangle' />
+                            <i class='nf nf-fa-triangle_exclamation' />
                             <span class='ms-2'>{t('Connection failed: {error}', { error: String(connectionError()) })}</span>
                         </div>
                     </Show>
@@ -191,30 +191,30 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                         <FormLine title={t('Configs')} />
                         <Show when={configs()} fallback={
                             <div>
-                                <i class='fas fa-fw fa-circle-notch fa-spin' />
+                                <i class='nf nf-fw nf-fa-circle_notch nf-spin' />
                                 <span class='ms-2'>{t('Loading configs...')}</span>
                             </div>
                         }>{list =>
                             <div class='list-group list-group-light'>
                                 <For each={list()}>{cfg =>
                                     <div class={['list-group-item d-flex align-items-center', { active: isActiveConfig(cfg) }]}>
-                                        <i class={['fas fa-fw text-success', { 'fa-check': isActiveConfig(cfg) }]} />
-                                        <i class='fas fa-fw fa-file' />
+                                        <i class={['nf nf-fw text-success', { 'nf-fa-check': isActiveConfig(cfg) }]} />
+                                        <i class='nf nf-fw nf-fa-file' />
                                         <div class='ms-2 d-flex flex-column align-items-start'>
                                             <div>{cfg.name}</div>
                                             <small class='text-muted'>{t('Modified on {date}', { date: formatDate(cfg.modified_at) })}</small>
                                         </div>
                                         <div class='me-auto' />
                                         <button class={['btn btn-link ms-1', { 'hover-reveal': !isActiveConfig(cfg) }]} onClick={() => uploadAndSync(cfg)}>
-                                            <i class='fas fa-arrow-up' />
+                                            <i class='nf nf-fa-arrow_up' />
                                             <span class='ms-2'>{isActiveConfig(cfg) ? t('Upload') : t('Replace')}</span>
                                         </button>
                                         <button class={['btn btn-link ms-1', { 'hover-reveal': !isActiveConfig(cfg) }]} onClick={() => downloadAndSync(cfg)}>
-                                            <i class='fas fa-arrow-down' />
+                                            <i class='nf nf-fa-arrow_down' />
                                             <span class='ms-2'>{t('Download')}</span>
                                         </button>
                                         <button class={['btn btn-link ms-1', { 'hover-reveal': !isActiveConfig(cfg) }]} onClick={() => deleteConfig(cfg)}>
-                                            <i class='fas fa-trash' />
+                                            <i class='nf nf-fa-trash' />
                                             <span class='ms-2'>{t('Delete')}</span>
                                         </button>
                                     </div>
@@ -223,8 +223,8 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                     e.preventDefault()
                                     uploadAsNew()
                                 }}>
-                                    <i class='fas fa-fw' />
-                                    <i class='fas fa-fw fa-cloud-upload-alt' />
+                                    <i class='nf nf-fw' />
+                                    <i class='nf nf-fw nf-fa-cloud_arrow_up' />
                                     <div class='ms-2'>{t('Upload as a new config')}</div>
                                 </a>
                             </div>

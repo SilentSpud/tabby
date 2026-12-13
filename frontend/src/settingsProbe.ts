@@ -86,7 +86,7 @@ export async function settingsTour (injector: Injector, marker: string): Promise
         await step(page)
     }
     commands.open('profiles')
-    const group = modals.open(EditProfileGroupModal as any, { group: { id: 'new', name: 'Servers', icon: 'fas fa-server' }, providers: [] }, { size: 'lg' })
+    const group = modals.open(EditProfileGroupModal as any, { group: { id: 'new', name: 'Servers', icon: 'nf nf-fa-server' }, providers: [] }, { size: 'lg' })
     await step('group-modal')
     group.dismiss()
     commands.open('hotkeys')

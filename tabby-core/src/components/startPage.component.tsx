@@ -44,11 +44,11 @@ export function StartPage (props: { class?: string }): JSX.Element {
         <footer class='d-flex align-items-center'>
             <div class='btn-group me-auto'>
                 <button class='btn btn-link' onClick={() => homeBase.openGitHub()}>
-                    <i class='fab fa-github' />
+                    <i class='nf nf-fa-github' />
                     <span>GitHub</span>
                 </button>
                 <button class='btn btn-link' onClick={() => homeBase.reportBug()}>
-                    <i class='fas fa-bug' />
+                    <i class='nf nf-fa-bug' />
                     <span>{t('Report a problem')}</span>
                 </button>
             </div>

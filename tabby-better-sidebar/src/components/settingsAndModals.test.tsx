@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flush } from 'solid-js'
-import { ConfigService, Injector, ModalHost, ModalService, ProfilesService } from 'tabby-core'
+import { ConfigService, ModalHost, ModalService, ProfilesService } from 'tabby-core'
 import { mount, Mounted, settle } from '../../../tabby-core/src/ui/test-utils'
 
 vi.mock('../host', () => ({
@@ -20,8 +20,7 @@ import { TunnelsModal } from './tunnelsModal.component'
 import { SnippetsModal } from './snippetsModal.component'
 import { IconPickerModal } from './iconPickerModal.component'
 import { SidebarPlusSettingsTab, SidebarPlusSettingsTabComponent, settingsTabRequest } from './settingsTab.component'
-import { SidebarPlusHostPanel } from './hostPanel.component'
-import { electBetterPanelHost, SIDEBAR_PANEL_TOKEN } from '../betterPanel'
+import { SidebarPlusSettingsTabProvider } from '../settings'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
 
@@ -164,15 +163,15 @@ describe('sidebar modals', () => {
     })
 
     it('IconPickerModal applies a favorite icon to the profile and closes', async () => {
-        const { modals, injector, config } = setup(configStub({ favoriteIcons: ['fas fa-star'] }))
+        const { modals, injector, config } = setup(configStub({ favoriteIcons: ['nf nf-fa-star'] }))
         const profile: any = { id: 'p', name: 'srv' }
         const ref = modals.open(IconPickerModal, { profile })
         await settle()
         ;(document.querySelector('.icon-picker-item') as HTMLElement).click()
         await expect(ref.result).resolves.toBeUndefined()
-        expect(profile.icon).toBe('fas fa-star')
+        expect(profile.icon).toBe('nf nf-fa-star')
         expect(injector.get(ProfilesService).writeProfile).toHaveBeenCalled()
-        expect(config.store.sidebarPlus.recentIcons).toEqual(['fas fa-star'])
+        expect(config.store.sidebarPlus.recentIcons).toEqual(['nf nf-fa-star'])
     })
 })
 
@@ -211,34 +210,10 @@ describe('settings page', () => {
     })
 })
 
-describe('Better Tabby panel', () => {
-    it('elects the lowest weight as host and renders one tab per contribution', async () => {
-        const Mine = () => <div class='mine-page'>sidebar page</div>
-        const Vault = () => <div class='vault-page'>vault page</div>
-        const providers = [
-            { provide: SIDEBAR_PANEL_TOKEN, useValue: { id: 'sidebar', title: 'Better Sidebar', hostWeight: 10, componentType: Mine } },
-            { provide: 'BetterPanelContribution:vault', useValue: { id: 'vault', title: 'Better Vault', hostWeight: 20, componentType: Vault, openRequested: true } },
-        ]
-        const injector = Injector.create({ providers })
-        const election = electBetterPanelHost(injector)
-        expect(election.isHost).toBe(true)
-        expect(election.unified).toBe(true)
-        expect(election.settingsTabId).toBe('better-tabby')
-        expect(election.present.map(p => p.id)).toEqual(['sidebar', 'vault'])
-
-        const alone = electBetterPanelHost(Injector.create({ providers: [providers[0]] }))
-        expect(alone).toMatchObject({ isHost: true, unified: false, settingsTabId: 'better-sidebar' })
-
-        const lower = electBetterPanelHost(Injector.create({ providers: [providers[0], { provide: 'BetterPanelContribution:vault', useValue: { ...providers[1].useValue, hostWeight: 1 } }] }))
-        expect(lower.isHost).toBe(false)
-
-        mounted = mount(() => <SidebarPlusHostPanel />, [], injector)
-        await settle()
-        // The vault asked to be opened first
-        expect(mounted.container.querySelector('.vault-page')).toBeTruthy()
-        expect(mounted.container.querySelector('.mine-page')).toBeNull()
-        ;(mounted.container.querySelector('.nav-link') as HTMLElement).click()
-        await settle()
-        expect(mounted.container.querySelector('.sidebar-plus-host-page.wide .mine-page')).toBeTruthy()
+describe('settings tab provider', () => {
+    it('is the plain Sidebar tab', () => {
+        const provider = new SidebarPlusSettingsTabProvider()
+        expect(provider).toMatchObject({ id: 'sidebar', title: 'Sidebar' })
+        expect(provider.getComponentType()).toBe(SidebarPlusSettingsTab)
     })
 })

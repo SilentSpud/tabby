@@ -1766,7 +1766,7 @@ export class SidebarPlusSftpBrowserComponent extends SftpPanelBase {
             // Kept from the gesture this replaced: without it, dragging a
             // directory to the desktop does nothing and says nothing, and the
             // setting that governs it is undiscoverable.
-            this.notices.notice(this.i18n.t('Dragging folders out is disabled — enable it in Settings → Better Sidebar'))
+            this.notices.notice(this.i18n.t('Dragging folders out is disabled — enable it in Settings → Sidebar'))
             return
         }
         this.dragOutIntent = item.fullPath

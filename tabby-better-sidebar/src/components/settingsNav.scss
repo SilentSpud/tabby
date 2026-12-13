@@ -1,8 +1,4 @@
-// The tab strip shared by the plugin's settings page and the "Better Tabby"
-// host panel — a top-level class on purpose (piège #56): nested under one
-// page's root class it would silently not apply in the other. Imported as a
-// side-effect by BOTH components; webpack loads the module once whichever
-// shows first.
+// The settings page's tab strip, a top-level class on purpose (piège #56).
 //
 // Bootstrap's `.nav-tabs` ships with Tabby but its default palette assumes a
 // light card behind it, so the colours are restated in the same
@@ -56,10 +52,4 @@
 // attribute selector.
 settings-tab-body:has(> .sidebar-plus-wide-page) {
     max-width: 1600px;
-}
-
-// Inside the shared "Better Tabby" panel, the other plugins' pages keep the
-// width Tabby gives them: only this plugin's own page is laid out for more.
-.sidebar-plus-host-page:not(.wide) {
-    max-width: 600px;
 }
