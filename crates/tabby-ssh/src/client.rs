@@ -540,6 +540,7 @@ impl SshManager {
             keepalive_interval: secs(config.keepalive_interval_seconds),
             keepalive_max: config.keepalive_count_max.unwrap_or(3),
             nodelay: true,
+            window_size: sftp::CHANNEL_WINDOW,
             ..Default::default()
         });
         let handler = ClientHandler {
@@ -999,11 +1000,17 @@ impl SshManager {
         Ok(id)
     }
 
-    pub async fn sftp_file_read(&self, file_id: u32, len: usize) -> Result<Vec<u8>> {
+    /// `offset`: see [`sftp::read`].
+    pub async fn sftp_file_read(
+        &self,
+        file_id: u32,
+        len: usize,
+        offset: Option<u64>,
+    ) -> Result<Vec<u8>> {
         let slot = self.inner.file(file_id)?;
         let mut f = slot.lock().await;
         let f = f.as_mut().ok_or_else(|| Error::new("closed", "file is closed"))?;
-        sftp::read(f, len.clamp(1, 16 * 1024 * 1024)).await
+        sftp::read(f, len.clamp(1, sftp::MAX_READ_LEN), offset).await
     }
 
     pub async fn sftp_file_write(&self, file_id: u32, data: &[u8]) -> Result<()> {

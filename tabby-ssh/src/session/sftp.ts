@@ -6,6 +6,9 @@ import { applyPermissions, destinationPermissions, publishUpload } from './sftpP
 // SSH_FXF_EXCL in SFTP v3. russh accepts this flag but does not export it.
 const OPEN_EXCLUSIVE = 0x20
 
+// Smaller downloads just start over; this saves them the stat a resume compares against
+const RESUMABLE_SIZE = 1024 * 1024
+
 export interface SFTPFile {
     name: string
     fullPath: string
@@ -23,11 +26,12 @@ class SFTPFileHandle {
         private inner: russh.SFTPFile|null,
     ) { }
 
-    async read (): Promise<Uint8Array> {
+    /** `offset`: where to read from, when not where the last read stopped */
+    async read (offset?: number): Promise<Uint8Array> {
         if (!this.inner) {
             return Promise.resolve(new Uint8Array(0))
         }
-        return asPlainBytes(await this.inner.read(256 * 1024))
+        return asPlainBytes(await this.inner.read(256 * 1024, offset))
     }
 
     async write (chunk: Uint8Array): Promise<void> {
@@ -175,23 +179,54 @@ export class SFTPSession {
         }
     }
 
+    /**
+     * Writes `path` into `transfer`, after the bytes it already holds. One that fails or is
+     * cancelled gets a `resume`.
+     */
     async download (path: string, transfer: FileDownload): Promise<void> {
-        this.logger.info('Downloading', path)
+        const origin = transfer.getSize() >= RESUMABLE_SIZE ? await this.stat(path).catch(() => null) : null
+        await this.downloadFrom(path, transfer, origin)
+    }
+
+    /** `origin`: the remote file as the first attempt found it */
+    private async downloadFrom (path: string, transfer: FileDownload, origin: SFTPFile|null): Promise<void> {
+        let offset = transfer.getStartOffset()
+        this.logger.info('Downloading', path, offset ? `from ${offset}` : '')
+        let handle: SFTPFileHandle|undefined
         try {
-            const handle = await this.open(path, russh.OPEN_READ)
+            handle = await this.open(path, russh.OPEN_READ)
             while (true) {
-                const chunk = await handle.read()
+                if (transfer.isCancelled()) {
+                    throw new Error('Download cancelled')
+                }
+                const chunk = await handle.read(offset || undefined)
+                offset = 0
                 if (!chunk.length) {
                     break
                 }
                 await transfer.write(chunk)
             }
             transfer.close()
-            handle.close()
+            handle.close().catch(() => null)
         } catch (e) {
+            handle?.close().catch(() => null)
             transfer.setStatus(e instanceof Error ? e.message : String(e))
             transfer.cancel()
+            if (origin) {
+                transfer.resume = () => this.resumeDownload(path, transfer, origin)
+            }
             throw e
+        }
+    }
+
+    /** Continues after what `previous` wrote if the remote file is unchanged, else starts over */
+    private async resumeDownload (path: string, previous: FileDownload, origin: SFTPFile): Promise<void> {
+        previous.resume = null
+        const now = await this.stat(path)
+        const unchanged = now.size === origin.size && now.modified.getTime() === origin.modified.getTime()
+        const next = await previous.reopen(now.size, unchanged)
+        if (next) {
+            await this.downloadFrom(path, next, unchanged ? origin : now)
         }
     }
 

@@ -548,8 +548,9 @@ pub async fn sftp_file_read(
     state: State<'_, SshManager>,
     file_id: u32,
     length: usize,
+    offset: Option<u64>,
 ) -> Result<Response> {
-    Ok(Response::new(state.sftp_file_read(file_id, length).await?))
+    Ok(Response::new(state.sftp_file_read(file_id, length, offset).await?))
 }
 
 /// Raw body with the id in the `x-sftp-file-id` header, or JSON `{ id, data }`.

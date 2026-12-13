@@ -54,9 +54,10 @@ function metadata (raw: RawMetadata): SFTPMetadata {
 export class SFTPFile {
     constructor (readonly fileId: number) { }
 
-    /** Up to `n` bytes; empty at end of file. */
-    async read (n: number): Promise<Uint8Array> {
-        return toBytes(await call<ArrayBuffer | number[]>('sftp_file_read', { fileId: this.fileId, length: n }))
+    /** Up to `n` bytes; empty at end of file. `offset` jumps there first and drops the read-ahead. */
+    async read (n: number, offset?: number): Promise<Uint8Array> {
+        const args = offset === undefined ? { fileId: this.fileId, length: n } : { fileId: this.fileId, length: n, offset }
+        return toBytes(await call<ArrayBuffer | number[]>('sftp_file_read', args))
     }
 
     async writeAll (data: Uint8Array): Promise<void> {

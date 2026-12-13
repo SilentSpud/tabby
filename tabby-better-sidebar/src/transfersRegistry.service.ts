@@ -304,7 +304,8 @@ export class SidebarPlusTransfersService extends ReactiveController {
                 elapsedLabel: formatDuration(0),
                 etaLabel: '',
                 startedAtMs: now,
-                lastBytes: 0,
+                // A resumed download starts with the bytes the interrupted one wrote
+                lastBytes: transfer.getCompletedBytes(),
                 lastTickAt: now,
                 failureReason: '',
                 handsOver,

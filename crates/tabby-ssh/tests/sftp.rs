@@ -49,13 +49,13 @@ async fn sftp_operations() {
     }
     m.sftp_file_flush(f).await.unwrap();
     m.sftp_file_close(f).await.unwrap();
-    assert!(m.sftp_file_read(f, 10).await.is_err(), "closed handle");
+    assert!(m.sftp_file_read(f, 10, None).await.is_err(), "closed handle");
     assert_eq!(std::fs::read(p("dir/file")).unwrap(), data);
 
     let f = m.sftp_open(sftp, &p("dir/file"), READ, None).await.unwrap();
     let mut back = Vec::new();
     loop {
-        let chunk = m.sftp_file_read(f, 70_000).await.unwrap();
+        let chunk = m.sftp_file_read(f, 70_000, None).await.unwrap();
         if chunk.is_empty() {
             break;
         }
@@ -67,7 +67,7 @@ async fn sftp_operations() {
 
     // A huge requested length (IPC input) is clamped, not allocated up front
     let f = m.sftp_open(sftp, &p("dir/file"), READ, None).await.unwrap();
-    let chunk = m.sftp_file_read(f, usize::MAX / 2).await.unwrap();
+    let chunk = m.sftp_file_read(f, usize::MAX / 2, None).await.unwrap();
     assert!(!chunk.is_empty() && chunk.len() <= tabby_ssh::sftp::MAX_READ_LEN);
     m.sftp_file_close(f).await.unwrap();
 
@@ -169,6 +169,49 @@ async fn sftp_operations() {
     assert!(m.sftp_stat(sftp, base).await.is_err());
 }
 
+/// Pipelined reads of a file bigger than the read-ahead, from an offset, and a close with reads
+/// still in flight.
+#[tokio::test]
+async fn sftp_offsets_and_cancelled_reads() {
+    require_sshd!();
+    let sshd = Sshd::start();
+    let m = SshManager::new();
+    let (id, _events) = login(&m, &sshd).await;
+    let ch = m.open_session_channel(id).await.unwrap();
+    let (on_event, _sftp_events) = sink::<SftpEvent>();
+    let sftp = m.sftp_start(ch, on_event).await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let path = std::fs::canonicalize(root.path()).unwrap().join("big");
+    let remote = path.to_str().unwrap();
+    let data: Vec<u8> = (0..(24u32 << 20)).map(|i| (i * 31 % 251) as u8).collect();
+    std::fs::write(&path, &data).unwrap();
+
+    let f = m.sftp_open(sftp, remote, READ, None).await.unwrap();
+    let head = m.sftp_file_read(f, 1 << 20, None).await.unwrap();
+    assert_eq!(head, data[..1 << 20]);
+    // Resume as a download would: from an offset, then sequentially to the end.
+    let offset = 13_000_017;
+    let mut back = m.sftp_file_read(f, 300_000, Some(offset)).await.unwrap();
+    loop {
+        let chunk = m.sftp_file_read(f, 256 * 1024, None).await.unwrap();
+        if chunk.is_empty() {
+            break;
+        }
+        back.extend(chunk);
+    }
+    assert!(back == data[offset as usize..], "data after the offset differs");
+    assert!(m.sftp_file_read(f, 10, Some(data.len() as u64 + 5)).await.unwrap().is_empty());
+    m.sftp_file_close(f).await.unwrap();
+
+    // Closed with read-ahead outstanding; the session carries on.
+    let f = m.sftp_open(sftp, remote, READ, None).await.unwrap();
+    m.sftp_file_read(f, 1000, None).await.unwrap();
+    m.sftp_file_close(f).await.unwrap();
+    let f = m.sftp_open(sftp, remote, READ, None).await.unwrap();
+    assert_eq!(m.sftp_file_read(f, 5000, Some(77)).await.unwrap(), data[77..5077]);
+    m.sftp_file_close(f).await.unwrap();
+}
+
 #[tokio::test]
 async fn sftp_closed_on_disconnect() {
     require_sshd!();
@@ -182,7 +225,7 @@ async fn sftp_closed_on_disconnect() {
     m.disconnect(id).await.unwrap();
     assert!(matches!(recv(&mut sftp_events).await, SftpEvent::Closed));
     if let Ok(f) = f {
-        assert!(m.sftp_file_read(f, 10).await.is_err());
+        assert!(m.sftp_file_read(f, 10, None).await.is_err());
     }
 }
 
@@ -220,7 +263,7 @@ async fn sftp_throughput() {
     let f = m.sftp_open(sftp, &remote, READ, None).await.unwrap();
     let mut total = 0;
     loop {
-        let chunk = m.sftp_file_read(f, CHUNK).await.unwrap();
+        let chunk = m.sftp_file_read(f, CHUNK, None).await.unwrap();
         if chunk.is_empty() {
             break;
         }
@@ -232,7 +275,7 @@ async fn sftp_throughput() {
 
     let local = base.join("local");
     let port = sshd.port.to_string();
-    let key = sshd.key("id_ed25519");
+    let key = sshd.path("id_ed25519").to_str().unwrap().to_string();
     let scp = |from: String, to: String| {
         let start = std::time::Instant::now();
         let ok = std::process::Command::new("scp")

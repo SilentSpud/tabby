@@ -386,6 +386,8 @@ test('sftp', async () => {
     plugin.on('sftp_file_read', () => enc('xyz').buffer)
     assert.equal(dec(await file.read(3)), 'xyz')
     assert.deepEqual(plugin.callsOf('sftp_file_read')[0].args, { fileId: 11, length: 3 })
+    await file.read(3, 7)
+    assert.deepEqual(plugin.callsOf('sftp_file_read')[1].args, { fileId: 11, length: 3, offset: 7 })
     await file.flush()
     await file.shutdown()
     assert.deepEqual(plugin.callsOf('sftp_file_close')[0].args, { fileId: 11 })

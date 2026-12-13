@@ -177,6 +177,17 @@ sidebar-plus-transfers {
         white-space: nowrap;
     }
 
+    .transfer-resume {
+        flex: 0 0 auto;
+        font-size: .6rem;
+        padding: 0 .1rem;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--theme-primary, #0d6efd);
+        }
+    }
+
     .transfer-arrow {
         font-size: .6rem;
         opacity: .7;

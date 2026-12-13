@@ -308,6 +308,7 @@ const fr_FR: Record<string, string> = {
     'Elapsed time': 'Temps écoulé',
     'Cancel this transfer and remove it': 'Annuler ce transfert et le retirer',
     'Remove from the list': 'Retirer de la liste',
+    'Resume this download': 'Reprendre ce téléchargement',
 
     // transfers.component.ts — confirmations
     'Cancel "{name}" while it is running?': 'Annuler « {name} » en cours ?',

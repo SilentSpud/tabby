@@ -66,6 +66,18 @@ export abstract class FileTransfer {
         this.completed = completed
     }
 
+    /**
+     * Set by the transfer's source while an interrupted transfer can be picked up again; starts
+     * that as a new transfer.
+     */
+    resume: (() => Promise<void>)|null = null
+
+    /** For a transfer that continues an earlier one: the bytes that one already moved */
+    protected startAt (bytes: number): void {
+        this.completedBytes = bytes
+        this.lastChunkStartTime = Date.now()
+    }
+
     protected increaseProgress (bytes: number): void {
         if (!bytes) {
             return
@@ -86,6 +98,19 @@ export abstract class FileTransfer {
 
 export abstract class FileDownload extends FileTransfer {
     abstract write (buffer: Uint8Array): Promise<void>
+
+    /** Bytes the destination already holds; the source sends what follows them */
+    getStartOffset (): number {
+        return 0
+    }
+
+    /**
+     * A new transfer of `size` bytes into the same destination, kept and continued when `append`
+     * (from scratch if it holds no more than a part), else overwritten. Null where it can't be.
+     */
+    async reopen (_size: number, _append: boolean): Promise<FileDownload|null> {
+        return null
+    }
 }
 
 export abstract class DirectoryDownload extends FileTransfer {
