@@ -65,7 +65,7 @@ FROM --platform=$BUILDPLATFORM oven/bun:1 AS webapp
 WORKDIR /src
 COPY --from=webapp-manifests /src/ ./
 RUN bun install --frozen-lockfile
-COPY Cargo.toml tsconfig.base.json ./
+COPY Cargo.toml tsconfig*.json ./
 COPY frontend/ frontend/
 COPY plugins/ plugins/
 COPY locale/ locale/

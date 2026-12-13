@@ -4,7 +4,7 @@
 !Cargo.toml
 !package.json
 !bun.lock
-!tsconfig.base.json
+!tsconfig*.json
 !patches
 !frontend
 !plugins
