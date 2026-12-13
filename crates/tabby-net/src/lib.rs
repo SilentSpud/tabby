@@ -1,6 +1,7 @@
 //! TCP streams for telnet, SSH port forwards, X11 and SOCKS dynamic forwards.
 //!
-//! * `tcp_connect` opens a TCP (or, on Unix, a Unix-domain) socket as a stream (CONTRACTS.md §2.1).
+//! * `tcp_connect` opens a TCP socket, a Unix-domain socket or a Windows named pipe as a stream
+//!   (CONTRACTS.md §2.1).
 //! * `tcp_listen` binds a listener. Each incoming connection is announced on `onConnection` as
 //!   `{event:"connection", data:{pendingId, remoteAddress, remotePort, targetAddress?, targetPort?}}`
 //!   and becomes a stream once the frontend calls `tcp_accept({pendingId, onData, onEvent})`, or is
@@ -71,8 +72,9 @@ tabby_stream::impl_ipc_error_serialize!(NetError);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectTarget {
     Tcp { host: String, port: u16 },
-    /// A Unix-domain socket (X11 `/tmp/.X11-unix/X0`). Unix only.
-    Unix { path: String },
+    /// A Unix-domain socket (X11 `/tmp/.X11-unix/X0`, QEMU consoles) on Unix, a named pipe
+    /// (`\\.\pipe\name`, Hyper-V/VirtualBox COM ports) on Windows.
+    Local { path: String },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -87,6 +89,72 @@ pub struct Connected {
     pub local_address: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub local_port: Option<u16>,
+}
+
+impl Connected {
+    fn local(id: StreamId) -> Self {
+        Self { id, remote_address: None, remote_port: None, local_address: None, local_port: None }
+    }
+}
+
+/// Checks that `path` names a pipe on this machine: `\\.\pipe\<name>`, nothing that Win32 path
+/// normalization could turn into a file or device (`..`, `/`) or a pipe on another host.
+pub fn validate_pipe_path(path: &str) -> Result<&str, NetError> {
+    const PREFIX: &str = r"\\.\pipe\";
+    let name = path
+        .get(..PREFIX.len())
+        .filter(|p| p.eq_ignore_ascii_case(PREFIX))
+        .map(|_| &path[PREFIX.len()..])
+        .ok_or_else(|| NetError::InvalidArgs(format!("pipe path must start with {PREFIX}")))?;
+    if name.is_empty() || name.contains('/') || name.contains('\0') || name.split('\\').any(|c| c == "." || c == "..") {
+        return Err(NetError::InvalidArgs(format!("invalid pipe name: {path}")));
+    }
+    Ok(path)
+}
+
+/// How long to keep retrying a pipe whose instances are all taken.
+#[cfg(windows)]
+const PIPE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[cfg(windows)]
+async fn open_named_pipe(path: &str) -> Result<tokio::net::windows::named_pipe::NamedPipeClient, NetError> {
+    const ERROR_PIPE_BUSY: i32 = 231;
+    let path = validate_pipe_path(path)?;
+    let deadline = tokio::time::Instant::now() + PIPE_BUSY_TIMEOUT;
+    loop {
+        match tokio::net::windows::named_pipe::ClientOptions::new().open(path) {
+            Ok(pipe) => return Ok(pipe),
+            // Single-instance servers (Hyper-V, VirtualBox) stay busy until the last client lets go.
+            Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY) && tokio::time::Instant::now() < deadline => {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+}
+
+/// Reads a pipe the server closed as end of stream rather than an error, as a socket's FIN reads.
+#[cfg(windows)]
+struct PipeHangupIsEof<R>(R);
+
+#[cfg(windows)]
+impl<R: tokio::io::AsyncRead + Unpin> tokio::io::AsyncRead for PipeHangupIsEof<R> {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        const ERROR_BROKEN_PIPE: i32 = 109;
+        const ERROR_PIPE_NOT_CONNECTED: i32 = 233;
+        match std::pin::Pin::new(&mut self.0).poll_read(cx, buf) {
+            std::task::Poll::Ready(Err(e))
+                if matches!(e.raw_os_error(), Some(ERROR_BROKEN_PIPE | ERROR_PIPE_NOT_CONNECTED)) =>
+            {
+                std::task::Poll::Ready(Ok(()))
+            }
+            other => other,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
@@ -205,20 +273,24 @@ impl Net {
                     })
                 }
                 #[cfg(unix)]
-                ConnectTarget::Unix { path } => {
+                ConnectTarget::Local { path } => {
+                    if path.is_empty() {
+                        return Err(NetError::InvalidArgs("path must not be empty".into()));
+                    }
                     let socket = tokio::net::UnixStream::connect(&path).await?;
                     let (rd, wr) = socket.into_split();
-                    Ok(Connected {
-                        id: self.spawn(rd, wr, sink)?,
-                        remote_address: None,
-                        remote_port: None,
-                        local_address: None,
-                        local_port: None,
-                    })
+                    Ok(Connected::local(self.spawn(rd, wr, sink)?))
                 }
-                #[cfg(not(unix))]
-                ConnectTarget::Unix { .. } => {
-                    Err(NetError::Unsupported("Unix sockets are not supported on this platform".into()))
+                #[cfg(windows)]
+                ConnectTarget::Local { path } => {
+                    let pipe = open_named_pipe(&path).await?;
+                    let (rd, wr) = tokio::io::split(pipe);
+                    let rd = PipeHangupIsEof(rd);
+                    Ok(Connected::local(self.spawn(rd, wr, sink)?))
+                }
+                #[cfg(not(any(unix, windows)))]
+                ConnectTarget::Local { .. } => {
+                    Err(NetError::Unsupported("local sockets are not supported on this platform".into()))
                 }
             }
         };

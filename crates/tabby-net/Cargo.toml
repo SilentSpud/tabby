@@ -1,7 +1,7 @@
 [package]
 name = "tabby-net"
 version = "0.1.0"
-description = "TCP (and Unix socket) connect/listen streams for telnet, SSH forwards, X11 and SOCKS dynamic forwards"
+description = "TCP, Unix socket and Windows named pipe connect/listen streams for telnet, SSH forwards, X11 and SOCKS dynamic forwards"
 edition = "2024"
 license.workspace = true
 rust-version = "1.92"

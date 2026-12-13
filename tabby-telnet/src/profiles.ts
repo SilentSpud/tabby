@@ -1,7 +1,8 @@
-import { Injectable, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
+import { HostAppService, Injectable, NewTabParameters, PartialProfile, Platform, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
 import { TelnetProfileSettingsComponent } from './components/telnetProfileSettings.component'
 import { TelnetTabComponent } from './components/telnetTab.component'
-import { TelnetProfile } from './session'
+import { examplePipePath, TelnetProfile } from './session'
+
 
 @Injectable({ providedIn: 'root' })
 export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetProfile> {
@@ -13,6 +14,8 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
         options: {
             host: null,
             port: 23,
+            transport: 'tcp',
+            pipePath: null,
             inputMode: 'local-echo',
             outputMode: null,
             inputNewlines: null,
@@ -23,10 +26,13 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
         clearServiceMessagesOnConnect: false,
     }
 
-    constructor (private translate: TranslateService) { super() }
+    constructor (
+        private translate: TranslateService,
+        private hostApp: HostAppService,
+    ) { super() }
 
     async getBuiltinProfiles (): Promise<PartialProfile<TelnetProfile>[]> {
-        return [
+        const profiles: PartialProfile<TelnetProfile>[] = [
             {
                 id: `telnet:template`,
                 type: 'telnet',
@@ -56,6 +62,22 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
                 isTemplate: true,
             },
         ]
+        // The web backend has no local pipes to reach
+        if (this.hostApp.platform !== Platform.Web) {
+            profiles.push({
+                id: `pipe:template`,
+                type: 'telnet',
+                name: this.translate.instant('Named pipe / Unix socket'),
+                icon: 'fas fa-network-wired',
+                options: {
+                    transport: 'pipe',
+                    pipePath: examplePipePath(this.hostApp.platform),
+                },
+                isBuiltin: true,
+                isTemplate: true,
+            })
+        }
+        return profiles
     }
 
     async getNewTabParameters (profile: TelnetProfile): Promise<NewTabParameters<TelnetTabComponent>> {
@@ -70,6 +92,9 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
     }
 
     getDescription (profile: TelnetProfile): string {
+        if (profile.options.transport === 'pipe') {
+            return profile.options.pipePath ?? ''
+        }
         return profile.options.host ? `${profile.options.host}:${profile.options.port}` : ''
     }
 
@@ -97,6 +122,9 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
     }
 
     intoQuickConnectString (profile: TelnetProfile): string | null {
+        if (profile.options.transport === 'pipe') {
+            return null
+        }
         let s = profile.options.host
         if (profile.options.port !== 23) {
             s = `${s}:${profile.options.port}`

@@ -1,6 +1,6 @@
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
-import { Injector, Backend, LogService, TcpConnection, concatBytes, stringToBytes } from 'tabby-core'
+import { Injector, Backend, HostAppService, LogService, Platform, TcpConnection, TcpConnectOptions, concatBytes, stringToBytes } from 'tabby-core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor } from 'tabby-terminal'
 import { Subject, Observable, Subscription } from 'rxjs'
 
@@ -9,9 +9,15 @@ export interface TelnetProfile extends ConnectableTerminalProfile {
     options: TelnetProfileOptions
 }
 
+export type TelnetTransport = 'tcp' | 'pipe'
+
 export interface TelnetProfileOptions extends StreamProcessingOptions, LoginScriptsOptions {
     host: string
     port: number | null
+    /** `pipe` connects to {@link pipePath} instead of host:port (raw socket profiles, desktop only) */
+    transport?: TelnetTransport
+    /** Windows named pipe (`\\.\pipe\com1`) or Unix-domain socket (`/tmp/qemu-serial.sock`) */
+    pipePath?: string | null
     input: InputProcessingOptions,
 }
 
@@ -55,6 +61,24 @@ class UnescapeFFMiddleware extends SessionMiddleware {
     }
 }
 
+/** What a telnet profile connects to, for the backend and for messages */
+export function telnetTarget (options: TelnetProfileOptions): TcpConnectOptions {
+    if (options.transport === 'pipe') {
+        return { path: options.pipePath ?? '' }
+    }
+    return { host: options.host, port: options.port ?? 23 }
+}
+
+export function describeTelnetTarget (options: TelnetProfileOptions): string {
+    const target = telnetTarget(options)
+    return 'path' in target ? target.path : target.host
+}
+
+/** Where a pipe usually lives on this platform, as a placeholder */
+export function examplePipePath (platform: Platform): string {
+    return platform === Platform.Windows ? '\\\\.\\pipe\\com1' : '/tmp/serial.sock'
+}
+
 export class TelnetSession extends BaseSession {
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
 
@@ -62,6 +86,7 @@ export class TelnetSession extends BaseSession {
     private socket: TcpConnection|null = null
     private socketSubscriptions: Subscription[] = []
     private backend: Backend
+    private hostApp: HostAppService
     private streamProcessor: TerminalStreamProcessor
     private telnetProtocol = false
     private lastWidth = 0
@@ -73,8 +98,11 @@ export class TelnetSession extends BaseSession {
         injector: Injector,
         public profile: TelnetProfile,
     ) {
-        super(injector.get(LogService).create(`telnet-${profile.options.host}-${profile.options.port}`))
+        super(injector.get(LogService).create(profile.options.transport === 'pipe'
+            ? `telnet-pipe-${profile.options.pipePath}`
+            : `telnet-${profile.options.host}-${profile.options.port}`))
         this.backend = injector.get(Backend)
+        this.hostApp = injector.get(HostAppService)
         this.streamProcessor = new TerminalStreamProcessor(profile.options)
         this.middleware.push(this.streamProcessor)
         this.middleware.push(new InputProcessor(profile.options.input))
@@ -82,14 +110,15 @@ export class TelnetSession extends BaseSession {
     }
 
     async start (): Promise<void> {
-        this.emitServiceMessage(`Connecting to ${this.profile.options.host}`)
+        this.emitServiceMessage(`Connecting to ${describeTelnetTarget(this.profile.options)}`)
 
         let socket: TcpConnection
         try {
-            socket = this.socket = await this.backend.streams.openTcp({
-                host: this.profile.options.host,
-                port: this.profile.options.port ?? 23,
-            })
+            // A profile synced from the desktop must not hand a local path to a web gateway
+            if (this.profile.options.transport === 'pipe' && this.hostApp.platform === Platform.Web) {
+                throw new Error('Pipes are not available in the browser')
+            }
+            socket = this.socket = await this.backend.streams.openTcp(telnetTarget(this.profile.options))
         } catch (err) {
             this.emitServiceMessage(colors.bgRed.black(' X ') + ` Socket error: ${err.message ?? err}`)
             this.destroy()
