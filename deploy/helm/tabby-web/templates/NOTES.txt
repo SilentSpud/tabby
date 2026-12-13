@@ -1,0 +1,13 @@
+Tabby Web is starting; the first start runs the database migrations.
+
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "tabby-web.fullname" . }} 8080:{{ .Values.service.port }}
+  then open http://127.0.0.1:8080/
+{{- end }}
+
+After your first login, make yourself the first administrator:
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "tabby-web.fullname" . }} -- tabby user set-staff <username> true --superuser

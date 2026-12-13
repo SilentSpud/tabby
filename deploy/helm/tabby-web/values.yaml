@@ -1,0 +1,185 @@
+# Tabby Web. Every variable from the README's environment table has a value here; a value left empty (or null)
+# isn't set, so the server's own default applies. A new variable goes here too (AGENTS.md: Configuration).
+
+image:
+  repository: ghcr.io/silentspud/tabby-web
+  # Defaults to the chart's appVersion
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# More than one replica needs an external database, and sticky sessions for the gateway limits, which each
+# process counts on its own (docs/DEPLOYMENT.md: Gateway access and limits)
+replicaCount: 1
+
+# SECRET_KEY: signs sessions and CSRF tokens. Left empty, the chart generates one and keeps it across upgrades
+secretKey: ""
+
+database:
+  # DATABASE_URL: mysql://, mariadb://, postgres:// or postgresql://. No database is bundled: point this at an
+  # existing MariaDB, MySQL or Postgres server (or an operator's), or put DATABASE_URL in existingSecret.
+  url: ""
+
+# SQLite on a PersistentVolumeClaim at /data, for a single small instance: sets DATABASE_URL to
+# sqlite:////data/tabby.sqlite3 when database.url is empty, and forces one replica with the Recreate strategy
+persistence:
+  enabled: false
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+
+# An existing Secret whose keys are variable names (SECRET_KEY, DATABASE_URL, SOCIAL_AUTH_GITHUB_SECRET...),
+# loaded after the chart's own Secret, so its keys win
+existingSecret: ""
+
+config:
+  # PORT; the Service and probes follow it
+  port: 8080
+  # DEBUG
+  debug: null
+  # FRONTEND_URL, BACKEND_URL: split deployments
+  frontendUrl: ""
+  backendUrl: ""
+  # CORS_EXTRA_URL
+  corsExtraUrl: ""
+  # SESSION_COOKIE_DOMAIN
+  sessionCookieDomain: ""
+  # APP_ORIGIN, SITE_ORIGIN: the Tabby app on its own origin
+  appOrigin: ""
+  siteOrigin: ""
+  # HTTP_HEADER_TIMEOUT, HTTP_BODY_TIMEOUT (seconds; 0 is off)
+  httpHeaderTimeout: null
+  httpBodyTimeout: null
+  # HSTS_MAX_AGE, HSTS_INCLUDE_SUBDOMAINS
+  hstsMaxAge: null
+  hstsIncludeSubdomains: null
+  # CSP_GATEWAY_SOURCES
+  cspGatewaySources: ""
+  # GITHUB_ELIGIBLE_SPONSORSHIPS, GITHUB_SPONSORS_MIN_PAYMENT: seed the roles on first start only
+  githubEligibleSponsorships: ""
+  githubSponsorsMinPayment: ""
+  # RUST_LOG
+  rustLog: ""
+  # LEPTOS_* are set in the image; override them through extraEnv only if you know why
+
+gateway:
+  # CONNECTION_GATEWAY_TLS_INSECURE
+  tlsInsecure: null
+  # CONNECTION_GATEWAY_REQUIRE_LOGIN
+  requireLogin: null
+  # CONNECTION_GATEWAY_AUTH_CA, _CERTIFICATE, _KEY: PEM files from an existing Secret, mounted at /certs.
+  # A key left empty isn't mounted
+  authSecret: ""
+  authCaKey: ""
+  authCertificateKey: ""
+  authKeyKey: ""
+
+# Login providers (README: Authentication providers). Secrets go into the chart's Secret; or leave them empty
+# and put SOCIAL_AUTH_*_SECRET into existingSecret
+auth:
+  github:
+    key: ""
+    secret: ""
+  gitlab:
+    key: ""
+    secret: ""
+    apiUrl: ""
+  google:
+    key: ""
+    secret: ""
+  microsoftGraph:
+    key: ""
+    secret: ""
+  azureadTenant:
+    key: ""
+    secret: ""
+    tenantId: ""
+  auth0:
+    domain: ""
+    key: ""
+    secret: ""
+    groupsClaim: ""
+  oidc:
+    endpoint: ""
+    key: ""
+    secret: ""
+    name: ""
+    groupsClaim: ""
+
+extraEnv: []
+extraEnvFrom: []
+extraVolumes: []
+extraVolumeMounts: []
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  # The gateway relay is a WebSocket (/api/1/gateways/connect) that idles with SSH sessions: raise the proxy's
+  # read timeout, e.g. nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  annotations: {}
+  hosts:
+    - host: tabby.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+# Matches the image's tabby user; the entrypoint changes nothing when it doesn't start as root
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Startup covers migrations; liveness never touches the database, so an outage doesn't restart every pod
+startupProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  periodSeconds: 5
+  failureThreshold: 60
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  periodSeconds: 10
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+terminationGracePeriodSeconds: 30
+
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
