@@ -270,6 +270,8 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
       TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
+      # Step `if:` can't read secrets
+      HAS_PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN != '' }}
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -334,14 +336,15 @@ jobs:
 
     - name: Upload packages to packagecloud.io
       uses: TykTechnologies/packagecloud-action@7add92bc6a06914be404cf7fa00a6ccb302e6ac5 # main
-      if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+      if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.PACKAGECLOUD_REPO != '' && env.HAS_PACKAGECLOUD_TOKEN == 'true'
       env:
         PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
       with:
-        repo: 'eugeny/tabby'
+        repo: ${{ vars.PACKAGECLOUD_REPO }}
         dir: 'dist'
-        rpmvers: 'el/9 el/8 ol/6 ol/7'
-        debvers: 'ubuntu/bionic ubuntu/focal ubuntu/hirsute ubuntu/impish ubuntu/jammy ubuntu/kinetic ubuntu/noble ubuntu/oracular debian/jessie debian/stretch debian/buster debian/bullseye debian/bookworm debian/trixie debian/forky debian/duke debian/sid'
+        # Only releases that ship webkit2gtk 4.1
+        rpmvers: 'el/10'
+        debvers: 'ubuntu/jammy ubuntu/noble ubuntu/resolute debian/bookworm debian/trixie debian/forky debian/sid'
 
     - uses: actions/upload-artifact@v4
       name: Upload AppImage
