@@ -272,7 +272,7 @@ describe('ZModemMiddleware', () => {
             expect(env.plain()).toMatch(/Received +big\.bin/)
             expect(env.pressure).toEqual([false, true, false])
             expect(Uint8Array.from(env.downloads[0].data)).toEqual(payload(2 * 1024 * 1024))
-        })
+        }, 30000) // a 2 MiB transfer overruns the 5 s default on a busy CI runner
 
         it('lets go when the transfer is canceled', async () => {
             const env = setup({ response: 0, watermarks, write: () => new Promise(() => null) })

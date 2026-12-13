@@ -323,13 +323,10 @@ impl TestStream {
         let mut events = Vec::new();
         let deadline = tokio::time::Instant::now() + TIMEOUT;
         loop {
+            // Events first: an event's output is already queued, but one sent before some output
+            // (sshd's exit-status) must not be overtaken by it.
             tokio::select! {
                 biased;
-                Some(d) = self.data.recv() => {
-                    m.streams().ack(self.id, d.len());
-                    self.received += d.len();
-                    out.extend(d);
-                }
                 Some(e) = self.events.recv() => {
                     // Output before an event is sent before it (chunks end at events).
                     while self.received < e.position as usize {
@@ -344,6 +341,11 @@ impl TestStream {
                     if closed {
                         return (out, events);
                     }
+                }
+                Some(d) = self.data.recv() => {
+                    m.streams().ack(self.id, d.len());
+                    self.received += d.len();
+                    out.extend(d);
                 }
                 _ = tokio::time::sleep_until(deadline) => panic!(
                     "timed out; output so far: {:?}, events: {events:?}",
