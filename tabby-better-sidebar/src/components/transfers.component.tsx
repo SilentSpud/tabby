@@ -52,6 +52,15 @@ export function SidebarPlusTransfers (): JSX.Element {
         transfers.remove(entry)
     }
 
+    /** The continuation shows up as a line of its own, so this one goes. */
+    const resume = (entry: TransferEntry, event: MouseEvent) => {
+        event.preventDefault()
+        event.stopPropagation()
+        const run = entry.transfer.resume
+        transfers.remove(entry)
+        run?.().catch(error => console.warn(`[better-sidebar] resuming ${entry.name} failed`, error))
+    }
+
     /** Asks before clearing when something is still running, because clearing cancels it. */
     const clear = async (event: MouseEvent) => {
         event.preventDefault()
@@ -118,6 +127,11 @@ export function SidebarPlusTransfers (): JSX.Element {
                                     <span class='transfer-eta' title={t('Estimated time remaining')}>~{e().etaLabel}</span>
                                 </Show>
                                 <span class='transfer-time' title={t('Elapsed time')}>{e().elapsedLabel}</span>
+                                <Show when={(e().state === 'failed' || e().state === 'cancelled') && e().transfer.resume}>
+                                    <div class='transfer-resume' onClick={ev => resume(entry, ev)} title={t('Resume this download')}>
+                                        <div class='fa fa-fw fas fa-rotate-right' />
+                                    </div>
+                                </Show>
                                 <div
                                     class='transfer-remove'
                                     onClick={ev => remove(entry, ev)}

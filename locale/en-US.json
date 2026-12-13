@@ -720,6 +720,8 @@
   "Restore settings to inherited defaults ?": "Restore settings to inherited defaults ?",
   "Restore terminal history": "Restore terminal history",
   "Restore terminal tabs on app start": "Restore terminal tabs on app start",
+  "Resume": "Resume",
+  "Resume this download": "Resume this download",
   "Retry": "Retry",
   "Reuse session for multiple tabs": "Reuse session for multiple tabs",
   "Right": "Right",

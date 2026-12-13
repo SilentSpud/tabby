@@ -277,6 +277,7 @@ const zh_CN: Record<string, string> = {
     'Elapsed time': '已用时间',
     'Cancel this transfer and remove it': '取消此传输并将其移除',
     'Remove from the list': '从列表中移除',
+    'Resume this download': '继续此下载',
 
     // transfers.component.ts — confirmations
     'Cancel "{name}" while it is running?': '在“{name}”运行时取消它？',

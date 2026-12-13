@@ -283,6 +283,7 @@ const de_DE: Record<string, string> = {
     'Elapsed time': 'Verstrichene Zeit',
     'Cancel this transfer and remove it': 'Diese Übertragung abbrechen und entfernen',
     'Remove from the list': 'Aus der Liste entfernen',
+    'Resume this download': 'Diesen Download fortsetzen',
 
     // transfers.component.ts — confirmations
     'Cancel "{name}" while it is running?': 'Laufende Übertragung „{name}“ abbrechen?',

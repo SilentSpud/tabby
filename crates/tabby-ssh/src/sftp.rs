@@ -7,11 +7,11 @@ use std::task::{Context, Poll};
 
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg};
-use russh_sftp::client::SftpSession;
 use russh_sftp::client::fs::{File, Metadata};
+use russh_sftp::client::{Config, SftpSession};
 use russh_sftp::protocol::{FileType, OpenFlags};
 use serde::Serialize;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 use crate::error::{Error, Result};
 
@@ -57,6 +57,33 @@ impl From<&Metadata> for SftpMetadata {
             atime: m.atime,
             mtime: m.mtime,
         }
+    }
+}
+
+/// SSH channel window of every channel of a connection. russh's 2 MiB default held SFTP downloads
+/// to ~40 MB/s on a 20 ms link; russh grants window as data arrives, so this bounds no buffer.
+pub const CHANNEL_WINDOW: u32 = 8 << 20;
+
+/// Requests kept in flight per open file. russh-sftp pipelines them and hands the data back in
+/// file order; reads are as long as the server allows (255 KiB on OpenSSH), writes 32 KiB.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Window {
+    pub reads: usize,
+    pub writes: usize,
+}
+
+impl Default for Window {
+    /// 8 MiB of reads to match [`CHANNEL_WINDOW`]; 64 writes is OpenSSH's `sftp -R` default.
+    fn default() -> Self {
+        Self { reads: 32, writes: 64 }
+    }
+}
+
+pub fn session_config(window: Window) -> Config {
+    Config {
+        max_concurrent_reads: window.reads.max(1),
+        max_concurrent_writes: window.writes.max(1),
+        ..Config::default()
     }
 }
 
@@ -106,7 +133,9 @@ pub async fn start(
         on_end: std::sync::Mutex::new(Some(Box::new(on_closed))),
         ended: AtomicBool::new(false),
     };
-    let session = SftpSession::new(stream).await.map_err(Error::sftp)?;
+    let session = SftpSession::new_with_config(stream, session_config(Window::default()))
+        .await
+        .map_err(Error::sftp)?;
     // Large transfers can take a while per request on slow links.
     session.set_timeout(60);
     Ok(session)
@@ -183,7 +212,12 @@ pub async fn open(
 pub const MAX_READ_LEN: usize = 16 * 1024 * 1024;
 
 /// Reads up to `len` bytes (at most [`MAX_READ_LEN`]); an empty result means end of file.
-pub async fn read(file: &mut File, len: usize) -> Result<Vec<u8>> {
+/// `offset` moves there first (to resume a download) and drops the read-ahead, so sequential
+/// reads leave it out.
+pub async fn read(file: &mut File, len: usize, offset: Option<u64>) -> Result<Vec<u8>> {
+    if let Some(offset) = offset {
+        file.seek(std::io::SeekFrom::Start(offset)).await?;
+    }
     let len = len.min(MAX_READ_LEN);
     let mut buf = vec![0u8; len];
     let mut filled = 0;
@@ -266,7 +300,180 @@ pub type FileSlot = Arc<tokio::sync::Mutex<Option<File>>>;
 
 #[cfg(test)]
 mod tests {
-    use super::{is_plain_entry_name, server_command};
+    use super::*;
+    use bytes::Bytes;
+    use russh_sftp::protocol::{Data, Handle, Packet, StatusCode, Version};
+    use std::sync::Mutex;
+    use tokio::io::DuplexStream;
+    use tokio::sync::mpsc;
+
+    /// Bytes a fake server returns per read, so a file takes many requests.
+    const SERVED: usize = 4096;
+
+    #[derive(Default)]
+    struct Remote {
+        content: Vec<u8>,
+        /// Most replies the server held at once, i.e. requests the client had in flight.
+        max_batch: usize,
+    }
+
+    /// An SFTP server over an in-memory pipe that holds read and write replies and sends each
+    /// batch in reverse, the way replies from a busy server can overtake each other.
+    fn fake_server(stream: DuplexStream, remote: Arc<Mutex<Remote>>) {
+        let (mut rd, mut wr) = tokio::io::split(stream);
+        let (tx, mut rx) = mpsc::unbounded_channel::<Packet>();
+        tokio::spawn(async move {
+            while let Ok(len) = rd.read_u32().await {
+                let mut buf = vec![0; len as usize];
+                if rd.read_exact(&mut buf).await.is_err() {
+                    break;
+                }
+                let Ok(packet) = Packet::try_from(&mut Bytes::from(buf)) else { break };
+                if tx.send(packet).is_err() {
+                    break;
+                }
+            }
+        });
+        tokio::spawn(async move {
+            let mut held = Vec::<Packet>::new();
+            let mut handles = 0u32;
+            loop {
+                let packet = tokio::select! {
+                    p = rx.recv() => match p { Some(p) => p, None => break },
+                    _ = tokio::time::sleep(std::time::Duration::from_millis(2)), if !held.is_empty() => {
+                        {
+                            let mut r = remote.lock().unwrap();
+                            r.max_batch = r.max_batch.max(held.len());
+                        }
+                        for p in held.drain(..).rev() {
+                            let bytes = Bytes::try_from(p).unwrap();
+                            if wr.write_all(&bytes).await.is_err() {
+                                return;
+                            }
+                        }
+                        continue;
+                    }
+                };
+                let ok = |id| Packet::status(id, StatusCode::Ok, "", "en-US");
+                let reply = match packet {
+                    Packet::Init(_) => Packet::Version(Version::new()),
+                    Packet::Open(o) => {
+                        handles += 1;
+                        Packet::Handle(Handle {
+                            id: o.id,
+                            handle: format!("h{handles}").as_bytes().into(),
+                        })
+                    }
+                    Packet::Close(c) => ok(c.id),
+                    Packet::Read(r) => {
+                        let state = remote.lock().unwrap();
+                        let content = &state.content;
+                        let start = r.offset as usize;
+                        held.push(if start >= content.len() {
+                            Packet::error(r.id, StatusCode::Eof)
+                        } else {
+                            let end = content.len().min(start + (r.len as usize).min(SERVED));
+                            Packet::Data(Data { id: r.id, data: content[start..end].to_vec() })
+                        });
+                        continue;
+                    }
+                    Packet::Write(w) => {
+                        let mut state = remote.lock().unwrap();
+                        let content = &mut state.content;
+                        let end = w.offset as usize + w.data.len();
+                        if content.len() < end {
+                            content.resize(end, 0);
+                        }
+                        content[w.offset as usize..end].copy_from_slice(&w.data);
+                        held.push(ok(w.id));
+                        continue;
+                    }
+                    other => Packet::error(other.get_request_id(), StatusCode::OpUnsupported),
+                };
+                if wr.write_all(&Bytes::try_from(reply).unwrap()).await.is_err() {
+                    return;
+                }
+            }
+        });
+    }
+
+    async fn connect(content: Vec<u8>) -> (SftpSession, Arc<Mutex<Remote>>) {
+        let (client, server) = tokio::io::duplex(1 << 20);
+        let remote = Arc::new(Mutex::new(Remote { content, max_batch: 0 }));
+        fake_server(server, remote.clone());
+        let window = Window { reads: 8, writes: 8 };
+        let s = SftpSession::new_with_config(client, session_config(window)).await.unwrap();
+        (s, remote)
+    }
+
+    fn pattern(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i * 31 % 251) as u8).collect()
+    }
+
+    const READ: u32 = 1;
+    const WRITE_CREATE: u32 = 2 | 8;
+
+    #[tokio::test]
+    async fn pipelined_reads_come_back_in_file_order() {
+        let data = pattern(300_000);
+        let (s, remote) = connect(data.clone()).await;
+        let mut f = open(&s, "/f", READ, None).await.unwrap();
+        let mut back = Vec::new();
+        loop {
+            let chunk = read(&mut f, 50_001, None).await.unwrap();
+            if chunk.is_empty() {
+                break;
+            }
+            back.extend(chunk);
+        }
+        assert_eq!(back, data);
+        assert!(remote.lock().unwrap().max_batch > 1, "reads were not pipelined");
+    }
+
+    #[tokio::test]
+    async fn reads_from_an_offset() {
+        let data = pattern(100_000);
+        let (s, _) = connect(data.clone()).await;
+        let mut f = open(&s, "/f", READ, None).await.unwrap();
+        // Jump around mid-stream too, with read-ahead outstanding.
+        for offset in [0, 1, 4095, 4096, 77_777, 99_999, 100_000, 150_000, 5] {
+            let got = read(&mut f, 10_000, Some(offset)).await.unwrap();
+            let o = (offset as usize).min(data.len());
+            assert_eq!(got, data[o..data.len().min(o + 10_000)], "offset {offset}");
+        }
+        // Without an offset reading carries on where the last one stopped.
+        assert_eq!(read(&mut f, 100, None).await.unwrap(), data[10_005..10_105]);
+    }
+
+    #[tokio::test]
+    async fn pipelined_writes_land_in_order() {
+        let data = pattern(500_000);
+        let (s, remote) = connect(Vec::new()).await;
+        let mut f = open(&s, "/f", WRITE_CREATE, None).await.unwrap();
+        for chunk in data.chunks(70_000) {
+            write_all(&mut f, chunk).await.unwrap();
+        }
+        f.shutdown().await.unwrap();
+        let r = remote.lock().unwrap();
+        assert!(r.content == data, "content differs");
+        assert!(r.max_batch > 1, "writes were not pipelined");
+    }
+
+    #[tokio::test]
+    async fn closing_with_reads_in_flight_leaves_the_session_usable() {
+        let data = pattern(200_000);
+        let (s, _) = connect(data.clone()).await;
+        // Dropped, and closed, with read-ahead still unanswered: the late replies are ignored.
+        let mut f = open(&s, "/f", READ, None).await.unwrap();
+        read(&mut f, 10_000, None).await.unwrap();
+        drop(f);
+        let mut f = open(&s, "/f", READ, None).await.unwrap();
+        read(&mut f, 10_000, None).await.unwrap();
+        f.shutdown().await.unwrap();
+
+        let mut f = open(&s, "/f", READ, None).await.unwrap();
+        assert_eq!(read(&mut f, 200_000, None).await.unwrap(), data);
+    }
 
     #[test]
     fn blank_server_command_means_the_subsystem() {

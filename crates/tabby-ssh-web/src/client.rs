@@ -617,7 +617,7 @@ impl WebSsh {
                 let mut f = slot.lock().await;
                 let f = f.as_mut().ok_or_else(|| Error::closed("file is closed"))?;
                 Ok(Reply::Bytes(
-                    sftp::read(f, arg::<usize>(a, "length")?.max(1)).await?,
+                    sftp::read(f, arg::<usize>(a, "length")?.max(1), arg(a, "offset")?).await?,
                 ))
             }
             "sftp_file_write" => {
@@ -757,6 +757,7 @@ impl WebSsh {
         // Keepalives are ours (see `keepalive`): russh's own need tokio's timer.
         let ssh_config = Arc::new(client::Config {
             preferred: algorithms::preferred(&config.preferred.unwrap_or_default()),
+            window_size: sftp::CHANNEL_WINDOW,
             ..Default::default()
         });
         let connect = async {

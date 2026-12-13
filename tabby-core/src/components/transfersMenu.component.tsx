@@ -7,6 +7,7 @@ import timesIcon from '../icons/times.svg?raw'
 import checkIcon from '../icons/check.svg?raw'
 import downloadIcon from '../icons/download.svg?raw'
 import uploadIcon from '../icons/upload.svg?raw'
+import resumeIcon from '../icons/resume.svg?raw'
 import './transfersMenu.component.scss'
 
 export interface TransfersMenuProps {
@@ -49,6 +50,13 @@ export function TransfersMenu (props: TransfersMenuProps) {
             transfer.cancel()
         }
         props.onTransfersChange(props.transfers.filter(x => x !== transfer))
+    }
+
+    /** The continuation shows up as a transfer of its own */
+    const resumeTransfer = (transfer: FileTransfer) => {
+        const resume = transfer.resume
+        props.onTransfersChange(props.transfers.filter(x => x !== transfer))
+        resume?.().catch(error => console.warn('Resuming', transfer.getName(), 'failed:', error))
     }
 
     const removeAll = async () => {
@@ -97,6 +105,15 @@ export function TransfersMenu (props: TransfersMenuProps) {
                         </Show>
                     </div>
                 </div>
+                <Show when={(tick(), transfer.isCancelled() && transfer.resume)}>
+                    <button
+                        class='btn btn-link'
+                        aria-label={t('Resume')}
+                        ref={tooltip(() => t('Resume'))}
+                        onClick={e => { e.stopPropagation(); resumeTransfer(transfer) }}
+                        innerHTML={resumeIcon}
+                    />
+                </Show>
                 <button
                     class='btn btn-link'
                     onClick={e => { e.stopPropagation(); removeTransfer(transfer) }}

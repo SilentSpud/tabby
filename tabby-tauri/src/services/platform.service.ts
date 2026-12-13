@@ -283,7 +283,7 @@ export class TauriPlatformService extends PlatformService {
             }
             filePath = result
         }
-        const transfer = new TauriFileDownload(filePath, mode, size, this.backend)
+        const transfer = new TauriFileDownload(filePath, mode, size, this.backend, t => this.fileTransferStarted.next(t))
         await transfer.open()
         this.fileTransferStarted.next(transfer)
         return transfer
@@ -404,14 +404,32 @@ class TauriFileDownload extends FileDownload {
         private mode: number,
         private size: number,
         private backend: Backend,
+        /** Shows a transfer that `reopen()` starts */
+        private publish: (transfer: FileTransfer) => void = () => null,
+        private startOffset = 0,
     ) {
         super()
         this.setTotalSize(size)
+        this.startAt(startOffset)
     }
 
     async open (): Promise<void> {
-        // Create or truncate
-        await this.backend.fs.writeFile(this.filePath, new Uint8Array(0), { mode: this.mode })
+        if (!this.startOffset) {
+            // Create or truncate
+            await this.backend.fs.writeFile(this.filePath, new Uint8Array(0), { mode: this.mode })
+        }
+    }
+
+    getStartOffset (): number {
+        return this.startOffset
+    }
+
+    async reopen (size: number, append: boolean): Promise<FileDownload|null> {
+        const held = append ? await this.backend.fs.stat(this.filePath).then(s => s.size).catch(() => 0) : 0
+        const next = new TauriFileDownload(this.filePath, this.mode, size, this.backend, this.publish, held < size ? held : 0)
+        await next.open()
+        this.publish(next)
+        return next
     }
 
     getName (): string {
