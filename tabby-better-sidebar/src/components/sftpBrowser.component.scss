@@ -41,7 +41,7 @@ sidebar-plus-sftp-browser .sftp-tool {
 
 // The favorite star says "this folder is saved" by its own fill and colour —
 // the gold of the tree's favorite profiles — rather than by a button state.
-sidebar-plus-sftp-browser .sftp-favorites-button .fa-star.fas {
+sidebar-plus-sftp-browser .sftp-favorites-button .nf-fa-star {
     color: #e8b923;
 }
 
@@ -332,7 +332,7 @@ sidebar-plus-sftp-browser .sftp-header-row {
         font-size: .75em;
         margin-left: .15rem;
         opacity: .8;
-        // fa-fw reserves 1.25em; too wide next to a 3.9rem "Size" track.
+        // nf-fw reserves 1.25em; too wide next to a 3.9rem "Size" track.
         width: auto;
     }
 }

@@ -163,15 +163,15 @@ describe('sidebar modals', () => {
     })
 
     it('IconPickerModal applies a favorite icon to the profile and closes', async () => {
-        const { modals, injector, config } = setup(configStub({ favoriteIcons: ['fas fa-star'] }))
+        const { modals, injector, config } = setup(configStub({ favoriteIcons: ['nf nf-fa-star'] }))
         const profile: any = { id: 'p', name: 'srv' }
         const ref = modals.open(IconPickerModal, { profile })
         await settle()
         ;(document.querySelector('.icon-picker-item') as HTMLElement).click()
         await expect(ref.result).resolves.toBeUndefined()
-        expect(profile.icon).toBe('fas fa-star')
+        expect(profile.icon).toBe('nf nf-fa-star')
         expect(injector.get(ProfilesService).writeProfile).toHaveBeenCalled()
-        expect(config.store.sidebarPlus.recentIcons).toEqual(['fas fa-star'])
+        expect(config.store.sidebarPlus.recentIcons).toEqual(['nf nf-fa-star'])
     })
 })
 

@@ -48,9 +48,9 @@ describe('toCdkDragDrop', () => {
 
 describe('dragPreview', () => {
     it('renders icon, name and the extra count', () => {
-        const el = dragPreview('profile-drag-preview', 'fas fa-server', '#f00', 'web-1', 2)
+        const el = dragPreview('profile-drag-preview', 'nf nf-fa-server', '#f00', 'web-1', 2)
         expect(el.className).toBe('profile-drag-preview')
-        expect(el.querySelector('i')!.className).toContain('fa-server')
+        expect(el.querySelector('i')!.className).toContain('nf-fa-server')
         expect(el.textContent).toContain('web-1')
         expect(el.querySelector('.drag-count')!.textContent).toBe('+2')
     })

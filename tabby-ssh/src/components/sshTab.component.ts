@@ -1,6 +1,5 @@
-import * as russh from '../russh'
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession, SSHSessionTransferState } from '../session/ssh'
@@ -54,7 +53,6 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         injector: Injector,
         public ssh: SSHService,
         private modals: ModalService,
-        private profilesService: ProfilesService,
         private sshMultiplexer: SSHMultiplexerService,
     ) {
         super(injector)
@@ -109,56 +107,22 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     }
 
     async setupOneSession (injector: Injector, profile: SSHProfile, multiplex = true): Promise<SSHSession> {
-        let session = await this.sshMultiplexer.getSession(profile)
-        if (multiplex && session && profile.options.reuseSession) {
+        const prepared = await this.sshMultiplexer.prepareSession(injector, profile, {
+            multiplex,
+            connectJumpHost: (jumpProfile, jumpMultiplex) => this.setupOneSession(this.injector, jumpProfile, jumpMultiplex),
+            onJumpChannelError: (err, jumpProfile) => {
+                // A failure on a reused connection is retried on a fresh one first
+                if (!multiplex || !this.reusedSession) {
+                    this.notifications.error(
+                        this.translate.instant(_('Could not set up port forward on {host}'), { host: jumpProfile.name }),
+                        String(err),
+                    )
+                }
+            },
+        })
+        const session = prepared.session
+        if (prepared.reused) {
             this.reusedSession = true
-        } else {
-            session = new SSHSession(injector, profile)
-
-            if (profile.options.jumpHost) {
-                const jumpConnection = (await this.profilesService.getProfiles()).find(x => x.id === profile.options.jumpHost)
-
-                if (!jumpConnection) {
-                    throw new Error(`${profile.options.host}: jump host "${profile.options.jumpHost}" not found in your config`)
-                }
-
-                // The non-multiplexed retry must not pick the same (possibly dead) jump connection from the cache again
-                const jumpSession = await this.setupOneSession(
-                    this.injector,
-                    this.profilesService.getConfigProxyForProfile<SSHProfile>(jumpConnection),
-                    multiplex,
-                )
-
-                jumpSession.ref()
-                session.willDestroy$.subscribe(() => jumpSession.unref())
-                jumpSession.willDestroy$.subscribe(() => {
-                    if (session?.open) {
-                        session.destroy()
-                    }
-                })
-
-                if (!(jumpSession.ssh instanceof russh.AuthenticatedSSHClient)) {
-                    throw new Error('Jump session is not authenticated yet somehow')
-                }
-
-                try {
-                    session.jumpChannel = await jumpSession.ssh.openTCPForwardChannel({
-                        addressToConnectTo: profile.options.host,
-                        portToConnectTo: profile.options.port ?? 22,
-                        originatorAddress: '127.0.0.1',
-                        originatorPort: 0,
-                    })
-                } catch (err) {
-                    // A failure on a reused connection is retried on a fresh one first
-                    if (!multiplex || !this.reusedSession) {
-                        this.notifications.error(
-                            this.translate.instant(_('Could not set up port forward on {host}'), { host: jumpConnection.name }),
-                            err.toString(),
-                        )
-                    }
-                    throw err
-                }
-            }
         }
 
         this.attachSSHSessionHandlers(session)

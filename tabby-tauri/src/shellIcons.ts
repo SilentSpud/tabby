@@ -42,7 +42,7 @@ const wslIconMap: Record<string, string> = {
     'docker-desktop-data': svg('docker'),
 }
 
-/** Maps an icon key to inline SVG; anything else (e.g. `fas fa-terminal`) passes through */
+/** Maps an icon key to inline SVG; anything else (e.g. `nf nf-fa-terminal`) passes through */
 export function resolveShellIcon (key?: string|null): string|undefined {
     if (!key) {
         return undefined

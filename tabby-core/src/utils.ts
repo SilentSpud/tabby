@@ -1,5 +1,6 @@
 import { _ } from './ui/i18n'
 import { hostInfo } from './hostInfo'
+import { NERD_FONT_MONO_FAMILY } from './nerdFont/families'
 
 export const WIN_BUILD_CONPTY_SUPPORTED = 17692
 export const WIN_BUILD_CONPTY_STABLE = 18309
@@ -24,6 +25,8 @@ export function getCSSFontFamily (config: any): string {
     if (config.terminal.fallbackFont) {
         fonts.push(config.terminal.fallbackFont)
     }
+    // Bundled, so prompts and TUIs drawing Nerd Font glyphs work without a patched font installed
+    fonts.push(NERD_FONT_MONO_FAMILY)
     fonts.push('monospace-fallback')
     fonts.push('monospace')
     fonts = fonts.map(x => `"${x}"`)

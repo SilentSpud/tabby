@@ -61,7 +61,7 @@ export function ColorSchemeSelector (props: ColorSchemeSelectorProps): JSX.Eleme
             }</Show>
 
             <div class='input-group mb-3'>
-                <div class='input-group-text'><i class='fas fa-fw fa-search' /></div>
+                <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
                 <input
                     class='form-control'
                     type='search'
@@ -81,7 +81,7 @@ export function ColorSchemeSelector (props: ColorSchemeSelectorProps): JSX.Eleme
                         onClick={() => props.onChange(scheme)}
                     >
                         <div class='d-flex w-100 align-items-center'>
-                            <i class={['fas', 'fa-fw', { 'fa-check': props.value?.name === scheme.name }]} />
+                            <i class={['nf', 'nf-fw', { 'nf-fa-check': props.value?.name === scheme.name }]} />
                             <div class='ms-2' />
                             <div class='me-auto'>{scheme.name}</div>
                         </div>

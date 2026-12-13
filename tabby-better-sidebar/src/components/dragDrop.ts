@@ -70,7 +70,7 @@ export function dragPreview (className: string, icon: string|null|undefined, col
         iconBox.innerHTML = icon
     } else {
         const i = document.createElement('i')
-        i.className = `icon fa-fw ${icon ?? ''}`
+        i.className = `icon nf-fw ${icon ?? ''}`
         if (color) {
             i.style.color = color
         }

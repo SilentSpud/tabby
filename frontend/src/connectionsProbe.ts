@@ -87,7 +87,7 @@ async function probeSSH (injector: Injector, spec: ProbeSpec, steps: Steps): Pro
     tab.sendInput('echo "ui-conn says $((6 * 7))"\r')
     await waitFor('command output', () => output.text().includes('ui-conn says 42'))
     steps.sshCommandOutput = 'ui-conn says 42'
-    steps.toolbarStatus = !!hostOf(tab).querySelector('.terminal-toolbar .fa-circle.text-success')
+    steps.toolbarStatus = !!hostOf(tab).querySelector('.terminal-toolbar .nf-fa-circle.text-success')
     await screenshotPause(spec, 'ssh-terminal')
 
     // SFTP panel from the toolbar

@@ -84,19 +84,19 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                         <div class='hover-reveal'>
                             <Dropdown placement='bottom-end'>
                                 <Dropdown.Toggle class='btn btn-link btn-sm'>
-                                    <i class='fas fa-fw fa-cog' />
+                                    <i class='nf nf-fw nf-fa-gear' />
                                 </Dropdown.Toggle>
                                 <Dropdown.Menu>
                                     <Dropdown.Item active={!script().isRegex} onSelect={() => updateScript(index, s => { s.isRegex = false })}>
-                                        <i class={['fas', 'fa-fw', { 'fa-check': !script().isRegex }]} />
+                                        <i class={['nf', 'nf-fw', { 'nf-fa-check': !script().isRegex }]} />
                                         <span>{t('Exact match')}</span>
                                     </Dropdown.Item>
                                     <Dropdown.Item active={!!script().isRegex} onSelect={() => updateScript(index, s => { s.isRegex = true })}>
-                                        <i class={['fas', 'fa-fw', { 'fa-check': !!script().isRegex }]} />
+                                        <i class={['nf', 'nf-fw', { 'nf-fa-check': !!script().isRegex }]} />
                                         <span>{t('Regex')}</span>
                                     </Dropdown.Item>
                                     <Dropdown.Item active={!!script().optional} onSelect={() => updateScript(index, s => { s.optional = !s.optional })}>
-                                        <i class={['fas', 'fa-fw', { 'fa-check': !!script().optional }]} />
+                                        <i class={['nf', 'nf-fw', { 'nf-fa-check': !!script().optional }]} />
                                         <span>{t('Optional')}</span>
                                     </Dropdown.Item>
                                 </Dropdown.Menu>
@@ -109,7 +109,7 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                             disabled={index === 0}
                             onClick={() => moveScript(index, -1)}
                         >
-                            <i class='fas fa-fw fa-arrow-up' />
+                            <i class='nf nf-fw nf-fa-arrow_up' />
                         </button>
                         <button
                             class='btn btn-link btn-sm hover-reveal'
@@ -118,10 +118,10 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                             disabled={index === scripts().length - 1}
                             onClick={() => moveScript(index, 1)}
                         >
-                            <i class='fas fa-fw fa-arrow-down' />
+                            <i class='nf nf-fw nf-fa-arrow_down' />
                         </button>
                         <button class='btn btn-link btn-sm hover-reveal' onClick={() => deleteScript(index)}>
-                            <i class='fas fa-fw fa-trash-alt' />
+                            <i class='nf nf-fw nf-fa-trash_can' />
                         </button>
                     </div>
                 </div>
@@ -129,7 +129,7 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
         </div>
 
         <button class='btn btn-secondary mt-2' onClick={addScript}>
-            <i class='fas fa-plus' />
+            <i class='nf nf-fa-plus' />
             <span>{t('New item')}</span>
         </button>
     </div>

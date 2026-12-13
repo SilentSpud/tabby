@@ -474,13 +474,13 @@ describe('SelectorModal', () => {
         const { injector } = await boot()
         const callback = vi.fn()
         const result = injector.get(SelectorService).show('Pick', [
-            { name: 'Alpha', icon: 'fas fa-terminal', color: 'red', result: 1, callback },
+            { name: 'Alpha', icon: 'nf nf-fa-terminal', color: 'red', result: 1, callback },
             { name: 'Beta', icon: '<svg class="custom"></svg>', result: 2 },
         ])
         await settle(20)
         const items = [...document.querySelectorAll<HTMLElement>('.selector-modal .list-group-item')]
         expect(items.length).toBe(2)
-        expect(items[0].querySelector('profile-icon i.fas.fa-terminal')).not.toBeNull()
+        expect(items[0].querySelector('profile-icon i.nf.nf-fa-terminal')).not.toBeNull()
         expect(items[0].querySelector<HTMLElement>('profile-icon i')!.style.color).toBe('red')
         expect(items[1].querySelector('profile-icon svg.custom')).not.toBeNull()
         items[0].click()

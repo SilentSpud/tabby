@@ -150,19 +150,19 @@ export function HighlightSettingsTab (): JSX.Element {
                     <div class='input-group-text p-0 border-0'>
                         <Dropdown placement='bottom-end'>
                             <Dropdown.Toggle class='btn btn-link btn-sm' title={t('Options')} aria-label={t('Options')}>
-                                <i class='fas fa-fw fa-cog' />
+                                <i class='nf nf-fw nf-fa-gear' />
                             </Dropdown.Toggle>
                             <Dropdown.Menu>
                                 <Dropdown.Item active={!rule().regex} onSelect={() => updateRule(index, r => { r.regex = false })}>
-                                    <i class={['fas', 'fa-fw', { 'fa-check': !rule().regex }]} />
+                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !rule().regex }]} />
                                     <span>{t('Plain text')}</span>
                                 </Dropdown.Item>
                                 <Dropdown.Item active={!!rule().regex} onSelect={() => updateRule(index, r => { r.regex = true })}>
-                                    <i class={['fas', 'fa-fw', { 'fa-check': !!rule().regex }]} />
+                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().regex }]} />
                                     <span>{t('Regex')}</span>
                                 </Dropdown.Item>
                                 <Dropdown.Item active={!!rule().caseSensitive} onSelect={() => updateRule(index, r => { r.caseSensitive = !r.caseSensitive })}>
-                                    <i class={['fas', 'fa-fw', { 'fa-check': !!rule().caseSensitive }]} />
+                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().caseSensitive }]} />
                                     <span>{t('Case sensitive')}</span>
                                 </Dropdown.Item>
                             </Dropdown.Menu>
@@ -173,11 +173,11 @@ export function HighlightSettingsTab (): JSX.Element {
                                 title={rule().profiles?.length ? t('Only some profiles') : t('All profiles')}
                                 aria-label={t('Profiles')}
                             >
-                                <i class='fas fa-fw fa-filter' />
+                                <i class='nf nf-fw nf-fa-filter' />
                             </Dropdown.Toggle>
                             <Dropdown.Menu class='highlight-rule-profiles'>
                                 <Dropdown.Item active={!rule().profiles?.length} onSelect={() => updateRule(index, r => { r.profiles = [] })}>
-                                    <i class={['fas', 'fa-fw', { 'fa-check': !rule().profiles?.length }]} />
+                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !rule().profiles?.length }]} />
                                     <span>{t('All profiles')}</span>
                                 </Dropdown.Item>
                                 <For each={profiles()}>{profile =>
@@ -186,7 +186,7 @@ export function HighlightSettingsTab (): JSX.Element {
                                         keepOpen
                                         onSelect={() => toggleProfile(index, profile.id!)}
                                     >
-                                        <i class={['fas', 'fa-fw', { 'fa-check': !!rule().profiles?.includes(profile.id!) }]} />
+                                        <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().profiles?.includes(profile.id!) }]} />
                                         <span>{profileLabel(profile)}</span>
                                     </Dropdown.Item>
                                 }</For>
@@ -199,7 +199,7 @@ export function HighlightSettingsTab (): JSX.Element {
                             disabled={index === 0}
                             onClick={() => moveRule(index, -1)}
                         >
-                            <i class='fas fa-fw fa-arrow-up' />
+                            <i class='nf nf-fw nf-fa-arrow_up' />
                         </button>
                         <button
                             class='btn btn-link btn-sm'
@@ -208,10 +208,10 @@ export function HighlightSettingsTab (): JSX.Element {
                             disabled={index === rules().length - 1}
                             onClick={() => moveRule(index, 1)}
                         >
-                            <i class='fas fa-fw fa-arrow-down' />
+                            <i class='nf nf-fw nf-fa-arrow_down' />
                         </button>
                         <button class='btn btn-link btn-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => deleteRule(index)}>
-                            <i class='fas fa-fw fa-trash-alt' />
+                            <i class='nf nf-fw nf-fa-trash_can' />
                         </button>
                     </div>
                 </div>
@@ -223,12 +223,12 @@ export function HighlightSettingsTab (): JSX.Element {
 
         <div class='d-flex gap-2 mt-2'>
             <button class='btn btn-secondary' onClick={() => addRule()}>
-                <i class='fas fa-plus' />
+                <i class='nf nf-fa-plus' />
                 <span>{t('New rule')}</span>
             </button>
             <Show when={!rules().length}>
                 <button class='btn btn-secondary' onClick={addExamples}>
-                    <i class='fas fa-list' />
+                    <i class='nf nf-fa-list' />
                     <span>{t('Add log level examples')}</span>
                 </button>
             </Show>

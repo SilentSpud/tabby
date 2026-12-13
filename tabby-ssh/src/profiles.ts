@@ -2,6 +2,7 @@ import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateServic
 import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
+import { SSHTunnelSessionsService } from './services/sshTunnelSessions.service'
 import { SSHAlgorithmType, SSHProfile } from './api'
 import { SSHProfileImporter } from './api/importer'
 import { defaultAlgorithms } from './algorithms'
@@ -46,6 +47,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             httpProxyHost: null,
             httpProxyPort: null,
             reuseSession: true,
+            proxyOnly: false,
             input: { backspace: 'backspace' },
             cwd: null,
             remoteCommand: null,
@@ -94,7 +96,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
                 id: `ssh:template`,
                 type: 'ssh',
                 name: this.translate.instant('SSH connection'),
-                icon: 'fas fa-desktop',
+                icon: 'nf nf-fa-desktop',
                 options: {
                     host: '',
                     port: 22,
@@ -116,6 +118,18 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             type: SSHTabComponent,
             inputs: { profile },
         }
+    }
+
+    async launchWithoutTab (profile: SSHProfile): Promise<boolean> {
+        if (!profile.options.proxyOnly) {
+            return false
+        }
+        void this.injector.get(SSHTunnelSessionsService).start(profile)
+        return true
+    }
+
+    getRunningProfileIds (): string[] {
+        return this.injector.get(SSHTunnelSessionsService).sessions.flatMap(x => x.profile.id ? [x.profile.id] : [])
     }
 
     getSuggestedName (profile: SSHProfile): string {

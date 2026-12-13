@@ -58,7 +58,7 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
     }
 
     const sortCaret = (on: () => boolean) => <Show when={on()}>
-        <i class={['fa fa-fw fas sort-indicator', { 'fa-caret-up': !ctrl.sortDescending, 'fa-caret-down': ctrl.sortDescending }]} />
+        <i class={['nf nf-fw sort-indicator', { 'nf-fa-caret_up': !ctrl.sortDescending, 'nf-fa-caret_down': ctrl.sortDescending }]} />
     </Show>
 
     const menuPos = () => ({ left: `${ctrl.backgroundMenuX}px`, top: `${ctrl.backgroundMenuY}px` })
@@ -98,29 +98,29 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
                 onClick={e => ctrl.toggleFavoritesMenu(e)}
                 title={t('Favorite folders')}
             >
-                <div class={['fa fa-fw fa-star', { fas: ctrl.isCurrentFavorite, far: !ctrl.isCurrentFavorite }]} />
+                <div class={['nf nf-fw', ctrl.isCurrentFavorite ? 'nf-fa-star' : 'nf-fa-star_o']} />
             </button>
             <Show when={ctrl.editingPath === null}>
                 <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => ctrl.editPath()} title={t('Type the path by hand')}>
-                    <div class='fa fa-fw fas fa-pen' />
+                    <div class='nf nf-fw nf-fa-pen' />
                 </button>
             </Show>
             <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => ctrl.navigate(ctrl.path)} title={t('Refresh')}>
-                <div class='fa fa-fw fas fa-sync-alt' />
+                <div class='nf nf-fw nf-fa-rotate' />
             </button>
             <Show when={!ctrl.showFilter}>
                 <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => { ctrl.showFilter = true }} title={t('Filter the list')}>
-                    <div class='fa fa-fw fas fa-filter' />
+                    <div class='nf nf-fw nf-fa-filter' />
                 </button>
             </Show>
             <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => ctrl.openCreateDirectoryModal()} title={t('New remote folder')}>
-                <div class='fa fa-fw fas fa-folder-plus' />
+                <div class='nf nf-fw nf-fa-folder_plus' />
             </button>
             <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => ctrl.upload()} title={t('Send files to the server')}>
-                <div class='fa fa-fw fas fa-file-upload' />
+                <div class='nf nf-fw nf-fa-file_arrow_up' />
             </button>
             <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => ctrl.uploadFolder()} title={t('Send a folder to the server')}>
-                <div class='fa fa-fw fas fa-file-import' />
+                <div class='nf nf-fw nf-fa-file_import' />
             </button>
         </div>
 
@@ -139,7 +139,7 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
                     onKeyDown={e => e.key === 'Escape' && ctrl.clearFilter()}
                 />
                 <button class='btn btn-link btn-sm sftp-tool' type='button' onClick={() => ctrl.clearFilter()} title={t('Clear the filter')}>
-                    <div class='fa fa-fw fas fa-times' />
+                    <div class='nf nf-fw nf-fa-xmark' />
                 </button>
             </div>
         </Show>
@@ -180,7 +180,7 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
                                 onClick={() => ctrl.goUp()}
                                 title={t('Go up one level')}
                             >
-                                <div class='cell-icon'><div class='fa fa-fw fas fa-level-up-alt' /></div>
+                                <div class='cell-icon'><div class='nf nf-fw nf-fa-turn_up' /></div>
                                 <div class='cell-name'>..</div>
                                 <For each={ctrl.visibleColumns}>{() => <div class='cell-value' />}</For>
                             </div>
@@ -206,7 +206,7 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
                                 onContextMenu={e => ctrl.showContextMenu(row.item, e)}
                                 title={row.tooltip}
                             >
-                                <div class='cell-icon'><i class={['fa-fw', row.icon]} /></div>
+                                <div class='cell-icon'><i class={['nf-fw', row.icon]} /></div>
                                 <div class='cell-name'>
                                     {row.item.name}
                                     <Show when={ctrl.isDragPreparing(row.item)}>
@@ -233,19 +233,19 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
         <Show when={ctrl.backgroundMenuOpen}>
             <div class='sftp-floating-menu' style={menuPos()}>
                 <a class='menu-item' onClick={() => ctrl.createDirectoryFromMenu()}>
-                    <div class='fa fa-fw fas fa-folder-plus me-2' /><span>{t('Create a folder')}</span>
+                    <div class='nf nf-fw nf-fa-folder_plus me-2' /><span>{t('Create a folder')}</span>
                 </a>
                 <a class='menu-item' onClick={() => ctrl.createFileFromMenu()}>
-                    <div class='fa fa-fw fas fa-file-circle-plus me-2' /><span>{t('Create a file')}</span>
+                    <div class='nf nf-fw nf-md-file_plus me-2' /><span>{t('Create a file')}</span>
                 </a>
                 <Show when={ctrl.clipboardEnabled}>
                     <a class='menu-item' onClick={() => ctrl.pasteFromMenu()} title={t('Paste files copied here, or copied in your file manager')}>
-                        <div class='fa fa-fw fas fa-paste me-2' /><span>{t('Paste')}</span>
+                        <div class='nf nf-fw nf-fa-paste me-2' /><span>{t('Paste')}</span>
                     </a>
                 </Show>
                 <div class='menu-separator' />
                 <a class='menu-item' onClick={() => ctrl.openDisplayMenu()}>
-                    <div class='fa fa-fw fas fa-table-columns me-2' /><span>{t('Display settings')}</span>
+                    <div class='nf nf-fw nf-fa-table_columns me-2' /><span>{t('Display settings')}</span>
                 </a>
             </div>
         </Show>
@@ -297,7 +297,7 @@ function SidebarPlusSftpBrowserView (props: { ctrl: SidebarPlusSftpBrowserCompon
                             ctrl.removeFavorite(fav())
                             e.stopPropagation()
                         }}>
-                            <div class='fa fa-fw fas fa-times' />
+                            <div class='nf nf-fw nf-fa-xmark' />
                         </span>
                     </div>
                 }</For>

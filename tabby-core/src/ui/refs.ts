@@ -132,7 +132,7 @@ export function dropZone (options: {
         if (!hint && host) {
             hint = document.createElement('div')
             hint.className = 'drop-zone-hint'
-            hint.innerHTML = '<i class="fas fa-upload"></i>'
+            hint.innerHTML = '<i class="nf nf-fa-upload"></i>'
             host.appendChild(hint)
             const shown = hint
             setTimeout(() => shown.classList.add('visible'))

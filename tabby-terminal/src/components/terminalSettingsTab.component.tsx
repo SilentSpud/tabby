@@ -165,7 +165,7 @@ export function TerminalSettingsTab (): JSX.Element {
                                     title={t('Remove')}
                                     onClick={() => setTerminal('clipboardWriteAllowedHosts', (terminal().clipboardWriteAllowedHosts as string[]).filter(x => x !== host))}
                                 >
-                                    <i class='fas fa-trash' />
+                                    <i class='nf nf-fa-trash' />
                                 </button>
                             </div>
                         }</For>

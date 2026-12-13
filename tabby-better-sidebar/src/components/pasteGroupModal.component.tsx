@@ -51,21 +51,21 @@ export function PasteGroupModal (props: PasteGroupModalProps) {
             <p class='paste-group-count'>{t('To paste: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.', { folders: props.folders ?? 0, profiles: props.profiles ?? 0 })}</p>
             <Show when={props.purged}>
                 <div class='paste-group-purge'>
-                    <div class='fa fa-fw fas fa-shield-halved me-2' />
+                    <div class='nf nf-fw nf-fa-shield_halved me-2' />
                     <span>{t('Removed from the export: {info}. Re-enter after pasting.', { info: props.purged })}</span>
                 </div>
             </Show>
             <div class='paste-group-choice'>
                 {/* Suffixing cannot lose anything, so it is where Enter lands. */}
                 <button class='btn btn-primary w-100' ref={autofocus} onClick={() => choose('suffix')}>
-                    <div class='fa fa-fw fas fa-plus me-2' />
+                    <div class='nf nf-fw nf-fa-plus me-2' />
                     {t('Paste alongside')}
                 </button>
                 <div class='paste-group-hint'>{t('A new folder "{name}". Nothing existing is touched.', { name: props.suffixedName ?? '' })}</div>
             </div>
             <div class='paste-group-choice'>
                 <button class='btn btn-secondary w-100' onClick={() => choose('merge')}>
-                    <div class='fa fa-fw fas fa-code-merge me-2' />
+                    <div class='nf nf-fw nf-fa-code_merge me-2' />
                     {t('Merge into the existing folder')}
                 </button>
                 <div class='paste-group-hint'>{t('Profiles and subfolders added to "{name}". Duplicates are not detected.', { name: props.groupName ?? '' })}</div>

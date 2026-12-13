@@ -53,7 +53,7 @@ export function LocalProfileSettings (props: ProfileSettingsProps<LocalProfile>)
                                 }}
                             />
                             <button class='btn btn-secondary' onClick={pickWorkingDirectory}>
-                                <i class='fas fa-folder-open' />
+                                <i class='nf nf-fa-folder_open' />
                             </button>
                         </div>
                     </div>

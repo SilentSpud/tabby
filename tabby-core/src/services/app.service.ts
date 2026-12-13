@@ -96,6 +96,7 @@ export class AppService {
     private tabClosed = new Subject<BaseTabComponent>()
     private tabDragActive = new BehaviorSubject<BaseTabComponent|null>(null)
     private ready = new AsyncSubject<void>()
+    private tabsRecovered = new AsyncSubject<void>()
     private recoveryStateChangedHint = new Subject<void>()
 
     private closeConfirmationOpen = false
@@ -113,6 +114,9 @@ export class AppService {
 
     /** Fires once when the app is ready */
     get ready$ (): Observable<void> { return this.ready }
+
+    /** Fires once in the main window, after the tabs of the last session were reopened (or not, when that is off) */
+    get tabsRecovered$ (): Observable<void> { return this.tabsRecovered }
 
     /** @hidden */
     private constructor (
@@ -151,6 +155,8 @@ export class AppService {
                 }
                 /** Continue to store the tabs even if the setting is currently off */
                 this.tabRecovery.enabled = true
+                this.tabsRecovered.next()
+                this.tabsRecovered.complete()
             }
         })
 

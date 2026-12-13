@@ -13,8 +13,8 @@ export function SerialTabView (props: TabViewProps<SerialTabComponent>) {
 
     return <BaseTerminalTabView tab={tab} class='serial-tab'>
         <TerminalToolbar tab={tab}>
-            <Show when={isOpen()} fallback={<i class='fas fa-xs fa-circle text-danger me-2' />}>
-                <i class='fas fa-xs fa-circle text-success me-2' />
+            <Show when={isOpen()} fallback={<i class='nf nf-xs nf-fa-circle text-danger me-2' />}>
+                <i class='nf nf-xs nf-fa-circle text-success me-2' />
             </Show>
             <strong>{tab.profile.options.port} ({tab.baudRate})</strong>
 
@@ -28,16 +28,16 @@ export function SerialTabView (props: TabViewProps<SerialTabComponent>) {
 
             <Show when={isOpen()} fallback={
                 <button class='btn btn-sm btn-link serial-connect' onClick={() => tab.reconnect()}>
-                    <i class='fas fa-plug' />
+                    <i class='nf nf-fa-plug' />
                     <span>{t('Connect')}</span>
                 </button>
             }>
                 <button class='btn btn-sm btn-link me-2' onClick={() => tab.disconnect()}>
-                    <i class='fas fa-times' />
+                    <i class='nf nf-fa-xmark' />
                     <span>{t('Disconnect')}</span>
                 </button>
                 <button class='btn btn-sm btn-link' onClick={() => tab.reconnect()}>
-                    <i class='fas fa-redo' />
+                    <i class='nf nf-fa-arrow_rotate_right' />
                     <span>{t('Reconnect')}</span>
                 </button>
             </Show>

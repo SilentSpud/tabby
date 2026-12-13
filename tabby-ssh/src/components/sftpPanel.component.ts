@@ -233,10 +233,10 @@ export class SFTPPanelComponent {
 
     getIcon (item: SFTPFile): string {
         if (item.isDirectory) {
-            return 'fas fa-folder text-info'
+            return 'nf nf-fa-folder text-info'
         }
         if (item.isSymlink) {
-            return 'fas fa-link text-warning'
+            return 'nf nf-fa-link text-warning'
         }
         const fileMatch = /\.([^.]+)$/.exec(item.name)
         const extension = fileMatch ? fileMatch[1] : null
@@ -245,12 +245,12 @@ export class SFTPPanelComponent {
 
             switch (fileType) {
                 case 'unknown':
-                    return 'fas fa-file'
+                    return 'nf nf-fa-file'
                 default:
-                    return `fa-solid fa-file-${fileType} `
+                    return `nf nf-fa-file_${fileType === 'archive' ? 'zipper' : fileType}`
             }
         }
-        return 'fas fa-file'
+        return 'nf nf-fa-file'
     }
 
     goUp (): void {

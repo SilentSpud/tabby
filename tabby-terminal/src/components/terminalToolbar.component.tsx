@@ -38,7 +38,7 @@ export function TerminalToolbar (props: TerminalToolbarProps): JSX.Element {
         <div class='content'>
             <Show when={shouldShowDragHandle()}>
                 <i
-                    class='fas fa-grip-vertical drag-handle'
+                    class='nf nf-fa-grip_vertical drag-handle'
                     ref={draggable({
                         data: () => tab(),
                         group: 'app-tabs',
@@ -60,7 +60,7 @@ export function TerminalToolbar (props: TerminalToolbarProps): JSX.Element {
                     onMouseEnter={() => tab().showToolbar()}
                     onMouseLeave={() => tab().hideToolbar()}
                 >
-                    <i class='fas fa-thumbtack' />
+                    <i class='nf nf-fa-thumbtack' />
                     <span>{tab().pinToolbar ? t('Unpin') : t('Pin')}</span>
                 </button>
             </Show>

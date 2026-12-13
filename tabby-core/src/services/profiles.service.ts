@@ -43,6 +43,7 @@ export class ProfilesService {
         isQuickConnect: false,
         terminalColorScheme: null,
         behaviorOnSessionEnd: 'auto',
+        reconnectOnStart: false,
     }
 
     constructor (
@@ -227,7 +228,12 @@ export class ProfilesService {
             profile = target
         }
         const fullProfile = this.getConfigProxyForProfile(profile)
-        const params = await this.providerForProfile(fullProfile)?.getNewTabParameters(fullProfile) ?? null
+        const provider = this.providerForProfile(fullProfile)
+        // Here rather than in openNewTabForProfile so splits and tab switches start it too
+        if (await provider?.launchWithoutTab?.(fullProfile)) {
+            return null
+        }
+        const params = await provider?.getNewTabParameters(fullProfile) ?? null
         if (params) {
             params.inputs ??= {}
             params.inputs['title'] = profile.name
@@ -389,7 +395,7 @@ export class ProfilesService {
                 let options: SelectorOption<void>[] = recentProfiles.map((p, i) => ({
                     ...this.selectorOptionForProfile(p),
                     group: this.translate.instant('Recent'),
-                    icon: 'fas fa-history',
+                    icon: 'nf nf-fa-clock_rotate_left',
                     color: p.color ?? undefined,
                     weight: i - (recentProfiles.length + 1),
                     callback: async () => {
@@ -403,7 +409,7 @@ export class ProfilesService {
                     options.push({
                         name: this.translate.instant('Clear recent profiles'),
                         group: this.translate.instant('Recent'),
-                        icon: 'fas fa-eraser',
+                        icon: 'nf nf-fa-eraser',
                         weight: -1,
                         callback: async () => {
                             window.localStorage.removeItem('recentProfiles')
@@ -420,7 +426,7 @@ export class ProfilesService {
                 } else {
                     profiles = profiles.map(p => {
                         if (p.isBuiltin) { p.group = 'Built-in' }
-                        if (!p.icon) { p.icon = 'fas fa-network-wired' }
+                        if (!p.icon) { p.icon = 'nf nf-fa-network_wired' }
                         return p
                     })
                 }
@@ -452,7 +458,7 @@ export class ProfilesService {
                             name: this.translate.instant('Open all in group'),
                             description: this.translate.instant('{count} profiles', { count: members.length }),
                             group: this.resolveProfileGroupPath(group.id).join(' 🡒 '),
-                            icon: 'fas fa-layer-group',
+                            icon: 'nf nf-fa-layer_group',
                             weight: 1,
                             callback: () => {
                                 resolve(null)
@@ -466,7 +472,7 @@ export class ProfilesService {
                 if (settingsTab) {
                     options.push({
                         name: this.translate.instant('Manage profiles'),
-                        icon: 'fas fa-window-restore',
+                        icon: 'nf nf-fa-window_restore',
                         weight: 10,
                         callback: () => {
                             this.app.openNewTabRaw({
@@ -484,7 +490,7 @@ export class ProfilesService {
                             name: this.translate.instant('Quick connect'),
                             freeInputPattern: this.translate.instant('Connect to "%s"...'),
                             description: `(${provider.name.toUpperCase()})`,
-                            icon: 'fas fa-arrow-right',
+                            icon: 'nf nf-fa-arrow_right',
                             weight: provider.id !== this.config.store.defaultQuickConnectProvider ? 1 : 0,
                             callback: query => {
                                 const profile = provider.quickConnect(query)

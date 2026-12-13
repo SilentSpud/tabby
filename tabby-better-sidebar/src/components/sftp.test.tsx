@@ -168,8 +168,8 @@ describe('SFTP browser view', () => {
 
 class StubTransfers extends ReactiveController {
     entries: any[] = [
-        { id: 1, name: 'big.iso', state: 'active', percent: 42, speedLabel: '1 MB/s', icon: 'fa-arrow-down', elapsedLabel: '0:05', etaLabel: '', tooltip: '', otherSession: false },
-        { id: 2, name: 'done.txt', state: 'done', percent: 100, sizeLabel: '3 kB', icon: 'fa-check', elapsedLabel: '0:01', etaLabel: '', tooltip: '', otherSession: true, sessionLabel: 'prod' },
+        { id: 1, name: 'big.iso', state: 'active', percent: 42, speedLabel: '1 MB/s', icon: 'nf-fa-arrow_down', elapsedLabel: '0:05', etaLabel: '', tooltip: '', otherSession: false },
+        { id: 2, name: 'done.txt', state: 'done', percent: 100, sizeLabel: '3 kB', icon: 'nf-fa-check', elapsedLabel: '0:01', etaLabel: '', tooltip: '', otherSession: true, sessionLabel: 'prod' },
     ]
     summary = '1 / 2'
     summaryTitle = ''

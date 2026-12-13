@@ -11,13 +11,13 @@ export function TelnetTabView (props: TabViewProps<TelnetTabComponent>) {
 
     return <BaseTerminalTabView tab={tab} class='telnet-tab'>
         <TerminalToolbar tab={tab}>
-            <Show when={isOpen()} fallback={<i class='fas fa-xs fa-circle text-danger me-2' />}>
-                <i class='fas fa-xs fa-circle text-success me-2' />
+            <Show when={isOpen()} fallback={<i class='nf nf-xs nf-fa-circle text-danger me-2' />}>
+                <i class='nf nf-xs nf-fa-circle text-success me-2' />
             </Show>
             <strong class='me-auto'>{tab.profile.options.host}:{tab.profile.options.port}</strong>
 
             <button class='btn btn-sm btn-link me-2' onClick={() => tab.reconnect()}>
-                <i class='fas fa-redo' />
+                <i class='nf nf-fa-arrow_rotate_right' />
                 <span>{t('Reconnect')}</span>
             </button>
         </TerminalToolbar>

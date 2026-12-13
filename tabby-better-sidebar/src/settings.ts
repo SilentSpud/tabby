@@ -10,7 +10,7 @@ export const SIDEBAR_SETTINGS_TAB_ID = 'sidebar'
 @Injectable()
 export class SidebarPlusSettingsTabProvider extends SettingsTabProvider {
     id = SIDEBAR_SETTINGS_TAB_ID
-    icon = 'list'
+    icon = 'nf-fa-list'
     title = 'Sidebar'
 
     getComponentType (): any {
