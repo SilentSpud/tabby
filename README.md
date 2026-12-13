@@ -90,7 +90,10 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 * A VT220 terminal + various extensions
 * Multiple nested split panes
 * Tabs on any side of the window
-* Optional dockable window with a global spawn hotkey ("Quake console")
+* Optional dockable window with a global spawn hotkey ("Quake console"). Where Tabby can't
+  register the hotkey (Wayland, except KDE Plasma 6.6+), bind `tabby toggle-window` to a shortcut
+  in your desktop's settings instead
+* `tabby .` or `tabby <directory>` opens a shell there
 * Progress detection
 * Notification on process completion
 * Bracketed paste, multiline paste warnings

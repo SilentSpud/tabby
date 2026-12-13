@@ -589,6 +589,9 @@ export class AppService {
     }
 
     async closeWindow (): Promise<void> {
+        if (await this.hostWindow.hideToTray()) {
+            return
+        }
         if (!await this.confirmClose()) {
             return
         }

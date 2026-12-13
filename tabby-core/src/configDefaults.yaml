@@ -57,6 +57,8 @@ enableAutomaticUpdates: true
 # Ask before closing the window; off by default, unlike upstream
 confirmClose: false
 hideTray: false
+alwaysShowTray: false
+minimizeToTray: false
 version: 1
 vault: null
 encrypted: false

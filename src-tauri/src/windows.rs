@@ -202,6 +202,16 @@ pub fn hide<R: Runtime>(window: &WebviewWindow<R>) {
     tray::on_visibility_changed(app);
 }
 
+/// Hide every window (tray menu).
+#[cfg(not(target_os = "macos"))]
+pub fn hide_all<R: Runtime>(app: &AppHandle<R>) {
+    for label in app.state::<AppState>().windows() {
+        if let Some(w) = app.get_webview_window(&label) {
+            hide(&w);
+        }
+    }
+}
+
 /// Show every window (tray click, `activate`).
 pub fn focus_all<R: Runtime>(app: &AppHandle<R>) {
     for label in app.state::<AppState>().windows() {
@@ -213,10 +223,18 @@ pub fn focus_all<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// `Application.handleSecondInstance`.
+/// `Application.handleSecondInstance`. `tabby toggle-window` toggles like the global hotkey, for
+/// desktops where Tabby can't register one (Wayland) and the user binds the command instead.
 pub fn handle_second_instance<R: Runtime>(app: &AppHandle<R>, argv: Vec<String>, cwd: String) {
-    let event = cli_event(app, &argv, &cwd, true);
+    let mut event = cli_event(app, &argv, &cwd, true);
     let state = app.state::<AppState>();
+    if cli::command(&event.argv) == Some(cli::TOGGLE_WINDOW) {
+        if !state.windows().is_empty() {
+            crate::hotkey::toggle(app);
+            return;
+        }
+        event.argv = cli::empty_argv();
+    }
     if state.windows().is_empty() {
         if let Err(e) = new_window(app, false, Some(event)) {
             log::error!("could not open a window: {e}");
@@ -271,6 +289,11 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEven
             vibrancy::on_bounds_change(&webview);
         }
         WindowEvent::Resized(_) => {
+            // The OS frame's minimise button; the app's own goes through `window_hide_to_tray`.
+            if webview.is_minimized().unwrap_or(false) && tray::hides_to_tray(app) {
+                hide(&webview);
+                return;
+            }
             let maximized = webview.is_maximized().unwrap_or(false);
             let fullscreen = webview.is_fullscreen().unwrap_or(false);
             let (was_max, was_full) = state.with_flags(&label, |f| {

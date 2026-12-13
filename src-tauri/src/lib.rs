@@ -48,7 +48,7 @@ pub fn app_command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
         app_ready, app_new_window, app_register_global_hotkey, app_quit, app_relaunch,
         app_set_dock_menu, app_set_jump_list,
         window_set_opacity, window_set_traffic_light_position, window_set_vibrancy, window_set_disable_vibrancy_while_dragging,
-        window_set_dark_mode, window_set_progress, window_flash, window_bring_to_front,
+        window_set_dark_mode, window_set_progress, window_flash, window_bring_to_front, window_hide_to_tray,
         docking_dock, docking_get_screens, docking_reposition)
 }
 
@@ -102,6 +102,8 @@ pub fn run() {
             println!("{version}");
             return;
         }
+        // Nothing running to toggle: just start.
+        cli::Parsed::Argv(v) if cli::command(&v) == Some(cli::TOGGLE_WINDOW) => cli::empty_argv(),
         cli::Parsed::Argv(v) => v,
     };
     let start_hidden = cli::flag(&startup_argv, "hidden");
@@ -213,6 +215,7 @@ pub fn run() {
                     menu::rebuild(&h2);
                     tray::rebuild_menu(&h2);
                 }
+                tray::on_visibility_changed(&h2);
                 if let Some(main) = h2.state::<AppState>().main() {
                     if let Some(w) = h2.get_webview_window(&main) {
                         docking::apply_docked_styles(&h2, &w);

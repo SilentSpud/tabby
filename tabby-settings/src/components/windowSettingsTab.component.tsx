@@ -2,7 +2,7 @@ import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     ConfigService, DockingService, HostAppService, Platform, PlatformService, Screen, Theme, Toggle,
-    WIN_BUILD_FLUENT_BG_SUPPORTED, isWindowsBuild, useService, useServices, useSubscription, useTranslate,
+    WIN_BUILD_FLUENT_BG_SUPPORTED, WIN_BUILD_MICA_SUPPORTED, isWindowsBuild, useService, useServices, useSubscription, useTranslate,
 } from 'tabby-core'
 import { FormLine, RadioButtons, createConfigSaver, numberValue } from './settingsForm'
 
@@ -23,6 +23,13 @@ export function WindowSettingsTab (): JSX.Element {
         useSubscription(docking.screensChanged$, () => setScreens(docking.getScreens()))
     }
     const isFluentVibrancySupported = isWindowsBuild(WIN_BUILD_FLUENT_BG_SUPPORTED)
+    const isMicaSupported = isWindowsBuild(WIN_BUILD_MICA_SUPPORTED)
+    const fluentOption = () => isFluentVibrancySupported && store().hacks.enableFluentBackground
+    const backgroundTypes = () => [
+        { value: 'blur', label: t('Blur') },
+        ...fluentOption() ? [{ value: 'fluent', label: 'Fluent' }] : [],
+        ...isMicaSupported ? [{ value: 'mica', label: 'Mica' }] : [],
+    ]
 
     const store = () => config.store
     const appearance = () => config.store.appearance
@@ -92,11 +99,11 @@ export function WindowSettingsTab (): JSX.Element {
             </FormLine>
         </Show>
 
-        <Show when={appearance().vibrancy && isFluentVibrancySupported && store().hacks.enableFluentBackground}>
+        <Show when={appearance().vibrancy && (fluentOption() || isMicaSupported)}>
             <FormLine title={t('Background type')}>
                 <RadioButtons
                     value={appearance().vibrancyType}
-                    options={[{ value: 'blur', label: t('Blur') }, { value: 'fluent', label: 'Fluent' }]}
+                    options={backgroundTypes()}
                     onChange={v => { appearance().vibrancyType = v; save() }}
                 />
             </FormLine>
@@ -135,6 +142,13 @@ export function WindowSettingsTab (): JSX.Element {
         <Show when={!isPlatform(Platform.Web) && !isPlatform(Platform.Linux)}>
             {toggleLine(t('Hide tray icon'), t('Hide Tabby from tray or menu bar.'),
                 () => store().hideTray, v => { store().hideTray = v }, () => saveConfiguration(true))}
+        </Show>
+
+        <Show when={!isPlatform(Platform.Web) && !store().hideTray}>
+            {toggleLine(t('Always show tray icon'), t('Keep Tabby in the tray or menu bar while its windows are open'),
+                () => store().alwaysShowTray, v => { store().alwaysShowTray = v }, () => saveConfiguration())}
+            {toggleLine(t('Minimize to tray'), t('Minimizing or closing the window hides it in the tray or menu bar instead'),
+                () => store().minimizeToTray, v => { store().minimizeToTray = v }, () => saveConfiguration())}
         </Show>
 
         <h3 class='mt-4'>{t('Docking')}</h3>

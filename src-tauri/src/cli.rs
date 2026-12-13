@@ -9,11 +9,17 @@
 //!   paste [text] [-e|--escape]            paste stdin into the active tab
 //!   recent [index]                        open a tab with a recent profile
 //!   quickConnect <providerId> <query>     open a tab for a quick connect provider
+//!   toggle-window                         show or hide the windows, like the global hotkey
+//! a lone existing directory is `open <directory>` (`tabby .`)
 //! options: -d/--debug (DevTools), --hidden (start minimized), --version, --help
 //! ```
 
 use rust_i18n::t;
 use serde_json::{json, Map, Value};
+use std::path::Path;
+
+/// Handled by the app shell itself (`windows::handle_second_instance`), not the frontend.
+pub const TOGGLE_WINDOW: &str = "toggle-window";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptType {
@@ -118,6 +124,15 @@ pub fn commands() -> Vec<CommandSpec> {
                 opt("providerId", None, String, "The name of a quick connect profile provider"),
                 opt("query", None, String, "The quick connect query string"),
             ],
+        },
+        CommandSpec {
+            name: TOGGLE_WINDOW,
+            aliases: &[],
+            usage: TOGGLE_WINDOW,
+            description: "show or hide the Tabby windows, like the global hotkey",
+            positionals: &[],
+            variadic: false,
+            options: vec![],
         },
     ]
 }
@@ -248,6 +263,11 @@ pub fn parse_args_or_url(argv: &[String], cwd: &str, version: &str) -> Parsed {
 
 /// Parse arguments (without the executable).
 pub fn parse(args: &[String], cwd: &str, version: &str) -> Parsed {
+    parse_with(args, cwd, version, &|p| p.is_dir())
+}
+
+/// [`parse`] with the directory check injected, for testing.
+fn parse_with(args: &[String], cwd: &str, version: &str, is_dir: &dyn Fn(&Path) -> bool) -> Parsed {
     let cmds = commands();
     let globals = global_options();
     let mut out = Map::new();
@@ -386,6 +406,12 @@ pub fn parse(args: &[String], cwd: &str, version: &str) -> Parsed {
                 }
             }
         }
+        // `tabby .`, `tabby ~/src`: a desktop's "open in terminal" or a shell alias passes a bare
+        // directory, which yargs left as an unknown command.
+        None if positional.len() == 1 && is_dir(&Path::new(cwd).join(&positional[0])) => {
+            underscore.push(Value::String("open".into()));
+            out.insert("directory".into(), Value::String(positional.remove(0)));
+        }
         None => underscore.extend(positional.into_iter().map(Value::String)),
     }
     out.insert("_".into(), Value::Array(underscore));
@@ -413,6 +439,11 @@ fn set_opt(out: &mut Map<String, Value>, spec: &OptSpec, value: Value) {
 /// Convenience accessors.
 pub fn flag(argv: &Value, name: &str) -> bool {
     argv.get(name).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// The command an argv runs (`_[0]`).
+pub fn command(argv: &Value) -> Option<&str> {
+    argv.get("_")?.get(0)?.as_str()
 }
 
 /// An empty argv (no command).
@@ -500,6 +531,37 @@ mod tests {
         assert_eq!(v["someFlag"], "1");
         assert_eq!(v["some-flag"], "1");
         assert_eq!(v["other"], true);
+    }
+
+    #[test]
+    fn bare_directory_opens_it() {
+        let parse_in = |args: &[&str], dirs: &'static [&'static str]| {
+            let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+            let is_dir = |p: &Path| dirs.iter().any(|d| p == Path::new(d));
+            match parse_with(&args, "/home/me", "1", &is_dir) {
+                Parsed::Argv(v) => v,
+                other => panic!("unexpected {other:?}"),
+            }
+        };
+        let v = parse_in(&["."], &["/home/me/."]);
+        assert_eq!(v["_"], json!(["open"]));
+        assert_eq!(v["directory"], ".");
+        let v = parse_in(&["--hidden", "/srv"], &["/srv"]);
+        assert_eq!(v["_"], json!(["open"]));
+        assert_eq!(v["directory"], "/srv");
+        assert_eq!(v["hidden"], true);
+        // A file, a missing path or a second argument stay positionals.
+        assert_eq!(parse_in(&["script.sh"], &[])["_"], json!(["script.sh"]));
+        assert_eq!(parse_in(&["/srv", "x"], &["/srv"])["_"], json!(["/srv", "x"]));
+        // A directory named like a command is still the command.
+        assert_eq!(parse_in(&["profile"], &["/home/me/profile"])["_"], json!(["profile"]));
+    }
+
+    #[test]
+    fn toggle_window() {
+        let v = p(&["toggle-window"]);
+        assert_eq!(command(&v), Some(TOGGLE_WINDOW));
+        assert_eq!(command(&p(&[])), None);
     }
 
     #[test]

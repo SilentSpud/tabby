@@ -2,7 +2,8 @@
 //! `window-vibrancy` crate:
 //!
 //! * Windows 11: acrylic (Electron's `setBackgroundMaterial('acrylic')`), re-applied on focus
-//!   changes; Windows 10: acrylic for `fluent`, blur-behind otherwise.
+//!   changes; Windows 10: acrylic for `fluent`, blur-behind otherwise. `mica` from Windows 11
+//!   (21H2) on, which falls back to the above on Windows 10.
 //! * macOS: `NSVisualEffectMaterial::FullScreenUI` (Electron's `fullscreen-ui`).
 //! * Linux: no compositor-independent blur exists; the window is already transparent, so
 //!   only the background colour changes (as in Electron).
@@ -14,20 +15,31 @@ use tauri::{Manager, Runtime, WebviewWindow};
 /// Windows 11 22H2, from which acrylic is the system backdrop material.
 pub const WIN11_BUILD: u32 = 22621;
 
+/// Windows 11 21H2, the first with Mica.
+pub const MICA_BUILD: u32 = 22000;
+
 fn is_windows11() -> bool {
     tabby_system::info::windows_build().is_some_and(|b| b >= WIN11_BUILD)
 }
 
-/// Apply vibrancy without recording it as the user's choice.
+fn is_mica(kind: Option<&str>) -> bool {
+    kind == Some("mica") && tabby_system::info::windows_build().is_some_and(|b| b >= MICA_BUILD)
+}
+
+/// Apply vibrancy without recording it as the user's choice. Returns whether it is acrylic.
 fn set_effect<R: Runtime>(window: &WebviewWindow<R>, enabled: bool, kind: Option<&str>) -> bool {
     #[cfg(windows)]
     {
-        use window_vibrancy::{apply_acrylic, apply_blur, clear_acrylic, clear_blur};
-        let fluent = is_windows11() || kind == Some("fluent");
+        use window_vibrancy::{apply_acrylic, apply_blur, apply_mica, clear_acrylic, clear_blur, clear_mica};
+        let mica = is_mica(kind);
+        let fluent = !mica && (is_windows11() || kind == Some("fluent"));
         let _ = clear_acrylic(window);
         let _ = clear_blur(window);
+        let _ = clear_mica(window);
         if enabled {
-            let result = if fluent {
+            let result = if mica {
+                apply_mica(window, None)
+            } else if fluent {
                 apply_acrylic(window, None)
             } else {
                 apply_blur(window, None)
@@ -78,7 +90,8 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, enabled: bool, kind: Option<
     });
 }
 
-/// Windows 11 drops acrylic when focus changes; put it back.
+/// Windows 11 drops acrylic when focus changes; put it back. Mica dims itself while unfocused
+/// by design and is left alone.
 pub fn reapply_on_focus_change<R: Runtime>(window: &WebviewWindow<R>) {
     if !cfg!(windows) || !is_windows11() {
         return;
@@ -87,7 +100,7 @@ pub fn reapply_on_focus_change<R: Runtime>(window: &WebviewWindow<R>) {
         .app_handle()
         .state::<AppState>()
         .with_flags(window.label(), |f| f.vibrancy.clone());
-    if let Some((true, kind)) = last {
+    if let Some((true, kind)) = last.filter(|(_, kind)| !is_mica(kind.as_deref())) {
         set_effect(window, true, kind.as_deref());
     }
 }

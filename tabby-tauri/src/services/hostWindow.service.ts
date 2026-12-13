@@ -100,7 +100,16 @@ export class TauriHostWindow extends HostWindowService {
     }
 
     minimize (): void {
-        this.window.minimize().catch(() => null)
+        this.hideToTray().then(hidden => hidden ? undefined : this.window.minimize()).catch(() => null)
+    }
+
+    async hideToTray (): Promise<boolean> {
+        try {
+            return await tauriIPC.invoke<boolean>('window_hide_to_tray')
+        } catch (error) {
+            console.warn('window_hide_to_tray failed:', error)
+            return false
+        }
     }
 
     toggleMaximize (): void {

@@ -3,7 +3,7 @@
 
 use crate::state::{AppState, CliEvent};
 use crate::platform::{self, DockMenuItem, JumpListCategory};
-use crate::{docking, hotkey, vibrancy, windows};
+use crate::{docking, hotkey, tray, vibrancy, windows};
 use serde::Serialize;
 use tabby_stream::{Error, Result};
 use tabby_system::ConfigState;
@@ -153,6 +153,17 @@ pub fn window_flash<R: Runtime>(window: WebviewWindow<R>) -> Result<()> {
 #[tauri::command]
 pub fn window_bring_to_front<R: Runtime>(window: WebviewWindow<R>) {
     windows::present(&window);
+}
+
+/// Hide the window to the tray instead of minimising or closing it, if `minimizeToTray` is on
+/// and a tray can bring it back. Returns whether it did.
+#[tauri::command]
+pub fn window_hide_to_tray<R: Runtime>(window: WebviewWindow<R>) -> bool {
+    let hides = tray::hides_to_tray(window.app_handle());
+    if hides {
+        windows::hide(&window);
+    }
+    hides
 }
 
 /// `DockingService.dock`: apply the docking settings from the config to this window.

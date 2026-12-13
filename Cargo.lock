@@ -6308,6 +6308,7 @@ name = "tabby-app"
 version = "1.0.0-alpha.1"
 dependencies = [
  "gtk",
+ "libloading 0.9.1",
  "log",
  "muda",
  "objc2",

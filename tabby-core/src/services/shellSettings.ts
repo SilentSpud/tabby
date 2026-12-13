@@ -28,6 +28,8 @@ export const SHELL_SETTING_PATHS: readonly string[] = [
     'appearance.dockHideOnBlur',
     // src-tauri/src/tray.rs
     'hideTray',
+    'alwaysShowTray',
+    'minimizeToTray',
     // src-tauri/src/windows.rs (Windows): WebView2 switches, only read when a window is created
     'electronFlags',
     // src-tauri/src/lib.rs (Linux), read at startup only
