@@ -27,6 +27,9 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     private sshState = new Version('ssh-tab')
     private _sftpPanelVisible = false
     private _activeKIPrompt: KeyboardInteractivePrompt|null = null
+    private _reconnectDialogMessage: string|null = null
+    /** Why the last (re)connect failed, shown by the reconnect dialog */
+    private lastConnectError: string|null = null
     /** Set when setupOneSession reused a multiplexed connection, the only failure worth a fresh retry */
     private reusedSession = false
 
@@ -34,6 +37,9 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     set sftpPanelVisible (value: boolean) { this._sftpPanelVisible = value; this.sshState.bump() }
     get activeKIPrompt (): KeyboardInteractivePrompt|null { this.sshState.track(); return this._activeKIPrompt }
     set activeKIPrompt (value: KeyboardInteractivePrompt|null) { this._activeKIPrompt = value; this.sshState.bump() }
+    /** The reconnect dialog's text; null while the dialog is hidden */
+    get reconnectDialogMessage (): string|null { this.sshState.track(); return this._reconnectDialogMessage }
+    set reconnectDialogMessage (value: string|null) { this._reconnectDialogMessage = value; this.sshState.bump() }
 
     constructor (
         injector: Injector,
@@ -207,10 +213,16 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     }
 
     async initializeSession (): Promise<void> {
+        this.reconnectDialogMessage = null
+        this.lastConnectError = null
         await super.initializeSession()
         const fail = (e: any) => {
             console.error('SSH session initialization failed', e)
             this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+            // Don't leave a dead tab: offer to try again. Only the user retries, even with
+            // `behaviorOnSessionEnd: 'reconnect'`, so a host that stays down cannot cause a loop.
+            this.lastConnectError = e?.message ?? String(e)
+            this.offerReconnection()
         }
         this.reusedSession = false
         try {
@@ -229,6 +241,26 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
                 return
             }
         }
+    }
+
+    /** Also shows a dialog in the middle of the tab, with the error when connecting failed */
+    offerReconnection (): void {
+        const alreadyOffered = this.reconnectOffered
+        super.offerReconnection()
+        if (!alreadyOffered && this.reconnectOffered) {
+            this.reconnectDialogMessage = this.lastConnectError ?? this.translate.instant(_('The session was closed'))
+        }
+    }
+
+    async reconnect (): Promise<void> {
+        this.reconnectDialogMessage = null
+        await super.reconnect()
+    }
+
+    /** Hides the reconnect dialog; pressing a key in the terminal still reconnects */
+    dismissReconnectDialog (): void {
+        this.reconnectDialogMessage = null
+        this.frontend?.focus()
     }
 
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<RecoveryToken> {
