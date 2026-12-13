@@ -198,10 +198,16 @@ pub enum SftpEvent {
     Closed,
 }
 
+/// The page that gets a client's events; held while the client moves to another window.
+struct ClientEvents {
+    sink: EventSink<ClientEventEnvelope>,
+    held: Option<Vec<ClientEventEnvelope>>,
+}
+
 struct ClientShared {
     id: u32,
     manager: Weak<Inner>,
-    events: EventSink<ClientEventEnvelope>,
+    events: Mutex<ClientEvents>,
     /// Signalled when the server's host key arrives: the connection timeout
     /// stops counting while the user looks at the host key prompt.
     kex_reached: Notify,
@@ -210,10 +216,15 @@ struct ClientShared {
 
 impl ClientShared {
     fn emit(&self, event: ClientEvent) {
-        (self.events)(ClientEventEnvelope {
+        let envelope = ClientEventEnvelope {
             client_id: self.id,
             event,
-        });
+        };
+        let mut events = self.events.lock().unwrap();
+        match &mut events.held {
+            Some(held) => held.push(envelope),
+            None => (events.sink)(envelope),
+        }
     }
 
     fn emit_disconnect(&self, reason: Option<String>) {
@@ -531,7 +542,7 @@ impl SshManager {
         let shared = Arc::new(ClientShared {
             id,
             manager: Arc::downgrade(&self.inner),
-            events,
+            events: Mutex::new(ClientEvents { sink: events, held: None }),
             kex_reached: Notify::new(),
             disconnected: AtomicBool::new(false),
         });
@@ -592,6 +603,29 @@ impl SshManager {
             .ok_or_else(|| Error::not_found("request", request_id))?;
         let _ = tx.send(payload);
         Ok(())
+    }
+
+    /// Hold a client's events until [`client_attach`](Self::client_attach): the connection is
+    /// moving to another window.
+    pub fn client_hold(&self, client_id: u32) -> Result<()> {
+        let client = self.inner.client(client_id)?;
+        let mut events = client.shared.events.lock().unwrap();
+        events.held.get_or_insert_with(Vec::new);
+        Ok(())
+    }
+
+    /// Send a client's events to `events` from now on, after replaying the ones held. `false`
+    /// if the client is gone (it disconnected, possibly while held).
+    pub fn client_attach(&self, client_id: u32, events: EventSink<ClientEventEnvelope>) -> bool {
+        let Ok(client) = self.inner.client(client_id) else {
+            return false;
+        };
+        let mut current = client.shared.events.lock().unwrap();
+        for envelope in current.held.take().unwrap_or_default() {
+            events(envelope);
+        }
+        current.sink = events;
+        !client.shared.disconnected.load(Ordering::SeqCst)
     }
 
     pub async fn disconnect(&self, client_id: u32) -> Result<()> {

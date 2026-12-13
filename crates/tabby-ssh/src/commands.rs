@@ -128,6 +128,22 @@ pub async fn ssh_connect(
     Ok(ClientCreated { client_id })
 }
 
+/// Hold a client's events for the window it moves to (`ssh_client_attach`).
+#[tauri::command]
+pub fn ssh_client_hold(state: State<'_, SshManager>, client_id: u32) -> Result<()> {
+    state.client_hold(client_id)
+}
+
+/// Point a client's events at this window, replaying held ones. `false` if it disconnected.
+#[tauri::command]
+pub fn ssh_client_attach(
+    state: State<'_, SshManager>,
+    client_id: u32,
+    on_event: Channel<ClientEventEnvelope>,
+) -> bool {
+    state.client_attach(client_id, event_sink(on_event))
+}
+
 #[tauri::command]
 pub fn ssh_reply(
     state: State<'_, SshManager>,
