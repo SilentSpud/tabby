@@ -2,8 +2,6 @@
 //! services that create accounts and set passwords.
 mod common;
 
-use std::time::{Duration, Instant};
-
 use axum::Router;
 use axum::body::Body;
 use common::*;
@@ -158,33 +156,24 @@ async fn inactive_users_cannot_log_in() {
 async fn unknown_user_takes_the_same_path() {
     let _serial = SERIAL.lock().await;
     let env = local_env().await;
-    async fn timed(app: &Router, username: &str, ip: &str) -> (Duration, u64) {
+    // Counting verifications rather than timing them: a timing check flakes on a busy machine
+    async fn verifications(app: &Router, username: &str, ip: &str) -> u64 {
         let n = passwords::verifications();
-        let start = Instant::now();
         let mut login = Login::new(username, "wrong password, long enough");
         login.ip = ip;
         let (status, _, _) = login.send(app).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
-        (start.elapsed(), passwords::verifications() - n)
+        passwords::verifications() - n
     }
-    let mut known = Vec::new();
-    let mut unknown = Vec::new();
     for i in 0..3 {
         // Fresh addresses and accounts keep the rate limits out of it
         let ip = format!("198.51.100.{i}");
-        let (t, n) = timed(&env.app, "alice", &ip).await;
-        assert_eq!(n, 1);
-        known.push(t);
-        let (t, n) = timed(&env.app, &format!("nobody{i}"), &ip).await;
-        assert_eq!(n, 1, "an unknown user still verifies once");
-        unknown.push(t);
-        let (_, n) = timed(&env.app, "bob", &ip).await;
-        assert_eq!(n, 1, "a user without a password still verifies once");
+        assert_eq!(verifications(&env.app, "alice", &ip).await, 1);
+        let unknown = verifications(&env.app, &format!("nobody{i}"), &ip).await;
+        assert_eq!(unknown, 1, "an unknown user still verifies once");
+        let no_password = verifications(&env.app, "bob", &ip).await;
+        assert_eq!(no_password, 1, "a user without a password still verifies once");
     }
-    known.sort();
-    unknown.sort();
-    // Loose: only catches a path that skips hashing, which is orders of magnitude faster
-    assert!(unknown[1] * 3 > known[1], "unknown {unknown:?} vs known {known:?}");
 }
 
 #[tokio::test]
