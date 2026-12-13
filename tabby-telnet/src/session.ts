@@ -89,6 +89,8 @@ export class TelnetSession extends BaseSession {
     private hostApp: HostAppService
     private streamProcessor: TerminalStreamProcessor
     private telnetProtocol = false
+    /** Only a connection's first bytes can turn the telnet protocol on */
+    private awaitingFirstData = true
     private lastWidth = 0
     private lastHeight = 0
     private requestedOptions = new Set<number>()
@@ -118,6 +120,7 @@ export class TelnetSession extends BaseSession {
             if (this.profile.options.transport === 'pipe' && this.hostApp.platform === Platform.Web) {
                 throw new Error('Pipes are not available in the browser')
             }
+            this.awaitingFirstData = true
             socket = this.socket = await this.backend.streams.openTcp(telnetTarget(this.profile.options))
         } catch (err) {
             this.emitServiceMessage(colors.bgRed.black(' X ') + ` Socket error: ${err.message ?? err}`)
@@ -157,7 +160,12 @@ export class TelnetSession extends BaseSession {
     }
 
     onData (data: Uint8Array): void {
-        if (!this.telnetProtocol && data[0] === TelnetCommands.IAC) {
+        const first = this.awaitingFirstData && data.length > 0
+        if (first) {
+            this.awaitingFirstData = false
+        }
+        // Later on, a chunk that starts with 0xFF is just binary output (a ZMODEM download)
+        if (first && !this.telnetProtocol && data[0] === TelnetCommands.IAC) {
             this.telnetProtocol = true
             this.middleware.push(new UnescapeFFMiddleware())
             this.requestOption(TelnetCommands.DO, TelnetOptions.SUPPRESS_GO_AHEAD)
