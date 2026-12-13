@@ -1,9 +1,11 @@
 //! Config CRUD, always scoped to the owner (plan §3.5).
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, Utc};
+use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter,
-    QueryOrder, TransactionTrait,
+    ActiveModelTrait, ActiveValue::Set, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbBackend,
+    EntityTrait, QueryFilter, QueryOrder, TransactionTrait,
 };
 
 use crate::entities::{config, user};
@@ -68,21 +70,56 @@ pub async fn create(db: &impl ConnectionTrait, user_id: i64, input: ConfigInput)
     Ok(model.insert(db).await?)
 }
 
-pub async fn update(db: &impl ConnectionTrait, user_id: i64, id: i64, input: ConfigInput) -> CoreResult<config::Model> {
+/// Saves `input` over a config. Only a changed name or content is a new revision (`modified_at`); with `expected`,
+/// the write happens only while the row is still at that revision, in one conditional `UPDATE`.
+pub async fn update(
+    db: &impl ConnectionTrait,
+    user_id: i64,
+    id: i64,
+    input: ConfigInput,
+    expected: Option<DateTime<Utc>>,
+) -> CoreResult<config::Model> {
     let existing = get(db, user_id, id).await?;
     input.validate()?;
-    let mut model: config::ActiveModel = existing.into();
-    if let Some(name) = input.name {
-        model.name = Set(if name.is_empty() { default_name() } else { name });
+    if expected.is_some_and(|at| at != existing.modified_at) {
+        return Err(CoreError::RevisionChanged);
     }
-    if let Some(content) = input.content {
-        model.content = Set(content);
+    let name =
+        input.name.map(|n| if n.is_empty() { default_name() } else { n }).unwrap_or_else(|| existing.name.clone());
+    let content = input.content.unwrap_or_else(|| existing.content.clone());
+    let version = input.last_used_with_version.unwrap_or_else(|| existing.last_used_with_version.clone());
+    let changed = name != existing.name || content != existing.content;
+    if !changed && version == existing.last_used_with_version {
+        return Ok(existing);
     }
-    if let Some(version) = input.last_used_with_version {
-        model.last_used_with_version = Set(version);
+    let mut query = config::Entity::update_many()
+        .col_expr(config::Column::Name, Expr::value(name))
+        .col_expr(config::Column::Content, Expr::value(content))
+        .col_expr(config::Column::LastUsedWithVersion, Expr::value(version))
+        .filter(config::Column::Id.eq(id))
+        .filter(config::Column::UserId.eq(user_id));
+    if changed {
+        query = query.col_expr(config::Column::ModifiedAt, Expr::value(util::now()));
     }
-    model.modified_at = Set(util::now());
-    Ok(model.update(db).await?)
+    if expected.is_some() {
+        query = query.filter(at_revision(db.get_database_backend(), existing.modified_at));
+    }
+    if query.exec(db).await?.rows_affected == 0 {
+        // Deleted meanwhile is a 404, anything else a newer revision
+        get(db, user_id, id).await?;
+        return Err(CoreError::RevisionChanged);
+    }
+    get(db, user_id, id).await
+}
+
+/// `modified_at = at`. SQLite stores text, and rows Django wrote use its own format (`2026-01-02 03:04:05.678901`).
+fn at_revision(backend: DbBackend, at: DateTime<Utc>) -> Condition {
+    let same = Condition::any().add(config::Column::ModifiedAt.eq(at));
+    if backend != DbBackend::Sqlite {
+        return same;
+    }
+    let django = if at.timestamp_subsec_micros() == 0 { "%Y-%m-%d %H:%M:%S" } else { "%Y-%m-%d %H:%M:%S%.6f" };
+    same.add(config::Column::ModifiedAt.eq(at.format(django).to_string()))
 }
 
 /// Deletes a config and clears any `active_config` pointing at it (Django's `SET_NULL`, done in the ORM, so

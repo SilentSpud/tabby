@@ -11,8 +11,9 @@ use crate::AppState;
 use crate::cookies;
 
 const ALLOW_METHODS: &str = "DELETE, GET, OPTIONS, PATCH, POST, PUT";
-const ALLOW_HEADERS: &str =
-    "accept, accept-encoding, authorization, content-type, dnt, origin, user-agent, x-xsrf-token, x-requested-with";
+/// django-cors-headers' defaults, plus the config revision a sync client may send (api/configs.rs)
+const ALLOW_HEADERS: &str = "accept, accept-encoding, authorization, content-type, dnt, origin, user-agent, \
+     x-xsrf-token, x-requested-with, x-tabby-expected-revision";
 
 /// For responses that set no policy of their own: API answers, redirects, the plain error pages.
 const FALLBACK_CSP: &str = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";

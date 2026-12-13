@@ -6,6 +6,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use bytes::Bytes;
+use chrono::{DateTime, Utc};
 use http::{HeaderMap, StatusCode, header};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -110,6 +111,18 @@ impl<'a> Fields<'a> {
         allow_null: bool,
         allow_blank: bool,
     ) -> Option<Option<String>> {
+        self.text(name, max, allow_null, allow_blank, true)
+    }
+
+    /// [`Self::char`], optionally untrimmed (`trim_whitespace=False`).
+    fn text(
+        &mut self,
+        name: &str,
+        max: usize,
+        allow_null: bool,
+        allow_blank: bool,
+        trim: bool,
+    ) -> Option<Option<String>> {
         let value = self.data.get(name)?;
         let text = match value {
             Value::Null if allow_null => return Some(None),
@@ -117,7 +130,8 @@ impl<'a> Fields<'a> {
                 self.fail(name, "This field may not be null.");
                 return None;
             }
-            Value::String(s) => s.trim().to_owned(),
+            Value::String(s) if trim => s.trim().to_owned(),
+            Value::String(s) => s.clone(),
             Value::Number(n) => n.to_string(),
             _ => {
                 self.fail(name, "Not a valid string.");
@@ -164,7 +178,8 @@ fn input(data: &Map<String, Value>) -> ApiResult<ConfigInput> {
     let mut f = Fields::new(data);
     // Absent, `name` gets the dated default; blank is refused like any CharField
     let name = f.char("name", NAME_MAX, false, false).flatten();
-    let content = f.char("content", usize::MAX, false, false).flatten();
+    // YAML block scalars (`|+`) keep trailing whitespace, so content is stored as sent (B16)
+    let content = f.text("content", usize::MAX, false, false, false).flatten();
     let last_used_with_version = f.char("last_used_with_version", VERSION_MAX, true, false);
     f.finish()?;
     Ok(ConfigInput { name, content, last_used_with_version })
@@ -198,6 +213,20 @@ async fn retrieve(
     Ok(Json(configs::get(&state.db, user.id, parse_id(&id)?).await?.into()))
 }
 
+/// The `modified_at` a client last saw; a write against any other revision is refused with 412.
+const EXPECTED_REVISION: &str = "x-tabby-expected-revision";
+
+/// An unparseable revision matches none, as upstream's string comparison did.
+fn expected_revision(headers: &HeaderMap) -> ApiResult<Option<DateTime<Utc>>> {
+    let Some(value) = headers.get(EXPECTED_REVISION) else { return Ok(None) };
+    value
+        .to_str()
+        .ok()
+        .and_then(|v| DateTime::parse_from_rfc3339(v.trim()).ok())
+        .map(|at| Some(at.with_timezone(&Utc)))
+        .ok_or_else(|| tabby_core::CoreError::RevisionChanged.into())
+}
+
 /// PUT and PATCH behave alike: every field has a default, so DRF required none of them on PUT either.
 async fn update(
     State(state): State<AppState>,
@@ -210,7 +239,8 @@ async fn update(
     // The row is looked up before the body is read, so someone else's id is a 404 whatever the body holds
     configs::get(&state.db, user.id, id).await?;
     let input = input(&parse_body(&headers, &body)?)?;
-    Ok(Json(configs::update(&state.db, user.id, id, input).await?.into()))
+    let expected = expected_revision(&headers)?;
+    Ok(Json(configs::update(&state.db, user.id, id, input, expected).await?.into()))
 }
 
 async fn destroy(

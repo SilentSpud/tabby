@@ -1,0 +1,24 @@
+{
+  "id": "B17",
+  "title": "Uploading an unchanged config makes a new revision",
+  "reproduced": false,
+  "observed": {
+    "request": {
+      "method": "PATCH",
+      "path": "/api/1/configs/1",
+      "auth": "bearer alice",
+      "body": {
+        "content": "<the stored content>",
+        "last_used_with_version": "<another version>"
+      }
+    },
+    "status": 200,
+    "modified_at": "<later than before>"
+  },
+  "expected": {
+    "status": 200,
+    "modified_at": "<unchanged>",
+    "rule": "modified_at moves only when name or content change; last_used_with_version is still saved"
+  },
+  "note": "From the code, as upstream Eugeny/tabby-web#155 found it: Config.modified_at is auto_now, so every save is a new revision and the desktop app sees a remote change after each of its own no-op uploads"
+}

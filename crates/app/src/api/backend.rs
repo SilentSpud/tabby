@@ -184,7 +184,7 @@ impl Backend {
         let c = match version {
             Some(v) => {
                 let input = ConfigInput { last_used_with_version: Some(Some(v)), ..Default::default() };
-                configs::update(&txn, u.id, id, input).await?
+                configs::update(&txn, u.id, id, input, None).await?
             }
             None => configs::get(&txn, u.id, id).await?,
         };
