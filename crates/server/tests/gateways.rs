@@ -58,6 +58,18 @@ enum Behaviour {
     Hang,
 }
 
+/// A gateway that drops every connection: fails at once, where Windows takes 2 s per address to refuse a closed port.
+async fn dropping() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((tcp, _)) = listener.accept().await {
+            drop(tcp);
+        }
+    });
+    port
+}
+
 /// A gateway admin port requiring a client certificate from `client_ca`; reports each message it receives.
 async fn gateway(
     server_ca: &Ca,
@@ -574,11 +586,12 @@ async fn the_relay_reports_an_unreachable_gateway() {
 
 #[tokio::test]
 async fn anonymous_limits_are_per_address() {
-    let closed = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    // Not a closed port: 20 refusals of localhost take 80 s on Windows, past the rate window
+    let dropping = dropping().await;
     let (pki, clients) = (ca("gateway CA"), ca("client CA"));
     let env = files(&clients, &pki);
     let off = [("CONNECTION_GATEWAY_REQUIRE_LOGIN", "0")];
-    let (router, _db) = app_with(&env, true, false, &[("localhost", closed)], &off).await;
+    let (router, _db) = app_with(&env, true, false, &[("127.0.0.1", dropping)], &off).await;
     // The rate counts every request, even ones no gateway answered
     for _ in 0..tabby_core::gateways::limits::RATE_MAX {
         assert_eq!(choose_as(&router, None, Some("198.51.100.1")).await.0.0, StatusCode::SERVICE_UNAVAILABLE);
