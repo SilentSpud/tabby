@@ -1,10 +1,11 @@
-import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, _ } from 'tabby-core'
+import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, ConfigService, _ } from 'tabby-core'
 import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
 import { SSHAlgorithmType, SSHProfile } from './api'
 import { SSHProfileImporter } from './api/importer'
 import { defaultAlgorithms } from './algorithms'
+import { migrateStoredAlgorithmLists } from './algorithmPreferences'
 
 @Injectable({ providedIn: 'root' })
 export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> {
@@ -54,12 +55,20 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         private passwordStorage: PasswordStorageService,
         private translate: TranslateService,
         private injector: Injector,
+        config: ConfigService,
     ) {
         super()
         for (const k of Object.values(SSHAlgorithmType)) {
+            // In preference order: russh negotiates in the order of these lists
             this.configDefaults.options.algorithms[k] = [...defaultAlgorithms[k]]
-            if (k !== SSHAlgorithmType.COMPRESSION) { this.configDefaults.options.algorithms[k].sort() }
         }
+        // Older versions sorted the lists alphabetically and saved them into every profile
+        // that was connected; put the ones that still hold that old default back in order
+        config.ready$.subscribe(() => {
+            if (migrateStoredAlgorithmLists(config.store)) {
+                config.save()
+            }
+        })
     }
 
     async getBuiltinProfiles (): Promise<PartialProfile<SSHProfile>[]> {

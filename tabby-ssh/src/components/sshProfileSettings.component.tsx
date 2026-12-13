@@ -10,6 +10,7 @@ import { PasswordStorageService } from '../services/passwordStorage.service'
 import { parseOtpSecret } from '../otp'
 import { ForwardedPortConfig, SSHAlgorithmType, SSHProfile } from '../api'
 import { supportedAlgorithms } from '../algorithms'
+import { preferredAlgorithmList, toggleAlgorithm } from '../algorithmPreferences'
 import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
 
 export type SSHConnectionMode = 'direct'|'proxyCommand'|'jumpHost'|'socksProxy'|'httpProxy'
@@ -52,18 +53,6 @@ function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectio
         options.httpProxyHost = null
         options.httpProxyPort = null
     }
-}
-
-/** Turns an algorithm on or off in a profile's list (sorted, except compression, which is in preference order) */
-function toggleAlgorithm (list: string[], type: SSHAlgorithmType, alg: string, enabled: boolean): string[] {
-    const result = list.filter(x => x !== alg)
-    if (enabled) {
-        result.push(alg)
-    }
-    if (type !== SSHAlgorithmType.COMPRESSION) {
-        result.sort()
-    }
-    return result
 }
 
 type SSHOptions = FullyDefined<SSHProfile>['options']
@@ -281,26 +270,27 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         </Dropdown>
                     </div>
 
-                    <Show when={connectionMode() === 'proxyCommand'} fallback={<>
-                        <div class='mb-3 w-100 me-2'>
-                            <label>{t('Host')}</label>
-                            <Show when={!props.profile.isQuickConnect} fallback={
-                                <input class='form-control' type='text' disabled placeholder={t('Asked for when the profile is opened')} />
-                            }>
-                                {textInput('host')}
-                            </Show>
-                        </div>
-                        <div class='mb-3'>
-                            <label>{t('Port')}</label>
-                            {numberInput('port', '22')}
-                        </div>
-                    </>}>
-                        <div class='mb-3 w-100'>
-                            <label>{t('Proxy command')}</label>
-                            {textInput('proxyCommand')}
-                        </div>
-                    </Show>
+                    <div class='mb-3 w-100 me-2'>
+                        <label>{t('Host')}</label>
+                        <Show when={!props.profile.isQuickConnect} fallback={
+                            <input class='form-control' type='text' disabled placeholder={t('Asked for when the profile is opened')} />
+                        }>
+                            {textInput('host')}
+                        </Show>
+                    </div>
+                    <div class='mb-3'>
+                        <label>{t('Port')}</label>
+                        {numberInput('port', '22')}
+                    </div>
                 </div>
+
+                <Show when={connectionMode() === 'proxyCommand'}>
+                    <div class='mb-3'>
+                        <label>{t('Proxy command')}</label>
+                        {textInput('proxyCommand')}
+                        <div class='text-muted small mt-1'>{t('Supports %h (host), %p (port), %r (user) and %% (a literal %).')}</div>
+                    </div>
+                </Show>
 
                 <Show when={connectionMode() === 'jumpHost'}>
                     <div class='mb-3'>
@@ -482,7 +472,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                                         text={alg}
                                         checked={(options().algorithms?.[section.type] ?? []).includes(alg)}
                                         onChange={v => update(o => {
-                                            o.algorithms[section.type] = toggleAlgorithm(o.algorithms[section.type] ?? [], section.type, alg, v)
+                                            o.algorithms[section.type] = toggleAlgorithm(preferredAlgorithmList(section.type, o.algorithms[section.type] ?? []), section.type, alg, v)
                                         })}
                                     />
                                 </div>

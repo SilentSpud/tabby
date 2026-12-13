@@ -1,6 +1,5 @@
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
-import * as shellQuote from 'shell-quote'
 import { _, Injector, ModalService, Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, hostInfo, randomBytes, stringToBytes } from 'tabby-core'
 import { Socket } from '../net'
 import { Subject, Observable } from 'rxjs'
@@ -12,10 +11,12 @@ import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType } 
 import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
 import { supportedAlgorithms } from '../algorithms'
+import { preferredAlgorithmList } from '../algorithmPreferences'
 import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from '../russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 import { bridgeSocketToChannel } from './socketChannel'
+import { parseProxyCommand } from './proxyCommand'
 import { isOtpPrompt, totp } from '../otp'
 import { sanitizeServerText } from '../serverText'
 
@@ -416,22 +417,23 @@ export class SSHSession {
     async start (): Promise<void> {
         await this.init()
 
-        const algorithms = {}
+        // Offered in the order of the profile's lists, which is the negotiation preference
+        const algorithms = {} as Record<SSHAlgorithmType, string[]>
         for (const key of Object.values(SSHAlgorithmType)) {
-            algorithms[key] = this.profile.options.algorithms[key].filter(x => supportedAlgorithms[key].includes(x))
+            algorithms[key] = preferredAlgorithmList(key, this.profile.options.algorithms[key] ?? [])
+                .filter(x => supportedAlgorithms[key].includes(x))
         }
 
         let transport: russh.SshTransport
         if (this.profile.options.proxyCommand) {
             this.emitServiceMessage(colors.bgBlue.black(' Proxy command ') + ` Using ${this.profile.options.proxyCommand}`)
 
-            // parse() yields operator objects for things like && or |, which newCommand
-            // can't run - it spawns a single process, not a shell. Dropping them silently
-            // would turn "a && b" into "a b", so refuse instead.
-            const argv = shellQuote.parse(this.profile.options.proxyCommand)
-            if (!argv.every((x): x is string => typeof x === 'string')) {
-                throw new Error('Proxy command contains shell operators, which are not supported')
-            }
+            const argv = parseProxyCommand(
+                this.profile.options.proxyCommand,
+                this.profile.options.host,
+                this.profile.options.port,
+                this.profile.options.user,
+            )
             transport = await russh.SshTransport.newCommand(argv[0], argv.slice(1))
         } else if (this.jumpChannel) {
             transport = await russh.SshTransport.newSshChannel(this.jumpChannel.take())
@@ -467,11 +469,11 @@ export class SSHSession {
             },
             {
                 preferred: {
-                    ciphers: this.profile.options.algorithms[SSHAlgorithmType.CIPHER].filter(x => supportedAlgorithms[SSHAlgorithmType.CIPHER].includes(x)),
-                    kex: this.profile.options.algorithms[SSHAlgorithmType.KEX].filter(x => supportedAlgorithms[SSHAlgorithmType.KEX].includes(x)),
-                    mac: this.profile.options.algorithms[SSHAlgorithmType.HMAC].filter(x => supportedAlgorithms[SSHAlgorithmType.HMAC].includes(x)),
-                    key: this.profile.options.algorithms[SSHAlgorithmType.HOSTKEY].filter(x => supportedAlgorithms[SSHAlgorithmType.HOSTKEY].includes(x)),
-                    compression: this.profile.options.algorithms[SSHAlgorithmType.COMPRESSION].filter(x => supportedAlgorithms[SSHAlgorithmType.COMPRESSION].includes(x)),
+                    ciphers: algorithms[SSHAlgorithmType.CIPHER],
+                    kex: algorithms[SSHAlgorithmType.KEX],
+                    mac: algorithms[SSHAlgorithmType.HMAC],
+                    key: algorithms[SSHAlgorithmType.HOSTKEY],
+                    compression: algorithms[SSHAlgorithmType.COMPRESSION],
                 },
                 keepaliveIntervalSeconds: this.profile.options.keepaliveInterval ? Math.round(this.profile.options.keepaliveInterval / 1000) : undefined,
                 keepaliveCountMax: this.profile.options.keepaliveCountMax,
@@ -696,7 +698,7 @@ export class SSHSession {
             // Auto auth and >=3 keys found
             if (!this.profile.options.auth && this.allAuthMethods.filter(x => x.type === 'publickey').length >= 3) {
                 this.emitServiceMessage('The server has disconnected during authentication.')
-                this.emitServiceMessage('This may happen if too many private key authentication attemps are made.')
+                this.emitServiceMessage('This may happen if too many private key authentication attempts are made.')
                 this.emitServiceMessage('You can set the specific private key for authentication in the profile settings.')
             }
         })
