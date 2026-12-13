@@ -279,7 +279,7 @@ jobs:
         fetch-depth: 0
 
     - name: Install system libraries
-      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }} xvfb dbus
+      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }} xvfb dbus zsync
 
     - name: Install Rust
       run: rustup toolchain install stable --profile minimal
@@ -302,10 +302,33 @@ jobs:
         REV: ${{ github.run_number }}
 
     - name: Build packages
-      run: bun run tauri build --bundles deb,rpm,appimage --config "$(node scripts/tauri-ci-config.mjs)"
+      run: |
+        # On its own line: a failed `$(...)` inside the build command's arguments wouldn't stop the step
+        config=$(node scripts/tauri-ci-config.mjs)
+        # AppImageUpdate info (Eugeny/tabby#12030), read by linuxdeploy-plugin-appimage; releases only,
+        # so a branch build doesn't offer to "update" to the last release
+        if [[ $GITHUB_REF == refs/tags/v* ]]; then
+          export LDAI_UPDATE_INFORMATION="$APPIMAGE_UPDATE_INFORMATION"
+        fi
+        bun run tauri build --bundles deb,rpm,appimage --config "$config"
+      env:
+        APPIMAGE_UPDATE_INFORMATION: gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|tabby-*-linux-${{ matrix.arch }}.AppImage.zsync
 
     - name: Collect packages
-      run: node scripts/collect-artifacts.mjs --arch ${{ matrix.arch }} --out dist
+      run: |
+        node scripts/collect-artifacts.mjs --arch ${{ matrix.arch }} --out dist
+        # After the rename: the .zsync names the file and its URL relative to itself
+        cd dist && for f in *.AppImage; do zsyncmake -u "$f" -o "$f.zsync" "$f"; done
+
+    - name: Check AppImage update information
+      if: startsWith(github.ref, 'refs/tags/v')
+      env:
+        APPIMAGE_UPDATE_INFORMATION: gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|tabby-*-linux-${{ matrix.arch }}.AppImage.zsync
+      run: |
+        appimage=(dist/*.AppImage)
+        info=$("${appimage[0]}" --appimage-updateinformation)
+        echo "$info"
+        [[ $info == "$APPIMAGE_UPDATE_INFORMATION" ]]
 
     # Provenance (which workflow, commit and runner built each file) and the SBOM, signed with
     # Sigstore and checkable with `gh attestation verify <file> --repo <owner>/tabby`
@@ -476,7 +499,9 @@ jobs:
 
     - name: Build and sign packages
       if: env.SIGN == 'true'
-      run: bun run tauri build --target ${{ matrix.rust_triple }} --config "$(node scripts/tauri-ci-config.mjs)"
+      run: |
+        config=$(node scripts/tauri-ci-config.mjs)
+        bun run tauri build --target ${{ matrix.rust_triple }} --config "$config"
       env:
         APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
         APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -486,7 +511,9 @@ jobs:
 
     - name: Build packages without signing
       if: env.SIGN != 'true'
-      run: bun run tauri build --target ${{ matrix.rust_triple }} --config "$(node scripts/tauri-ci-config.mjs)"
+      run: |
+        config=$(node scripts/tauri-ci-config.mjs)
+        bun run tauri build --target ${{ matrix.rust_triple }} --config "$config"
 
     - name: Collect packages
       run: |
@@ -619,7 +646,9 @@ jobs:
 
     - name: Build packages
       shell: bash
-      run: bun run tauri build --target ${{ matrix.rust_triple }} --bundles nsis --config "$(node scripts/tauri-ci-config.mjs)"
+      run: |
+        config=$(node scripts/tauri-ci-config.mjs)
+        bun run tauri build --target ${{ matrix.rust_triple }} --bundles nsis --config "$config"
       env:
         # tauri-ci-config.mjs turns on scripts/sign-windows.mjs as the sign command when this is set
         SM_KEYPAIR_ALIAS: ${{ env.SIGN == 'true' && vars.SM_KEYPAIR_ALIAS || '' }}
@@ -686,7 +715,6 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -696,8 +724,9 @@ jobs:
         path: artifacts
         merge-multiple: true
 
+    # No `if:`: a release without signed updater bundles fails here (tauri-ci-config.mjs already
+    # refuses to build one)
     - name: Updater manifest
-      if: env.TAURI_UPDATER_PUBKEY != ''
       run: |
         node scripts/updater-manifest.mjs --dir artifacts --version "${GITHUB_REF_NAME#v}" \
           --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" \

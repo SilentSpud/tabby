@@ -10,6 +10,8 @@
 //                                            private key, so a build never ships the placeholder)
 //   TAURI_UPDATER_ENDPOINT                   update manifest URL(s), comma separated; Tauri
 //                                            fills in {{target}}, {{arch}}, {{current_version}}
+// A release tag (GITHUB_REF refs/tags/v*) requires the private key and a real public key, from
+// TAURI_UPDATER_PUBKEY or tauri.conf.json, so no release ships an updater that can't verify.
 // Windows signing (DigiCert KeyLocker, the secrets the Electron workflow used):
 //   SM_KEYPAIR_ALIAS                         sign every binary and installer with
 //                                            scripts/sign-windows.mjs (smctl)
@@ -22,7 +24,13 @@ import * as url from 'node:url'
 
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
 
-export function overlay (env = process.env, platform = process.platform) {
+export const PUBKEY_PLACEHOLDER = 'REPLACE_WITH_THE_TAURI_UPDATER_PUBLIC_KEY'
+
+function basePubkey () {
+    return JSON.parse(fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')).plugins?.updater?.pubkey
+}
+
+export function overlay (env = process.env, platform = process.platform, base = basePubkey) {
     const config = {}
     const bundle = () => config.bundle ??= {}
     const updater = () => {
@@ -30,8 +38,20 @@ export function overlay (env = process.env, platform = process.platform) {
         return config.plugins.updater ??= {}
     }
 
+    const hasPubkey = () => {
+        const pubkey = env.TAURI_UPDATER_PUBKEY || base()
+        return !!pubkey && pubkey !== PUBKEY_PLACEHOLDER
+    }
+    if (env.GITHUB_REF?.startsWith('refs/tags/v')) {
+        if (!hasPubkey()) {
+            throw new Error(`${env.GITHUB_REF} is a release, but the updater public key is the placeholder: set the TAURI_UPDATER_PUBKEY variable (docs/migration/notes/w3-packaging.md, "Updates")`)
+        }
+        if (!env.TAURI_SIGNING_PRIVATE_KEY) {
+            throw new Error(`${env.GITHUB_REF} is a release, but the TAURI_SIGNING_PRIVATE_KEY secret is not set`)
+        }
+    }
     if (env.TAURI_SIGNING_PRIVATE_KEY) {
-        if (!env.TAURI_UPDATER_PUBKEY) {
+        if (!hasPubkey()) {
             throw new Error('TAURI_SIGNING_PRIVATE_KEY is set but TAURI_UPDATER_PUBKEY is not')
         }
         bundle().createUpdaterArtifacts = true

@@ -265,11 +265,11 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
 
 ## 4. What needs the repository owner
 
-- **Update host and updater signing key.** `tauri.conf.json` has a placeholder public key and the
-  endpoint `https://updates.tabby.invalid/...`. Generate a key (`bun run tauri signer generate -w
-  tabby-updater.key`), store `TAURI_SIGNING_PRIVATE_KEY` (and `_PASSWORD`) as secrets, and set
-  the repository variables `TAURI_UPDATER_PUBKEY` and `TAURI_UPDATER_ENDPOINT` (for GitHub
-  releases: `https://github.com/Eugeny/tabby/releases/latest/download/latest.json`).
+- **Updater signing key.** `tauri.conf.json` has a placeholder public key; its endpoint is
+  `latest.json` on this repository's latest GitHub release. Generate a key (`bun run tauri signer
+  generate -w tabby-updater.key`), store `TAURI_SIGNING_PRIVATE_KEY` (and `_PASSWORD`) as
+  secrets, and set the repository variable `TAURI_UPDATER_PUBKEY`. Until then, every `v*` tag
+  build fails on purpose (`notes/w3-packaging.md`, "Updates").
 - **Version.** `Cargo.toml` `[workspace.package] version` is the placeholder `1.0.0-alpha.1`. The
   first Tauri release must be higher than the last Electron release (`1.0.238`), or neither updater
   offers it. CI derives the version from the tag (`scripts/version.mjs --from-git`).

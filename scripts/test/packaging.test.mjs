@@ -24,6 +24,17 @@ test('CI overlay enables updater artifacts only with a public key', () => {
     assert.deepEqual(c.plugins.updater.endpoints, ['https://a/latest.json', 'https://b/latest.json'])
 })
 
+test('CI overlay refuses a release with the placeholder public key', () => {
+    const placeholder = () => 'REPLACE_WITH_THE_TAURI_UPDATER_PUBLIC_KEY'
+    const tag = { GITHUB_REF: 'refs/tags/v1.2.3' }
+    assert.throws(() => overlay(tag, 'linux', placeholder), /TAURI_UPDATER_PUBKEY/)
+    assert.throws(() => overlay({ ...tag, TAURI_UPDATER_PUBKEY: 'pub' }, 'linux', placeholder), /TAURI_SIGNING_PRIVATE_KEY/)
+    assert.equal(overlay({ ...tag, TAURI_UPDATER_PUBKEY: 'pub', TAURI_SIGNING_PRIVATE_KEY: 'k' }, 'linux', placeholder).bundle.createUpdaterArtifacts, true)
+    // A public key committed to tauri.conf.json is enough
+    assert.equal(overlay({ ...tag, TAURI_SIGNING_PRIVATE_KEY: 'k' }, 'linux', () => 'pub').bundle.createUpdaterArtifacts, true)
+    assert.deepEqual(overlay({ GITHUB_REF: 'refs/heads/main' }, 'linux', placeholder), {})
+})
+
 test('CI overlay signs Windows bundles through smctl', () => {
     const c = overlay({ SM_KEYPAIR_ALIAS: 'alias' }, 'win32')
     assert.equal(c.bundle.windows.signCommand.args.at(-1), '%1')
