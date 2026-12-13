@@ -61,6 +61,12 @@ config:
   hstsIncludeSubdomains: null
   # CSP_GATEWAY_SOURCES
   cspGatewaySources: ""
+  # TRUSTED_PROXIES: the ingress controller's addresses or CIDR blocks, as the pod sees them
+  trustedProxies: ""
+  # FORWARD_AUTH_HEADER: needs trustedProxies (DEPLOYMENT.md: Forward-Auth Login)
+  forwardAuthHeader: ""
+  # LOCAL_LOGIN: password login for accounts made with `tabby user create`
+  localLogin: null
   # GITHUB_ELIGIBLE_SPONSORSHIPS, GITHUB_SPONSORS_MIN_PAYMENT: seed the roles on first start only
   githubEligibleSponsorships: ""
   githubSponsorsMinPayment: ""

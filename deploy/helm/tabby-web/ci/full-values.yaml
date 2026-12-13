@@ -17,6 +17,9 @@ config:
   hstsMaxAge: 31536000
   hstsIncludeSubdomains: true
   cspGatewaySources: "wss://gw.example.com"
+  trustedProxies: "10.0.0.0/8"
+  forwardAuthHeader: Remote-User
+  localLogin: true
   githubEligibleSponsorships: "sponsor-a,sponsor-b"
   githubSponsorsMinPayment: "5"
   rustLog: debug

@@ -63,6 +63,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   "HSTS_MAX_AGE" $c.hstsMaxAge
   "HSTS_INCLUDE_SUBDOMAINS" $c.hstsIncludeSubdomains
   "CSP_GATEWAY_SOURCES" $c.cspGatewaySources
+  "TRUSTED_PROXIES" $c.trustedProxies
+  "FORWARD_AUTH_HEADER" $c.forwardAuthHeader
+  "LOCAL_LOGIN" $c.localLogin
   "GITHUB_ELIGIBLE_SPONSORSHIPS" $c.githubEligibleSponsorships
   "GITHUB_SPONSORS_MIN_PAYMENT" $c.githubSponsorsMinPayment
   "RUST_LOG" $c.rustLog
