@@ -2,7 +2,7 @@ import { Injectable, Inject } from '../di'
 import { EventEmitter } from '../reactive'
 import { Observable, Subject, filter } from 'rxjs'
 import { HotkeyDescription, HotkeyProvider } from '../api/hotkeyProvider'
-import { KeyEventData, getKeyName, Keystroke, KeyName, getKeystrokeName, metaKeyName, altKeyName } from './hotkeys.util'
+import { KeyEventData, getKeyName, Keystroke, KeyName, getKeystrokeName, metaKeyName, altKeyName, WheelStepDamper } from './hotkeys.util'
 import { ConfigService } from './config.service'
 import { HostAppService, Platform } from '../api/hostApp'
 import { hostInfo } from '../hostInfo'
@@ -85,6 +85,7 @@ export class HotkeysService {
     private suppressNextKeyupKeystroke = false
     private lastEventTimestamp = 0
     private lastWheelTimestamp: number|null = null
+    private wheelDamper = new WheelStepDamper()
 
     private constructor (
         private config: ConfigService,
@@ -99,17 +100,19 @@ export class HotkeysService {
                 eventType: 'keydown'|'keyup'|'wheel'|'mouseup'|'auxclick',
                 filterEvent?: (event: KeyboardEvent|WheelEvent|MouseEvent) => boolean,
             ) => {
+                const isWheel = eventType === 'wheel'
                 document.addEventListener(eventType, event => {
                     if (filterEvent && !filterEvent(event)) {
                         return
                     }
                     this._keyEvent.next(event)
-                    this.pushKeyEvent(eventType, event)
-                    if (hostApp.platform === Platform.Web && this.matchActiveHotkey(true) !== null) {
+                    const claimed = this.pushKeyEvent(eventType, event)
+                    // A claimed wheel would also scroll the terminal (or zoom the page in a browser)
+                    if (isWheel ? claimed : hostApp.platform === Platform.Web && this.matchActiveHotkey(true) !== null) {
                         event.preventDefault()
                         event.stopPropagation()
                     }
-                })
+                }, isWheel ? { capture: true, passive: false } : undefined)
             }
 
             registerEvent('keydown')
@@ -131,15 +134,16 @@ export class HotkeysService {
      *
      * @param eventName DOM event name
      * @param nativeEvent event object
+     * @returns whether the event completed a hotkey
      */
-    pushKeyEvent (eventName: string, nativeEvent: KeyboardEvent|WheelEvent|MouseEvent): void {
+    pushKeyEvent (eventName: string, nativeEvent: KeyboardEvent|WheelEvent|MouseEvent): boolean {
         // Anything else (keypress, most notably) describes a keystroke this already
         // saw as a keydown, and would match - and so fire - the same hotkey again.
         if (!HANDLED_EVENT_NAMES.includes(eventName)) {
-            return
+            return false
         }
         if (nativeEvent.timeStamp === this.lastEventTimestamp) {
-            return
+            return false
         }
 
         nativeEvent['event'] = eventName
@@ -153,6 +157,7 @@ export class HotkeysService {
             key: 'key' in nativeEvent ? nativeEvent.key : '',
             deltaX: 'deltaX' in nativeEvent ? nativeEvent.deltaX : undefined,
             deltaY: 'deltaY' in nativeEvent ? nativeEvent.deltaY : undefined,
+            deltaMode: 'deltaMode' in nativeEvent ? nativeEvent.deltaMode : undefined,
             button: 'button' in nativeEvent ? nativeEvent.button : undefined,
             eventName,
             time: nativeEvent.timeStamp,
@@ -170,7 +175,7 @@ export class HotkeysService {
         // During hotkey recording, ignore additional wheel events for a short interval
         if (eventName === 'wheel' && !this.isEnabled()) {
             if (this.lastWheelTimestamp !== null && nativeEvent.timeStamp - this.lastWheelTimestamp < WHEEL_EVENT_INTERVAL_MS) {
-                return
+                return false
             }
             this.lastWheelTimestamp = nativeEvent.timeStamp
         }
@@ -199,10 +204,14 @@ export class HotkeysService {
             this.pressedKeyTimestamps.clear()
             this.removePressedKey(keyName)
         }
+        let wheelStep = true
         if (eventName === 'wheel' || eventName === 'mouseup' || eventName === 'auxclick') {
             this.updateModifiers(eventData)
             this.addPressedKey(keyName, eventData)
             const keystroke = getKeystrokeName([...this.pressedKeys])
+            if (eventName === 'wheel') {
+                wheelStep = this.wheelDamper.step(keystroke, eventData, nativeEvent.timeStamp)
+            }
             this._keystroke.next(keystroke)
             this.lastKeystrokes.push({
                 keystroke,
@@ -222,7 +231,8 @@ export class HotkeysService {
         const matched = this.matchActiveHotkey()
         {
             if (matched) {
-                if (this.recognitionPhase) {
+                // A damped wheel event is still the hotkey's, it just doesn't fire it
+                if (this.recognitionPhase && wheelStep) {
                     this.emitHotkeyOn(matched)
                     if (eventName === 'wheel' || eventName === 'mouseup' || eventName === 'auxclick') {
                         this.emitHotkeyOff(matched)
@@ -248,6 +258,7 @@ export class HotkeysService {
         }
 
         this.lastEventTimestamp = nativeEvent.timeStamp
+        return matched !== null
     }
 
     getCurrentKeystrokes (): Keystroke[] {
