@@ -313,15 +313,30 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </Show>
             </div>
 
-            <Show when={ctrl.showActiveSessions && ctrl.activeSessions.length}>
+            <Show when={ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)}>
                 <div class='active-sessions'>
                     <a class='active-sessions-header' onClick={() => ctrl.toggleActiveSessions()} href='#'>
                         <div class={['nf nf-fw me-1', ctrl.activeSessionsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
                         <span class='me-auto'>{t('Active sessions')}</span>
-                        <span class='active-sessions-count'>{ctrl.activeSessions.length}</span>
+                        <span class='active-sessions-count'>{ctrl.activeSessions.length + ctrl.tunnelSessionRows.length}</span>
                     </a>
                     <Show when={!ctrl.activeSessionsCollapsed}>
                         <div class='active-sessions-list'>
+                            <For each={list(ctrl.tunnelSessionRows)}>{row =>
+                                <a class='active-session tunnels-only-session' onClick={e => ctrl.openTunnelSessionTunnels(row, e)} title={row.tooltip} href='#'>
+                                    <span class={['status-dot ms-1', { 'status-dot-connected': row.connected }]} />
+                                    <div class='fw-20'><ProfileIcon class='ms-1' icon={row.icon} color={row.color} /></div>
+                                    <span class='ms-2 me-auto no-wrap item-name'>{row.name}</span>
+                                    <span class='session-uptime no-wrap'>
+                                        <div class='nf nf-fw nf-fa-link me-1' />{row.forwardCount}
+                                    </span>
+                                    <div class='actions'>
+                                        <div class='action' onClick={e => void ctrl.disconnectTunnelSession(row.profileId, e)} title={t('Disconnect')}>
+                                            <div class='nf nf-fw nf-md-power_plug_off' />
+                                        </div>
+                                    </div>
+                                </a>
+                            }</For>
                             <For each={list(ctrl.activeSessions)}>{session =>
                                 <a
                                     class={['active-session', { focused: ctrl.w(session).focused }]}
@@ -403,9 +418,15 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                                 <div class='nf nf-fw nf-fa-arrow_up_right_from_square' />
                                             </div>
                                         </Show>
-                                        <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Go to the session')}>
-                                            <div class='nf nf-fw nf-fa-terminal' />
-                                        </div>
+                                        <Show when={tunnel.tab} fallback={
+                                            <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Edit the profile tunnels')}>
+                                                <div class='nf nf-fw nf-fa-pen' />
+                                            </div>
+                                        }>
+                                            <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Go to the session')}>
+                                                <div class='nf nf-fw nf-fa-terminal' />
+                                            </div>
+                                        </Show>
                                     </div>
                                 </a>
                                 <Show when={ctrl.expandedTunnelIndex === i()}>
@@ -700,6 +721,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <Show when={ctrl.contextMenuOpenTab}>
                     <a class='group-context-menu-item' onClick={() => ctrl.goToOpenTab()} href='#'>
                         <div class='nf nf-fw nf-fa-arrow_up_right_from_square me-2' />{t('Go to open tab')}
+                    </a>
+                </Show>
+                <Show when={ctrl.contextMenuTunnelSession}>
+                    <a class='group-context-menu-item' onClick={e => void ctrl.disconnectTunnelSession(profile().id, e)} href='#'>
+                        <div class='nf nf-fw nf-md-power_plug_off me-2' />{t('Disconnect')}
                     </a>
                 </Show>
                 <a class='group-context-menu-item' onClick={() => void ctrl.editProfile(profile())} href='#'>

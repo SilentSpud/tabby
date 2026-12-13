@@ -43,6 +43,7 @@ export class ProfilesService {
         isQuickConnect: false,
         terminalColorScheme: null,
         behaviorOnSessionEnd: 'auto',
+        reconnectOnStart: false,
     }
 
     constructor (
@@ -227,7 +228,12 @@ export class ProfilesService {
             profile = target
         }
         const fullProfile = this.getConfigProxyForProfile(profile)
-        const params = await this.providerForProfile(fullProfile)?.getNewTabParameters(fullProfile) ?? null
+        const provider = this.providerForProfile(fullProfile)
+        // Here rather than in openNewTabForProfile so splits and tab switches start it too
+        if (await provider?.launchWithoutTab?.(fullProfile)) {
+            return null
+        }
+        const params = await provider?.getNewTabParameters(fullProfile) ?? null
         if (params) {
             params.inputs ??= {}
             params.inputs['title'] = profile.name

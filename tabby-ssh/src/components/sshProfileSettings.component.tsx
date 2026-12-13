@@ -405,6 +405,10 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     </div>
                 </Show>
 
+                {toggleLine('proxyOnly', t('Tunnels only'), isWeb
+                    ? t('Connect without a terminal, to serve as a jump host; the connection shows in the sidebar instead of a tab')
+                    : t('Connect without a terminal, for the port forwards, SOCKS proxy and as a jump host; the connection shows in the sidebar instead of a tab'))}
+
                 <div class='mb-3'>
                     <label>{t('Username')}</label>
                     {textInput('user', t('Ask every time'))}

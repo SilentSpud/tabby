@@ -14,12 +14,14 @@ vi.mock('../host', () => ({
     SettingsTabProvider: class { getComponentType (): any { return null } },
     PortForwardType: { Local: 'Local', Remote: 'Remote', Dynamic: 'Dynamic' },
     editProfileModalComponent: () => null,
+    SSHTunnelSessionsService: class {},
 }))
 
 import { SidebarTreeView } from './sidebarTree.view'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { SidebarPlusMountService } from '../mount.service'
 import { SidebarPlusSftpViewService } from '../sftpView.service'
+import { SSHTunnelSessionsService } from '../host'
 
 /** Seeded tree: Prod (web-1, db-1) > Nested (deep-1); Staging (stage-1). */
 function seedGroups (): any[] {
@@ -90,7 +92,23 @@ function appStub () {
 
 let mounted: Mounted|null = null
 
-function setup (config = configStub(), profiles = profilesStub()) {
+/** One connected tunnels-only connection on p-web, with a local forward and a SOCKS proxy */
+function tunnelSessionsStub () {
+    const profile = { id: 'p-web', name: 'web-1', type: 'ssh', options: { proxyOnly: true } }
+    const forwardedPorts = [
+        { type: 'Local', host: '127.0.0.1', port: 8080, targetAddress: 'localhost', targetPort: 80, description: '' },
+        { type: 'Dynamic', host: '127.0.0.1', port: 1080, targetAddress: '', targetPort: 0, description: 'Proxy' },
+    ]
+    const sessions = [{ profile, state: 'connected', ssh: { forwardedPorts }, connectedAt: 0 }]
+    return {
+        sessions,
+        changed$: new Subject<void>(),
+        forProfile: (id: string) => sessions.find(x => x.profile.id === id) ?? null,
+        stop: vi.fn(async () => undefined),
+    }
+}
+
+function setup (config = configStub(), profiles = profilesStub(), tunnelSessions: any = null) {
     const app = appStub()
     let ctrl!: SidebarPlusTreeComponent
     mounted = mount(() => <>
@@ -107,6 +125,7 @@ function setup (config = configStub(), profiles = profilesStub()) {
         { provide: TabsService, useValue: { create: vi.fn() } },
         { provide: NotificationsService, useValue: { info: vi.fn(), error: vi.fn(), notice: vi.fn() } },
         { provide: ProfileProvider, useValue: { id: 'local', name: 'Local', getDescription: () => '' }, multi: true },
+        ...tunnelSessions ? [{ provide: SSHTunnelSessionsService, useValue: tunnelSessions }] : [],
     ])
     return { config, profiles, app, ctrl: () => ctrl }
 }
@@ -211,6 +230,43 @@ describe('sidebar tree view', () => {
         play.click()
         await ready()
         expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-web' }))
+    })
+})
+
+describe('tunnels-only connections', () => {
+    it('lists the connection in Active sessions and its forwards in Active tunnels', async () => {
+        const tunnelSessions = tunnelSessionsStub()
+        const { ctrl } = setup(configStub(), profilesStub(), tunnelSessions)
+        await ready()
+        const session = document.querySelector<HTMLElement>('.tunnels-only-session')!
+        expect(session.querySelector('.item-name')?.textContent).toBe('web-1')
+        expect(session.querySelector('.session-uptime')?.textContent).toBe('2')
+        expect(ctrl().getProfileStatus({ id: 'p-web' } as any)).toBe('connected')
+        expect(ctrl().tunnelCount({ id: 'p-web' } as any)).toBe(2)
+
+        const tunnels = [...document.querySelectorAll<HTMLElement>('.active-tunnel')]
+        expect(tunnels.map(x => x.querySelector('.item-name')?.textContent)).toEqual(['L 127.0.0.1:8080 → localhost:80', 'Proxy'])
+        expect(tunnels.every(x => x.querySelector('.tunnel-session')?.textContent === 'web-1')).toBe(true)
+        // No tab to go to: the row offers the profile's tunnels instead
+        expect(tunnels[0].querySelector('.nf-fa-terminal')).toBeNull()
+        expect(tunnels[0].querySelector('.nf-fa-pen')).toBeTruthy()
+        expect(tunnels[0].querySelector('.nf-fa-arrow_up_right_from_square')).toBeTruthy()
+        expect(tunnels[1].querySelector('.nf-fa-arrow_up_right_from_square')).toBeNull()
+    })
+
+    it('disconnects from the session row and drops both blocks when it ends', async () => {
+        const tunnelSessions = tunnelSessionsStub()
+        setup(configStub(), profilesStub(), tunnelSessions)
+        await ready()
+        document.querySelector<HTMLElement>('.tunnels-only-session .nf-md-power_plug_off')!.parentElement!.click()
+        await ready()
+        expect(tunnelSessions.stop).toHaveBeenCalledWith('p-web')
+
+        tunnelSessions.sessions.length = 0
+        tunnelSessions.changed$.next()
+        await ready()
+        expect(document.querySelector('.tunnels-only-session')).toBeNull()
+        expect(document.querySelector('.active-tunnel')).toBeNull()
     })
 })
 

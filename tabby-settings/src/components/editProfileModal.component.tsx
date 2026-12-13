@@ -184,6 +184,12 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                         </select>
                     </FormLine>
 
+                    <Show when={!profile().isQuickConnect}>
+                        <FormLine title={t('Reconnect when Tabby starts')} description={t('If it was open when Tabby closed')}>
+                            <Toggle checked={!!profile().reconnectOnStart} onChange={v => update(p => { p.reconnectOnStart = v })} />
+                        </FormLine>
+                    </Show>
+
                     <Show when={isConnectable}>
                         <FormLine title={t('Clear terminal after connection')}>
                             <Toggle checked={!!(profile() as any).clearServiceMessagesOnConnect}
