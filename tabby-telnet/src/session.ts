@@ -127,7 +127,7 @@ export class TelnetSession extends BaseSession {
 
         this.socketSubscriptions.push(socket.output$.subscribe(data => {
             this.onData(data)
-            socket.ack(data.length)
+            this.ackOutput(socket, data.length)
         }))
         this.socketSubscriptions.push(socket.events$.subscribe(event => {
             if (event.event === 'error') {

@@ -81,3 +81,44 @@ describe('ZModemWriteBuffer', () => {
         expect(budget.used).toBe(0)
     })
 })
+
+describe('ZModemWriteBudget', () => {
+    it('signals pressure at the high mark and lifts it at the low mark', () => {
+        const states: boolean[] = []
+        const budget = new ZModemWriteBudget(100, on => states.push(on), 40, 10)
+        budget.reserve(30)
+        expect(states).toEqual([])
+        budget.reserve(10)
+        expect(states).toEqual([true])
+        budget.reserve(20)
+        budget.release(40)
+        expect(states).toEqual([true])
+        budget.release(10)
+        expect(states).toEqual([true, false])
+        budget.reserve(20)
+        expect(states).toEqual([true, false])
+    })
+
+    it('still refuses data past the limit while under pressure', () => {
+        const budget = new ZModemWriteBudget(32, () => undefined, 16, 8)
+        budget.reserve(24)
+        expect(budget.pressure).toBe(true)
+        expect(() => budget.reserve(16)).toThrow(/cannot keep up/)
+    })
+
+    it('lifts pressure when a buffer is aborted', async () => {
+        const states: boolean[] = []
+        const budget = new ZModemWriteBudget(64, on => states.push(on), 24, 8)
+        const blocked = deferred()
+        const writer = new ZModemWriteBuffer(() => blocked.promise, budget, 8)
+        writer.push(new Uint8Array(40))
+        expect(states).toEqual([true])
+        writer.abort(new Error('Canceled'))
+        // Only the batch already being written is still held
+        expect(budget.used).toEqual(8)
+        expect(states).toEqual([true, false])
+        blocked.resolve()
+        await tick()
+        expect(budget.used).toEqual(0)
+    })
+})

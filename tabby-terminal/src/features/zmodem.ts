@@ -5,7 +5,7 @@ import { Injector, inject, Injectable, runInInjectionContext, ConfigService, Log
 import { TerminalDecorator } from '../api/decorator'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SessionMiddleware } from '../api/middleware'
-import { ZModemWriteBudget, ZModemWriteBuffer } from './zmodemWriteBuffer'
+import { BACKPRESSURE_HIGH_WATER, BACKPRESSURE_LOW_WATER, MAX_BUFFERED_BYTES, ZModemWriteBudget, ZModemWriteBuffer } from './zmodemWriteBuffer'
 
 const SPACER = '            '
 
@@ -19,7 +19,7 @@ export class ZModemMiddleware extends SessionMiddleware {
     private logger: Logger
     private activeSession: any = null
     private cancelEvent: Observable<any>
-    private receiveBudget = new ZModemWriteBudget()
+    private receiveBudget: ZModemWriteBudget
     /** Cancels each download in progress, for a protocol error or a closed tab */
     private receiveCancels = new Set<() => void>()
 
@@ -46,8 +46,10 @@ export class ZModemMiddleware extends SessionMiddleware {
     private platform = inject(PlatformService)
     private config = inject(ConfigService)
 
-    constructor () {
+    /** @param watermarks for tests */
+    constructor (watermarks = { high: BACKPRESSURE_HIGH_WATER, low: BACKPRESSURE_LOW_WATER }) {
         super()
+        this.receiveBudget = new ZModemWriteBudget(MAX_BUFFERED_BYTES, on => this.setBackpressure(on), watermarks.high, watermarks.low)
         this.cancelEvent = this.outputToSession$.pipe(filter(x => x.length === 1 && x[0] === 3))
 
         this.logger = this.log.create('zmodem')

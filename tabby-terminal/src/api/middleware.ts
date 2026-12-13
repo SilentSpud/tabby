@@ -1,12 +1,15 @@
-import { Subject, Observable } from 'rxjs'
+import { BehaviorSubject, Subject, Observable, Subscription, combineLatest, distinctUntilChanged, map } from 'rxjs'
 import { SubscriptionContainer } from 'tabby-core'
 
 export class SessionMiddleware {
     get outputToSession$ (): Observable<Uint8Array> { return this.outputToSession }
     get outputToTerminal$ (): Observable<Uint8Array> { return this.outputToTerminal }
+    /** While true, the session holds back stream credit so the remote side slows down */
+    get backpressure$ (): Observable<boolean> { return this.backpressure }
 
     protected outputToSession = new Subject<Uint8Array>()
     protected outputToTerminal = new Subject<Uint8Array>()
+    private backpressure = new BehaviorSubject(false)
 
     feedFromSession (data: Uint8Array): void {
         this.outputToTerminal.next(data)
@@ -16,7 +19,15 @@ export class SessionMiddleware {
         this.outputToSession.next(data)
     }
 
+    protected setBackpressure (on: boolean): void {
+        if (this.backpressure.value !== on && !this.backpressure.closed) {
+            this.backpressure.next(on)
+        }
+    }
+
     close (): void {
+        this.setBackpressure(false)
+        this.backpressure.complete()
         this.outputToSession.complete()
         this.outputToTerminal.complete()
     }
@@ -25,6 +36,7 @@ export class SessionMiddleware {
 export class SessionMiddlewareStack extends SessionMiddleware {
     private stack: SessionMiddleware[] = []
     private subs = new SubscriptionContainer()
+    private pressureSub: Subscription|null = null
 
     constructor () {
         super()
@@ -70,6 +82,7 @@ export class SessionMiddlewareStack extends SessionMiddleware {
             m.close()
         }
         this.subs.cancelAll()
+        this.pressureSub?.unsubscribe()
         super.close()
     }
 
@@ -97,5 +110,12 @@ export class SessionMiddlewareStack extends SessionMiddleware {
             this.stack[0].outputToSession$,
             x => this.outputToSession.next(x),
         )
+
+        // A removed middleware's pressure is dropped with it
+        this.pressureSub?.unsubscribe()
+        this.pressureSub = combineLatest(this.stack.map(m => m.backpressure$)).pipe(
+            map(states => states.some(x => x)),
+            distinctUntilChanged(),
+        ).subscribe(on => this.setBackpressure(on))
     }
 }
