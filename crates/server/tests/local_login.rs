@@ -8,11 +8,11 @@ use axum::Router;
 use axum::body::Body;
 use common::*;
 use http::{HeaderMap, Request, StatusCode, header};
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use tabby_core::audit::{self, Actor};
-use tabby_core::entities::{session, user};
-use tabby_core::{admin, passwords};
+use tabby_core::entities::{session, social_auth, user};
+use tabby_core::{admin, passwords, util};
 use tabby_server::login_limits::{ACCOUNT_FREE, IP_FREE};
 use tower::ServiceExt;
 
@@ -299,6 +299,19 @@ async fn admin_changes_write_audit_rows() {
     assert!(!stored.password.contains(PASSWORD));
     assert_eq!(Login::new("carol", PASSWORD).send(&env.app).await.0, StatusCode::OK);
 
+    // Her password is her only login until a provider is linked
+    assert!(admin::clear_password(&env.db, &cli, carol.id).await.is_err());
+    let now = util::now();
+    let link = social_auth::ActiveModel {
+        provider: Set("github".into()),
+        uid: Set("carol-1".into()),
+        extra_data: Set("{}".into()),
+        user_id: Set(carol.id),
+        created: Set(now),
+        modified: Set(now),
+        ..Default::default()
+    };
+    link.insert(&env.db).await.unwrap();
     admin::clear_password(&env.db, &cli, carol.id).await.unwrap();
     assert_eq!(Login::new("carol", PASSWORD).send(&env.app).await.0, StatusCode::BAD_REQUEST);
     assert_eq!(audit_actions(&env.db).await, vec!["user.create", "user.set_password", "user.clear_password"]);

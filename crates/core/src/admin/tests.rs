@@ -265,9 +265,9 @@ async fn social_links_and_configs() {
     let gl = add_social(&db, u.id, "gitlab", "2").await;
     let foreign = add_social(&db, other.id, "github", "3").await;
 
-    assert!(matches!(unlink_social(&db, &Actor::cli(), u.id, foreign.id).await, Err(CoreError::NotFound)));
-    unlink_social(&db, &Actor::cli(), u.id, gh.id).await.unwrap();
-    assert!(matches!(unlink_social(&db, &Actor::cli(), u.id, gl.id).await, Err(CoreError::Invalid(_))));
+    assert!(matches!(unlink_social(&db, &Actor::cli(), u.id, foreign.id, false).await, Err(CoreError::NotFound)));
+    unlink_social(&db, &Actor::cli(), u.id, gh.id, false).await.unwrap();
+    assert!(matches!(unlink_social(&db, &Actor::cli(), u.id, gl.id, false).await, Err(CoreError::Invalid(_))));
 
     let c = add_config(&db, u.id, "Default").await;
     set_user(&db, &u, |am| am.active_config_id = Set(Some(c.id))).await;
@@ -424,7 +424,7 @@ async fn staff_cannot_act_on_other_staff() {
     assert!(forbidden(regenerate_token(&db, &staff, other.id).await.map(|_| ())));
     assert!(forbidden(delete_user(&db, &staff, other.id).await));
     let link = list_social(&db, other.id).await.unwrap()[0].id;
-    assert!(forbidden(unlink_social(&db, &staff, other.id, link).await));
+    assert!(forbidden(unlink_social(&db, &staff, other.id, link, true).await));
     assert!(forbidden(delete_config(&db, &staff, cfg.id).await));
     assert!(forbidden(grant_role(&db, &staff, other.id, power.id).await.map(|_| ())));
     assert!(forbidden(revoke_role(&db, &staff, other.id, power.id).await.map(|_| ())));
@@ -722,6 +722,9 @@ async fn local_passwords(url: &str) {
     assert_eq!(found.map(|f| f.id), Some(u.id), "{url}");
     assert!(crate::passwords::authenticate(&db, &name, "wrong horse battery").await.unwrap().is_none(), "{url}");
     crate::passwords::record_login(&db, u.id).await.unwrap();
+    let refused = clear_password(&db, &cli, u.id).await;
+    assert!(matches!(refused, Err(CoreError::Invalid(_))), "{url}: the password is the only login");
+    add_social(&db, u.id, "github", &format!("uid-{name}")).await;
     clear_password(&db, &cli, u.id).await.unwrap();
     assert!(crate::passwords::authenticate(&db, &name, "correct horse battery").await.unwrap().is_none(), "{url}");
     let filter = AuditFilter { target_id: Some(u.id.to_string()), ..Default::default() };
@@ -729,6 +732,32 @@ async fn local_passwords(url: &str) {
     let actions: Vec<_> = rows.items.iter().rev().map(|e| e.action.as_str()).collect();
     assert_eq!(actions, ["user.create", "user.set_password", "user.clear_password"], "{url}");
     delete_user(&db, &cli, u.id).await.unwrap();
+}
+
+/// The last provider link may go only while a usable password and `LOCAL_LOGIN` still let the user in.
+#[tokio::test]
+async fn last_link_and_password() {
+    let db = setup().await;
+    let cli = Actor::cli();
+    let u = add_user(&db, "hal", "").await;
+    let gh = add_social(&db, u.id, "github", "41").await;
+    let last = |r: crate::CoreResult<()>| matches!(r, Err(CoreError::Invalid(_)));
+
+    assert!(last(unlink_social(&db, &cli, u.id, gh.id, true).await), "no password");
+    assert!(last(crate::users::unlink_own(&db, u.id, gh.id, true).await), "no password");
+    set_password(&db, &cli, u.id, "correct horse battery").await.unwrap();
+    assert!(last(unlink_social(&db, &cli, u.id, gh.id, false).await), "LOCAL_LOGIN off");
+    assert!(last(crate::users::unlink_own(&db, u.id, gh.id, false).await), "LOCAL_LOGIN off");
+    unlink_social(&db, &cli, u.id, gh.id, true).await.unwrap();
+    let gl = add_social(&db, u.id, "gitlab", "42").await;
+    crate::users::unlink_own(&db, u.id, gl.id, true).await.unwrap();
+    assert_eq!(list_social(&db, u.id).await.unwrap().len(), 0);
+    assert!(last(clear_password(&db, &cli, u.id).await), "the password is all that's left");
+    assert!(crate::passwords::is_usable(&user::Entity::find_by_id(u.id).one(&db).await.unwrap().unwrap().password));
+
+    let actions: Vec<_> = audit_rows(&db).await.into_iter().map(|e| e.action).collect();
+    assert_eq!(actions.iter().filter(|a| *a == "user.unlink_social").count(), 1, "{actions:?}");
+    assert!(!actions.iter().any(|a| a == "user.clear_password"), "{actions:?}");
 }
 
 #[tokio::test]

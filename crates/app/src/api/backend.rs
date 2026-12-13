@@ -154,6 +154,7 @@ impl Backend {
             ),
             None => (vec![], vec![]),
         };
+        let password_login = user.as_ref().is_some_and(|u| users::password_login(u, self.settings.local_login));
         let user = match user {
             Some(u) => Some(self.public_user(u).await?),
             None => None,
@@ -167,6 +168,7 @@ impl Backend {
             upgrade_offers: logic::raising_offers(limit, &offers),
             github_login: oauth::providers(&self.settings).iter().any(|p| p.id == oauth::Backend::Github.name()),
             links,
+            password_login,
         })
     }
 
@@ -240,11 +242,11 @@ impl Backend {
         Ok(users::regenerate_sync_token(&self.db, u).await?.1)
     }
 
-    /// Removes one of the viewer's own logins; never the last (B15).
+    /// Removes one of the viewer's own logins; never the last, unless a local password remains (B15).
     pub async fn disconnect_social(&self, viewer: &Viewer, id: i64) -> BResult<Vec<OwnLink>> {
         let u = self.logged_in(viewer).await?;
         let id = i32::try_from(id).map_err(|_| BackendError::not_found())?;
-        users::unlink_own(&self.db, u.id, id).await?;
+        users::unlink_own(&self.db, u.id, id, self.settings.local_login).await?;
         Ok(users::own_links(&self.db, u.id)
             .await?
             .into_iter()
@@ -364,11 +366,11 @@ impl Backend {
         Ok(admin::delete_user(&self.db, &actor, id).await?)
     }
 
-    /// Refused when it's the user's last way to log in.
+    /// Refused when it's the user's last way to log in (a local password counts while `LOCAL_LOGIN` is on).
     pub async fn admin_delete_social(&self, viewer: &Viewer, user_id: i64, social_id: i64) -> BResult<()> {
         let (_, actor) = self.actor(viewer).await?;
         let social_id = i32::try_from(social_id).map_err(|_| BackendError::not_found())?;
-        Ok(admin::unlink_social(&self.db, &actor, user_id, social_id).await?)
+        Ok(admin::unlink_social(&self.db, &actor, user_id, social_id, self.settings.local_login).await?)
     }
 
     pub async fn admin_delete_config(&self, viewer: &Viewer, id: i64) -> BResult<()> {

@@ -81,6 +81,8 @@ pub struct SessionState {
     pub github_login: bool,
     /// The viewer's own logins, for Settings (B15).
     pub links: Vec<OwnLink>,
+    /// The viewer can log in with a local password, so may drop their last provider link.
+    pub password_login: bool,
 }
 
 /// One of the viewer's logins. Never carries `extra_data` (provider tokens live there).

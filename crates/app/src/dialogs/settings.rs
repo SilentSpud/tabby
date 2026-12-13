@@ -199,11 +199,11 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
     }
 }
 
-/// Every login with a Disconnect button; the last one has none, since the server refuses it anyway.
+/// Every login with a Disconnect button; the last one has none unless a local password remains, as on the server.
 #[component]
 fn LoginList(error: RwSignal<Option<String>>) -> impl IntoView {
     let ctx = expect_context::<AppCtx>();
-    let only_one = move || ctx.links.with(|l| l.len() <= 1);
+    let only_one = move || !ctx.password_login && ctx.links.with(|l| l.len() <= 1);
     let disconnect = move |id: i64| {
         spawn_local(async move {
             match api::disconnect_social(id).await {

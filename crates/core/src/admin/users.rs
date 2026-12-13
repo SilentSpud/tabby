@@ -375,8 +375,14 @@ pub async fn delete_user(db: &DatabaseConnection, actor: &Actor, id: i64) -> Cor
     Ok(())
 }
 
-/// Refuses to remove the last link: without one the user has no way to log in.
-pub async fn unlink_social(db: &DatabaseConnection, actor: &Actor, user_id: i64, social_id: i32) -> CoreResult<()> {
+/// Refuses to remove the last link unless the user can still log in with a local password.
+pub async fn unlink_social(
+    db: &DatabaseConnection,
+    actor: &Actor,
+    user_id: i64,
+    social_id: i32,
+    local_login: bool,
+) -> CoreResult<()> {
     let txn = db.begin().await?;
     let u = load(&txn, user_id).await?;
     guard_target(actor, &u)?;
@@ -386,7 +392,7 @@ pub async fn unlink_social(db: &DatabaseConnection, actor: &Actor, user_id: i64,
         .await?
         .ok_or(CoreError::NotFound)?;
     let count = social_auth::Entity::find().filter(social_auth::Column::UserId.eq(user_id)).count(&txn).await?;
-    if count <= 1 {
+    if count <= 1 && !crate::users::password_login(&u, local_login) {
         return Err(CoreError::field("social", "This is the user's last way to log in."));
     }
     social_auth::Entity::delete_by_id(social_id).exec(&txn).await?;
