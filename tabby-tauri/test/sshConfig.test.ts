@@ -121,6 +121,25 @@ describe('OpenSSH config import', () => {
         assert.equal((db.options as any).proxyCommand, 'ssh -W %h:%p web')
     })
 
+    it('imports RemoteCommand, with `none` cancelling a wildcard default', async () => {
+        const config = [
+            'Host tmux',
+            '  RemoteCommand tmux new -A -s main',
+            'Host quoted',
+            '  RemoteCommand "echo hi"',
+            'Host plain',
+            '  RemoteCommand none',
+            'Host *',
+            '  RemoteCommand htop',
+        ].join('\n')
+        const { config: parsed } = await parseSSHConfigFile('/h/.ssh/config', memoryFS({ '/h/.ssh/config': config }), '/h', posixPath)
+        const profiles = await convertToSSHProfiles(parsed, '/h', posixPath)
+        const command = (name: string) => (profiles.find(p => p.name === `${name} (.ssh/config)`)!.options as any).remoteCommand
+        assert.equal(command('tmux'), 'tmux new -A -s main')
+        assert.equal(command('quoted'), 'echo hi')
+        assert.equal(command('plain'), undefined)
+    })
+
     it('returns an empty config for unreadable files', async () => {
         const { config, mtime } = await parseSSHConfigFile('/nope', memoryFS({}), '/h', posixPath)
         assert.equal(mtime, 0)

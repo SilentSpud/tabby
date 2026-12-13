@@ -38,6 +38,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     reuseSession: boolean
     input: InputProcessingOptions,
     cwd: string | null
+    /** ssh_config RemoteCommand: run instead of the login shell */
+    remoteCommand?: string | null
     rememberCwd: boolean
     term?: string
 }

@@ -454,6 +454,13 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     </div>
                     {textInput('term', 'xterm-256color')}
                 </div>
+                <div class='form-line'>
+                    <div class='header'>
+                        <div class='title'>{t('Remote command')}</div>
+                        <div class='description'>{t('Run this command on the remote host instead of the login shell (same as RemoteCommand in ssh_config)')}</div>
+                    </div>
+                    {textInput('remoteCommand', 'tmux new -A -s main')}
+                </div>
                 {formLine(t('Keep Alive Interval (Milliseconds)'), numberInput('keepaliveInterval', '0'))}
                 {formLine(t('Max Keep Alive Count'), numberInput('keepaliveCountMax', '3'))}
                 {formLine(t('Ready Timeout (Milliseconds)'), numberInput('readyTimeout', '20000'))}
