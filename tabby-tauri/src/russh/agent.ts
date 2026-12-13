@@ -2,6 +2,7 @@ import { Observable, Subject } from 'rxjs'
 import { call } from './backend'
 import { Destructible } from './helpers'
 import { StreamReceiver } from './stream'
+import { PublicKeyInfo, SshPublicKey } from './keys'
 
 export type AgentConnectionSpec = {
     kind: 'pageant'
@@ -26,6 +27,18 @@ export function isPageantRunning (): boolean {
 export async function refreshPageantRunning (): Promise<boolean> {
     pageantRunning = await call<boolean>('ssh_is_pageant_running')
     return pageantRunning
+}
+
+/** Extra: a key the agent holds */
+export interface AgentIdentity {
+    comment: string
+    publicKey: SshPublicKey
+}
+
+/** Extra: lists the agent's keys. Read-only: never asks the agent to sign */
+export async function listAgentIdentities (spec: AgentConnectionSpec): Promise<AgentIdentity[]> {
+    const identities = await call<{ comment: string, publicKey: PublicKeyInfo }[]>('ssh_agent_identities', { agent: spec })
+    return identities.map(i => ({ comment: i.comment, publicKey: new SshPublicKey(i.publicKey) }))
 }
 
 /** A raw connection to the local SSH agent (used for agent forwarding). */

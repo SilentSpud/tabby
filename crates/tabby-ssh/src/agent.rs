@@ -1,8 +1,10 @@
 //! SSH agent connections: `AgentConnectionSpec`, `SSHAgentStream`, `isPageantRunning`.
 
-use serde::Deserialize;
+use russh::keys::agent::client::AgentClient;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
+use crate::keys::PublicKeyInfo;
 use crate::transport::BoxedDuplex;
 
 /// `AgentConnectionSpec` of the npm API.
@@ -23,6 +25,27 @@ pub fn is_pageant_running() -> bool {
     {
         false
     }
+}
+
+/// A key the agent holds, for picking one in a profile.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentIdentityInfo {
+    pub comment: String,
+    pub public_key: PublicKeyInfo,
+}
+
+/// Lists the agent's keys; only asks for identities, never for a signature.
+pub async fn list_identities(spec: &AgentSpec) -> Result<Vec<AgentIdentityInfo>> {
+    let mut agent = AgentClient::connect(connect(spec).await?);
+    let identities = agent.request_identities().await.map_err(Error::keys)?;
+    Ok(identities
+        .iter()
+        .map(|i| AgentIdentityInfo {
+            comment: i.comment().to_string(),
+            public_key: PublicKeyInfo::new(&i.public_key()),
+        })
+        .collect())
 }
 
 /// Connect to an agent; the result speaks the raw agent protocol.

@@ -403,7 +403,7 @@ impl WebSsh {
                     .await?;
                 Ok(Reply::Json(kbdi_state(r)))
             }
-            "ssh_auth_agent" | "ssh_agent_connect" => Err(Error::unsupported("An SSH agent")),
+            "ssh_auth_agent" | "ssh_agent_connect" | "ssh_agent_identities" => Err(Error::unsupported("An SSH agent")),
             "ssh_open_session_channel" => {
                 let client_id = arg(a, "clientId")?;
                 let ch = self

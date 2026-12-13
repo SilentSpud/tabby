@@ -57,6 +57,7 @@ pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
         ssh_forward_start,
         ssh_forward_stop,
         ssh_agent_connect,
+        ssh_agent_identities,
         sftp_start,
         sftp_close,
         sftp_read_dir,

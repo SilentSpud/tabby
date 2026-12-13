@@ -20,6 +20,10 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     auth: null|'password'|'publicKey'|'agent'|'keyboardInteractive'
     password: string
     privateKeys: string[]
+    /** OpenSSH public key line of the agent key to offer first */
+    agentPublicKey?: string|null
+    /** Offer only `agentPublicKey`, for servers that cap authentication attempts */
+    agentIdentitiesOnly?: boolean
     keepaliveInterval: number
     keepaliveCountMax: number
     readyTimeout: number | null

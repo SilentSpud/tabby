@@ -70,3 +70,10 @@ test('failed key resolution releases the early destruction observer', async () =
     await assert.rejects(cache.addSession(current), /profiles unavailable/)
     assert.equal(current.willDestroy$.observers.length, 0)
 })
+
+test('does not share a connection between profiles picking different agent keys', async () => {
+    const cache = create(), current = session()
+    await cache.addSession(current)
+    const strict = { ...profile, options: { ...profile.options, agentPublicKey: 'ssh-ed25519 AAAA', agentIdentitiesOnly: true } }
+    assert.equal(await cache.getSession(strict), null)
+})

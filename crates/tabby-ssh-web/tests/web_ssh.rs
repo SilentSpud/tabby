@@ -582,6 +582,7 @@ fn local_features_are_refused() {
             ("ssh_forward_start", json!({ "clientId": client })),
             ("ssh_tcpip_forward", json!({ "clientId": client })),
             ("ssh_agent_connect", json!({})),
+            ("ssh_agent_identities", json!({})),
         ] {
             let err = h.call(cmd, args).await.unwrap_err();
             assert_eq!(err.kind, "unsupported", "{cmd}");

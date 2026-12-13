@@ -2,8 +2,8 @@ import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
-    Checkbox, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, NotificationsService, PartialProfile, Platform, PlatformService,
-    ProfileSettingsProps, ProfilesService, PromptModal, ModalService, Toggle, TranslateService, VaultService, useService, useTranslate, _,
+    Backend, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, NotificationsService, PartialProfile, Platform, PlatformService,
+    ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, TranslateService, VaultService, useService, useTranslate, _,
 } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings } from 'tabby-terminal'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -12,6 +12,8 @@ import { ForwardedPortConfig, SSHAlgorithmType, SSHProfile } from '../api'
 import { supportedAlgorithms } from '../algorithms'
 import { preferredAlgorithmList, toggleAlgorithm } from '../algorithmPreferences'
 import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
+import { resolveAgentSpec } from '../session/agentSpec'
+import * as russh from '../russh'
 
 export type SSHConnectionMode = 'direct'|'proxyCommand'|'jumpHost'|'socksProxy'|'httpProxy'
 
@@ -56,6 +58,15 @@ function applyConnectionMode (options: SSHProfile['options'], mode: SSHConnectio
 }
 
 type SSHOptions = FullyDefined<SSHProfile>['options']
+
+/** Fingerprint and comment of a stored agent key line (`<algorithm> <base64> [comment]`) */
+function describeAgentKey (line: string): { fingerprint: string, comment: string }|null {
+    try {
+        return { fingerprint: russh.parsePublicKey(line).fingerprint(), comment: line.trim().split(/\s+/).slice(2).join(' ') }
+    } catch {
+        return null
+    }
+}
 
 /**
  * The SSH part of the profile editor
@@ -172,6 +183,60 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
         if (ref) {
             update(o => { o.privateKeys = [...o.privateKeys, ref] })
         }
+    }
+
+    const selector = useService(SelectorService)
+    const config = useService(ConfigService)
+    const backend = useService(Backend)
+    const [loadingAgentKeys, setLoadingAgentKeys] = createSignal(false)
+    const [agentKeyError, setAgentKeyError] = createSignal<string|null>(null)
+    const selectedAgentKey = () => options().agentPublicKey ? describeAgentKey(options().agentPublicKey!) : null
+
+    const chooseAgentKey = async () => {
+        setLoadingAgentKeys(true)
+        setAgentKeyError(null)
+        try {
+            let reason = translate.instant(_('No SSH agent was found'))
+            const spec = await resolveAgentSpec({
+                platform: hostApp.platform,
+                config,
+                backend,
+                getEnvironment: () => backend.system.envVars(),
+                report: message => { reason = message },
+            })
+            if (!spec) {
+                setAgentKeyError(reason)
+                return
+            }
+            const identities = await russh.listAgentIdentities(spec)
+            if (!identities.length) {
+                setAgentKeyError(translate.instant(_('The SSH agent has no keys')))
+                return
+            }
+            const identity = await selector.show(translate.instant(_('Select an SSH agent key')), identities.map(i => ({
+                name: i.comment || i.publicKey.algorithm(),
+                description: `${i.publicKey.algorithm()} · ${i.publicKey.fingerprint()}`,
+                icon: 'fas fa-key',
+                result: i,
+            }))).catch(() => null)
+            if (identity) {
+                // The public key alone identifies it; the comment is kept for display
+                const line = `${identity.publicKey.algorithm()} ${identity.publicKey.base64()} ${identity.comment}`.trim()
+                update(o => { o.agentPublicKey = line })
+            }
+        } catch (e) {
+            setAgentKeyError(`${translate.instant(_('Could not list the SSH agent keys'))}: ${e?.message ?? e}`)
+        } finally {
+            setLoadingAgentKeys(false)
+        }
+    }
+
+    const clearAgentKey = () => {
+        setAgentKeyError(null)
+        update(o => {
+            o.agentPublicKey = null
+            o.agentIdentitiesOnly = false
+        })
     }
 
     const removePrivateKey = (path: string) => update(o => { o.privateKeys = o.privateKeys.filter(x => x !== path) })
@@ -407,6 +472,35 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     </div>
                 </Show>
 
+                <Show when={!isWeb && options().auth === 'agent'}>
+                    <div class='mb-3'>
+                        <label>{t('Agent key')}</label>
+                        <Show when={options().agentPublicKey}>
+                            <div class='list-group mb-2'>
+                                <div class='list-group-item d-flex align-items-center p-1 ps-3'>
+                                    <i class='fas fa-key' />
+                                    <div class='no-wrap me-auto' title={options().agentPublicKey ?? ''}>
+                                        {selectedAgentKey() ? [selectedAgentKey()!.comment, selectedAgentKey()!.fingerprint].filter(x => x).join(' · ') : t('Invalid public key')}
+                                    </div>
+                                    <button class='btn btn-link' onClick={clearAgentKey}>
+                                        <i class='fas fa-trash' />
+                                    </button>
+                                </div>
+                            </div>
+                        </Show>
+                        <button class='btn btn-secondary' onClick={chooseAgentKey} disabled={loadingAgentKeys()}>
+                            <i class='fas fa-user-secret' />
+                            <span>{t('Choose from agent')}</span>
+                        </button>
+                        <Show when={agentKeyError()}>
+                            <div class='text-danger mt-2'>{agentKeyError()}</div>
+                        </Show>
+                    </div>
+                    <Show when={options().agentPublicKey}>
+                        {toggleLine('agentIdentitiesOnly', t('Use only this key'), t('Never offer the agent\'s other keys, for servers that limit authentication attempts'))}
+                    </Show>
+                </Show>
+
                 <Show when={!options().auth || options().auth === 'publicKey'}>
                     <div class='mb-3'>
                         <label>{t('Private keys')}</label>
@@ -414,7 +508,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                             <For each={options().privateKeys}>{path =>
                                 <div class='list-group-item d-flex align-items-center p-1 ps-3'>
                                     <i class='fas fa-key' />
-                                    <div class='no-wrap me-auto'>{path}</div>
+                                    <div class='no-wrap me-auto' title={path}>{path}</div>
                                     <button class='btn btn-link' onClick={() => removePrivateKey(path)}>
                                         <i class='fas fa-trash' />
                                     </button>
@@ -442,7 +536,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             <Nav.Content value='advanced'>
                 <Show when={!isWeb}>
                     {toggleLine('x11', t('X11 forwarding'))}
-                    {toggleLine('agentForward', t('Agent forwarding'))}
+                    {toggleLine('agentForward', t('Agent forwarding'), t('The server can use every key in the agent, not only the one picked for login'))}
                 </Show>
                 {toggleLine('skipBanner', t('Skip MoTD/banner'), t('Will prevent the SSH greeting from showing up'))}
                 {toggleLine('reuseSession', t('Reuse session for multiple tabs'), 'Multiplex multiple shells through the same connection')}
