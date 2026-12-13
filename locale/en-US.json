@@ -572,6 +572,8 @@
   "Paste files copied here, or copied in your file manager": "Paste files copied here, or copied in your file manager",
   "Paste from clipboard": "Paste from clipboard",
   "Paste if no selection, else copy": "Paste if no selection, else copy",
+  "Paste into {count} tabs?": "Paste into {count} tabs?",
+  "Paste multiple lines into {count} tabs?": "Paste multiple lines into {count} tabs?",
   "Paste multiple lines?": "Paste multiple lines?",
   "Paste on middle-click": "Paste on middle-click",
   "Paste session output (debug)": "Paste session output (debug)",

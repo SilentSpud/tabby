@@ -32,10 +32,10 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
             }
             switch (hotkey) {
                 case 'home':
-                    this.sendInput(isConPTY ? '\x1b[H' : '\x1bOH')
+                    this.sendUserInput(isConPTY ? '\x1b[H' : '\x1bOH')
                     break
                 case 'end':
-                    this.sendInput(isConPTY ? '\x1b[F' : '\x1bOF')
+                    this.sendUserInput(isConPTY ? '\x1b[F' : '\x1bOF')
                     break
             }
         })

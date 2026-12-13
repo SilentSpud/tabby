@@ -42,6 +42,7 @@ export class TerminalCLIHandler extends CLIHandler {
             tab = tab.getFocusedTab() ?? tab.getAllTabs()[0] ?? null
         }
         if (tab instanceof BaseTerminalTabComponent && tab.session) {
+            // Not broadcast: the text may come from a tabby:// link, and its confirmation names no tab count
             tab.sendInput(text)
             this.hostWindow.bringToFront()
         }
