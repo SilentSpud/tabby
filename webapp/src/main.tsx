@@ -65,7 +65,7 @@ async function main () {
     const { plugin, backend } = web.createWebPlatform(connector)
     const result = await boot({
         backend,
-        builtins: builtinPlugins(plugin),
+        builtins: web.webBuiltinPlugins(builtinPlugins(plugin)),
         hostVersions: { 'solid-js': solidVersion, '@solidjs/web': solidVersion },
         onProgress: setProgress,
         mount: injector => {

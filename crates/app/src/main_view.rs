@@ -86,7 +86,14 @@ fn Main(state: SessionState) -> impl IntoView {
                 </Show>
             </nav>
             <div class="main-terminal">
-                <iframe node_ref=iframe class="main-frame" title="Tabby" hidden=move || !ctx.show_app.get()></iframe>
+                // Serial profiles (Web Serial) and Ctrl+Shift+V; a cross-origin frame (APP_ORIGIN) gets neither by default
+                <iframe
+                    node_ref=iframe
+                    class="main-frame"
+                    title="Tabby"
+                    allow="serial; clipboard-read"
+                    hidden=move || !ctx.show_app.get()
+                ></iframe>
                 <ErrorLine message=ctx.error />
                 // F2: versions, not configs
                 <Show when=no_versions>

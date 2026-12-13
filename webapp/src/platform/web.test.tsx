@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Subject, lastValueFrom } from 'rxjs'
 import {
-    Backend, ConfigService, HostAppService, ModalHost, Platform, PlatformService, bootstrapPlugins, corePlugin,
+    Backend, ConfigService, HostAppService, ModalHost, NotificationsService, Platform, PlatformService, bootstrapPlugins,
+    corePlugin,
 } from 'tabby-core'
 import { mount, settle, keydown } from '../../tabby/tabby-core/src/ui/test-utils'
 import {
@@ -225,6 +226,27 @@ describe('web platform plugin', () => {
         await platform.openExternal('mailto:a@example.org')
         await platform.openExternal('ftp://example.org/f')
         expect(open.mock.calls.map(c => c[0])).toEqual(['https://example.org/a?b=1', 'mailto:a@example.org', 'ftp://example.org/f'])
+        vi.restoreAllMocks()
+        injector.destroy()
+    })
+
+    it('says to paste with the browser when the clipboard cannot be read', async () => {
+        const { injector } = await bootWeb()
+        const platform = injector.get(PlatformService)
+        const error = vi.spyOn(injector.get(NotificationsService), 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const readText = vi.fn(async () => 'pasted')
+        vi.stubGlobal('navigator', { clipboard: { readText }, userAgent: 'X11; Linux' })
+        expect(await platform.readClipboard()).toBe('pasted')
+        expect(error).not.toHaveBeenCalled()
+
+        readText.mockRejectedValue(new DOMException('Denied', 'NotAllowedError'))
+        expect(await platform.readClipboard()).toBe('')
+        expect(error).toHaveBeenCalledWith('The browser did not allow reading the clipboard', 'Paste with Ctrl+V instead')
+        vi.stubGlobal('navigator', { clipboard: { readText }, userAgent: 'Macintosh; Intel Mac OS X 14_0' })
+        await platform.readClipboard()
+        expect(error).toHaveBeenLastCalledWith('The browser did not allow reading the clipboard', 'Paste from the browser\'s Edit menu instead')
+        vi.unstubAllGlobals()
         vi.restoreAllMocks()
         injector.destroy()
     })
