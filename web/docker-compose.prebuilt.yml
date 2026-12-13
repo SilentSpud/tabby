@@ -2,7 +2,7 @@
 
 services:
     tabby:
-        image: ghcr.io/silentspud/tabby-web:latest
+        image: ghcr.io/silentspud/tabby/web:latest
         restart: always
         depends_on:
         - db

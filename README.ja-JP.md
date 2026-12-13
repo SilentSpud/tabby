@@ -46,7 +46,7 @@
 * 大量の出力にも止まることはありません
 * タブキーによる補完機能にも対応したWindows上での快適なシェル (Clink使用)
 * SSHの機密性の高い情報と設定を保存する暗号化コンテナの搭載
-* SSH、SFTP、TelnetクライアントがWebアプリとしても利用できます ([セルフホスティング](https://github.com/SilentSpud/tabby-web)も可能)
+* SSH、SFTP、TelnetクライアントがWebアプリとしても利用できます ([セルフホスティング](https://github.com/SilentSpud/tabby/tree/main/web)も可能)
 
 # コンテンツ <!-- omit in toc -->
 

@@ -175,7 +175,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                             <span>{t('Config sync requires an instance of the Tabby Web service.')}</span>
                             <a class='ms-1' href='#' onClick={e => {
                                 e.preventDefault()
-                                platform.openExternal('https://github.com/SilentSpud/tabby-web')
+                                platform.openExternal('https://github.com/SilentSpud/tabby/tree/main/web')
                             }}>{t('Learn more')}</a>
                         </div>
                     </div>

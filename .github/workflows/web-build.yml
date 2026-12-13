@@ -20,7 +20,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/tabby-web
+  IMAGE_NAME: ${{ github.repository }}/web
   # Attestations need an OIDC token, which pull requests don't get
   ATTEST: ${{ github.event_name != 'pull_request' }}
 

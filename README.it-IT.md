@@ -40,7 +40,7 @@ Questo README Ã¨ disponibile anche in: <a  href="./README.md">:gb: English</a> Â
 * Integrated encrypted container for SSH secrets and configuration
 * Esperienza shell studiaat per Windows incluso il completamento delle schede (tramite Clink)
 * Contenitore crittografato integrato per chiavi SSH e file di configurazione
-* Client SSH, SFTP e Telnet disponibile come web app (anche [self-hosted](https://github.com/SilentSpud/tabby-web)).
+* Client SSH, SFTP e Telnet disponibile come web app (anche [self-hosted](https://github.com/SilentSpud/tabby/tree/main/web)).
 
 # Contenuti <!-- omit in toc -->
 

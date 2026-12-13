@@ -88,7 +88,7 @@ are upgrading, `DJANGO_SECRET_KEY` is still read, but logins don't carry over ei
 ```yaml
 services:
   tabby:
-    build: .                     # or image: ghcr.io/silentspud/tabby-web:latest
+    build: .                     # or image: ghcr.io/silentspud/tabby/web:latest
     restart: always
     depends_on:
       - db
@@ -149,7 +149,7 @@ curl http://localhost:9090/readyz
 
 ## Prebuilt Images and Tarballs
 
-The Build workflow publishes `ghcr.io/silentspud/tabby-web` for amd64 and arm64: `latest` from `main`, a dated
+The Build workflow publishes `ghcr.io/silentspud/tabby/web` for amd64 and arm64: `latest` from `main`, a dated
 tag every night, and `1.2.3`, `1.2` and `1` for each `web-v1.2.3` release. Each release also has:
 
 - `tabby-web-<version>-linux-x64.tar.gz` and `-linux-arm64.tar.gz`: the server binary and its site, to run
@@ -169,7 +169,7 @@ Every image and tarball has two attestations, signed through Sigstore with the w
 provenance (the repository, commit, workflow and runner that built it) and the SBOM. Check them with the GitHub CLI:
 
 ```bash
-gh attestation verify oci://ghcr.io/silentspud/tabby-web:latest --repo SilentSpud/tabby
+gh attestation verify oci://ghcr.io/silentspud/tabby/web:latest --repo SilentSpud/tabby
 gh attestation verify tabby-web-1.2.3-linux-x64.tar.gz --repo SilentSpud/tabby
 
 # The SBOM attestation, and the SBOM itself
@@ -180,8 +180,8 @@ gh attestation verify tabby-web-1.2.3-linux-x64.tar.gz --repo SilentSpud/tabby \
 The image also carries BuildKit's own provenance and SBOM, which include every build stage:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/silentspud/tabby-web:latest --format '{{ json .Provenance }}'
-docker buildx imagetools inspect ghcr.io/silentspud/tabby-web:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/silentspud/tabby/web:latest --format '{{ json .Provenance }}'
+docker buildx imagetools inspect ghcr.io/silentspud/tabby/web:latest --format '{{ json .SBOM }}'
 ```
 
 ### Without Docker
@@ -277,7 +277,7 @@ Service while the database is unreachable; a startup probe for the migrations at
 ```yaml
 containers:
   - name: tabby-web
-    image: ghcr.io/silentspud/tabby-web:latest
+    image: ghcr.io/silentspud/tabby/web:latest
     ports:
       - containerPort: 8080
     startupProbe:

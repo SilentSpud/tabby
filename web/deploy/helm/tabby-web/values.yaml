@@ -2,7 +2,7 @@
 # isn't set, so the server's own default applies. A new variable goes here too (AGENTS.md: Configuration).
 
 image:
-  repository: ghcr.io/silentspud/tabby-web
+  repository: ghcr.io/silentspud/tabby/web
   # Defaults to the chart's appVersion
   tag: ""
   digest: ""

@@ -38,7 +38,7 @@ Diese README ist auch verfügbar in: <a  href="./README.md">:gb: English</a> · 
 * Kein Abbruch bei schnell ablaufenden Ausgaben
 * Richtiges Shell-Erlebnis unter Windows, einschließlich Tabulator-Vervollständigung (über Clink)
 * Integrierter verschlüsselter Container für SSH-Secrets und Konfiguration
-* SSH-, SFTP- und Telnet-Client verfügbar als Web-App (auch [selbstgehostet](https://github.com/SilentSpud/tabby-web)).
+* SSH-, SFTP- und Telnet-Client verfügbar als Web-App (auch [selbstgehostet](https://github.com/SilentSpud/tabby/tree/main/web)).
 
 # Inhaltsverzeichnis <!-- omit in toc -->
 

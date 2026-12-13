@@ -9,7 +9,7 @@ file covers `web/`. Paths here are relative to `web/` unless they start with `..
 Tabby Web was its own repository until it was merged in with its history. Its upstream is `Eugeny/tabby-web`; the
 fork replaces upstream's Django + Angular code with Rust (plan: `docs/MIGRATION_PLAN.md`), so most changes are
 fork-only now. A fix that also applies to upstream's Python or TypeScript is offered there separately, by hand, from
-a checkout of `SilentSpud/tabby-web`.
+a GitHub fork of it.
 
 ## Repository layout
 

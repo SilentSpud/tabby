@@ -179,9 +179,9 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
             <section class="mb-3 mt-4">
                 <h5>{tr!("settings.about")}</h5>
                 <div class="row-wrap">
-                    <a class="btn btn-secondary" href="https://github.com/SilentSpud/tabby-web" target="_blank" rel="noopener">
+                    <a class="btn btn-secondary" href="https://github.com/SilentSpud/tabby/tree/main/web" target="_blank" rel="noopener">
                         <Nf i=Icon::Github />
-                        <span>"SilentSpud/tabby-web"</span>
+                        <span>"SilentSpud/tabby"</span>
                     </a>
                     <a class="btn btn-secondary" href="https://github.com/SilentSpud/tabby" target="_blank" rel="noopener">
                         <Nf i=Icon::Github />
