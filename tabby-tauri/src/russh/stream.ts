@@ -118,4 +118,23 @@ export class StreamReceiver {
             throw toError(e)
         })
     }
+
+    /** Extra: see `StreamClient.hold` (a tab moving to another window). */
+    async hold (): Promise<void> {
+        await this.client.hold().catch(e => {
+            throw toError(e)
+        })
+    }
+
+    /** Extra. */
+    async resume (): Promise<void> {
+        await this.client.resume().catch(e => {
+            throw toError(e)
+        })
+    }
+
+    /** Extra. */
+    release (): void {
+        this.client.release()
+    }
 }

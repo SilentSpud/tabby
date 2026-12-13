@@ -4,6 +4,7 @@ import { Version } from '../reactive'
 import { SplitTabView } from './splitTab.view'
 import { BaseTabComponent, BaseTabProcess, GetRecoveryTokenOptions } from './baseTab.component'
 import { TabRecoveryProvider, RecoveryToken } from '../api/tabRecovery'
+import type { TabTransfer } from '../api/tabTransfer'
 import { TabsService, NewTabParameters } from '../services/tabs.service'
 import { HotkeysService } from '../services/hotkeys.service'
 import { TabRecoveryService } from '../services/tabRecovery.service'
@@ -110,13 +111,17 @@ export class SplitContainer {
         return s
     }
 
-    async serialize (tabsRecovery: TabRecoveryService, options?: GetRecoveryTokenOptions): Promise<RecoveryToken> {
+    /** `transfers`: the panes' transfer tokens stand in for their recovery tokens */
+    async serialize (tabsRecovery: TabRecoveryService, options?: GetRecoveryTokenOptions, transfers?: Map<BaseTabComponent, TabTransfer>): Promise<RecoveryToken> {
         const children: any[] = []
         for (const child of this.children) {
             if (child instanceof SplitContainer) {
-                children.push(await child.serialize(tabsRecovery, options))
+                children.push(await child.serialize(tabsRecovery, options, transfers))
             } else {
-                children.push(await tabsRecovery.getFullRecoveryToken(child, options))
+                const transfer = transfers?.get(child)
+                children.push(transfer
+                    ? tabsRecovery.decorateToken(child, transfer.token)
+                    : await tabsRecovery.getFullRecoveryToken(child, options))
             }
         }
         return {
@@ -679,6 +684,35 @@ export class SplitTabComponent extends BaseTabComponent {
     /** @hidden */
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<any> {
         return this.root.serialize(this.tabRecovery, options)
+    }
+
+    /** Moves with every pane, or not at all */
+    async prepareTransfer (): Promise<TabTransfer|null> {
+        const transfers = new Map<BaseTabComponent, TabTransfer>()
+        const cancelAll = () => Promise.all([...transfers.values()].map(t => t.cancel().catch(() => null)))
+        try {
+            for (const tab of this.getAllTabs()) {
+                const transfer = await tab.prepareTransfer()
+                if (!transfer) {
+                    await cancelAll()
+                    return null
+                }
+                transfers.set(tab, transfer)
+            }
+            const token = await this.root.serialize(this.tabRecovery, { includeState: true }, transfers)
+            return {
+                token,
+                commit: async () => {
+                    await Promise.all([...transfers.values()].map(t => t.commit()))
+                },
+                cancel: async () => {
+                    await cancelAll()
+                },
+            }
+        } catch (error) {
+            await cancelAll()
+            throw error
+        }
     }
 
     /** @hidden */

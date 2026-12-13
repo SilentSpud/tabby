@@ -60,13 +60,15 @@ export function channelBytes (data: unknown): Uint8Array {
 
 export class StreamClient {
     id: number|null = null
-    readonly dataChannel: IPCChannel<unknown>
-    readonly eventChannel: IPCChannel<StreamEventMessage>
+    dataChannel!: IPCChannel<unknown>
+    eventChannel!: IPCChannel<StreamEventMessage>
 
     private received = 0
     private held: StreamEventMessage[] = []
     private closed = false
     private failed = false
+    private released = false
+    private receivedWaiters: { position: number, resolve: () => void }[] = []
     private closeRequested = false
     private pendingAck = 0
     private ackScheduled = false
@@ -74,8 +76,7 @@ export class StreamClient {
     private resolveId!: () => void
 
     constructor (private ipc: TauriIPC, private handlers: StreamClientHandlers) {
-        this.dataChannel = new ipc.Channel<unknown>(message => this.onData(message))
-        this.eventChannel = new ipc.Channel<StreamEventMessage>(message => this.onEvent(message))
+        this.openChannels()
         this.chain = new Promise<void>(resolve => {
             this.resolveId = resolve
         })
@@ -83,7 +84,7 @@ export class StreamClient {
 
     /** `closed` was received, or the opening command failed */
     get isClosed (): boolean {
-        return this.closed || this.failed
+        return this.closed || this.failed || this.released
     }
 
     /** Called with the id the opening command returned */
@@ -138,6 +139,45 @@ export class StreamClient {
         await this.ipc.invoke('stream_kill', { id: this.id, signal: signal ?? null })
     }
 
+    /**
+     * `stream_hold`: output waits for whoever attaches next. Resolves once the output sent here
+     * before the hold has arrived (and was handed to `data`)
+     */
+    async hold (): Promise<void> {
+        if (this.id === null || this.isClosed) {
+            throw new StreamClosedError()
+        }
+        const position = await this.ipc.invoke<number>('stream_hold', { id: this.id })
+        if (this.received >= position) {
+            return
+        }
+        await new Promise<void>(resolve => this.receivedWaiters.push({ position, resolve }))
+    }
+
+    /** Takes a held stream back: attaches this client's channels again, which replays the held output */
+    async resume (): Promise<void> {
+        if (this.id === null || this.isClosed) {
+            return
+        }
+        // Positions count from the attach; a channel sent again would number its messages from 0
+        // while the page waits for the next index, so the attach gets new ones
+        this.received = 0
+        this.openChannels()
+        await this.ipc.invoke('stream_attach', { id: this.id, onData: this.dataChannel, onEvent: this.eventChannel })
+    }
+
+    private openChannels (): void {
+        this.dataChannel = new this.ipc.Channel<unknown>(message => this.onData(message))
+        this.eventChannel = new this.ipc.Channel<StreamEventMessage>(message => this.onEvent(message))
+    }
+
+    /** The stream continues in another window: deliver nothing more, never close it from here */
+    release (): void {
+        this.released = true
+        this.held = []
+        this.pendingAck = 0
+    }
+
     /** `stream_ack`: credit for consumed output */
     ack (bytes: number): void {
         if (bytes <= 0 || this.isClosed) {
@@ -176,7 +216,7 @@ export class StreamClient {
     }
 
     private onData (message: unknown): void {
-        if (this.closed) {
+        if (this.closed || this.released) {
             return
         }
         const bytes = channelBytes(message)
@@ -185,13 +225,18 @@ export class StreamClient {
         }
         this.received += bytes.length
         this.handlers.data(bytes)
+        if (this.receivedWaiters.length) {
+            const done = this.receivedWaiters.filter(w => w.position <= this.received)
+            this.receivedWaiters = this.receivedWaiters.filter(w => w.position > this.received)
+            done.forEach(w => w.resolve())
+        }
         while (this.held.length && (this.held[0].position ?? 0) <= this.received && !this.closed) {
             this.dispatch(this.held.shift()!)
         }
     }
 
     private onEvent (message: StreamEventMessage): void {
-        if (this.closed) {
+        if (this.closed || this.released) {
             return
         }
         // Held back until the output before it arrived; events stay in order behind a held one
@@ -206,6 +251,8 @@ export class StreamClient {
         if (message.event === 'closed') {
             this.closed = true
             this.held = []
+            this.receivedWaiters.forEach(w => w.resolve())
+            this.receivedWaiters = []
         }
         this.handlers.event(message)
     }

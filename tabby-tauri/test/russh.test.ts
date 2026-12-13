@@ -280,6 +280,69 @@ test('channel: SSH output is not acked (no per-channel flow control on the Rust 
     assert.equal(plugin.callsOf('stream_ack').length, 0)
 })
 
+test('handover: hold, adopt in another window, release the original', async () => {
+    const { client, events: oldEvents } = await authenticated()
+    const { ch, data: oldData } = await channel(client)
+    assert.equal(client.clientId, 7)
+
+    plugin.on('stream_hold', () => 2)
+    const holding = ch.hold()
+    await tick()
+    oldData.onmessage(new Uint8Array([104, 105]).buffer)
+    await holding
+    await client.hold()
+    assert.deepEqual(plugin.callsOf('ssh_client_hold')[0].args, { clientId: 7 })
+    assert.deepEqual(plugin.callsOf('stream_hold')[0].args, { id: 3 })
+
+    // The other window
+    let newEvents!: MockChannel, newData!: MockChannel
+    plugin.on('ssh_client_attach', args => {
+        newEvents = args.onEvent
+        return true
+    })
+    plugin.on('stream_attach', args => {
+        newData = args.onData
+    })
+    const adopted = await russh.AuthenticatedSSHClient.adopt(7)
+    assert.ok(adopted)
+    const shell = await adopted.adoptChannel(3)
+    assert.equal(shell.id, 3)
+    assert.equal(plugin.callsOf('stream_attach')[0].args.id, 3)
+    const got: string[] = []
+    shell.data$.subscribe(d => got.push(dec(d)))
+    newData.onmessage(enc('held').buffer)
+    assert.deepEqual(got, ['held'])
+
+    let disconnected = false
+    adopted.disconnect$.subscribe(() => disconnected = true)
+
+    // The original goes quiet
+    ch.release()
+    client.release()
+    let oldDisconnected = false
+    client.disconnect$.subscribe(() => oldDisconnected = true)
+    oldEvents.onmessage({ clientId: 7, event: 'disconnect', data: { reason: null } })
+    newEvents.onmessage({ clientId: 7, event: 'disconnect', data: { reason: null } })
+    assert.equal(oldDisconnected, false)
+    assert.equal(disconnected, true)
+    await shell.write(enc('x'))
+    await assert.rejects(ch.write(enc('x')))
+})
+
+test('handover: resume takes the events back, adopt of a gone client is null', async () => {
+    const { client, events } = await authenticated()
+    plugin.on('ssh_client_attach', () => true)
+    assert.equal(await client.resume(), true)
+    const resumed = plugin.callsOf('ssh_client_attach')[0].args.onEvent
+    assert.notEqual(resumed, events, 'a new channel: message indexes restart')
+    let disconnected = false
+    client.disconnect$.subscribe(() => disconnected = true)
+    resumed.onmessage({ clientId: 7, event: 'disconnect', data: { reason: null } })
+    assert.equal(disconnected, true)
+    plugin.on('ssh_client_attach', () => false)
+    assert.equal(await russh.AuthenticatedSSHClient.adopt(8), null)
+})
+
 test('NewChannel can only be taken once', () => {
     const ch = new russh.NewChannel(new russh.NewSshChannel(1, null as any))
     ch.take()

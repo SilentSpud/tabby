@@ -9,6 +9,11 @@ export interface SearchOptions {
     incremental?: true
 }
 
+export interface SaveStateOptions {
+    /** For a terminal that continues elsewhere: the alternate screen, modes and full scrollback too */
+    live?: boolean
+}
+
 export interface SearchState {
     resultIndex?: number
     resultCount: number
@@ -88,8 +93,12 @@ export abstract class Frontend {
     abstract findPrevious (term: string, searchOptions?: SearchOptions): SearchState
     abstract cancelSearch (): void
 
-    abstract saveState (): any
+    /** `live`: for a terminal that continues elsewhere (another window), with the alternate screen and modes */
+    abstract saveState (options?: SaveStateOptions): any
     abstract restoreState (state: string): void
+
+    /** Resolves once everything written so far has reached the terminal */
+    async waitForWrites (): Promise<void> { }
 
     abstract supportsBracketedPaste (): boolean
     abstract isAlternateScreenActive (): boolean

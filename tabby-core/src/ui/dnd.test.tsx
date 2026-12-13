@@ -114,7 +114,14 @@ describe('sortable list', () => {
         const { onDrop, tab } = setupTabs()
         drag(tab('c'), [[250, 10], [250, 200]])
         drop(250, 200)
-        expect(onDrop.mock.calls[0][0]).toMatchObject({ item: 'c', previousIndex: 2, currentIndex: 2, isPointerOverContainer: false })
+        expect(onDrop.mock.calls[0][0]).toMatchObject({ item: 'c', previousIndex: 2, currentIndex: 2, isPointerOverContainer: false, isPointerOutsideWindow: false })
+    })
+
+    it('tells when the drop was outside the window (detaching a tab)', () => {
+        const { onDrop, tab } = setupTabs()
+        drag(tab('c'), [[250, 10], [250, -40]])
+        drop(250, -40)
+        expect(onDrop.mock.calls[0][0]).toMatchObject({ item: 'c', isPointerOverContainer: false, isPointerOutsideWindow: true })
     })
 
     it('Escape cancels the drag', () => {

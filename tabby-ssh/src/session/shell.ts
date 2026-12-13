@@ -55,11 +55,53 @@ export class SSHShellSession extends BaseSession {
 
         this.loginScriptProcessor?.executeUnconditionalScripts()
 
-        this.shell.data$.subscribe(data => {
+        this.watchShell(this.shell)
+
+        // Must run after the output subscriptions above are wired, otherwise the
+        // command echo and anything the remote prints in response is dropped.
+        // With a remote command the `cd` would land on that command's stdin
+        if (this.profile.options.cwd && !this.profile.options.remoteCommand?.trim()) {
+            this.changeInitialDirectory(this.profile.options.cwd)
+        }
+    }
+
+    /** Continues a shell channel another window held, on a connection [[SSHSession.adopt]] took over */
+    async adopt (streamId: number): Promise<void> {
+        if (!this.ssh || !(this.ssh.ssh instanceof russh.AuthenticatedSSHClient)) {
+            throw new Error('SSH session not set')
+        }
+        this.ssh.ref()
+        this.ssh.willDestroy$.subscribe(() => {
+            this.destroy()
+        })
+        this.shell = await this.ssh.ssh.adoptChannel(streamId)
+        this.open = true
+        this.watchShell(this.shell)
+    }
+
+    async hold (): Promise<void> {
+        if (!this.shell) {
+            throw new Error('No shell')
+        }
+        await this.shell.hold()
+    }
+
+    async resume (): Promise<void> {
+        await this.shell?.resume()
+    }
+
+    protected releaseResources (): void {
+        this.shell?.release()
+        this.shell = undefined
+        this.ssh = null
+    }
+
+    private watchShell (shell: russh.Channel): void {
+        shell.data$.subscribe(data => {
             this.emitOutput(asPlainBytes(data))
         })
 
-        this.shell.eof$.subscribe(() => {
+        shell.eof$.subscribe(() => {
             this.logger.info('Shell session ended (EOF)')
             if (this.open) {
                 this.destroy()
@@ -70,19 +112,12 @@ export class SSHShellSession extends BaseSession {
         // whether it does is timing-dependent (e.g. when a `sudo` child process
         // delays the pty EOF), so rely on the channel close as well, otherwise
         // the session sometimes stays open after the remote shell has exited.
-        this.shell.closed$.subscribe(() => {
+        shell.closed$.subscribe(() => {
             this.logger.info('Shell session ended (channel closed)')
             if (this.open) {
                 this.destroy()
             }
         })
-
-        // Must run after the output subscriptions above are wired, otherwise the
-        // command echo and anything the remote prints in response is dropped.
-        // With a remote command the `cd` would land on that command's stdin
-        if (this.profile.options.cwd && !this.profile.options.remoteCommand?.trim()) {
-            this.changeInitialDirectory(this.profile.options.cwd)
-        }
     }
 
     emitServiceMessage (msg: string): void {

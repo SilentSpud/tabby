@@ -17,6 +17,9 @@ export class RecoveryProvider extends TabRecoveryProvider<SSHTabComponent> {
             inputs: {
                 profile: this.injector.get(ProfilesService).getConfigProxyForProfile(recoveryToken.profile),
                 savedState: recoveryToken.savedState,
+                // Moved from another window: the state is the live screen, not old history
+                savedStateIsLive: !!recoveryToken.liveTransfer,
+                sshTransfer: recoveryToken.sshTransfer ?? null,
             },
         }
     }

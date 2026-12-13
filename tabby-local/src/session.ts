@@ -188,6 +188,26 @@ export class Session extends BaseSession {
         return this.pty?.restoreToken ?? null
     }
 
+    async hold (): Promise<void> {
+        if (!this.pty?.hold) {
+            throw new Error('This session cannot move to another window')
+        }
+        await this.pty.hold()
+    }
+
+    async resume (): Promise<void> {
+        await this.pty?.resume?.()
+    }
+
+    protected releaseResources (): void {
+        for (const s of this.ptySubscriptions) {
+            s.unsubscribe()
+        }
+        this.ptySubscriptions = []
+        this.pty?.release?.()
+        this.pty = null
+    }
+
     resize (columns: number, rows: number): void {
         this.pty?.resize(columns, rows).catch(error => this.logger.warn('Resize failed:', error))
     }

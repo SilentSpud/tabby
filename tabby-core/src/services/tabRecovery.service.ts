@@ -35,19 +35,22 @@ export class TabRecoveryService {
 
     async getFullRecoveryToken (tab: BaseTabComponent, options?: GetRecoveryTokenOptions): Promise<RecoveryToken|null> {
         const token = await tab.getRecoveryToken(options)
-        if (token) {
-            token.tabTitle = tab.title
-            token.tabCustomTitle = tab.customTitle
-            token.tabCustomTitleVisible = tab.customTitleVisible
-            token.tabPinned = tab.pinned
-            if (tab.icon) {
-                token.tabIcon = tab.icon
-            }
-            if (tab.color) {
-                token.tabColor = tab.color
-            }
-            token.disableDynamicTitle = tab['disableDynamicTitle']
+        return token && this.decorateToken(tab, token)
+    }
+
+    /** Adds the tab header's state (title, icon, color, pinned) to a tab's token */
+    decorateToken (tab: BaseTabComponent, token: RecoveryToken): RecoveryToken {
+        token.tabTitle = tab.title
+        token.tabCustomTitle = tab.customTitle
+        token.tabCustomTitleVisible = tab.customTitleVisible
+        token.tabPinned = tab.pinned
+        if (tab.icon) {
+            token.tabIcon = tab.icon
         }
+        if (tab.color) {
+            token.tabColor = tab.color
+        }
+        token.disableDynamicTitle = tab['disableDynamicTitle']
         return token
     }
 

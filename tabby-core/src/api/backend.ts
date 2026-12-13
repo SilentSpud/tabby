@@ -67,6 +67,19 @@ export interface BackendStream {
 
     /** `stream_kill`: for process-backed streams; closes other streams */
     kill (signal?: string): Promise<void>
+
+    /**
+     * `stream_hold`: output waits for the window taking the stream over (`stream_attach`
+     * there). Resolves once everything sent before the hold has been delivered here.
+     * Absent where streams can't change windows (Tabby Web)
+     */
+    hold? (): Promise<void>
+
+    /** Takes a held stream back (the move failed) and receives what was held */
+    resume? (): Promise<void>
+
+    /** Stops delivering anything: the stream lives on in another window */
+    release? (): void
 }
 
 export interface PtySpawnOptions {

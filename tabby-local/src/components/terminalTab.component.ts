@@ -1,4 +1,4 @@
-import { _, Injectable, Injector, Inject, Optional, BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions } from 'tabby-core'
+import { _, Injectable, Injector, Inject, Optional, BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions, TabTransfer } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 import { LocalProfile, SessionOptions, UACService } from '../api'
 import { Session } from '../session'
@@ -45,7 +45,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
 
     protected onFrontendReady (): void {
         this.initializeSession(this.size.columns, this.size.rows)
-        this.savedStateIsLive = this.profile.options.restoreFromPTYID === this.session?.getID()
+        this.savedStateIsLive ||= this.profile.options.restoreFromPTYID === this.session?.getID()
         super.onFrontendReady()
     }
 
@@ -82,6 +82,10 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
             },
             savedState: options?.includeState && options.includeHistory !== false && this.frontend?.saveState(),
         }
+    }
+
+    async prepareTransfer (): Promise<TabTransfer|null> {
+        return this.prepareLiveTransfer()
     }
 
     async getCurrentProcess (): Promise<BaseTabProcess|null> {

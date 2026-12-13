@@ -36,6 +36,8 @@ export interface DropEvent<T = unknown, L = unknown> {
     previousList: DropListRef<L> | null
     list: DropListRef<L>
     isPointerOverContainer: boolean
+    /** Released outside the window (the tab bar detaches tabs into other windows) */
+    isPointerOutsideWindow?: boolean
 }
 
 export interface DropListOptions<T = any, L = unknown> {
@@ -189,6 +191,8 @@ interface Session {
     target: ListRecord | null
     targetIndex: number
     shifted: Set<HTMLElement>
+    lastX: number
+    lastY: number
 }
 
 let session: Session | null = null
@@ -208,6 +212,8 @@ function startPending (element: HTMLElement, options: DraggableOptions<any>, eve
         target: null,
         targetIndex: -1,
         shifted: new Set(),
+        lastX: event.clientX,
+        lastY: event.clientY,
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
@@ -295,6 +301,8 @@ function findTarget (s: Session, x: number, y: number): ListRecord | null {
 }
 
 function update (s: Session, x: number, y: number) {
+    s.lastX = x
+    s.lastY = y
     const target = findTarget(s, x, y)
     if (target !== s.target) {
         if (s.target) {
@@ -422,6 +430,7 @@ function finish (s: Session, dropped: boolean) {
             previousList: s.source.ref,
             list: s.source.ref,
             isPointerOverContainer: false,
+            isPointerOutsideWindow: s.lastX < 0 || s.lastY < 0 || s.lastX >= window.innerWidth || s.lastY >= window.innerHeight,
         })
     }
 }

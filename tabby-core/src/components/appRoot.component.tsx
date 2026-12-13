@@ -15,6 +15,7 @@ import { HostAppService, Platform } from '../api/hostApp'
 import { HostWindowService, effectiveFrame } from '../api/hostWindow'
 import { PlatformService, type FileTransfer } from '../api/platform'
 import { UpdaterService } from '../services/updater.service'
+import { TabTransferService } from '../services/tabTransfer.service'
 import { Command, CommandLocation } from '../api/commands'
 import { APP_ROOT_SLOT, AppChromeService, type AppRootSlot } from '../api/appRoot'
 import { hostInfo } from '../hostInfo'
@@ -75,6 +76,8 @@ export function AppRoot (): JSX.Element {
     const modals = useService(ModalService)
     const chrome = useService(AppChromeService)
     const updater = useService(UpdaterService, { optional: true })
+    // Also what opens the tabs other windows send here
+    const tabTransfer = useService(TabTransferService)
     const slots = useServices(APP_ROOT_SLOT)
     const t = useTranslate()
 
@@ -213,6 +216,12 @@ export function AppRoot (): JSX.Element {
 
     const onTabsReordered = (event: DropEvent<BaseTabComponent>) => {
         const tab = event.item
+        if (event.isPointerOutsideWindow) {
+            if (app.tabs.includes(tab) && tabTransfer.supported) {
+                void tabTransfer.moveToWindowAtCursor(tab)
+            }
+            return
+        }
         if (!app.tabs.includes(tab)) {
             // A pane dragged out of a split tab
             if (tab.parent instanceof SplitTabComponent) {

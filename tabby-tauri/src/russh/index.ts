@@ -4,7 +4,7 @@
 import { Observable, map } from 'rxjs'
 import { call, channel } from './backend'
 import { Destructible } from './helpers'
-import { Channel, NewChannel, NewSshChannel, SshChannel } from './channel'
+import { Channel, NewChannel, NewSshChannel, SshChannel, adoptChannelStream } from './channel'
 import { SFTP } from './sftp'
 import { ClientEventEnvelope, ClientEventInterface, ForwardEvent } from './events'
 import { KeyPair, SshPublicKey } from './keys'
@@ -165,7 +165,7 @@ export class SSHClient extends Destructible {
             serverKeyCallback,
             (requestId, payload) => call('ssh_reply', { clientId: events.clientId ?? 0, requestId, payload }),
         )
-        const onEvent = channel<ClientEventEnvelope>(envelope => {
+        const onEvent = events.channel = channel<ClientEventEnvelope>(envelope => {
             events.clientId ??= envelope.clientId
             events.handle(envelope)
         })
@@ -303,6 +303,53 @@ export class AuthenticatedSSHClient extends Destructible {
         })))
         this.agentChannelOpen$ = this.events.agentChannelOpen$.pipe(map(([ch]) => new NewChannel(ch)))
         this.forward$ = this.events.forward$.asObservable()
+    }
+
+    /**
+     * Extra: take over a connection another window authenticated and held
+     * (`ssh_client_hold`); its held events are replayed. `null` if it disconnected meanwhile.
+     */
+    static async adopt (clientId: number): Promise<AuthenticatedSSHClient|null> {
+        const events: ClientEventInterface = new ClientEventInterface(
+            async () => false,
+            (requestId, payload) => call('ssh_reply', { clientId, requestId, payload }),
+        )
+        events.clientId = clientId
+        const client = new AuthenticatedSSHClient(new SshClientHandle(clientId), events)
+        events.channel = channel<ClientEventEnvelope>(envelope => events.handle(envelope))
+        if (!await call<boolean>('ssh_client_attach', { clientId, onEvent: events.channel })) {
+            events.complete()
+            return null
+        }
+        return client
+    }
+
+    /** Extra: the connection's plugin id. */
+    get clientId (): number {
+        return this.client.clientId
+    }
+
+    /** Extra: hold this connection's events for another window (`adopt` there). */
+    async hold (): Promise<void> {
+        await this.client.call('ssh_client_hold')
+    }
+
+    /** Extra: take the events back after a hold. `false` if the connection is gone. */
+    async resume (): Promise<boolean> {
+        // A new channel: one sent again would number its messages from 0 (see `StreamClient.resume`)
+        this.events.channel = channel<ClientEventEnvelope>(envelope => this.events.handle(envelope))
+        return this.client.call<boolean>('ssh_client_attach', { onEvent: this.events.channel })
+    }
+
+    /** Extra: the connection lives on in another window; this object goes quiet. */
+    release (): void {
+        this.events.release()
+        this.destruct()
+    }
+
+    /** Extra: an active channel of this connection that another window held. */
+    async adoptChannel (streamId: number): Promise<Channel> {
+        return this.wrapChannel(await adoptChannelStream(streamId, this.events))
     }
 
     async openSessionChannel (): Promise<NewChannel> {

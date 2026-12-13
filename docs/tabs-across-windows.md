@@ -84,13 +84,13 @@ interface TabTransfer {
 - `SplitTabComponent`: prepares every pane; if one refuses, the others are cancelled and the split
   refuses. The token is the split's recovery token built from the panes' transfer tokens.
 - Recreating uses the existing `TabRecoveryService.recoverTab()` and recovery providers; the token
-  carries `transfer: true` where a provider needs to know.
+  carries `liveTransfer: true`, so a provider restores the saved screen as live state.
 
 `TabTransferService` (tabby-core) drives a move: selects the tab (so its terminals are attached and
 can serialize), calls `prepareTransfer()`, sends the token through `HostWindowService`, waits for
 the result (with a timeout after which it cancels unless the target already took the token), then
 commits and removes the tab, or cancels. The receiving side is the same service: it recovers the
-token, opens the tab, and reports success or the error.
+token, opens the tab, and reports success once the tab is open, or the error.
 
 ### 3. Terminal state
 
@@ -147,11 +147,11 @@ Handover:
   `SSHShellSession.adopt()` wraps the existing shell channel.
 - Port forwards: remote forwards stay bound on the server; their incoming connections now arrive in
   the target, which has the forward list. Local and dynamic forwards listen in the page's process
-  through the `net` shim, so the source closes its listeners on commit and the target binds them
-  again (a failure is reported like any forward failure). Connections already forwarded keep running
+  through the `net` shim, so the source closes its listeners when it holds the client and the target binds
+  them again (cancel rebinds them in the source) (a failure is reported like any forward failure). Connections already forwarded keep running
   in the source window while it stays open.
 - SFTP: the panel's session belongs to the tab's view; it closes with the source tab and the target
-  opens a new one when the panel is opened again.
+  opens a new one when the panel is opened again. A transfer running in the panel is cut.
 - In the source, commit releases the session: it leaves the multiplexer, stops its listeners and
   drops its handlers, without disconnecting.
 

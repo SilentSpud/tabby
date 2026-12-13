@@ -235,7 +235,7 @@ test('a reused connection applies the tab profile forwards without waiting for t
     const session = { open: true, applyProfilePortForwards: (p: any) => { requested = p; return new Promise(() => { /* slow bind */ }) } }
     const tab = Object.assign(new Tab(), {
         sshMultiplexer: { getSession: async () => session },
-        attachSessionHandler () { /* stub */ },
+        attachSSHSessionHandlers () { /* stub */ },
     })
     const tabProfile = { options: { reuseSession: true, forwardedPorts: [forward()] } }
     assert.equal(await tab.setupOneSession({}, tabProfile), session)

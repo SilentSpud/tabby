@@ -260,6 +260,52 @@ describe('TauriBackend streams', () => {
         assert.deepEqual(log, ['data:1,2', 'data:3', 'end', 'error', 'data:4', 'closed'])
     })
 
+    it('holds a stream until the output before the hold arrived, then resumes or releases it', async () => {
+        ipc.handlers.tcp_connect = () => ({ id: 5 })
+        ipc.handlers.stream_hold = () => 3
+        const stream = await backend.streams.openTcp({ host: 'h', port: 1 })
+        const log: string[] = []
+        stream.output$.subscribe(x => log.push(`data:${[...x]}`))
+        stream.events$.subscribe(e => log.push(e.event))
+        ipc.channels[0].onmessage(ab(1))
+        let held = false
+        const holding = stream.hold!().then(() => held = true)
+        await tick()
+        assert.equal(held, false, 'two bytes sent before the hold are still on their way')
+        ipc.channels[0].onmessage(ab(2, 3))
+        await holding
+        assert.deepEqual(ipc.callsTo('stream_hold')[0].args, { id: 5 })
+
+        // The move failed: positions restart with the replay
+        await stream.resume!()
+        const [attach] = ipc.callsTo('stream_attach')
+        assert.equal(attach.args.id, 5)
+        assert.equal(attach.args.onData, ipc.channels[2], 'new channels: message indexes restart')
+        assert.equal(attach.args.onEvent, ipc.channels[3])
+        ipc.channels[3].onmessage({ event: 'end', position: 1 })
+        ipc.channels[2].onmessage(ab(4))
+        assert.deepEqual(log, ['data:1', 'data:2,3', 'data:4', 'end'])
+
+        stream.release!()
+        ipc.channels[2].onmessage(ab(5))
+        stream.ack(10)
+        await stream.close()
+        await tick()
+        assert.deepEqual(log, ['data:1', 'data:2,3', 'data:4', 'end'])
+        assert.equal(ipc.callsTo('stream_ack').length, 0)
+        assert.equal(ipc.callsTo('stream_close').length, 0, 'a released stream lives on elsewhere')
+    })
+
+    it('stops waiting for held output when the stream closed', async () => {
+        ipc.handlers.tcp_connect = () => ({ id: 6 })
+        ipc.handlers.stream_hold = () => 10
+        const stream = await backend.streams.openTcp({ host: 'h', port: 1 })
+        const holding = stream.hold!()
+        await tick()
+        ipc.channels[1].onmessage({ event: 'closed', position: 0 })
+        await holding
+    })
+
     it('serializes writes and end, and only sends them once the id is known', async () => {
         let resolveConnect!: (value: unknown) => void
         ipc.handlers.tcp_connect = () => new Promise(resolve => resolveConnect = resolve)

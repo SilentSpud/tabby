@@ -7,7 +7,7 @@ import { HostKeyPromptModal, HostKeyPromptModalProps } from '../components/hostK
 import { PasswordStorageService } from '../services/passwordStorage.service'
 import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
 import { SFTPSession } from './sftp'
-import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType } from '../api'
+import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType, ForwardedPortConfig } from '../api'
 import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
 import { supportedAlgorithms } from '../algorithms'
@@ -23,6 +23,14 @@ import { resolveAgentSpec } from './agentSpec'
 
 async function digest (algorithm: 'SHA-256'|'SHA-512', data: Uint8Array): Promise<Uint8Array> {
     return new Uint8Array(await crypto.subtle.digest(algorithm, data as BufferSource))
+}
+
+/** An authenticated connection on its way to another window ([[SSHSession.adopt]]) */
+export interface SSHSessionTransferState {
+    clientId: number
+    authUsername: string|null
+    x11Requested: boolean
+    forwardedPorts: ForwardedPortConfig[]
 }
 
 export interface Prompt {
@@ -462,17 +470,7 @@ export class SSHSession {
             }
         })
 
-        this.previouslyDisconnected = false
-        this.ssh.disconnect$.subscribe(() => {
-            // Our own destroy() is not the server hanging up: auth must not read it as a rejection
-            if (!this.previouslyDisconnected && !this.destroyed) {
-                this.previouslyDisconnected = true
-                // Let service messages drain
-                setTimeout(() => {
-                    this.destroy()
-                })
-            }
-        })
+        this.watchDisconnect(this.ssh)
 
         // Authentication
 
@@ -523,14 +521,18 @@ export class SSHSession {
 
         this.open = true
 
-        this.ssh.tcpChannelOpen$.subscribe(async event => {
+        this.handleServerChannels(authenticatedClient)
+
+        // After `open`: addPortForward drops a bind that finishes once the session is closed
+        void this.applyProfilePortForwards(this.profile)
+    }
+
+    /** Forwarded connections, X11 and agent channels the server opens on an authenticated connection */
+    private handleServerChannels (ssh: russh.AuthenticatedSSHClient): void {
+        ssh.tcpChannelOpen$.subscribe(async event => {
             this.logger.info(`Incoming forwarded connection: ${event.clientAddress}:${event.clientPort} -> ${event.targetAddress}:${event.targetPort}`)
 
-            if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
-                throw new Error('Cannot open agent channel before auth')
-            }
-
-            const channel = await this.ssh.activateChannel(event.channel)
+            const channel = await ssh.activateChannel(event.channel)
 
             const forward = this.forwardedPorts.find(x => x.port === event.targetPort && x.host === event.targetAddress)
             if (!forward) {
@@ -553,16 +555,12 @@ export class SSHSession {
             })
         })
 
-        this.ssh.x11ChannelOpen$.subscribe(event => {
+        ssh.x11ChannelOpen$.subscribe(event => {
             this.handleX11ChannelOpen(event).catch(error => this.logger.error('X11 channel failed:', error))
         })
 
-        this.ssh.agentChannelOpen$.subscribe(async newChannel => {
-            if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
-                throw new Error('Cannot open agent channel before auth')
-            }
-
-            const channel = await this.ssh.activateChannel(newChannel)
+        ssh.agentChannelOpen$.subscribe(async newChannel => {
+            const channel = await ssh.activateChannel(newChannel)
 
             if (!this.profile.options.agentForward) {
                 this.logger.warn('Rejecting unsolicited agent channel: agent forwarding is disabled')
@@ -581,9 +579,115 @@ export class SSHSession {
             agent.data$.subscribe(data => channel.write(data), undefined, () => channel.close())
             channel.closed$.subscribe(() => agent.close())
         })
+    }
 
-        // After `open`: addPortForward drops a bind that finishes once the session is closed
-        void this.applyProfilePortForwards(this.profile)
+    /** Keeps the connection's end from the server or transport */
+    private watchDisconnect (ssh: russh.SSHClient|russh.AuthenticatedSSHClient): void {
+        this.previouslyDisconnected = false
+        ssh.disconnect$.subscribe(() => {
+            // Our own destroy() is not the server hanging up: auth must not read it as a rejection
+            if (!this.previouslyDisconnected && !this.destroyed) {
+                this.previouslyDisconnected = true
+                // Let service messages drain
+                setTimeout(() => {
+                    this.destroy()
+                })
+            }
+        })
+    }
+
+    /** What another window needs to carry on with this connection ([[adopt]]) */
+    getTransferState (): SSHSessionTransferState {
+        if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
+            throw new Error('Not connected')
+        }
+        return {
+            clientId: this.ssh.clientId,
+            authUsername: this.authUsername,
+            x11Requested: this.x11Requested,
+            forwardedPorts: this.forwardedPorts.map(fw => ({
+                type: fw.type,
+                host: fw.host,
+                port: fw.port,
+                targetAddress: fw.targetAddress,
+                targetPort: fw.targetPort,
+                description: fw.description,
+            })),
+        }
+    }
+
+    /** Whether exactly `count` shells and jumped-to connections hold this connection */
+    isUsedOnlyBy (count: number): boolean {
+        return this.refCount === count
+    }
+
+    /**
+     * Holds the connection's events for the window it moves to. Local listeners close now, so
+     * that window can bind their ports
+     */
+    async hold (): Promise<void> {
+        if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
+            throw new Error('Not connected')
+        }
+        await this.ssh.hold()
+        for (const fw of this.forwardedPorts) {
+            if (fw.type !== PortForwardType.Remote) {
+                fw.stopLocalListener()
+            }
+        }
+    }
+
+    /** Takes the connection back after a failed move */
+    async resume (): Promise<void> {
+        if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
+            return
+        }
+        await this.ssh.resume()
+        await this.rebindLocalForwards(this.forwardedPorts.filter(fw => fw.type !== PortForwardType.Remote))
+    }
+
+    /** The connection lives on in another window: forget it here without disconnecting */
+    release (): void {
+        if (this.destroyed) {
+            return
+        }
+        this.destroyed = true
+        this.open = false
+        this.sftp?.close().catch(() => null)
+        if (this.ssh instanceof russh.AuthenticatedSSHClient) {
+            this.ssh.release()
+        }
+        this.willDestroy.next()
+        this.willDestroy.complete()
+        this.serviceMessage.complete()
+    }
+
+    /** Continues a connection another window authenticated and held ([[getTransferState]]) */
+    async adopt (state: SSHSessionTransferState): Promise<void> {
+        const ssh = await russh.AuthenticatedSSHClient.adopt(state.clientId)
+        if (!ssh) {
+            throw new Error('The connection closed while the tab was moving')
+        }
+        this.ssh = ssh
+        this.authUsername = state.authUsername
+        this.x11Requested = state.x11Requested
+        this.watchDisconnect(ssh)
+        this.open = true
+        this.handleServerChannels(ssh)
+        const forwards = state.forwardedPorts.map(config => Object.assign(new ForwardedPort(), config))
+        // Remote forwards stay bound on the server; their connections now arrive here
+        this.forwardedPorts.push(...forwards.filter(fw => fw.type === PortForwardType.Remote))
+        await this.rebindLocalForwards(forwards.filter(fw => fw.type !== PortForwardType.Remote))
+    }
+
+    private async rebindLocalForwards (forwards: ForwardedPort[]): Promise<void> {
+        this.forwardedPorts = this.forwardedPorts.filter(fw => !forwards.includes(fw))
+        await Promise.all(forwards.map(fw => this.addPortForward(fw).catch(e => {
+            this.notifications.error(
+                this.translate.instant(_('Failed to forward port {fw}'), { fw: fw.toString() }),
+                e.toString(),
+            )
+        })))
     }
 
     /**
