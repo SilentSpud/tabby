@@ -405,6 +405,12 @@ search-panel {
     color: var(--theme-fg) !important;
 }
 
+// --bs-border-color matches the input background, so outlines vanish; fg-more-2 is
+// contrast-checked against bg-more-2 by ThemesService in every scheme
+.form-check-input {
+    border-color: var(--theme-fg-more-2);
+}
+
 .form-switch .form-check-input {
     --bs-form-switch-bg: inherit;
     border-color: var(--theme-bg-more);

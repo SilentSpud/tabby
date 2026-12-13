@@ -19,6 +19,8 @@ export interface BaseTabProcess {
 
 export interface GetRecoveryTokenOptions {
     includeState: boolean
+    /** Whether `includeState` also carries the terminal buffer; defaults to true */
+    includeHistory?: boolean
 }
 
 /**

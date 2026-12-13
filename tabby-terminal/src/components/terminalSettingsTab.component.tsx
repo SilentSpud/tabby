@@ -208,6 +208,14 @@ export function TerminalSettingsTab (): JSX.Element {
                 checked={!!config.store.recoverTabs}
                 onChange={v => { config.store.recoverTabs = v; save() }}
             />
+            <Show when={config.store.recoverTabs}>
+                <ToggleLine
+                    title={t('Restore terminal history')}
+                    description={t('Bring back the scrollback of restored tabs, not just the tabs')}
+                    checked={config.store.recoverTabsHistory !== false}
+                    onChange={v => { config.store.recoverTabsHistory = v; save() }}
+                />
+            </Show>
         </div>
 
         <Show when={hostApp.platform === Platform.Windows}>
