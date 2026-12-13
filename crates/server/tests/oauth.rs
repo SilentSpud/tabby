@@ -760,3 +760,162 @@ async fn unconfigured_and_unknown_providers_404() {
     assert_eq!(res.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(res.headers()[header::LOCATION], "/api/1/auth/social/login/github/?next=/app");
 }
+
+fn mint_with_kid(claims: Value, kid: Option<&str>) -> String {
+    let key = EncodingKey::from_rsa_pem(include_bytes!("oauth/test-only-rsa.pem")).unwrap();
+    let mut header = Header::new(Algorithm::RS256);
+    header.kid = kid.map(str::to_owned);
+    jsonwebtoken::encode(&header, &claims, &key).unwrap()
+}
+
+/// A generic OIDC provider of its own, with the given issuer and JWKS, answering the token and userinfo calls.
+async fn custom_oidc(issuer: &dyn Fn(&str) -> String, keys: Value, slots: &Slots) -> MockServer {
+    let server = MockServer::start().await;
+    let base = format!("{}/realms/r", server.uri());
+    let doc = json!({
+        "issuer": issuer(&base),
+        "authorization_endpoint": format!("{base}/authorize"),
+        "token_endpoint": format!("{base}/token"),
+        "userinfo_endpoint": format!("{base}/userinfo"),
+        "jwks_uri": format!("{base}/certs"),
+    });
+    Mock::given(method("GET"))
+        .and(path("/realms/r/.well-known/openid-configuration"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(doc))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/realms/r/certs"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "keys": keys })))
+        .mount(&server)
+        .await;
+    let s = slots.clone();
+    Mock::given(method("POST"))
+        .and(path("/realms/r/token"))
+        .respond_with(move |_: &wiremock::Request| {
+            ResponseTemplate::new(200).set_body_json(json!({
+                "access_token": "at", "token_type": "Bearer", "id_token": s.id_token.lock().unwrap().clone(),
+            }))
+        })
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/realms/r/userinfo"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"sub": "kc-sub", "preferred_username": "kira"})))
+        .mount(&server)
+        .await;
+    server
+}
+
+/// The test key as a JWK with `fields` changed; `n` set to garbage makes a key that verifies nothing.
+fn jwk(fields: Value) -> Value {
+    let mut k = jwks()["keys"][0].clone();
+    for (name, v) in fields.as_object().unwrap() {
+        if v.is_null() {
+            k.as_object_mut().unwrap().remove(name);
+        } else {
+            k[name] = v.clone();
+        }
+    }
+    k
+}
+
+const WRONG_N: &str = "s26JDnPHqcEh6UoBCAcnSM5nf5xUY2-gh_R0XMA73zkAmetM0D5EX08n4ifqDncOqnuQz2q2MT2yFsgV62p5zCRVNN7gouiUVhn8w-FI-K-Bkp0xAmA0zNIIsfZb9K9sXBlJIepcYYSV_x_LsWZVG-wqRrJfnFjqNH12s605yKVhD9MK_A_4VjXWfD_UjN24ykUvfLx4KFxbDuK3z_ulhqEl_oonG7_GHOiHcjIIR96myJvUMRyyPJWizrOUiScqn7q2U8hu4CXuUdU7i8xjde-39nTQ3EpkD2c_TjsxL9wfGMfq7x-cVLrsR4plC0eHRrhNdXyiQ5SBffFpLEodAA";
+
+/// Logs in through a custom OIDC provider; the status of the callback, or of the login redirect if that fails.
+async fn custom_login(keys: Value, kid: Option<&str>, issuer: impl Fn(&str) -> String) -> StatusCode {
+    let slots = Slots::default();
+    let kc = custom_oidc(&issuer, keys, &slots).await;
+    let endpoint = format!("{}/realms/r", kc.uri());
+    let e = env_with(&[("SOCIAL_AUTH_OIDC_OIDC_ENDPOINT", &endpoint)]).await;
+    let mut jar = Jar::new();
+    let res = e.get("/api/1/auth/social/login/oidc/", &mut jar).await;
+    if res.status() != StatusCode::FOUND {
+        return res.status();
+    }
+    let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
+    let q: HashMap<String, String> = location.query_pairs().into_owned().collect();
+    let iss = issuer(&endpoint);
+    let c = claims(&iss, "oidc-client", "kc-sub", json!({"nonce": q["nonce"]}));
+    *slots.id_token.lock().unwrap() = mint_with_kid(c, kid);
+    let res = e.callback("oidc", "c", &q["state"], &mut jar).await;
+    if res.status() == StatusCode::FOUND {
+        assert!(e.session_user(&jar).await.is_some());
+    }
+    res.status()
+}
+
+/// Upstream #153: Keycloak's JWKS carries an encryption key beside the signing one. Only `use` sig (or absent)
+/// keys whose `alg` and type fit the token's are candidates.
+#[tokio::test]
+async fn oidc_jwks_picks_the_signing_key() {
+    let same = |b: &str| b.to_owned();
+    let enc = jwk(json!({"use": "enc", "alg": "RSA-OAEP", "kid": "enc-key", "n": WRONG_N}));
+    // No kid in the token: the encryption key doesn't make the choice ambiguous
+    let keys = json!([enc, jwk(json!({"kid": null}))]);
+    assert_eq!(custom_login(keys, None, same).await, StatusCode::FOUND, "no kid");
+    // A shared kid: the encryption key listed first is skipped
+    let enc_same_kid = jwk(json!({"use": "enc", "alg": "RSA-OAEP", "n": WRONG_N}));
+    let keys = json!([enc_same_kid, jwk(json!({"use": null, "alg": null}))]);
+    assert_eq!(custom_login(keys, Some("test-key"), same).await, StatusCode::FOUND, "shared kid");
+    // A key for another algorithm is no candidate, even with the right kid
+    let keys = json!([jwk(json!({"alg": "RS512"}))]);
+    assert_eq!(custom_login(keys, Some("test-key"), same).await, StatusCode::BAD_GATEWAY, "alg mismatch");
+    // Two signing keys and no kid stay ambiguous
+    let keys = json!([jwk(json!({"kid": "a"})), jwk(json!({"kid": "b", "n": WRONG_N}))]);
+    assert_eq!(custom_login(keys, None, same).await, StatusCode::BAD_GATEWAY, "ambiguous");
+}
+
+/// OIDC Discovery §4.3: the document must name the configured endpoint as issuer, give or take a trailing slash.
+#[tokio::test]
+async fn oidc_discovery_issuer_must_match() {
+    let keys = || json!([jwk(json!({}))]);
+    let slash = |b: &str| format!("{b}/");
+    assert_eq!(custom_login(keys(), Some("test-key"), slash).await, StatusCode::FOUND, "trailing slash");
+    let other = |_: &str| "https://evil.test/realms/r".to_owned();
+    assert_eq!(custom_login(keys(), Some("test-key"), other).await, StatusCode::BAD_GATEWAY, "other issuer");
+}
+
+/// Behind a proxy that rewrites `Host`, the CSRF origin check and the OAuth callback both follow
+/// `X-Forwarded-Host` (upstream #63, #54).
+#[tokio::test]
+async fn csrf_and_callback_follow_the_forwarded_host() {
+    let e = env().await;
+    let mut jar = Jar::new();
+    e.login("github", "dave", None, &mut jar).await;
+    let post = |headers: &[(&str, &str)]| {
+        let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let mut req = Request::post("/api/1/auth/logout-everywhere")
+            .header(header::HOST, "backend:8080")
+            .header(header::COOKIE, cookies.join("; "))
+            .header("x-xsrf-token", jar["XSRF-TOKEN"].clone());
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        e.app.clone().oneshot(req.body(Body::empty()).unwrap())
+    };
+    let origin = ("origin", "https://tabby.example.com");
+    let res = post(&[origin]).await.unwrap();
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "Host alone doesn't name the browser's origin");
+    let res = post(&[origin, ("x-forwarded-host", "evil.test")]).await.unwrap();
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "another forwarded host");
+    let res = post(&[origin, ("x-forwarded-host", "tabby.example.com"), ("x-forwarded-proto", "https")]).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let h = [("x-forwarded-host", "tabby.example.com"), ("x-forwarded-proto", "https")];
+    let res = e.get_with("/api/1/auth/social/login/github/", &h, &mut Jar::new()).await;
+    let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
+    let q: HashMap<String, String> = location.query_pairs().into_owned().collect();
+    assert_eq!(q["redirect_uri"], "https://tabby.example.com/api/1/auth/social/complete/github/");
+}
+
+/// With `BACKEND_URL` set the callback comes from it, whatever the proxy forwards (upstream #118, #124).
+#[tokio::test]
+async fn backend_url_sets_the_callback() {
+    let e =
+        env_with(&[("FRONTEND_URL", "https://frontend.test"), ("BACKEND_URL", "https://api.example.com:8443/x")]).await;
+    let res = e.get_with("/api/1/auth/social/login/github/", &[("x-forwarded-proto", "http")], &mut Jar::new()).await;
+    let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
+    let q: HashMap<String, String> = location.query_pairs().into_owned().collect();
+    assert_eq!(q["redirect_uri"], "https://api.example.com:8443/api/1/auth/social/complete/github/");
+}

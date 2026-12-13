@@ -1,10 +1,13 @@
 //! Per-provider endpoints and account mapping, following social_core 4.1.0's backends.
+use std::sync::Arc;
+
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::http::with_query;
+use super::oidc::{self, Discovery};
 use super::{Backend, Identity, LoginError, OAuth, Pending};
 use crate::util::random_string;
 
@@ -95,6 +98,16 @@ fn oidc_base(oauth: &OAuth, backend: Backend) -> Result<String, LoginError> {
     })
 }
 
+/// Azure's v1 tenant document names `sts.windows.net` as issuer, so only the generic provider is held to §4.3.
+async fn discovery(oauth: &OAuth, backend: Backend) -> Result<Arc<Discovery>, LoginError> {
+    let base = oidc_base(oauth, backend)?;
+    let doc = oauth.discover(&base).await?;
+    if backend == Backend::Oidc {
+        oidc::check_issuer(&doc, &base)?;
+    }
+    Ok(doc)
+}
+
 fn pkce_challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
@@ -116,10 +129,10 @@ pub(super) async fn start(
         }
         // The v1 endpoint predates PKCE support
         Backend::AzureTenant => {
-            (oauth.discover(&oidc_base(oauth, backend)?).await?.authorization_endpoint.clone(), OIDC_SCOPE, false, true)
+            (discovery(oauth, backend).await?.authorization_endpoint.clone(), OIDC_SCOPE, false, true)
         }
         Backend::Auth0 | Backend::Oidc => {
-            (oauth.discover(&oidc_base(oauth, backend)?).await?.authorization_endpoint.clone(), OIDC_SCOPE, true, true)
+            (discovery(oauth, backend).await?.authorization_endpoint.clone(), OIDC_SCOPE, true, true)
         }
     };
     let verifier = pkce.then(|| random_string(64));
@@ -155,9 +168,7 @@ pub(super) async fn finish(
     let client_id = oauth.key(backend, "KEY")?;
     let secret = oauth.key(backend, "SECRET")?;
     let discovery = match backend {
-        Backend::AzureTenant | Backend::Auth0 | Backend::Oidc => {
-            Some(oauth.discover(&oidc_base(oauth, backend)?).await?)
-        }
+        Backend::AzureTenant | Backend::Auth0 | Backend::Oidc => Some(discovery(oauth, backend).await?),
         _ => None,
     };
     let token_url = match backend {

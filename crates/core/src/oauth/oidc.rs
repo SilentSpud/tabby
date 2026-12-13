@@ -2,7 +2,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use jsonwebtoken::jwk::JwkSet;
+use jsonwebtoken::jwk::{AlgorithmParameters, Jwk, JwkSet, KeyAlgorithm, PublicKeyUse};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -35,6 +35,41 @@ fn store<T>(cache: &Cached<T>, key: &str, value: T) -> Arc<T> {
     value
 }
 
+/// A key that may have signed an `alg` token: Keycloak and others publish encryption keys in the same set
+/// (upstream #153), so `use` must be `sig` or absent, and `alg` and the key type must fit.
+fn signs_with(jwk: &Jwk, alg: Algorithm) -> bool {
+    let usable = matches!(jwk.common.public_key_use, None | Some(PublicKeyUse::Signature));
+    let alg_fits = jwk.common.key_algorithm.is_none_or(|a| a == KeyAlgorithm::from(alg));
+    let kty_fits = match &jwk.algorithm {
+        AlgorithmParameters::RSA(_) => {
+            matches!(
+                alg,
+                Algorithm::RS256
+                    | Algorithm::RS384
+                    | Algorithm::RS512
+                    | Algorithm::PS256
+                    | Algorithm::PS384
+                    | Algorithm::PS512
+            )
+        }
+        AlgorithmParameters::EllipticCurve(_) => matches!(alg, Algorithm::ES256 | Algorithm::ES384),
+        _ => false,
+    };
+    usable && alg_fits && kty_fits
+}
+
+/// OIDC Discovery §4.3: the document must name the issuer it was fetched for. A trailing slash is forgiven, as
+/// providers differ on it and admins copy the URL either way.
+pub(super) fn check_issuer(discovery: &Discovery, base: &str) -> Result<(), LoginError> {
+    if discovery.issuer.trim_end_matches('/') == base.trim_end_matches('/') {
+        return Ok(());
+    }
+    Err(LoginError::Provider(format!(
+        "discovery issuer {} does not match the configured endpoint {base}",
+        discovery.issuer
+    )))
+}
+
 impl OAuth {
     /// `<base>/.well-known/openid-configuration`, cached for an hour.
     pub(super) async fn discover(&self, base: &str) -> Result<Arc<Discovery>, LoginError> {
@@ -47,11 +82,14 @@ impl OAuth {
         Ok(store(&self.discovery, &url, doc))
     }
 
-    async fn key_for(&self, jwks_uri: &str, kid: Option<&str>) -> Result<DecodingKey, LoginError> {
-        let find = |set: &JwkSet| match kid {
-            Some(kid) => set.find(kid).cloned(),
-            None if set.keys.len() == 1 => set.keys.first().cloned(),
-            None => None,
+    async fn key_for(&self, jwks_uri: &str, kid: Option<&str>, alg: Algorithm) -> Result<DecodingKey, LoginError> {
+        let find = |set: &JwkSet| {
+            let mut keys = set.keys.iter().filter(|k| signs_with(k, alg));
+            match kid {
+                Some(kid) => keys.find(|k| k.common.key_id.as_deref() == Some(kid)).cloned(),
+                // Without a kid, only an unambiguous key will do
+                None => keys.next().filter(|_| keys.next().is_none()).cloned(),
+            }
         };
         if let Some(set) = cached(&self.jwks, jwks_uri, CACHE_FOR)
             && let Some(jwk) = find(&set)
@@ -95,7 +133,7 @@ impl OAuth {
         ) {
             return Err(bad("unsupported algorithm"));
         }
-        let key = self.key_for(&discovery.jwks_uri, header.kid.as_deref()).await?;
+        let key = self.key_for(&discovery.jwks_uri, header.kid.as_deref(), header.alg).await?;
         let mut validation = Validation::new(header.alg);
         validation.set_audience(&[client_id]);
         validation.set_issuer(&[&discovery.issuer]);

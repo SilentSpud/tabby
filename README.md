@@ -62,7 +62,7 @@ Read from the environment, or from `.env` in the working directory.
 | `SECRET_KEY` | required unless `DEBUG` | Signs sessions and CSRF tokens. `DJANGO_SECRET_KEY` is still read |
 | `PORT` | `80`; `8080` in the image | Listening port |
 | `DEBUG` | off | `1`, `true`, `yes` or `on` (any case); anything else is off |
-| `FRONTEND_URL`, `BACKEND_URL` | unset | Split deployments: where `/` redirects and logins land, and the hosts a login's `next` may point at |
+| `FRONTEND_URL`, `BACKEND_URL` | unset | Split deployments: where `/` redirects and logins land, and the hosts a login's `next` may point at. `BACKEND_URL` is also the OAuth callback's origin |
 | `CORS_EXTRA_URL` | `FRONTEND_URL` | Origin allowed to call `/api/1/` with credentials |
 | `SESSION_COOKIE_DOMAIN` | the CORS host | Session cookie domain in split deployments |
 | `APP_ORIGIN`, `SITE_ORIGIN` | unset | Serve the Tabby app from its own origin, framed only by the site's; [deployment](docs/DEPLOYMENT.md#the-tabby-app-on-its-own-origin) |
@@ -93,16 +93,18 @@ exactly as shown, trailing slash included.
 | Microsoft (any account) | `SOCIAL_AUTH_MICROSOFT_GRAPH_KEY`, `SOCIAL_AUTH_MICROSOFT_GRAPH_SECRET` | `/api/1/auth/social/complete/microsoft-graph/` |
 | Azure AD (one tenant) | `SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_KEY`, `_SECRET`, `_TENANT_ID` | `/api/1/auth/social/complete/azuread-tenant-oauth2/` |
 | Auth0 | `SOCIAL_AUTH_AUTH0_DOMAIN`, `SOCIAL_AUTH_AUTH0_KEY`, `SOCIAL_AUTH_AUTH0_SECRET`, optional `SOCIAL_AUTH_AUTH0_GROUPS_CLAIM` | `/api/1/auth/social/complete/auth0/` |
-| Generic OIDC | `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT`, `SOCIAL_AUTH_OIDC_KEY`, `SOCIAL_AUTH_OIDC_SECRET`, optional `SOCIAL_AUTH_OIDC_NAME`, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` | `/api/1/auth/social/complete/oidc/` |
+| Generic OIDC (Keycloak, Authentik, Forgejo/Codeberg…) | `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT`, `SOCIAL_AUTH_OIDC_KEY`, `SOCIAL_AUTH_OIDC_SECRET`, optional `SOCIAL_AUTH_OIDC_NAME`, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` | `/api/1/auth/social/complete/oidc/` |
 
 Prefix each callback with your public origin, e.g. `https://tabby.example.com/api/1/auth/social/complete/github/`.
-Behind a reverse proxy the server builds that origin from `X-Forwarded-Proto` and `X-Forwarded-Host` (or `Host`),
-so the proxy must pass them. Provider-specific setup is in the
+Behind a reverse proxy the server builds that origin from `BACKEND_URL` if set, else from `X-Forwarded-Proto` and
+`X-Forwarded-Host` (or `Host`), so the proxy must pass them; the CSRF check reads the same headers. Provider-specific setup is in the
 [deployment guide](docs/DEPLOYMENT.md#oauth-provider-setup).
 
 Generic OIDC works with any OpenID Connect provider (Keycloak, Authentik, Authelia, Dex, Okta…).
 `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` is the issuer URL, the part before `/.well-known/openid-configuration`, and
 `SOCIAL_AUTH_OIDC_NAME` sets the button text (default `SSO`). Multi-factor authentication is up to the provider.
+Forgejo and Codeberg should work as generic OIDC with the instance's root URL as the endpoint, but haven't been tested
+against a real instance yet ([recipe](docs/DEPLOYMENT.md#forgejo-and-codeberg)).
 
 # Administration
 

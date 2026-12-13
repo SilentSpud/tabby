@@ -49,11 +49,5 @@ pub fn check(parts: &Parts, settings: &Settings) -> Result<(), ApiError> {
 }
 
 fn same_origin(origin: &str, parts: &Parts) -> bool {
-    let Some(host) = parts.headers.get(header::HOST).and_then(|v| v.to_str().ok()) else { return false };
-    let Ok(url) = url::Url::parse(origin) else { return false };
-    let origin_host = match url.port() {
-        Some(p) => format!("{}:{p}", url.host_str().unwrap_or_default()),
-        None => url.host_str().unwrap_or_default().to_owned(),
-    };
-    origin_host.eq_ignore_ascii_case(host)
+    crate::origin::request_host(&parts.headers).is_some_and(|host| util::origin_names_host(origin, host))
 }

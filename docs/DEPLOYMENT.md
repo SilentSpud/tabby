@@ -198,9 +198,17 @@ signal it shuts down gracefully on.
 
 ## Reverse Proxy Configuration
 
-The server builds OAuth callback URLs from `X-Forwarded-Proto` and `X-Forwarded-Host` (falling back to `Host`), so
-the proxy must send them. Cookies get the `Secure` flag when `X-Forwarded-Proto` is `https`, or when a split
-deployment's `FRONTEND_URL` is `https`.
+The server takes the browser's host from `X-Forwarded-Host` (falling back to `Host`) and its scheme from
+`X-Forwarded-Proto`, as Django did with `USE_X_FORWARDED_HOST` and `SECURE_PROXY_SSL_HEADER`. Both the OAuth callback
+URL and the CSRF check on session writes (the request's `Origin` must name that host) use them, so the proxy must
+send them; a proxy that rewrites `Host` without `X-Forwarded-Host` gets 403 on every write from the UI. Cookies get
+the `Secure` flag when `X-Forwarded-Proto` is `https`, or when a split deployment's `FRONTEND_URL` is `https`.
+`BACKEND_URL`, when set, overrides the forwarded headers for the OAuth callback.
+
+These headers are only trustworthy when the proxy overwrites them (as the configs below do), and when nothing but
+the proxy can reach the server: publish its port on `127.0.0.1` or an internal network. A client talking to the
+server directly can claim any host. Browsers can't set these headers on a cross-site request, so this doesn't open
+the CSRF check to other sites, but it does let a direct client choose its OAuth callback host.
 
 ### Nginx
 
@@ -462,7 +470,26 @@ Works with Keycloak, Authentik, Authelia, Dex, Okta and any other OIDC provider 
 4. Optional: `SOCIAL_AUTH_OIDC_NAME` for the button text, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` if groups aren't in
    `groups`
 
+The discovery document's `issuer` must equal `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` (a trailing slash aside), as OIDC
+Discovery requires; a mismatch fails the login with an error in the log. Only keys marked for signing (`use` `sig` or
+absent) whose algorithm fits the ID token's are used, so a JWKS that also lists encryption keys (Keycloak's) works.
+
 Generic OIDC never worked on the Django version, so there are no old accounts to match.
+
+#### Forgejo and Codeberg
+
+Not yet tested against a real Forgejo or Codeberg; this follows their documented OIDC provider. Gitea should work the
+same way.
+
+1. In Forgejo, **Settings → Applications → Manage OAuth2 applications** (an organisation's or the site
+   administrator's settings work too): create an application with the redirect URI
+   `https://tabby.example.com/api/1/auth/social/complete/oidc/`, and keep it confidential
+2. `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT` is the instance's root URL, e.g. `https://codeberg.org` or
+   `https://forgejo.example.com`; its discovery document is at `/.well-known/openid-configuration`
+3. `SOCIAL_AUTH_OIDC_KEY` and `SOCIAL_AUTH_OIDC_SECRET` are the application's client ID and secret, and
+   `SOCIAL_AUTH_OIDC_NAME=Codeberg` (or `Forgejo`) labels the button
+
+Tabby asks for `openid profile email`, so Forgejo sends no `groups` claim and roles can't match its teams.
 
 ### Accounts and email addresses
 
