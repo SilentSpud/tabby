@@ -8,6 +8,7 @@ This guide covers deploying Tabby Web in production, and upgrading an instance t
 - [Prerequisites](#prerequisites)
 - [Docker Compose Deployment](#docker-compose-deployment)
 - [Prebuilt Images and Tarballs](#prebuilt-images-and-tarballs)
+- [Health Checks](#health-checks)
 - [Reverse Proxy Configuration](#reverse-proxy-configuration)
 - [Security Headers and Timeouts](#security-headers-and-timeouts)
 - [The Tabby App on Its Own Origin](#the-tabby-app-on-its-own-origin)
@@ -137,10 +138,10 @@ Kubernetes `runAsUser`); the volume must then already belong to that user.
 docker compose up -d --build
 docker compose ps
 docker compose logs -f tabby
-curl http://localhost:9090/api/1/auth/providers
+curl http://localhost:9090/readyz
 ```
 
-The log shows the migrations, the roles seeded on first start, any ignored variables, and
+`docker compose ps` shows the container as `healthy` once [its health check](#health-checks) passes. The log shows the migrations, the roles seeded on first start, any ignored variables, and
 `listening on http://0.0.0.0:8080`.
 
 ## Prebuilt Images and Tarballs
@@ -195,6 +196,68 @@ export SECRET_KEY=... DATABASE_URL=sqlite:////var/lib/tabby-web/tabby.sqlite3
 
 Run it as an unprivileged user, under a service manager such as systemd, and stop it with SIGINT: that is the
 signal it shuts down gracefully on.
+
+## Health Checks
+
+Two unauthenticated endpoints for probes. They skip the session, CSRF and the request log, and answer on the
+[app origin](#the-tabby-app-on-its-own-origin) too:
+
+| Endpoint | Answers |
+| --- | --- |
+| `GET /healthz` | `200 ok` while the process serves requests; never touches the database |
+| `GET /readyz` | `200 ok` when `SELECT 1` succeeds on the database within 3 s, otherwise `503 unavailable` |
+
+The 503 body never carries the database error; the server logs it as a warning instead. Both responses are
+`Cache-Control: no-store`.
+
+`tabby healthcheck` requests `/readyz` on `127.0.0.1:$PORT` and exits 0 on a 200, 1 otherwise. It reads only
+`PORT`: the rest of the configuration is the server's to check. The image needs no curl.
+
+### Docker and Compose
+
+The image declares `HEALTHCHECK CMD ["tabby", "healthcheck"]` (every 30 s, 10 s timeout, 3 retries, 60 s start
+period for migrations), so `docker ps` and `docker compose ps` show `healthy` without any configuration. To change
+the timing, or to let another service wait for Tabby Web:
+
+```yaml
+services:
+  tabby:
+    healthcheck:
+      test: ["CMD", "tabby", "healthcheck"]
+      interval: 10s
+      start_period: 120s
+  proxy:
+    depends_on:
+      tabby:
+        condition: service_healthy
+```
+
+### Kubernetes
+
+Liveness on `/healthz`, so a database outage doesn't restart every pod; readiness on `/readyz`, so pods leave the
+Service while the database is unreachable; a startup probe for the migrations at startup:
+
+```yaml
+containers:
+  - name: tabby-web
+    image: ghcr.io/silentspud/tabby-web:latest
+    ports:
+      - containerPort: 8080
+    startupProbe:
+      httpGet: { path: /healthz, port: 8080 }
+      periodSeconds: 5
+      failureThreshold: 60
+    livenessProbe:
+      httpGet: { path: /healthz, port: 8080 }
+      periodSeconds: 10
+    readinessProbe:
+      httpGet: { path: /readyz, port: 8080 }
+      periodSeconds: 10
+      timeoutSeconds: 5
+```
+
+Behind a reverse proxy the endpoints are public as well. They reveal only whether the database answers; block
+them at the proxy if even that should stay internal.
 
 ## Reverse Proxy Configuration
 
