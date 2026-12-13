@@ -123,7 +123,7 @@ impl StreamRegistry {
             Ok(b) => b,
             Err(e) => {
                 // Stop the pump without telling the consumer anything.
-                *output.shared.sink.lock() = Arc::new(crate::sink::NullSink);
+                output.detach_silently();
                 output.finish(None);
                 return Err(e);
             }
@@ -229,6 +229,12 @@ impl StreamRegistry {
     pub fn attach(&self, id: u32, sink: Arc<dyn StreamSink>) -> Result<()> {
         self.output(id)?.attach(sink);
         Ok(())
+    }
+
+    /// Hold stream `id`'s output until the next [`attach`](Self::attach) (see
+    /// [`StreamOutput::hold`]). Returns the bytes its current consumer was sent.
+    pub fn hold(&self, id: u32) -> Result<u64> {
+        Ok(self.output(id)?.hold())
     }
 
     /// Close every stream (app shutdown).

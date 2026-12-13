@@ -119,3 +119,10 @@ pub fn stream_attach(
 ) -> Result<()> {
     registry.attach(id, Arc::new(ChannelSink::new(on_data, on_event)))
 }
+
+/// Hold a stream's output for the window that takes it over with `stream_attach`, which replays
+/// it. Returns the output bytes sent to the current consumer before the hold.
+#[tauri::command]
+pub fn stream_hold(id: u32, registry: State<'_, StreamRegistry>) -> Result<u64> {
+    registry.hold(id)
+}
