@@ -80,7 +80,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
                     restoreFromPTYID: options?.includeState && this.session?.getID(),
                 },
             },
-            savedState: options?.includeState && this.frontend?.saveState(),
+            savedState: options?.includeState && options.includeHistory !== false && this.frontend?.saveState(),
         }
     }
 
