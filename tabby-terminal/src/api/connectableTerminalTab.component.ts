@@ -1,4 +1,4 @@
-import { _, Injectable, Injector, GetRecoveryTokenOptions, ProfilesService, RecoveryToken } from 'tabby-core'
+import { _, Injectable, Injector, GetRecoveryTokenOptions, ProfilesService, RecoveryToken, TabCloseContext } from 'tabby-core'
 import { take } from 'rxjs'
 
 import { ConnectableTerminalProfile } from './interfaces'
@@ -88,6 +88,30 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
             profile: this.profile,
             savedState: options?.includeState && this.frontend?.saveState(),
         }
+    }
+
+    /** Asks before dropping the connection; inside a window or split close, also offers "Disconnect all" */
+    protected async confirmDisconnect (context?: TabCloseContext): Promise<boolean> {
+        if (context?.disconnectAll) {
+            return true
+        }
+        const buttons = [this.translate.instant(_('Disconnect'))]
+        if (context) {
+            buttons.push(this.translate.instant(_('Disconnect all')))
+        }
+        buttons.push(this.translate.instant(_('Do not close')))
+        const { response } = await this.platform.showMessageBox({
+            type: 'warning',
+            message: this.translate.instant(_('Disconnect from {host}?'), this.profile.options),
+            buttons,
+            defaultId: 0,
+            cancelId: buttons.length - 1,
+        })
+        if (context && response === 1) {
+            context.disconnectAll = true
+            return true
+        }
+        return response === 0
     }
 
     async disconnect (): Promise<void> {

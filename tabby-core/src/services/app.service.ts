@@ -11,7 +11,10 @@ import { RecoveryToken } from '../api/tabRecovery'
 import { BOOTSTRAP_DATA } from '../api/mainProcess'
 import type { BootstrapData } from '../api/mainProcess'
 import { HostWindowService } from '../api/hostWindow'
-import { HostAppService } from '../api/hostApp'
+import { HostAppService, Platform } from '../api/hostApp'
+import { PlatformService } from '../api/platform'
+import { TranslateService, _ } from '../ui/i18n'
+import { canCloseTabs } from '../tabClose'
 
 import { ConfigService } from './config.service'
 import { TabRecoveryService } from './tabRecovery.service'
@@ -95,6 +98,8 @@ export class AppService {
     private ready = new AsyncSubject<void>()
     private recoveryStateChangedHint = new Subject<void>()
 
+    private closeConfirmationOpen = false
+
     private completionObservers = new Map<BaseTabComponent, CompletionObserver>()
 
     get activeTabChange$ (): Observable<BaseTabComponent|null> { return this.activeTabChange }
@@ -116,6 +121,8 @@ export class AppService {
         private tabsService: TabsService,
         private selector: SelectorService,
         private modals: ModalService,
+        private platform: PlatformService,
+        private translate: TranslateService,
         @Inject(BOOTSTRAP_DATA) private bootstrapData: BootstrapData,
     ) {
         this.tabsChanged$.subscribe(() => {
@@ -572,10 +579,8 @@ export class AppService {
      * Attempts to close all tabs, returns false if one of the tabs blocked closure
      */
     async closeAllTabs (): Promise<boolean> {
-        for (const tab of this.tabs) {
-            if (!await tab.canClose()) {
-                return false
-            }
+        if (!await canCloseTabs(this.tabs)) {
+            return false
         }
         for (const tab of this.tabs) {
             tab.destroy(true)
@@ -584,12 +589,42 @@ export class AppService {
     }
 
     async closeWindow (): Promise<void> {
+        if (!await this.confirmClose()) {
+            return
+        }
         await this.tabRecovery.saveTabs(this.tabs)
         this.tabRecovery.enabled = false
         if (await this.closeAllTabs()) {
             this.hostWindow.close()
         } else {
             this.tabRecovery.enabled = true
+        }
+    }
+
+    /** Tabby Web has its own `beforeunload` prompt, so this is for the desktop app only */
+    private async confirmClose (): Promise<boolean> {
+        if (!this.config.store.confirmClose || this.hostApp.platform === Platform.Web) {
+            return true
+        }
+        // A second close request while the dialog is up must not stack another one
+        if (this.closeConfirmationOpen) {
+            return false
+        }
+        this.closeConfirmationOpen = true
+        try {
+            return (await this.platform.showMessageBox({
+                type: 'warning',
+                message: this.translate.instant(_('Close Tabby?')),
+                detail: this.translate.instant(_('You can turn this question off in Settings > Window.')),
+                buttons: [
+                    this.translate.instant(_('Close')),
+                    this.translate.instant(_('Cancel')),
+                ],
+                defaultId: 0,
+                cancelId: 1,
+            })).response === 0
+        } finally {
+            this.closeConfirmationOpen = false
         }
     }
 

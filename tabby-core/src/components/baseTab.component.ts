@@ -3,6 +3,7 @@ import { Injectable, Injector } from '../di'
 import { RecoveryToken } from '../api/tabRecovery'
 import { BaseComponent } from './base.component'
 import { ConfigService } from '../services/config.service'
+import type { TabCloseContext } from '../tabClose'
 import { Version } from '../reactive'
 import { TabHostView, TabView, createTabHostView } from './tabHost'
 
@@ -259,9 +260,10 @@ export abstract class BaseTabComponent extends BaseComponent {
     }
 
     /**
-     * Return false to prevent the tab from being closed
+     * Return false to prevent the tab from being closed. `context` is shared by the tabs of
+     * one window or split close
      */
-    async canClose (): Promise<boolean> {
+    async canClose (_context?: TabCloseContext): Promise<boolean> {
         return true
     }
 

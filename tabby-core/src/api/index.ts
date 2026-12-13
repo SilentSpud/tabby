@@ -1,5 +1,7 @@
 export { BaseComponent, SubscriptionContainer } from '../components/base.component'
 export { BaseTabComponent } from '../components/baseTab.component'
+export { canCloseTabs } from '../tabClose'
+export type { TabCloseContext } from '../tabClose'
 export type { BaseTabProcess, GetRecoveryTokenOptions, TabProgress, TabView, TabViewProps } from '../components/baseTab.component'
 export type { TabHostView } from '../components/tabHost'
 export { SplitTabComponent, SplitContainer, SplitTabRecoveryProvider } from '../components/splitTab.component'
