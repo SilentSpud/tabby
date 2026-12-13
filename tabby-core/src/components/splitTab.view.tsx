@@ -7,6 +7,7 @@ import { HotkeysService } from '../services/hotkeys.service'
 import type { TabViewProps } from './tabHost'
 import type { BaseTabComponent } from './baseTab.component'
 import type { SplitTabComponent, SplitSpannerInfo, SplitDropZoneInfo } from './splitTab.component'
+import { moveSpanner } from './splitContainer'
 import '../ui/elements'
 import './splitTab.view.scss'
 import './splitTabSpanner.component.scss'
@@ -125,8 +126,8 @@ function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpan
             setActive(false)
             props.parent.onSpannerResizing(false)
 
+            const extent = isVertical ? parentElement.clientHeight : parentElement.clientWidth
             if (segment) {
-                const extent = isVertical ? parentElement.clientHeight : parentElement.clientWidth
                 if (current !== start) {
                     props.parent.resizeSpannerSegment(props.spanner, at, (current - start) / extent * 100)
                 }
@@ -135,15 +136,7 @@ function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpan
                 return
             }
 
-            const c = container()
-            const i = index()
-            let diff = (current - start) / (isVertical ? parentElement.clientHeight : parentElement.clientWidth)
-            diff = Math.max(diff, -c.ratios[i - 1] + 0.1)
-            diff = Math.min(diff, c.ratios[i] - 0.1)
-
-            if (diff) {
-                c.ratios[i - 1] += diff
-                c.ratios[i] -= diff
+            if (moveSpanner(props.spanner, (current - start) / extent * 100)) {
                 props.parent.onSpannerAdjusted(props.spanner)
             } else {
                 // Nothing changed, so the reactive position won't be re-applied: restore it

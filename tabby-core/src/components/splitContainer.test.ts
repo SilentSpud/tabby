@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment } from './splitContainer'
+import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment, moveSpanner } from './splitContainer'
 import type { BaseTabComponent } from './baseTab.component'
 
 type Node = string | [SplitOrientation, number[], Node[]]
@@ -137,6 +137,46 @@ describe('split spanner segments', () => {
         root.normalize()
         // Same orientation as the parent now, so it is merged into it
         expect(shape(root)).toEqual(['v', [0.5, 0.25, 0.25], ['top', ['h', [0.5, 0.5], ['A', 'B']], ['h', [0.5, 0.5], ['C', 'D']]]])
+    })
+})
+
+describe('split spanner drag', () => {
+    // 1000px tab, so 1px is 0.1% of it
+    const px = (n: number) => n / 10
+
+    function placed (c: SplitContainer, x: number, y: number, w: number, h: number) {
+        Object.assign(c, { x, y, w, h })
+        return c
+    }
+
+    it('moves a nested spanner as far as the mouse', () => {
+        const root = build(['h', [0.5, 0.5], ['A', ['h', [0.5, 0.5], ['B', 'C']]]]) as SplitContainer
+        const inner = placed(root.children[1] as SplitContainer, 50, 0, 50, 100)
+        const before = inner.x + inner.w * inner.getOffsetRatio(1)
+        moveSpanner({ container: inner, index: 1 }, px(100))
+        expect(inner.x + inner.w * inner.getOffsetRatio(1) - before).toBeCloseTo(px(100))
+    })
+
+    it('measures a vertical nested spanner against the container height', () => {
+        const root = build(['v', [0.25, 0.75], ['A', ['v', [0.5, 0.5], ['B', 'C']]]]) as SplitContainer
+        const inner = placed(root.children[1] as SplitContainer, 0, 25, 100, 75)
+        moveSpanner({ container: inner, index: 1 }, px(-150))
+        expect(inner.ratios[0]).toBeCloseTo(0.3)
+    })
+
+    it('keeps a top-level spanner moving with the mouse', () => {
+        const root = placed(build(['h', [0.5, 0.5], ['A', 'B']]) as SplitContainer, 0, 0, 100, 100)
+        moveSpanner({ container: root, index: 1 }, px(200))
+        expect(root.ratios[0]).toBeCloseTo(0.7)
+        expect(root.ratios[1]).toBeCloseTo(0.3)
+    })
+
+    it('keeps both panes at a tenth of their container', () => {
+        const root = build(['h', [0.5, 0.5], ['A', ['h', [0.5, 0.5], ['B', 'C']]]]) as SplitContainer
+        const inner = placed(root.children[1] as SplitContainer, 50, 0, 50, 100)
+        expect(moveSpanner({ container: inner, index: 1 }, px(400))).toBeCloseTo(0.4)
+        expect(inner.ratios[0]).toBeCloseTo(0.9)
+        expect(inner.ratios[1]).toBeCloseTo(0.1)
     })
 })
 
