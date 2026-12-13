@@ -1,4 +1,4 @@
-[![](docs/readme.png)](https://github.com/SilentSpud/tabby)
+[![](readme.png)](https://github.com/SilentSpud/tabby)
 
 
 <p align="center">
@@ -15,136 +15,144 @@
 
 ### Downloads:
 
-* [Ultima versione](https://github.com/SilentSpud/tabby/releases/latest)
-* [Ultima edizione nightly](https://nightly.link/SilentSpud/tabby/workflows/build/master)
+* [Última versão](https://github.com/SilentSpud/tabby/releases/latest)
+* [Última compilação nightly](https://nightly.link/SilentSpud/tabby/workflows/build/master)
 
 <br/>
 <p align="center">
-Questo README è disponibile anche in: <a  href="./README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
+Esse README também está disponível em: <a  href="../README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
+</p>
 
 ----
 
-[**Tabby**](https://github.com/SilentSpud/tabby) (precedentemente **Terminus**) è un emulatore di terminale, SSH e client seriale altamente configurabile per Windows, macOS e Linux
+[**Tabby**](https://github.com/SilentSpud/tabby) (anteriormente **Terminus**) é um emulador de terminal, SSH e serial client altamente configurável para Windows, macOS e Linux.
 
-* Client SSH e Telnet integrato con gestore delle connessioni
-* Terminale seriale integrato
-* Temi e combinazioni di colori
-* Scorciatoie completamente configurabili e scorciatoie multi-tasto
-* Divisibile in pannelli
-* Ricorda le schede aperte
-* Supporto PowerShell (e PS Core), WSL, Git-Bash, Cygwin, MSYS2, Cmder e CMD
-* Trasferimento file diretto da/a sessioni SSH tramite Zmodem
-* Pieno supporto Unicode inclusi caratteri a doppia larghezza
-* Non si blocca su output a flusso rapido
-* Proper shell experience on Windows including tab completion (via Clink)
-* Integrated encrypted container for SSH secrets and configuration
-* Esperienza shell studiaat per Windows incluso il completamento delle schede (tramite Clink)
-* Contenitore crittografato integrato per chiavi SSH e file di configurazione
-* Client SSH, SFTP e Telnet disponibile come web app (anche [self-hosted](https://github.com/SilentSpud/tabby/tree/main/web)).
+* Cliente e gerenciador de conexões SSH e Telnet integrado
+* Terminal serial integrado
+* Temas e esquemas de cores
+* Atalhos e atalhos multiplos totalmente configuravéis
+* Divisor de painéis
+* Recupera as guias da ultima execução
+* Suporte para PowerShell (e PS Core), WSL, Git-Bash, Cygwin, MSYS2, Cmder e CMD
+* Transferência direta de arquivos de/para sessões SSH via Zmodem
+* Suporte total para Unicode, incluindo caracteres de largura dupla
+* Não trava com saídas de fluxo rápido
+* Experiência de shell adequada no Windows, incluindo preenchimento de guia (via Clink)
+* Contêiner criptografado integrado para as chaves SSH e configurações
+* SSH, SFTP e Cliente Telnet disponível como aplicação web (também em [hospedagem local](https://github.com/SilentSpud/tabby/tree/main/web)).
 
-# Contenuti <!-- omit in toc -->
+# Conteúdo <!-- omit in toc -->
 
-- [Cosa è e cosa non è Tabby](#cosa-è-e-cosa-non-è-tabby)
-- [Caratteristiche del Terminale](#caratteristiche-del-terminale)
-- [Client SSH](#client-ssh)
-- [Terminale Seriale](#terminale-seriale)
-- [Portabilità](#portabilità)
-- [Plugin](#plugin)
-- [Temi](#temi)
-- [Partecipazione](#partecipazione)
+- [O que é Tabby e o que não é](#what-tabby-is-and-isnt)
+- [Recursos do Terminal](#terminal-features)
+- [Cliente SSH](#ssh-client)
+- [Terminal Serial](#serial-terminal)
+- [Portátil](#portable)
+- [Plugins](#plugins)
+- [Temas](#themes)
+- [Contribuições](#contributing)
 
 <a name="about"></a>
 
-# Cosa è e cosa non è Tabby
+# O que é Tabby e o que não é
 
-* **Tabby è** un'alternativa al terminale standard di Windows (conhost), PowerShell ISE, PuTTY, macOS Terminal.app e iTerm
+* **Tabby é** uma alternativa ao terminal padrão do Windows (conhost), PowerShell ISE, PuTTY, macOS Terminal.app e iTerm
 
-* **Tabby non è** una nuova shell o un'alternativa a MinGW o Cygwin. Non è nemmeno leggero: se l'utilizzo della RAM è importante, considera [Conemu](https://conemu.github.io) o [Alacritty](https://github.com/jwilm/alacritty)
+* **Tabby não é** um novo shell ou um substituto do MinGW ou Cygwin. Também não é leve - se o uso de RAM for importante, considere usar o [Conemu](https://conemu.github.io) ou [Alacritty](https://github.com/jwilm/alacritty)
 
 <a name="terminal"></a>
 
-# Caratteristiche del Terminale
+# Recursos do Terminal
 
-![](docs/readme-terminal.png)
+![](readme-terminal.png)
 
-* Un terminale VT220 + vari estensioni
-* Suddivisione in pannelli
-* Schede su qualsiasi lato della finestra
-* Finestra agganciabile opzionale con un tasto di scelta rapida ("Quake console")
-* Rilevamento del progresso
-* Notifica al completamento del processo
-* Incolla tra parentesi e avvisi di incollaggio multilinea
-* Legature dei caratteri
-* Profili shell personalizzati
-* Incolla RMB e copia su selezione opzionale (in stile PuTTY)
+* Um terminal VT220 + várias extensões
+* Múltiplos painéis divididos aninhados
+* Guias em qualquer lado da janela
+* Opção de minimizar para a barra de tarefas com uma tecla de atalho global ("Quake console")
+* Detecção de progresso
+* Notificação da conclusão do processo
+* Colar entre colchetes, avisos de colagem de várias linhas
+* Ligadura tipográfica
+* Perfis shell personalizados
+* Opção de selecionar para copiar e colar com o botão direto do mouse (RMB) igual ao Putty
 
 <a name="ssh"></a>
-# Client SSH
 
-![](docs/readme-ssh.png)
+# Cliente SSH
 
-* Client SSH2 con un gestore di connessioni
-* X11 e port forwarding
-* Gestione automatica dell'host di salto
-* Inoltro dell'agente (incluso Pageant e l'agente OpenSSH nativo di Windows)
-* Script di accesso
+![](readme-ssh.png)
+
+* Cliente SSH2 com gerenciador de conexões
+* X11 e redirecionamento de portas (port forwarding)
+* Gerenciamento de host de saldo automatico (Jump Host)
+* Encaminhamento de agente (incl. Pageant e agente OpenSSH nativo do Windows)
+* Scripts de Login
 
 <a name="serial"></a>
-# Terminale Seriale
 
-* Connessioni salvate
-* Supporto per l'input Readline
-* Input esadecimale byte per byte opzionale e output hexdump
-* Conversione nuova riga
-* Riconnessione automatica
+# Terminal Serial
+
+* Salva as Conexões
+* Suporte de entrada de linha
+* Opões de saida em hex, byte a byte e hexdump
+* Conversão de nova linha
+* Reconexão automatica
 
 <a name="portable"></a>
-# Portabilità
 
-Tabby può essere eseguito come app portatile su Windows, se crei una cartella `data` nella stessa posizione in cui si trova `Tabby.exe`.
+# Portátil
+
+Tabby será executado como um aplicativo portátil no Windows, se você criar uma pasta chamada 'data' no mesmo local do executável 'Tabby.exe'
 
 <a name="plugins"></a>
-# Plugin
 
-I plugin e i temi possono essere installati direttamente dalla vista Impostazioni all'interno di Tabby.
+# Plugins
 
-* [docker](https://github.com/Eugeny/tabby-docker) - connessione ai container Docker
-* [title-control](https://github.com/kbjr/terminus-title-control) - consente di modificare il titolo delle schede del terminale fornendo un prefisso, un suffisso e/o stringhe da rimuovere
-* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - invia rapidamente comandi a una o tutte le schede del terminale
-* [save-output](https://github.com/Eugeny/tabby-save-output) - registra l'output del terminale in un file
-* [sync-config](https://github.com/starxg/terminus-sync-config) - sincronizza la configurazione con Gist o Gitee
-* [clippy](https://github.com/Eugeny/tabby-clippy) - un esempio di plugin che ti infastidisce tutto il tempo
-* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - consente di creare profili di spazio di lavoro personalizzati basati sulla configurazione fornita
-* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - apre il browser di sistema predefinito con un testo selezionato dalla scheda di Tabby
-* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - apre una scheda SFTP per la connessione SSH come SecureCRT
-* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - Popup di autenticazione web in-app (costruito principalmente per l'autenticazione in-browser di Warpgate)
-* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - Potente integrazione del server Model Context Protocol per Tabby che si connette perfettamente con assistenti AI attraverso client MCP come Cursor e Windsurf, migliorando il tuo flusso di lavoro del terminale con capacità AI intelligenti.
+Plugins e temas podem ser instalados durante a execução na pagina de configurações > plugins
+
+* [docker](https://github.com/Eugeny/tabby-docker) - conecta aos conteiners Docker
+* [title-control](https://github.com/kbjr/terminus-title-control) - permite modificar o título das guias do terminal fornecendo um prefixo, sufixo e/ou strings a serem removidos
+* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - envie comandos rapidamente para uma ou todas as guias do terminal
+* [save-output](https://github.com/Eugeny/tabby-save-output) - gravar a saída do terminal em um arquivo
+* [sync-config](https://github.com/starxg/terminus-sync-config) - sincronizar a configuração com Gist ou Gitee
+* [clippy](https://github.com/Eugeny/tabby-clippy) - um plugin de exemplo que te incomoda o tempo todo
+* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - permite criar perfis de espaço de trabalho personalizados com base na configuração fornecida
+* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - abre o navegador padrão do sistema com um texto selecionado na guia do Tabby
+* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - abre uma guia SFTP para conexão SSH como o SecureCRT
+* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - pop-ups de autenticação web dentro do aplicativo (Construído principalmente para autenticação in-browser do warpgate)
+* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - Integração poderosa do servidor Model Context Protocol para Tabby que se conecta perfeitamente com assistentes de IA através de clientes MCP como Cursor e Windsurf, aprimorando seu fluxo de trabalho no terminal com recursos inteligentes de IA.
 <a name="themes"></a>
-# Temi
 
-* [hype](https://github.com/Eugeny/tabby-theme-hype) - a Hyper inspired theme
-* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus) - the Relaxed theme for Tabby
+# Temas
+
+* [hype](https://github.com/Eugeny/tabby-theme-hype)
+* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus)
 * [gruvbox](https://github.com/porkloin/terminus-theme-gruvbox)
 * [windows10](https://www.npmjs.com/package/terminus-theme-windows10)
 * [altair](https://github.com/yxuko/terminus-altair)
 
-# Sponsor <!-- omit in toc -->
+# Patrocinadores <!-- omit in toc -->
 
 [![](https://assets-production.packagecloud.io/assets/packagecloud-logo-light-scaled-26ce8e96060fddf74afbd4445e63ba35590d4aaa56edc98495bb390ef3cae0ae.png)](https://packagecloud.io)
 
-[**packagecloud**](https://packagecloud.io) ha fornito gratuitamente un hosting per i repository Debian/RPM
+[**packagecloud**](https://packagecloud.io) forneceu hospedagem gratuita de repositório Debian/RPM
+
+[![](https://user-images.githubusercontent.com/161476/200423885-7aba2202-fea7-4409-95b9-3a062ce902c7.png)](https://keygen.sh/?via=eugene)
+
+[**keygen**](https://keygen.sh/?via=eugene) forneceu hospedagem gratuita para liberação e atualização automática
 
 <a name="contributing"></a>
-# Partecipazione
+# Contribuições
 
-Richieste pull e plugin sono i benvenuti!
+Pull requests e plugins são bem-vindos!
 
-Vedi [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) e la documentazione API per informazioni su come è strutturato il progetto e un brevissimo tutorial sullo sviluppo dei plugin.
+Consulte os documentos [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) e API docs para obter informações sobre como o projeto foi estruturado e um breve tutorial de desenvolvimento de plug-in.
 
 ---
 <a name="contributors"></a>
 
-Grazie a queste persone meravigliose ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Obrigado vai para essas pessoas maravilhosas ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
@@ -364,4 +372,4 @@ Grazie a queste persone meravigliose ([emoji key](https://allcontributors.org/do
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-Questo progetto segue le specifiche [all-contributors](https://github.com/all-contributors/all-contributors). Contributi di qualsiasi genere sono ben accetti!
+Este projeto segue a especificação [all-contributors](https://github.com/all-contributors/all-contributors). Contribuições de qualquer tipo são bem vindas!

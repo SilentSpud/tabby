@@ -1,8 +1,8 @@
-[![](docs/readme.png)](https://github.com/SilentSpud/tabby)
+[![](readme.png)](https://github.com/SilentSpud/tabby)
 
 
 <p align="center">
-  <a href="https://github.com/SilentSpud/tabby/releases/latest"><img alt="GitHub All Releases" src="https://img.shields.io/github/downloads/SilentSpud/tabby/total.svg?label=DOWNLOADS&logo=github&style=for-the-badge"></a> &nbsp; <a href="https://nightly.link/SilentSpud/tabby/workflows/build/master"><img src="https://shields.io/badge/-Nightly%20Builds-orange?logo=hackthebox&logoColor=fff&style=for-the-badge"/></a> &nbsp; <a href="https://matrix.to/#/#tabby-general:matrix.org"><img alt="Matrix" src="https://img.shields.io/matrix/tabby-general:matrix.org?logo=matrix&style=for-the-badge&color=magenta"></a> &nbsp; <a href="https://twitter.com/eugeeeeny"><img alt="Twitter" src="https://shields.io/badge/Subscribe-News-blue?logo=twitter&style=for-the-badge&color=blue"></a>
+  <a href="https://github.com/SilentSpud/tabby/releases/latest"><img alt="Wszystkie wydania na GitHubie" src="https://img.shields.io/github/downloads/SilentSpud/tabby/total.svg?label=POBRANIA&logo=github&style=for-the-badge"></a> &nbsp; <a href="https://nightly.link/SilentSpud/tabby/workflows/build/master"><img src="https://shields.io/badge/-Nightly%20Builds-orange?logo=hackthebox&logoColor=fff&style=for-the-badge"/></a> &nbsp; <a href="https://matrix.to/#/#tabby-general:matrix.org"><img alt="Matrix" src="https://img.shields.io/matrix/tabby-general:matrix.org?logo=matrix&style=for-the-badge&color=magenta"></a> &nbsp; <a href="https://twitter.com/eugeeeeny"><img alt="Twitter" src="https://shields.io/badge/Subscribe-News-blue?logo=twitter&style=for-the-badge&color=blue"></a>
 </p>
 
 <p align="center">
@@ -11,155 +11,161 @@
   </a>
 </p>
 
-
 ---
 
 
-> 👋 リモート環境の管理に困ってませんか？ [WarpgateというSSH/HTTP/MySQL向けの便利な踏み台サーバー](https://github.com/warp-tech/warpgate)も作ってます。Tabbyとも相性ばっちりなので良かったらお試しください。
+> 👋 Zarządzasz zdalnymi środowiskami? Rzuć okiem na [WarpGate, inteligentny serwer typu bastion SSH/HTTP/MySQL](https://github.com/warp-tech/warpgate), świetnie współdziała z Tabby, pokochasz go!
+
+> 👋 [Tabby-Web](https://github.com/SilentSpud/tabby/tree/main/web) poszukuje sponsorów. Nie jestem w stanie pokryć kosztów hostowania całej infrastruktury, jeśli jesteś zainteresowany wsparciem, proszę [skontakuj się ze mną!](https://twitter.com/eugeeeeny)
 
 
 ----
 
-### ダウンロード:
+### Pobieranie:
 
-* [最新のリリース](https://github.com/SilentSpud/tabby/releases/latest)
-* [最新の開発ビルド版](https://nightly.link/SilentSpud/tabby/workflows/build/master)
+* [Ostatnie wydania](https://github.com/SilentSpud/tabby/releases/latest)
+* [Ostatnie wydania developerskie](https://nightly.link/SilentSpud/tabby/workflows/build/master)
 
 <br/>
 <p align="center">
-このREADMEは次の言語でもご覧いただけます: <a  href="./README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
+Ten plik README jest również dostępny w językach: <a  href="../README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">🇧🇷 Português</a>
 </p>
 
 ----
 
-[**Tabby**](https://github.com/SilentSpud/tabby)(旧**Terminus**)は、Windows、macOS、Linux向けの高度なカスタマイズに対応した端末エミュレータ、SSH、シリアルコンソールです
+[**Tabby**](https://github.com/SilentSpud/tabby) (formalnie **Terminus**) to wysoce konfigurowalny emulator konsoli, SSH oraz klienta konsoli szeregowej na systemy Windows 10, macOS oraz Linux
 
-* SSH、Telnetクライアントと接続マネージャーの統合
-* シリアルコンソールの統合
-* テーマと配色のカスタマイズ
-* 自由なショートカットのカスタマイズと複数キー入力にも対応
-* ペイン分割に対応
-* タブの保存機能
-* PowerShell（または PS Core）やWSL、Git-Bash、Cygwin、MSYS2、Cmder、CMDに対応
-* Zmodemを介したSSHセッションへの直接ファイル転送
-* 全角文字を含むUnicodeの完全対応
-* 大量の出力にも止まることはありません
-* タブキーによる補完機能にも対応したWindows上での快適なシェル (Clink使用)
-* SSHの機密性の高い情報と設定を保存する暗号化コンテナの搭載
-* SSH、SFTP、TelnetクライアントがWebアプリとしても利用できます ([セルフホスティング](https://github.com/SilentSpud/tabby/tree/main/web)も可能)
+* Zintegrowany klient SSH i Telnet oraz menedżer sesji
+* Zintegrowany klient terminala szeregowego
+* Motywy and palety kolorów
+* W pełni konfigurowalne skróty klawiszowe
+* Dzielenie ekranu
+* Zapamiętywanie okien z poprzednich sesji
+* PowerShell (oraz PS Core), WSL, Git-Bash, Cygwin, MSYS2, Cmder i wsparcie dla CMD
+* Bezpośredni transfer plików sesji SSH przez Zmodem
+* Pełne wsparcie dla znaków Unicode wraz z podwójnymi znakami
+* Nie zawieszanie się przy szybko wyświetlanych wynikach
+* Pełne doświadczenie powłoki na systemie Windows zawierającej podpowiedzi (przez Clink)
+* Zintegrowany zaszyfrowany kontener na klucze SSH i jego konfigurację
+* Klient SSH, SFTP oraz Telnet dostępny jako aplikacja webowa (również jako [własna instacja](https://github.com/SilentSpud/tabby/tree/main/web)).
 
-# コンテンツ <!-- omit in toc -->
+# Spis treści <!-- omit in toc -->
 
-- [Tabbyとは](#tabbyとは)
-- [ターミナル機能](#ターミナル機能)
-- [SSHクライアント](#sshクライアント)
-- [シリアルコンソール](#シリアルコンソール)
-- [ポータブル機能](#ポータブル機能)
-- [プラグイン](#プラグイン)
-- [テーマ](#テーマ)
-- [コントリビュート](#コントリビュート)
+- [Czym jest, a czym nie jest Tabby](#what-tabby-is-and-isnt)
+- [Funkcje konsoli](#terminal-features)
+- [Klient SSH](#ssh-client)
+- [Konsola szeregowa](#serial-terminal)
+- [Wersja przenośna](#portable)
+- [Wtyczki](#plugins)
+- [Motywy i palety kolorów](#themes)
+- [Współtworzenie](#contributing)
 
 <a name="about"></a>
 
-# Tabbyとは
+# Czym jest, a czym nie jest Tabby
 
-* **Tabbyは**Windows 標準のターミナル（conhost）、PowerShell ISE、PuTTY、macOSのTerminal.appおよびiTermの代替となるアプリケーションです。
+* **Tabby jest** alternatywą dla standardowej konsoli Windows (conhost), PowerShell ISE, PuTTY, Terminal.app oraz iTerm z macOS
 
-* **Tabby**は新しいシェル**でもなければ**、MinGWやCygwinの置き換え**でもありません**。また、軽量**でもありません**。RAMの使用量を重視するのではあれば、[Conemu](https://conemu.github.io)や[Alacritty](https://github.com/jwilm/alacritty)の利用をお勧めします。
+* **Tabby nie jest** nową powłoką lub zamiennikiem dla MinGW czy Cygwin. Nie jest również zatrważająco szybki - jeśli ważne jest dla Ciebie użycie pamięci RAM, rozważ użycie [Conemu](https://conemu.github.io) lub [Alacritty](https://github.com/jwilm/alacritty)
 
 <a name="terminal"></a>
 
-# ターミナル機能
+# Funkcje konsoli
 
-![](docs/readme-terminal.png)
+![](readme-terminal.png)
 
-* VT220ターミナル＋各種拡張機能
-* 複数ネストされたペイン分割に対応
-* ウィンドウ内に自由に配置可能なタブ
-* グローバルホットキーで呼び出せるドックウィンドウ機能（"Quakeコンソール"）
-* 進行状況の検出
-* プロセス完了時の通知
-* ブラケットペーストや複数行のペーストの警告機能
-* 合字フォントの対応
-* シェルプロファイルの自由なカスタマイズ
-* RMBペーストと選択時の自動コピー機能（PuTTYスタイル）の対応
+* Konsola VT220 + wiele rozszerzeń
+* Wiele nakładających się podzielonych okien
+* Okna na każdej stronie ekranu
+* Opcjonalne dokowanie okna za pomocą skrótu ("Quake console")
+* Wykrywanie postępu (Pasek)
+* Powiadomienia przy ukończeniu procesu podczas postępu
+* Wklejanie z nawiasami, ostrzeżenie przy wielu liniach
+* Wsparcie różnych czcionek
+* Niestandardowe profile powłoki
+* Opcjonalne wklejanie PPM oraz kopiowanie na zaznaczeniu (Styl PuTTY)
 
 <a name="ssh"></a>
 
-# SSHクライアント
+# Klient SSH
 
-![](docs/readme-ssh.png)
+![](readme-ssh.png)
 
-* SSH2クライアントと接続マネージャー
-* X11とポートフォワーディング
-* 自動ジャンプサーバー管理
-* エージェント転送（PageantとWindows標準OpenSSHエージェントを含む）
-* ログインスクリプト
+* Klient SSH2 z zarządzaniem połączeń
+* X11 oraz przekierowywanie portów
+* Automatyczne przejście między hostami
+* Przekierowanie agenta (Pageant oraz Windowsowy natywny "OpenSSH Agent")
+* Skrypty logowania
 
 <a name="serial"></a>
 
-# シリアルコンソール
+# Konsola Szeregowa
 
-* 接続の保存機能
-* 行単位入力の対応
-* 16進バイト入力および16進ダンプ出力の対応
-* 改行コードの変換
-* 自動再接続
+* Zapisane połączenia
+* Wczytywanie danych wejścia linii
+* Opcjonalna konwersja danych wejścia i wyjścia na szesnastkowe "byte-by-byte"
+* Konwersja na nową linię
+* Automatyczne połączenie po rozłączeniu
 
 <a name="portable"></a>
 
-# ポータブル機能
+# Wersja przenośna
 
-Windows上では、`Tabby.exe`がある場所と同じ場所に`data`フォルダを作成すれば、ポータブルアプリとして実行することができます。
+Tabby będzie uruchamiał się jako aplikacja przenośna, tylko wtedy, kiedy utworzysz folder `data` w tej samej lokacji, w której znajduje się `Tabby.exe`.
 
 <a name="plugins"></a>
 
-# プラグイン
+# Wtyczki
 
-プラグインやテーマは、Tabby内の設定画面から直接インストールすることができます。
+Wtyczki (jak i motywy) mogą być instalowane bezpośrednio z widoku ustawień w środku aplikacji Tabby.
 
-* [docker](https://github.com/Eugeny/tabby-docker) - Dockerコンテナに接続することができます
-* [title-control](https://github.com/kbjr/terminus-title-control) - タブ名の前後に文字を入れたり指定した文字の削除をすることができます
-* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - 一つもしくは複数のタブに手軽にコマンド送信することができます
-* [save-output](https://github.com/Eugeny/tabby-save-output) - ターミナルの出力をファイルに保存することができます
-* [sync-config](https://github.com/starxg/terminus-sync-config) - GistやGiteeで設定ファイルを同期することができます
-* [clippy](https://github.com/Eugeny/tabby-clippy) - プラグインの作例として、いつも厄介なあいつが出てくるプラグイン
-* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - 指定された設定からカスタマイズされたワークスペースを作成することができます
-* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - Tabby内の端末で選択したテキストを既定ブラウザで開くことができます。
-* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - SecureCRTのようにSSH接続のSFTPタブを開く
-* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - アプリ内ウェブ認証ポップアップ（主にwarpgateのブラウザ認証用に構築）
-* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - TabbyのためのパワフルなModel Context Protocolサーバー統合機能で、CursorやWindsurfなどのMCPクライアントを通じてAIアシスタントとシームレスに接続し、インテリジェントなAI機能によってターミナルワークフローを強化します。
+* [docker](https://github.com/Eugeny/tabby-docker) - połączenie z kontenerami Docker
+* [title-control](https://github.com/kbjr/terminus-title-control) - pozwala na zmienianie tytułu konsoli jako prefiks, sufiks lub/albo tekst do usunięcia
+* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - szybko wysyłaj komendy z jednej konsoli do wielu
+* [save-output](https://github.com/Eugeny/tabby-save-output) - zapisuj dane wyjściowe do pliku
+* [sync-config](https://github.com/starxg/terminus-sync-config) - synchronizuj konfigurację przez Gista lub Gitee
+* [clippy](https://github.com/Eugeny/tabby-clippy) - przykładowa wtyczka, która zwyczajnie denerwuje
+* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - pozwala na utworzenie niestandardowego profilu pracy w aplikacji odpowiednio do konfiguracji
+* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - otwiera domyślną przeglądarkę z zaznaczonym tekstem w oknie Tabby
+* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - otwiera okno z połączeniem SFTP dla połączeń SSH jak SecureCRT
+* [background](https://github.com/moemoechu/tabby-background) - zmień tło Tabby oraz wiele więcej
+* [highlight](https://github.com/moemoechu/tabby-highlight) - Tabby terminal keyword highlight plugin
+* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - okienka autoryzacji wewnątrz konsoli (Zbudowany głównie pod autoryzację projektu Warpgate w przeglądarce)
+* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - Potężna integracja serwera Model Context Protocol dla Tabby, która bezproblemowo łączy się z asystentami AI poprzez klientów MCP, takich jak Cursor i Windsurf, usprawniając przepływ pracy w terminalu dzięki inteligentnym możliwościom AI.
+
 <a name="themes"></a>
 
-# テーマ
+# Motywy i palety kolorów
 
-* [hype](https://github.com/Eugeny/tabby-theme-hype) - Hyperをイメージしたテーマ
-* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus) - Tabby向けのRelaxedテーマ
-* [gruvbox](https://github.com/porkloin/terminus-theme-gruvbox)
-* [windows10](https://www.npmjs.com/package/terminus-theme-windows10)
-* [altair](https://github.com/yxuko/terminus-altair)
+* [hype](https://github.com/Eugeny/tabby-theme-hype) - Motyw zainspirowany konsolą "Hyper"
+* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus) - Motyw "pełnej relaksacji"
+* [gruvbox](https://github.com/porkloin/terminus-theme-gruvbox) - Motyw zainspirowany konsolą "Hyper" (kolejny)
+* [windows10](https://www.npmjs.com/package/terminus-theme-windows10) - Motyw zainspirowany Microsoftem
+* [altair](https://github.com/yxuko/terminus-altair) - Motwy autorstwa Yacine Kanzari
+* [catppuccin](https://github.com/catppuccin/tabby) - Paleta pastelowa dla Tabby
+* [noctis](https://github.com/aaronhuggins/tabby-colors-noctis) - Paleta kolorów zainspirowana motywem Noctis z VS Code
 
-# スポンサー <!-- omit in toc -->
+# Sponsorzy <!-- omit in toc -->
 
 [![](https://assets-production.packagecloud.io/assets/packagecloud-logo-light-scaled-26ce8e96060fddf74afbd4445e63ba35590d4aaa56edc98495bb390ef3cae0ae.png)](https://packagecloud.io)
 
-[**packagecloud**](https://packagecloud.io)は、Debian/RPMリポジトリのホスティングを無償で提供しています
+[**packagecloud**](https://packagecloud.io) zapewnia darmowe utrzymanie repozytorium Debian/RPM
 
 [![](https://user-images.githubusercontent.com/161476/200423885-7aba2202-fea7-4409-95b9-3a062ce902c7.png)](https://keygen.sh/?via=eugene)
 
-[**keygen**](https://keygen.sh/?via=eugene)は、自動リリース機能および自動更新機能のホスティングを無償で提供しています
+[**keygen**](https://keygen.sh/?via=eugene) zapewnia darmowe wydawanie oraz automatycznie utrzymywanie strony
 
 <a name="contributing"></a>
-# コントリビュート
+# Współtworzenie
 
-プルリクエストやプラグインは大歓迎です!
+Pull requesty and dodawanie nowych wtyczek jest mile widziane!
 
-プロジェクトの構成や、非常に簡単なプラグイン開発のチュートリアルについては、[HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md)および、API docsを参照してください。
+Zobacz plik [HAKOWANIE.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) oraz Dokumentację API, aby poznać, jak projekt jest prowadzony wraz ze wstępnym poradnikiem jak tworzyć wtyczki.
 
 ---
 <a name="contributors"></a>
 
-以下の素晴らしい方々([emoji key](https://allcontributors.org/docs/en/emoji-key))に感謝いたします:
+Dziękujemy wszystkim osobom współtworzącym ten projekt ([emotki są specjalizacją](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
@@ -346,31 +352,6 @@ Windows上では、`Tabby.exe`がある場所と同じ場所に`data`フォル�
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/ashneilson"><img src="https://avatars.githubusercontent.com/u/35913512?v=4?s=100" width="100px;" alt="Ash Neilson"/><br /><sub><b>Ash Neilson</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=ashneilson" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/cfs4819"><img src="https://avatars.githubusercontent.com/u/53071761?v=4?s=100" width="100px;" alt="Chen Fansong"/><br /><sub><b>Chen Fansong</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=cfs4819" title="Code">💻</a></td>
     </tr>
-    <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://5k.work/"><img src="https://avatars.githubusercontent.com/u/82694310?v=4?s=100" width="100px;" alt="Mxmilu"/><br /><sub><b>Mxmilu</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=Mxmilu666" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://cbuff.dev"><img src="https://avatars.githubusercontent.com/u/29805363?v=4?s=100" width="100px;" alt="Charles Buffington"/><br /><sub><b>Charles Buffington</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=C41M50N" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/GeminiLn"><img src="https://avatars.githubusercontent.com/u/12425057?v=4?s=100" width="100px;" alt="Yu Qin"/><br /><sub><b>Yu Qin</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=GeminiLn" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/fireblue"><img src="https://avatars.githubusercontent.com/u/1034929?v=4?s=100" width="100px;" alt="fireblue"/><br /><sub><b>fireblue</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=fireblue" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/marko1616"><img src="https://avatars.githubusercontent.com/u/45327989?v=4?s=100" width="100px;" alt="marko1616"/><br /><sub><b>marko1616</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=marko1616" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://www.selfhosted.sg/"><img src="https://avatars.githubusercontent.com/u/128927132?v=4?s=100" width="100px;" alt="SelfHosted"/><br /><sub><b>SelfHosted</b></sub></a><br /><a href="#financial-SelfHosted-Club" title="Financial">💵</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="http://hiroga.hatenablog.com/"><img src="https://avatars.githubusercontent.com/u/13391129?v=4?s=100" width="100px;" alt="Hiroaki Ogasawara"/><br /><sub><b>Hiroaki Ogasawara</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=xhiroga" title="Code">💻</a></td>
-    </tr>
-    <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/geodic"><img src="https://avatars.githubusercontent.com/u/64704703?v=4?s=100" width="100px;" alt="geodic"/><br /><sub><b>geodic</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=geodic" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://p.foundation/"><img src="https://avatars.githubusercontent.com/u/80860929?v=4?s=100" width="100px;" alt="P Foundation"/><br /><sub><b>P Foundation</b></sub></a><br /><a href="#financial-pfoundation" title="Financial">💵</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/et304383"><img src="https://avatars.githubusercontent.com/u/2693414?v=4?s=100" width="100px;" alt="et304383"/><br /><sub><b>et304383</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=et304383" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ajkrj"><img src="https://avatars.githubusercontent.com/u/210226755?v=4?s=100" width="100px;" alt="ajkrj"/><br /><sub><b>ajkrj</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=ajkrj" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://www.linkedin.com/in/leoberbert/"><img src="https://avatars.githubusercontent.com/u/16724862?v=4?s=100" width="100px;" alt="Leonardo Berbert"/><br /><sub><b>Leonardo Berbert</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=leoberbert" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ToastyTheBot"><img src="https://avatars.githubusercontent.com/u/270965193?v=4?s=100" width="100px;" alt="ToastyTheBot"/><br /><sub><b>ToastyTheBot</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=ToastyTheBot" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/superm1"><img src="https://avatars.githubusercontent.com/u/494526?v=4?s=100" width="100px;" alt="Mario Limonciello"/><br /><sub><b>Mario Limonciello</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=superm1" title="Code">💻</a></td>
-    </tr>
-    <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/puneetdixit200"><img src="https://avatars.githubusercontent.com/u/236133619?v=4?s=100" width="100px;" alt="Puneet Dixit"/><br /><sub><b>Puneet Dixit</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=puneetdixit200" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/balajieswaramoorthi"><img src="https://avatars.githubusercontent.com/u/212661894?v=4?s=100" width="100px;" alt="Balaji Eswaramoorthi"/><br /><sub><b>Balaji Eswaramoorthi</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=balajieswaramoorthi" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/linzack"><img src="https://avatars.githubusercontent.com/u/8398628?v=4?s=100" width="100px;" alt="linzack"/><br /><sub><b>linzack</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=linzack" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/anseltaft"><img src="https://avatars.githubusercontent.com/u/5069775?v=4?s=100" width="100px;" alt="Ansel Taft"/><br /><sub><b>Ansel Taft</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=anseltaft" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="http://liewstar.cn"><img src="https://avatars.githubusercontent.com/u/93535922?v=4?s=100" width="100px;" alt="Liao Xin"/><br /><sub><b>Liao Xin</b></sub></a><br /><a href="https://github.com/SilentSpud/tabby/commits?author=liewstar" title="Code">💻</a></td>
-    </tr>
   </tbody>
 </table>
 
@@ -379,4 +360,4 @@ Windows上では、`Tabby.exe`がある場所と同じ場所に`data`フォル�
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-このプロジェクトは[all-contributors](https://github.com/all-contributors/all-contributors)の仕様に準拠しています。どのような形の貢献でも歓迎いたします！
+Ten projekt podlega specyfikacji [dla współautorów](https://github.com/all-contributors/all-contributors). Wszelkiego rodzaju przyczynianie się do rozwoju jest tu mile widziane!

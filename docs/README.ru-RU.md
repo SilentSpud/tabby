@@ -1,4 +1,4 @@
-[![](docs/readme.png)](https://github.com/SilentSpud/tabby)
+[![](readme.png)](https://github.com/SilentSpud/tabby)
 
 
 <p align="center">
@@ -13,137 +13,138 @@
 
 ----
 
-### 下载
+### Загрузки:
 
-* [Latest release](https://github.com/SilentSpud/tabby/releases/latest)
-* [Latest nightly build](https://nightly.link/SilentSpud/tabby/workflows/build/master)
+* [Последняя версия](https://github.com/SilentSpud/tabby/releases/latest)
+* [Последний nightly-билд](https://nightly.link/SilentSpud/tabby/workflows/build/master)
 
 <br/>
 <p align="center">
-本 README 还适用于以下语言: <a  href="./README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
+Этот README также доступен на: <a  href="../README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
 </p>
 
 ----
 
-[**Tabby**](https://github.com/SilentSpud/tabby) (前身是 **Terminus**) 是一个可高度配置的终端模拟器和 SSH 或串口客户端，支持 Windows，macOS 和 Linux
+[**Tabby**](https://github.com/SilentSpud/tabby) (ранее **Terminus**) — широко конфигурируемый эмулятор терминала, SSH- и COM-клиент для Windows, macOS и Linux:
 
-* 集成 SSH，Telnet 客户端和连接管理器
-* 集成串行终端
-* 定制主题和配色方案
-* 完全可配置的快捷键和多键快捷键
-* 分体式窗格
-* 自动保存标签页
-* 支持 PowerShell（和 PS Core）、WSL、Git-Bash、Cygwin、MSYS2、Cmder 和 CMD
-* 在 SSH 会话中通过 Zmodem 进行直接文件传输
-* 完整的 Unicode 支持，包括双角字符
-* 不会因快速的输出而卡住
-* Windows 上舒适的 shell 体验，包括 tab 自动补全（通过 Clink）
-* 为 SSH secrets 和设置集成了加密容器
-* SSH、SFTP 和 Telnet 客户端可用作 Web 应用（也可[托管](https://github.com/SilentSpud/tabby/tree/main/web)）
+* Встроенный SSH- и Telnet-клиент и менеджер подключений;
+* Встроенный последовательный терминал;
+* Темы и цветовые схемы;
+* Полностью настраиваемые сочетания клавиш;
+* Панели;
+* Запоминание вкладок;
+* Поддержка PowerShell (and PS Core), WSL, Git-Bash, Cygwin, MSYS2, Cmder и CMD;
+* Прямая передача файлов из и в SSH-сессии через Zmodem;
+* Полная поддержка Unicode, включая символы двойной ширины;
+* Не задыхается при быстром выводе;
+* Полноценный опыт работы с shell на Windows, включая дополнение слов и команд по Tab (при помощи Clink);
+* Встроенное защищённое хранилище для SSH-ключей и настроек;
+* SSH-, SFTP- и Telnet-клиент доступен как веб-приложение (также для [самостоятелньного хостинга](https://github.com/SilentSpud/tabby/tree/main/web)).
 
-# 目录 <!-- omit in toc -->
+# Содержание <!-- omit in toc -->
 
-- [Tabby是什么](#tabby是什么)
-- [终端特性](#终端特性)
-- [SSH 客户端](#ssh-客户端)
-- [串行终端](#串行终端)
-- [便携式应用](#便携式应用)
-- [插件](#插件)
-- [主题](#主题)
-- [贡献](#贡献)
+- [Правда и ложь про Tabby](#правда-и-ложь-про-tabby)
+- [Функции терминала](#функции-терминала)
+- [SSH-клиент](#ssh-клиент)
+- [Терминал последовательного порта](#терминал-последовательного-порта)
+- [Портативность](#портативность)
+- [Плагины](#плагины)
+- [Темы](#темы)
+- [Внести свой вклад](#внести-свой-вклад)
 
 <a name="about"></a>
 
-# Tabby是什么
+# Правда и ложь про Tabby
 
-* **Tabby 是** Windows 标准终端 (conhost)、PowerShell ISE、PuTTY、macOS Terminal.app 和 iTerm 的替代品
+* **Правда:** Tabby — это альтернатива стандартному терминалу Windows (conhost), PowerShell ISE, PuTTY, macOS Terminal.app и iTerm.
 
-* **Tabby 不是**一个全新的 shell，也不是 MinGW 或 Cygwin 的替代品。它也不是轻量级的 - 如果你对内存的占用很敏感，请考虑 [Conemu](https://conemu.github.io) 或 [Alacritty](https://github.com/jwilm/alacritty)
+* **Ложь:** Tabby — это не новая оболочка или замена MinGW или Cygwin. Также он нелёгок — если потребление ОЗУ крайне важно для вас, лучше взгляните на [Conemu](https://conemu.github.io) или [Alacritty](https://github.com/jwilm/alacritty).
+
 <a name="terminal"></a>
 
-# 终端特性
+# Функции терминала
 
-![](docs/readme-terminal.png)
+![](readme-terminal.png)
 
-* 一个 VT220 终端 + 各种插件
-* 多个嵌套的拆分窗格
-* 可以将标签页设置在窗口的任意一侧
-* 带有全局生成热键的可选可停靠窗口（“Quake console”）
-* 进度检测
-* 流程完成通知
-* 带括号的粘贴，多行粘贴提示
-* 连体字
-* 自定义 shell 配置文件
-* 可选的 RMB 粘贴和复制选择（PuTTY 风格）
+* Терминал VT220 + различные дополнения;
+* Деление окна на несколько панелей;
+* Вкладки на любой стороне окна;
+* Опционально закрепляемое окно с глобальной горячей клавишей для вызова («Quake console»);
+* Определение прогресса выполняемого процесса;
+* Уведомления о завершении процессов;
+* Защита от выполнения команд при вставке, предупреждения о вставке нескольких строк;
+* Лигатуры шрифтов;
+* Пользовательские профили оболочки;
+* Опциональная ПКМ-вставка и копирование при выделении (в стиле PuTTY).
 
 <a name="ssh"></a>
-# SSH 客户端
+# SSH-клиент
 
-![](docs/readme-ssh.png)
+![](readme-ssh.png)
 
-* 带有连接管理器的 SSH2 客户端
-* X11和端口转发
-* 自动跳转主机管理
-* 代理转发（包括 Pageant 和 Windows 原生 OpenSSH 代理）
-* 登录脚本
+* SSH2-клиент с менеджером соединений;
+* Проброс портов и X11;
+* Управление автоматическими джамп-хостами;
+* Проброс агента (включая Pageant и встроеный в Windows OpenSSH Agent);
+* Скрипты для входа.
 
 <a name="serial"></a>
-# 串行终端
+# Терминал последовательного порта
 
-* 保存连接
-* 逐行读取的输入支持
-* 可选的十六进制逐字节输入和十六进制转储输出
-* 换行转换
-* 自动重连
+* Сохранение соединений;
+* Поддержка ввода readline;
+* Опциональный побатный ввод HEX и вывод hexdump;
+* Преобразование newline;
+* Автоматическое восстановление соединения.
 
 <a name="portable"></a>
-# 便携式应用
+# Портативность
 
-如果在 Tabby.exe 所在的目录创建一个名为`data`文件夹，Tabby 将可以在 Windows 上作为便携式的应用程序运行。
+На Windows Tabby будет работать в портативном режиме, если создать папку `data` там же, где расположен файл `Tabby.exe`.
 
 <a name="plugins"></a>
-# 插件
+# Плагины
 
-插件和主题可以直接在 Tabby 设置中安装。
+Плагины и темы можно установить напрямую из Настроек Tabby.
 
-* [clickable-links](https://github.com/Eugeny/tabby-clickable-links) - 使终端中的路径和 URL 可点击
-* [docker](https://github.com/Eugeny/tabby-docker) - 连接 Docker 容器
-* [title-control](https://github.com/kbjr/terminus-title-control) - 允许通过提供要删除的前缀、后缀和/或字符串来修改标签页的标题
-* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - 快速向一个或所有标签页发送命令
-* [save-output](https://github.com/Eugeny/tabby-save-output) - 将终端输出记录到文件中
-* [sync-config](https://github.com/starxg/terminus-sync-config) - 将配置同步到 Gist 或 Gitee
-* [clippy](https://github.com/Eugeny/tabby-clippy) - 一个可以一直烦你的示例插件
-* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - 允许根据给定的配置创建自定义工作区配置文件
-* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - 从 Tabby 标签页带有选中的文本来打开系统默认浏览器
-* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - 为ssh连接打开类似SecureCRT的sftp标签页
-* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - 应用内网页认证弹出窗口（主要为warpgate浏览器认证而建）
-* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - 为 Tabby 提供强大的模型上下文协议服务器集成，可通过 Cursor 和 Windsurf 等 MCP 客户端无缝连接 AI 助手，利用智能 AI 功能增强您的终端工作流程。
+* [clickable-links](https://github.com/Eugeny/tabby-clickable-links) — делает пути и URL в терминале гиперссылками;
+* [docker](https://github.com/Eugeny/tabby-docker) — подключения к Docker-контейнерам;
+* [title-control](https://github.com/kbjr/terminus-title-control) — позволяет изменять названия вкладок, добавляя префиксы, суффиксы и позволяя удалять строки;
+* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) — быстро передаёт команды в одну или все вкладки терминала;
+* [save-output](https://github.com/Eugeny/tabby-save-output) — запись вывода терминала в файл;
+* [sync-config](https://github.com/starxg/terminus-sync-config) — синхронизация конфига в Gist или Gitee;
+* [clippy](https://github.com/Eugeny/tabby-clippy) — плагин-пример, который постоянно будет вас бесить;
+* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) — позволяет создавать пользовательские профили рабочего окружения на основе конфига;
+* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) — открывает браузер по умолчанию с текстом, выделенном во вкладке Tabby.
+* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - открывает sftp вкладку для ssh соединения, похож на SecureCRT
+* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - Встроенные всплывающие окна веб-аутентификации (Основано в основном для аутентификации в браузере warpgate)
+* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - Мощная интеграция сервера протокола Model Context Protocol для Tabby, которая беспрепятственно соединяется с ИИ-ассистентами через MCP-клиенты, такие как Cursor и Windsurf, улучшая рабочий процесс в терминале с помощью интеллектуальных возможностей искусственного интеллекта.
 <a name="themes"></a>
-# 主题
+# Темы
 
-* [hype](https://github.com/Eugeny/tabby-theme-hype) - 受 Hyper 启发的主题
-* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus) - 为 Tabby 打造的 Relaxed 主题
-* [gruvbox](https://github.com/porkloin/terminus-theme-gruvbox)
-* [windows10](https://www.npmjs.com/package/terminus-theme-windows10)
-* [altair](https://github.com/yxuko/terminus-altair)
+* [hype](https://github.com/Eugeny/tabby-theme-hype) — тема, вдохновлённая Hyper;
+* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus) — тема Relaxed для Tabby;
+* [gruvbox](https://github.com/porkloin/terminus-theme-gruvbox);
+* [windows10](https://www.npmjs.com/package/terminus-theme-windows10);
+* [altair](https://github.com/yxuko/terminus-altair).
 
-# Sponsors <!-- omit in toc -->
+# Спонсоры <!-- omit in toc -->
 
 [![](https://assets-production.packagecloud.io/assets/packagecloud-logo-light-scaled-26ce8e96060fddf74afbd4445e63ba35590d4aaa56edc98495bb390ef3cae0ae.png)](https://packagecloud.io)
 
-[**packagecloud**](https://packagecloud.io) 提供了免费的 Debian/RPM 存储库托管
+[**packagecloud**](https://packagecloud.io) предоставил бесплатный хостинг для Debian/RPM репозитория.
 
 <a name="contributing"></a>
-# 贡献
+# Внести свой вклад
 
-欢迎提交 PR 和插件！
+Pull-запросы и плагины приветствуются!
 
-请参阅 [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) 和 API 文档 以获取有关项目布局的信息以及非常简短的插件开发教程。
+Взгляните на [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) и API docs, чтобы понять, как устроен проект, и ради очень краткого туториала по созданию плагинов.
 
 ---
 <a name="contributors"></a>
 
-感谢这些人，他们棒极了！([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Огромное спасибо этим прекрасным людям ([описание эмодзи](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
@@ -363,4 +364,6 @@
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-本项目遵循 [all-contributors](https://github.com/all-contributors/all-contributors) 规范。 欢迎任何形式的贡献！
+Данный проект следует заветам [all-contributors](https://github.com/all-contributors/all-contributors). Любые созидатели приветствуются!
+
+<img src="https://ga-beacon.appspot.com/UA-3278102-18/github/readme" width="1"/>

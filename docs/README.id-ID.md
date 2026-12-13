@@ -1,4 +1,4 @@
-[![](docs/readme.png)](https://github.com/SilentSpud/tabby)
+[![](readme.png)](https://github.com/SilentSpud/tabby)
 
 
 <p align="center">
@@ -15,144 +15,140 @@
 
 ### Downloads:
 
-* [Última versão](https://github.com/SilentSpud/tabby/releases/latest)
-* [Última compilação nightly](https://nightly.link/SilentSpud/tabby/workflows/build/master)
+* [Rilis Terbaru](https://github.com/SilentSpud/tabby/releases/latest)
+* [Latest nightly build](https://nightly.link/SilentSpud/tabby/workflows/build/master)
 
 <br/>
 <p align="center">
-Esse README também está disponível em: <a  href="./README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.id-ID.md">:id: Bahasa Indonesia</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
+This README is also available in: <a  href="../README.md">:gb: English</a> · <a  href="./README.es-ES.md">:es: Spanish</a> · <a  href="./README.ru-RU.md">:ru: Русский</a> · <a  href="./README.ko-KR.md">:kr: 한국어</a> · <a  href="./README.zh-CN.md">:cn: 简体中文</a> · <a  href="./README.it-IT.md">:it: Italiano</a> · <a href="./README.de-DE.md">:de: Deutsch</a> · <a href="./README.ja-JP.md">:jp: 日本語</a> · <a href="./README.pt-BR.md">:brazil: Português</a> · <a href="./README.pl-PL.md">:poland: Polski</a>
 </p>
 
 ----
 
-[**Tabby**](https://github.com/SilentSpud/tabby) (anteriormente **Terminus**) é um emulador de terminal, SSH e serial client altamente configurável para Windows, macOS e Linux.
+[**Tabby**](https://github.com/SilentSpud/tabby) (sebelumnya **Terminus**) adalah emulator terminal, SSH, dan klien serial yang sangat dapat dikonfigurasi untuk Windows, macOS, dan Linux
 
-* Cliente e gerenciador de conexões SSH e Telnet integrado
-* Terminal serial integrado
-* Temas e esquemas de cores
-* Atalhos e atalhos multiplos totalmente configuravéis
-* Divisor de painéis
-* Recupera as guias da ultima execução
-* Suporte para PowerShell (e PS Core), WSL, Git-Bash, Cygwin, MSYS2, Cmder e CMD
-* Transferência direta de arquivos de/para sessões SSH via Zmodem
-* Suporte total para Unicode, incluindo caracteres de largura dupla
-* Não trava com saídas de fluxo rápido
-* Experiência de shell adequada no Windows, incluindo preenchimento de guia (via Clink)
-* Contêiner criptografado integrado para as chaves SSH e configurações
-* SSH, SFTP e Cliente Telnet disponível como aplicação web (também em [hospedagem local](https://github.com/SilentSpud/tabby/tree/main/web)).
+* Integrasi SSH dan klien Telnet dan Koneksi Manager
+* Integrasi terminal serial
+* Tema dan skema warna
+* Pintasan yang dapat dikonfigurasi sepenuhnya dan pintasan multi-chord
+* Panel yang bisa dipisahkan
+* Mengingat tab anda
+* Mendukung PowerShell (dan PS Core), WSL, Git-Bash, Cygwin, MSYS2, Cmder dan CMD
+* File transfer secara langsung dari/ke sesi SSH melalui Zmodem
+* Mendukung Unicode termasuk karakter double-width
+* Tidak tersendat dengan output yang tampil dengan cepat
+* Pengalaman shell yang tepat di Windows termasuk penyelesaian tab (melalui Clink)
+* Terintegrasi dengan wadah terenkripsi untuk rahasia dan konfigurasi SSH
+* SSH, SFTP dan klien Telnet tersedia sebagai aplikasi web (dan juga [self-hosted](https://github.com/SilentSpud/tabby/tree/main/web)).
 
-# Conteúdo <!-- omit in toc -->
+# Contents <!-- omit in toc -->
 
-- [O que é Tabby e o que não é](#what-tabby-is-and-isnt)
-- [Recursos do Terminal](#terminal-features)
-- [Cliente SSH](#ssh-client)
-- [Terminal Serial](#serial-terminal)
-- [Portátil](#portable)
+- [Apa itu Tabby dan bukan Tabby](#what-tabby-is-and-isnt)
+- [Fitur Terminal](#terminal-features)
+- [SSH Client](#ssh-client)
+- [Serial Terminal](#serial-terminal)
+- [Portabel](#portable)
 - [Plugins](#plugins)
-- [Temas](#themes)
-- [Contribuições](#contributing)
+- [Tema](#themes)
+- [Kontribusi](#contributing)
 
 <a name="about"></a>
 
-# O que é Tabby e o que não é
+# Apa itu Tabby dan bukan Tabby
 
-* **Tabby é** uma alternativa ao terminal padrão do Windows (conhost), PowerShell ISE, PuTTY, macOS Terminal.app e iTerm
+* **Tabby adalah** sebuah alternatif untuk terminal standar Windows (conhost), PowerShell ISE, PuTTY, macOS Terminal.app dan iTerm
 
-* **Tabby não é** um novo shell ou um substituto do MinGW ou Cygwin. Também não é leve - se o uso de RAM for importante, considere usar o [Conemu](https://conemu.github.io) ou [Alacritty](https://github.com/jwilm/alacritty)
+* **Tabby bukan** shell yang baru atau pengganti MinGW atau Cygwin. Dan bukan aplikasi ringan - jika mengutamakan penggunaan RAM, mungkin boleh mencoba [Conemu](https://conemu.github.io) atau [Alacritty](https://github.com/jwilm/alacritty)
 
 <a name="terminal"></a>
 
-# Recursos do Terminal
+# Fitur terminal
 
-![](docs/readme-terminal.png)
+![](readme-terminal.png)
 
-* Um terminal VT220 + várias extensões
-* Múltiplos painéis divididos aninhados
-* Guias em qualquer lado da janela
-* Opção de minimizar para a barra de tarefas com uma tecla de atalho global ("Quake console")
-* Detecção de progresso
-* Notificação da conclusão do processo
-* Colar entre colchetes, avisos de colagem de várias linhas
-* Ligadura tipográfica
-* Perfis shell personalizados
-* Opção de selecionar para copiar e colar com o botão direto do mouse (RMB) igual ao Putty
+* Terminal VT220  + berbagai macam ekstensi
+* Beberapa pembagian panel
+* Tab di sisi mana pun dari jendela
+* Jendela dockable opsional dengan hotkey spawn global ("Quake console")
+* Deteksi Progres
+* Notifikasi saat proses telah selesai
+* Tempel tanda kurung, peringatan tempel multiline
+* Pengikat font
+* Kustom profil shell
+* Opsional tempel RMB dan copy-on select (PuTTY style)
 
 <a name="ssh"></a>
 
-# Cliente SSH
+# Klien SSH
 
-![](docs/readme-ssh.png)
+![](readme-ssh.png)
 
-* Cliente SSH2 com gerenciador de conexões
-* X11 e redirecionamento de portas (port forwarding)
-* Gerenciamento de host de saldo automatico (Jump Host)
-* Encaminhamento de agente (incl. Pageant e agente OpenSSH nativo do Windows)
-* Scripts de Login
+* Klien SSH2 dengan manajemen koneksi
+* X11 dan port forwarding
+* Otomatis berpindah host management
+* Agent forwarding (termasuk Pageant dan Windows native OpenSSH Agent)
+* Login scripts
 
 <a name="serial"></a>
 
-# Terminal Serial
+# Serial Terminal
 
-* Salva as Conexões
-* Suporte de entrada de linha
-* Opões de saida em hex, byte a byte e hexdump
-* Conversão de nova linha
-* Reconexão automatica
+* Koneksi yang disimpan
+* Support Readline input
+* Opsional hex byte-by-byte input dan hexdump output
+* Konversi Newline
+* Rekoneksi secara otomatis
 
 <a name="portable"></a>
 
-# Portátil
+# Portabel
 
-Tabby será executado como um aplicativo portátil no Windows, se você criar uma pasta chamada 'data' no mesmo local do executável 'Tabby.exe'
+Tabby tetap bisa berjalan sebagai aplikasi portabel di Windows, jika anda membuat folder `data` di tempat yang sama dengan `Tabby.exe`.
 
 <a name="plugins"></a>
 
 # Plugins
 
-Plugins e temas podem ser instalados durante a execução na pagina de configurações > plugins
+Tema dan Plugin bisa langsung di install dari Pengaturan di dalam Tabby.
 
-* [docker](https://github.com/Eugeny/tabby-docker) - conecta aos conteiners Docker
-* [title-control](https://github.com/kbjr/terminus-title-control) - permite modificar o título das guias do terminal fornecendo um prefixo, sufixo e/ou strings a serem removidos
-* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - envie comandos rapidamente para uma ou todas as guias do terminal
-* [save-output](https://github.com/Eugeny/tabby-save-output) - gravar a saída do terminal em um arquivo
-* [sync-config](https://github.com/starxg/terminus-sync-config) - sincronizar a configuração com Gist ou Gitee
-* [clippy](https://github.com/Eugeny/tabby-clippy) - um plugin de exemplo que te incomoda o tempo todo
-* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - permite criar perfis de espaço de trabalho personalizados com base na configuração fornecida
-* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - abre o navegador padrão do sistema com um texto selecionado na guia do Tabby
-* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - abre uma guia SFTP para conexão SSH como o SecureCRT
-* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - pop-ups de autenticação web dentro do aplicativo (Construído principalmente para autenticação in-browser do warpgate)
-* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - Integração poderosa do servidor Model Context Protocol para Tabby que se conecta perfeitamente com assistentes de IA através de clientes MCP como Cursor e Windsurf, aprimorando seu fluxo de trabalho no terminal com recursos inteligentes de IA.
+* [docker](https://github.com/Eugeny/tabby-docker) - untuk koneksi ke Docker containers
+* [title-control](https://github.com/kbjr/terminus-title-control) - memperbolehkan untuk mengganti judul di tab terminal dengan menyediakan prefix, suffix, dan/atau strings untuk di buang
+* [quick-cmds](https://github.com/Domain/terminus-quick-cmds) - kirimkan perintah ke satu atau semua tab terminal dengan cepat
+* [save-output](https://github.com/Eugeny/tabby-save-output) - merekam output terminal ke suatu file
+* [sync-config](https://github.com/starxg/terminus-sync-config) - sinkronisasi konfigurasi ke Gist atau Gitee
+* [clippy](https://github.com/Eugeny/tabby-clippy) - suatu contoh plugin yang akan mengganggu anda setiap saat
+* [workspace-manager](https://github.com/composer404/tabby-workspace-manager) - memperbolehkan membuat kustom profil workspace dari konfigurasi yang diberikan
+* [search-in-browser](https://github.com/composer404/tabby-search-in-browser) - membuka browser default dengan text yang dipilih dari Tab Tabby
+* [sftp-tab](https://github.com/wljince007/tabby-sftp-tab) - membuka tab sftp untuk koneksi ssh seperti SecureCRT
+* [web-auth-handler](https://github.com/Jazzmoon/tabby-web-auth-handler) - Pop-up otentikasi web di dalam aplikasi (Dibangun terutama untuk otentikasi in-browser warpgate)
+* [mcp-server](https://github.com/thuanpham582002/tabby-mcp-server) - Integrasi server Model Context Protocol yang kuat untuk Tabby yang terhubung secara mulus dengan asisten AI melalui klien MCP seperti Cursor dan Windsurf, meningkatkan alur kerja terminal Anda dengan kemampuan AI yang cerdas.
 <a name="themes"></a>
 
-# Temas
+# Tema
 
-* [hype](https://github.com/Eugeny/tabby-theme-hype)
-* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus)
+* [hype](https://github.com/Eugeny/tabby-theme-hype) - inspirasi dari tema Hyper
+* [relaxed](https://github.com/Relaxed-Theme/relaxed-terminal-themes#terminus) - Tabby, tapi lebih santuy
 * [gruvbox](https://github.com/porkloin/terminus-theme-gruvbox)
 * [windows10](https://www.npmjs.com/package/terminus-theme-windows10)
 * [altair](https://github.com/yxuko/terminus-altair)
 
-# Patrocinadores <!-- omit in toc -->
+# Sponsors <!-- omit in toc -->
 
 [![](https://assets-production.packagecloud.io/assets/packagecloud-logo-light-scaled-26ce8e96060fddf74afbd4445e63ba35590d4aaa56edc98495bb390ef3cae0ae.png)](https://packagecloud.io)
 
-[**packagecloud**](https://packagecloud.io) forneceu hospedagem gratuita de repositório Debian/RPM
-
-[![](https://user-images.githubusercontent.com/161476/200423885-7aba2202-fea7-4409-95b9-3a062ce902c7.png)](https://keygen.sh/?via=eugene)
-
-[**keygen**](https://keygen.sh/?via=eugene) forneceu hospedagem gratuita para liberação e atualização automática
+[**packagecloud**](https://packagecloud.io) telah menyediakan hosting gratis untuk Debian/RPM Repisitory
 
 <a name="contributing"></a>
-# Contribuições
+# Kontribusi
 
-Pull requests e plugins são bem-vindos!
+Pull requests dan plugins dipersilahkan!
 
-Consulte os documentos [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) e API docs para obter informações sobre como o projeto foi estruturado e um breve tutorial de desenvolvimento de plug-in.
+Lihat [HACKING.md](https://github.com/SilentSpud/tabby/blob/master/HACKING.md) dan API docs untuk informasi lebih lajut tentang project ini, dan tutorial singkat untuk plugin.
 
 ---
 <a name="contributors"></a>
 
-Obrigado vai para essas pessoas maravilhosas ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Terima kasih kepada mereka yang telah membantu ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
@@ -372,4 +368,4 @@ Obrigado vai para essas pessoas maravilhosas ([emoji key](https://allcontributor
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-Este projeto segue a especificação [all-contributors](https://github.com/all-contributors/all-contributors). Contribuições de qualquer tipo são bem vindas!
+Project ini mengikuti semua spesifikasi dari [all-contributors](https://github.com/all-contributors/all-contributors). Kontribusi akan sangat diterima!
