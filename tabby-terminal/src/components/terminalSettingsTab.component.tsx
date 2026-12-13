@@ -51,6 +51,12 @@ export function TerminalSettingsTab (): JSX.Element {
                 />
             </FormLine>
 
+            {toggle(
+                'unloadHiddenTabs',
+                t('Unload hidden tabs'),
+                t('Frees the memory of terminal tabs hidden for 30 seconds. Their output is kept and shown when you switch back.'),
+            )}
+
             {toggle('drawBoldTextInBrightColors', t('Draw bold text in bright colors'))}
 
             <ToggleLine

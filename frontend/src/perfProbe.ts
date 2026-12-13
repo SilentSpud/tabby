@@ -17,10 +17,16 @@
  * - `switch`: tab switch latency, from `selectTab()` to the shown terminal's next render plus a
  *   frame, for tabs hidden past the 30 s unload delay (cold) and for ones hidden briefly (warm).
  *
- * `TABBY_PERF_PROBE_STARTUP_ONLY=1` stops after the startup timings, `TABBY_PERF_PROBE_SWITCH_ONLY=1`
+ * - `unload`: memory of hidden tabs before and after `terminal.unloadHiddenTabs` unloads them
+ *   (`TABBY_PERF_PROBE_UNLOAD_TABS` tabs, default 8, each with `TABBY_PERF_PROBE_UNLOAD_LINES` lines,
+ *   default 20000), whether each comes back with the same screen, and the unload/load times. JS
+ *   heap figures need `--enable-precise-memory-info`, and `--js-flags=--expose-gc` for real GCs; the
+ *   web view's process memory has to be sampled from outside at the `phases` timestamps (epoch ms).
+ *
+ * `TABBY_PERF_PROBE_STARTUP_ONLY=1` stops after the startup timings, `TABBY_PERF_PROBE_UNLOAD_ONLY=1` measures only `unload`, `TABBY_PERF_PROBE_SWITCH_ONLY=1`
  * measures only `switch` (the one runtime measurement that works on Windows). `TABBY_PERF_PROBE_QUIT=1` quits the app at the end.
  */
-import { AppService, Backend, HostAppService, hostInfo, type Injector } from 'tabby-core'
+import { AppService, Backend, ConfigService, HostAppService, hostInfo, type Injector } from 'tabby-core'
 import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
 import { Terminal } from '@xterm/xterm'
@@ -415,6 +421,137 @@ async function measureSwitch (injector: Injector, env: ProbeEnv): Promise<Record
     return result
 }
 
+/** The whole buffer as text, with the cursor: what a restored tab must show again */
+function fingerprint (tab: BaseTerminalTabComponent<any>): string {
+    const xterm = (tab.frontend as XTermFrontend).xterm
+    const buffer = xterm.buffer.active
+    const lines: string[] = []
+    for (let i = 0; i < buffer.length; i++) {
+        lines.push(buffer.getLine(i)?.translateToString(true) ?? '')
+    }
+    return `${buffer.type} ${xterm.cols}x${xterm.rows} ${buffer.cursorX},${buffer.cursorY},${buffer.baseY},${buffer.viewportY}\n${lines.join('\n')}`
+}
+
+async function heap (): Promise<number|null> {
+    const gc = (window as any).gc
+    for (let i = 0; i < 3; i++) {
+        gc?.()
+        await sleep(300)
+    }
+    const used = (performance as any).memory?.usedJSHeapSize
+    return used === undefined ? null : Math.round(used / 1024 / 1024 * 10) / 10
+}
+
+async function measureUnload (injector: Injector, env: ProbeEnv): Promise<Record<string, unknown>> {
+    const app = injector.get(AppService)
+    const terminal = injector.get(TerminalService)
+    const config = injector.get(ConfigService)
+    const count = parseInt(env.TABBY_PERF_PROBE_UNLOAD_TABS ?? '8')
+    const lineCount = parseInt(env.TABBY_PERF_PROBE_UNLOAD_LINES ?? '20000')
+    const settle = parseInt(env.TABBY_PERF_PROBE_UNLOAD_SETTLE ?? '10000')
+    // Off while filling, which takes longer than the unload delay
+    config.store.terminal.unloadHiddenTabs = false
+
+    const phases: Record<string, number> = {}
+    const heapMb: Record<string, number|null> = {}
+    /** Holds still so that an outside sampler sees a steady process */
+    const phase = async (name: string) => {
+        heapMb[name] = await heap()
+        phases[name] = Date.now()
+        await sleep(settle)
+    }
+
+    await phase('baseline')
+    const tabs: TerminalTabComponent[] = []
+    for (let i = 0; i < count; i++) {
+        const tab = await openShell(terminal, `unload-${i}`)
+        let text = ''
+        for (let n = 0; n < lineCount; n++) {
+            text += `\x1b[3${n % 8}m${String(n).padStart(6)}\x1b[0m ${'lorem ipsum dolor sit amet '.repeat(3)}\r\n`
+            if (text.length > 256 * 1024) {
+                await tab.write(text)
+                text = ''
+            }
+        }
+        await tab.write(text + `tab ${i} filled\r\n`)
+        tabs.push(tab)
+    }
+    const blank = await openShell(terminal, 'unload-front')
+    config.store.terminal.unloadHiddenTabs = true
+    // Shown and hidden again, so all unload together 30 s from now
+    for (const t of tabs) {
+        app.selectTab(t)
+        await sleep(200)
+    }
+    app.selectTab(blank)
+    await sleep(500)
+    const before = tabs.map(fingerprint)
+    const oldXterms = tabs.map(t => new WeakRef((t.frontend as XTermFrontend).xterm))
+    const unloaded = () => tabs.filter(t => (t.frontend as XTermFrontend).isUnloaded).length
+    await phase('hiddenLoaded')
+
+    // Past baseTerminalTab's 30 s unload delay
+    await waitFor(() => unloaded() === count, 45000, 250)
+    const unloadedCount = unloaded()
+    const stats = () => tabs.map(t => ({ ...(t.frontend as XTermFrontend).unloadStats }))
+    const unloadStats = stats()
+    await phase('hiddenUnloaded')
+    // Collected unless something still holds the disposed terminals (and their buffers)
+    const disposedAlive = oldXterms.filter(r => r.deref()).length
+
+    const restored: boolean[] = []
+    const mismatches: string[] = []
+    for (const [i, t] of tabs.entries()) {
+        app.selectTab(t)
+        await waitFor(() => !(t.frontend as XTermFrontend).isUnloaded, 10000)
+        await sleep(300)
+        const after = fingerprint(t)
+        restored.push(after === before[i])
+        if (after !== before[i]) {
+            const a = before[i].split('\n')
+            const b = after.split('\n')
+            const line = a.findIndex((x, n) => x !== b[n])
+            mismatches.push(`tab ${i} line ${line}/${a.length}/${b.length}: ${JSON.stringify(a[line]?.slice(0, 60))} -> ${JSON.stringify(b[line]?.slice(0, 60))}`)
+        }
+    }
+    const loadStats = stats()
+    app.selectTab(blank)
+    await phase('allShownOnce')
+
+    // Output while unloaded is buffered and replayed
+    await waitFor(() => unloaded() === count, 45000, 250)
+    for (const [i, t] of tabs.entries()) {
+        await t.write(`\x1b[1mwhile hidden ${i}\x1b[0m\r\n`.repeat(1000))
+    }
+    await phase('unloadedWithPending')
+    const pendingShown: boolean[] = []
+    for (const [i, t] of tabs.entries()) {
+        app.selectTab(t)
+        await waitFor(() => !(t.frontend as XTermFrontend).isUnloaded, 10000)
+        pendingShown.push(fingerprint(t).includes(`while hidden ${i}`))
+    }
+
+    for (const t of [...tabs, blank]) {
+        await app.closeTab(app.getParentTab(t) ?? t, false)
+    }
+    const ms = (values: number[]) => ({ median: round(median(values)), max: round(Math.max(...values)) })
+    return {
+        tabs: count,
+        gc: typeof (window as any).gc === 'function',
+        lines: lineCount,
+        unloaded: unloadedCount,
+        restoredExactly: restored.filter(x => x).length,
+        mismatches,
+        disposedAlive,
+        pendingShown: pendingShown.filter(x => x).length,
+        heapMb,
+        phases,
+        unloadMs: ms(unloadStats.map(s => s.lastUnloadMs)),
+        loadMs: ms(loadStats.map(s => s.lastLoadMs)),
+        snapshotMb: ms(unloadStats.map(s => s.snapshotSize / 1024 / 1024)),
+    }
+}
+
 export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<void> {
     const backend = injector.get(Backend)
     const target = env.TABBY_PERF_PROBE
@@ -442,6 +579,9 @@ export async function runPerfProbe (injector: Injector, env: ProbeEnv): Promise<
 
         if (env.TABBY_PERF_PROBE_STARTUP_ONLY) {
             report.ok = true
+        } else if (env.TABBY_PERF_PROBE_UNLOAD_ONLY) {
+            report.unload = await measureUnload(injector, env)
+            report.ok = report.unload.restoredExactly === report.unload.tabs
         } else if (env.TABBY_PERF_PROBE_SWITCH_ONLY) {
             report.switch = await measureSwitch(injector, env)
             report.ok = report.switch.timeouts === 0
