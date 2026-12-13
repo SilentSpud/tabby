@@ -64,6 +64,12 @@ services:
         # - SOCIAL_AUTH_OIDC_NAME=Company SSO
         # - SOCIAL_AUTH_OIDC_GROUPS_CLAIM=groups
         #
+        # Forward-auth login behind Authelia/Authentik/oauth2-proxy (see docs/DEPLOYMENT.md). Only the proxy's
+        # addresses: anyone else who can reach this port could then name any user. Let /api/1/configs and
+        # /api/1/user through the proxy without its login, for the desktop app's sync token:
+        # - TRUSTED_PROXIES=172.16.0.0/12
+        # - FORWARD_AUTH_HEADER=Remote-User
+        #
         # Connection gateway admin TLS (paths inside the container):
         # - CONNECTION_GATEWAY_AUTH_CA=/certs/ca.pem
         # - CONNECTION_GATEWAY_AUTH_CERTIFICATE=/certs/client.pem

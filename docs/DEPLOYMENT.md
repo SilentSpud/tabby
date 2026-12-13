@@ -13,6 +13,7 @@ This guide covers deploying Tabby Web in production, and upgrading an instance t
 - [Security Headers and Timeouts](#security-headers-and-timeouts)
 - [The Tabby App on Its Own Origin](#the-tabby-app-on-its-own-origin)
 - [OAuth Provider Setup](#oauth-provider-setup)
+- [Forward-Auth Login](#forward-auth-login)
 - [Administrators](#administrators)
 - [Roles and Connection Limits](#roles-and-connection-limits)
 - [The Tabby App](#the-tabby-app)
@@ -568,6 +569,60 @@ A provider login that matches no linked account is attached to an existing user 
 email address is verified, and only when exactly one user has it. Otherwise the login shows "contact your
 administrator" instead of guessing; an administrator can then link or merge the accounts.
 
+## Forward-Auth Login
+
+Behind a proxy that does the login itself (Authelia, Authentik's proxy outpost, oauth2-proxy), Tabby can take the
+user the proxy names instead of showing its own login. It is off unless both variables are set:
+
+- `TRUSTED_PROXIES`: the proxy's addresses or CIDR blocks, as the server sees them (the TCP peer, not
+  `X-Forwarded-For`), e.g. `172.18.0.0/16` for a Docker network
+- `FORWARD_AUTH_HEADER`: the header carrying the user, e.g. `Remote-User` (Authelia), `X-authentik-username`
+  (Authentik) or `X-Forwarded-User` (oauth2-proxy)
+
+**The trust model.** The header is believed only on a connection whose peer address is in `TRUSTED_PROXIES`; from
+anyone else it is dropped unread. So:
+
+- **Nothing but the proxy may reach the server** from an address in that list. Publish the port on an internal
+  network only, and keep the list as narrow as the proxy's own addresses. `0.0.0.0/0` would let anyone name anyone.
+- **The proxy must replace the header, never pass a client's copy on.** Authelia, Authentik and oauth2-proxy set
+  it from their own answer; check custom setups. A request with two copies is treated as anonymous.
+- **The value is an account key, not a name.** It is stored as a `forward-auth` login (`provider = forward-auth`,
+  `uid` = the value) like any other provider, so the [duplicate-account rules](#accounts-and-email-addresses)
+  apply. It is never matched to an existing user by email address or username: the first time a value is seen, a
+  new user is created. To give an existing user their proxy login, merge the new account into theirs after their first
+  proxy login (`tabby user merge <new> <existing>`). Pick a header whose value never changes for a person (the
+  username, not a display name), since a new value is a new account.
+- **It names who is here.** When the header names someone other than the session's user, the session switches to
+  them; a disabled account gets no session at all. Logging out of Tabby only lasts until the next request through
+  the proxy; log out at the proxy instead.
+- **CSRF stays on.** Session writes still need the `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`, which the UI does.
+
+**The desktop app's config sync must get past the proxy's login.** It sends its sync token
+(`Authorization: Bearer ...`) to `/api/1/configs` and `/api/1/user` and can't answer a login page. Let those paths
+through without the proxy's login; the token alone authenticates them, and a token always wins over the header.
+Authelia (in `access_control.rules`, above the rule for the site):
+
+```yaml
+- domain: tabby.example.com
+  resources:
+    - '^/api/1/(configs|user)([/?].*)?$'
+  policy: bypass
+```
+
+In Authentik, add the same regex to the proxy provider's **Unauthenticated Paths**. With nginx's `auth_request`,
+give those paths a `location` without it, and set the header from the auth answer, replacing the client's:
+
+```nginx
+auth_request_set $user $upstream_http_remote_user;
+proxy_set_header Remote-User $user;
+```
+
+`TRUSTED_PROXIES` also changes how [anonymous gateway limits](#gateway-access-and-limits) find the client: the
+rightmost `X-Forwarded-For` hop that isn't a trusted proxy, and only on a trusted peer's request. `X-Forwarded-Host`
+and `X-Forwarded-Proto` are read as before, from anyone (see [Reverse Proxy Configuration](#reverse-proxy-configuration)).
+
+Groups from the proxy aren't read yet, so roles can't match them; generic OIDC can, if you need that.
+
 ## Administrators
 
 The Django admin is gone. Staff users get the admin zone at `/admin`; everything is also available from the CLI:
@@ -696,7 +751,8 @@ The server enforces, per user (per client IP for anonymous visitors):
 The counts live in memory: each server process keeps its own, and a restart clears them (and drops the relayed
 connections). Behind several server processes, send each user to one of them (sticky sessions), or a user gets the
 limit once per process. For anonymous visitors the client IP is the peer address, or the last `X-Forwarded-For`
-hop when the peer is a loopback or private address (a reverse proxy).
+hop when the peer is a loopback or private address (a reverse proxy). With `TRUSTED_PROXIES` set, it is the rightmost
+`X-Forwarded-For` hop that isn't a trusted proxy, and the header is read only from a trusted peer.
 
 ## Upgrading to the Non-Root Image
 

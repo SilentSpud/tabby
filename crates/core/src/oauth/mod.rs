@@ -29,6 +29,8 @@ pub enum Backend {
     AzureTenant,
     Auth0,
     Oidc,
+    /// A trusted proxy's user header (`FORWARD_AUTH_HEADER`). Not a login button, so not in [`BACKENDS`].
+    ForwardAuth,
 }
 
 /// `PROVIDER_CONFIG` order, which is the order of the login buttons.
@@ -53,6 +55,7 @@ impl Backend {
             Backend::AzureTenant => "azuread-tenant-oauth2",
             Backend::Auth0 => "auth0",
             Backend::Oidc => "oidc",
+            Backend::ForwardAuth => "forward-auth",
         }
     }
 
@@ -70,6 +73,7 @@ impl Backend {
             Backend::AzureTenant => "AZUREAD_TENANT_OAUTH2",
             Backend::Auth0 => "AUTH0",
             Backend::Oidc => "OIDC",
+            Backend::ForwardAuth => "FORWARD_AUTH",
         }
     }
 
@@ -80,7 +84,8 @@ impl Backend {
     /// `is_provider_configured`: key and secret, plus the one extra setting some providers can't work without.
     pub fn is_configured(self, settings: &Settings) -> bool {
         let has = |k: &str| self.setting(settings, k).is_some();
-        has("KEY")
+        self != Backend::ForwardAuth
+            && has("KEY")
             && has("SECRET")
             && match self {
                 Backend::Auth0 => has("DOMAIN"),
@@ -99,6 +104,7 @@ impl Backend {
             Backend::AzureTenant => ("Azure AD", "microsoft", "btn-light"),
             Backend::Auth0 => ("Auth0", "key", "btn-dark"),
             Backend::Oidc => ("SSO", "openid", "btn-info"),
+            Backend::ForwardAuth => ("Proxy", "key", "btn-dark"),
         }
     }
 }
@@ -159,6 +165,24 @@ pub struct Identity {
     pub extra_data: Map<String, Value>,
     /// ID token claims (merged with userinfo) for the OIDC-based providers; empty for the others.
     pub claims: Map<String, Value>,
+}
+
+impl Identity {
+    /// The user a trusted proxy named. No email, so the duplicate-account rules never link by address.
+    pub fn forwarded(user: &str) -> Self {
+        Identity {
+            backend: Backend::ForwardAuth,
+            uid: user.to_owned(),
+            legacy_uid: None,
+            username: user.to_owned(),
+            email: String::new(),
+            verified_email: None,
+            first_name: String::new(),
+            last_name: String::new(),
+            extra_data: Map::new(),
+            claims: Map::new(),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -292,5 +316,8 @@ mod tests {
         assert!(!Backend::Auth0.is_configured(&s), "no domain");
         assert_eq!(Backend::from_name("google-oauth2"), Some(Backend::Google));
         assert_eq!(Backend::from_name("azuread-oauth2"), None);
+        // No login route may reach it: the header is its only way in
+        assert_eq!(Backend::from_name("forward-auth"), None);
+        assert!(!Backend::ForwardAuth.is_configured(&s));
     }
 }

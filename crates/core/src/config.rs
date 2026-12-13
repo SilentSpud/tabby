@@ -1,5 +1,6 @@
 //! Settings from the environment: the same variables `settings.py` reads, with the fixes from plan §3.2.
 use std::collections::BTreeMap;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -49,6 +50,10 @@ pub struct Settings {
     pub csp_gateway_sources: String,
     /// Serve the Tabby app from its own origin (`APP_ORIGIN`, `SITE_ORIGIN`).
     pub app_origin: Option<AppOrigin>,
+    /// `TRUSTED_PROXIES`: peers whose forward-auth header and `X-Forwarded-For` are believed.
+    pub trusted_proxies: Vec<IpNet>,
+    /// `FORWARD_AUTH_HEADER`, lowercased: the header a trusted proxy names the signed-in user in.
+    pub forward_auth_header: Option<String>,
     /// Set variables that no longer do anything, for one startup warning each.
     pub ignored: Vec<&'static str>,
 }
@@ -90,6 +95,81 @@ impl AppOrigin {
     pub fn app_host(&self) -> &str {
         self.app.split_once("://").map_or(&self.app, |(_, h)| h)
     }
+}
+
+/// A CIDR block such as `10.0.0.0/8`; a bare address is a single host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IpNet {
+    addr: IpAddr,
+    prefix: u8,
+}
+
+impl IpNet {
+    pub fn parse(text: &str) -> Option<Self> {
+        let (addr, prefix) = match text.split_once('/') {
+            Some((a, p)) => (a.parse::<IpAddr>().ok()?, Some(p.parse::<u8>().ok()?)),
+            None => (text.parse::<IpAddr>().ok()?, None),
+        };
+        let addr = addr.to_canonical();
+        let max = if addr.is_ipv4() { 32 } else { 128 };
+        let prefix = prefix.unwrap_or(max);
+        (prefix <= max).then_some(IpNet { addr, prefix })
+    }
+
+    pub fn contains(&self, ip: IpAddr) -> bool {
+        match (self.addr, ip.to_canonical()) {
+            (IpAddr::V4(net), IpAddr::V4(ip)) => {
+                let mask = u32::MAX.checked_shl(32 - u32::from(self.prefix)).unwrap_or(0);
+                u32::from(net) & mask == u32::from(ip) & mask
+            }
+            (IpAddr::V6(net), IpAddr::V6(ip)) => {
+                let mask = u128::MAX.checked_shl(128 - u32::from(self.prefix)).unwrap_or(0);
+                u128::from(net) & mask == u128::from(ip) & mask
+            }
+            _ => false,
+        }
+    }
+}
+
+fn parse_trusted_proxies(env: Env) -> Result<Vec<IpNet>, ConfigError> {
+    let Some(value) = get(env, "TRUSTED_PROXIES") else { return Ok(vec![]) };
+    value
+        .split([',', ' '])
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            IpNet::parse(s).ok_or_else(|| ConfigError::Invalid {
+                name: "TRUSTED_PROXIES",
+                reason: format!("{s} is not an address or CIDR block"),
+            })
+        })
+        .collect()
+}
+
+/// Headers that already mean something here: naming one would let the proxy's user stand in for it, or vice versa.
+const RESERVED_HEADERS: &[&str] = &[
+    "authorization",
+    "cookie",
+    "host",
+    "origin",
+    "x-xsrf-token",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+];
+
+fn parse_forward_auth_header(env: Env, trusted: &[IpNet]) -> Result<Option<String>, ConfigError> {
+    let Some(name) = get(env, "FORWARD_AUTH_HEADER").map(|v| v.to_ascii_lowercase()) else { return Ok(None) };
+    let invalid = |reason: &str| ConfigError::Invalid { name: "FORWARD_AUTH_HEADER", reason: reason.to_owned() };
+    if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        return Err(invalid("expected a header name such as Remote-User"));
+    }
+    if RESERVED_HEADERS.contains(&name.as_str()) {
+        return Err(invalid("that header is already used for something else"));
+    }
+    if trusted.is_empty() {
+        return Err(invalid("requires TRUSTED_PROXIES, or any client could name itself"));
+    }
+    Ok(Some(name))
 }
 
 /// How cookies are scoped, derived from `FRONTEND_URL` the way `settings.py` does it.
@@ -278,6 +358,8 @@ impl Settings {
         let cookie_domain = session_cookie_domain.clone().or_else(|| {
             cors_extra_url.as_ref().or(frontend_url.as_ref()).and_then(|u| u.host_str().map(str::to_owned))
         });
+        let trusted_proxies = parse_trusted_proxies(env)?;
+        let forward_auth_header = parse_forward_auth_header(env, &trusted_proxies)?;
         Ok(Settings {
             database_url,
             port,
@@ -301,8 +383,14 @@ impl Settings {
             hsts,
             csp_gateway_sources: parse_csp_sources(env, "CSP_GATEWAY_SOURCES", "ws: wss:")?,
             app_origin: parse_app_origin(env, cookie_domain.as_deref())?,
+            trusted_proxies,
+            forward_auth_header,
             ignored,
         })
+    }
+
+    pub fn is_trusted_proxy(&self, ip: IpAddr) -> bool {
+        self.trusted_proxies.iter().any(|net| net.contains(ip))
     }
 
     /// `SOCIAL_AUTH_<key>`, e.g. `social("GITHUB_KEY")`.
@@ -585,5 +673,35 @@ mod tests {
             ("SESSION_COOKIE_DOMAIN", ".example.com"),
         ]);
         assert!(apart.is_ok());
+    }
+
+    #[test]
+    fn trusted_proxies() {
+        let base = [("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k")];
+        let with = |extra: &[(&str, &str)]| settings(&[&base[..], extra].concat());
+        let s = with(&[]).unwrap();
+        assert!(s.trusted_proxies.is_empty());
+        assert_eq!(s.forward_auth_header, None);
+        let s =
+            with(&[("TRUSTED_PROXIES", "10.0.0.0/8, 192.168.1.5 fd00::/8"), ("FORWARD_AUTH_HEADER", "Remote-User")])
+                .unwrap();
+        assert_eq!(s.forward_auth_header.as_deref(), Some("remote-user"));
+        for ip in ["10.1.2.3", "192.168.1.5", "::ffff:10.9.9.9", "fd12::1"] {
+            assert!(s.is_trusted_proxy(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in ["11.0.0.1", "192.168.1.6", "::1", "fe80::1"] {
+            assert!(!s.is_trusted_proxy(ip.parse().unwrap()), "{ip}");
+        }
+        assert!(with(&[("TRUSTED_PROXIES", "0.0.0.0/0")]).unwrap().is_trusted_proxy("8.8.8.8".parse().unwrap()));
+        for bad in ["10.0.0.0/33", "example.com", "10.0.0.0/x", "::/129"] {
+            assert!(with(&[("TRUSTED_PROXIES", bad)]).is_err(), "{bad}");
+        }
+        // The header alone would trust every client
+        assert!(with(&[("FORWARD_AUTH_HEADER", "Remote-User")]).is_err());
+        let oauth2_proxy = with(&[("TRUSTED_PROXIES", "127.0.0.1"), ("FORWARD_AUTH_HEADER", "X-Forwarded-User")]);
+        assert!(oauth2_proxy.is_ok());
+        for bad in ["Authorization", "X-Forwarded-For", "Remote User", "Cookie"] {
+            assert!(with(&[("TRUSTED_PROXIES", "127.0.0.1"), ("FORWARD_AUTH_HEADER", bad)]).is_err(), "{bad}");
+        }
     }
 }
