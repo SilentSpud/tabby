@@ -35,3 +35,9 @@ src-tauri/gen/schemas
 frontend/dist
 frontend/scripts/polish/.work/
 frontend/scripts/polish/__pycache__/
+
+# Flatpak (build/flatpak/README.md)
+.flatpak-builder/
+flatpak-build/
+flatpak-repo/
+*.flatpak

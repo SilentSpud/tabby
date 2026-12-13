@@ -1,7 +1,7 @@
 //! A local pseudo-terminal as a [`StreamBackend`].
 
 use crate::elevated::Control;
-use crate::process;
+use crate::{flatpak, process};
 use parking_lot::{Condvar, Mutex};
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde::{Deserialize, Serialize};
@@ -65,6 +65,8 @@ pub struct PtyStream {
     control: Option<Control>,
     exited: AtomicBool,
     true_pid: OnceLock<u32>,
+    /// Started on the host through `flatpak-spawn`, whose pid namespace the sandbox can't see.
+    on_host: bool,
 }
 
 impl PtyStream {
@@ -95,12 +97,15 @@ impl PtyStream {
 
     /// Working directory of the shell.
     pub fn cwd(&self) -> Option<String> {
+        if self.on_host {
+            return None;
+        }
         process::cwd(self.true_pid()).map(|p| p.to_string_lossy().into_owned())
     }
 
     /// Children of the shell (what the "process is still running" prompt checks).
     pub fn children(&self) -> Vec<process::ProcessInfo> {
-        if self.has_exited() {
+        if self.has_exited() || self.on_host {
             return Vec::new();
         }
         process::children(self.true_pid())
@@ -239,6 +244,9 @@ pub(crate) fn command_builder(options: &SpawnOptions) -> Result<CommandBuilder> 
     if options.command.is_empty() {
         return Err(Error::invalid_argument("no command given"));
     }
+    if runs_on_host(options) {
+        return host_command_builder(options);
+    }
     let mut cmd = CommandBuilder::new(&options.command);
     cmd.args(&options.args);
     if let Some(env) = &options.env {
@@ -258,6 +266,32 @@ pub(crate) fn command_builder(options: &SpawnOptions) -> Result<CommandBuilder> 
         }
         cmd.cwd(cwd);
     }
+    Ok(cmd)
+}
+
+/// Whether `options` is a host program started from inside a Flatpak sandbox.
+fn runs_on_host(options: &SpawnOptions) -> bool {
+    flatpak::is_sandboxed() && !flatpak::runs_in_sandbox(&options.command)
+}
+
+/// `flatpak-spawn --host` for `options`. The sandbox environment stays as it is for
+/// `flatpak-spawn` itself (it needs the session bus); the shell gets the host's plus the changes.
+fn host_command_builder(options: &SpawnOptions) -> Result<CommandBuilder> {
+    // flatpak-spawn reads its own options up to the first argument without a leading dash.
+    if options.command.starts_with('-') {
+        return Err(Error::invalid_argument("the command can't start with a dash"));
+    }
+    let mut cmd = CommandBuilder::new(flatpak::FLATPAK_SPAWN);
+    // The host side makes the pty the shell's controlling terminal, which fails while
+    // flatpak-spawn's own session holds it: no job control, Ctrl+C or SIGWINCH for the shell.
+    cmd.set_controlling_tty(false);
+    cmd.args(flatpak::host_args(
+        &options.command,
+        &options.args,
+        options.cwd.as_deref(),
+        options.env.as_ref(),
+        |k| std::env::var(k).ok(),
+    ));
     Ok(cmd)
 }
 
@@ -286,6 +320,7 @@ pub fn spawn(
         ));
     }
     let cmd = command_builder(&options)?;
+    let on_host = runs_on_host(&options);
     let pair = native_pty_system()
         .openpty(initial_size(&options))
         .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
@@ -319,6 +354,7 @@ pub fn spawn(
             master: Some(pair.master),
             killer: Some(killer),
             control: None,
+            on_host,
             reader,
             writer,
             wait: Box::new(move || match child.wait() {
@@ -338,6 +374,7 @@ pub(crate) struct StreamParts {
     pub master: Option<Box<dyn MasterPty + Send>>,
     pub killer: Option<Box<dyn ChildKiller + Send + Sync>>,
     pub control: Option<Control>,
+    pub on_host: bool,
     pub reader: Box<dyn Read + Send>,
     pub writer: Box<dyn Write + Send>,
     /// Blocks until the process exits and returns its exit event.
@@ -355,6 +392,7 @@ pub(crate) fn open_stream(
         master,
         killer,
         control,
+        on_host,
         mut reader,
         mut writer,
         wait,
@@ -371,6 +409,7 @@ pub(crate) fn open_stream(
             control,
             exited: AtomicBool::new(false),
             true_pid: OnceLock::new(),
+            on_host,
         });
         let weak = Arc::downgrade(&stream);
         std::thread::Builder::new()

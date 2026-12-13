@@ -364,6 +364,64 @@ jobs:
         name: Linux RPM (${{ matrix.arch }})
         path: dist/*.rpm
 
+  # Packages the release binary with build/flatpak/io.github.silentspud.Tabby.yml. No updater
+  # overlay: Flatpak installs update through Flatpak.
+  Flatpak:
+    needs: [Lint, Rust]
+    runs-on: ubuntu-24.04
+    env:
+      FLATPAK_APP_ID: io.github.silentspud.Tabby
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Install system libraries
+      run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }} xvfb dbus flatpak flatpak-builder
+
+    - name: Install Rust
+      run: rustup toolchain install stable --profile minimal
+
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.12
+
+    - name: Install deps
+      run: bun install --frozen-lockfile
+
+    - name: Set version
+      run: node scripts/version.mjs --from-git
+      env:
+        REV: ${{ github.run_number }}
+
+    - name: Build binary
+      run: bun run tauri build --no-bundle
+
+    - name: Build Flatpak bundle
+      run: |
+        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean \
+          --repo=flatpak-repo flatpak-build "build/flatpak/$FLATPAK_APP_ID.yml"
+        version="$(node scripts/version.mjs)"
+        mkdir -p dist
+        flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+          flatpak-repo "dist/tabby-$version-linux-x64.flatpak" "$FLATPAK_APP_ID"
+
+    - name: Boot probe (Flatpak)
+      run: scripts/probe-bundle.sh dist/*.flatpak
+
+    - uses: actions/upload-artifact@v4
+      name: Upload Flatpak
+      with:
+        name: Linux Flatpak (x64)
+        path: dist/*.flatpak
+
   macOS:
     name: macOS (${{ matrix.arch }})
     needs: [Lint, Rust, SBOM]
