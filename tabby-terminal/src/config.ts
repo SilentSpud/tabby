@@ -71,6 +71,8 @@ export class TerminalConfigProvider extends ConfigProvider {
             paletteHarmonious: false,
             replaceNewlinesWithSpacesOnPaste: false,
             trimWhitespaceOnPaste: true,
+            /** MiB; 0 for no limit */
+            zmodemMaxDownloadSize: 0,
         },
     }
 
