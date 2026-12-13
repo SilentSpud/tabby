@@ -50,14 +50,15 @@
 
     .content.tabs-on-left > .tab-bar, .content.tabs-on-right > .tab-bar {
         height: 100%;
-        width: var(--side-tab-width);
+        // Keeps room for the tab content in narrow windows; sideTabWidth.ts mirrors this cap
+        width: min(var(--side-tab-width), max(50%, calc(100% - 120px)));
         overflow-y: auto;
         overflow-x: hidden;
         flex-direction: column;
         background: var(--theme-bg-more-2);
 
         .tabs {
-            width: var(--side-tab-width);
+            width: 100%;
             flex: none;
             flex-direction: column;
 
@@ -78,6 +79,28 @@
         tab-header {
             width: 100% !important;
         }
+    }
+
+    // On the bar's inner edge, so it never meets a sidebar's own handle on the outer edge
+    .content.main > .tab-bar-resize-handle {
+        flex: 0 0 6px;
+        margin: 0 -3px;
+        z-index: 5;
+        cursor: col-resize;
+        touch-action: none;
+        transition: 0.1s background-color;
+
+        &:hover, &:focus-visible, .tab-bar-resizing > & {
+            background: var(--theme-secondary);
+        }
+
+        &:focus-visible {
+            outline: none;
+        }
+    }
+
+    .content.main.tab-bar-resizing, .content.main.tab-bar-resizing * {
+        cursor: col-resize !important;
     }
 
     .content.tabs-on-left > .tab-bar.tab-bar-no-controls-overlay, .content.tabs-titlebar-enabled {

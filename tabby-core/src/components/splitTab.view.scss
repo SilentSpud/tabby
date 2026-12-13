@@ -33,7 +33,8 @@ split-tab {
 }
 
 .no-animations split-tab > .child,
-.resizing split-tab > .child {
+.resizing split-tab > .child,
+.tab-bar-resizing split-tab > .child {
     transition: none;
 }
 
