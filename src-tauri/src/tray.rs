@@ -43,7 +43,7 @@ fn indicator_available() -> bool {
     *AVAILABLE.get_or_init(|| {
         ["libayatana-appindicator3.so.1", "libappindicator3.so.1"].iter().any(|name| {
             // SAFETY: the same libraries tray-icon loads; their initialisers have no preconditions.
-            unsafe { libloading::Library::new(name) }.is_ok()
+            unsafe { libloading::Library::new(*name) }.is_ok()
         })
     })
 }
