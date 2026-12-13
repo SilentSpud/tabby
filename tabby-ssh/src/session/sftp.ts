@@ -51,10 +51,12 @@ export class SFTPSession {
 
     constructor (private sftp: russh.SFTP, injector: Injector) {
         this.logger = injector.get(LogService).create('sftp')
-        sftp.closed$.subscribe(() => {
+        const onClosed = () => {
             this.closed.next()
             this.closed.complete()
-        })
+        }
+        // `complete` alone when the channel had already closed, or the connection went away
+        sftp.closed$.subscribe({ next: onClosed, complete: onClosed })
     }
 
     async readdir (p: string): Promise<SFTPFile[]> {

@@ -48,29 +48,29 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
 
             <div class='breadcrumb-spacer flex-grow-1 h-100' onDblClick={() => panel.editPath()} />
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.navigate(panel.path)}>
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.navigate(panel.path)}>
                 <i class='fas fa-sync-alt me-1' />
                 <div>{t('Refresh')}</div>
             </button>
 
             <Show when={!panel.showFilter}>
-                <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => { panel.showFilter = true }}>
+                <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => { panel.showFilter = true }}>
                     <i class='fas fa-filter me-1' />
                     <div>{t('Filter')}</div>
                 </button>
             </Show>
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.openCreateDirectoryModal()}>
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.openCreateDirectoryModal()}>
                 <i class='fas fa-plus me-1' />
                 <div>{t('Create directory')}</div>
             </button>
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.upload()}>
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.upload()}>
                 <i class='fas fa-upload me-1' />
                 <div>{t('Upload files')}</div>
             </button>
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' onClick={() => panel.uploadFolder()}>
+            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.uploadFolder()}>
                 <i class='fas fa-upload me-1' />
                 <div>{t('Upload folder')}</div>
             </button>
@@ -123,7 +123,20 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                 </a>
             </Show>
 
-            <Show when={panel.sftp} fallback={<div>{t('Connecting')}</div>}>
+            <Show when={panel.connectionError !== null}>
+                <div class='alert alert-danger sftp-connection-error'>
+                    <strong>{t('Could not open SFTP')}</strong>
+                    <div class='sftp-connection-error-message'>{panel.connectionError}</div>
+                    <button class='btn btn-sm btn-primary mt-2 sftp-retry' onClick={() => panel.retry()}>
+                        <i class='fas fa-redo me-1' />
+                        {t('Retry')}
+                    </button>
+                </div>
+            </Show>
+
+            <Show when={panel.connectionError === null && panel.sftp && !panel.connecting} fallback={
+                <Show when={panel.connectionError === null}><div>{t('Connecting')}</div></Show>
+            }>
                 <Show when={panel.fileList !== null} fallback={<div>{t('Loading')}</div>}>
                     <div class='list-group list-group-light'>
                         <Show when={panel.path !== '/' && !filterActive()}>
