@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LinkConfirmationService, TranslateService, type CLIEvent } from 'tabby-core'
+import { hostPath, LinkConfirmationService, TranslateService, type CLIEvent } from 'tabby-core'
 import { TerminalCLIHandler } from './cli'
 
 /**
@@ -20,6 +20,8 @@ function handler (response: number, checkbox = false) {
     return { self: self as TerminalCLIHandler, prompts, openTab, config }
 }
 
+// `open` resolves against `cwd` with the host's path rules
+const repo = hostPath.resolve('/', '/srv/repo')
 const open = (fromUrl?: boolean): CLIEvent => ({ argv: { _: ['open'], directory: '/srv/repo', fromUrl }, cwd: '/', secondInstance: true })
 const run = (fromUrl?: boolean): CLIEvent => ({ argv: { _: ['run'], command: ['ls', '-la'], fromUrl }, cwd: '/', secondInstance: true })
 
@@ -28,19 +30,19 @@ describe('local CLI handler, open', () => {
         const { self, prompts, openTab } = handler(1)
         expect(await self.handle(open())).toBe(true)
         expect(prompts).toEqual([])
-        expect(openTab).toHaveBeenCalledWith(undefined, '/srv/repo')
+        expect(openTab).toHaveBeenCalledWith(undefined, repo)
     })
 
     it('asks before opening a directory a tabby:// link names', async () => {
         const cancelled = handler(1)
         expect(await cancelled.self.handle(open(true))).toBe(true)
-        expect(cancelled.prompts[0].message).toBe('A tabby:// link wants to open "/srv/repo". Continue?')
+        expect(cancelled.prompts[0].message).toBe(`A tabby:// link wants to open "${repo}". Continue?`)
         expect(cancelled.prompts[0].checkboxLabel).toBe('Don\'t ask again')
         expect(cancelled.openTab).not.toHaveBeenCalled()
 
         const accepted = handler(0)
         await accepted.self.handle(open(true))
-        expect(accepted.openTab).toHaveBeenCalledWith(undefined, '/srv/repo')
+        expect(accepted.openTab).toHaveBeenCalledWith(undefined, repo)
     })
 
     it('stops asking after "Don\'t ask again"', async () => {

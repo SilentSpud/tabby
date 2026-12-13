@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { hostPath } from 'tabby-core'
 import { downloadRemoteTree } from './remoteTree'
 
 /**
@@ -30,7 +31,11 @@ describe('downloadRemoteTree', () => {
             '/r': [{ name: 'a.txt' }, { name: 'sub', isDirectory: true }],
             '/r/sub': [{ name: 'b.txt' }],
         }), '/r', '/tmp/dl/r', async (_remote, local) => { fetched.push(local) })
-        expect(fetched.sort()).toEqual(['/tmp/dl/r/a.txt', '/tmp/dl/r/sub/b.txt'])
+        expect(fetched.sort()).toEqual([
+            // the local side follows the host's separators; the remote side stays POSIX
+            hostPath.resolve('/tmp/dl/r/a.txt'),
+            hostPath.resolve('/tmp/dl/r/sub/b.txt'),
+        ])
     })
 
     it('refuses a server-supplied name that leaves the local folder', async () => {
