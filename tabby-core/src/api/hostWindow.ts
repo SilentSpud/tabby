@@ -73,6 +73,14 @@ export abstract class HostWindowService {
     abstract toggleMaximize (): void
     abstract close (): void
 
+    /**
+     * Hide the window to the tray instead of minimising or closing it, when the user asked for
+     * that (`minimizeToTray`) and the host has a tray. Resolves to whether it did.
+     */
+    async hideToTray (): Promise<boolean> {
+        return false
+    }
+
     openDevTools (): void { }
 
     bringToFront (): void { }

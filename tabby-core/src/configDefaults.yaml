@@ -52,6 +52,8 @@ enableWelcomeTab: true
 electronFlags: []
 enableAutomaticUpdates: true
 hideTray: false
+alwaysShowTray: false
+minimizeToTray: false
 version: 1
 vault: null
 encrypted: false

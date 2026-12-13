@@ -31,7 +31,7 @@ _version: 1
 "Help": "Help"
 "Website": "Website"
 
-# Tray icon menu (Windows)
+# Tray icon menu (Windows, Linux); also uses "Hide" and "Quit" above
 "Show": "Show"
 
 # Screen names for docking; %{number} is 2, 3, ...

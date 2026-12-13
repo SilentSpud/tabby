@@ -140,6 +140,13 @@ export function WindowSettingsTab (): JSX.Element {
                 () => store().hideTray, v => { store().hideTray = v }, () => saveConfiguration(true))}
         </Show>
 
+        <Show when={!isPlatform(Platform.Web) && !store().hideTray}>
+            {toggleLine(t('Always show tray icon'), t('Keep Tabby in the tray or menu bar while its windows are open'),
+                () => store().alwaysShowTray, v => { store().alwaysShowTray = v }, () => saveConfiguration())}
+            {toggleLine(t('Minimize to tray'), t('Minimizing or closing the window hides it in the tray or menu bar instead'),
+                () => store().minimizeToTray, v => { store().minimizeToTray = v }, () => saveConfiguration())}
+        </Show>
+
         <h3 class='mt-4'>{t('Docking')}</h3>
 
         <Show when={docking}>

@@ -584,6 +584,9 @@ export class AppService {
     }
 
     async closeWindow (): Promise<void> {
+        if (await this.hostWindow.hideToTray()) {
+            return
+        }
         await this.tabRecovery.saveTabs(this.tabs)
         this.tabRecovery.enabled = false
         if (await this.closeAllTabs()) {
