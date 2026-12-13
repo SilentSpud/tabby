@@ -62,7 +62,7 @@ OAuth callback URLs and existing sync tokens stay the same. Read the
 - Admin commands: `docker compose exec tabby tabby <command>` instead of `/manage.sh <command>`;
   `add_version` is now `add-version`.
 - The image no longer takes `EXTRA_DEPS`: S3 and GCS storage are always built in.
-- It stops on `SIGINT` and shuts down gracefully.
+- `docker stop` (SIGTERM) and SIGINT both shut it down gracefully.
 - amd64 and arm64, as before.
 
 ### Security headers and timeouts

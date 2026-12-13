@@ -46,12 +46,11 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          # The server drains only on SIGINT (the image's STOPSIGNAL), which Kubernetes ignores; SIGTERM would
-          # drop open requests
+          # SIGTERM stops accepting at once; wait for the endpoint removal to reach Services and ingresses first
           lifecycle:
             preStop:
               exec:
-                command: ["sh", "-c", "kill -INT 1; sleep {{ .Values.terminationGracePeriodSeconds }}"]
+                command: ["sleep", "5"]
           ports:
             - name: http
               containerPort: {{ .Values.config.port }}

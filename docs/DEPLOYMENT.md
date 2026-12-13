@@ -197,8 +197,8 @@ export SECRET_KEY=... DATABASE_URL=sqlite:////var/lib/tabby-web/tabby.sqlite3
 ./tabby serve
 ```
 
-Run it as an unprivileged user, under a service manager such as systemd, and stop it with SIGINT: that is the
-signal it shuts down gracefully on.
+Run it as an unprivileged user, under a service manager such as systemd. SIGTERM and SIGINT both stop it
+gracefully: it stops accepting connections and gives open requests 10 seconds to finish.
 
 ## Kubernetes (Helm)
 
@@ -226,7 +226,8 @@ the server's default.
 - **Security.** The pod runs as `tabby` (uid and gid 1000) with a read-only root filesystem, no capabilities and
   the runtime's default seccomp profile, so the entrypoint's root-only fix-ups don't run: a SQLite volume is made
   writable through `fsGroup`, and the gateway files (`gateway.authSecret`) are mounted group-readable.
-- **Shutdown.** The server drains requests on SIGINT only, which Kubernetes doesn't send; a `preStop` hook sends it.
+- **Shutdown.** The server drains open requests on SIGTERM for up to 10 seconds. A 5-second `preStop` sleep comes
+  first, so Services and ingresses stop sending it traffic before it stops accepting.
 - **Ingress.** Keep the gateway relay's WebSockets open while idle, e.g.
   `nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"` with ingress-nginx. Several replicas need sticky
   sessions for the [gateway limits](#gateway-access-and-limits).
