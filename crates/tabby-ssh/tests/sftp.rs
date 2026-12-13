@@ -179,7 +179,7 @@ async fn sftp_offsets_and_cancelled_reads() {
     let (id, _events) = login(&m, &sshd).await;
     let ch = m.open_session_channel(id).await.unwrap();
     let (on_event, _sftp_events) = sink::<SftpEvent>();
-    let sftp = m.sftp_start(ch, on_event).await.unwrap();
+    let sftp = m.sftp_start(ch, None, on_event).await.unwrap();
     let root = tempfile::tempdir().unwrap();
     let path = std::fs::canonicalize(root.path()).unwrap().join("big");
     let remote = path.to_str().unwrap();
