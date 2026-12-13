@@ -79,7 +79,7 @@ Read from the environment, or from `.env` in the working directory.
 | `HSTS_INCLUDE_SUBDOMAINS` | off | Adds `includeSubDomains` |
 | `CSP_GATEWAY_SOURCES` | `ws: wss:` | Where the page may open gateway WebSockets ([CSP](docs/DEPLOYMENT.md#content-security-policy)) |
 | `SOCIAL_AUTH_*` | unset | [Login providers](#authentication-providers) |
-| `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, and the anonymous gateway limit and local login lockouts take the client from their `X-Forwarded-For` |
+| `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, the anonymous gateway limit and local login lockouts take the client from their `X-Forwarded-For`, and `X-Forwarded-Host` and `X-Forwarded-Proto` are read only from them (unset: from anyone) |
 | `FORWARD_AUTH_HEADER` | unset | Forward-auth login: the header a trusted proxy names the signed-in user in, e.g. `Remote-User`; needs `TRUSTED_PROXIES` ([details](docs/DEPLOYMENT.md#forward-auth-login)) |
 | `LOCAL_LOGIN` | off | Username and password login for accounts an administrator creates ([local login](docs/DEPLOYMENT.md#local-password-login)) |
 | `CONNECTION_GATEWAY_AUTH_CA`, `_CERTIFICATE`, `_KEY` | unset | PEM files for gateway admin connections; must exist at startup |
@@ -108,7 +108,8 @@ exactly as shown, trailing slash included.
 
 Prefix each callback with your public origin, e.g. `https://tabby.example.com/api/1/auth/social/complete/github/`.
 Behind a reverse proxy the server builds that origin from `BACKEND_URL` if set, else from `X-Forwarded-Proto` and
-`X-Forwarded-Host` (or `Host`), so the proxy must pass them; the CSRF check reads the same headers. Provider-specific setup is in the
+`X-Forwarded-Host` (or `Host`), so the proxy must pass them; the CSRF check reads the same headers. With
+`TRUSTED_PROXIES` set, only those peers' forwarded headers count. Provider-specific setup is in the
 [deployment guide](docs/DEPLOYMENT.md#oauth-provider-setup).
 
 Generic OIDC works with any OpenID Connect provider (Keycloak, Authentik, Authelia, Dex, Okta…).
