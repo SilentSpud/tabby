@@ -6,7 +6,7 @@ use leptos_router::components::Redirect;
 
 use crate::api::{self, types::LoginState, types::Provider};
 use crate::browser;
-use crate::ui::{ErrorLine, Fa, Icon};
+use crate::ui::{ErrorLine, Icon, Nf};
 
 #[component]
 pub fn Login() -> impl IntoView {
@@ -90,7 +90,7 @@ fn Providers(providers: Vec<Provider>) -> impl IntoView {
                 .map(|p| {
                     view! {
                         <a class=format!("btn {}", p.cls) href=format!("/api/1/auth/social/login/{}", p.id) rel="external">
-                            <Fa i=Icon::for_provider(&p.icon) />
+                            <Nf i=Icon::for_provider(&p.icon) />
                             <span>{tr!("login.log_in_with", name = p.name)}</span>
                         </a>
                     }

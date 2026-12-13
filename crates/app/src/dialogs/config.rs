@@ -2,7 +2,7 @@
 use leptos::prelude::*;
 
 use crate::state::AppCtx;
-use crate::ui::{Dialog, DialogHeader, Fa, Icon, Menu, MenuItem};
+use crate::ui::{Dialog, DialogHeader, Icon, Menu, MenuItem, Nf};
 
 #[component]
 pub fn ConfigDialog(open: RwSignal<bool>) -> impl IntoView {
@@ -32,15 +32,15 @@ pub fn ConfigDialog(open: RwSignal<bool>) -> impl IntoView {
                             <div class="grow">
                                 <label class="label">{tr!("config.active")}</label>
                                 <div class="dlg-config-title">
-                                    <Fa i=Icon::File />
+                                    <Nf i=Icon::File />
                                     <span>{active_name}</span>
                                 </div>
                             </div>
                             <button class="btn btn-semi" title=tr!("config.duplicate") on:click=move |_| ctx.duplicate()>
-                                <Fa i=Icon::Copy />
+                                <Nf i=Icon::Copy />
                             </button>
                             <button class="btn btn-semi" title=tr!("common.delete") on:click=move |_| confirming.set(true)>
-                                <Fa i=Icon::Trash />
+                                <Nf i=Icon::Trash />
                             </button>
                         </div>
                         <Show when=move || confirming.get()>
@@ -104,7 +104,7 @@ pub fn ConfigDialog(open: RwSignal<bool>) -> impl IntoView {
                                         close();
                                     }
                                 >
-                                    <Fa i=Icon::File />
+                                    <Nf i=Icon::File />
                                     <span>{c.name.clone()}</span>
                                 </button>
                             </For>
@@ -119,7 +119,7 @@ pub fn ConfigDialog(open: RwSignal<bool>) -> impl IntoView {
                             close();
                         }
                     >
-                        <Fa i=Icon::Plus />
+                        <Nf i=Icon::Plus />
                         <span>{tr!("config.new")}</span>
                     </button>
                 </div>

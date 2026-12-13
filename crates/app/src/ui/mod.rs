@@ -5,15 +5,11 @@ use leptos::prelude::*;
 
 pub use icons::Icon;
 
-/// A Font Awesome icon as inline SVG, one em high.
+/// A Nerd Font glyph, hidden from assistive tech like the text beside it.
 #[component]
-pub fn Fa(i: Icon, #[prop(optional)] class: &'static str) -> impl IntoView {
-    let (w, h, d) = i.data();
-    view! {
-        <svg class=format!("fa {class}") viewBox=format!("0 0 {w} {h}") aria-hidden="true" focusable="false">
-            <path fill="currentColor" d=d></path>
-        </svg>
-    }
+pub fn Nf(i: Icon, #[prop(optional)] class: &'static str) -> impl IntoView {
+    let (name, glyph) = i.glyph();
+    view! { <i class=format!("nf nf-{name} {class}") aria-hidden="true">{glyph.to_string()}</i> }
 }
 
 /// A modal on the native `<dialog>`: Esc and a backdrop click close it. The body only exists while open, so each
@@ -69,7 +65,7 @@ pub fn Menu(id: &'static str, #[prop(into)] label: Signal<String>, children: Chi
     view! {
         <button class="btn btn-semi menu-toggle" popovertarget=id style=format!("anchor-name: --{id}")>
             <span>{move || label.get()}</span>
-            <Fa i=Icon::ChevronDown class="fa-sm" />
+            <Nf i=Icon::ChevronDown class="nf-sm" />
         </button>
         <div class="menu" id=id popover="auto" role="menu" style=format!("position-anchor: --{id}")>
             {children()}
@@ -105,7 +101,7 @@ pub fn ErrorLine(#[prop(into)] message: Signal<Option<String>>) -> impl IntoView
     view! {
         <Show when=move || message.get().is_some()>
             <div class="alert alert-danger" role="alert">
-                <Fa i=Icon::Warning />
+                <Nf i=Icon::Warning />
                 <div>{move || message.get().unwrap_or_default()}</div>
             </div>
         </Show>

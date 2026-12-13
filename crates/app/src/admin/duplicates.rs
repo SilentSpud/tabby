@@ -4,7 +4,7 @@ use leptos::task::spawn_local;
 
 use super::{TypedConfirm, short_time};
 use crate::api::{self, admin, types::*};
-use crate::ui::{ErrorLine, Fa, Icon};
+use crate::ui::{ErrorLine, Icon, Nf};
 
 #[component]
 pub fn Duplicates() -> impl IntoView {
@@ -44,7 +44,7 @@ pub fn Duplicates() -> impl IntoView {
                 let tell = tr!("admin.duplicates.tell", name = loser.clone());
                 view! {
                     <div class="alert alert-success">
-                        <Fa i=Icon::Check />
+                        <Nf i=Icon::Check />
                         <div>
                             <div>{tr!("admin.duplicates.merged", name = loser, id = r.survivor_id, configs = r.moved_configs, logins = r.moved_social)}</div>
                             <div>{tell}</div>

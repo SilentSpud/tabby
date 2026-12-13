@@ -167,7 +167,7 @@ Pin exact versions in the workspace `Cargo.toml` at the start of Phase 1 and com
 | Shared types | `serde` structs in `core` used by the REST API, server functions and components | `api.ts` duplicated by hand |
 | Styles | Plain CSS from `style/` bundled by cargo-leptos; tokens from today's theme (§4.1); component classes prefixed per view (`main-`, `dlg-`, `adm-`) | Bootstrap 5 SCSS, Sass |
 | Dialogs / menus | Native `<dialog>` (`HtmlDialogElement::show_modal` via `web-sys`) and the `popover` attribute | ng-bootstrap modal and dropdown |
-| Icons | `Icon` component drawing FontAwesome Free path data (the ~20 icons used, copied into `icons.rs` with the CC BY 4.0 attribution) as inline `<svg>` | `angular-fontawesome` |
+| Icons | `Nf` component drawing glyphs of Symbols Nerd Font (`icons.rs`), served as a subset holding only the icons used | `angular-fontawesome` |
 | Browser APIs | `web-sys` / `wasm-bindgen` / `gloo-timers` (clipboard, storage, timers, `postMessage`) | Angular CDK |
 | Fonts | Source Sans 3 and Source Code Pro woff2 files in `public/` | npm font packages |
 | Bridge | TypeScript built with `bun build` into `public/bridge/*.js` (§4.4) | `terminal.ts`/`demo.ts` webpack entries |

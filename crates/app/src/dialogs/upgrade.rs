@@ -6,7 +6,7 @@ use super::connections::ConnectionList;
 use crate::browser;
 use crate::logic;
 use crate::state::AppCtx;
-use crate::ui::{Dialog, DialogHeader, Fa, Icon};
+use crate::ui::{Dialog, DialogHeader, Icon, Nf};
 
 /// sessionStorage: connect past the limit for the rest of this tab's life.
 pub const SKIP_ACTIVE: &str = "upgrade-skip-active";
@@ -84,7 +84,7 @@ pub fn UpgradeDialog(open: RwSignal<bool>) -> impl IntoView {
                     <div class="list mb-3">
                         <For each=offers key=|o| o.name.clone() let:o>
                             <div class="list-row">
-                                <Fa i=Icon::Heart class="text-danger" />
+                                <Nf i=Icon::Heart class="text-danger" />
                                 <div class="grow">
                                     <div>
                                         <strong>{o.name.clone()}</strong>
@@ -100,7 +100,7 @@ pub fn UpgradeDialog(open: RwSignal<bool>) -> impl IntoView {
                     </div>
                     <Show when=github_link>
                         <a class="btn btn-info mb-3" href="/api/1/auth/social/login/github" rel="external">
-                            <Fa i=Icon::Github />
+                            <Nf i=Icon::Github />
                             <span>{tr!("upgrade.connect_github")}</span>
                         </a>
                     </Show>
@@ -108,7 +108,7 @@ pub fn UpgradeDialog(open: RwSignal<bool>) -> impl IntoView {
                 // Read only when the dialog opens: storage isn't there during SSR
                 <Show when=move || open.get() && !browser::flag(false, SKIPPED)>
                     <button class="btn btn-warning w-100 mb-3" on:click=skip>
-                        <Fa i=Icon::Gift />
+                        <Nf i=Icon::Gift />
                         <span>{tr!("upgrade.skip")}</span>
                     </button>
                 </Show>

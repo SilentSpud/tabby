@@ -8,6 +8,7 @@
 @font-face { font-family: "Source Sans 3"; font-weight: 700; font-display: swap; src: url("/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Source Code Pro"; font-weight: 400; font-display: swap; src: url("/fonts/source-code-pro-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Source Code Pro"; font-weight: 500; font-display: swap; src: url("/fonts/source-code-pro-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Symbols Nerd Font"; font-display: block; src: url("/fonts/symbols-nerd-font-subset.woff2") format("woff2"); }
 
 :root {
   --ground: #0c131b;
@@ -91,11 +92,14 @@ small { font-size: var(--size-sm); }
 .label { display: block; color: var(--ink-muted); font-size: var(--size-sm); }
 
 /* icons */
-.fa { display: inline-block; height: 1em; width: 1.25em; vertical-align: -.125em; overflow: visible; flex: none; }
-.fa-lg { height: 1.33em; width: 1.66em; vertical-align: -.225em; }
-.fa-sm { height: .85em; width: 1em; }
-a .fa, button .fa { opacity: .75; }
-.fa + span { margin-left: 5px; }
+.nf {
+  display: inline-block; width: 1.25em; flex: none; text-align: center; line-height: 1;
+  font-family: "Symbols Nerd Font"; font-style: normal; font-weight: normal; -webkit-font-smoothing: antialiased;
+}
+.nf-lg { font-size: 1.33em; width: 1.25em; vertical-align: -.1em; }
+.nf-sm { font-size: .85em; }
+a .nf, button .nf { opacity: .75; }
+.nf + span { margin-left: 5px; }
 
 /* buttons */
 .btn {
@@ -161,7 +165,7 @@ select.input { width: auto; }
 .list-action { cursor: pointer; transition: background var(--fast), color var(--fast); }
 .list-action:hover { background: var(--row-hover); color: var(--ink-bright); }
 .alert { display: flex; align-items: flex-start; gap: .5rem; margin: 0; padding: .9rem 1.25rem; border-radius: 0; }
-.alert > .fa { margin-top: .2em; }
+.alert > .nf { margin-top: .2em; }
 .alert-warning { background: #181208; color: #f8d6a7; }
 .alert-danger { background: #160909; color: #eca9a7; }
 .alert-success { background: #0a120a; color: #addbad; border: 1px solid #2e5c2e; border-radius: var(--radius); }
@@ -176,7 +180,7 @@ select.input { width: auto; }
   border: 0; background: transparent; color: var(--ink); cursor: pointer; transition: color var(--fast);
 }
 .main-rail-btn:hover { color: var(--ink-bright); }
-.main-rail-btn .fa { opacity: .75; }
+.main-rail-btn .nf { opacity: .75; }
 .main-rail-gap { margin-top: 1rem; }
 .main-terminal { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .main-terminal > * { flex: none; }
@@ -191,7 +195,7 @@ select.input { width: auto; }
   transition: width var(--fast), opacity var(--fast);
 }
 .main-rail-peek:hover, .main-rail-peek:focus-visible { width: 24px; opacity: 1; color: var(--ink-bright); }
-.main-rail-peek .fa { flex: none; }
+.main-rail-peek .nf { flex: none; }
 
 /* centred pages: not found, refused, errors */
 .center-page { position: fixed; inset: 0; display: flex; }

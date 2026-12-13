@@ -5,7 +5,7 @@ use leptos::task::spawn_local;
 use super::{AdminMe, short_time};
 use crate::api::{self, admin, types::*};
 use crate::logic;
-use crate::ui::{ErrorLine, Fa, Icon};
+use crate::ui::{ErrorLine, Icon, Nf};
 
 #[component]
 pub fn Roles() -> impl IntoView {
@@ -17,7 +17,7 @@ pub fn Roles() -> impl IntoView {
             <h3>{tr!("admin.nav.roles")}</h3>
             <span class="text-muted">{tr!("admin.roles.help")}</span>
         </header>
-        {(!me.is_superuser).then(|| view! { <p class="alert alert-warning"><Fa i=Icon::Warning /><span>{tr!("admin.roles.read_only")}</span></p> })}
+        {(!me.is_superuser).then(|| view! { <p class="alert alert-warning"><Nf i=Icon::Warning /><span>{tr!("admin.roles.read_only")}</span></p> })}
         <Transition>
             {move || Suspend::new(async move {
                 match roles.await {
@@ -68,7 +68,7 @@ fn RoleCard(role: Role, refresh: RwSignal<u32>) -> impl IntoView {
                 <RoleForm input refresh title=String::new() />
                 {(!role.is_default).then(|| view! {
                     <button class="btn btn-danger btn-sm mt-2" on:click=move |_| spawn_local(async move { done(admin::delete_role(id).await) })>
-                        <Fa i=Icon::Trash /><span>{tr!("admin.roles.delete")}</span>
+                        <Nf i=Icon::Trash /><span>{tr!("admin.roles.delete")}</span>
                     </button>
                 })}
             </details>
@@ -80,7 +80,7 @@ fn RoleCard(role: Role, refresh: RwSignal<u32>) -> impl IntoView {
                         <div class="list-row">
                             <span class="mono grow">{format!("{} {}", rule.kind, rule.params)}</span>
                             <button class="btn btn-link btn-sm" title=tr!("admin.roles.remove_rule") on:click=move |_| spawn_local(async move { done(admin::remove_rule(rid).await) })>
-                                <Fa i=Icon::Close />
+                                <Nf i=Icon::Close />
                             </button>
                         </div>
                     }
@@ -118,7 +118,7 @@ fn RoleCard(role: Role, refresh: RwSignal<u32>) -> impl IntoView {
                             <span class="grow">{g.username.clone()}</span>
                             <span class="text-muted mono">{g.granted_by.clone().unwrap_or_default()} " " {short_time(&g.granted_at)}</span>
                             <button class="btn btn-link btn-sm" title=tr!("admin.roles.revoke") on:click=move |_| spawn_local(async move { done(admin::revoke(id, uid).await) })>
-                                <Fa i=Icon::Close />
+                                <Nf i=Icon::Close />
                             </button>
                         </div>
                     }

@@ -2,10 +2,6 @@
 // on the web platform (./platform), which gets config storage and gateway sockets from the page's bridge.
 import 'source-sans-pro/source-sans-pro.css'
 import 'source-code-pro/source-code-pro.css'
-import '@fortawesome/fontawesome-free/css/solid.css'
-import '@fortawesome/fontawesome-free/css/brands.css'
-import '@fortawesome/fontawesome-free/css/regular.css'
-import '@fortawesome/fontawesome-free/css/fontawesome.css'
 import '@xterm/xterm/css/xterm.css'
 import '@tabby/frontend/styles/index.scss'
 import themeCss from '../tabby/tabby-core/src/theme.new.scss?inline'

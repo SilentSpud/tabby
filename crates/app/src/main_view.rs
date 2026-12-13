@@ -6,7 +6,7 @@ use crate::api::{self, types::SessionState};
 use crate::browser;
 use crate::dialogs::{config::ConfigDialog, settings::SettingsDialog, upgrade::UpgradeDialog};
 use crate::state::AppCtx;
-use crate::ui::{ErrorLine, Fa, Icon};
+use crate::ui::{ErrorLine, Icon, Nf};
 
 const VERSIONS_HELP: &str = "https://github.com/SilentSpud/tabby-web#building-the-tabby-app";
 /// localStorage key remembering a collapsed rail.
@@ -63,32 +63,32 @@ fn Main(state: SessionState) -> impl IntoView {
             <nav class="main-rail">
                 <img class="main-logo" src="/logo.svg" alt="Tabby" />
                 <button class="main-rail-btn main-rail-collapse" title=tr!("main.hide_rail") on:click=move |_| rail.hide()>
-                    <Fa i=Icon::ChevronLeft />
+                    <Nf i=Icon::ChevronLeft />
                 </button>
                 <div class="main-rail-spacer"></div>
                 <Show when=is_staff>
                     <a class="main-rail-btn" href="/admin" rel="external" title=tr!("main.admin")>
-                        <Fa i=Icon::Shield class="fa-lg" />
+                        <Nf i=Icon::Shield class="nf-lg" />
                     </a>
                 </Show>
                 <button class="main-rail-btn" title=tr!("main.manage_configs") on:click=move |_| config_open.set(true)>
-                    <Fa i=Icon::File class="fa-lg" />
+                    <Nf i=Icon::File class="nf-lg" />
                 </button>
                 <Show
                     when=logged_in
                     fallback=|| {
                         view! {
                             <a class="main-rail-btn main-rail-gap" href="/login" rel="external" title=tr!("main.log_in")>
-                                <Fa i=Icon::SignIn class="fa-lg" />
+                                <Nf i=Icon::SignIn class="nf-lg" />
                             </a>
                         }
                     }
                 >
                     <button class="main-rail-btn" title=tr!("main.settings") on:click=move |_| settings_open.set(true)>
-                        <Fa i=Icon::Gear class="fa-lg" />
+                        <Nf i=Icon::Gear class="nf-lg" />
                     </button>
                     <button class="main-rail-btn main-rail-gap" title=tr!("main.log_out") on:click=|_| browser::logout()>
-                        <Fa i=Icon::SignOut class="fa-lg" />
+                        <Nf i=Icon::SignOut class="nf-lg" />
                     </button>
                 </Show>
             </nav>
@@ -96,7 +96,7 @@ fn Main(state: SessionState) -> impl IntoView {
                 // A thin tab on the left edge, so a hidden rail can't lock anyone out of settings and logout
                 <Show when=move || rail.hidden()>
                     <button class="main-rail-peek" title=tr!("main.show_rail") on:click=move |_| rail.show()>
-                        <Fa i=Icon::ChevronRight />
+                        <Nf i=Icon::ChevronRight />
                     </button>
                 </Show>
                 // Serial profiles (Web Serial) and Ctrl+Shift+V; a cross-origin frame (APP_ORIGIN) gets neither by default
@@ -111,7 +111,7 @@ fn Main(state: SessionState) -> impl IntoView {
                 // F2: versions, not configs
                 <Show when=no_versions>
                     <div class="alert alert-warning">
-                        <Fa i=Icon::Warning />
+                        <Nf i=Icon::Warning />
                         <div>
                             {crate::i18n::before(&tr!("main.no_app"), "link")}
                             <a href=VERSIONS_HELP target="_blank" rel="noopener">{tr!("main.no_app_link")}</a>
@@ -121,7 +121,7 @@ fn Main(state: SessionState) -> impl IntoView {
                 </Show>
                 <Show when=move || ctx.missing.with(Option::is_some)>
                     <div class="alert alert-warning">
-                        <Fa i=Icon::Warning />
+                        <Nf i=Icon::Warning />
                         <div>
                             {crate::i18n::before(&tr!("main.missing_version"), "version")} {move || ctx.missing.get().unwrap_or_default()} {crate::i18n::after(&tr!("main.missing_version"), "version")}
                         </div>
@@ -129,7 +129,7 @@ fn Main(state: SessionState) -> impl IntoView {
                 </Show>
                 <Show when=move || ctx.show_app.get() && !logged_in()>
                     <div class="alert alert-warning">
-                        <Fa i=Icon::Save />
+                        <Nf i=Icon::Save />
                         <div>{crate::i18n::before(&tr!("main.save_hint"), "link")} <a href="/login" rel="external">{tr!("main.save_hint_link")}</a> {crate::i18n::after(&tr!("main.save_hint"), "link")}</div>
                     </div>
                 </Show>
