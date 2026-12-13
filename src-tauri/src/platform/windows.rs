@@ -6,7 +6,7 @@
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
 
-use windows::core::{Interface, HSTRING, PWSTR};
+use windows::core::{Interface, HSTRING};
 use windows::Win32::Foundation::{COLORREF, HWND};
 use windows::Win32::Storage::EnhancedStorage::PKEY_Title;
 use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0};
@@ -15,8 +15,8 @@ use windows::Win32::System::Variant::VT_LPWSTR;
 use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
-    DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, SetCurrentProcessExplicitAppUserModelID,
-    ShellLink,
+    DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, SHStrDupW,
+    SetCurrentProcessExplicitAppUserModelID, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, SetLayeredWindowAttributes, SetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
@@ -85,7 +85,8 @@ pub fn set_jump_list(exe: &str, categories: &[(&str, Vec<JumpItem<'_>>)]) -> win
                 let title = HSTRING::from(item.title);
                 link.SetDescription(&title)?;
                 let store: IPropertyStore = link.cast()?;
-                // A VT_LPWSTR borrowing `title`: SetValue copies it, and it is never cleared.
+                // `PROPVARIANT`'s Drop runs PropVariantClear, which CoTaskMemFrees `pwszVal`: it
+                // must own a CoTaskMem copy, never borrow `title` (that corrupted the heap).
                 let value = PROPVARIANT {
                     Anonymous: PROPVARIANT_0 {
                         Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
@@ -93,7 +94,7 @@ pub fn set_jump_list(exe: &str, categories: &[(&str, Vec<JumpItem<'_>>)]) -> win
                             wReserved1: 0,
                             wReserved2: 0,
                             wReserved3: 0,
-                            Anonymous: PROPVARIANT_0_0_0 { pwszVal: PWSTR(title.as_ptr() as *mut u16) },
+                            Anonymous: PROPVARIANT_0_0_0 { pwszVal: SHStrDupW(&title)? },
                         }),
                     },
                 };
