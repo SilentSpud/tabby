@@ -89,3 +89,12 @@ pub fn set_flag(session: bool, key: &str) {
     #[cfg(not(feature = "hydrate"))]
     let _ = (session, key);
 }
+
+pub fn clear_flag(session: bool, key: &str) {
+    #[cfg(feature = "hydrate")]
+    if let Some(s) = storage(session) {
+        let _ = s.remove_item(key);
+    }
+    #[cfg(not(feature = "hydrate"))]
+    let _ = (session, key);
+}
