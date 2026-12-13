@@ -14,6 +14,9 @@ pub enum CoreError {
     Invalid(BTreeMap<String, Vec<String>>),
     #[error("{0}")]
     Unavailable(String),
+    /// A conditional write found the row at another revision than the caller expected.
+    #[error("revision changed")]
+    RevisionChanged,
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 }

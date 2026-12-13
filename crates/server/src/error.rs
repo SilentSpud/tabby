@@ -11,6 +11,8 @@ use tabby_core::CoreError;
 pub enum ApiError {
     Detail(StatusCode, String),
     Fields(BTreeMap<String, Vec<String>>),
+    /// A body of another shape, such as upstream's `{"code": "revision_changed"}`.
+    Body(StatusCode, serde_json::Value),
     Internal(anyhow::Error),
 }
 
@@ -39,6 +41,9 @@ impl From<CoreError> for ApiError {
             CoreError::Forbidden => ApiError::forbidden("You do not have permission to perform this action."),
             CoreError::Invalid(fields) => ApiError::Fields(fields),
             CoreError::Unavailable(detail) => ApiError::Detail(StatusCode::SERVICE_UNAVAILABLE, detail),
+            CoreError::RevisionChanged => {
+                ApiError::Body(StatusCode::PRECONDITION_FAILED, json!({ "code": "revision_changed" }))
+            }
             other => ApiError::Internal(other.into()),
         }
     }
@@ -61,6 +66,7 @@ impl IntoResponse for ApiError {
         match self {
             ApiError::Detail(status, detail) => (status, Json(json!({ "detail": detail }))).into_response(),
             ApiError::Fields(fields) => (StatusCode::BAD_REQUEST, Json(fields)).into_response(),
+            ApiError::Body(status, body) => (status, Json(body)).into_response(),
             ApiError::Internal(e) => {
                 tracing::error!("request failed: {e:#}");
                 (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "detail": "A server error occurred." })))
