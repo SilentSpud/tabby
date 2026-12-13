@@ -9,6 +9,7 @@ import { Subject, lastValueFrom } from 'rxjs'
 import { ConfigService, HostAppService, HotkeysService, InjectorProvider, Platform, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
 import { ColorSchemePreview, LoginScriptsSettings, SearchPanel, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
+import { HighlightSettingsTab } from '../../tabby-terminal/src/components/highlightSettingsTab.component'
 import { EnvironmentEditor, LocalProfilesService, TerminalService } from 'tabby-local'
 import { parseCommandLine, quoteCommandLine } from '../../tabby-local/src/components/commandLineEditor.component'
 import { BOOTSTRAP_DATA } from './boot/boot'
@@ -68,12 +69,35 @@ describe('tabby-terminal / tabby-local plugins', () => {
         expect(injector.getAll(TerminalDecorator).length).toBeGreaterThan(0)
         expect(injector.getAll(TerminalColorSchemeProvider).length).toBeGreaterThan(0)
         const settingsIds = injector.getAll(SettingsTabProvider).map(p => p.id)
-        expect(settingsIds).toEqual(expect.arrayContaining(['terminal', 'terminal-appearance', 'terminal-color-scheme']))
+        expect(settingsIds).toEqual(expect.arrayContaining(['terminal', 'terminal-appearance', 'terminal-color-scheme', 'terminal-highlight']))
         expect(injector.get(ConfigService).store.terminal.frontend).toBe('xterm-webgl')
     })
 })
 
 describe('settings components', () => {
+    it('HighlightSettingsTab adds rules and flags unsafe regexes', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        const root = mount(injector, () => <HighlightSettingsTab />)
+        const buttons = () => [...root.querySelectorAll('button')]
+        // config.save() bumps the store's epoch asynchronously
+        const settle = async () => {
+            await new Promise(resolve => setTimeout(resolve, 10))
+            flush()
+        }
+        buttons().find(b => b.textContent?.includes('Add log level examples'))!.click()
+        await settle()
+        expect(config.store.terminal.highlight.rules).toHaveLength(4)
+        expect(root.querySelectorAll('.highlight-rule')).toHaveLength(4)
+
+        const pattern = root.querySelector<HTMLInputElement>('.highlight-rule input[type=text]')!
+        input(pattern, '(a+)+')
+        await settle()
+        expect(config.store.terminal.highlight.rules[0].pattern).toBe('(a+)+')
+        expect(pattern.classList.contains('is-invalid')).toBe(true)
+        expect(root.querySelector('.highlight-rule .text-danger')?.textContent).toContain('Nested repetition')
+    })
+
     it('LoginScriptsSettings adds and edits scripts through update()', async () => {
         const injector = await boot()
         const [options, setOptions] = createStore<LoginScriptsOptions>({ scripts: [] })

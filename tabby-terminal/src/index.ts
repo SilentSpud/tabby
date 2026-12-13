@@ -9,8 +9,9 @@ import { SettingsTabProvider } from 'tabby-settings'
 import { TerminalDecorator } from './api/decorator'
 import { TerminalContextMenuItemProvider } from './api/contextMenuProvider'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
-import { TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider } from './settings'
+import { TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider, HighlightSettingsTabProvider } from './settings'
 import { DebugDecorator } from './features/debug'
+import { HighlightDecorator } from './features/highlight/decorator'
 import { ZModemDecorator } from './features/zmodem'
 import { TerminalConfigProvider } from './config'
 import { TerminalHotkeyProvider } from './hotkeys'
@@ -36,11 +37,13 @@ export const terminalPlugin = definePlugin({
         { provide: SettingsTabProvider, useClass: AppearanceSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: ColorSchemeSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: TerminalSettingsTabProvider, multi: true },
+        { provide: SettingsTabProvider, useClass: HighlightSettingsTabProvider, multi: true },
 
         { provide: ConfigProvider, useClass: TerminalConfigProvider, multi: true },
         { provide: HotkeyProvider, useClass: TerminalHotkeyProvider, multi: true },
         { provide: TerminalDecorator, useClass: ZModemDecorator, multi: true },
         { provide: TerminalDecorator, useClass: DebugDecorator, multi: true },
+        { provide: TerminalDecorator, useClass: HighlightDecorator, multi: true },
 
         { provide: CommandProvider, useExisting: TerminalCommandProvider, multi: true },
 
@@ -67,6 +70,7 @@ export * from './api/middleware'
 export * from './session'
 export { MultifocusService } from './services/multifocus.service'
 export { DefaultColorSchemes }
+export type { HighlightRule, HighlightConfig } from './features/highlight/rules'
 export type { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
 
 // Views and components (Solid). The `...Component` aliases keep the names the

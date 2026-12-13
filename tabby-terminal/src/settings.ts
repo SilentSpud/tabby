@@ -4,6 +4,7 @@ import { Injectable, TranslateService, type ViewComponent } from 'tabby-core'
 import { AppearanceSettingsTab } from './components/appearanceSettingsTab.component'
 import { TerminalSettingsTab } from './components/terminalSettingsTab.component'
 import { ColorSchemeSettingsTab } from './components/colorSchemeSettingsTab.component'
+import { HighlightSettingsTab } from './components/highlightSettingsTab.component'
 
 /** @hidden */
 @Injectable()
@@ -46,5 +47,19 @@ export class TerminalSettingsTabProvider extends SettingsTabProvider {
 
     getComponentType (): ViewComponent {
         return TerminalSettingsTab
+    }
+}
+
+/** @hidden */
+@Injectable()
+export class HighlightSettingsTabProvider extends SettingsTabProvider {
+    id = 'terminal-highlight'
+    icon = 'highlighter'
+    title = this.translate.instant('Highlighting')
+
+    constructor (private translate: TranslateService) { super() }
+
+    getComponentType (): ViewComponent {
+        return HighlightSettingsTab
     }
 }
