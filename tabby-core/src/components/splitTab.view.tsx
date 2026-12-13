@@ -152,10 +152,11 @@ function SplitTabSpanner (props: { parent: SplitTabComponent, spanner: SplitSpan
         }
 
         document.addEventListener('mouseup', offHandler, { passive: true })
-        parentElement.addEventListener('mousemove', dragHandler)
+        // The overlay takes no pointer events, so moves over the panes only reach the document
+        document.addEventListener('mousemove', dragHandler)
         cleanupDrag = () => {
             document.removeEventListener('mouseup', offHandler)
-            parentElement.removeEventListener('mousemove', dragHandler)
+            document.removeEventListener('mousemove', dragHandler)
             cleanupDrag = null
         }
     }
