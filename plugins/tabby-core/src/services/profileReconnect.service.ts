@@ -1,4 +1,4 @@
-import { Observable, Subject, debounceTime, merge } from 'rxjs'
+import { Observable, Subject, Subscription, debounceTime, merge } from 'rxjs'
 import { Injectable } from '../di'
 import { SplitTabComponent } from '../components/splitTab.component'
 import { Logger, LogService } from './log.service'
@@ -17,7 +17,9 @@ const OPEN_PROFILES_KEY = 'openProfiles'
 export class ProfileReconnectService {
     /** Set once restore() has read the last session's list, which saving earlier would overwrite */
     private enabled = false
+    private destroyed = false
     private runningChanged = new Subject<void>()
+    private subscription: Subscription
     private logger: Logger
 
     constructor (
@@ -26,7 +28,12 @@ export class ProfileReconnectService {
         log: LogService,
     ) {
         this.logger = log.create('profileReconnect')
-        merge(app.tabsChanged$, this.runningChanged as Observable<void>).pipe(debounceTime(1000)).subscribe(() => this.save())
+        this.subscription = merge(app.tabsChanged$, this.runningChanged as Observable<void>).pipe(debounceTime(1000)).subscribe(() => this.save())
+    }
+
+    ngOnDestroy (): void {
+        this.destroyed = true
+        this.subscription.unsubscribe()
     }
 
     /** For providers whose profiles run without a tab ([[ProfileProvider.getRunningProfileIds]]) */
@@ -52,7 +59,8 @@ export class ProfileReconnectService {
     }
 
     save (): void {
-        if (this.enabled) {
+        // restore() can still be awaiting a launch when the window's injector goes away
+        if (this.enabled && !this.destroyed) {
             window.localStorage[OPEN_PROFILES_KEY] = JSON.stringify(this.getOpenProfileIds())
         }
     }
@@ -64,6 +72,9 @@ export class ProfileReconnectService {
         const open = new Set(this.getOpenProfileIds())
         const profiles = await this.profiles.getProfiles()
         for (const id of saved) {
+            if (this.destroyed) {
+                return
+            }
             const stored = profiles.find(x => x.id === id)
             if (!stored || open.has(id)) {
                 continue

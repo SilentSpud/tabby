@@ -87,6 +87,24 @@ describe('ProfileReconnectService', () => {
         expect(warn).toHaveBeenCalledWith('Could not reconnect', 'shell', expect.any(Error))
     })
 
+    it('stops once its injector is destroyed, even mid-restore', async () => {
+        vi.useFakeTimers()
+        window.localStorage.openProfiles = JSON.stringify(['shell', 'tunnels'])
+        const { service, app, launched, profiles } = create()
+        const getProviders = vi.spyOn(profiles, 'getProviders')
+        profiles.launchProfile.mockImplementationOnce(async (p: any) => {
+            launched.push(p.id)
+            service.ngOnDestroy()
+        })
+        await service.restore()
+        expect(launched).toEqual(['shell'])
+        getProviders.mockClear()
+        app.tabsChanged$.next()
+        await vi.advanceTimersByTimeAsync(1500)
+        // Providers live in the destroyed injector
+        expect(getProviders).not.toHaveBeenCalled()
+    })
+
     it('ignores a list that is not one', async () => {
         window.localStorage.openProfiles = '{"broken"'
         const { service, launched } = create()
