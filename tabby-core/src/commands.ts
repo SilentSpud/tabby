@@ -170,7 +170,7 @@ export class CoreCommandProvider extends CommandProvider {
                 weight: 99,
                 group: 'core:close',
                 run: tab.effectivelyPinned ? undefined : async () => {
-                    tab.destroy()
+                    this.app.closePane(tab)
                 },
             })
 
@@ -182,9 +182,7 @@ export class CoreCommandProvider extends CommandProvider {
                     weight: 99.1,
                     group: 'core:close',
                     run: async () => {
-                        for (const t of this.app.tabs.filter(x => x !== tab)) {
-                            this.app.closeTab(t, true)
-                        }
+                        this.app.closeTabs(this.app.tabs.filter(x => x !== tab))
                     },
                 },
                 {
@@ -194,9 +192,7 @@ export class CoreCommandProvider extends CommandProvider {
                     weight: 99.2,
                     group: 'core:close',
                     run: async () => {
-                        for (const t of this.app.tabs.slice(this.app.tabs.indexOf(tab) + 1)) {
-                            this.app.closeTab(t, true)
-                        }
+                        this.app.closeTabs(this.app.tabs.slice(this.app.tabs.indexOf(tab) + 1))
                     },
                 },
                 {
@@ -206,9 +202,7 @@ export class CoreCommandProvider extends CommandProvider {
                     weight: 99.3,
                     group: 'core:close',
                     run: async () => {
-                        for (const t of this.app.tabs.slice(0, this.app.tabs.indexOf(tab))) {
-                            this.app.closeTab(t, true)
-                        }
+                        this.app.closeTabs(this.app.tabs.slice(0, this.app.tabs.indexOf(tab)))
                     },
                 }])
             }
@@ -365,7 +359,9 @@ export class CoreCommandProvider extends CommandProvider {
                     label: this.translate.instant('Close focused pane'),
                     locations: [],
                     hotkey: 'close-pane',
-                    run: tab.effectivelyPinned ? undefined : async () => tab.destroy(),
+                    run: tab.effectivelyPinned ? undefined : async () => {
+                        this.app.closePane(tab)
+                    },
                 })
                 if (split.getAllTabs().length > 1) {
                     const paneActions: [string, string, () => void][] = [

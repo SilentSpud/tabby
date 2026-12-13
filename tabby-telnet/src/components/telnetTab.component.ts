@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, Platform, TabCloseContext, TabView } from 'tabby-core'
+import { _, Injectable, Injector, Platform, TabCloseContext, TabCloseResult, TabView } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { TelnetProfile, TelnetSession } from '../session'
 import { TelnetTabView } from './telnetTab.view'
@@ -63,7 +63,7 @@ export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetPr
         }
     }
 
-    async canClose (context?: TabCloseContext): Promise<boolean> {
+    async canClose (context?: TabCloseContext): Promise<TabCloseResult> {
         if (!this.session?.open) {
             return true
         }

@@ -63,6 +63,16 @@ describe('TabHeader', () => {
         expect(onClick).not.toHaveBeenCalled()
     })
 
+    it('hides the close button on inactive tabs only when asked, keeping its space', () => {
+        const button = (active: boolean, terminal: Record<string, unknown>) => {
+            mounted?.dispose()
+            return render(active, terminal).header.querySelector<HTMLElement>('.btn-tab-close')!.style.visibility
+        }
+        expect(button(false, {})).toBe('')
+        expect(button(false, { hideCloseButtonOnInactiveTabs: true })).toBe('hidden')
+        expect(button(true, { hideCloseButtonOnInactiveTabs: true })).toBe('')
+    })
+
     it('honours hideTabOptionsButton on the active tab', () => {
         const { header } = render(true, { hideTabOptionsButton: true })
         expect(header.querySelector('.btn-tab-options')).toBeNull()

@@ -19,14 +19,14 @@ function tabs (count: number, response: number) {
 describe('SSH tab close prompt', () => {
     it('keeps two buttons for a single tab', async () => {
         const { tabs: [tab], boxes } = tabs(1, 0)
-        expect(await tab.canClose()).toBe(true)
+        expect(await tab.canClose()).toBe('confirmed')
         expect(boxes[0].message).toBe('Disconnect from h0?')
         expect(boxes[0].buttons).toEqual(['Disconnect', 'Do not close'])
     })
 
     it('asks once when "Disconnect all" is chosen in a group close', async () => {
         const { tabs: group, boxes } = tabs(3, 1)
-        expect(await canCloseTabs(group)).toBe(true)
+        expect(await canCloseTabs(group)).toBe('confirmed')
         expect(boxes).toHaveLength(1)
         expect(boxes[0].buttons).toEqual(['Disconnect', 'Disconnect all', 'Do not close'])
         expect(boxes[0].cancelId).toBe(2)
@@ -34,7 +34,7 @@ describe('SSH tab close prompt', () => {
 
     it('asks for each tab on "Disconnect", and stops at "Do not close"', async () => {
         const each = tabs(3, 0)
-        expect(await canCloseTabs(each.tabs)).toBe(true)
+        expect(await canCloseTabs(each.tabs)).toBe('confirmed')
         expect(each.boxes.map(x => x.message)).toEqual(['Disconnect from h0?', 'Disconnect from h1?', 'Disconnect from h2?'])
 
         const cancel = tabs(3, 2)

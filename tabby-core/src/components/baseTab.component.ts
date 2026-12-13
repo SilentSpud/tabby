@@ -4,7 +4,7 @@ import { RecoveryToken } from '../api/tabRecovery'
 import type { TabTransfer } from '../api/tabTransfer'
 import { BaseComponent } from './base.component'
 import { ConfigService } from '../services/config.service'
-import type { TabCloseContext } from '../tabClose'
+import type { TabCloseContext, TabCloseResult } from '../tabClose'
 import { Version } from '../reactive'
 import { TabHostView, TabView, createTabHostView } from './tabHost'
 
@@ -281,10 +281,11 @@ export abstract class BaseTabComponent extends BaseComponent {
     }
 
     /**
-     * Return false to prevent the tab from being closed. `context` is shared by the tabs of
-     * one window or split close
+     * Return false to prevent the tab from being closed, or `'confirmed'` once your own prompt
+     * has asked the user, so they aren't asked again. `context` is shared by the tabs of one
+     * window or split close
      */
-    async canClose (_context?: TabCloseContext): Promise<boolean> {
+    async canClose (_context?: TabCloseContext): Promise<TabCloseResult> {
         return true
     }
 

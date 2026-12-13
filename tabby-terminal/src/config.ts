@@ -36,6 +36,8 @@ export class TerminalConfigProvider extends ConfigProvider {
             hideTabIndex: false,
             showTabProfileIcon: false,
             hideCloseButton: false,
+            hideCloseButtonOnInactiveTabs: false,
+            doubleClickClosesInactiveTabs: false,
             hideTabOptionsButton: false,
             rightClick: 'menu',
             rightClickSelectsWord: false,
