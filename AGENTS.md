@@ -80,7 +80,8 @@ Settings come from the environment, read once in `Settings::from_env` (`crates/c
 nothing else calls `std::env::var`. A new variable goes there, then in the README's environment table, the commented
 examples in `docker-compose.yml`, and `docs/DEPLOYMENT.md` where it concerns deployment - in the same commit.
 Booleans go through `parse_bool`. A variable that stops doing anything goes into `ignored` so startup warns about
-it. Never commit a real secret, `.env`, or a build in `public/tabby-app/`.
+it, and its rows leave the docs in the same commit: a stale row is worse than a missing one, because it reads as
+supported.
 
 ### Adding an auth provider
 
@@ -116,6 +117,27 @@ point at without saying why in the commit body. A user may only ever read or wri
 ownership in every query an endpoint touches. Admin server functions take session auth only, never a sync token,
 and every admin mutation writes its audit row in the same transaction.
 
+## Nothing private is committed
+
+No real secret, `.env`, `app-dist/` download, `*.sqlite3` database, or `public/bridge/` and `public/tabby-app/`
+build output. Fixtures use the made-up users and tokens of `contract/seed.py`, never a real account's config,
+token or email.
+
+## Tests
+
+`cargo test --workspace` from the root; add `--no-fail-fast` when hunting failures, or one failing test binary
+hides the ones after it. A bug fix comes with the test that would have caught it. Not obvious from the suites:
+
+- **The contract fixtures are the contract, not a snapshot.** `tests/fixtures/contract/` was recorded from Django
+  and `tests/replay.rs` checks the router against the cases enabled in `tests/replay/enabled/*.txt`. When one
+  fails, fix the Rust side. A behaviour changed on purpose stays disabled there and gets its own test against
+  `fixtures/bugs/<id>.json` (`tests/replay/README.md`).
+- **Bind test listeners to `127.0.0.1:0`.** On the maintainer's Windows PC fixed ports can fall in Windows'
+  reserved range.
+- **`e2e_serve` is `#[ignore]`d on purpose:** `bun run --cwd bridge test:e2e` starts it for Playwright.
+- MariaDB and Postgres run only when `TABBY_TEST_*_DATABASES` is set; a SQLite-only pass says nothing about them.
+  When only SQLite ran, say so.
+
 ## Branches
 
 `{type}/{slug}`: the type of change, a slash, then a short kebab-case slug naming the subject of the work. The types
@@ -123,15 +145,19 @@ are `feat`, `fix`, `update`, `docs`, `ci`, `deps`, `test` and `chore`. The type 
 the slug from the subject, never a date - `deps/` is the one exception (`deps/refresh-2026-12`). A bare slug is
 wrong even when it describes the work well.
 
-A branch that grows a second subject is renamed with `git branch -m` so the name still covers everything on it.
-Never a tool- or session-derived name (`claude/...`, `claude-...`): rename it before anything is pushed, and in a
-worktree rename it as the first step. `main` is the long-lived branch. Anything offered upstream goes from its own branch, pushed to `github` and proposed to `upstream` from
-there, because upstream pull requests have to come from a GitHub fork.
+`feat/gitlab-login`, `fix/sync-token-scope` and `docs/deployment-guide` are the shape.
+
+A branch that grows a second subject is renamed with `git branch -m` so the name still covers everything on it;
+the type usually survives and the slug widens. Check `git branch --show-current` against the pattern before the
+first push. Never a tool- or session-derived name (`claude/...`, `claude-...`): rename it before anything is
+pushed, and in a worktree rename it as the first step. `main` is the long-lived branch. Anything offered upstream
+goes from its own branch, pushed to `github` and proposed to `upstream` from there, because upstream pull requests
+have to come from a GitHub fork.
 
 ## Commits
 
-A short imperative subject; the body says what changed and why. Squash commits where reasonable: one commit per
-change rather than a trail of fixups.
+A short imperative subject; the body says what changed and why, and gives the reason for any new dependency.
+Squash commits where reasonable: one commit per change rather than a trail of fixups.
 
 Never add a `Co-Authored-By` trailer to a commit message, nor any other line crediting an AI tool or service, in a
 commit or a pull request description. That includes `Claude-Session:` links and "Generated with Claude Code" lines,
@@ -142,7 +168,8 @@ Version bumps go through `bumpversion` (`.bumpversion.cfg`), which updates the w
 
 ## Comments
 
-Terse. One line is the median here and three is already long - match that in Python, TypeScript, Pug and shell
-alike. Explain *why*: a provider's quirk, a constraint, a decision that reads as a mistake without it. Never restate
-what the line does, and leave code that holds no surprise uncommented. Prefer tightening an existing comment to
-adding one beside it.
+Terse. One line is the median here and three is already long - match that in every language, workflows and shell
+included. Explain *why*: a provider's quirk, Django behaviour being matched, a constraint, a decision that reads as
+a mistake without it. Point at the plan section rather than repeating it (`(plan §3.6)`). Never restate what the
+line does, and leave code that holds no surprise uncommented. Prefer tightening an existing comment to adding one
+beside it. The long explanation goes in the commit body.
