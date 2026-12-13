@@ -1,0 +1,50 @@
+# Every setting set, to render each branch of the templates
+replicaCount: 2
+secretKey: not-a-real-key
+database:
+  url: mysql://tabby:not-a-real-password@mariadb:3306/tabby
+existingSecret: tabby-web-extra
+config:
+  debug: false
+  frontendUrl: https://tabby.example.com
+  backendUrl: https://api.tabby.example.com
+  corsExtraUrl: https://tabby.example.com
+  sessionCookieDomain: tabby.example.com
+  appOrigin: https://app.tabby.example.com
+  siteOrigin: https://tabby.example.com
+  httpHeaderTimeout: 30
+  httpBodyTimeout: 0
+  hstsMaxAge: 31536000
+  hstsIncludeSubdomains: true
+  cspGatewaySources: "wss://gw.example.com"
+  trustedProxies: "10.0.0.0/8"
+  forwardAuthHeader: Remote-User
+  localLogin: true
+  githubEligibleSponsorships: "sponsor-a,sponsor-b"
+  githubSponsorsMinPayment: "5"
+  rustLog: debug
+gateway:
+  tlsInsecure: false
+  requireLogin: true
+  authSecret: gateway-tls
+  authCaKey: ca.pem
+  authCertificateKey: tls.crt
+  authKeyKey: tls.key
+auth:
+  github: {key: gh-key, secret: gh-secret}
+  gitlab: {key: gl-key, secret: gl-secret, apiUrl: https://gitlab.example.com}
+  google: {key: g-key, secret: g-secret}
+  microsoftGraph: {key: ms-key, secret: ms-secret}
+  azureadTenant: {key: az-key, secret: az-secret, tenantId: tenant}
+  auth0: {domain: example.auth0.com, key: a0-key, secret: a0-secret, groupsClaim: groups}
+  oidc: {endpoint: https://sso.example.com, key: oidc-key, secret: oidc-secret, name: SSO, groupsClaim: groups}
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  tls:
+    - secretName: tabby-tls
+      hosts: [tabby.example.com]
+resources:
+  requests: {cpu: 50m, memory: 64Mi}

@@ -1,0 +1,46 @@
+[package]
+name = "tabby-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tabby"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+clap.workspace = true
+dotenvy.workspace = true
+futures.workspace = true
+http.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+leptos.workspace = true
+reqwest.workspace = true
+rpassword.workspace = true
+sea-orm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tabby-app = { workspace = true, features = ["ssr"] }
+tabby-core.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tower.workspace = true
+tracing-subscriber.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+jsonwebtoken.workspace = true
+rcgen.workspace = true
+regex = "1.12.2"
+rustls.workspace = true
+tempfile.workspace = true
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
+wiremock.workspace = true

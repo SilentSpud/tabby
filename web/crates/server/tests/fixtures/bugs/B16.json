@@ -1,0 +1,23 @@
+{
+  "id": "B16",
+  "title": "Config content loses its leading and trailing whitespace",
+  "reproduced": false,
+  "observed": {
+    "request": {
+      "method": "PATCH",
+      "path": "/api/1/configs/1",
+      "auth": "bearer alice",
+      "body": {
+        "content": "banner: |+\n  keep trailing whitespace  \n\n"
+      }
+    },
+    "status": 200,
+    "content": "banner: |+\n  keep trailing whitespace"
+  },
+  "expected": {
+    "status": 200,
+    "content": "banner: |+\n  keep trailing whitespace  \n\n",
+    "rule": "content is stored and returned exactly as sent; name is still trimmed"
+  },
+  "note": "From the code, as upstream Eugeny/tabby-web#155 found it: ConfigSerializer's content is a DRF CharField, which trims by default, so a YAML `|+` block scalar's trailing lines are lost on every sync"
+}

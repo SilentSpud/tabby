@@ -1,0 +1,19 @@
+{
+  "variant": "same-origin",
+  "case": "logout-anonymous",
+  "client": "c1",
+  "request": {
+    "method": "POST",
+    "path": "/api/1/auth/logout"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "x-frame-options": "DENY",
+      "vary": "Origin, Cookie",
+      "allow": "POST, OPTIONS",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff"
+    }
+  }
+}
