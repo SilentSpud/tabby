@@ -887,17 +887,5 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Popup>
         }</Show>
-
-        <div class='sidebar-plus-footer'>
-            <div class='sidebar-plus-footer-brand no-wrap'>
-                <a class='footer-name' onClick={e => ctrl.openExternalLink(ctrl.repositoryUrl, e)} title={t('Open the project repository')} href='#'>better-sidebar</a>
-                <span class='footer-by'> by </span>
-                <a class='footer-by-author' onClick={e => ctrl.openExternalLink(ctrl.authorUrl, e)} title={t('Open the author profile on GitHub')} href='#'>TooMuhtsh</a>
-                <span class='footer-version'>v{ctrl.pluginVersion}</span>
-            </div>
-            <a class='sidebar-plus-gear' onClick={() => ctrl.openPluginSettings()} title={t('Better Sidebar settings')} href='#'>
-                <div class='fa fa-fw fas fa-cog' />
-            </a>
-        </div>
     </div>
 }

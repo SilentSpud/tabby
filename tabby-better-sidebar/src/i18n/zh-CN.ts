@@ -91,8 +91,8 @@ const zh_CN: Record<string, string> = {
         '无法发送 {total} 个文件中的 {failed, plural, other {# 个}}',
 
     // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Better Sidebar':
-        '已禁用向外拖拽文件夹——可在 设置 → Better Sidebar 中启用',
+    'Dragging folders out is disabled — enable it in Settings → Sidebar':
+        '已禁用向外拖拽文件夹——可在 设置 → 侧边栏 中启用',
 
     // sftpBrowser.component.ts — receiveMove()
     '{name} cannot be moved into itself': '{name} 不能移动到自身',
@@ -399,7 +399,6 @@ const zh_CN: Record<string, string> = {
     'Delete the workspace': '删除工作区',
     'Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.':
         '删除“{name}”？隐藏的配置和文件夹将在其它工作区中重新可见。此操作不可撤销。',
-    'Better Sidebar settings': '侧边栏+ 设置',
 
     // sidebarTree.component.ts — snippets notices, workspaces, pinned group
     'Variables to fill in on "{name}"': '“{name}”上待填写的变量',
@@ -550,7 +549,7 @@ const zh_CN: Record<string, string> = {
     'One row per pane, not per tab.': '每个窗格一行，而非每个标签页。',
     'Open SSH connections, at the top or bottom of the sidebar.': '打开的 SSH 连接，位于侧边栏顶部或底部。',
     'Position in the sidebar': '在侧边栏中的位置',
-    'At the bottom, the block sits under the profiles and above the footer.': '位于底部时，该区块显示在配置列表下方、底栏上方。',
+    'At the bottom, the block sits under the profiles.': '位于底部时，该区块显示在配置列表下方。',
     'At the top': '顶部',
     'At the bottom': '底部',
     'Latency probe, in seconds': '延迟探测，单位秒',
@@ -662,12 +661,10 @@ const zh_CN: Record<string, string> = {
     'More': '更多',
 
     // settingsTab.component.ts — Seitenkopf, dem von Better Vault nachgebildet
-    'Enhanced connection sidebar': '增强的连接侧边栏',
+    'Sidebar': '侧边栏',
     'Every block below can be switched off; the sidebar itself can too.': '下面的每个区块都可以关闭；侧边栏本身也可以。',
 
     // sidebarTree.component.pug — outbound links in the footer
-    'Open the project repository': '打开项目仓库',
-    'Open the author profile on GitHub': '在 GitHub 上打开作者主页',
 
     // Toasts, dialogs and captions that used to be hard-coded in French —
     // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,
@@ -701,9 +698,9 @@ const zh_CN: Record<string, string> = {
     'active sessions, SFTP and tunnels': '活动会话、SFTP 和隧道',
     'the SFTP panel': 'SFTP 面板',
     'profile creation and editing': '配置的创建和编辑',
-    'Insert a line break (Better Sidebar)': '插入换行（Better Sidebar）',
-    'Filter the profiles (Better Sidebar)': '过滤配置（Better Sidebar）',
-    'Show or hide the sidebar (Better Sidebar)': '显示或隐藏侧边栏（Better Sidebar）',
+    'Insert a line break': '插入换行',
+    'Filter the sidebar profiles': '过滤侧边栏配置',
+    'Show or hide the sidebar': '显示或隐藏侧边栏',
     'here': '此处',
     'folder': '文件夹',
     'profile': '配置',

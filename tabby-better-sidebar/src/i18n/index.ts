@@ -5,7 +5,7 @@ import { Injectable, TranslateService } from 'tabby-core'
  * Plugin UI translations, grafted onto Tabby's own mechanism.
  *
  * Same design as tabby-better-vault's I18nService — the contract is
- * DUPLICATED between the Better plugins, like betterPanel.ts, never shared
+ * DUPLICATED between the Better plugins, never shared
  * through an npm import. The hard-won rules it encodes (all measured on the
  * vault, see its src/i18n/index.ts for the full rationale):
  *

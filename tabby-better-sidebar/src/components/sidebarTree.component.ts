@@ -1,13 +1,9 @@
-// Shown in the footer bar. Imported from package.json (resolveJsonModule) so it
-// tracks the real version at every bump rather than a hand-kept copy.
-import { version as PLUGIN_VERSION } from '../../package.json'
 import FuzzySearch from 'fuzzy-search'
 import { merge, Subscription, timer } from 'rxjs'
 import {
     Inject,
     Optional,
     Injectable,
-    Injector,
     ModalService,
     moveItemInArray,
     SETTINGS_TAB,
@@ -34,6 +30,7 @@ import {
 } from 'tabby-core'
 import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabComponent } from '../host'
 import { settingsTabRequest } from './settingsTab.component.tsx'
+import { SIDEBAR_SETTINGS_TAB_ID } from '../settings'
 import type { SidebarPlusSftpComponent } from './sftpPanel.component'
 import { SnippetsModal, SnippetsModalResult } from './snippetsModal.component.tsx'
 import { NoteModal } from './noteModal.component.tsx'
@@ -67,7 +64,6 @@ import { buildPayload, countPayload, describePurge, isEmptyReport, parsePayload,
 import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniqueWorkspaceName } from '../workspaceShare'
 import { formatTunnel, tunnelKey } from '../tunnels'
 import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTags'
-import { BetterPanelContribution, electBetterPanelHost, SIDEBAR_PANEL_TOKEN } from '../betterPanel'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
 import { clampInViewport } from '../viewport'
@@ -179,11 +175,6 @@ interface ActiveSession {
  */
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
-    /** Shown in the footer bar next to the plugin name. */
-    readonly pluginVersion = PLUGIN_VERSION
-    /** Footer links. Constants rather than template literals: the template must not compute (piège #54). */
-    readonly repositoryUrl = 'https://github.com/TooMuhtsh/tabby-better-sidebar'
-    readonly authorUrl = 'https://github.com/TooMuhtsh?tab=repositories'
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
     /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Actifs" tab is on — see setRootGroups(). */
     rootGroups: PartialProfileGroup<ProfileGroup>[] = []
@@ -582,7 +573,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // is seen. See notices.service.ts.
         private notices: SidebarPlusNoticesService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
-        private injector: Injector,
         private transfers: SidebarPlusTransfersService,
         private i18n: SidebarPlusI18nService,
         private sftpView: SidebarPlusSftpViewService,
@@ -5787,42 +5777,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         if (result.action === 'library') {
             settingsTabRequest.section = 'snippets'
-            this.openPluginSettings()
+            this.openSettingsTab(SIDEBAR_SETTINGS_TAB_ID)
             return
         }
         await this.runSnippet(result.snippet, profile)
     }
 
-    /**
-     * Opens one of the footer's outbound links in the user's browser.
-     *
-     * `platform.openExternal()`, never a plain `href`: an anchor left to
-     * navigate would replace the whole Electron window with the target page,
-     * taking every open session down with it. Same call the tunnel rows make.
-     */
-    openExternalLink (url: string, event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        this.platform.openExternal(url)
-    }
-
-    /**
-     * Opens the plugin's settings tab, resolving whichever tab id currently
-     * hosts it — 'better-tabby' when the "Better *" family is unified,
-     * 'better-sidebar' when this plugin is alone. Never hardcode the id (see
-     * `electBetterPanelHost()`); callers that want a specific section set
-     * `SidebarPlusSettingsTabComponent.requestedSection` first.
-     */
-    openPluginSettings (): void {
-        const election = electBetterPanelHost(this.injector)
-        if (election.unified) {
-            // Whichever plugin hosts the panel reads this at construction
-            // and pre-selects our tab, so a section request above lands
-            // even when the vault carries the settings.
-            this.injector.get<BetterPanelContribution>(SIDEBAR_PANEL_TOKEN as any).openRequested = true
-        }
-        this.openSettingsTab(election.settingsTabId)
-    }
 
     /**
      * Writes a snippet into the profile's session.

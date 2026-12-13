@@ -1,8 +1,8 @@
 <div align="center">
 
-# 📁 tabby-better-sidebar
+# 📁 La barre latérale
 
-**Sidebar de connexions enrichie pour [Tabby](https://github.com/SilentSpud/tabby)** — favoris
+**La barre latérale de connexions intégrée à Tabby** (`tabby-better-sidebar`) — favoris
 épinglés, statut de connexion en direct, glisser-déposer, et un explorateur
 SFTP contextuel qui vit *dans* la sidebar plutôt que dans un panneau docké à
 part.
@@ -10,43 +10,22 @@ part.
 [English](README.md) · **Français**
 
 [![License: MIT](https://img.shields.io/github/license/TooMuhtsh/tabby-better-sidebar?color=0d9488)](LICENSE)
-[![Part of Better Tabby](https://img.shields.io/badge/part%20of-Better%20Tabby-0d9488)](#-better-tabby-la-famille-de-plugins)
 
 </div>
 
 ---
 
-Tabby possède une sidebar de profils native, mais elle n'est pas exportée pour
-qu'un plugin tiers puisse la réutiliser. Ce plugin la reconstruit et y ajoute
-les favoris épinglés, le statut de connexion en direct, le glisser-déposer
+À l'origine le plugin tiers Better Sidebar, c'est désormais la seule sidebar
+livrée avec Tabby. Elle offre les favoris épinglés, le statut de connexion en direct, le glisser-déposer
 entre dossiers, des espaces de travail nommés, la gestion des tunnels SSH, des
 snippets, des notes, et un explorateur SFTP complet qui occupe l'espace de la
 sidebar et suit l'onglet SSH ayant le focus.
 
-**Chaque bloc est indépendant, et chacun se désactive** depuis l'onglet de
-réglages du plugin — si vous n'utilisez jamais les tunnels SSH ni les espaces
+**Chaque bloc est indépendant, et chacun se désactive** depuis **Paramètres →
+Barre latérale** — si vous n'utilisez jamais les tunnels SSH ni les espaces
 de travail, éteignez ces deux-là et la sidebar s'allège d'autant. Rien n'est
 supprimé pour autant : vos favoris, espaces de travail et snippets restent
 exactement où ils sont, ils cessent simplement d'être affichés.
-
-## 🧩 Better Tabby, la famille de plugins
-
-Ce plugin est l'une des deux moitiés de **Better Tabby**, une petite famille de
-plugins indépendants qui partagent un seul onglet de réglages au lieu d'en
-disperser plusieurs :
-
-| | Plugin | Apporte |
-|---|---|---|
-| 📁 | **tabby-better-sidebar** *(ce dépôt)* | Favoris épinglés, statut de connexion en direct, glisser-déposer, espaces de travail, explorateur SFTP contextuel |
-| 🔐 | **[tabby-better-vault](https://github.com/TooMuhtsh/tabby-better-vault)** | Déverrouillage automatique du coffre-fort via le trousseau du système |
-
-**Aucun des deux n'a besoin de l'autre.** N'installez que celui-ci et il se
-comporte exactement comme si l'autre n'existait pas — son propre onglet de
-réglages, rien de partagé. Installez les deux, et ils élisent l'un d'entre eux
-pour porter un unique onglet **Better Tabby**, chacun continuant d'y rendre sa
-propre page. Aucune dépendance npm entre les deux dépôts, aucun code commun :
-juste un petit contrat de chaîne (`BetterPanelContribution:<id>`) que chaque
-plugin reconnaît de son côté.
 
 ## ✨ L'arbre des profils
 
@@ -200,8 +179,7 @@ l'anglais.
 - <kbd>Alt</kbd>+<kbd>B</kbd> masque la sidebar et la fait revenir, sans rien
   fermer — vues SFTP ouvertes, filtre et sélection sont toujours là. Le
   raccourci se change dans **Paramètres → Raccourcis**
-- Un onglet de réglages dédié dans les paramètres de Tabby (partagé sous
-  **Better Tabby** quand le plugin vault est également installé)
+- Un onglet **Barre latérale** dans les paramètres de Tabby
 
 ## 📦 Installation
 
@@ -226,8 +204,7 @@ Puis relancer Tabby entièrement.
 
 ## ⚙️ Configuration
 
-Tout se règle dans **Paramètres → Better Sidebar** (ou **Better Tabby → 📁
-Sidebar** si `tabby-better-vault` est également installé), réparti entre
+Tout se règle dans **Paramètres → Barre latérale**, réparti entre
 *Général*, *Fonctionnalités* et *Snippets*. Sur le disque, les réglages vivent
 sous `sidebarPlus` dans le `config.yaml` de Tabby.
 
@@ -240,7 +217,7 @@ sous `sidebarPlus` dans le `config.yaml` de Tabby.
 |---|---|---|
 | `enabled` | `true` | Affiche la sidebar. Éteinte, elle disparaît sans rien désinstaller ; cette page de réglages reste accessible |
 | `showActiveSessions` | `true` | Connexions SSH ouvertes, en haut de la sidebar |
-| `activeSessionsPosition` | `top` | Place des sessions actives, `top` ou `bottom` (sous les profils, au-dessus du pied de sidebar) |
+| `activeSessionsPosition` | `top` | Place des sessions actives, `top` ou `bottom` (sous les profils) |
 | `showRecentProfiles` | `false` | Les cinq profils lancés le plus récemment |
 | `showTunnels` | `true` | Panneau de redirection de ports et badges sur les profils |
 | `showWorkspaces` | `true` | Barre des espaces de travail, au-dessus de la liste |
@@ -331,10 +308,6 @@ Relancer Tabby entièrement après chaque reconstruction — recharger la fenêt
 suffit pas, l'état du chargeur de plugins étant global au processus.
 
 ## Voir aussi
-
-[**tabby-better-vault**](https://github.com/TooMuhtsh/tabby-better-vault) — le
-plugin frère, voir [Better Tabby](#-better-tabby-la-famille-de-plugins)
-ci-dessus.
 
 [**Documentation de gouvernance IA**](https://toomuhtsh.github.io/tabby-better-sidebar/.AIRules/README.html) —
 ce plugin est développé avec un assistant IA sous une charte de gouvernance

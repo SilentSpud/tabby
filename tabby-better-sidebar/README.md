@@ -1,48 +1,30 @@
 <div align="center">
 
-# 📁 tabby-better-sidebar
+# 📁 The sidebar
 
-**Enhanced connection sidebar for [Tabby](https://github.com/SilentSpud/tabby)** — pinned
+**Tabby's built-in connection sidebar** (`tabby-better-sidebar`) — pinned
 favourites, live connection status, drag & drop, and a contextual SFTP browser
 living *inside* the sidebar rather than in a separate docked panel.
 
 **English** · [Français](README.fr.md)
 
 [![License: MIT](https://img.shields.io/github/license/TooMuhtsh/tabby-better-sidebar?color=0d9488)](LICENSE)
-[![Part of Better Tabby](https://img.shields.io/badge/part%20of-Better%20Tabby-0d9488)](#-better-tabby-the-plugin-family)
 
 </div>
 
 ---
 
-Tabby ships a native profile sidebar, but it is not exported for third-party
-plugins to reuse. This plugin rebuilds it and adds pinned favourites, live
-connection status, drag & drop across folders, named workspaces, SSH tunnel
+Originally the third-party Better Sidebar plugin, now the only sidebar Tabby
+ships. It has pinned favourites, live connection status, drag & drop across
+folders, named workspaces, SSH tunnel
 management, snippets, notes, and a full SFTP browser that lives in the
 sidebar's own space and follows whichever SSH tab has focus.
 
-**Every block is independent, and each one can be switched off** from the
-plugin's settings tab — if you never use SSH tunnels or workspaces, turn those
+**Every block is independent, and each one can be switched off** in
+**Settings → Sidebar** — if you never use SSH tunnels or workspaces, turn those
 two off and the sidebar gets that much lighter. Nothing is deleted when you do:
 your favourites, workspaces and snippets stay exactly where they are, they just
 stop being displayed.
-
-## 🧩 Better Tabby, the plugin family
-
-This plugin is one half of **Better Tabby**, a small family of independent
-plugins that happen to share one settings tab instead of scattering several:
-
-| | Plugin | Adds |
-|---|---|---|
-| 📁 | **tabby-better-sidebar** *(this repo)* | Pinned favourites, live connection status, drag & drop, workspaces, contextual SFTP browser |
-| 🔐 | **[tabby-better-vault](https://github.com/TooMuhtsh/tabby-better-vault)** | Automatic vault unlock via your OS keychain |
-
-**Neither plugin requires the other.** Install just this one and it behaves
-exactly as if the other didn't exist — its own settings tab, nothing shared.
-Install both, and they elect one of themselves to host a single **Better
-Tabby** tab, each still rendering its own page inside it. No npm dependency
-between the two repos, no shared code: just a small string contract
-(`BetterPanelContribution:<id>`) each plugin recognises independently.
 
 ## ✨ The profile tree
 
@@ -182,8 +164,7 @@ settings tab. Any other locale falls back to English.
 - <kbd>Alt</kbd>+<kbd>B</kbd> hides the sidebar and brings it back, without
   closing anything — open SFTP views, the filter and the selection are still
   there. The binding can be changed in **Settings → Hotkeys**
-- A dedicated settings tab under Tabby's own settings (shared as **Better
-  Tabby** when the vault plugin is also installed)
+- A **Sidebar** tab in Tabby's settings
 
 ## 📦 Installation
 
@@ -208,8 +189,7 @@ Then restart Tabby completely.
 
 ## ⚙️ Configuration
 
-Everything lives in **Settings → Better Sidebar** (or **Better Tabby → 📁
-Sidebar** if `tabby-better-vault` is also installed), split into *General*,
+Everything lives in **Settings → Sidebar**, split into *General*,
 *Features* and *Snippets*. On disk, the settings sit under `sidebarPlus` in
 Tabby's own `config.yaml`.
 
@@ -222,7 +202,7 @@ Tabby's own `config.yaml`.
 |---|---|---|
 | `enabled` | `true` | Shows the sidebar. Off, it disappears without uninstalling anything; this settings page stays reachable |
 | `showActiveSessions` | `true` | Open SSH connections, at the top of the sidebar |
-| `activeSessionsPosition` | `top` | Where the active sessions sit: `top`, or `bottom` under the profiles and above the footer |
+| `activeSessionsPosition` | `top` | Where the active sessions sit: `top`, or `bottom` under the profiles |
 | `showRecentProfiles` | `false` | The five most recently launched profiles |
 | `showTunnels` | `true` | Port forwarding panel and badges on the profiles |
 | `showWorkspaces` | `true` | Workspace bar above the list |
@@ -309,9 +289,6 @@ Restart Tabby completely after any rebuild — reloading the window is not enoug
 since Tabby's plugin loader state is global to the process.
 
 ## Related
-
-[**tabby-better-vault**](https://github.com/TooMuhtsh/tabby-better-vault) — the
-sibling plugin, see [Better Tabby](#-better-tabby-the-plugin-family) above.
 
 [**AI governance docs**](https://toomuhtsh.github.io/tabby-better-sidebar/.AIRules/README.html) —
 this plugin is developed with an AI assistant under a written governance

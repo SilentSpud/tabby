@@ -1,11 +1,10 @@
 import { For, Match, Show, Switch } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Toggle, useInjector, Inject, Injectable, ModalService, Optional, ConfigService } from 'tabby-core'
+import { Toggle, useInjector, Injectable, ModalService, ConfigService } from 'tabby-core'
 import './settingsTab.component.scss'
 import './settingsNav.scss'
 import { ConfirmModal } from './confirmModal.component'
 import { ReactiveController } from '../reactive'
-import { BETTER_PANEL_EMBEDDED } from '../betterPanel'
 import { SidebarSnippet } from '../configProvider'
 import { SidebarPlusEditorService } from '../editorLauncher.service'
 import { hostSupports } from '../hostCompat'
@@ -36,14 +35,6 @@ function readFeatureLayout (): 'grouped'|'flat' {
  */
 @Injectable()
 export class SidebarPlusSettingsTabComponent extends ReactiveController {
-    /**
-     * Tabby's own settings pages carry it — it is what gives the page its
-     * padding and max width. Dropped when this page is mounted as a tab of the
-     * unified "Better Tabby" panel (BetterPanelEmbedded token present): the
-     * host carries the layout then.
-     */
-    contentBox: boolean
-
     /**
      * The page to open on, set by whoever is about to open this tab and read
      * once here.
@@ -89,10 +80,8 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         private snippetsService: SidebarPlusSnippetsService,
         private modals: ModalService,
         private i18n: SidebarPlusI18nService,
-        @Optional() @Inject(BETTER_PANEL_EMBEDDED) embedded: unknown,
     ) {
         super()
-        this.contentBox = !embedded
         this.editorPath = this.editors.editorPath
         if (SidebarPlusSettingsTabComponent.requestedSection) {
             this.section = SidebarPlusSettingsTabComponent.requestedSection
@@ -129,7 +118,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     // `| translate` expression breaks the JIT compiler at runtime, invisibly
     // to the webpack build — the lot-2 incident of 2026-08-08. Getters are
     // fine on this cold page (unlike sidebarTree, piège #54).
-    get lblPageTitle (): string { return this.i18n.t('Enhanced connection sidebar') }
+    get lblPageTitle (): string { return this.i18n.t('Sidebar') }
     get lblPageSubtitle (): string { return this.i18n.t('Every block below can be switched off; the sidebar itself can too.') }
     get lblGeneral (): string { return this.i18n.t('General') }
     get lblFeatures (): string { return this.i18n.t('Features') }
@@ -203,7 +192,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblActiveSessionsHint (): string { return this.i18n.t('One row per pane, not per tab.') }
     get lblActiveSessionsDesc (): string { return this.i18n.t('Open SSH connections, at the top or bottom of the sidebar.') }
     get lblSessionsPosition (): string { return this.i18n.t('Position in the sidebar') }
-    get lblSessionsPositionDesc (): string { return this.i18n.t('At the bottom, the block sits under the profiles and above the footer.') }
+    get lblSessionsPositionDesc (): string { return this.i18n.t('At the bottom, the block sits under the profiles.') }
     get lblPositionTop (): string { return this.i18n.t('At the top') }
     get lblPositionBottom (): string { return this.i18n.t('At the bottom') }
     get lblPing (): string { return this.i18n.t('Latency probe, in seconds') }
@@ -857,9 +846,8 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
 }
 
 /**
- * The plugin's page in Tabby's settings (no props): what
- * `SidebarPlusSettingsTabProvider.getComponentType()` returns, and the
- * sidebar's page inside the unified "Better Tabby" panel.
+ * The sidebar's page in Tabby's settings (no props): what
+ * `SidebarPlusSettingsTabProvider.getComponentType()` returns.
  */
 export function SidebarPlusSettingsTab (): JSX.Element {
     const c = useInjector().instantiate(SidebarPlusSettingsTabComponent)
@@ -868,7 +856,7 @@ export function SidebarPlusSettingsTab (): JSX.Element {
             <a class={['nav-link', { active: c.section === id }]} href='#' onClick={e => c.setSection(id, e)}>{label}</a>
         </li>
 
-    return <div class={['sidebar-plus-settings-page sidebar-plus-wide-page', { 'content-box': c.contentBox }]}>
+    return <div class='sidebar-plus-settings-page sidebar-plus-wide-page content-box'>
         <div class='sidebar-plus-settings'>
             <h3 class='mb-1'>{c.lblPageTitle}</h3>
             <div class='sidebar-plus-settings-subtitle mb-3'>{c.lblPageSubtitle}</div>

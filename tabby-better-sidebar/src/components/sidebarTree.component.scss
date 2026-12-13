@@ -5,18 +5,7 @@
 // instead so this rule (position, background, border) actually applies —
 // without it, .grabber's `position: absolute` had no positioned ancestor to
 // anchor to and fell back to the viewport as its containing block.
-// Height of the footer bar at the bottom of the sidebar. Declared up here
-// rather than next to its own rules further down because the floating popups
-// (which come first in this file) reserve the same strip: nothing may sit on
-// top of the footer, the same rule the layout enforces for the content region.
-$sidebar-footer-height: 26px;
-
 .sidebar-plus-tree-host {
-    // A column of two flow members — the content region and the footer. The
-    // footer used to be absolute over a padding-bottom reserve, which was a
-    // *geometric* convention: any overflow (short window, capped lists) slid
-    // under it, visibly so with a translucent theme. In flow, the footer owns
-    // its strip structurally — nothing can enter it.
     display: flex;
     flex-direction: column;
     background-color: var(--theme-bg-more-2);
@@ -970,7 +959,7 @@ $sidebar-footer-height: 26px;
     padding: .5rem;
     border-radius: .3rem;
     // Bounded, and scrolls inside itself past that.
-    max-height: calc(100vh - #{$sidebar-footer-height} - 1.5rem);
+    max-height: calc(100vh - 1.5rem);
     overflow-y: auto;
     // Same reasoning as .group-context-menu above: --theme-bg, not the
     // sidebar's --theme-bg-more-2, so these floating popups stand out too.
@@ -1327,79 +1316,11 @@ $sidebar-footer-height: 26px;
     }
 }
 
-// Footer bar at the very bottom of the sidebar, a flow member of the tag's
-// flex column (see the top of this file for why it is no longer absolute).
-$footer-height: $sidebar-footer-height;
-
-// The content region: everything except the footer. It takes all the height
-// the footer leaves, and clips what it cannot fit — rows can no longer slide
-// under the footer, they stop existing above it. min-height: 0 is what lets
-// a flex child actually shrink below its content size.
+// Clips what it cannot fit; min-height: 0 lets a flex child shrink below its content size.
 .sidebar-plus-tree-host > .sidebar-plus-content {
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-}
-
-.sidebar-plus-tree-host .sidebar-plus-footer {
-    flex: 0 0 auto;
-    height: $footer-height;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 0 6px 0 10px;
-    // Opaque whatever the theme: a solid base under the themed tint. A
-    // vibrancy/rgba theme color alone would let the desktop (or anything
-    // else) show through — the user asked for none of that, on both views.
-    background-color: #000;
-    background-image: linear-gradient(var(--theme-bg-more-2), var(--theme-bg-more-2));
-    border-top: 1px solid var(--theme-secondary);
-
-    .sidebar-plus-footer-brand {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 11px;
-        color: var(--theme-fg, inherit);
-        opacity: 0.55;
-
-        // The two links inherit the footer's own muted colour rather than the
-        // theme's link colour: this is a signature line, not a call to action.
-        // They only announce themselves on hover.
-        .footer-name,
-        .footer-by-author {
-            color: inherit;
-            text-decoration: none;
-
-            &:hover {
-                color: inherit;
-                text-decoration: underline;
-            }
-        }
-
-        .footer-name { font-weight: 600; }
-        .footer-by { opacity: 0.85; }
-        .footer-by-author { opacity: 0.85; }
-        .footer-version { margin-left: 4px; opacity: 0.85; }
-    }
-
-    // Now lives in the footer flow, no longer absolute. Enlarged from 14px on
-    // the user's call; translucent at rest, full on hover.
-    .sidebar-plus-gear {
-        flex: 0 0 auto;
-        font-size: 17px;
-        line-height: 1;
-        padding: 2px;
-        color: inherit;
-        opacity: 0.55;
-        text-decoration: none;
-
-        &:hover {
-            opacity: 1;
-            color: inherit;
-        }
-    }
 }
 
 // Long names on two lines instead of one ellipsis (#10, `wrapNames`, off by
