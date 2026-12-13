@@ -54,6 +54,8 @@ icons, Linux desktop file, macOS entitlements/Info.plist and NSIS installer hook
   (`node scripts/version.mjs [--check|--set X|--from-git]`). CI sets it from `git describe --tags`.
 - **Check a Linux bundle:** `scripts/probe-bundle.sh target/release/bundle/deb/*.deb` (or the
   AppImage) runs it headless with an empty home directory and checks the boot probe.
+- **Flatpak:** `build/flatpak/` has the manifest, which packages `target/release/tabby`; its
+  README covers building, the app id and the sandbox permissions.
 - **Signing and updates** are switched on in CI by secrets; see
   `docs/migration/notes/w3-packaging.md` for the list. Locally, `scripts/tauri-ci-config.mjs`
   reads the same variables.

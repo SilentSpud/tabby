@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.silentspud.Tabby</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Tabby</name>
+  <summary>A terminal, SSH, Telnet and serial client</summary>
+  <developer id="io.github.silentspud">
+    <name>Tabby Developers</name>
+  </developer>
+  <description>
+    <p>
+      Tabby is a highly configurable terminal emulator, SSH, Telnet and serial client, with
+      tabs, split panes, an SFTP browser, port forwarding and an encrypted vault for secrets.
+    </p>
+    <p>
+      In this package local shells run on the host through flatpak-spawn, so they see the
+      host's programs and files rather than the sandbox's.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.silentspud.Tabby.desktop</launchable>
+  <url type="homepage">https://github.com/SilentSpud/tabby</url>
+  <url type="bugtracker">https://github.com/SilentSpud/tabby/issues</url>
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+  </categories>
+  <provides>
+    <binary>tabby</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

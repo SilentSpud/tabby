@@ -24,7 +24,8 @@
 * [Latest nightly build](https://nightly.link/SilentSpud/tabby/workflows/build/master)
 
 Packages: Windows installer (`tabby-<version>-setup-<arch>.exe`) and portable zip, macOS `.dmg`
-(Intel and Apple Silicon), Linux `.deb`, `.rpm` and AppImage (x64 and arm64).
+(Intel and Apple Silicon), Linux `.deb`, `.rpm` and AppImage (x64 and arm64), and a Flatpak (x64;
+see [build/flatpak](build/flatpak/README.md)).
 
 Requirements: Windows 10 or later with the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11; the installer fetches it if missing), macOS 10.15 or later, Linux with
