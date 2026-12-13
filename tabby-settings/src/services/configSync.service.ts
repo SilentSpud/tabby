@@ -1,14 +1,25 @@
 import * as yaml from 'js-yaml'
 import { lastValueFrom } from 'rxjs'
-import { Backend, Injectable, ConfigService, HostAppService, Logger, LogService, Platform, PlatformService, serializeConfig } from 'tabby-core'
+import {
+    Backend, Injectable, ConfigService, HostAppService, Logger, LogService, NotificationsService, Platform, PlatformService,
+    TranslateService, serializeConfig,
+} from 'tabby-core'
 
 export interface Config {
     id: number
     name: string
     content: string
     last_used_with_version: string|null
-    created_at: Date
-    modified_at: Date
+    created_at: string
+    /** Also the revision for `X-Tabby-Expected-Revision`, so kept as the server wrote it */
+    modified_at: string
+}
+
+/** A non-2xx answer from the sync API */
+export class ConfigSyncHTTPError extends Error {
+    constructor (message: string, readonly status: number) {
+        super(message)
+    }
 }
 
 const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
@@ -30,6 +41,8 @@ export function isAllowedSyncHost (host: string): boolean {
 export class ConfigSyncService {
     private logger: Logger
     private lastRemoteChange = new Date(0)
+    /** `modified_at` of the remote revision the local config was last synced with */
+    private revision: { id: number, at: string }|null = null
 
     constructor (
         log: LogService,
@@ -37,6 +50,8 @@ export class ConfigSyncService {
         private hostApp: HostAppService,
         private config: ConfigService,
         private backend: Backend,
+        private notifications: NotificationsService,
+        private translate: TranslateService,
     ) {
         this.logger = log.create('configSync')
         lastValueFrom(config.ready$).then(() => {
@@ -68,8 +83,12 @@ export class ConfigSyncService {
         return this.request('GET', `/api/1/configs/${id}`)
     }
 
-    async updateConfig (id: number, data: Partial<Config>): Promise<Config> {
-        return this.request('PATCH', `/api/1/configs/${id}`, { data })
+    /** With `expectedRevision`, a server that supports it refuses the write with 412 if the config changed since */
+    async updateConfig (id: number, data: Partial<Config>, expectedRevision?: string): Promise<Config> {
+        return this.request('PATCH', `/api/1/configs/${id}`, {
+            data,
+            headers: expectedRevision ? { 'X-Tabby-Expected-Revision': expectedRevision } : {},
+        })
     }
 
     async getUser (): Promise<any> {
@@ -92,28 +111,43 @@ export class ConfigSyncService {
         this.config.store.configSync.configID = config.id
         this.config.save()
         this.lastRemoteChange = new Date(config.modified_at)
+        this.revision = { id: config.id, at: config.modified_at }
     }
 
-    async upload (): Promise<void> {
+    /** Resolves false when the remote copy changed meanwhile and was downloaded instead */
+    async upload (): Promise<boolean> {
         if (!this.isEnabled()) {
-            return
+            return false
         }
+        const id = this.config.store.configSync.configID
         try {
             const data = await this.readConfigDataForSync()
-            const remoteData = yaml.load((await this.getConfig(this.config.store.configSync.configID)).content) as any
+            const remote = await this.getConfig(id)
+            const remoteData = yaml.load(remote.content) as any
             for (const part of OPTIONAL_CONFIG_PARTS) {
                 if (!this.config.store.configSync.parts[part]) {
                     data[part] = remoteData[part]
                 }
             }
             const content = serializeConfig(data)
-            const result = await this.updateConfig(this.config.store.configSync.configID, {
+            // Unknown after a restart: the revision just read still guards against a write in between
+            const expected = this.revision && this.revision.id === id ? this.revision.at : remote.modified_at
+            const result = await this.updateConfig(id, {
                 content,
                 last_used_with_version: this.platform.getAppVersion(),
-            })
+            }, expected)
             this.lastRemoteChange = new Date(result.modified_at)
+            this.revision = { id, at: result.modified_at }
             this.logger.debug('Config uploaded')
+            return true
         } catch (error) {
+            if (error instanceof ConfigSyncHTTPError && error.status === 412) {
+                // Retrying would overwrite the other client's change; take it like any remote change
+                this.logger.info('Remote config changed since the last sync, downloading')
+                await this.download()
+                this.notifications.info(this.translate.instant('The synced config was changed elsewhere and has been downloaded'))
+                return false
+            }
             this.logger.error('Upload failed:', error)
             throw error
         }
@@ -124,7 +158,8 @@ export class ConfigSyncService {
             return
         }
         try {
-            const config = await this.getConfig(this.config.store.configSync.configID)
+            const id = this.config.store.configSync.configID
+            const config = await this.getConfig(id)
             const data = yaml.load(config.content) as any
 
             const localData = yaml.load(this.config.readRaw()) as any
@@ -138,7 +173,14 @@ export class ConfigSyncService {
                 }
             }
 
-            await this.writeConfigDataFromSync(data)
+            // Before writing: the save triggers an auto upload, which must expect this revision
+            const previous = this.revision
+            this.revision = { id, at: config.modified_at }
+            this.lastRemoteChange = new Date(config.modified_at)
+            await this.writeConfigDataFromSync(data).catch(error => {
+                this.revision = previous
+                throw error
+            })
             this.logger.debug('Config downloaded')
         } catch (error) {
             this.logger.error('Download failed:', error)
@@ -168,7 +210,11 @@ export class ConfigSyncService {
         await this.config.save()
     }
 
-    private async request (method: 'GET'|'POST'|'PATCH'|'DELETE', url: string, { data }: { data?: any } = {}) {
+    private async request (
+        method: 'GET'|'POST'|'PATCH'|'DELETE',
+        url: string,
+        { data, headers }: { data?: any, headers?: Record<string, string> } = {},
+    ) {
         if (this.config.store.configSync.host.endsWith('/')) {
             this.config.store.configSync.host = this.config.store.configSync.host.slice(0, -1)
         }
@@ -195,11 +241,12 @@ export class ConfigSyncService {
                 headers: {
                     Authorization: `Bearer ${this.config.store.configSync.token}`,
                     ...data !== undefined ? { 'Content-Type': 'application/json' } : {},
+                    ...headers,
                 },
                 body: data !== undefined ? JSON.stringify(data) : undefined,
             })
             if (response.status < 200 || response.status >= 300) {
-                throw new Error(`${method} ${url} failed: ${response.status} ${response.statusText}`)
+                throw new ConfigSyncHTTPError(`${method} ${url} failed: ${response.status} ${response.statusText}`, response.status)
             }
             this.logger.debug(response.status, response.statusText)
             // DELETE returns an empty 204, parse only if there's a body

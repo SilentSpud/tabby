@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, ProfileProvider, ProfilesService, SETTINGS_TAB,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../frontend/src/boot/boot'
@@ -310,6 +310,78 @@ describe('config sync', () => {
         expect(calls[1]).toMatchObject({ method: 'POST', body: '{"name":"x"}', headers: { 'Content-Type': 'application/json' } })
         expect(await sync.deleteConfig(1)).toBeUndefined()
         await expect((sync as any).request('GET', '/missing')).rejects.toThrow('404')
+    })
+
+    /** A sync server holding config 7; `revisions` false acts like a server that predates the header */
+    function mockSyncServer (injector: Injector, revisions = true) {
+        const remote = { id: 7, name: 'c', content: 'remote: 1\n', last_used_with_version: null, created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-01T00:00:00.120000Z' }
+        const calls: any[] = []
+        let tick = 0
+        injector.get(Backend).http = {
+            request: async options => {
+                calls.push(options)
+                if (options.method === 'PATCH') {
+                    const expected = options.headers?.['X-Tabby-Expected-Revision']
+                    if (revisions && expected !== undefined && expected !== remote.modified_at) {
+                        return { status: 412, statusText: 'Precondition Failed', headers: {}, body: '{"code":"revision_changed"}' }
+                    }
+                    Object.assign(remote, JSON.parse(options.body!), { modified_at: `2026-12-02T00:00:0${++tick}Z` })
+                }
+                return { status: 200, statusText: 'OK', headers: {}, body: JSON.stringify(remote) }
+            },
+        }
+        return { remote, calls, patches: () => calls.filter(c => c.method === 'PATCH') }
+    }
+
+    const syncedConfig = 'enableWelcomeTab: false\nconfigSync:\n  host: https://sync.example\n  token: t0k\n  configID: 7\n  auto: false\n'
+
+    it('sends the revision it last saw with each upload, as the server wrote it', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        expect(await sync.upload()).toBe(true)
+        expect(server.patches()[0].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:00:00.120000Z')
+        expect(await sync.upload()).toBe(true)
+        expect(server.patches()[1].headers['X-Tabby-Expected-Revision']).toBe('2026-12-02T00:00:01Z')
+    })
+
+    it('downloads instead of retrying when the remote changed since the last sync', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        const sync = injector.get(ConfigSyncService)
+        const notices: string[] = []
+        injector.get(NotificationsService).info = (text: string) => { notices.push(text) }
+        sync.setConfig({ ...server.remote })
+        // Another client uploads in between
+        Object.assign(server.remote, { content: 'remote: 2\n', modified_at: '2026-12-01T00:05:00Z' })
+
+        expect(await sync.upload()).toBe(false)
+        expect(server.patches()).toHaveLength(1)
+        expect(storedConfig().remote).toBe(2)
+        expect(storedConfig().configSync.configID).toBe(7)
+        expect(notices).toEqual(['The synced config was changed elsewhere and has been downloaded'])
+
+        // The downloaded revision is the one the next upload expects
+        expect(await sync.upload()).toBe(true)
+        expect(server.patches()[1].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:05:00Z')
+    })
+
+    it('expects the revision it just read when none is known yet', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        expect(await injector.get(ConfigSyncService).upload()).toBe(true)
+        expect(server.patches()[0].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:00:00.120000Z')
+    })
+
+    it('keeps uploading to a server that ignores the revision', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector, false)
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        Object.assign(server.remote, { modified_at: '2026-12-01T00:05:00Z' })
+        expect(await sync.upload()).toBe(true)
+        expect(server.remote.content).toContain('enableWelcomeTab: false')
     })
 
     it('does not log the uploaded config', async () => {
