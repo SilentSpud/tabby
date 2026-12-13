@@ -5,9 +5,9 @@ type: application
 # Both follow the release through bumpversion (.bumpversion.cfg)
 version: 1.0.0
 appVersion: "1.0.0"
-home: https://github.com/SilentSpud/tabby-web
+home: https://github.com/SilentSpud/tabby/tree/main/web
 sources:
-  - https://github.com/SilentSpud/tabby-web
+  - https://github.com/SilentSpud/tabby
 keywords:
   - terminal
   - ssh

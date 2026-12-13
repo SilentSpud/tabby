@@ -27,8 +27,8 @@ This guide covers deploying Tabby Web in production, and upgrading an instance t
 ## Quick Start
 
 ```bash
-git clone https://git.silentspud.com/silentspud/tabby-web.git
-cd tabby-web
+git clone https://git.silentspud.com/silentspud/tabby.git
+cd tabby/web
 
 cat > .env <<EOF
 SECRET_KEY=$(openssl rand -hex 32)
@@ -150,7 +150,7 @@ curl http://localhost:9090/readyz
 ## Prebuilt Images and Tarballs
 
 The Build workflow publishes `ghcr.io/silentspud/tabby-web` for amd64 and arm64: `latest` from `main`, a dated
-tag every night, and `1.2.3`, `1.2` and `1` for each `v1.2.3` release. Each release also has:
+tag every night, and `1.2.3`, `1.2` and `1` for each `web-v1.2.3` release. Each release also has:
 
 - `tabby-web-<version>-linux-x64.tar.gz` and `-linux-arm64.tar.gz`: the server binary and its site, to run
   without Docker
@@ -169,11 +169,11 @@ Every image and tarball has two attestations, signed through Sigstore with the w
 provenance (the repository, commit, workflow and runner that built it) and the SBOM. Check them with the GitHub CLI:
 
 ```bash
-gh attestation verify oci://ghcr.io/silentspud/tabby-web:latest --repo SilentSpud/tabby-web
-gh attestation verify tabby-web-1.2.3-linux-x64.tar.gz --repo SilentSpud/tabby-web
+gh attestation verify oci://ghcr.io/silentspud/tabby-web:latest --repo SilentSpud/tabby
+gh attestation verify tabby-web-1.2.3-linux-x64.tar.gz --repo SilentSpud/tabby
 
 # The SBOM attestation, and the SBOM itself
-gh attestation verify tabby-web-1.2.3-linux-x64.tar.gz --repo SilentSpud/tabby-web \
+gh attestation verify tabby-web-1.2.3-linux-x64.tar.gz --repo SilentSpud/tabby \
     --predicate-type https://spdx.dev/Document/v2.3 --format json | jq '.[0].verificationResult.statement.predicate'
 ```
 
@@ -208,7 +208,7 @@ with the [probes](#kubernetes), a Service, an optional Ingress, and a Secret. It
 (one replica only).
 
 ```bash
-git clone https://github.com/SilentSpud/tabby-web && cd tabby-web
+git clone https://github.com/SilentSpud/tabby && cd tabby/web
 helm install tabby deploy/helm/tabby-web -n tabby --create-namespace \
     --set database.url='mysql://tabby:...@mariadb.db:3306/tabby' \
     --set auth.github.key=... --set auth.github.secret=... \
@@ -752,8 +752,8 @@ Groups are read at each login, so a change in the directory takes effect at the 
 
 ## The Tabby App
 
-The image carries the Tabby app it was built with (the `vendor/tabby` submodule, built by `webapp/`); a new app
-version is a new image. There is nothing to install, and `APP_DIST_STORAGE` and `NPM_REGISTRY` are ignored with a
+The image carries the Tabby app it was built with (the repository's `frontend/` and `plugins/` at the same commit,
+built by `webapp/`); a new app version is a new image. There is nothing to install, and `APP_DIST_STORAGE` and `NPM_REGISTRY` are ignored with a
 warning. An old `app-dist` volume can be removed.
 
 SSH runs in the browser: the app loads its SSH client, about 700 kB of gzipped WebAssembly
@@ -977,7 +977,7 @@ A certificate or hostname error in the log means the gateway's certificate doesn
 ### The terminal stays blank
 
 - The image was built without the app (the page says so): `docker compose exec tabby ls /app/site/tabby-app`; rebuild
-  after `git submodule update --init`.
+  it from a full checkout of the repository (`docker compose build` in `web/`; the build context is the root).
 - Mixed content (HTTP/HTTPS) or a proxy that drops the WebSocket upgrade: check the browser console.
 - A gateway the page's policy doesn't allow: the console says `Refused to connect`; add it to
   `CSP_GATEWAY_SOURCES`.

@@ -283,7 +283,7 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
   `APPSTORE_*` values). Windows (DigiCert KeyLocker): `SM_CLIENT_CERT_FILE_B64`, `SM_API_KEY`,
   `SM_CLIENT_CERT_PASSWORD` and the variables `SM_HOST`, `SM_KEYPAIR_ALIAS`,
   `SM_CODE_SIGNING_CERT_SHA1_HASH`. Linux: `PACKAGECLOUD_TOKEN`.
-- **tabby-web (separate repository).** This repository no longer builds a web flavour: the
-  `tabby-web` package and `vite build --mode web` were removed on 2026-12-09, and the tabby-web
-  repository owns the browser build.
+- **Tabby Web (`web/`).** The desktop build has no web flavour: the `tabby-web` package and
+  `vite build --mode web` were removed on 2026-12-09, and Tabby Web, now in `web/`, owns the
+  browser build.
 - **Translated READMEs** still describe the Electron portable layout.

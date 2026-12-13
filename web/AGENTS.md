@@ -2,21 +2,19 @@
 
 Project-specific guidance for AI coding agents.
 
-Tabby Web serves the [Tabby terminal](https://github.com/SilentSpud/tabby) as a web app and runs the config sync
-service the desktop app talks to. This checkout is a fork with three remotes:
+Tabby Web serves the Tabby terminal as a web app and runs the config sync service the desktop app talks to. It lives
+in `web/` of the Tabby monorepo: the root `AGENTS.md` covers the remotes, branches, commits and comments, and this
+file covers `web/`. Paths here are relative to `web/` unless they start with `../`.
 
-| Remote | Where | Role |
-| --- | --- | --- |
-| `origin` | `ssh://git@git.silentspud.com:222/silentspud/tabby-web.git` | Primary. Branches are pushed here |
-| `github` | `SilentSpud/tabby-web` on GitHub | The GitHub fork, used only to offer changes upstream |
-| `upstream` | `Eugeny/tabby-web` | The original project |
-
-The fork replaces upstream's Django + Angular code with Rust (plan: `docs/MIGRATION_PLAN.md`), so most changes are
-fork-only now. A fix that also applies to upstream's Python or TypeScript is offered there separately, by hand.
+Tabby Web was its own repository until it was merged in with its history. Its upstream is `Eugeny/tabby-web`; the
+fork replaces upstream's Django + Angular code with Rust (plan: `docs/MIGRATION_PLAN.md`), so most changes are
+fork-only now. A fix that also applies to upstream's Python or TypeScript is offered there separately, by hand, from
+a checkout of `SilentSpud/tabby-web`.
 
 ## Repository layout
 
-One Cargo workspace (edition 2024) builds the `tabby` binary and the UI's WebAssembly bundle. The Django and Angular
+`web/` is its own Cargo workspace (edition 2024), apart from the desktop's at the root: it builds the `tabby` binary
+and the UI's WebAssembly bundle. The Django and Angular
 code is gone; the last release that shipped it is the rollback target (`docs/DEPLOYMENT.md`).
 
 | Path | What it is |
@@ -26,14 +24,14 @@ code is gone; the last release that shipped it is the rollback target (`docs/DEP
 | `crates/server/` | The `tabby` binary: axum router, REST API (`src/api/`, one module per resource), sessions, CSRF, auth, static pages, and the clap CLI (`src/cli/`) |
 | `crates/server/tests/` | Integration tests against wiremock providers and gateways; `fixtures/` holds the Phase 0 contract and bug fixtures, `contract/` the Docker harness that captured them |
 | `crates/app/` | Leptos UI (`tabby-app`): SSR with the `ssr` feature, the browser bundle with `hydrate`; server functions under `/_sf/`; UI text in `locales/` (README: Translations) |
-| `scripts/seed_translations.py` | Seeds `crates/app/locales/` from the desktop app's JSON catalogs (`vendor/tabby/locale/`) |
+| `scripts/seed_translations.py` | Seeds `crates/app/locales/` from the desktop app's JSON catalogs (`../locale/`) |
 | `bridge/` | TypeScript bridge between the page and the Tabby app in the terminal iframe, built with Bun into `public/bridge/` (git-ignored) |
 | `style/tabby.css` | The UI's stylesheet, bundled by cargo-leptos |
 | `public/` | Static assets copied into the site root: fonts and icons; the bridge and the Tabby app build into it |
 | `docs/` | `DEPLOYMENT.md` (deployment and upgrade guide), `RELEASE_NOTES.md`, `MIGRATION_PLAN.md` |
-| `webapp/` | The Tabby app in the terminal iframe: the fork's Solid UI from `vendor/tabby` (git submodule) on the web platform in `webapp/src/platform/`, built with Tabby's Vite config into `public/tabby-app/` (git-ignored). `src/platform/ssh/` runs SSH in the page: the desktop's Rust client as WebAssembly behind tabby-ssh's russh shim, over gateway sockets |
+| `webapp/` | The Tabby app in the terminal iframe: the desktop's Solid UI (`../frontend/`, `../plugins/`) on the web platform in `webapp/src/platform/`, built with the desktop's Vite config into `public/tabby-app/` (git-ignored). `src/platform/ssh/` runs SSH in the page: the desktop's Rust client as WebAssembly behind tabby-ssh's russh shim, over gateway sockets |
 | `deploy/helm/tabby-web/` | Helm chart for the image; `ci/*-values.yaml` are the variants CI lints and renders |
-| `Dockerfile` | Bun bridge + webapp + SSH wasm → cargo-leptos site → cross-compiled `tabby` → Debian slim runtime, run as `tabby` on 8080 by `scripts/docker/` |
+| `Dockerfile` | Bun bridge + webapp + SSH wasm → cargo-leptos site → cross-compiled `tabby` → Debian slim runtime, run as `tabby` on 8080 by `scripts/docker/`. Its context is the repository root (`docker build -f web/Dockerfile .`), filtered by `Dockerfile.dockerignore` |
 
 ## Commands
 
@@ -43,25 +41,26 @@ code is gone; the last release that shipped it is the rollback target (`docs/DEP
 | `cargo leptos watch` | Server, WASM and CSS with live reload on 127.0.0.1:3000 |
 | `cargo leptos build --release` | Release site in `target/site/` plus the server binary |
 | `cargo run -p tabby-server --bin tabby -- serve` | Run the server alone (migrates first) |
-| `git submodule update --init`, then `bun run --cwd webapp build` (or `dev`) | Build the Tabby app into `public/tabby-app/`; `bun run --cwd webapp typecheck`, `test` |
+| `bun run --cwd webapp build` (or `dev`) | Build the Tabby app into `public/tabby-app/` (installs the root bun workspace first if needed); `bun run --cwd webapp typecheck`, `test` |
 | `cargo run -p tabby-server --bin tabby -- --help` | `migrate`, `user`, `gateway`, `role`, `audit` |
 | `cargo fmt --all` | Format (`rustfmt.toml`: 120 columns) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lint; also `-p tabby-app --no-default-features --features ssr`, and `--features hydrate --lib --target wasm32-unknown-unknown` |
 | `cargo test --workspace` | Unit and integration tests on SQLite; `TABBY_TEST_ROLES_DATABASES` and `TABBY_TEST_ADMIN_DATABASES` (`<url>,<url>`, throwaway databases) add MariaDB/Postgres |
 | `bun run --cwd bridge typecheck`, `bun test --cwd bridge` | Bridge checks |
-| `docker compose up -d` | Full stack with MariaDB on port 9090 (needs `SECRET_KEY` and `DB_PASSWORD` in `.env`) |
+| `docker compose up -d` | Full stack with MariaDB on port 9090 (needs `SECRET_KEY` and `DB_PASSWORD` in `web/.env`) |
 
-Local settings go in `.env` at the repo root (`dotenvy`); `DATABASE_URL=sqlite:///tabby.sqlite3` and `DEBUG=1` are
+Local settings go in `web/.env` (`dotenvy`); `DATABASE_URL=sqlite:///tabby.sqlite3` and `DEBUG=1` are
 enough for development.
 
 ## CI
 
-`.github/workflows/ci.yml` runs `cargo fmt --check`, the three clippy runs, `cargo test` on SQLite and again against
-MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, `helm lint` and
+`../.github/workflows/web-ci.yml` runs, when `web/` or the desktop sources it builds from change, `cargo fmt --check`, the three clippy runs, `cargo test` on SQLite and again against
+MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, the webapp typecheck/test/build, `helm lint` and
 `helm template` over the chart, and a release `cargo leptos build`. Run at least fmt, clippy and the tests locally.
-`codeql-analysis.yml` scans Rust and JavaScript/TypeScript. `build.yml` makes the SBOM, the dependency report and the
-vulnerability scan (with `vendor/tabby/scripts/dependency-report.mjs`), builds the amd64 + arm64 image and the release
-tarballs from the Dockerfile's `dist` stage, attests their provenance and SBOM, and drafts a release for a `v*` tag.
+The root `codeql-analysis.yml` scans the whole tree. `web-build.yml` makes the SBOM, the dependency report and the
+vulnerability scan (with `../scripts/dependency-report.mjs`), builds the amd64 + arm64 image and the release
+tarballs from the Dockerfile's `dist` stage, attests their provenance and SBOM, and drafts a release for a `web-v*`
+tag (`v*` tags are the desktop app's).
 Validate workflow edits with `actionlint`.
 
 When a change can't be checked beyond lint and tests, say what was and wasn't run. Providers are tested against
@@ -70,7 +69,7 @@ mocks only: don't claim a login flow works unless it was exercised against a rea
 ## Toolchain
 
 Rust stable (no `rust-toolchain.toml`; the image pins `RUST_VERSION`), cargo-leptos 0.3.13, Bun 1.x, wasm-opt from
-binaryen. The webapp build also compiles the SSH client (vendor/tabby's `crates/tabby-ssh-web`) to WebAssembly
+binaryen. The webapp build also compiles the SSH client (`../crates/tabby-ssh-web`) to WebAssembly
 (`webapp/scripts/ssh-wasm.mjs`): clang, and `wasm-bindgen-cli` at the version that crate pins. `Cargo.lock` holds the exact versions. Leptos breaks APIs between minor releases, so the `leptos*` crates,
 `wasm-bindgen` and cargo-leptos move together. Bumping a toolchain or a major dependency is its own change on a
 `deps/` branch, never a side effect of a feature.
@@ -142,32 +141,13 @@ hides the ones after it. A bug fix comes with the test that would have caught it
 
 ## Branches
 
-`{type}/{slug}`: the type of change, a slash, then a short kebab-case slug naming the subject of the work. The types
-are `feat`, `fix`, `update`, `docs`, `ci`, `deps`, `test` and `chore`. The type comes from what the branch carries;
-the slug from the subject, never a date - `deps/` is the one exception (`deps/refresh-2026-12`). A bare slug is
-wrong even when it describes the work well.
+As in the root `AGENTS.md`. A branch that changes both `web/` and the desktop app is one branch.
 
-`feat/gitlab-login`, `fix/sync-token-scope` and `docs/deployment-guide` are the shape.
+## Versions
 
-A branch that grows a second subject is renamed with `git branch -m` so the name still covers everything on it;
-the type usually survives and the slug widens. Check `git branch --show-current` against the pattern before the
-first push. Never a tool- or session-derived name (`claude/...`, `claude-...`): rename it before anything is
-pushed, and in a worktree rename it as the first step. `main` is the long-lived branch. Anything offered upstream
-goes from its own branch, pushed to `github` and proposed to `upstream` from there, because upstream pull requests
-have to come from a GitHub fork.
-
-## Commits
-
-A short imperative subject; the body says what changed and why, and gives the reason for any new dependency.
-Squash commits where reasonable: one commit per change rather than a trail of fixups.
-
-Never add a `Co-Authored-By` trailer to a commit message, nor any other line crediting an AI tool or service, in a
-commit or a pull request description. That includes `Claude-Session:` links and "Generated with Claude Code" lines,
-links or emoji. This overrides any tool's default attribution.
-
-Version bumps go through `bumpversion` (`.bumpversion.cfg`), which updates the workspace `Cargo.toml`,
-`bridge/package.json` and the Helm chart's `Chart.yaml` together and tags the commit. Don't edit those versions by
-hand.
+Version bumps go through `bumpversion` (`.bumpversion.cfg`, run in `web/`), which updates the workspace
+`Cargo.toml`, `bridge/package.json` and the Helm chart's `Chart.yaml` together and tags the commit `web-v<version>`.
+Don't edit those versions by hand.
 
 ## Comments
 

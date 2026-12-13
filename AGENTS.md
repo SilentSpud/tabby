@@ -2,23 +2,24 @@
 
 Project-specific guidance for AI coding agents.
 
-Tabby is a terminal, SSH, Telnet and serial client. Its UI is also served in the browser by
-[Tabby Web](https://github.com/SilentSpud/tabby-web), which vendors this repository as a submodule. This checkout is
-a fork with three remotes:
+Tabby is a terminal, SSH, Telnet and serial client. This repository also holds Tabby Web (`web/`), which serves the
+same UI in the browser and runs the config sync service; `web/AGENTS.md` covers it. This checkout is a fork with
+three remotes:
 
 | Remote | Where | Role |
 | --- | --- | --- |
 | `origin` | `ssh://git@git.silentspud.com:222/silentspud/tabby.git` | Primary. Branches are pushed here |
-| `github` | `SilentSpud/tabby` on GitHub | The GitHub fork, used to offer changes upstream and by Tabby Web's submodule |
+| `github` | `SilentSpud/tabby` on GitHub | The GitHub fork, used to offer changes upstream |
 | `upstream` | `Eugeny/tabby` | The original project |
 
 The fork replaces upstream's Electron + Angular app with Tauri 2 and SolidJS 2 (plan and notes:
 `docs/migration/`), so most changes are fork-only now. A fix that also applies to upstream's Electron or Angular
-code is offered there separately, by hand.
+code is offered there separately, by hand. Tabby Web's upstream is `Eugeny/tabby-web` (`web/AGENTS.md`).
 
 ## Repository layout
 
-A Bun workspace builds the UI with Vite; a Cargo workspace builds the native side. `HACKING.md` has the setup per
+A Bun workspace (`frontend/` and `plugins/*`) builds the UI with Vite; a Cargo workspace builds the native side.
+`web/` and `crates/tabby-ssh-web/` are Cargo workspaces of their own. `HACKING.md` has the setup per
 OS, packaging and the plugin API.
 
 | Path | What it is |
@@ -27,6 +28,7 @@ OS, packaging and the plugin API.
 | `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins`, `tabby-dragout` |
 | `crates/tabby-ssh-web/` | The SSH client compiled to WebAssembly for Tabby Web; its own workspace |
 | `frontend/` | The Vite app: entry, boot, plugin loader (`src/builtins.ts`), global styles, and the Vitest config |
+| `plugins/` | The built-in plugins, one `tabby-*` package each (the package names are unchanged) |
 | `plugins/tabby-core/` | Base UI, tabs, profiles, the DI container and the Solid UI primitives (`src/ui/`) |
 | `plugins/tabby-tauri/` | Tauri platform services and the `Backend` implementation |
 | `plugins/tabby-terminal/`, `plugins/tabby-local/` | Terminal tabs; local shells and their profiles |
@@ -37,6 +39,7 @@ OS, packaging and the plugin API.
 | `scripts/` | Typings, docs, i18n, versioning, packaging and probe scripts |
 | `build/`, `extras/` | Bundle resources (icons, desktop file, installer hooks); the UAC helper on Windows |
 | `docs/` | `TRANSLATING.md`, `cwd-detection.md`, `mosh.md`, and `migration/` (plan, status, `SOLID_PORTING.md`, notes) |
+| `web/` | Tabby Web: the Rust server, its Leptos UI and `webapp/`, which builds `frontend/` and `plugins/` for the browser (`web/AGENTS.md`) |
 
 ## Commands
 
@@ -60,7 +63,9 @@ OS, packaging and the plugin API.
 terminal tests, the script tests, `build:typings` and the frontend build; then clippy and `cargo test`, the same for
 `crates/tabby-ssh-web` (also for wasm32), `scripts/check-platform-modules.sh` and `check:commands`; then the
 Linux, macOS and Windows bundles with the probe, SBOM, dependency report and attestations. `codeql-analysis.yml`
-scans Rust and JavaScript/TypeScript, `docs.yml` publishes the API docs to GitHub Pages. Run at least typecheck,
+scans Rust and JavaScript/TypeScript, `docs.yml` publishes the API docs to GitHub Pages. `build.yml` skips changes
+that only touch `web/`; `web-ci.yml` and `web-build.yml` run for `web/` and for the desktop sources it builds from,
+so a change to `frontend/`, `plugins/` or `crates/tabby-ssh*` runs both. Run at least typecheck,
 lint, clippy and the tests locally. Validate workflow edits with `actionlint`.
 
 When a change can't be checked beyond lint and tests, say what was and wasn't run. Don't claim a UI flow or a
@@ -113,7 +118,8 @@ commit or a pull request description. That includes `Claude-Session:` links and 
 links or emoji. This overrides any tool's default attribution.
 
 The version has one source, `[workspace.package] version` in `Cargo.toml`: change it with
-`node scripts/version.mjs --set X`, never by hand. CI derives release versions from tags (`--from-git`).
+`node scripts/version.mjs --set X`, never by hand. CI derives release versions from `v*` tags (`--from-git`);
+`web-v*` tags are Tabby Web's, which versions itself (`web/AGENTS.md`).
 
 ## Comments
 

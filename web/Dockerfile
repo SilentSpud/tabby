@@ -4,19 +4,22 @@
 ARG RUST_VERSION=1.100
 ARG DEBIAN_RELEASE=trixie
 
+# The build context is the repository root: docker build -f web/Dockerfile .
 FROM --platform=$BUILDPLATFORM oven/bun:1 AS bridge
-WORKDIR /src/bridge
-COPY bridge/package.json bridge/bun.lock ./
+WORKDIR /src/web/bridge
+COPY web/bridge/package.json web/bridge/bun.lock ./
 RUN bun install --frozen-lockfile
-COPY bridge/ ./
+COPY web/bridge/ ./
 RUN mkdir -p ../public/bridge && bun run build
 
-# Only vendor/tabby's manifests, so its dependencies install again only when they change
+# Only the bun workspace's manifests, so its dependencies install again only when they change
 FROM --platform=$BUILDPLATFORM oven/bun:1 AS webapp-manifests
 WORKDIR /src
-COPY vendor/tabby/ vendor/tabby/
-RUN find vendor/tabby -type f ! -name package.json ! -name bun.lock ! -path 'vendor/tabby/patches/*' -delete \
-    && find vendor/tabby -type d -empty -delete
+COPY package.json bun.lock ./
+COPY patches/ patches/
+COPY frontend/package.json frontend/
+COPY plugins/ plugins/
+RUN find plugins -type f ! -name package.json -delete && find plugins -type d -empty -delete
 
 # ----
 
@@ -45,48 +48,53 @@ RUN arch="$(uname -m)" \
 ENV LEPTOS_OUTPUT_NAME=tabby-web
 WORKDIR /src
 
-# The app's SSH client: vendor/tabby's crates/tabby-ssh-web for wasm32 (what webapp/scripts/ssh-wasm.mjs does).
+# The app's SSH client: crates/tabby-ssh-web for wasm32 (what webapp/scripts/ssh-wasm.mjs does).
 # ring compiles C for wasm32 with clang; wasm-bindgen-cli must match the crate's wasm-bindgen.
 FROM chef AS ssh-wasm
 ARG WASM_BINDGEN_VERSION=0.2.130
 RUN apt-get update && apt-get install -y --no-install-recommends clang && rm -rf /var/lib/apt/lists/* \
     && cargo install --locked "wasm-bindgen-cli@${WASM_BINDGEN_VERSION}" && rm -rf "$CARGO_HOME/registry"
-COPY vendor/tabby/crates/ vendor/tabby/crates/
-RUN cargo build --release --locked --target wasm32-unknown-unknown --manifest-path vendor/tabby/crates/tabby-ssh-web/Cargo.toml \
+COPY crates/ crates/
+RUN cargo build --release --locked --target wasm32-unknown-unknown --manifest-path crates/tabby-ssh-web/Cargo.toml \
     && wasm-bindgen --target web --out-dir /ssh-wasm --out-name tabby_ssh_web \
-        vendor/tabby/crates/tabby-ssh-web/target/wasm32-unknown-unknown/release/tabby_ssh_web.wasm \
+        crates/tabby-ssh-web/target/wasm32-unknown-unknown/release/tabby_ssh_web.wasm \
     && wasm-opt -Os --strip-debug --strip-producers /ssh-wasm/tabby_ssh_web_bg.wasm -o /ssh-wasm/tabby_ssh_web_bg.wasm
 
-# The Tabby app, from the vendor/tabby submodule (`git submodule update --init` before building the image)
+# The Tabby app: the desktop frontend and plugins on the web platform
 FROM --platform=$BUILDPLATFORM oven/bun:1 AS webapp
 WORKDIR /src
-COPY --from=webapp-manifests /src/vendor/tabby/ vendor/tabby/
-RUN cd vendor/tabby && bun install --frozen-lockfile
-COPY vendor/tabby/ vendor/tabby/
-COPY webapp/ webapp/
+COPY --from=webapp-manifests /src/ ./
+RUN bun install --frozen-lockfile
+COPY Cargo.toml tsconfig.base.json ./
+COPY frontend/ frontend/
+COPY plugins/ plugins/
+COPY locale/ locale/
+COPY web/webapp/ web/webapp/
 COPY --from=ssh-wasm /ssh-wasm /ssh-wasm
-RUN cd webapp && TABBY_SSH_WASM=/ssh-wasm bun run build && test -f ../public/tabby-app/version.json
+RUN cd web/webapp && TABBY_SSH_WASM=/ssh-wasm bun run build && test -f ../public/tabby-app/version.json
 
 # ----
 
 FROM chef AS planner
-COPY Cargo.toml Cargo.lock ./
-COPY crates/ crates/
+WORKDIR /src/web
+COPY web/Cargo.toml web/Cargo.lock ./
+COPY web/crates/ crates/
 RUN cargo chef prepare --recipe-path recipe.json
 
 # ----
 
 FROM chef AS site
-COPY --from=planner /src/recipe.json recipe.json
+WORKDIR /src/web
+COPY --from=planner /src/web/recipe.json recipe.json
 # The RUSTFLAGS `cargo leptos build --split` sets, or every dependency is built again there
 RUN RUSTFLAGS="-Clink-args=--emit-relocs" cargo chef cook --profile wasm-release --target wasm32-unknown-unknown --target-dir target/front \
         -p tabby-app --no-default-features --features hydrate --recipe-path recipe.json
-COPY Cargo.toml Cargo.lock ./
-COPY crates/ crates/
-COPY style/ style/
-COPY public/ public/
-COPY --from=bridge /src/public/bridge public/bridge
-COPY --from=webapp /src/public/tabby-app public/tabby-app
+COPY web/Cargo.toml web/Cargo.lock ./
+COPY web/crates/ crates/
+COPY web/style/ style/
+COPY web/public/ public/
+COPY --from=bridge /src/web/public/bridge public/bridge
+COPY --from=webapp /src/web/public/tabby-app public/tabby-app
 # --split: the admin routes are lazy and ship as their own WASM chunks. --precompress writes the .br/.gz
 # siblings the server sends to browsers that accept them; already-compressed formats don't need them
 RUN cargo leptos build --release --split --precompress --frontend-only --cargo-locked \
@@ -111,10 +119,11 @@ ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
     CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
-COPY --from=planner /src/recipe.json recipe.json
+WORKDIR /src/web
+COPY --from=planner /src/web/recipe.json recipe.json
 RUN cargo chef cook --release --locked --target "$(cat /triple)" -p tabby-server --recipe-path recipe.json
-COPY Cargo.toml Cargo.lock ./
-COPY crates/ crates/
+COPY web/Cargo.toml web/Cargo.lock ./
+COPY web/crates/ crates/
 RUN cargo build --release --locked --target "$(cat /triple)" -p tabby-server --bin tabby \
     && cp "target/$(cat /triple)/release/tabby" /tabby
 
@@ -124,8 +133,8 @@ RUN cargo build --release --locked --target "$(cat /triple)" -p tabby-server --b
 # `docker buildx build --target dist --output type=local,dest=out`
 FROM scratch AS dist
 COPY --from=server /tabby /tabby
-COPY --from=site /src/target/site /site
-COPY LICENSE README.md /
+COPY --from=site /src/web/target/site /site
+COPY web/LICENSE web/README.md /
 
 # ----
 
@@ -138,12 +147,12 @@ RUN apt-get update \
     && useradd --system --uid 1000 --gid tabby --home-dir /data --no-create-home --shell /usr/sbin/nologin tabby \
     && install -d -o tabby -g tabby -m 0750 /data
 COPY --from=server /tabby /usr/local/lib/tabby/tabby
-COPY scripts/docker/tabby.sh /usr/local/bin/tabby
-COPY scripts/docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY web/scripts/docker/tabby.sh /usr/local/bin/tabby
+COPY web/scripts/docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 FROM base
 WORKDIR /app
-COPY --from=site /src/target/site /app/site
+COPY --from=site /src/web/target/site /app/site
 ENV PORT=8080 \
     LEPTOS_OUTPUT_NAME=tabby-web \
     LEPTOS_SITE_ROOT=/app/site \

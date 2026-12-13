@@ -2,9 +2,9 @@ name: "CodeQL"
 
 on:
   push:
-    branches: [ master ]
+    branches: [ main ]
   pull_request:
-    branches: [ master ]
+    branches: [ main ]
   schedule:
     - cron: '26 7 * * 4'
 
@@ -20,6 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Over the whole tree: the desktop app and web/
         language: [ 'javascript-typescript', 'rust', 'actions' ]
 
     steps:

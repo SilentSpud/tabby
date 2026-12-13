@@ -1,6 +1,6 @@
 # tabby-ssh-web
 
-The desktop SSH client for the browser build ([tabby-web](https://github.com/SilentSpud/tabby-web)): russh compiled to
+The desktop SSH client for the browser build ([Tabby Web](../../web/)): russh compiled to
 WebAssembly. It answers the same `ssh_*`, `sftp_*` and `stream_*` commands as `crates/tabby-ssh` does over Tauri IPC,
 so the russh shim (`plugins/tabby-tauri/src/russh`) and the whole tabby-ssh plugin (auth flow, host key prompt, known hosts,
 keyboard-interactive and one-time codes, SFTP panel) run unchanged in the browser. tabby-web plugs it in with
@@ -47,7 +47,7 @@ cargo clippy --manifest-path crates/tabby-ssh-web/Cargo.toml --target wasm32-unk
 ```
 
 The WebAssembly build needs the `wasm32-unknown-unknown` target, clang with the wasm32 backend (ring's C code) and
-`wasm-bindgen-cli` at the version pinned in `Cargo.toml`. tabby-web's `webapp/scripts/ssh-wasm.mjs` runs it:
+`wasm-bindgen-cli` at the version pinned in `Cargo.toml`. `web/webapp/scripts/ssh-wasm.mjs` runs it:
 `cargo build --release --target wasm32-unknown-unknown`, `wasm-bindgen --target web`, then `wasm-opt -Os`. The result is
 about 1.8 MB (700 kB gzipped), loaded on the first SSH connection.
 

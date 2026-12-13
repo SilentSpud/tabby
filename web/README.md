@@ -40,7 +40,7 @@ You'll need:
 
 ```bash
 printf 'SECRET_KEY=%s\nDB_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" > .env
-docker compose up -d                                       # build from source
+docker compose up -d                                       # build from source (in web/)
 docker compose -f docker-compose.prebuilt.yml up -d        # or pull the published image
 ```
 
@@ -147,10 +147,10 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked cargo-leptos@0.3.13
 ```
 
-Put `DATABASE_URL=sqlite:///tabby.sqlite3` and `DEBUG=1` (or a `SECRET_KEY`) in `.env` at the repo root, then:
+Tabby Web lives in `web/` of the [Tabby repository](https://github.com/SilentSpud/tabby), beside the desktop app whose
+UI it serves. Put `DATABASE_URL=sqlite:///tabby.sqlite3` and `DEBUG=1` (or a `SECRET_KEY`) in `web/.env`, then, in `web/`:
 
 ```shell
-git submodule update --init         # vendor/tabby: the Tabby app's sources
 bun run --cwd webapp build          # the app, into public/tabby-app/ (or `dev` to rebuild on change)
 bun install --cwd bridge
 bun run --cwd bridge build          # or `watch`, in its own terminal
@@ -159,22 +159,15 @@ cargo leptos watch                  # server, WASM and CSS with live reload
 
 ## Building the Tabby app
 
-The terminal at `/terminal` is the [Tabby desktop app's](https://github.com/SilentSpud/tabby) Solid UI with a web
-platform (`webapp/src/platform/`) in place of Tauri: config comes from the server through the page's bridge, and
-connections go through the connection gateway. `webapp/` builds it from the `vendor/tabby` submodule with Tabby's own
-Vite config into `public/tabby-app/` (served at `/tabby-app/`), and writes `public/tabby-app/version.json`, the version
-`/api/1/versions` reports. The submodule's commit is the app version this server ships; to update it:
+The terminal at `/terminal` is the Tabby desktop app's Solid UI with a web platform (`webapp/src/platform/`) in place
+of Tauri: config comes from the server through the page's bridge, and connections go through the connection gateway.
+`webapp/` builds it from the repository's `frontend/` and `plugins/` with the desktop's own Vite config into
+`public/tabby-app/` (served at `/tabby-app/`), and writes `public/tabby-app/version.json`, the version
+`/api/1/versions` reports. The app a server ships is the one at its own commit; `webapp/scripts/setup.mjs` installs
+the root bun workspace first when it is missing.
 
-```shell
-git -C vendor/tabby fetch && git -C vendor/tabby checkout <commit>
-bun run --cwd webapp build && bun run --cwd webapp test
-git add vendor/tabby
-```
-
-`TABBY_SRC=<path>` builds from another checkout instead (e.g. `../tabby` while working on both).
-
-SSH runs in the browser: the build compiles the desktop app's Rust SSH client (`crates/tabby-ssh-web` in the Tabby
-sources) to WebAssembly with `webapp/scripts/ssh-wasm.mjs`, which `build` and `dev` run first. It needs the
+SSH runs in the browser: the build compiles the desktop app's Rust SSH client (`crates/tabby-ssh-web` at the
+repository root) to WebAssembly with `webapp/scripts/ssh-wasm.mjs`, which `build` and `dev` run first. It needs the
 `wasm32-unknown-unknown` Rust target, clang (ring's C code is compiled for wasm32), `wasm-bindgen-cli` at the version
 that crate pins (`cargo install wasm-bindgen-cli --version <x> --locked`; the script says which) and, optionally,
 `wasm-opt` from binaryen. `TABBY_SSH_WASM=<dir>` uses a prebuilt one instead. `typecheck` and `test` don't need it.
@@ -202,7 +195,7 @@ to English.
   translation has a key or placeholders English doesn't.
 * **Add a language**: add its code and native name to `LANGUAGES` in `crates/app/src/i18n.rs`.
 * **Seed from the desktop app**: `python3 scripts/seed_translations.py` copies a translation from the app's JSON
-  catalogs (`vendor/tabby/locale/*.json`) wherever the English text is exactly one of their keys. Keys already in a locale file are
+  catalogs (`locale/*.json` at the repository root) wherever the English text is exactly one of their keys. Keys already in a locale file are
   kept, so it is safe to re-run.
 
 The server picks the locale from the `tabby-lang` cookie (set by the language menu in Settings), else the browser's

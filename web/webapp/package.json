@@ -1,7 +1,7 @@
 {
   "name": "tabby-webapp",
   "private": true,
-  "description": "The Tabby app for this server: the fork's Solid UI (vendor/tabby) on the web platform",
+  "description": "The Tabby app for this server: the desktop Solid UI on the web platform",
   "type": "module",
   "scripts": {
     "setup": "bun scripts/setup.mjs",

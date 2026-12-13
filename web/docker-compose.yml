@@ -1,6 +1,9 @@
 services:
     tabby:
-        build: .
+        # The context is the repository root: the image also builds frontend/ and plugins/
+        build:
+            context: ..
+            dockerfile: web/Dockerfile
         restart: always
         depends_on:
         - db

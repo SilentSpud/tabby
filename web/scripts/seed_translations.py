@@ -5,7 +5,7 @@ A key is seeded when its English text in en.yml is exactly a key of <tabby>/loca
 English source text to its translation). Nothing else is translated. Keys already in a locale file are kept, so hand
 edits survive a re-run.
 
-    python3 scripts/seed_translations.py              # vendor/tabby/locale
+    python3 scripts/seed_translations.py              # ../locale (the desktop catalogs)
     python3 scripts/seed_translations.py ../tabby/locale
 """
 import json
@@ -83,7 +83,7 @@ def write_yml(path, code, flat):
 
 
 def main():
-    catalogs = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "vendor" / "tabby" / "locale")
+    catalogs = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "locale")
     english = read_yml(LOCALES / "en.yml")
     for code in CODES:
         source = catalogs / f"{code}.json"

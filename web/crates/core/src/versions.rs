@@ -1,4 +1,4 @@
-//! The Tabby app this server serves. `webapp/` builds it from the `vendor/tabby` submodule into the site
+//! The Tabby app this server serves. `webapp/` builds it from the repository's frontend and plugins into the site
 //! root's `tabby-app/`, with `tabby-app/version.json` naming the version; there is exactly one, so nothing to install.
 use std::path::Path;
 

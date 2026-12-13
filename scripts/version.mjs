@@ -55,7 +55,8 @@ export function nightlyOf (version, rev = '0') {
 
 function describe () {
     try {
-        return execFileSync('git', ['describe', '--tags'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+        // web-v* tags are Tabby Web's
+        return execFileSync('git', ['describe', '--tags', '--match', 'v[0-9]*'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (e) {
         if (/No names found|No tags can describe/.test(String(e.stderr))) {
             return null

@@ -89,7 +89,7 @@ bun run i18n:update    # drops keys that left en-US.json from every locale/<lang
 is a string literal. A string passed through a variable is not seen: mark it with `_('…')` where it
 is defined. The value of each key in `en-US.json` is the key itself, except for `id.*` keys, whose
 English text the script keeps from the existing file (add it there by hand for a new `id.*` key).
-Strings used only outside this repository, by Tabby Web's platform code, are marked in
+Strings used only by Tabby Web's platform code (`web/webapp/src/platform/`), which the script doesn't scan, are marked in
 `plugins/tabby-core/src/webPlatformStrings.ts` so the catalogue keeps them; update it when that code changes.
 
 `i18n:update` never adds anything to a translation: new strings are simply missing until someone

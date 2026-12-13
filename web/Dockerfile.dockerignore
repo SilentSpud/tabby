@@ -1,0 +1,28 @@
+# The build context is the repository root (docker build -f web/Dockerfile .). The image builds from web/,
+# the bun workspace (frontend/, plugins/, locale/) and the SSH client's crates only
+*
+!Cargo.toml
+!package.json
+!bun.lock
+!tsconfig.base.json
+!patches
+!frontend
+!plugins
+!locale
+!crates/tabby-ssh
+!crates/tabby-ssh-web
+!web
+**/node_modules
+**/target
+frontend/dist
+plugins/*/typings
+web/.env
+web/.github
+web/.vscode
+web/app-dist
+web/docs
+web/public/bridge/*
+!web/public/bridge/.gitkeep
+web/public/tabby-app
+web/webapp/tabby
+web/webapp/ssh-wasm

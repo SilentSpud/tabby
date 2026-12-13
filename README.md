@@ -61,7 +61,7 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 * Doesn't choke on fast-flowing outputs
 * Proper shell experience on Windows including tab completion (via Clink)
 * Integrated encrypted container for SSH secrets and configuration
-* SSH, SFTP and Telnet client available as a web app (also [self-hosted](https://github.com/SilentSpud/tabby-web)).
+* SSH, SFTP and Telnet client available as a web app (also self-hosted: [`web/`](web/)).
 
 # Contents <!-- omit in toc -->
 

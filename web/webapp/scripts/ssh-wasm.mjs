@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the browser SSH client, tabby's crates/tabby-ssh-web, into ./ssh-wasm: cargo for
+// Builds the browser SSH client, crates/tabby-ssh-web, into ./ssh-wasm: cargo for
 // wasm32-unknown-unknown, wasm-bindgen (the CLI version must match the crate's), then wasm-opt
 // when it is on PATH. Needs clang with the wasm32 target, for ring. `--dev` skips wasm-opt.
 // With TABBY_SSH_WASM=<dir> (a prebuilt one, as in the Docker image) it only checks that.
@@ -19,11 +19,11 @@ if (process.env.TABBY_SSH_WASM) {
     process.exit(0)
 }
 
-const src = resolve(webapp, process.env.TABBY_SRC ?? '../vendor/tabby')
+const src = resolve(webapp, '../..')
 const crate = join(src, 'crates/tabby-ssh-web')
 const out = join(webapp, 'ssh-wasm')
 if (!existsSync(join(crate, 'Cargo.toml'))) {
-    console.error(`${src} has no crates/tabby-ssh-web: update the Tabby checkout`)
+    console.error(`${src} has no crates/tabby-ssh-web`)
     process.exit(1)
 }
 

@@ -1,12 +1,11 @@
 /// <reference types="vitest/config" />
-// Tabby's own frontend config (vendor/tabby/frontend/vite.config.ts, through the `tabby` link that
-// scripts/setup.mjs makes), pointed at this app's entry and the server's site root.
+// The desktop frontend's config (frontend/vite.config.ts), pointed at this app's entry and the server's site root.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, mergeConfig, type ConfigEnv, type Plugin, type UserConfig } from 'vite'
-import tabbyConfig from './tabby/frontend/vite.config'
+import tabbyConfig from '../../frontend/vite.config'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 // The SSH client, as scripts/ssh-wasm.mjs builds it (or a prebuilt one)

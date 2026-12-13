@@ -4,7 +4,7 @@ import {
     Backend, ConfigService, HostAppService, ModalHost, NotificationsService, Platform, PlatformService, bootstrapPlugins,
     corePlugin,
 } from 'tabby-core'
-import { mount, settle, keydown } from '../../tabby/tabby-core/src/ui/test-utils'
+import { mount, settle, keydown } from '../../../../plugins/tabby-core/src/ui/test-utils'
 import {
     TabbyWebSettingsTab, TabbyWebSettingsTabProvider, WEB_CONNECTOR, WebBackend, WebPlatformService, createWebPlatform, detectConfigPlatform, resolveWebConnector, showContextMenu,
     type WebConnector, type WebConnectorSocket,

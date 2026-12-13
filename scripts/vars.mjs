@@ -3,7 +3,7 @@ import semver from 'semver'
 
 /** The version from `git describe`, as a nightly prerelease between tags */
 export function getVersion () {
-    let version = childProcess.execSync('git describe --tags', { encoding: 'utf-8' })
+    let version = childProcess.execFileSync('git', ['describe', '--tags', '--match', 'v[0-9]*'], { encoding: 'utf-8' })
     version = version.substring(1).trim()
     version = version.replace('-', '-c')
 
