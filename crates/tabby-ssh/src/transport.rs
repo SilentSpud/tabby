@@ -8,7 +8,7 @@ use tokio::net::TcpStream;
 
 use crate::error::{Error, Result};
 
-pub use crate::tunnel::{BoxedDuplex, Duplex, TransportSpec, http_connect, socks5_connect, split_host_port};
+pub use crate::tunnel::{BoxedDuplex, Duplex, SocksAuth, TransportSpec, http_connect, socks5_connect, split_host_port};
 
 pub async fn tcp_connect(host: &str, port: u16) -> Result<TcpStream> {
     let stream = TcpStream::connect((host, port))
@@ -31,9 +31,10 @@ pub async fn open(spec: &TransportSpec) -> Result<BoxedDuplex> {
             proxy_port,
             target_host,
             target_port,
+            auth,
         } => {
             let mut s = tcp_connect(proxy_host, *proxy_port).await?;
-            socks5_connect(&mut s, target_host, *target_port).await?;
+            socks5_connect(&mut s, target_host, *target_port, auth.as_ref()).await?;
             Ok(Box::new(s))
         }
         TransportSpec::HttpProxy {

@@ -148,7 +148,7 @@ mod tests {
             socks5_reply(&mut server, 0).await.unwrap();
             target
         });
-        crate::transport::socks5_connect(&mut client, "example.org", 8080)
+        crate::transport::socks5_connect(&mut client, "example.org", 8080, None)
             .await
             .unwrap();
         assert_eq!(srv.await.unwrap(), ("example.org".to_string(), 8080));
@@ -159,7 +159,7 @@ mod tests {
             socks5_reply(&mut server, 5).await.unwrap();
         });
         assert!(
-            crate::transport::socks5_connect(&mut client, "10.1.2.3", 1)
+            crate::transport::socks5_connect(&mut client, "10.1.2.3", 1, None)
                 .await
                 .is_err()
         );

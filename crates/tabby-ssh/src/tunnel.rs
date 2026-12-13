@@ -28,12 +28,14 @@ pub enum TransportSpec {
     /// `SshTransport.newSshChannel(newChannel)`: a direct-tcpip channel of another
     /// connection (jump host). `channel` is the pending channel id.
     SshChannel { channel: u32 },
-    /// `SshTransport.newSocksProxy(...)` (SOCKS5, no authentication)
+    /// `SshTransport.newSocksProxy(...)` (SOCKS5, optionally with RFC 1929 username/password)
     SocksProxy {
         proxy_host: String,
         proxy_port: u16,
         target_host: String,
         target_port: u16,
+        #[serde(default)]
+        auth: Option<SocksAuth>,
     },
     /// `SshTransport.newHttpProxy(...)` (HTTP CONNECT)
     HttpProxy {
@@ -42,6 +44,21 @@ pub enum TransportSpec {
         target_host: String,
         target_port: u16,
     },
+}
+
+/// RFC 1929 credentials. Debug leaves the password out, since transport specs end up in logs.
+#[derive(Clone, Deserialize, PartialEq, Eq)]
+pub struct SocksAuth {
+    pub username: String,
+    pub password: String,
+}
+
+impl std::fmt::Debug for SocksAuth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SocksAuth")
+            .field("username", &self.username)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Split `host:port`, accepting `[v6]:port` and bare IPv6 with a trailing port.
@@ -57,18 +74,61 @@ pub fn split_host_port(address: &str) -> Result<(String, u16)> {
     Ok((host.to_string(), port))
 }
 
-/// SOCKS5 CONNECT without authentication (RFC 1928).
+const SOCKS_NO_AUTH: u8 = 0;
+const SOCKS_USER_PASS: u8 = 2;
+
+/// SOCKS5 CONNECT (RFC 1928). With `auth`, username/password (RFC 1929) is offered beside no
+/// authentication. Rejected or missing credentials fail with the `proxyAuth` kind, so the
+/// frontend can forget a saved password and ask again.
 pub async fn socks5_connect<S: AsyncRead + AsyncWrite + Unpin>(
     s: &mut S,
     host: &str,
     port: u16,
+    auth: Option<&SocksAuth>,
 ) -> Result<()> {
     let proxy_err = |m: &str| Error::new("proxy", format!("SOCKS proxy: {m}"));
-    s.write_all(&[5, 1, 0]).await?;
+    let auth_err = |m: &str| Error::new("proxyAuth", format!("SOCKS proxy: {m}"));
+    if auth.is_some() {
+        s.write_all(&[5, 2, SOCKS_NO_AUTH, SOCKS_USER_PASS]).await?;
+    } else {
+        s.write_all(&[5, 1, SOCKS_NO_AUTH]).await?;
+    }
     let mut hello = [0u8; 2];
     s.read_exact(&mut hello).await?;
-    if hello != [5, 0] {
-        return Err(proxy_err("no acceptable authentication method"));
+    if hello[0] != 5 {
+        return Err(proxy_err("invalid reply"));
+    }
+    match (hello[1], auth) {
+        (SOCKS_NO_AUTH, _) => {}
+        (SOCKS_USER_PASS, Some(auth)) => {
+            let ulen = u8::try_from(auth.username.len())
+                .ok()
+                .filter(|&l| l > 0)
+                .ok_or_else(|| auth_err("the username must be 1 to 255 bytes"))?;
+            let plen = u8::try_from(auth.password.len())
+                .ok()
+                .filter(|&l| l > 0)
+                .ok_or_else(|| auth_err("the password must be 1 to 255 bytes"))?;
+            let mut msg = Vec::with_capacity(3 + ulen as usize + plen as usize);
+            msg.push(1);
+            msg.push(ulen);
+            msg.extend(auth.username.as_bytes());
+            msg.push(plen);
+            msg.extend(auth.password.as_bytes());
+            let sent = s.write_all(&msg).await;
+            msg.fill(0);
+            sent?;
+            let mut status = [0u8; 2];
+            s.read_exact(&mut status).await?;
+            if status[1] != 0 {
+                return Err(auth_err("username or password rejected"));
+            }
+        }
+        // A proxy that only takes passwords answers 0xff to a bare no-auth offer
+        (SOCKS_USER_PASS, None) | (0xff, None) => {
+            return Err(auth_err("the proxy requires a username and password"));
+        }
+        _ => return Err(proxy_err("no acceptable authentication method")),
     }
     let mut req = vec![5, 1, 0];
     match host.parse::<std::net::IpAddr>() {
@@ -171,9 +231,23 @@ mod tests {
                 proxy_host: "p".into(),
                 proxy_port: 1080,
                 target_host: "t".into(),
-                target_port: 22
+                target_port: 22,
+                auth: None,
             }
         );
+        let spec: TransportSpec = serde_json::from_value(serde_json::json!({
+            "kind": "socksProxy", "proxyHost": "p", "proxyPort": 1080, "targetHost": "t", "targetPort": 22,
+            "auth": { "username": "u", "password": "hunter2" }
+        }))
+        .unwrap();
+        let TransportSpec::SocksProxy {
+            auth: Some(auth), ..
+        } = &spec
+        else {
+            panic!("{spec:?}");
+        };
+        assert_eq!(auth.username, "u");
+        assert!(!format!("{spec:?}").contains("hunter2"));
         let spec: TransportSpec =
             serde_json::from_value(serde_json::json!({"kind": "sshChannel", "channel": 4}))
                 .unwrap();
@@ -200,11 +274,130 @@ mod tests {
             server.write_all(b"SSH-2.0-x").await.unwrap();
             server
         });
-        socks5_connect(&mut client, "host.test", 22).await.unwrap();
+        socks5_connect(&mut client, "host.test", 22, None)
+            .await
+            .unwrap();
         let mut banner = [0u8; 9];
         client.read_exact(&mut banner).await.unwrap();
         assert_eq!(&banner, b"SSH-2.0-x");
         srv.await.unwrap();
+    }
+
+    #[derive(Clone, Copy)]
+    enum Proxy {
+        /// Takes username/password, and only `user`/`pass`
+        Password,
+        /// Picks a method the client never offers (GSSAPI)
+        Gssapi,
+    }
+
+    /// A SOCKS5 server on a real socket. Returns the methods the client offered.
+    async fn socks_server(mode: Proxy) -> (u16, tokio::task::JoinHandle<Vec<u8>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let task = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut head = [0u8; 2];
+            s.read_exact(&mut head).await.unwrap();
+            let mut methods = vec![0u8; head[1] as usize];
+            s.read_exact(&mut methods).await.unwrap();
+            match mode {
+                Proxy::Gssapi => {
+                    s.write_all(&[5, 1]).await.unwrap();
+                    return methods;
+                }
+                Proxy::Password if !methods.contains(&2) => {
+                    s.write_all(&[5, 0xff]).await.unwrap();
+                    return methods;
+                }
+                Proxy::Password => s.write_all(&[5, 2]).await.unwrap(),
+            }
+            assert_eq!(s.read_u8().await.unwrap(), 1);
+            let mut user = vec![0u8; s.read_u8().await.unwrap() as usize];
+            s.read_exact(&mut user).await.unwrap();
+            let mut pass = vec![0u8; s.read_u8().await.unwrap() as usize];
+            s.read_exact(&mut pass).await.unwrap();
+            if user != b"user" || pass != b"pass" {
+                s.write_all(&[1, 1]).await.unwrap();
+                return methods;
+            }
+            s.write_all(&[1, 0]).await.unwrap();
+            let mut req = [0u8; 5];
+            s.read_exact(&mut req).await.unwrap();
+            let mut rest = vec![0u8; req[4] as usize + 2];
+            s.read_exact(&mut rest).await.unwrap();
+            s.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();
+            s.write_all(b"SSH-2.0-x").await.unwrap();
+            methods
+        });
+        (port, task)
+    }
+
+    fn creds(username: &str, password: &str) -> SocksAuth {
+        SocksAuth {
+            username: username.into(),
+            password: password.into(),
+        }
+    }
+
+    async fn dial(port: u16) -> tokio::net::TcpStream {
+        tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn socks5_password_accepted() {
+        let (port, server) = socks_server(Proxy::Password).await;
+        let mut s = dial(port).await;
+        socks5_connect(&mut s, "host.test", 22, Some(&creds("user", "pass")))
+            .await
+            .unwrap();
+        let mut banner = [0u8; 9];
+        s.read_exact(&mut banner).await.unwrap();
+        assert_eq!(&banner, b"SSH-2.0-x");
+        assert_eq!(server.await.unwrap(), [0, 2]);
+    }
+
+    #[tokio::test]
+    async fn socks5_password_rejected() {
+        let (port, server) = socks_server(Proxy::Password).await;
+        let mut s = dial(port).await;
+        let err = socks5_connect(&mut s, "host.test", 22, Some(&creds("user", "nope")))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, "proxyAuth");
+        assert!(!err.message.contains("nope"));
+        server.await.unwrap();
+
+        // No credentials for a proxy that requires them: the same kind, so the UI can ask
+        let (port, server) = socks_server(Proxy::Password).await;
+        let mut s = dial(port).await;
+        let err = socks5_connect(&mut s, "host.test", 22, None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, "proxyAuth");
+        assert_eq!(server.await.unwrap(), [0]);
+    }
+
+    #[tokio::test]
+    async fn socks5_unoffered_method() {
+        let (port, server) = socks_server(Proxy::Gssapi).await;
+        let mut s = dial(port).await;
+        let err = socks5_connect(&mut s, "host.test", 22, Some(&creds("user", "pass")))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, "proxy");
+        server.await.unwrap();
+
+        // RFC 1929 lengths are one byte
+        let (port, _server) = socks_server(Proxy::Password).await;
+        let mut s = dial(port).await;
+        let long = "x".repeat(256);
+        let err = socks5_connect(&mut s, "host.test", 22, Some(&creds("user", &long)))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, "proxyAuth");
     }
 
     #[tokio::test]

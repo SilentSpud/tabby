@@ -4,6 +4,7 @@ import { formatOtpSecret, OtpSecret, parseOtpSecret } from '../otp'
 
 const VAULT_SECRET_TYPE_PASSWORD = 'ssh:password'
 const VAULT_SECRET_TYPE_PASSPHRASE = 'ssh:key-passphrase'
+const VAULT_SECRET_TYPE_SOCKS_PASSWORD = 'ssh:socks-password'
 export const VAULT_SECRET_TYPE_OTP = 'ssh:otp'
 
 @Injectable({ providedIn: 'root' })
@@ -89,6 +90,47 @@ export class PasswordStorageService {
         return value ? parseOtpSecret(value) : null
     }
 
+    /** The SOCKS proxy password of `socksProxyUser`, keyed by the proxy rather than the SSH host */
+    async saveSocksProxyPassword (profile: SSHProfile, password: string): Promise<void> {
+        const key = this.getSocksProxyKey(profile)
+        if (!key) {
+            return
+        }
+        if (this.vault.isEnabled()) {
+            await this.vault.addSecret({ type: VAULT_SECRET_TYPE_SOCKS_PASSWORD, key, value: password })
+        } else {
+            await this.backend.keychain.set(this.getKeytarKeyForSocksProxy(key), key.user, password)
+        }
+    }
+
+    async deleteSocksProxyPassword (profile: SSHProfile): Promise<void> {
+        const key = this.getSocksProxyKey(profile)
+        if (!key) {
+            return
+        }
+        if (this.vault.isEnabled()) {
+            await this.vault.removeSecret(VAULT_SECRET_TYPE_SOCKS_PASSWORD, key)
+        } else {
+            await this.backend.keychain.delete(this.getKeytarKeyForSocksProxy(key), key.user)
+        }
+    }
+
+    async loadSocksProxyPassword (profile: SSHProfile): Promise<string|null> {
+        const key = this.getSocksProxyKey(profile)
+        if (!key) {
+            return null
+        }
+        if (this.vault.isEnabled()) {
+            return (await this.vault.getSecret(VAULT_SECRET_TYPE_SOCKS_PASSWORD, key, { exact: true }))?.value ?? null
+        }
+        try {
+            return await this.backend.keychain.get(this.getKeytarKeyForSocksProxy(key), key.user)
+        } catch (e) {
+            console.warn(`Failed to load the stored SOCKS proxy password for ${key.user}@${key.host}:${key.port}`, e)
+            return null
+        }
+    }
+
     async savePrivateKeyPassword (id: string, password: string): Promise<void> {
         if (this.vault.isEnabled()) {
             const key = this.getVaultKeyForPrivateKey(id)
@@ -125,6 +167,18 @@ export class PasswordStorageService {
             key = `ssh@${profile.options.host}:${profile.options.port}`
         }
         return key
+    }
+
+    private getSocksProxyKey (profile: SSHProfile): { user: string, host: string, port: number }|null {
+        const { socksProxyUser, socksProxyHost, socksProxyPort } = profile.options
+        if (!socksProxyUser || !socksProxyHost) {
+            return null
+        }
+        return { user: socksProxyUser, host: socksProxyHost, port: socksProxyPort ?? 1080 }
+    }
+
+    private getKeytarKeyForSocksProxy (key: { host: string, port: number }): string {
+        return `socks@${key.host}:${key.port}`
     }
 
     private getKeytarKeyForPrivateKey (id: string): string {

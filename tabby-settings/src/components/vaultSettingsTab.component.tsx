@@ -15,6 +15,9 @@ function getSecretLabel (translate: TranslateService, secret: VaultSecret): stri
     if (secret.type === 'ssh:password') {
         return translate.instant('SSH password for {user}@{host}:{port}', key)
     }
+    if (secret.type === 'ssh:socks-password') {
+        return translate.instant('SOCKS proxy password for {user}@{host}:{port}', key)
+    }
     if (secret.type === 'ssh:otp') {
         return translate.instant('Authenticator secret for {user}@{host}:{port}', key)
     }

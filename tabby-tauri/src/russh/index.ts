@@ -52,7 +52,14 @@ export type TransportSpec =
     | { kind: 'socket', address: string }
     | { kind: 'command', command: string, args: string[] }
     | { kind: 'sshChannel', channel: number }
-    | { kind: 'socksProxy' | 'httpProxy', proxyHost: string, proxyPort: number, targetHost: string, targetPort: number }
+    | { kind: 'socksProxy', proxyHost: string, proxyPort: number, targetHost: string, targetPort: number, auth?: SocksProxyAuth }
+    | { kind: 'httpProxy', proxyHost: string, proxyPort: number, targetHost: string, targetPort: number }
+
+/** SOCKS5 username/password (RFC 1929) */
+export interface SocksProxyAuth {
+    username: string
+    password: string
+}
 
 export class SshTransport {
     private constructor (readonly spec: TransportSpec) { }
@@ -72,8 +79,9 @@ export class SshTransport {
         return new SshTransport({ kind: 'sshChannel', channel: channel.id })
     }
 
-    static async newSocksProxy (proxyHost: string, proxyPort: number, targetHost: string, targetPort: number): Promise<SshTransport> {
-        return new SshTransport({ kind: 'socksProxy', proxyHost, proxyPort, targetHost, targetPort })
+    /** Fails with the error kind `proxyAuth` when the proxy wants credentials or rejects `auth` */
+    static async newSocksProxy (proxyHost: string, proxyPort: number, targetHost: string, targetPort: number, auth?: SocksProxyAuth): Promise<SshTransport> {
+        return new SshTransport({ kind: 'socksProxy', proxyHost, proxyPort, targetHost, targetPort, ...auth ? { auth } : {} })
     }
 
     static async newHttpProxy (proxyHost: string, proxyPort: number, targetHost: string, targetPort: number): Promise<SshTransport> {

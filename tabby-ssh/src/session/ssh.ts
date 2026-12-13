@@ -5,6 +5,7 @@ import { Socket } from '../net'
 import { Subject, Observable } from 'rxjs'
 import { HostKeyPromptModal, HostKeyPromptModalProps } from '../components/hostKeyPromptModal.component'
 import { PasswordStorageService } from '../services/passwordStorage.service'
+import { SocksProxyCredentials } from './socksProxyAuth'
 import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
 import { SFTPSession } from './sftp'
 import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType } from '../api'
@@ -396,6 +397,14 @@ export class SSHSession {
         }
 
         let transport: russh.SshTransport
+        let socksCredentials: SocksProxyCredentials|null = null
+        const socksTransport = async (auth: russh.SocksProxyAuth|null) => russh.SshTransport.newSocksProxy(
+            this.profile.options.socksProxyHost!,
+            this.profile.options.socksProxyPort ?? 1080,
+            this.profile.options.host,
+            this.profile.options.port ?? 22,
+            auth ?? undefined,
+        )
         if (this.profile.options.proxyCommand) {
             this.emitServiceMessage(colors.bgBlue.black(' Proxy command ') + ` Using ${this.profile.options.proxyCommand}`)
 
@@ -411,12 +420,8 @@ export class SSHSession {
             this.jumpChannel = null
         } else if (this.profile.options.socksProxyHost) {
             this.emitServiceMessage(colors.bgBlue.black(' Proxy ') + ` Using ${this.profile.options.socksProxyHost}:${this.profile.options.socksProxyPort}`)
-            transport = await russh.SshTransport.newSocksProxy(
-                this.profile.options.socksProxyHost,
-                this.profile.options.socksProxyPort ?? 1080,
-                this.profile.options.host,
-                this.profile.options.port ?? 22,
-            )
+            socksCredentials = new SocksProxyCredentials(this.profile, this.passwordStorage, this.modals)
+            transport = await socksTransport(await socksCredentials.get())
         } else if (this.profile.options.httpProxyHost) {
             this.emitServiceMessage(colors.bgBlue.black(' Proxy ') + ` Using ${this.profile.options.httpProxyHost}:${this.profile.options.httpProxyPort}`)
             transport = await russh.SshTransport.newHttpProxy(
@@ -430,7 +435,7 @@ export class SSHSession {
         }
         this.assertNotDestroyed()
 
-        this.ssh = await russh.SSHClient.connect(
+        const connect = (transport: russh.SshTransport) => russh.SSHClient.connect(
             transport,
             async key => {
                 this.assertNotDestroyed()
@@ -453,7 +458,23 @@ export class SSHSession {
                 connectionTimeoutSeconds: this.profile.options.readyTimeout ? Math.round(this.profile.options.readyTimeout / 1000) : undefined,
             },
         )
+        for (let attempt = 1; ; attempt++) {
+            try {
+                this.ssh = await connect(transport)
+                break
+            } catch (error: any) {
+                if (!socksCredentials?.username || error?.kind !== 'proxyAuth' || attempt >= 3) {
+                    throw error
+                }
+                this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` ${error.message}`)
+                await socksCredentials.rejected()
+                this.assertNotDestroyed()
+                transport = await socksTransport(await socksCredentials.get({ prompt: true }))
+                this.assertNotDestroyed()
+            }
+        }
         this.assertNotDestroyed()
+        await socksCredentials?.accepted()
 
         this.ssh.banner$.subscribe(banner => {
             if (!this.profile.options.skipBanner) {

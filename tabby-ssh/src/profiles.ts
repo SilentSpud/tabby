@@ -42,6 +42,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             scripts: [],
             socksProxyHost: null,
             socksProxyPort: null,
+            socksProxyUser: null,
             httpProxyHost: null,
             httpProxyPort: null,
             reuseSession: true,
