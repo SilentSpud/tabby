@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, Platform, TabView } from 'tabby-core'
+import { _, Injectable, Injector, Platform, TabCloseContext, TabView } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { TelnetProfile, TelnetSession } from '../session'
 import { TelnetTabView } from './telnetTab.view'
@@ -63,22 +63,11 @@ export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetPr
         }
     }
 
-    async canClose (): Promise<boolean> {
+    async canClose (context?: TabCloseContext): Promise<boolean> {
         if (!this.session?.open) {
             return true
         }
-        return (await this.platform.showMessageBox(
-            {
-                type: 'warning',
-                message: this.translate.instant(_('Disconnect from {host}?'), this.profile.options),
-                buttons: [
-                    this.translate.instant(_('Disconnect')),
-                    this.translate.instant(_('Do not close')),
-                ],
-                defaultId: 0,
-                cancelId: 1,
-            },
-        )).response === 0
+        return this.confirmDisconnect(context)
     }
 
     protected isSessionExplicitlyTerminated (): boolean {

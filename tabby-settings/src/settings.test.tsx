@@ -4,12 +4,12 @@ import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, Injector, InjectorProvider, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, ProfileProvider, ProfilesService, SETTINGS_TAB,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../frontend/src/boot/boot'
 import { builtinPlugins } from '../../frontend/src/builtins'
-import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../frontend/src/platform/browser'
+import { BrowserHostAppService, CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../frontend/src/platform/browser'
 import { SettingsTabComponent } from './components/settingsTab.component'
 import { EditProfileModal } from './components/editProfileModal.component'
 import { getValidParents } from './components/editProfileGroupModal.component'
@@ -18,6 +18,11 @@ import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
 import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
+
+@Injectable()
+class LinuxHostApp extends BrowserHostAppService {
+    get platform (): Platform { return Platform.Linux }
+}
 
 function bootstrapData (): BootstrapData {
     return { config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '' }
@@ -90,6 +95,8 @@ describe('tabby-settings plugin', () => {
         expect(toggle.checked).toBe(false)
         toggle.click()
         await until(() => storedConfig()?.appearance?.lastTabClosesWindow === true, 'saved config')
+        // Tabby Web has its own beforeunload prompt instead
+        expect(Array.from(root.querySelectorAll('settings-tab .title')).some(x => x.textContent === 'Ask before closing the window')).toBe(false)
         expect(config.store.appearance.lastTabClosesWindow).toBe(true)
 
         // radio group: tabs location
@@ -103,6 +110,24 @@ describe('tabby-settings plugin', () => {
         expect(root.querySelector('.restart-button')).toBeNull()
         config.requestRestart()
         await until(() => root.querySelector('.restart-button'), 'restart prompt')
+        dispose()
+        injector.destroy()
+    })
+
+    it('offers the window close confirmation on the desktop app, off by default', async () => {
+        const injector = await boot(undefined, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const config = injector.get(ConfigService)
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('window')
+        await until(() => root.querySelector('settings-tab h3')?.textContent === 'Window', 'window page')
+
+        const line = Array.from(root.querySelectorAll('settings-tab .form-line'))
+            .find(x => x.querySelector('.title')?.textContent === 'Ask before closing the window')!
+        const toggle = line.querySelector<HTMLInputElement>('input[type=checkbox]')!
+        expect(toggle.checked).toBe(false)
+        toggle.click()
+        await until(() => storedConfig()?.confirmClose === true, 'saved config')
+        expect(config.store.confirmClose).toBe(true)
         dispose()
         injector.destroy()
     })

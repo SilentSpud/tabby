@@ -78,6 +78,10 @@ export function WindowSettingsTab (): JSX.Element {
             {toggleLine(t('Ask before closing the browser tab'), t('Prevents accidental closing'),
                 () => store().web.preventAccidentalTabClosure, v => { store().web.preventAccidentalTabClosure = v }, () => saveConfiguration())}
         </Show>
+        <Show when={!isPlatform(Platform.Web)}>
+            {toggleLine(t('Ask before closing the window'), t('Shows a confirmation dialog before closing Tabby'),
+                () => store().confirmClose, v => { store().confirmClose = v }, () => saveConfiguration())}
+        </Show>
 
         <Show when={platform.supportsWindowControls}>
             <FormLine

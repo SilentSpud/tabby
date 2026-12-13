@@ -1,6 +1,6 @@
 import * as russh from '../russh'
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, Version } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, TabCloseContext, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
@@ -295,25 +295,14 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         this.modals.open(SSHPortForwardingModal, { session: this.sshSession! }).result.catch(() => null)
     }
 
-    async canClose (): Promise<boolean> {
+    async canClose (context?: TabCloseContext): Promise<boolean> {
         if (!this.session?.open) {
             return true
         }
         if (!(this.profile.options.warnOnClose ?? this.config.store.ssh.warnOnClose)) {
             return true
         }
-        return (await this.platform.showMessageBox(
-            {
-                type: 'warning',
-                message: this.translate.instant(_('Disconnect from {host}?'), this.profile.options),
-                buttons: [
-                    this.translate.instant(_('Disconnect')),
-                    this.translate.instant(_('Do not close')),
-                ],
-                defaultId: 0,
-                cancelId: 1,
-            },
-        )).response === 0
+        return this.confirmDisconnect(context)
     }
 
     async openSFTP (): Promise<void> {
