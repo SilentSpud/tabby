@@ -48,6 +48,7 @@ _version: 1
 "paste stdin into the active tab": "paste stdin into the active tab"
 "open a tab with a recent profile": "open a tab with a recent profile"
 "open a tab for specified quick connect provider": "open a tab for specified quick connect provider"
+"show or hide the Tabby windows, like the global hotkey": "show or hide the Tabby windows, like the global hotkey"
 "Show DevTools on start": "Show DevTools on start"
 "Start minimized": "Start minimized"
 "Show version number": "Show version number"

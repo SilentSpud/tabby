@@ -223,10 +223,18 @@ pub fn focus_all<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// `Application.handleSecondInstance`.
+/// `Application.handleSecondInstance`. `tabby toggle-window` toggles like the global hotkey, for
+/// desktops where Tabby can't register one (Wayland) and the user binds the command instead.
 pub fn handle_second_instance<R: Runtime>(app: &AppHandle<R>, argv: Vec<String>, cwd: String) {
-    let event = cli_event(app, &argv, &cwd, true);
+    let mut event = cli_event(app, &argv, &cwd, true);
     let state = app.state::<AppState>();
+    if cli::command(&event.argv) == Some(cli::TOGGLE_WINDOW) {
+        if !state.windows().is_empty() {
+            crate::hotkey::toggle(app);
+            return;
+        }
+        event.argv = cli::empty_argv();
+    }
     if state.windows().is_empty() {
         if let Err(e) = new_window(app, false, Some(event)) {
             log::error!("could not open a window: {e}");

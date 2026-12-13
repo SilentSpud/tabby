@@ -102,6 +102,8 @@ pub fn run() {
             println!("{version}");
             return;
         }
+        // Nothing running to toggle: just start.
+        cli::Parsed::Argv(v) if cli::command(&v) == Some(cli::TOGGLE_WINDOW) => cli::empty_argv(),
         cli::Parsed::Argv(v) => v,
     };
     let start_hidden = cli::flag(&startup_argv, "hidden");
