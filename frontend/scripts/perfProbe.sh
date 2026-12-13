@@ -6,7 +6,8 @@
 #   frontend/scripts/perfProbe.sh [report.json]
 #
 # TABBY_BIN selects the binary (default target/release/tabby). TABBY_PERF_PROBE_* variables
-# (BYTES, TABS, ECHO) pass through. See docs/migration/sweeps/perf.md.
+# (BYTES, TABS, ECHO) pass through. TABBY_PERF_HIGHLIGHT_RULES=N (up to 20) turns on N keyword
+# highlighting rules, some matching the probe's output. See docs/migration/sweeps/perf.md.
 set -euo pipefail
 C="$(cd "$(dirname "$0")/../.." && pwd)"
 BIN="${TABBY_BIN:-$C/target/release/tabby}"
@@ -14,6 +15,15 @@ OUT="${1:-$(mktemp -d)/perf.json}"
 P=$(mktemp -d)
 mkdir -p "$P/cfg/tabby"
 printf 'enableWelcomeTab: false\nterminal:\n  frontend: %s\n' "${TABBY_PERF_RENDERER:-xterm-webgl}" > "$P/cfg/tabby/config.yaml"
+RULES=(ERROR WARN INFO DEBUG FATAL '\b(?:fail|failed|failure)\b' '\d{4}-\d{2}-\d{2}' '(?:\d{1,3}\.){3}\d{1,3}'
+    '[a-z]+@[a-z]+\.[a-z]+' 'https?://\S+' '\b0x[0-9a-f]+\b' timeout denied '\b\d*77\d*\b' y AAAA 'perf\$'
+    '\bnull\b' exception '\[[A-Z]+\]')
+if [ "${TABBY_PERF_HIGHLIGHT_RULES:-0}" -gt 0 ]; then
+    printf '  highlight:\n    rules:\n' >> "$P/cfg/tabby/config.yaml"
+    for rule in "${RULES[@]:0:$TABBY_PERF_HIGHLIGHT_RULES}"; do
+        printf "      - pattern: '%s'\n        regex: true\n        caseSensitive: true\n        background: '#c62828'\n" "$rule" >> "$P/cfg/tabby/config.yaml"
+    done
+fi
 LAUNCH=$(date +%s%3N)
 env XDG_CONFIG_HOME="$P/cfg" XDG_DATA_HOME="$P/data" HOME="$P" \
     TABBY_PERF_PROBE="$P/report.json" TABBY_PERF_PROBE_QUIT=1 \

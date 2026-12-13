@@ -71,6 +71,11 @@ export class TerminalConfigProvider extends ConfigProvider {
             paletteHarmonious: false,
             replaceNewlinesWithSpacesOnPaste: false,
             trimWhitespaceOnPaste: true,
+            highlight: {
+                enabled: true,
+                alternateScreen: true,
+                rules: [],
+            },
         },
     }
 

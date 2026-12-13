@@ -11,7 +11,8 @@
  *   xterm, for single keys typed into `cat`;
  * - `throughput`: a shell command spewing output (`TABBY_PERF_PROBE_BYTES`, default 16 MB,
  *   plus `seq`) timed until a marker line is parsed, with the longest event-loop stall seen
- *   meanwhile (a 10 ms interval timer; large gaps mean the UI froze);
+ *   meanwhile (a 10 ms interval timer; large gaps mean the UI froze) and main-thread time per layer
+ *   (`busyMs`, `highlight` being keyword highlighting's scans);
  * - `tabs`: time to open and close `TABBY_PERF_PROBE_TABS` (default 10) local tabs;
  * - `switch`: tab switch latency, from `selectTab()` to the shown terminal's next render plus a
  *   frame, for tabs hidden past the 30 s unload delay (cold) and for ones hidden briefly (warm).
@@ -23,6 +24,7 @@ import { AppService, Backend, HostAppService, hostInfo, type Injector } from 'ta
 import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { TerminalService, TerminalTabComponent } from 'tabby-local'
 import { Terminal } from '@xterm/xterm'
+import { Highlighter } from '../../tabby-terminal/src/features/highlight/highlighter'
 import type { ProbeEnv } from './probeKit'
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -230,6 +232,7 @@ async function withProfile<T> (tab: TerminalTabComponent, fn: () => Promise<T>):
     wrap(core?._writeBuffer, '_innerWrite', 'xtermParse')
     wrap(core?._renderService, '_renderRows', 'xtermRender')
     wrap(tab.session, 'emitOutput', 'sessionEmit')
+    wrap(Highlighter.prototype, 'pump', 'highlight')
     try {
         const result = await fn()
         return { result, busyMs: Object.fromEntries(Object.entries(busy).map(([k, v]) => [k, Math.round(v)])) }
