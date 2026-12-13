@@ -1,6 +1,6 @@
 import * as russh from '../russh'
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, TabCloseContext, TabTransfer, Version } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, ProfilesService, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession, SSHSessionTransferState } from '../session/ssh'
@@ -394,7 +394,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         this.modals.open(SSHPortForwardingModal, { session: this.sshSession! }).result.catch(() => null)
     }
 
-    async canClose (context?: TabCloseContext): Promise<boolean> {
+    async canClose (context?: TabCloseContext): Promise<TabCloseResult> {
         if (!this.session?.open) {
             return true
         }

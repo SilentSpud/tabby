@@ -1,4 +1,4 @@
-import { _, Injectable, Injector, Inject, Optional, BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions, TabTransfer } from 'tabby-core'
+import { _, Injectable, Injector, Inject, Optional, BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions, TabCloseResult, TabTransfer } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 import { LocalProfile, SessionOptions, UACService } from '../api'
 import { Session } from '../session'
@@ -98,7 +98,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
         }
     }
 
-    async canClose (): Promise<boolean> {
+    async canClose (): Promise<TabCloseResult> {
         const children = await this.session?.getChildProcesses()
         if (!children?.length) {
             return true
@@ -117,7 +117,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
                 defaultId: 0,
                 cancelId: 1,
             },
-        )).response === 0
+        )).response === 0 && 'confirmed'
     }
 
     ngOnDestroy (): void {

@@ -10,7 +10,7 @@ import { HotkeysService } from '../services/hotkeys.service'
 import { TabRecoveryService } from '../services/tabRecovery.service'
 import { AppService } from '../services/app.service'
 import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment, moveSpanner } from './splitContainer'
-import { canCloseTabs, TabCloseContext } from '../tabClose'
+import { canCloseTabs, TabCloseContext, TabCloseResult } from '../tabClose'
 
 export type SplitDirection = 'r' | 't' | 'b' | 'l'
 export type ResizeDirection = 'v' | 'h' | 'dv' | 'dh'
@@ -591,7 +591,7 @@ export class SplitTabComponent extends BaseTabComponent {
     }
 
     /** @hidden */
-    canClose (context?: TabCloseContext): Promise<boolean> {
+    canClose (context?: TabCloseContext): Promise<TabCloseResult> {
         return canCloseTabs(this.getAllTabs(), context)
     }
 
