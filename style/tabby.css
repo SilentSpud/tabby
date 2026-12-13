@@ -181,6 +181,17 @@ select.input { width: auto; }
 .main-terminal { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .main-terminal > * { flex: none; }
 .main-frame { flex: 1 1 0; border: 0; background: var(--ground); width: 100%; }
+.main-rail-collapse { height: 32px; }
+.main-rail-hidden .main-rail { display: none; }
+/* narrow so it covers next to none of the terminal until hovered or focused */
+.main-rail-peek {
+  position: absolute; left: 0; top: 50%; z-index: 2; width: 6px; height: 48px; margin-top: -24px; padding: 0;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 0; border-radius: 0 6px 6px 0; background: var(--rail); color: var(--ink); opacity: .6; cursor: pointer;
+  transition: width var(--fast), opacity var(--fast);
+}
+.main-rail-peek:hover, .main-rail-peek:focus-visible { width: 24px; opacity: 1; color: var(--ink-bright); }
+.main-rail-peek .fa { flex: none; }
 
 /* centred pages: not found, refused, errors */
 .center-page { position: fixed; inset: 0; display: flex; }

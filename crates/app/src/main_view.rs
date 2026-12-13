@@ -1,5 +1,6 @@
 //! `/`: the rail, the warnings and the terminal iframe (Angular's `MainComponent`).
 use leptos::prelude::*;
+use leptos_router::hooks::use_query_map;
 
 use crate::api::{self, types::SessionState};
 use crate::browser;
@@ -8,6 +9,8 @@ use crate::state::AppCtx;
 use crate::ui::{ErrorLine, Fa, Icon};
 
 const VERSIONS_HELP: &str = "https://github.com/SilentSpud/tabby-web#building-the-tabby-app";
+/// localStorage key remembering a collapsed rail.
+const RAIL_HIDDEN: &str = "tabby-rail-hidden";
 
 #[component]
 pub fn MainView() -> impl IntoView {
@@ -53,11 +56,15 @@ fn Main(state: SessionState) -> impl IntoView {
     let logged_in = move || ctx.logged_in();
     let is_staff = move || ctx.user.with(|u| u.as_ref().is_some_and(|u| u.is_staff));
     let no_versions = move || ctx.versions.with(Vec::is_empty);
+    let rail = Rail::new();
 
     view! {
-        <div class="main">
+        <div class="main" class:main-rail-hidden=move || rail.hidden()>
             <nav class="main-rail">
                 <img class="main-logo" src="/logo.svg" alt="Tabby" />
+                <button class="main-rail-btn main-rail-collapse" title=tr!("main.hide_rail") on:click=move |_| rail.hide()>
+                    <Fa i=Icon::ChevronLeft />
+                </button>
                 <div class="main-rail-spacer"></div>
                 <Show when=is_staff>
                     <a class="main-rail-btn" href="/admin" rel="external" title=tr!("main.admin")>
@@ -86,6 +93,12 @@ fn Main(state: SessionState) -> impl IntoView {
                 </Show>
             </nav>
             <div class="main-terminal">
+                // A thin tab on the left edge, so a hidden rail can't lock anyone out of settings and logout
+                <Show when=move || rail.hidden()>
+                    <button class="main-rail-peek" title=tr!("main.show_rail") on:click=move |_| rail.show()>
+                        <Fa i=Icon::ChevronRight />
+                    </button>
+                </Show>
                 // Serial profiles (Web Serial) and Ctrl+Shift+V; a cross-origin frame (APP_ORIGIN) gets neither by default
                 <iframe
                     node_ref=iframe
@@ -126,6 +139,52 @@ fn Main(state: SessionState) -> impl IntoView {
             <UpgradeDialog open=upgrade_open />
         </div>
     }
+}
+
+/// Whether the rail shows: `?kiosk=1` hides it for this page view only, the collapse button for this browser.
+#[derive(Clone, Copy)]
+struct Rail {
+    kiosk: bool,
+    /// Kiosk mode only: shown through the peek tab.
+    revealed: RwSignal<bool>,
+    collapsed: RwSignal<bool>,
+}
+
+impl Rail {
+    fn new() -> Self {
+        let kiosk = use_query_map().with_untracked(|q| q.get("kiosk").is_some_and(|v| kiosk_value(&v)));
+        let collapsed = RwSignal::new(false);
+        // localStorage only exists in the browser; reading it after hydration keeps the SSR markup matching
+        #[cfg(feature = "hydrate")]
+        Effect::new(move |_| collapsed.set(crate::browser::flag(false, RAIL_HIDDEN)));
+        Self { kiosk, revealed: RwSignal::new(false), collapsed }
+    }
+
+    fn hidden(self) -> bool {
+        if self.kiosk { !self.revealed.get() } else { self.collapsed.get() }
+    }
+
+    fn hide(self) {
+        if self.kiosk {
+            self.revealed.set(false);
+        } else {
+            crate::browser::set_flag(false, RAIL_HIDDEN);
+            self.collapsed.set(true);
+        }
+    }
+
+    fn show(self) {
+        if self.kiosk {
+            self.revealed.set(true);
+        } else {
+            crate::browser::clear_flag(false, RAIL_HIDDEN);
+            self.collapsed.set(false);
+        }
+    }
+}
+
+fn kiosk_value(v: &str) -> bool {
+    !matches!(v.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
 }
 
 /// Points the iframe at the active config and version whenever either changes. Browser only.

@@ -110,6 +110,25 @@ async fn pages_render_with_django_headers() {
 }
 
 #[tokio::test]
+async fn kiosk_renders_the_terminal_without_the_rail() {
+    let _pages = common::rendering_pages().await;
+    let e = env().await;
+    let (status, _, body) = page(&e.app, "/", &Who::Anonymous).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("main-rail-collapse"), "the rail offers to collapse");
+    assert!(!body.contains("main-rail-hidden") && !body.contains("main-rail-peek"), "the rail shows by default");
+    for path in ["/?kiosk=1", "/?kiosk", "/?kiosk=true"] {
+        let (status, _, body) = page(&e.app, path, &Who::Anonymous).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert!(body.contains("main-rail-hidden"), "{path}: rail hidden");
+        assert!(body.contains("main-rail-peek"), "{path}: a way back to the rail");
+        assert!(body.contains("main-frame"), "{path}: the terminal still renders");
+    }
+    let (_, _, body) = page(&e.app, "/?kiosk=0", &Who::Anonymous).await;
+    assert!(!body.contains("main-rail-hidden"), "kiosk=0 keeps the rail");
+}
+
+#[tokio::test]
 async fn logged_in_page_leaves_the_xsrf_cookie_for_logout() {
     let _pages = common::rendering_pages().await;
     let e = env().await;
