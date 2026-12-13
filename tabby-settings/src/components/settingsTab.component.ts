@@ -15,6 +15,7 @@ import {
     LocaleService,
     TranslateService,
     Version,
+    serializeConfig,
     _,
 } from 'tabby-core'
 
@@ -71,7 +72,7 @@ export class SettingsTabComponent extends BaseTabComponent {
         this.settingsProviders = config.enabledServices(settingsProviders)
             .filter(x => !!x.getComponentType())
             .sort((a, b) => a.weight - b.weight + a.title.localeCompare(b.title))
-        this.configDefaults = yaml.dump(config.getDefaults())
+        this.configDefaults = serializeConfig(config.getDefaults())
     }
 
     async ngOnInit (): Promise<void> {

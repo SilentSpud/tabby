@@ -4,7 +4,8 @@ import deepClone from 'clone-deep'
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
-import { BAUD_RATES, SerialProfile } from './api'
+import { SerialProfile } from './api'
+import { selectBaudRate } from './baudRate'
 
 @Injectable({ providedIn: 'root' })
 export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
@@ -103,12 +104,11 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         }
 
         if (!profile.options.baudrate) {
-            profile.options.baudrate = await this.selector.show(
-                this.translate.instant('Baud rate'),
-                BAUD_RATES.map(x => ({
-                    name: x.toString(), result: x, weight: x,
-                })),
-            )
+            const rate = await selectBaudRate(this.selector, this.translate, this.notifications)
+            if (!rate) {
+                throw new Error('No baud rate chosen')
+            }
+            profile.options.baudrate = rate
         }
         return {
             type: SerialTabComponent,

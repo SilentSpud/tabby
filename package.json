@@ -49,6 +49,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-solid": "^0.20.1",
     "globals": "^17.15.0",
+    "js-yaml-4.1": "npm:js-yaml@4.1.0",
     "jsdom": "^31.0.1",
     "npmlog": "6.0.2",
     "sass": "^1",
