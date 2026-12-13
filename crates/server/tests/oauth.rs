@@ -760,3 +760,47 @@ async fn unconfigured_and_unknown_providers_404() {
     assert_eq!(res.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(res.headers()[header::LOCATION], "/api/1/auth/social/login/github/?next=/app");
 }
+
+/// Behind a proxy that rewrites `Host`, the CSRF origin check and the OAuth callback both follow
+/// `X-Forwarded-Host` (upstream #63, #54).
+#[tokio::test]
+async fn csrf_and_callback_follow_the_forwarded_host() {
+    let e = env().await;
+    let mut jar = Jar::new();
+    e.login("github", "dave", None, &mut jar).await;
+    let post = |headers: &[(&str, &str)]| {
+        let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let mut req = Request::post("/api/1/auth/logout-everywhere")
+            .header(header::HOST, "backend:8080")
+            .header(header::COOKIE, cookies.join("; "))
+            .header("x-xsrf-token", jar["XSRF-TOKEN"].clone());
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        e.app.clone().oneshot(req.body(Body::empty()).unwrap())
+    };
+    let origin = ("origin", "https://tabby.example.com");
+    let res = post(&[origin]).await.unwrap();
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "Host alone doesn't name the browser's origin");
+    let res = post(&[origin, ("x-forwarded-host", "evil.test")]).await.unwrap();
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "another forwarded host");
+    let res = post(&[origin, ("x-forwarded-host", "tabby.example.com"), ("x-forwarded-proto", "https")]).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let h = [("x-forwarded-host", "tabby.example.com"), ("x-forwarded-proto", "https")];
+    let res = e.get_with("/api/1/auth/social/login/github/", &h, &mut Jar::new()).await;
+    let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
+    let q: HashMap<String, String> = location.query_pairs().into_owned().collect();
+    assert_eq!(q["redirect_uri"], "https://tabby.example.com/api/1/auth/social/complete/github/");
+}
+
+/// With `BACKEND_URL` set the callback comes from it, whatever the proxy forwards (upstream #118, #124).
+#[tokio::test]
+async fn backend_url_sets_the_callback() {
+    let e =
+        env_with(&[("FRONTEND_URL", "https://frontend.test"), ("BACKEND_URL", "https://api.example.com:8443/x")]).await;
+    let res = e.get_with("/api/1/auth/social/login/github/", &[("x-forwarded-proto", "http")], &mut Jar::new()).await;
+    let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
+    let q: HashMap<String, String> = location.query_pairs().into_owned().collect();
+    assert_eq!(q["redirect_uri"], "https://api.example.com:8443/api/1/auth/social/complete/github/");
+}

@@ -47,9 +47,43 @@ pub fn secure_eq(a: &str, b: &str) -> bool {
     a.len() == b.len() && bool::from(a.as_bytes().ct_eq(b.as_bytes()))
 }
 
+/// The first value of a header, as a proxy may append its own.
+pub fn first_header_value(value: &str) -> Option<&str> {
+    value.split(',').next().map(str::trim).filter(|v| !v.is_empty())
+}
+
+/// The host the browser used: `X-Forwarded-Host` over `Host`, as Django's `get_host()` with
+/// `USE_X_FORWARDED_HOST`. Only meaningful behind a proxy that overwrites the header (docs/DEPLOYMENT.md).
+pub fn request_host<'a>(forwarded_host: Option<&'a str>, host: Option<&'a str>) -> Option<&'a str> {
+    forwarded_host.and_then(first_header_value).or_else(|| host.and_then(first_header_value))
+}
+
+/// Whether an `Origin` names `host` (`name[:port]`). The scheme isn't compared: a TLS proxy that sends no
+/// `X-Forwarded-Proto` would otherwise refuse every write.
+pub fn origin_names_host(origin: &str, host: &str) -> bool {
+    let Ok(url) = url::Url::parse(origin) else { return false };
+    let Some(name) = url.host_str() else { return false };
+    let origin_host = match url.port() {
+        Some(p) => format!("{name}:{p}"),
+        None => name.to_owned(),
+    };
+    origin_host.eq_ignore_ascii_case(host)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn request_hosts() {
+        assert_eq!(request_host(Some("tabby.example.com, proxy"), Some("backend:8080")), Some("tabby.example.com"));
+        assert_eq!(request_host(None, Some("backend:8080")), Some("backend:8080"));
+        assert_eq!(request_host(Some(""), Some("backend")), Some("backend"));
+        assert!(origin_names_host("https://Tabby.example.com", "tabby.example.com"));
+        assert!(origin_names_host("http://tabby.lan:9090", "tabby.lan:9090"));
+        assert!(!origin_names_host("https://tabby.lan:9090", "tabby.lan"));
+        assert!(!origin_names_host("null", "tabby.lan"));
+    }
 
     #[test]
     fn tokens() {

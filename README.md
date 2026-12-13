@@ -62,7 +62,7 @@ Read from the environment, or from `.env` in the working directory.
 | `SECRET_KEY` | required unless `DEBUG` | Signs sessions and CSRF tokens. `DJANGO_SECRET_KEY` is still read |
 | `PORT` | `80`; `8080` in the image | Listening port |
 | `DEBUG` | off | `1`, `true`, `yes` or `on` (any case); anything else is off |
-| `FRONTEND_URL`, `BACKEND_URL` | unset | Split deployments: where `/` redirects and logins land, and the hosts a login's `next` may point at |
+| `FRONTEND_URL`, `BACKEND_URL` | unset | Split deployments: where `/` redirects and logins land, and the hosts a login's `next` may point at. `BACKEND_URL` is also the OAuth callback's origin |
 | `CORS_EXTRA_URL` | `FRONTEND_URL` | Origin allowed to call `/api/1/` with credentials |
 | `SESSION_COOKIE_DOMAIN` | the CORS host | Session cookie domain in split deployments |
 | `APP_ORIGIN`, `SITE_ORIGIN` | unset | Serve the Tabby app from its own origin, framed only by the site's; [deployment](docs/DEPLOYMENT.md#the-tabby-app-on-its-own-origin) |
@@ -96,8 +96,8 @@ exactly as shown, trailing slash included.
 | Generic OIDC | `SOCIAL_AUTH_OIDC_OIDC_ENDPOINT`, `SOCIAL_AUTH_OIDC_KEY`, `SOCIAL_AUTH_OIDC_SECRET`, optional `SOCIAL_AUTH_OIDC_NAME`, `SOCIAL_AUTH_OIDC_GROUPS_CLAIM` | `/api/1/auth/social/complete/oidc/` |
 
 Prefix each callback with your public origin, e.g. `https://tabby.example.com/api/1/auth/social/complete/github/`.
-Behind a reverse proxy the server builds that origin from `X-Forwarded-Proto` and `X-Forwarded-Host` (or `Host`),
-so the proxy must pass them. Provider-specific setup is in the
+Behind a reverse proxy the server builds that origin from `BACKEND_URL` if set, else from `X-Forwarded-Proto` and
+`X-Forwarded-Host` (or `Host`), so the proxy must pass them; the CSRF check reads the same headers. Provider-specific setup is in the
 [deployment guide](docs/DEPLOYMENT.md#oauth-provider-setup).
 
 Generic OIDC works with any OpenID Connect provider (Keycloak, Authentik, Authelia, Dex, Okta…).

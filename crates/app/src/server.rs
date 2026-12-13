@@ -132,8 +132,9 @@ async fn guard_server_fns(State(trusted): State<Arc<Vec<String>>>, req: Request,
 }
 
 /// CSRF for `/_sf/` (plan §4.3): the generated client can't send `X-XSRF-TOKEN`, so require proof the call came
-/// from our own page. `Sec-Fetch-Site` when the browser sends it, else an `Origin` matching `Host` or a trusted
-/// origin; requests with neither are refused, since only browsers have any business here.
+/// from our own page. `Sec-Fetch-Site` when the browser sends it, else an `Origin` matching the request's host
+/// (`X-Forwarded-Host` first, as the API's CSRF check) or a trusted origin; requests with neither are refused,
+/// since only browsers have any business here.
 pub fn same_origin(headers: &HeaderMap, trusted: &[String]) -> bool {
     let get = |name| headers.get(name).and_then(|v| v.to_str().ok());
     if let Some(site) = get("sec-fetch-site") {
@@ -145,8 +146,8 @@ pub fn same_origin(headers: &HeaderMap, trusted: &[String]) -> bool {
     if trusted.iter().any(|t| t.trim_end_matches('/') == origin) {
         return true;
     }
-    let host = origin.split_once("://").map(|(_, h)| h);
-    host.is_some() && host == get(header::HOST.as_str())
+    tabby_core::util::request_host(get("x-forwarded-host"), get(header::HOST.as_str()))
+        .is_some_and(|host| tabby_core::util::origin_names_host(origin, host))
 }
 
 #[cfg(test)]
@@ -180,6 +181,12 @@ mod tests {
         assert!(!same_origin(&headers(&[("origin", "null"), ("host", "tabby.lan")]), &[]));
         let trusted = ["https://tabby.example.com/".to_owned()];
         assert!(same_origin(&headers(&[("origin", "https://tabby.example.com"), ("host", "backend:80")]), &trusted));
+        let proxied = [
+            ("origin", "https://tabby.example.com"),
+            ("host", "backend:80"),
+            ("x-forwarded-host", "tabby.example.com"),
+        ];
+        assert!(same_origin(&headers(&proxied), &[]));
     }
 
     #[test]

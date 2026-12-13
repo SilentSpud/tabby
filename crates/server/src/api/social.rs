@@ -12,6 +12,7 @@ use tabby_core::oauth::{self, Backend, LoginError, Pending, ProviderInfo};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::csrf;
+use crate::origin;
 use crate::session::Session;
 use crate::web;
 
@@ -26,23 +27,19 @@ fn session_key(backend: Backend) -> String {
     format!("oauth:{}", backend.name())
 }
 
-/// The first value of a header, as a proxy may append its own.
-fn header_first<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers.get(name)?.to_str().ok()?.split(',').next().map(str::trim).filter(|v| !v.is_empty())
+/// The callback's origin: `BACKEND_URL` when set, as a proxy may hide the public scheme and host; else the request's.
+fn callback_origin(state: &AppState, headers: &HeaderMap) -> String {
+    match &state.settings.backend_url {
+        Some(url) => url.origin().ascii_serialization(),
+        None => {
+            let (scheme, host) = origin::request_origin(headers);
+            format!("{scheme}://{host}")
+        }
+    }
 }
 
-/// The host the browser used: `USE_X_FORWARDED_HOST` and `SECURE_PROXY_SSL_HEADER` as in `settings.py`.
-fn request_origin(headers: &HeaderMap) -> (&'static str, String) {
-    let scheme = if header_first(headers, "x-forwarded-proto") == Some("https") { "https" } else { "http" };
-    let host = header_first(headers, "x-forwarded-host")
-        .or_else(|| header_first(headers, header::HOST.as_str()))
-        .unwrap_or("localhost");
-    (scheme, host.to_owned())
-}
-
-fn callback_url(headers: &HeaderMap, backend: Backend) -> String {
-    let (scheme, host) = request_origin(headers);
-    format!("{scheme}://{host}/api/1/auth/social/complete/{}/", backend.name())
+fn callback_url(state: &AppState, headers: &HeaderMap, backend: Backend) -> String {
+    format!("{}/api/1/auth/social/complete/{}/", callback_origin(state, headers), backend.name())
 }
 
 fn never_cache(mut res: Response) -> Response {
@@ -111,9 +108,9 @@ async fn login(
         return web::not_found();
     };
     let mut hosts = state.settings.redirect_hosts();
-    hosts.push(request_origin(&headers).1);
+    hosts.push(origin::request_origin(&headers).1);
     let next = query.get("next").and_then(|n| oauth::safe_next(n, &hosts));
-    match state.oauth.start(backend, &callback_url(&headers, backend)).await {
+    match state.oauth.start(backend, &callback_url(&state, &headers, backend)).await {
         Ok((url, pending)) => {
             session.insert(&session_key(backend), Pending { next, ..pending });
             never_cache(web::found(&url))
@@ -139,7 +136,8 @@ async fn complete(
         session.remove(&session_key(backend));
     }
     let Some(pending) = pending else { return failure(&state, backend, LoginError::State) };
-    let identity = match state.oauth.finish(backend, &callback_url(&headers, backend), &params, &pending).await {
+    let identity = match state.oauth.finish(backend, &callback_url(&state, &headers, backend), &params, &pending).await
+    {
         Ok(id) => id,
         Err(e) => return failure(&state, backend, e),
     };
