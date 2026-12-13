@@ -150,8 +150,9 @@ export class SftpChannel {
         await this.call('sftp_close')
     }
 
-    async open (path: string, mode: number): Promise<SFTPFile> {
-        const { fileId } = await this.call<{ fileId: number }>('sftp_open', { path, mode })
+    /** `permissions`: see [[SFTP.open]]. */
+    async open (path: string, mode: number, permissions?: number): Promise<SFTPFile> {
+        const { fileId } = await this.call<{ fileId: number }>('sftp_open', { path, mode, permissions: permissions ?? null })
         return new SFTPFile(fileId)
     }
 }
@@ -228,7 +229,11 @@ export class SFTP extends Destructible {
         await this.inner.close()
     }
 
-    async open (path: string, mode: number): Promise<SFTPFile> {
-        return this.inner.open(path, mode)
+    /**
+     * `mode`: `OPEN_*` flags. Extra: `permissions`, when given, are the permission bits (`0o777`
+     * only) a file this creates starts with, less the server's umask.
+     */
+    async open (path: string, mode: number, permissions?: number): Promise<SFTPFile> {
+        return this.inner.open(path, mode, permissions)
     }
 }

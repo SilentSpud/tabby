@@ -1,7 +1,7 @@
 import { Subject, Observable } from 'rxjs'
 import { Injector, FileDownload, FileUpload, Logger, LogService, asPlainBytes, bytesToHex, posixPath, randomBytes } from 'tabby-core'
 import * as russh from '../russh'
-import { publishUpload } from './sftpPublish'
+import { applyPermissions, destinationPermissions, publishUpload } from './sftpPublish'
 
 // SSH_FXF_EXCL in SFTP v3. russh accepts this flag but does not export it.
 const OPEN_EXCLUSIVE = 0x20
@@ -84,9 +84,10 @@ export class SFTPSession {
         }
     }
 
-    async open (p: string, mode: number): Promise<SFTPFileHandle> {
-        this.logger.debug('open', p, mode)
-        const handle = await this.sftp.open(p, mode)
+    /** `permissions`: what a file this creates starts with (`0o777` bits, less the server's umask) */
+    async open (p: string, mode: number, permissions?: number): Promise<SFTPFileHandle> {
+        this.logger.debug('open', p, mode, permissions?.toString(8))
+        const handle = await this.sftp.open(p, mode, permissions)
         return new SFTPFileHandle(handle)
     }
 
@@ -136,7 +137,14 @@ export class SFTPSession {
         let handle: SFTPFileHandle | undefined = undefined
         let publishing = false
         try {
-            handle = await this.open(tempPath, russh.OPEN_WRITE | russh.OPEN_CREATE | OPEN_EXCLUSIVE)
+            // An overwrite keeps the permissions of the file it replaces (a private 0600 file must
+            // not turn world-readable, a script must keep +x). They are requested when the upload
+            // is created and set again before any data goes in, since servers apply their umask.
+            const permissions = await destinationPermissions(this, path)
+            handle = await this.open(tempPath, russh.OPEN_WRITE | russh.OPEN_CREATE | OPEN_EXCLUSIVE, permissions ?? undefined)
+            if (permissions !== null) {
+                await applyPermissions(this, tempPath, permissions, (...args) => this.logger.warn(...args))
+            }
             while (true) {
                 const chunk = await transfer.read()
                 if (transfer.isCancelled()) {
