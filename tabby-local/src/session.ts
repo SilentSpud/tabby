@@ -6,8 +6,8 @@ import { SessionOptions, ChildProcess } from './api'
 import { getEnvironment, substituteEnv } from './environment'
 import { resolveGuestCWD } from './wslPath'
 import { isDirectory } from './util'
+import { guessWindowsCWD } from './windowsCWD'
 
-const windowsDirectoryRegex = /([a-zA-Z]:[^\:\[\]\?\"\<\>\|]+)/mi
 
 function mergeEnv (...envs: Record<string, string>[]): Record<string, string> {
     const result: Record<string, string> = {}
@@ -292,14 +292,12 @@ export class Session extends BaseSession {
     }
 
     private async guessWindowsCWD (data: string): Promise<void> {
-        const match = windowsDirectoryRegex.exec(data)
-        if (!match) {
+        // Also matches file paths (an echoed `D:\tools\7z.exe`), useless as a CWD and
+        // breaking process spawning once inherited by another tab
+        const guess = guessWindowsCWD(data)
+        if (!guess) {
             return
         }
-        // The regex also matches file paths (e.g. an echoed command line
-        // containing `D:\tools\7z.exe`), which are useless as a CWD and
-        // break process spawning once inherited by another tab.
-        const guess = match[0].trim()
         if (await isDirectory(this.backend, guess)) {
             this.guessedCWD = guess
         }
