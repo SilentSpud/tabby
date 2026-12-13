@@ -1,10 +1,25 @@
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal, For, Show, onSettled } from 'solid-js'
+import { BackendError, type VaultBiometricMethod } from '../api/backend'
 import { Dropdown, autofocus, useActiveModal, useTranslate } from '../ui'
 
 export interface UnlockVaultResult {
+    /** Empty when `biometric` is set */
     passphrase: string
+    /** The vault was opened by Windows Hello / Touch ID and stays open on the native side */
+    biometric?: boolean
     /** Minutes to keep the passphrase in memory, 0 for none */
     rememberFor: number
+}
+
+export interface UnlockVaultBiometric {
+    method: VaultBiometricMethod
+    /** Shows the OS prompt; rejects with a `BackendError` */
+    unlock: (rememberFor: number) => Promise<void>
+}
+
+export interface UnlockVaultProps {
+    /** Offered, and started once, when biometric unlock is set up */
+    biometric?: UnlockVaultBiometric
 }
 
 const REMEMBER_OPTIONS = [1, 5, 15, 60, 1440, 10080]
@@ -28,17 +43,51 @@ function storedRememberFor (): number {
 }
 
 /** Solid port of UnlockVaultModalComponent: closes with [[UnlockVaultResult]] or `null` */
-export function UnlockVaultModal () {
+export function UnlockVaultModal (props: UnlockVaultProps) {
     const modal = useActiveModal<UnlockVaultResult | null>()
     const t = useTranslate()
     const [passphrase, setPassphrase] = createSignal('')
     const [rememberFor, setRememberFor] = createSignal(storedRememberFor())
+    const [biometricDropped, setBiometricDropped] = createSignal(false)
+    const biometricAvailable = () => !!props.biometric && !biometricDropped()
+    const [biometricBusy, setBiometricBusy] = createSignal(false)
+    const [biometricError, setBiometricError] = createSignal<string|null>(null)
 
     const ok = (value = passphrase()) => {
         globalThis.localStorage.vaultRememberPassphraseFor = rememberFor()
         modal.close({ passphrase: value, rememberFor: rememberFor() })
     }
     const cancel = () => modal.close(null)
+
+    const biometricLabel = () => props.biometric?.method === 'touch-id' ? t('Unlock with Touch ID') : t('Unlock with Windows Hello')
+
+    const unlockWithBiometric = async () => {
+        if (!props.biometric || biometricBusy()) {
+            return
+        }
+        setBiometricBusy(true)
+        setBiometricError(null)
+        try {
+            await props.biometric.unlock(rememberFor())
+            globalThis.localStorage.vaultRememberPassphraseFor = rememberFor()
+            modal.close({ passphrase: '', biometric: true, rememberFor: rememberFor() })
+        } catch (error) {
+            const e = BackendError.from(error)
+            if (e.kind === 'stale' || e.kind === 'not_enrolled') {
+                // The native side already deleted the enrolment
+                setBiometricDropped(true)
+                setBiometricError(t('Biometric unlock was turned off because it no longer matches this vault ({reason}). Enter the passphrase, then turn it on again in the Vault settings.', { reason: e.message }))
+            } else if (e.kind !== 'cancelled') {
+                setBiometricError(e.message)
+            }
+        } finally {
+            setBiometricBusy(false)
+        }
+    }
+
+    onSettled(() => {
+        unlockWithBiometric()
+    })
 
     return <div class='modal-body'>
         <div class='d-flex align-items-center mb-3'>
@@ -62,6 +111,15 @@ export function UnlockVaultModal () {
         <div class='text-muted small mb-3'>
             {t('The master passphrase is kept in memory only. Closing Tabby requires unlocking the vault again.')}
         </div>
+        <Show when={biometricAvailable()}>
+            <button class='btn btn-primary w-100 mb-3' disabled={biometricBusy()} onClick={() => unlockWithBiometric()}>
+                <i class='fas fa-fingerprint me-2' />
+                {biometricLabel()}
+            </button>
+        </Show>
+        <Show when={biometricError()}>
+            <div class='alert alert-warning small'>{biometricError()}</div>
+        </Show>
         <div class='input-group'>
             <input
                 class='form-control form-control-lg'

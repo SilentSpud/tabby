@@ -4,7 +4,7 @@ use crate::config::ConfigState;
 use crate::fs::{DirEntry, FileStat};
 use crate::registry::{Hive, RegValue};
 use crate::shells::Shell;
-use crate::{fonts, fs, info, keychain, process, shells};
+use crate::{fonts, fs, info, keychain, process, shells, vault};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -92,6 +92,64 @@ pub async fn keychain_set(service: String, account: String, password: String) ->
 #[tauri::command]
 pub async fn keychain_delete(service: String, account: String) -> Result<bool> {
     blocking(move || keychain::delete_password(&service, &account)).await
+}
+
+// --- vault (biometric unlock) ----------------------------------------------------------------
+
+#[tauri::command]
+pub async fn vault_biometric_status(config: State<'_, ConfigState>) -> Result<vault::Status> {
+    let dir = config.paths().config_dir.clone();
+    blocking(move || Ok(vault::status(&dir))).await
+}
+
+/// Takes the typed passphrase and the current stored vault: a passphrase that doesn't open it is
+/// refused before anything is stored.
+#[tauri::command]
+pub async fn vault_biometric_enroll(passphrase: String, vault: serde_json::Value, config: State<'_, ConfigState>) -> Result<()> {
+    let dir = config.paths().config_dir.clone();
+    let passphrase = zeroize::Zeroizing::new(passphrase);
+    blocking(move || vault::enroll(&dir, &passphrase, &vault)).await
+}
+
+/// Shows the OS prompt and starts this window's session; returns nothing to the web view.
+#[tauri::command]
+pub async fn vault_biometric_unlock<R: Runtime>(
+    vault: serde_json::Value,
+    remember_for: f64,
+    webview: Webview<R>,
+    config: State<'_, ConfigState>,
+) -> Result<()> {
+    let dir = config.paths().config_dir.clone();
+    let label = webview.label().to_string();
+    let remember_for = std::time::Duration::from_secs_f64((remember_for * 60.0).clamp(0.0, 1e8));
+    blocking(move || vault::unlock(&dir, &label, &vault, remember_for)).await
+}
+
+#[tauri::command]
+pub async fn vault_biometric_disable(config: State<'_, ConfigState>) -> Result<bool> {
+    let dir = config.paths().config_dir.clone();
+    blocking(move || vault::disable(&dir)).await
+}
+
+#[tauri::command]
+pub async fn vault_session_decrypt<R: Runtime>(vault: serde_json::Value, webview: Webview<R>) -> Result<serde_json::Value> {
+    let label = webview.label().to_string();
+    blocking(move || vault::session_decrypt(&label, &vault)).await
+}
+
+#[tauri::command]
+pub async fn vault_session_encrypt<R: Runtime>(
+    content: serde_json::Value,
+    previous: Option<serde_json::Value>,
+    webview: Webview<R>,
+) -> Result<vault::crypto::StoredVaultV2> {
+    let label = webview.label().to_string();
+    blocking(move || vault::session_encrypt(&label, &content, previous.as_ref())).await
+}
+
+#[tauri::command]
+pub fn vault_session_end<R: Runtime>(webview: Webview<R>) {
+    vault::session_end(webview.label());
 }
 
 // --- system ----------------------------------------------------------------------------------

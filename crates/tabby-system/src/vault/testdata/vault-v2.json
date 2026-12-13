@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "cipher": "aes-256-gcm",
+  "kdf": {
+    "algorithm": "argon2id",
+    "memory": 19456,
+    "iterations": 2,
+    "parallelism": 1,
+    "salt": "TO4AQPgHMl2YY60XndRZdA=="
+  },
+  "nonce": "FahtYwQufXIawhQI",
+  "contents": "uiHOO8+O7gBnnq5Ak3oaVRYwLEbNzVuh3PPm3BtQXXbv7S9g72DvyVvkEdbcdyHhFqR2kBKgNI7NeJ/y97m5F+eBQYP4mhy6T2OUnSKQx/F0UmYcP+VkKTqP/c1y9k+qcZIRwl1VhT6Cix4ndc0fsvcC8l9E6BVMP2r/bufNu5o="
+}

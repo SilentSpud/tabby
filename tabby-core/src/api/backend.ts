@@ -229,6 +229,37 @@ export interface KeychainAPI {
     delete (service: string, account: string): Promise<boolean>
 }
 
+/** `windows-hello` or `touch-id`; see docs/biometric-vault-unlock.md */
+export type VaultBiometricMethod = 'windows-hello'|'touch-id'
+
+export interface VaultBiometricStatus {
+    /** `null` where the OS has no prompt-gated key store Tabby can use */
+    method: VaultBiometricMethod|null
+    enrolled: boolean
+}
+
+/**
+ * Vault unlock with Windows Hello / Touch ID. The OS releases the passphrase to the native side only
+ * after its prompt, and it stays there: this window gets decrypted contents or new ciphertext.
+ * Stored vaults are passed as their JSON objects (format 2 only).
+ */
+export interface VaultBiometricAPI {
+    /** `vault_biometric_status()`, never prompts */
+    status (): Promise<VaultBiometricStatus>
+    /** `vault_biometric_enroll(passphrase,vault)`: refuses a passphrase that doesn't open `vault` */
+    enroll (passphrase: string, vault: object): Promise<void>
+    /** `vault_biometric_unlock(vault,rememberFor)`: prompts and starts this window's session (minutes). Errors: `cancelled`, `stale` (enrolment deleted), `not_enrolled` */
+    unlock (vault: object, rememberFor: number): Promise<void>
+    /** `vault_biometric_disable()` */
+    disable (): Promise<boolean>
+    /** `vault_session_decrypt(vault)`: the vault's content; `locked` once the session ended */
+    decrypt (vault: object): Promise<any>
+    /** `vault_session_encrypt(content,previous)`: a format 2 vault */
+    encrypt (content: object, previous: object|null): Promise<any>
+    /** `vault_session_end()` */
+    endSession (): Promise<void>
+}
+
 // ---------------------------------------------------------------------------------------------
 // System
 // ---------------------------------------------------------------------------------------------
@@ -486,6 +517,8 @@ export abstract class Backend {
     abstract plugins: PluginsAPI
     /** Defaults to `fetch`; native backends override it to avoid CORS */
     http: HttpAPI = fetchHttpAPI
+    /** Only where the OS can gate a key behind a biometric prompt (the desktop app) */
+    vaultBiometric?: VaultBiometricAPI
 }
 
 /** Thrown by backends for capabilities they don't have (e.g. serial ports in the browser) */
