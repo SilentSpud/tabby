@@ -361,7 +361,7 @@ export class SSHSession {
             throw new Error('Cannot open SFTP session before auth')
         }
         if (!this.sftp) {
-            const sftp = await this.ssh.activateSFTP(await this.ssh.openSessionChannel())
+            const sftp = await this.ssh.activateSFTP(await this.ssh.openSessionChannel(), this.profile.options.sftpServerCommand)
             this.sftp = sftp
             // Reopen next time once the channel has closed (`complete` alone: the connection went away)
             const forget = () => {

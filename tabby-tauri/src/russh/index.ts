@@ -357,8 +357,9 @@ export class AuthenticatedSSHClient extends Destructible {
         return this.wrapChannel(channel)
     }
 
-    async activateSFTP (ch: NewChannel): Promise<SFTP> {
-        const channel = await ch.take().activateSftp()
+    /** Extra: `serverCommand` starts SFTP with exec of that command, for a broken subsystem path */
+    async activateSFTP (ch: NewChannel, serverCommand?: string|null): Promise<SFTP> {
+        const channel = await ch.take().activateSftp(serverCommand)
         return new SFTP(channel, this.events)
     }
 

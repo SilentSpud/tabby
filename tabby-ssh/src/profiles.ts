@@ -49,6 +49,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             input: { backspace: 'backspace' },
             cwd: null,
             remoteCommand: null,
+            sftpServerCommand: null,
             rememberCwd: false,
             term: 'xterm-256color',
         },

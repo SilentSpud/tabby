@@ -429,9 +429,12 @@ pub async fn ssh_agent_connect(
 pub async fn sftp_start(
     state: State<'_, SshManager>,
     channel: u32,
+    server_command: Option<String>,
     on_event: Channel<SftpEvent>,
 ) -> Result<SftpCreated> {
-    let sftp_id = state.sftp_start(channel, event_sink(on_event)).await?;
+    let sftp_id = state
+        .sftp_start(channel, server_command.as_deref(), event_sink(on_event))
+        .await?;
     Ok(SftpCreated { sftp_id })
 }
 

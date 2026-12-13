@@ -66,21 +66,34 @@ pub struct SftpDirEntry {
     pub metadata: SftpMetadata,
 }
 
-/// Requests the `sftp` subsystem on a fresh session channel and starts the client.
-/// `on_closed` runs once the channel's stream ends.
+/// A profile's SFTP server command, if it names one: blank means the `sftp` subsystem.
+pub fn server_command(raw: Option<&str>) -> Option<&str> {
+    raw.map(str::trim).filter(|c| !c.is_empty())
+}
+
+/// Starts the SFTP client on a fresh session channel: the `sftp` subsystem, or an exec of
+/// the `server` command for a server whose subsystem path is broken. That command comes from the
+/// profile only. `on_closed` runs once the channel's stream ends.
 pub async fn start(
     mut channel: Channel<Msg>,
+    server: Option<&str>,
     on_closed: impl FnOnce() + Send + 'static,
 ) -> Result<SftpSession> {
-    channel
-        .request_subsystem(true, "sftp")
-        .await
-        .map_err(Error::ssh)?;
+    let command = server_command(server);
+    match command {
+        Some(c) => channel.exec(true, c).await,
+        None => channel.request_subsystem(true, "sftp").await,
+    }
+    .map_err(Error::ssh)?;
     loop {
         match channel.wait().await {
             Some(ChannelMsg::Success) => break,
             Some(ChannelMsg::Failure) => {
-                return Err(Error::new("requestFailed", "Unable to request subsystem sftp"));
+                let message = match command {
+                    Some(c) => format!("Unable to run the SFTP server {c}"),
+                    None => "Unable to request subsystem sftp".to_string(),
+                };
+                return Err(Error::new("requestFailed", message));
             }
             None | Some(ChannelMsg::Close) => {
                 return Err(Error::new("closed", "Channel closed while starting SFTP"));
@@ -253,7 +266,18 @@ pub type FileSlot = Arc<tokio::sync::Mutex<Option<File>>>;
 
 #[cfg(test)]
 mod tests {
-    use super::is_plain_entry_name;
+    use super::{is_plain_entry_name, server_command};
+
+    #[test]
+    fn blank_server_command_means_the_subsystem() {
+        for blank in [None, Some(""), Some("  \t")] {
+            assert_eq!(server_command(blank), None);
+        }
+        assert_eq!(
+            server_command(Some(" /usr/lib/openssh/sftp-server -l INFO ")),
+            Some("/usr/lib/openssh/sftp-server -l INFO")
+        );
+    }
 
     #[test]
     fn listing_names_must_be_plain() {

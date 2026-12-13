@@ -67,8 +67,8 @@ export class NewSshChannel {
         }
     }
 
-    async activateSftp (): Promise<SftpChannel> {
-        return SftpChannel.start(this.id, this.events)
+    async activateSftp (serverCommand?: string|null): Promise<SftpChannel> {
+        return SftpChannel.start(this.id, this.events, serverCommand)
     }
 
     /** Extra: connect the channel to a local target inside the plugin (no IPC per byte). */

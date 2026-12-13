@@ -899,12 +899,17 @@ impl SshManager {
 
     // ---- SFTP -------------------------------------------------------------------
 
-    /// `activateSFTP`: start the sftp subsystem on a pending session channel.
-    pub async fn sftp_start(&self, channel: u32, events: EventSink<SftpEvent>) -> Result<u32> {
+    /// `activateSFTP`: start SFTP on a pending session channel (see [`sftp::start`]).
+    pub async fn sftp_start(
+        &self,
+        channel: u32,
+        server_command: Option<&str>,
+        events: EventSink<SftpEvent>,
+    ) -> Result<u32> {
         let pending = self.inner.take_pending(channel)?;
         let id = self.inner.id();
         let weak = Arc::downgrade(&self.inner);
-        let session = sftp::start(pending.channel, move || {
+        let session = sftp::start(pending.channel, server_command, move || {
             events(SftpEvent::Closed);
             if let Some(m) = weak.upgrade() {
                 m.sftp.lock().unwrap().remove(&id);

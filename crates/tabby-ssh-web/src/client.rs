@@ -529,7 +529,11 @@ impl WebSsh {
             }
             "sftp_start" => {
                 let sftp_id = self
-                    .sftp_start(arg(a, "channel")?, arg(a, "onEvent")?)
+                    .sftp_start(
+                        arg(a, "channel")?,
+                        arg::<Option<String>>(a, "serverCommand")?.as_deref(),
+                        arg(a, "onEvent")?,
+                    )
                     .await?;
                 Reply::json(json!({ "sftpId": sftp_id }))
             }
@@ -996,11 +1000,16 @@ impl WebSsh {
 
     // ---- SFTP ---------------------------------------------------------------
 
-    async fn sftp_start(&self, channel: u32, on_event: u32) -> Result<u32> {
+    async fn sftp_start(
+        &self,
+        channel: u32,
+        server_command: Option<&str>,
+        on_event: u32,
+    ) -> Result<u32> {
         let pending = self.take_pending(channel)?;
         let id = self.id();
         let (closed_tx, closed_rx) = oneshot::channel::<()>();
-        let session = sftp::start(pending.channel, move || {
+        let session = sftp::start(pending.channel, server_command, move || {
             let _ = closed_tx.send(());
         })
         .await?;
