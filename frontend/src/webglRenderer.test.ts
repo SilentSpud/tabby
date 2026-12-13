@@ -74,8 +74,11 @@ async function boot (): Promise<Injector> {
     return injector
 }
 
-/** A WebGL frontend opened in a host that is on screen until `park()` moves it off */
-async function webglFrontend () {
+/**
+ * A WebGL frontend opened in a host that is on screen until `park()` moves it off. With
+ * `attached: false` it is created but not yet attached, as a new tab is when first activated.
+ */
+async function webglFrontend ({ attached = true } = {}) {
     const injector = await boot()
     const { XTermWebGLFrontend } = await import('../../tabby-terminal/src/frontends/xtermFrontend')
     const frontend = new XTermWebGLFrontend(injector)
@@ -93,9 +96,16 @@ async function webglFrontend () {
         dispose: () => null,
     }
     const redraw = vi.fn()
-    Object.assign(frontend, { xterm: terminal, element: host, opened: true, redraw })
-    frontend['attachWebGLAddon']()
+    Object.assign(frontend, { xterm: terminal, redraw })
+    const attach = () => {
+        Object.assign(frontend, { element: host, opened: true })
+        frontend['attachWebGLAddon']()
+    }
+    if (attached) {
+        attach()
+    }
     return {
+        attach,
         frontend,
         redraw,
         addon: () => fake.addons[fake.addons.length - 1],
@@ -183,5 +193,24 @@ describe('XTermWebGLFrontend renderer lifecycle', () => {
         frontend.reactivate()
         expect(fake.addons).toHaveLength(2)
         expect(live()).toBe(true)
+    })
+
+    it('attaches one renderer to a tab activated before it was attached', async () => {
+        const { frontend, addon, live, attach } = await webglFrontend({ attached: false })
+        frontend.reactivate()
+        attach()
+        const first = addon()
+        // What the window focus subscription runs
+        frontend['recoverRenderer']()
+        expect(fake.addons).toHaveLength(1)
+        expect(addon()).toBe(first)
+        expect(first.disposed).toBe(false)
+
+        frontend.deactivate()
+        expect(live()).toBe(false)
+        expect(first.gl.lost).toBe(true)
+        frontend.reactivate()
+        expect(live()).toBe(true)
+        expect(fake.addons).toHaveLength(2)
     })
 })

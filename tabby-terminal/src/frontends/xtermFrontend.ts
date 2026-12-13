@@ -1422,6 +1422,8 @@ export class XTermFrontend extends Frontend {
         const before = new Set(this.canvases())
         this.xterm.loadAddon(addon)
         this.webGLAddon = addon
+        // A tab shown before it was attached asked for recovery; this renderer answers it
+        this.pendingRendererRecovery = false
         // The renderer's canvas is the new one without an xterm-*-layer class. Holding it lets
         // release lose its context without getContext() on canvases, which would create one
         this.webGLCanvas = this.canvases().find(canvas => !before.has(canvas) && !canvas.classList.length)
@@ -1467,7 +1469,7 @@ export class XTermFrontend extends Frontend {
      * tab is hidden and is retried on reactivation or window focus.
      */
     private recoverRenderer (): void {
-        if (!this.pendingRendererRecovery || this.unloaded || !this.canRecoverRenderer()) {
+        if (!this.pendingRendererRecovery || this.unloaded || this.webGLAddon || !this.canRecoverRenderer()) {
             return
         }
         this.pendingRendererRecovery = false
