@@ -9,6 +9,10 @@
 ; 2. On uninstall, remove the Explorer integration Tabby wrote (Settings >
 ;    Shell integration) if it still points at this installation. This is the
 ;    old build/installer.nsh `customUnInstall` macro.
+; 3. Put the install folder on PATH so `tabby` works in a terminal: the user
+;    PATH for a per-user install, the system PATH for a per-machine one. A
+;    finish page checkbox or `/NOPATH` opts out; updates keep that choice, and
+;    uninstall removes the entry again.
 ;
 ; Hooks can use the Tauri template's variables ($CmdLineInstallDir,
 ; $UpdateMode) and defines (${MAINBINARYNAME}, ${PRODUCTNAME}).
@@ -31,6 +35,232 @@
 !define TABBY_ELECTRON_UNINSTALLER "Uninstall Tabby.exe"
 ; electron-builder's `nsis.shortcutName`
 !define TABBY_ELECTRON_SHORTCUT "Tabby Terminal"
+
+; PATH is edited in System-plugin buffers: it often outgrows NSIS_MAX_STRLEN
+; (1024 in Tauri's NSIS), and ReadRegStr/WriteRegExpandStr would truncate it.
+Var TabbyPathMode ; "add" or "remove"
+Var TabbyAddToPath
+Var TabbyPathCheckbox
+
+!macro TabbyPathEditFunction UN
+Function ${UN}TabbyPathEdit
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  Push $5
+  Push $6
+  Push $7
+  Push $8
+  Push $9
+  ; Root handles as negative numbers, which System sign-extends like Windows does in 64-bit.
+  !ifdef TABBY_HOOKS_TEST
+    StrCpy $0 -2147483647
+    StrCpy $1 "Software\TabbyPathTest"
+  !else
+    ${If} ${ShellVarContextAll}
+      StrCpy $0 -2147483646
+      StrCpy $1 "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+    ${Else}
+      StrCpy $0 -2147483647
+      StrCpy $1 "Environment"
+    ${EndIf}
+  !endif
+  StrCpy $6 0
+  ; KEY_QUERY_VALUE | KEY_SET_VALUE
+  System::Call 'advapi32::RegOpenKeyExW(p r0, w r1, i 0, i 3, *p .r2) i .r3'
+  ${If} $3 <> 0
+    DetailPrint "PATH not changed: cannot open its key ($3)"
+    Goto done
+  ${EndIf}
+  System::Call 'advapi32::RegQueryValueExW(p r2, w "Path", p 0, *i .r4, p 0, *i 0 r5) i .r3'
+  ${If} $3 = 2
+    StrCpy $4 2 ; REG_EXPAND_SZ, like Windows' own
+    StrCpy $5 0
+  ${ElseIf} $3 <> 0
+    Goto close
+  ${EndIf}
+  ${If} $4 <> 1
+  ${AndIf} $4 <> 2
+    DetailPrint "PATH not changed: not a string value"
+    Goto close
+  ${EndIf}
+
+  ; ";" + value + ";" + ";" + directory, with zeroed slack for a value stored without NUL
+  StrLen $7 $INSTDIR
+  IntOp $7 $7 + 8
+  IntOp $7 $7 * 2
+  IntOp $7 $7 + $5
+  System::Alloc $7
+  Pop $6
+  ${If} $6 = 0
+    Goto close
+  ${EndIf}
+  System::Call '*$6(&i2 59)'
+  ${If} $5 <> 0
+    IntPtrOp $7 $6 + 2
+    System::Call 'advapi32::RegQueryValueExW(p r2, w "Path", p 0, p 0, p r7, *i r5) i .r3'
+    ${If} $3 <> 0
+      Goto close
+    ${EndIf}
+  ${EndIf}
+  System::Call 'kernel32::lstrlenW(p r6) i .r9'
+  System::Call 'kernel32::lstrcatW(p r6, w ";")'
+
+  ; Whole entries only, with or without a trailing backslash, any case.
+  StrCpy $8 ";$INSTDIR;"
+  System::Call 'shlwapi::StrStrIW(p r6, w r8) p .r3'
+  ${If} $3 = 0
+    StrCpy $8 ";$INSTDIR\;"
+    System::Call 'shlwapi::StrStrIW(p r6, w r8) p .r3'
+  ${EndIf}
+
+  ${If} $TabbyPathMode == "add"
+    ${If} $3 <> 0
+      Goto close
+    ${EndIf}
+    ; Back to ";" + value, then append after a separator unless one ends it already
+    IntOp $7 $9 * 2
+    IntPtrOp $7 $6 + $7
+    System::Call '*$7(&i2 0)'
+    IntPtrOp $7 $7 - 2
+    System::Call '*$7(&i2 .r3)'
+    ${If} $3 <> 59
+      System::Call 'kernel32::lstrcatW(p r6, w ";")'
+    ${EndIf}
+    StrCpy $8 $INSTDIR
+    System::Call 'kernel32::lstrcatW(p r6, w r8)'
+  ${Else}
+    ${If} $3 = 0
+      Goto close
+    ${EndIf}
+    ; Drop ";entry" and keep the separator after it; repeat for duplicates.
+    ${Do}
+      StrLen $7 $8
+      IntOp $7 $7 - 1
+      IntOp $7 $7 * 2
+      IntPtrOp $7 $3 + $7
+      System::Call 'kernel32::lstrlenW(p r7) i .r9'
+      IntOp $9 $9 + 1
+      IntOp $9 $9 * 2
+      System::Call 'kernel32::RtlMoveMemory(p r3, p r7, p r9)'
+      StrCpy $8 ";$INSTDIR;"
+      System::Call 'shlwapi::StrStrIW(p r6, w r8) p .r3'
+      ${If} $3 = 0
+        StrCpy $8 ";$INSTDIR\;"
+        System::Call 'shlwapi::StrStrIW(p r6, w r8) p .r3'
+      ${EndIf}
+    ${LoopUntil} $3 = 0
+    ; Drop the ";" added above
+    System::Call 'kernel32::lstrlenW(p r6) i .r9'
+    ${If} $9 > 1
+      IntOp $9 $9 - 1
+      IntOp $9 $9 * 2
+      IntPtrOp $7 $6 + $9
+      System::Call '*$7(&i2 0)'
+    ${EndIf}
+  ${EndIf}
+
+  IntPtrOp $7 $6 + 2
+  System::Call 'kernel32::lstrlenW(p r7) i .r9'
+  IntOp $9 $9 + 1
+  IntOp $9 $9 * 2
+  System::Call 'advapi32::RegSetValueExW(p r2, w "Path", i 0, i r4, p r7, i r9) i .r3'
+  ${If} $3 = 0
+    ; Explorer and new terminals pick up the change without signing out.
+    System::Call 'user32::SendMessageTimeoutW(p 0xffff, i 0x1A, p 0, w "Environment", i 2, i 5000, *p .r3)'
+  ${Else}
+    DetailPrint "PATH not changed: write failed ($3)"
+  ${EndIf}
+
+close:
+  ${If} $6 <> 0
+    System::Free $6
+  ${EndIf}
+  System::Call 'advapi32::RegCloseKey(p r2)'
+done:
+  Pop $9
+  Pop $8
+  Pop $7
+  Pop $6
+  Pop $5
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+!macroend
+!insertmacro TabbyPathEditFunction ""
+!insertmacro TabbyPathEditFunction "un."
+
+!macro TabbyPathAdd
+  StrCpy $TabbyPathMode "add"
+  Call TabbyPathEdit
+  WriteRegDWORD SHCTX "${MANUPRODUCTKEY}" "AddToPath" 1
+!macroend
+
+!macro TabbyPathRemove UN
+  StrCpy $TabbyPathMode "remove"
+  Call ${UN}TabbyPathEdit
+!macroend
+
+; The finish page's own checkboxes are taken (run, desktop shortcut); this one
+; goes below them, at MUI's 20u spacing. Defined here, after MUI_INTERFACE.
+!macro NSIS_HOOK_PREFINISHPAGE
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW TabbyFinishPageShow
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE TabbyFinishPageLeave
+
+  Function TabbyFinishPageShow
+    ${NSD_CreateCheckbox} 120u 130u 195u 10u "Add the tabby command to PATH"
+    Pop $TabbyPathCheckbox
+    SetCtlColors $TabbyPathCheckbox "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
+    ${If} $TabbyAddToPath = 1
+      ${NSD_Check} $TabbyPathCheckbox
+    ${EndIf}
+  FunctionEnd
+
+  Function TabbyFinishPageLeave
+    Push $0
+    ${NSD_GetState} $TabbyPathCheckbox $0
+    ${If} $0 = ${BST_CHECKED}
+      ${If} $TabbyAddToPath <> 1
+        StrCpy $TabbyAddToPath 1
+        !insertmacro TabbyPathAdd
+      ${EndIf}
+    ${ElseIf} $TabbyAddToPath = 1
+      StrCpy $TabbyAddToPath 0
+      !insertmacro TabbyPathRemove ""
+      WriteRegDWORD SHCTX "${MANUPRODUCTKEY}" "AddToPath" 0
+    ${EndIf}
+    Pop $0
+  FunctionEnd
+!macroend
+
+; Added by default, also for silent installs; kept off if an earlier install
+; was told not to, or with /NOPATH.
+!macro TabbyPathPostInstall
+  Push $R0
+  StrCpy $TabbyAddToPath 1
+  ClearErrors
+  ReadRegDWORD $R0 SHCTX "${MANUPRODUCTKEY}" "AddToPath"
+  ${IfNot} ${Errors}
+  ${AndIf} $R0 = 0
+    StrCpy $TabbyAddToPath 0
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $CMDLINE "/NOPATH" $R0
+  ${IfNot} ${Errors}
+    StrCpy $TabbyAddToPath 0
+  ${EndIf}
+  ${If} $TabbyAddToPath = 1
+    !insertmacro TabbyPathAdd
+  ${Else}
+    WriteRegDWORD SHCTX "${MANUPRODUCTKEY}" "AddToPath" 0
+  ${EndIf}
+  Pop $R0
+!macroend
 
 !macro TabbyRenameShortcut FROM TO
   ${If} ${FileExists} "${FROM}"
@@ -94,6 +324,8 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  !insertmacro TabbyPathPostInstall
+
   ; electron-updater runs the handover installer as `setup.exe --updated /S --force-run`
   ; and expects it to start the app again; Tauri's installer only knows `/R`.
   ${If} ${Silent}
@@ -132,5 +364,8 @@
   ; Keep the handlers during updates, which replace the executable at the same path.
   ${If} $UpdateMode <> 1
     !insertmacro TabbyRemoveShellIntegration
+    !insertmacro TabbyPathRemove "un."
+    ; Tauri keeps this key after uninstalling; a new install starts with PATH on again.
+    DeleteRegValue SHCTX "${MANUPRODUCTKEY}" "AddToPath"
   ${EndIf}
 !macroend

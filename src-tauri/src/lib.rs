@@ -4,6 +4,7 @@
 //! [`router`] for the one-line registration points of crates owned by other workstreams.
 
 pub mod cli;
+pub mod cli_command;
 pub mod commands;
 pub mod docking;
 pub mod errors;
@@ -49,7 +50,8 @@ pub fn app_command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
         app_set_dock_menu, app_set_jump_list,
         window_set_opacity, window_set_traffic_light_position, window_set_vibrancy, window_set_disable_vibrancy_while_dragging,
         window_set_dark_mode, window_set_progress, window_flash, window_bring_to_front, window_hide_to_tray,
-        docking_dock, docking_get_screens, docking_reposition)
+        docking_dock, docking_get_screens, docking_reposition,
+        cli_command_status, cli_command_install, cli_command_uninstall)
 }
 
 fn fatal(title: &str, message: &str) -> ! {
@@ -93,7 +95,12 @@ pub fn run() {
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     let version = env!("CARGO_PKG_VERSION");
-    let startup_argv = match cli::parse_args_or_url(&args, &cwd, version) {
+    let parsed = cli::parse_args_or_url(&args, &cwd, version);
+    #[cfg(windows)]
+    if matches!(parsed, cli::Parsed::Help(_) | cli::Parsed::Version) {
+        platform::windows::attach_parent_console();
+    }
+    let startup_argv = match parsed {
         cli::Parsed::Help(text) => {
             println!("{text}");
             return;

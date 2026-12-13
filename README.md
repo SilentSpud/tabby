@@ -93,13 +93,27 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 * Optional dockable window with a global spawn hotkey ("Quake console"). Where Tabby can't
   register the hotkey (Wayland, except KDE Plasma 6.6+), bind `tabby toggle-window` to a shortcut
   in your desktop's settings instead
-* `tabby .` or `tabby <directory>` opens a shell there
+* `tabby .` or `tabby <directory>` opens a shell there (`tabby --help` lists the commands; see
+  [The `tabby` command](#the-tabby-command) for getting it on PATH)
 * Progress detection
 * Notification on process completion
 * Bracketed paste, multiline paste warnings
 * Font ligatures
 * Custom shell profiles
 * Optional RMB paste and copy-on select (PuTTY style)
+
+## The `tabby` command
+
+* **Windows:** the installer adds its folder to PATH (the user PATH for a per-user install, the system
+  PATH for a per-machine one), unless you untick "Add the tabby command to PATH" on its last page or
+  pass `/NOPATH` to a silent install. Updates keep that choice; uninstalling removes the entry. The
+  portable zip leaves PATH alone. Open a new terminal after installing.
+* **macOS:** Settings > Application > "'tabby' command in PATH" links `/usr/local/bin/tabby` to the
+  app, asking for an administrator password if that folder isn't writable. Turning it off removes the
+  link. Run from that link, `tabby` stays in the foreground if Tabby isn't running yet.
+* **Linux:** the `.deb` and `.rpm` packages install `/usr/bin/tabby`. For the AppImage, the same
+  setting links `~/.local/bin/tabby` to the AppImage file; most distributions put `~/.local/bin` on
+  PATH once it exists (log in again after the first time).
 
 <a name="ssh"></a>
 

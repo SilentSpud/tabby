@@ -15,9 +15,11 @@ import {
     LocaleService,
     TranslateService,
     Version,
+    NotificationsService,
     serializeConfig,
     _,
 } from 'tabby-core'
+import type { CLICommandStatus } from 'tabby-core'
 
 import { SettingsTabProvider } from '../api'
 import { ReleaseNotesComponent } from './releaseNotesTab.component'
@@ -44,6 +46,10 @@ export class SettingsTabComponent extends BaseTabComponent {
     get isShellIntegrationInstalled (): boolean { this.pageState.track(); return this._shellIntegrationInstalled }
     private _shellIntegrationInstalled = false
 
+    /** `null` where the installer or package puts `tabby` on PATH */
+    get cliCommand (): CLICommandStatus|null { this.pageState.track(); return this._cliCommand }
+    private _cliCommand: CLICommandStatus|null = null
+
     get checkingForUpdate (): boolean { this.pageState.track(); return this._checkingForUpdate }
     private _checkingForUpdate = false
 
@@ -63,8 +69,9 @@ export class SettingsTabComponent extends BaseTabComponent {
         public locale: LocaleService,
         public updater: UpdaterService,
         private app: AppService,
+        private notifications: NotificationsService,
+        private translate: TranslateService,
         @Inject(SettingsTabProvider) settingsProviders: SettingsTabProvider[],
-        translate: TranslateService,
         injector: Injector,
     ) {
         super(injector)
@@ -77,6 +84,8 @@ export class SettingsTabComponent extends BaseTabComponent {
 
     async ngOnInit (): Promise<void> {
         await this.refreshShellIntegration()
+        this._cliCommand = await this.platform.getCLICommandStatus().catch(() => null)
+        this.pageState.bump()
     }
 
     /** macOS with tabs not on top: the traffic lights overlap the nav */
@@ -92,6 +101,18 @@ export class SettingsTabComponent extends BaseTabComponent {
             await this.platform.uninstallShellIntegration()
         }
         await this.refreshShellIntegration()
+    }
+
+    async toggleCLICommand (): Promise<void> {
+        try {
+            this._cliCommand = this._cliCommand?.installed
+                ? await this.platform.uninstallCLICommand()
+                : await this.platform.installCLICommand()
+        } catch (error) {
+            // Also a cancelled password prompt on macOS
+            this.notifications.error(this.translate.instant(_('Could not change the \'tabby\' command')), String(error?.message ?? error))
+        }
+        this.pageState.bump()
     }
 
     ngOnDestroy (): void {

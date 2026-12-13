@@ -6,10 +6,13 @@
 ; case-insensitively with `tabby.exe`.
 !include LogicLib.nsh
 !include FileFunc.nsh
+; Keeps the PATH cleanup on HKCU\Software\TabbyPathTest
+!define TABBY_HOOKS_TEST
 !define MAINBINARYNAME "tabby"
 !define PRODUCTNAME "Tabby"
+!define MANUPRODUCTKEY "Software\TabbyPathTest\Product"
 Var UpdateMode
-!include "../windows/installer-hooks.nsh"
+!include "..\windows\installer-hooks.nsh"
 
 Name "Tabby registry cleanup test"
 OutFile "uninstallRegistration.exe"

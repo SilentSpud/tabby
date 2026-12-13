@@ -1,4 +1,4 @@
-import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, Backend, hostPath, resolveInsideBase, hostInfo } from 'tabby-core'
+import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, Backend, hostPath, resolveInsideBase, hostInfo } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
@@ -114,6 +114,18 @@ export class TauriPlatformService extends PlatformService {
 
     async uninstallShellIntegration (): Promise<void> {
         await this.shellIntegration.remove()
+    }
+
+    async getCLICommandStatus (): Promise<CLICommandStatus|null> {
+        return invoke<CLICommandStatus|null>('cli_command_status')
+    }
+
+    async installCLICommand (): Promise<CLICommandStatus> {
+        return invoke<CLICommandStatus>('cli_command_install')
+    }
+
+    async uninstallCLICommand (): Promise<CLICommandStatus> {
+        return invoke<CLICommandStatus>('cli_command_uninstall')
     }
 
     async loadConfig (): Promise<string> {

@@ -151,6 +151,19 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             </FormLine>
         </Show>
 
+        <Show when={tab.cliCommand}>{status =>
+            <FormLine
+                title={t('\'tabby\' command in PATH')}
+                description={status().conflict
+                    ? t('{link} already exists and points elsewhere; enabling replaces it', { link: status().link })
+                    : status().installed && !status().onPath
+                        ? t('Add {folder} to PATH to use it', { folder: status().link.replace(/\/[^/]*$/, '') })
+                        : t('Lets you run "tabby ." in a terminal ({link})', { link: status().link })}
+            >
+                <Toggle checked={status().installed} onChange={() => tab.toggleCLICommand()} />
+            </FormLine>
+        }</Show>
+
         <Show when={notWeb()}>
             <FormLine title={t('Automatic Updates')} description={t('Enable automatic installation of updates when they become available.')}>
                 <Toggle checked={!!store().enableAutomaticUpdates} onChange={v => {
