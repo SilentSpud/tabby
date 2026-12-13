@@ -10,7 +10,7 @@ import { HighlightSettingsTab } from './components/highlightSettingsTab.componen
 @Injectable()
 export class AppearanceSettingsTabProvider extends SettingsTabProvider {
     id = 'terminal-appearance'
-    icon = 'swatchbook'
+    icon = 'nf-fa-swatchbook'
     title = this.translate.instant('Appearance')
     prioritized = true
 
@@ -25,7 +25,7 @@ export class AppearanceSettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class ColorSchemeSettingsTabProvider extends SettingsTabProvider {
     id = 'terminal-color-scheme'
-    icon = 'palette'
+    icon = 'nf-fa-palette'
     title = this.translate.instant('Color scheme')
 
     constructor (private translate: TranslateService) { super() }
@@ -39,7 +39,7 @@ export class ColorSchemeSettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class TerminalSettingsTabProvider extends SettingsTabProvider {
     id = 'terminal'
-    icon = 'terminal'
+    icon = 'nf-fa-terminal'
     title = this.translate.instant('Terminal')
     prioritized = true
 
@@ -54,7 +54,7 @@ export class TerminalSettingsTabProvider extends SettingsTabProvider {
 @Injectable()
 export class HighlightSettingsTabProvider extends SettingsTabProvider {
     id = 'terminal-highlight'
-    icon = 'highlighter'
+    icon = 'nf-fa-highlighter'
     title = this.translate.instant('Highlighting')
 
     constructor (private translate: TranslateService) { super() }

@@ -146,7 +146,7 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
         </Show>
 
         <Show when={props.tab.pinned}>
-            <div class='pin-indicator'><i class='fas fa-thumbtack' /></div>
+            <div class='pin-indicator'><i class='nf nf-fa-thumbtack' /></div>
         </Show>
 
         <div class={['name', { 'no-hover': terminalConfig().hideCloseButton && terminalConfig().hideTabOptionsButton }]}>

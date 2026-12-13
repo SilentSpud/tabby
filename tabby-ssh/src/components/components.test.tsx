@@ -265,7 +265,7 @@ describe('SFTPPanel', () => {
         expect([...mounted.container.querySelectorAll('.breadcrumb-item')].map(x => x.textContent)).toEqual(['SFTP', 'home', 'u'])
         expect(mounted.container.querySelector('.sftp-item .mode')!.textContent).toBe('  drwxr-xr-x')
         expect(mounted.container.querySelectorAll('.sftp-item')[1].querySelector('.size')!.textContent).toBe('2.05 kB')
-        expect(mounted.container.querySelector('.sftp-item i')!.className).toContain('fa-folder')
+        expect(mounted.container.querySelector('.sftp-item i')!.className).toContain('nf-fa-folder')
 
         mounted.container.querySelectorAll<HTMLElement>('.sftp-item')[2].click()
         await settle()

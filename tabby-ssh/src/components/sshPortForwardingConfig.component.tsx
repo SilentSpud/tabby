@@ -79,7 +79,7 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
                         <div>{fw.description}</div>
                     </div>
                     <button class='btn btn-link hover-reveal ms-auto' title={t('Remove')} onClick={() => remove(fw)}>
-                        <i class='fas fa-trash-alt' />
+                        <i class='nf nf-fa-trash_can' />
                     </button>
                 </div>
             }</For>
@@ -127,7 +127,7 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
             </div>
 
             <button class='btn btn-primary' onClick={addForward}>
-                <i class='fas fa-check me-2' />
+                <i class='nf nf-fa-check me-2' />
                 <span>{t('Forward port')}</span>
             </button>
         </div>

@@ -51,7 +51,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                     id: `serial:web`,
                     type: 'serial',
                     name: this.translate.instant('Serial connection'),
-                    icon: 'fas fa-microchip',
+                    icon: 'nf nf-fa-microchip',
                     isBuiltin: true,
                 } as SerialProfile,
             ]
@@ -62,7 +62,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 id: `serial:template`,
                 type: 'serial',
                 name: this.translate.instant('Serial connection'),
-                icon: 'fas fa-microchip',
+                icon: 'nf nf-fa-microchip',
                 isBuiltin: true,
                 isTemplate: true,
             } as SerialProfile,
@@ -71,7 +71,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 type: 'serial',
                 // Without a description, name the device: several ports all called "Serial" can't be told apart
                 name: this.translate.instant('Serial: {description}', { description: p.description ?? p.name }),
-                icon: 'fas fa-microchip',
+                icon: 'nf nf-fa-microchip',
                 isBuiltin: true,
                 options: {
                     port: p.name,

@@ -26,11 +26,11 @@ function PluginDetails (props: { plugin: PluginInfo, onShowInfo: () => void }): 
             <Show when={(props.plugin as any).isOfficial} fallback={
                 <a class='btn btn-link px-0 w-auto' onClick={() => props.onShowInfo()}>
                     <span>{props.plugin.author}</span>
-                    <i class='fas fa-fw fa-external-link-alt ms-2' />
+                    <i class='nf nf-fw nf-fa-up_right_from_square ms-2' />
                 </a>
             }>
                 <div class='badge text-bg-success'>
-                    <i class='fas fa-check' />
+                    <i class='nf nf-fa-check' />
                     <span class='ms-1'>{t('Official')}</span>
                 </div>
             </Show>
@@ -119,7 +119,7 @@ export function PluginsSettingsTab (): JSX.Element {
         <div class='d-flex mb-3'>
             <h3>{t('Plugins')}</h3>
             <button class='btn btn-secondary btn-sm ms-auto' onClick={() => platform.openPath(pluginManager.userPluginsPath)}>
-                <i class='fas fa-folder' />
+                <i class='nf nf-fa-folder' />
                 <span>{t('Plugins folder')}</span>
             </button>
         </div>
@@ -140,7 +140,7 @@ export function PluginsSettingsTab (): JSX.Element {
                 <Nav.Content value='available'>
                     <div class='input-group mb-3 mt-3'>
                         <div class='input-group-text'>
-                            <i class={['fas fa-fw', availableReady() ? 'fa-search' : 'fa-circle-notch fa-spin']} />
+                            <i class={['nf nf-fw', availableReady() ? 'nf-fa-magnifying_glass' : 'nf-fa-circle_notch nf-spin']} />
                         </div>
                         <input class='form-control' type='text' data-testid='search-available' placeholder={t('Search plugins')}
                             value={availableFilter()}
@@ -163,12 +163,12 @@ export function PluginsSettingsTab (): JSX.Element {
                                     <div class='d-flex flex-column flex-md-row gap-3 align-items-start'>
                                         <button class='btn btn-primary btn-block justify-content-center' data-testid='install'
                                             disabled={!!busy()[plugin.name]} onClick={() => ignore(installPlugin(plugin))}>
-                                            <i class={['fas fa-fw', busy()[plugin.name] === BusyState.Installing ? 'fa-circle-notch fa-spin' : 'fa-cloud-download']} />
+                                            <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Installing ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-cloud_arrow_down']} />
                                             <span class='ms-2'>{t('Get')}</span>
                                         </button>
                                         <Show when={plugin.homepage}>
                                             <button class='btn btn-secondary btn-block justify-content-center' onClick={() => platform.openExternal(plugin.homepage ?? '')}>
-                                                <i class='fas fa-fw fa-external-link-alt' />
+                                                <i class='nf nf-fw nf-fa-up_right_from_square' />
                                                 <span class='ms-2'>{t('Homepage')}</span>
                                             </button>
                                         </Show>
@@ -183,7 +183,7 @@ export function PluginsSettingsTab (): JSX.Element {
 
                 <Nav.Content value='installed'>
                     <div class='input-group mb-3 mt-3'>
-                        <div class='input-group-text'><i class='fas fa-fw fa-search' /></div>
+                        <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
                         <input class='form-control' type='text' placeholder={t('Search plugins')}
                             value={installedFilter()} onInput={e => setInstalledFilter(e.currentTarget.value)} />
                     </div>
@@ -207,7 +207,7 @@ export function PluginsSettingsTab (): JSX.Element {
                                     <Show when={knownUpgrades()[plugin.name]}>{upgrade =>
                                         <span role='button' class={['btn btn-primary ms-2', { disabled: !!busy()[plugin.name] }]}
                                             onClick={e => { e.stopPropagation(); ignore(upgradePlugin(plugin)) }}>
-                                            <i class={['fas fa-fw', busy()[plugin.name] === BusyState.Installing ? 'fa-circle-notch fa-spin' : 'fa-arrow-up']} />
+                                            <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Installing ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-arrow_up']} />
                                             <span>{t('Upgrade to {version}', { version: upgrade().version })}</span>
                                         </span>
                                     }</Show>
@@ -229,7 +229,7 @@ export function PluginsSettingsTab (): JSX.Element {
                                         <Show when={!plugin.isBuiltin}>
                                             <button class='btn btn-danger btn-block justify-content-center' data-testid='uninstall'
                                                 disabled={!!busy()[plugin.name]} onClick={() => ignore(uninstallPlugin(plugin))}>
-                                                <i class={['fas fa-fw', busy()[plugin.name] === BusyState.Uninstalling ? 'fa-circle-notch fa-spin' : 'fa-trash']} />
+                                                <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Uninstalling ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-trash']} />
                                                 <span>{t('Uninstall')}</span>
                                             </button>
                                         </Show>

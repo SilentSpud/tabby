@@ -3,7 +3,7 @@ import {
     ConfigService, Injector, deepEqual, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
-    binaryStringToBytes, stringToBytes, hostInfo,
+    binaryStringToBytes, stringToBytes, hostInfo, NERD_FONT_MONO_FAMILY,
 } from 'tabby-core'
 import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
@@ -528,6 +528,15 @@ export class XTermFrontend extends Frontend {
 
         this.xterm.open(host)
         this.opened = true
+
+        // The bundled Nerd Font fallback only downloads once something asks for it; glyphs drawn before
+        // then were cached by the WebGL atlas as missing
+        document.fonts?.load(`16px "${NERD_FONT_MONO_FAMILY}"`).then(faces => {
+            if (faces.length && !this.disposed) {
+                this.webGLAddon?.clearTextureAtlas()
+                this.xterm.refresh(0, this.xterm.rows - 1)
+            }
+        }, () => null)
 
         // Work around font loading bugs
         await new Promise(resolve => setTimeout(resolve, this.hostApp.platform === Platform.Web ? 1000 : 0))

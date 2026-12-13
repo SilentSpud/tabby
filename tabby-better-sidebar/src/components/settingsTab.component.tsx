@@ -64,9 +64,9 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      * the same order with the group titles left out.
      */
     readonly featureGroups: { id: 'profiles'|'ssh'|'sftp', icon: string, cards: string[] }[] = [
-        { id: 'profiles', icon: 'fa-list', cards: ['workspaces', 'activeToggle', 'filter', 'recent', 'notes', 'tags', 'snippets'] },
-        { id: 'ssh', icon: 'fa-network-wired', cards: ['sessions', 'tunnels'] },
-        { id: 'sftp', icon: 'fa-folder-open', cards: ['sftp', 'transfers'] },
+        { id: 'profiles', icon: 'nf-fa-list', cards: ['workspaces', 'activeToggle', 'filter', 'recent', 'notes', 'tags', 'snippets'] },
+        { id: 'ssh', icon: 'nf-fa-network_wired', cards: ['sessions', 'tunnels'] },
+        { id: 'sftp', icon: 'nf-fa-folder_open', cards: ['sftp', 'transfers'] },
     ]
 
     readonly featureCards: string[] = this.featureGroups.flatMap(g => g.cards)
@@ -620,7 +620,7 @@ export const settingsTabRequest = {
 type Ctrl = SidebarPlusSettingsTabComponent
 
 function Hint (props: { title: string }): JSX.Element {
-    return <i class='fas fa-info-circle info-hint' title={props.title} />
+    return <i class='nf nf-fa-circle_info info-hint' title={props.title} />
 }
 
 /** `.form-line`: a title (with optional hint), a description, and a control. */
@@ -747,12 +747,12 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
                         onInput={e => { c.editorPath = e.currentTarget.value }}
                         onChange={() => c.save()} />
                     <button class='btn btn-primary' onClick={() => c.browse()}>
-                        <i class='fas fa-folder-open' />
+                        <i class='nf nf-fa-folder_open' />
                         {c.lblBrowse}
                     </button>
                     <Show when={c.editorPath}>
                         <button class='btn btn-secondary' onClick={() => c.clear()}>
-                            <i class='fas fa-times' />
+                            <i class='nf nf-fa-xmark' />
                             {c.lblClear}
                         </button>
                     </Show>
@@ -916,12 +916,12 @@ export function SidebarPlusSettingsTab (): JSX.Element {
                     <div class='btn-group feature-layout-switch'>
                         <button type='button' class={['btn btn-sm', c.featureLayout === 'grouped' ? 'btn-primary' : 'btn-secondary']}
                             onClick={() => c.setFeatureLayout('grouped')}>
-                            <i class='fas fa-layer-group' />
+                            <i class='nf nf-fa-layer_group' />
                             {c.lblLayoutGrouped}
                         </button>
                         <button type='button' class={['btn btn-sm', c.featureLayout === 'flat' ? 'btn-primary' : 'btn-secondary']}
                             onClick={() => c.setFeatureLayout('flat')}>
-                            <i class='fas fa-th-large' />
+                            <i class='nf nf-fa-table_cells_large' />
                             {c.lblLayoutFlat}
                         </button>
                     </div>
@@ -934,7 +934,7 @@ export function SidebarPlusSettingsTab (): JSX.Element {
                     <For each={c.featureGroups}>{group =>
                         <section class='feature-group'>
                             <h4 class='feature-group-title'>
-                                <i class={['fas', group.icon]} />
+                                <i class={['nf', group.icon]} />
                                 {c.groupTitle(group.id)}
                             </h4>
                             <div class='feature-grid'>

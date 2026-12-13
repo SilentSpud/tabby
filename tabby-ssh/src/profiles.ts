@@ -94,7 +94,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
                 id: `ssh:template`,
                 type: 'ssh',
                 name: this.translate.instant('SSH connection'),
-                icon: 'fas fa-desktop',
+                icon: 'nf nf-fa-desktop',
                 options: {
                     host: '',
                     port: 22,

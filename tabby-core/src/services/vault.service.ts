@@ -317,12 +317,12 @@ export class VaultFileProvider extends FileProvider {
             const result = await this.selector.show<VaultFileSecret|null>('Select file', [
                 {
                     name: 'Add a new file',
-                    icon: 'fas fa-plus',
+                    icon: 'nf nf-fa-plus',
                     result: null,
                 },
                 ...files.map(f => ({
                     name: f.key.description,
-                    icon: 'fas fa-file',
+                    icon: 'nf nf-fa-file',
                     result: f,
                 })),
             ]).catch(() => null)

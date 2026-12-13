@@ -207,7 +207,7 @@ describe('sidebar tree view', () => {
     it('the play action launches the profile too', async () => {
         const { profiles } = setup()
         await ready()
-        const play = profileRow('p-web')!.querySelector<HTMLElement>('.actions .action .fa-play')!.parentElement!
+        const play = profileRow('p-web')!.querySelector<HTMLElement>('.actions .action .nf-fa-play')!.parentElement!
         play.click()
         await ready()
         expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-web' }))

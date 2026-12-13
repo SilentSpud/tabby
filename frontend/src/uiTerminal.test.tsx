@@ -148,7 +148,7 @@ describe('settings components', () => {
         inputs[1].dispatchEvent(new Event('blur'))
         flush()
         expect(changes.at(-1)).toEqual({ FOO: '2' })
-        root.querySelector<HTMLButtonElement>('.fa-trash')!.closest('button')!.click()
+        root.querySelector<HTMLButtonElement>('.nf-fa-trash')!.closest('button')!.click()
         flush()
         expect(changes.at(-1)).toEqual({})
     })

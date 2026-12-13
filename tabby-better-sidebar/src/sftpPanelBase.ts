@@ -141,18 +141,18 @@ export class SftpPanelBase extends ReactiveController {
 
     getIcon (item: SFTPFile): string {
         if (item.isDirectory) {
-            return 'fas fa-folder text-info'
+            return 'nf nf-fa-folder text-info'
         }
         if (item.isSymlink) {
-            return 'fas fa-link text-warning'
+            return 'nf nf-fa-link text-warning'
         }
         const fileMatch = /\.([^.]+)$/.exec(item.name)
         const extension = fileMatch ? fileMatch[1] : null
         if (extension !== null) {
             const fileType = this.getFileType(extension)
-            return fileType === 'unknown' ? 'fas fa-file' : `fa-solid fa-file-${fileType} `
+            return fileType === 'unknown' ? 'nf nf-fa-file' : `nf nf-fa-file_${fileType === 'archive' ? 'zipper' : fileType}`
         }
-        return 'fas fa-file'
+        return 'nf nf-fa-file'
     }
 
     goUp (): void {

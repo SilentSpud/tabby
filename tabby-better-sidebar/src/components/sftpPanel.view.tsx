@@ -50,7 +50,7 @@ export function SidebarPlusSftpView (props: SidebarPlusSftpViewProps): JSX.Eleme
         <div class='sftp-host d-flex flex-column'>
             <Show when={!ctrl.waiting}>
                 <div class='sftp-bound-tab d-flex align-items-center'>
-                    <div class='fa fa-fw fas fa-server me-1' />
+                    <div class='nf nf-fw nf-fa-server me-1' />
                     <span class='no-wrap me-auto'>{ctrl.boundTabTitle}</span>
                     <a
                         class={['sftp-freeze-toggle', { active: ctrl.frozen }]}
@@ -61,13 +61,13 @@ export function SidebarPlusSftpView (props: SidebarPlusSftpViewProps): JSX.Eleme
                             ctrl.toggleFreeze()
                         }}
                     >
-                        <div class='fa fa-fw fas fa-thumbtack' />
+                        <div class='nf nf-fw nf-fa-thumbtack' />
                     </a>
                 </div>
             </Show>
             <Show when={ctrl.waiting}>
                 <div class='sftp-waiting text-muted small'>
-                    <div class='fa fa-fw fas fa-plug mb-2' />
+                    <div class='nf nf-fw nf-fa-plug mb-2' />
                     <div>{t('Waiting for an active SSH session.')}</div>
                     <div class='mt-1'>{t('Open an SSH profile — the panel will follow the selected tab.')}</div>
                 </div>

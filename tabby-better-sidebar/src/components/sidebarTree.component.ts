@@ -520,7 +520,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     // Angular decodes the entities before parsing the expression. Verified by
     // compiling this very template — sixteen bindings elsewhere in it rely on
     // quoted literals and work (`activeWorkspaceId === "all"`,
-    // `group.icon ?? "far fa-folder"`, and the connection status dot among
+    // `group.icon ?? "nf nf-fa-folder_o"`, and the connection status dot among
     // them). So these getters are a readability choice, not a workaround: a
     // new mode does not *have* to get one.
     get isMenuMode (): boolean {
@@ -1592,7 +1592,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 id: 'search',
                 editable: false,
                 name: this.i18n.t('Filter results'),
-                icon: 'fas fa-magnifying-glass',
+                icon: 'nf nf-fa-magnifying_glass',
                 profiles: matches,
             },
         ])
@@ -2655,7 +2655,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             {
                 id: 'favorites',
                 name: this.i18n.t('Pinned'),
-                icon: 'fas fa-star',
+                icon: 'nf nf-fa-star',
                 editable: false,
                 profiles: favoriteProfiles,
             } as PartialProfileGroup<ProfileGroup>,
@@ -2877,7 +2877,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 sessions.push({
                     tab,
                     name: sessionName,
-                    icon: profile?.icon || tab.icon || 'fas fa-terminal',
+                    icon: profile?.icon || tab.icon || 'nf nf-fa-terminal',
                     color: profile?.color ?? tab.color ?? null,
                     title: tab.title,
                     focused: tab === focused,

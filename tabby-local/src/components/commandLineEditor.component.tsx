@@ -44,7 +44,7 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                         ref={tooltip('Split into unescaped arguments')}
                         onClick={e => { e.preventDefault(); setArgvMode(true) }}
                     >
-                        <i class='fas fa-fw fa-caret-right' />
+                        <i class='nf nf-fw nf-fa-caret_right' />
                     </a>
                     <input
                         class='form-control text-monospace'
@@ -73,7 +73,7 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                         ref={tooltip('Combine into a single escaped command')}
                         onClick={e => { e.preventDefault(); switchToCommand() }}
                     >
-                        <i class='fas fa-fw fa-caret-down' />
+                        <i class='nf nf-fw nf-fa-caret_down' />
                     </a>
                     <input
                         class='form-control text-monospace'
@@ -101,7 +101,7 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                             }}
                         />
                         <button class='btn btn-secondary' onClick={() => props.update(o => { o.args.splice(i, 1) })}>
-                            <i class='fas fa-fw fa-trash' />
+                            <i class='nf nf-fw nf-fa-trash' />
                         </button>
                     </div>
                 }</For>
@@ -110,7 +110,7 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                         o.args ??= []
                         o.args.push('')
                     })}>
-                        <i class='fas fa-plus me-2' />
+                        <i class='nf nf-fa-plus me-2' />
                         <span>{t('Add')}</span>
                     </button>
                 </div>

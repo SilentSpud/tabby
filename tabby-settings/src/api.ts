@@ -11,7 +11,7 @@ import type { ViewComponent } from 'tabby-core'
  * @Injectable()
  * export class MySettingsTabProvider extends SettingsTabProvider {
  *     id = 'my-plugin'
- *     icon = 'puzzle-piece'
+ *     icon = 'nf-fa-puzzle_piece'
  *     title = 'My plugin'
  *     getComponentType () { return MySettingsTab }
  * }
@@ -20,6 +20,7 @@ import type { ViewComponent } from 'tabby-core'
  */
 export abstract class SettingsTabProvider {
     id: string
+    /** A Nerd Font class (`nf-md-cog`); a bare Font Awesome name (`cog`) still works */
     icon: string
     title: string
     weight = 0

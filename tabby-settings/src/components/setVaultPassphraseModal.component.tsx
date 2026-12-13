@@ -35,7 +35,7 @@ export function SetVaultPassphraseModal (): JSX.Element {
                     }}
                 />
                 <button class='btn btn-secondary' aria-label='Show passphrase' onClick={() => setShowPassphrase(!showPassphrase())}>
-                    <i class='fas fa-eye' />
+                    <i class='nf nf-fa-eye' />
                 </button>
             </div>
         </div>

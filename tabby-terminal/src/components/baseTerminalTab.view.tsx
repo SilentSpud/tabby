@@ -63,7 +63,7 @@ export function BaseTerminalTabView<T extends BaseTerminalTabComponent<any>> (pr
                 onMouseEnter={() => tab.showToolbar()}
                 onMouseLeave={() => tab.hideToolbar()}
             >
-                <i class='fas fa-wrench' />
+                <i class='nf nf-fa-wrench' />
             </button>
         </Show>
         {props.children}

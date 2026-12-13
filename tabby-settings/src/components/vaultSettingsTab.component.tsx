@@ -207,7 +207,7 @@ export function VaultSettingsTab (): JSX.Element {
     return <div class='content-box vault-settings-tab'>
         <Show when={enabled()} fallback={
             <div class='text-center'>
-                <i class='fas fa-key fa-3x m-3' />
+                <i class='nf nf-fa-key nf-3x m-3' />
                 <h3 class='m-3'>{t('Vault is not configured')}</h3>
                 <div class='m-3'>{t('Vault is an always-encrypted container for secrets such as SSH passwords and private key passphrases.')}</div>
                 <button class='btn btn-primary m-2' onClick={enableVault}>{t('Set master passphrase')}</button>
@@ -220,11 +220,11 @@ export function VaultSettingsTab (): JSX.Element {
                         <Dropdown.Toggle class='btn btn-secondary' caret>{t('Options')}</Dropdown.Toggle>
                         <Dropdown.Menu>
                             <Dropdown.Item onSelect={changePassphrase}>
-                                <i class='fas fa-fw fa-key' />
+                                <i class='nf nf-fw nf-fa-key' />
                                 <span>{t('Change the master passphrase')}</span>
                             </Dropdown.Item>
                             <Dropdown.Item onSelect={disableVault}>
-                                <i class='fas fa-fw fa-radiation-alt' />
+                                <i class='nf nf-fw nf-fa-circle_radiation' />
                                 <span>{t('Erase the Vault')}</span>
                             </Dropdown.Item>
                         </Dropdown.Menu>
@@ -234,20 +234,20 @@ export function VaultSettingsTab (): JSX.Element {
 
             <Show when={contents()} fallback={
                 <div class='text-center'>
-                    <i class='fas fa-key fa-3x' />
+                    <i class='nf nf-fa-key nf-3x' />
                     <h3 class='m-3'>{t('Vault is locked')}</h3>
                     <button class='btn btn-primary m-2' onClick={loadVault}>{t('Show vault contents')}</button>
                 </div>
             }>{vaultContents => <>
                 <div class='input-group mb-4'>
-                    <div class='input-group-text'><i class='fas fa-fw fa-search' /></div>
+                    <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
                     <input class='form-control' type='search' placeholder={t('Filter')}
                         value={searchTerm()} onInput={e => setSearchTerm(e.currentTarget.value)} />
                 </div>
 
                 <Show when={!vaultContents().secrets.length}>
                     <div class='text-center'>
-                        <i class='fas fa-empty-set fa-3x' />
+                        <i class='nf nf-md-set_none nf-3x' />
                         <h3 class='m-3'>{t('Vault is empty')}</h3>
                     </div>
                 </Show>
@@ -255,34 +255,34 @@ export function VaultSettingsTab (): JSX.Element {
                 <div class='list-group'>
                     <For each={filteredSecrets()}>{secret =>
                         <div class='list-group-item d-flex align-items-center p-1 ps-3'>
-                            <i class='fas fa-key' />
+                            <i class='nf nf-fa-key' />
                             <div class='me-auto'>{label(secret)}</div>
                             <div class='hover-reveal'>
                                 <Dropdown placement='bottom-end'>
                                     <Dropdown.Toggle class='btn btn-link' aria-label={t('Options')}>
-                                        <i class='fas fa-ellipsis-v' />
+                                        <i class='nf nf-fa-ellipsis_vertical' />
                                     </Dropdown.Toggle>
                                     <Dropdown.Menu>
                                         <Dropdown.Item onSelect={() => showSecret(secret)}>
-                                            <i class='fas fa-fw fa-eye' />
+                                            <i class='nf nf-fw nf-fa-eye' />
                                             <span>{t('Show')}</span>
                                         </Dropdown.Item>
                                         <Show when={secret.type === VAULT_SECRET_TYPE_FILE}>
                                             <Dropdown.Item onSelect={() => renameFile(secret as VaultFileSecret)}>
-                                                <i class='fas fa-fw fa-pencil-alt' />
+                                                <i class='nf nf-fw nf-fa-pencil' />
                                                 <span>{t('Rename')}</span>
                                             </Dropdown.Item>
                                             <Dropdown.Item onSelect={() => replaceFileContent(secret as VaultFileSecret)}>
-                                                <i class='fas fa-fw fa-file-import' />
+                                                <i class='nf nf-fw nf-fa-file_import' />
                                                 <span>{t('Replace')}</span>
                                             </Dropdown.Item>
                                             <Dropdown.Item onSelect={() => exportFile(secret as VaultFileSecret)}>
-                                                <i class='fas fa-fw fa-file-export' />
+                                                <i class='nf nf-fw nf-fa-file_export' />
                                                 <span>{t('Export')}</span>
                                             </Dropdown.Item>
                                         </Show>
                                         <Dropdown.Item onSelect={() => removeSecret(secret)}>
-                                            <i class='fas fa-fw fa-trash' />
+                                            <i class='nf nf-fw nf-fa-trash' />
                                             <span>{t('Delete')}</span>
                                         </Dropdown.Item>
                                     </Dropdown.Menu>

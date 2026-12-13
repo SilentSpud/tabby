@@ -49,29 +49,29 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
             <div class='breadcrumb-spacer flex-grow-1 h-100' onDblClick={() => panel.editPath()} />
 
             <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.navigate(panel.path)}>
-                <i class='fas fa-sync-alt me-1' />
+                <i class='nf nf-fa-rotate me-1' />
                 <div>{t('Refresh')}</div>
             </button>
 
             <Show when={!panel.showFilter}>
                 <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => { panel.showFilter = true }}>
-                    <i class='fas fa-filter me-1' />
+                    <i class='nf nf-fa-filter me-1' />
                     <div>{t('Filter')}</div>
                 </button>
             </Show>
 
             <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.openCreateDirectoryModal()}>
-                <i class='fas fa-plus me-1' />
+                <i class='nf nf-fa-plus me-1' />
                 <div>{t('Create directory')}</div>
             </button>
 
             <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.upload()}>
-                <i class='fas fa-upload me-1' />
+                <i class='nf nf-fa-upload me-1' />
                 <div>{t('Upload files')}</div>
             </button>
 
             <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.uploadFolder()}>
-                <i class='fas fa-upload me-1' />
+                <i class='nf nf-fa-upload me-1' />
                 <div>{t('Upload folder')}</div>
             </button>
 
@@ -98,7 +98,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                         }}
                     />
                     <button class='btn btn-secondary' onClick={() => panel.clearFilter()}>
-                        <i class='fas fa-times' />
+                        <i class='nf nf-fa-xmark' />
                     </button>
                 </div>
             </div>
@@ -118,7 +118,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                         e.stopPropagation()
                         panel.dismissCWDTip()
                     }}>
-                        <i class='fas fa-close' />
+                        <i class='nf nf-fa-xmark' />
                     </button>
                 </a>
             </Show>
@@ -128,7 +128,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                     <strong>{t('Could not open SFTP')}</strong>
                     <div class='sftp-connection-error-message'>{panel.connectionError}</div>
                     <button class='btn btn-sm btn-primary mt-2 sftp-retry' onClick={() => panel.retry()}>
-                        <i class='fas fa-redo me-1' />
+                        <i class='nf nf-fa-arrow_rotate_right me-1' />
                         {t('Retry')}
                     </button>
                 </div>
@@ -141,7 +141,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                     <div class='list-group list-group-light'>
                         <Show when={panel.path !== '/' && !filterActive()}>
                             <div class='list-group-item list-group-item-action d-flex align-items-center sftp-go-up' onClick={() => panel.goUp()}>
-                                <i class='fas fa-fw fa-level-up-alt' />
+                                <i class='nf nf-fw nf-fa-turn_up' />
                                 <div>{t('Go up')}</div>
                             </div>
                         </Show>
@@ -151,7 +151,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                                 onContextMenu={e => panel.showContextMenu(item, e)}
                                 onClick={() => panel.open(item)}
                             >
-                                <i class={['fa-fw', panel.getIcon(item)]} />
+                                <i class={['nf-fw', panel.getIcon(item)]} />
                                 <div class='name'>{item.name}</div>
                                 <div class='me-auto' />
                                 <Show when={!item.isDirectory}>
@@ -164,7 +164,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                     </div>
                     <Show when={filterActive() && panel.filteredFileList.length === 0}>
                         <div class='alert alert-info text-center mt-3'>
-                            <i class='fas fa-search me-2' />
+                            <i class='nf nf-fa-magnifying_glass me-2' />
                             <span>{t('No files match the filter "{filterText}"', { filterText: panel.filterText })}</span>
                         </div>
                     </Show>

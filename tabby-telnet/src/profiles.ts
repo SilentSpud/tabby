@@ -37,7 +37,7 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
                 id: `telnet:template`,
                 type: 'telnet',
                 name: this.translate.instant('Telnet session'),
-                icon: 'fas fa-network-wired',
+                icon: 'nf nf-fa-network_wired',
                 options: {
                     host: '',
                     port: 23,
@@ -53,7 +53,7 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
                 id: `socket:template`,
                 type: 'telnet',
                 name: this.translate.instant('Raw socket connection'),
-                icon: 'fas fa-network-wired',
+                icon: 'nf nf-fa-network_wired',
                 options: {
                     host: '',
                     port: 1234,
@@ -68,7 +68,7 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
                 id: `pipe:template`,
                 type: 'telnet',
                 name: this.translate.instant('Named pipe / Unix socket'),
-                icon: 'fas fa-network-wired',
+                icon: 'nf nf-fa-network_wired',
                 options: {
                     transport: 'pipe',
                     pipePath: examplePipePath(this.hostApp.platform),

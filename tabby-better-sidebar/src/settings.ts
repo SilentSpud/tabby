@@ -9,7 +9,7 @@ import { BetterPanelElection, electBetterPanelHost, UNIFIED_TAB_ID, UNIFIED_TAB_
 @Injectable()
 export class SidebarPlusSettingsTabProvider extends SettingsTabProvider {
     id = 'better-sidebar'
-    icon = 'list'
+    icon = 'nf-fa-list'
     title = 'Better Sidebar'
 
     /**

@@ -1,7 +1,7 @@
 import { For, Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Nav, Platform, Toggle, useTranslate, useSubscription, type TabViewProps } from 'tabby-core'
+import { Nav, Platform, Toggle, iconClass, useTranslate, useSubscription, type TabViewProps } from 'tabby-core'
 import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
@@ -17,10 +17,14 @@ export function SettingsTabBody (props: { provider: SettingsTabProvider }): JSX.
     </div>
 }
 
+function providerIcon (icon: string|undefined): string {
+    return iconClass(icon?.startsWith('nf-') ? icon : `fa-${icon || 'puzzle-piece'}`)
+}
+
 function ProviderLink (props: { provider: SettingsTabProvider }): JSX.Element {
     const t = useTranslate()
     return <Nav.Link value={props.provider.id} class='d-flex align-items-center' draggable={false}>
-        <i class={`fas fa-fw me-2 fa-${props.provider.icon || 'puzzle-piece'}`} />
+        <i class={['nf-fw me-2', providerIcon(props.provider.icon)]} />
         <span>{t(props.provider.title)}</span>
     </Nav.Link>
 }
@@ -36,14 +40,14 @@ export function SettingsTabView (props: TabViewProps<SettingsTabComponent>): JSX
         <Nav value={tab.activeTab} onChange={v => { tab.activeTab = v }} orientation='vertical' class='settings-content'>
             <Nav.List class='nav-pills flex-column'>
                 <Nav.Link value='application' class='d-flex align-items-center' draggable={false}>
-                    <i class='fas fa-fw fa-window-maximize me-2' />
+                    <i class='nf nf-fw nf-fa-window_maximize me-2' />
                     <span>{t('Application')}</span>
                 </Nav.Link>
                 <For each={prioritized}>{provider => <ProviderLink provider={provider} />}</For>
                 <div class='mb-3' />
                 <For each={others}>{provider => <ProviderLink provider={provider} />}</For>
                 <Nav.Link value='config-file' class='d-flex align-items-center' draggable={false}>
-                    <i class='fas fa-fw fa-code me-2' />
+                    <i class='nf nf-fw nf-fa-code me-2' />
                     <span>{t('Config file')}</span>
                 </Nav.Link>
             </Nav.List>
@@ -88,13 +92,13 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
 
                     <Show when={!tab.updateAvailable && notWeb()}>
                         <button class='btn btn-secondary mt-3 mb-2' disabled={tab.checkingForUpdate} onClick={() => tab.checkForUpdates()}>
-                            <i class={['fas fa-sync', { 'fa-spin': tab.checkingForUpdate }]} />
+                            <i class={['nf nf-fa-arrows_rotate', { 'nf-spin': tab.checkingForUpdate }]} />
                             <span>{t('Check for updates')}</span>
                         </button>
                     </Show>
                     <Show when={tab.updateAvailable}>
                         <button class='btn btn-info mt-3 mb-2' onClick={() => tab.updater.update()}>
-                            <i class='fas fa-sync' />
+                            <i class='nf nf-fa-arrows_rotate' />
                             <span>{t('Update')}</span>
                         </button>
                     </Show>
@@ -104,21 +108,21 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             <div class='col-12 col-md-6'>
                 <div class='list-group list-group-light mb-5'>
                     <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.reportBug()}>
-                        <i class='fas fa-fw fa-bug' />
+                        <i class='nf nf-fw nf-fa-bug' />
                         <div>
                             <div>{t('Report a problem')}</div>
                             <small class='text-muted'>{t('Generate a pre-filled GitHub issue')}</small>
                         </div>
                     </button>
                     <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.openGitHub()}>
-                        <i class='fab fa-fw fa-github' />
+                        <i class='nf nf-fw nf-fa-github' />
                         <div>
                             <div>GitHub</div>
                             <small class='text-muted'>{t('Source code')}</small>
                         </div>
                     </button>
                     <button class='list-group-item list-group-item-action link-card' onClick={() => tab.showReleaseNotes()}>
-                        <i class='fas fa-fw fa-book' />
+                        <i class='nf nf-fw nf-fa-book' />
                         <div>
                             <div>{t('What\'s new')}</div>
                             <small class='text-muted'>{t('Show release notes')}</small>
@@ -173,7 +177,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             </FormLine>
             <FormLine title={t('Debugging')}>
                 <button class='btn btn-secondary' onClick={() => tab.hostWindow.openDevTools()}>
-                    <i class='fas fa-bug' />
+                    <i class='nf nf-fa-bug' />
                     <span>{t('Open DevTools')}</span>
                 </button>
             </FormLine>
@@ -241,19 +245,19 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
         <div class='mt-3 d-flex'>
             <Show when={valid()} fallback={
                 <button class='btn btn-primary' disabled>
-                    <i class='fas fa-exclamation-triangle me-2' />
+                    <i class='nf nf-fa-triangle_exclamation me-2' />
                     <span>{t('Invalid syntax')}</span>
                 </button>
             }>
                 <button class='btn btn-primary' data-testid='save-config-file' onClick={() => tab.saveConfigFile(content())}>
-                    <i class='fas fa-check me-2' />
+                    <i class='nf nf-fa-check me-2' />
                     <span>{t('Save and apply')}</span>
                 </button>
             </Show>
             <button class='btn btn-secondary ms-auto' onClick={() => setShowDefaults(!showDefaults())}>{t('Show defaults')}</button>
             <Show when={tab.platform.getConfigPath()}>
                 <button class='btn btn-secondary ms-3' onClick={() => tab.showConfigFile()}>
-                    <i class='fas fa-external-link-square-alt me-2' />
+                    <i class='nf nf-fa-square_up_right me-2' />
                     <span>{t('Show config file')}</span>
                 </button>
             </Show>

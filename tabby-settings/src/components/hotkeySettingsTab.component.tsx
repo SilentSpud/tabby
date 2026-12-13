@@ -75,7 +75,7 @@ export function HotkeySettingsTab (): JSX.Element {
         <h3 class='mb-3'>{t('Hotkeys')}</h3>
 
         <div class='input-group mb-4'>
-            <div class='input-group-text'><i class='fas fa-fw fa-search' /></div>
+            <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
             <input class='form-control' type='search' placeholder={t('Search hotkeys')}
                 value={filter()} onInput={e => setFilter(e.currentTarget.value)} />
         </div>

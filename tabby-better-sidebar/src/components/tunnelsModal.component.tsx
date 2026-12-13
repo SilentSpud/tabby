@@ -204,11 +204,11 @@ export function TunnelsModal (props: TunnelsModalProps) {
                     <span class='me-auto no-wrap'>{formatTunnel(fw)}</span>
                     <Show when={!isLive(fw)} fallback={
                         <div class='action disabled' title={t('This tunnel is currently mounted on the open session. Deleting it here would remove its configuration without cutting the tunnel, which would keep running until the session closes. Close the session to be able to delete it.')}>
-                            <div class='fa fa-fw fas fa-lock' />
+                            <div class='nf nf-fw nf-fa-lock' />
                         </div>
                     }>
                         <div class='action' title={t('Delete this tunnel')} onClick={() => removeProfileTunnel(i())}>
-                            <div class='fa fa-fw fas fa-trash' />
+                            <div class='nf nf-fw nf-fa-trash' />
                         </div>
                     </Show>
                 </div>

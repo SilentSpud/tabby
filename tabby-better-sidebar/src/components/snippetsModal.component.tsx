@@ -157,7 +157,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             title={t('Variables and behaviour of this snippet here')}
                             onClick={() => setTuning(tuning() === s().id ? null : s().id)}
                         >
-                            <div class='fa fa-fw fas fa-sliders' />
+                            <div class='nf nf-fw nf-fa-sliders' />
                             <Show when={missingCount(s())}>
                                 <span class='snippet-tune-badge'>{missingCount(s())}</span>
                             </Show>
@@ -257,7 +257,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             <div class='snippet-line-main'>
                                 <div class='snippet-line-name'>
                                     {s().name}
-                                    <i class='fa fa-fw fas fa-circle-info snippet-line-info' title={s().command} />
+                                    <i class='nf nf-fw nf-fa-circle_info snippet-line-info' title={s().command} />
                                 </div>
                             </div>
                             <button class='btn btn-sm btn-secondary' title={t('Attach here')}

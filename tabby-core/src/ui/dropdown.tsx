@@ -24,7 +24,7 @@ export interface DropdownProps {
  * ```tsx
  * <Dropdown>
  *     <Dropdown.Toggle class='btn btn-link'>
- *         <i class='fas fa-ellipsis-v' />
+ *         <i class='nf nf-fa-ellipsis_vertical' />
  *     </Dropdown.Toggle>
  *     <Dropdown.Menu>
  *         <Dropdown.Item onSelect={rename}>{t('Rename')}</Dropdown.Item>

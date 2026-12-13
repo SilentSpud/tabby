@@ -113,7 +113,7 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
         </div>
         <Show when={biometricAvailable()}>
             <button class='btn btn-primary w-100 mb-3' disabled={biometricBusy()} onClick={() => unlockWithBiometric()}>
-                <i class='fas fa-fingerprint me-2' />
+                <i class='nf nf-fa-fingerprint me-2' />
                 {biometricLabel()}
             </button>
         </Show>
@@ -142,7 +142,7 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
                 }}
             />
             <Show when={passphrase()}>
-                <button class='btn btn-secondary' onClick={() => ok()}><i class='fas fa-check' /></button>
+                <button class='btn btn-secondary' onClick={() => ok()}><i class='nf nf-fa-check' /></button>
             </Show>
         </div>
     </div>

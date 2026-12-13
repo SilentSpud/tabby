@@ -127,8 +127,8 @@ $sidebar-footer-height: 26px;
             background-color: var(--theme-secondary);
         }
 
-        .fa-chevron-right,
-        .fa-chevron-down {
+        .nf-fa-chevron_right,
+        .nf-fa-chevron_down {
             font-size: .6rem;
         }
     }
@@ -415,7 +415,7 @@ $sidebar-footer-height: 26px;
         flex: 0 0 auto;
     }
 
-    .fa-chevron-down {
+    .nf-fa-chevron_down {
         flex: 0 0 auto;
         font-size: .65rem;
         opacity: .6;
@@ -569,8 +569,8 @@ $sidebar-footer-height: 26px;
         width: 20px;
     }
 
-    .fas.fa-chevron-right,
-    .fas.fa-chevron-down {
+    .nf.nf-fa-chevron_right,
+    .nf.nf-fa-chevron_down {
         font-size: .7rem;
     }
 
@@ -738,7 +738,7 @@ $sidebar-footer-height: 26px;
                     color: var(--theme-secondary);
                 }
 
-                .fa-star.fas {
+                .nf-fa-star {
                     color: #e8b923;
                 }
             }
@@ -928,7 +928,7 @@ $sidebar-footer-height: 26px;
         }
 
         // The icon-tile menu shows the icon being pinned instead of a generic
-        // star — sized like the .fa glyphs the other menu items use, so the
+        // star — sized like the .nf glyphs the other menu items use, so the
         // labels stay aligned whichever kind of item is rendered.
         .profile-icon {
             flex: 0 0 auto;
@@ -952,7 +952,7 @@ $sidebar-footer-height: 26px;
 // edge by .me-auto on the label right before it — never on the chevron
 // itself, so a short label still leaves the chevron flush right rather than
 // right after the text.
-.group-context-menu-item .fa-chevron-right {
+.group-context-menu-item .nf-fa-chevron_right {
     opacity: .6;
     font-size: .75rem;
 }
@@ -1460,7 +1460,7 @@ $compact-indent-step: 14px;
         width: $compact-indent-step;
 
         // Bootstrap's `.ms-1` carries !important.
-        .fa {
+        .nf {
             margin-left: 0 !important;
         }
     }
