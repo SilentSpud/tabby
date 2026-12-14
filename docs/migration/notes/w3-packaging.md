@@ -22,8 +22,9 @@ UAC.exe; the updater and the Electron → Tauri bridge; CI; docs.
 
 - **NSIS only, `installMode: "both"`.** This gives the same choice the old installer had between
   "for me" and "for all users".
-  - The default folders match electron-builder's: `%LOCALAPPDATA%\Programs\Tabby`
-    (`FOLDERID_UserProgramFiles`) and `%ProgramFiles%\Tabby`.
+  - The default folders are `%LOCALAPPDATA%\Programs\Tabby-Plus` (`FOLDERID_UserProgramFiles`)
+    and `%ProgramFiles%\Tabby-Plus`, apart from the Electron app's `Tabby`. Tauri names them after
+    the product, so `build/windows/installer.nsi` is a copy of Tauri's template with that changed.
   - `MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER`, set in the hooks, makes "for me" the default,
     also for admins and for `/S`.
   - Cost: because the installer requests the highest available level, admin users always see a

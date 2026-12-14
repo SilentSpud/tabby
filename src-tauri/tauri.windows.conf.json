@@ -8,6 +8,7 @@
       "digestAlgorithm": "sha256",
       "nsis": {
         "installMode": "both",
+        "template": "../build/windows/installer.nsi",
         "installerIcon": "../build/windows/icon.ico",
         "installerHooks": "../build/windows/installer-hooks.nsh"
       }

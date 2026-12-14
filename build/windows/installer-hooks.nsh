@@ -20,13 +20,12 @@
 
 !include LogicLib.nsh
 
-; installMode "both": preselect "only for me" like electron-builder's assisted
-; installer did, also for administrators and silent installs (electron-updater
-; runs the handover installer with /S). /AllUsers on the command line or the
-; install mode page still choose a per-machine install. This file is included
-; before MultiUser.nsh, so the define reaches it. With it, the default folders
-; are electron-builder's: %LOCALAPPDATA%\Programs\Tabby (FOLDERID_UserProgramFiles)
-; per user and %ProgramFiles%\Tabby per machine.
+; installMode "both": preselect "only for me", also for administrators and
+; silent installs. /AllUsers on the command line or the install mode page still
+; choose a per-machine install. This file is included before MultiUser.nsh, so
+; the define reaches it. The default folders are %LOCALAPPDATA%\Programs\Tabby-Plus
+; (FOLDERID_UserProgramFiles) per user and %ProgramFiles%\Tabby-Plus per machine,
+; named in installer.nsi.
 !define MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER
 
 ; electron-builder's registry keys: UUID v5 of the appId `org.tabby` in
@@ -342,7 +341,7 @@ FunctionEnd
     SetOutPath $INSTDIR
   ${ElseIf} $R0 != ""
   ${AndIf} $INSTDIR == $R0
-    ; Both use %LOCALAPPDATA%\Programs\Tabby by default; Tabby.exe would overwrite the Electron one
+    ; tabby.exe would overwrite the Electron app's Tabby.exe
     MessageBox MB_OK|MB_ICONSTOP "$INSTDIR holds the Electron-based Tabby. Run this installer again and choose another folder, or let it replace the Electron one." /SD IDOK
     Abort
   ${EndIf}
