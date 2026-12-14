@@ -352,7 +352,7 @@ const zh_CN: Record<string, string> = {
     'One row per pane, not per tab.': '每个窗格一行，而非每个标签页。',
     'Open SSH connections, at the top or bottom of the sidebar.': '打开的 SSH 连接，位于侧边栏顶部或底部。',
     'Latency probe, in seconds': '延迟探测，单位秒',
-    'A real SFTP round trip, not an ICMP ping.': '真实的 SFTP 往返，而非 ICMP ping。',
+    'A round trip over the SSH connection, not an ICMP ping.': '经由 SSH 连接的往返，而非 ICMP ping。',
     'Colors the dot of each session. 0 disables.': '为每个会话的圆点着色。0 表示禁用。',
 
     // settingsTab.component.ts — transfers block

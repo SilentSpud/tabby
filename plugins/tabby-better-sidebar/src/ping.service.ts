@@ -4,11 +4,13 @@ import { changeZone } from './zone'
 import { SSHTabComponent } from './host'
 
 /** What the dot next to a session shows. */
-export type PingState = 'good'|'fair'|'poor'|'unknown'|'unavailable'
+export type PingState = 'good'|'fair'|'poor'|'unknown'
 
 /** Above these, in milliseconds, the dot changes colour. Deliberately not configurable yet — nobody has asked for a threshold, and two numbers in the settings page would need explaining. */
 const FAIR_ABOVE_MS = 80
 const POOR_ABOVE_MS = 250
+/** Longest a probe waits for its answer. */
+const PING_TIMEOUT_MS = 10_000
 
 /** The last round trip measured on a session, and when. */
 interface PingSample {
@@ -18,39 +20,24 @@ interface PingSample {
 
 /**
  * Round-trip latency of the live SSH sessions, measured on the sessions
- * themselves.
- *
- * There is nothing to read: neither Tabby nor russh keeps a round-trip time
- * anywhere (checked on the installed bundle — russh's only mention of
- * keepalives is the interval handed to `connect()`, which reports nothing
- * back). So the number has to be produced, and the choice of how says what the
- * dot actually means.
- *
- * A timed SFTP request on the session's own channel, rather than an ICMP ping
- * or a TCP connect to port 22:
+ * themselves with `SSHSession.ping()` (`ssh_ping`): a `keepalive@openssh.com`
+ * request answered by the server, rather than an ICMP ping or a TCP connect.
  *
  *   - it measures the *encrypted round trip of this session* — the delay that
  *     is felt when typing — where ICMP measures the host and is commonly
  *     filtered outright, which would show red on a perfectly good link;
- *   - it opens nothing. A TCP probe would start, then abandon, a connection
- *     before authentication on every tick: a trail in the server's auth log,
- *     and a plausible way to get banned by one's own fail2ban;
- *   - no external process, unlike `ping.exe`, once per session per tick.
+ *   - it opens nothing: no channel, no remote command, no new connection (a
+ *     TCP probe would leave a trail in the server's auth log every tick), so it
+ *     works on servers without SFTP too.
  *
- * Two consequences to know about. The channel is shared with real SFTP work
- * (`SSHSession.openSFTP()` caches one channel per session), so a probe sent
- * during a large transfer queues behind its data and reads high — that is the
- * session genuinely being slow to answer, not a wrong measurement. And a
- * server with no SFTP subsystem cannot be measured at all: that session is
- * marked unavailable once and never probed again.
+ * It waits behind the connection's own traffic, so a probe sent during a large
+ * transfer reads high — that is the session genuinely being slow to answer.
  */
 @Injectable({ providedIn: 'root' })
 export class SidebarPlusPingService extends ReactiveController {
     private samples = new Map<SSHTabComponent, PingSample>()
     /** Probes in flight, so a slow answer cannot pile up behind itself. */
     private inFlight = new Set<SSHTabComponent>()
-    /** Sessions whose server has no SFTP subsystem — asked once, never again. */
-    private unavailable = new WeakSet<SSHTabComponent>()
 
     private zone = changeZone(() => this.$changed())
 
@@ -97,9 +84,6 @@ export class SidebarPlusPingService extends ReactiveController {
     }
 
     state (tab: SSHTabComponent): PingState {
-        if (this.unavailable.has(tab)) {
-            return 'unavailable'
-        }
         const sample = this.samples.get(tab)
         if (!sample) {
             return 'unknown'
@@ -112,7 +96,7 @@ export class SidebarPlusPingService extends ReactiveController {
 
     /**
      * The last measured round trip, or null when there is none — probing off,
-     * first probe not back yet, or a server that opens no SFTP channel.
+     * first probe not back yet, or a server that stopped answering.
      *
      * The raw number rather than a sentence: the tooltip that shows it is a
      * compact `profil | 13 ms | 1m 47s`, so the wording belongs to the caller
@@ -123,49 +107,33 @@ export class SidebarPlusPingService extends ReactiveController {
     }
 
     /**
-     * One round trip on the session's SFTP channel.
-     *
-     * `stat('.')` is used as a *ping*, not as an observation: nothing in the
-     * answer is read, only the time it took to come back. That distinction
-     * matters here, because `stat()` is banned everywhere else in this codebase
-     * for observing an entry — it answers mode 0 and a 1970 date (piège #50) —
-     * and this is not that. It is the smallest request the protocol has: one
-     * packet out, one small packet back, no directory listing.
+     * One timed round trip. A failure (timeout, or the session dropping
+     * mid-probe) clears the sample, so a server that stopped answering does not
+     * keep its last green dot; the next tick tries again.
      */
     private async probe (tab: SSHTabComponent): Promise<void> {
-        if (this.inFlight.has(tab) || this.unavailable.has(tab)) {
+        const session = tab.sshSession
+        if (!session || this.inFlight.has(tab)) {
             return
         }
         this.inFlight.add(tab)
         try {
-            // The two failures are caught separately, because only one of them
-            // is permanent. A channel that never opens means a server with no
-            // SFTP subsystem: stop asking, for good. A request that fails on an
-            // open channel is a session dropping mid-probe — transient, and the
-            // tab is about to leave the list on its own, so the next tick may
-            // well succeed. Neither is worth a notification.
-            let sftp: Awaited<ReturnType<NonNullable<typeof tab.sshSession>['openSFTP']>>
+            let ms: number|null
             try {
-                sftp = await tab.sshSession!.openSFTP()
+                // No longer than a tick, so a hung server shows before the next one
+                ms = Math.round(await session.ping(Math.min(this.intervalMs, PING_TIMEOUT_MS)))
             } catch {
-                this.zone.run(() => {
-                    this.unavailable.add(tab)
-                    this.samples.delete(tab)
-                })
-                return
+                ms = null
             }
-            const started = Date.now()
-            try {
-                await sftp.stat('.')
-            } catch {
-                return
-            }
-            const ms = Date.now() - started
             // russh resolves outside Angular's zone — the browser build of
             // zone.js does not patch Node's promises, so the dot would keep its
             // old colour until something else triggered a cycle (piège #41).
             this.zone.run(() => {
-                this.samples.set(tab, { ms, at: Date.now() })
+                if (ms === null) {
+                    this.samples.delete(tab)
+                } else {
+                    this.samples.set(tab, { ms, at: Date.now() })
+                }
             })
         } finally {
             this.inFlight.delete(tab)

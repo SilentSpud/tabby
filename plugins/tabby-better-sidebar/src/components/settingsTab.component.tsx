@@ -182,7 +182,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblActiveSessionsHint (): string { return this.i18n.t('One row per pane, not per tab.') }
     get lblActiveSessionsDesc (): string { return this.i18n.t('Open SSH connections, at the top or bottom of the sidebar.') }
     get lblPing (): string { return this.i18n.t('Latency probe, in seconds') }
-    get lblPingHint (): string { return this.i18n.t('A real SFTP round trip, not an ICMP ping.') }
+    get lblPingHint (): string { return this.i18n.t('A round trip over the SSH connection, not an ICMP ping.') }
     get lblPingDesc (): string { return this.i18n.t('Colors the dot of each session. 0 disables.') }
     get lblTransfers (): string { return this.i18n.t('Transfer manager') }
     get lblTransfersHint (): string { return this.i18n.t('Mirrors the transfers of the SFTP panel of SSH tabs.') }

@@ -370,7 +370,7 @@ const fr_FR: Record<string, string> = {
     'One row per pane, not per tab.': 'Une ligne par pane, pas par onglet.',
     'Open SSH connections, at the top or bottom of the sidebar.': 'Connexions SSH ouvertes, en haut ou en bas de la sidebar.',
     'Latency probe, in seconds': 'Mesure de latence, en secondes',
-    'A real SFTP round trip, not an ICMP ping.': 'Aller-retour SFTP réel, pas un ping ICMP.',
+    'A round trip over the SSH connection, not an ICMP ping.': 'Aller-retour sur la connexion SSH, pas un ping ICMP.',
     'Colors the dot of each session. 0 disables.': 'Colore la pastille de chaque session. 0 désactive.',
 
     // settingsTab.component.ts — transfers block

@@ -3021,9 +3021,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (state === 'poor') {
             return 'status-dot-poor'
         }
-        // 'unknown' (not measured yet) and 'unavailable' (no SFTP subsystem)
-        // both fall through to the dimmed base style, which is the honest
-        // rendering of "no figure to show".
+        // 'unknown' (not measured yet, or no answer) falls through to the
+        // dimmed base style, the honest rendering of "no figure to show".
         return ''
     }
 
