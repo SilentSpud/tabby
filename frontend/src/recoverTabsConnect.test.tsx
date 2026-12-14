@@ -13,6 +13,9 @@ import { BOOTSTRAP_DATA } from './boot/boot'
 import { builtinPlugins } from './builtins'
 import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from './platform/browser'
 
+// The started terminals finish attaching after a test ends (the web platform waits a second for
+// fonts), and that last step watches the host's size
+;(window as any).ResizeObserver ??= class { observe () { } unobserve () { } disconnect () { } }
 // xterm.js asks for the device pixel ratio and measures characters on a 2D canvas jsdom lacks
 window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener () {}, removeEventListener () {}, addListener () {}, removeListener () {} })) as any
 const fakeContext2d = new Proxy({}, {
