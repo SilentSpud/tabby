@@ -935,6 +935,7 @@
   "This is not a valid user name": "This is not a valid user name",
   "This kind of tab cannot be opened here": "This kind of tab cannot be opened here",
   "This only works if the server permits empty passwords. Tabby will offer it on every connection.": "This only works if the server permits empty passwords. Tabby will offer it on every connection.",
+  "This server has no SFTP; files are browsed over SCP": "This server has no SFTP; files are browsed over SCP",
   "This tab cannot be moved to another window": "This tab cannot be moved to another window",
   "This tunnel is currently mounted on the open session. Deleting it here would remove its configuration without cutting the tunnel, which would keep running until the session closes. Close the session to be able to delete it.": "This tunnel is currently mounted on the open session. Deleting it here would remove its configuration without cutting the tunnel, which would keep running until the session closes. Close the session to be able to delete it.",
   "Through the HTTP proxy {host}:{port}": "Through the HTTP proxy {host}:{port}",

@@ -9,6 +9,7 @@ import { SocksProxyCredentials } from './socksProxyAuth'
 import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
 import { SFTPSession } from './sftp'
 import { SCPSession } from './scp'
+import { SCPFallbackSession, ShellFileSystem } from './shellFs'
 import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType, ForwardedPortConfig } from '../api'
 import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
@@ -119,6 +120,8 @@ export class SSHSession {
     shell?: russh.Channel
     ssh: russh.SSHClient|russh.AuthenticatedSSHClient
     sftp?: russh.SFTP
+    /** Set once SFTP failed to start and the server can be browsed without it */
+    private shellFs?: ShellFileSystem
     forwardedPorts: ForwardedPort[] = []
     jumpChannel: russh.NewChannel|null = null
     savedPassword?: string
@@ -369,8 +372,23 @@ export class SSHSession {
         if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
             throw new Error('Cannot open SFTP session before auth')
         }
+        if (this.shellFs) {
+            return new SCPFallbackSession(this.shellFs, command => this.openExecChannel(command), this.injector)
+        }
         if (!this.sftp) {
-            const sftp = await this.ssh.activateSFTP(await this.ssh.openSessionChannel(), this.profile.options.sftpServerCommand)
+            let sftp: russh.SFTP
+            try {
+                sftp = await this.ssh.activateSFTP(await this.ssh.openSessionChannel(), this.profile.options.sftpServerCommand)
+            } catch (error) {
+                const fallback = await this.openShellFileSystem().catch(() => null)
+                if (!fallback) {
+                    throw error
+                }
+                this.logger.warn('SFTP is unavailable, browsing with shell commands and SCP:', error)
+                this.notifications.notice(this.translate.instant('This server has no SFTP; files are browsed over SCP'))
+                this.shellFs = fallback
+                return new SCPFallbackSession(fallback, command => this.openExecChannel(command), this.injector)
+            }
             this.sftp = sftp
             // Reopen next time once the channel has closed (`complete` alone: the connection went away)
             const forget = () => {
@@ -381,6 +399,12 @@ export class SSHSession {
             sftp.closed$.subscribe({ next: forget, complete: forget })
         }
         return new SFTPSession(this.sftp, this.injector)
+    }
+
+    /** Null when the server lacks a POSIX shell, `stat` or `scp` */
+    private async openShellFileSystem (): Promise<ShellFileSystem|null> {
+        const fs = new ShellFileSystem(command => this.openExecChannel(command), this.willDestroy$)
+        return await fs.probe() ? fs : null
     }
 
     /** For servers without SFTP: each transfer runs `scp` on its own exec channel */

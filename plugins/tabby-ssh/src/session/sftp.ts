@@ -47,13 +47,18 @@ class SFTPFileHandle {
     }
 }
 
+/** What `SFTPSession` needs of an SFTP client: `russh.SFTP`, or `ShellFileSystem` without SFTP */
+export type SFTPBackend = Pick<russh.SFTP, 'closed$'|'readDirectory'|'readlink'|'stat'|'open'|'removeDirectory'|'createDirectory'|'rename'|'removeFile'|'chmod'>
+
 export class SFTPSession {
+    /** `scp`: a server without SFTP, browsed with shell commands (`SCPFallbackSession`) */
+    readonly transport: 'sftp'|'scp' = 'sftp'
     get closed$ (): Observable<void> { return this.closed }
     private closed = new Subject<void>()
-    private logger: Logger
+    protected logger: Logger
     private uploads = new Map<string, Promise<void>>()
 
-    constructor (private sftp: russh.SFTP, injector: Injector) {
+    constructor (private sftp: SFTPBackend, injector: Injector) {
         this.logger = injector.get(LogService).create('sftp')
         const onClosed = () => {
             this.closed.next()
