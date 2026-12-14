@@ -38,13 +38,13 @@ function setup () {
 }
 
 describe('ModalService', () => {
-    it('renders a component with props in Bootstrap modal markup and resolves on close', async () => {
+    it('renders a component with props in modal markup and resolves on close', async () => {
         const { modals } = setup()
         const ref = modals.open(NameModal, { name: 'Ada' }, { size: 'lg' })
         await settle()
 
-        expect(document.querySelector('.modal-backdrop.show')).toBeInTheDocument()
-        expect(document.querySelector('.modal .modal-dialog.modal-lg .modal-content')).toBeInTheDocument()
+        expect(document.querySelector('.tabby-modal-backdrop')).toBeInTheDocument()
+        expect(document.querySelector('.tabby-modal .tabby-modal-dialog.tw\\:max-w-\\[800px\\] .tabby-modal-content')).toBeInTheDocument()
         expect(document.querySelector('[role=dialog]')).toBeInTheDocument()
         expect(document.querySelector('h3')!.textContent).toBe('Hello Ada')
 
@@ -57,7 +57,7 @@ describe('ModalService', () => {
         await expect(ref.result).resolves.toBe('Grace')
         expect(ref.closed).toBe(true)
         await settle()
-        expect(document.querySelector('.modal')).toBeNull()
+        expect(document.querySelector('.tabby-modal')).toBeNull()
         expect(modals.hasOpenModals()).toBe(false)
     })
 
@@ -101,16 +101,16 @@ describe('ModalService', () => {
         await settle()
         const second = modals.open(NameModal, { name: 'second' })
         await settle()
-        expect(document.querySelectorAll('.modal-content')).toHaveLength(2)
+        expect(document.querySelectorAll('.tabby-modal-content')).toHaveLength(2)
 
-        const zIndexes = [...document.querySelectorAll<HTMLElement>('.modal')].map(x => Number(x.style.zIndex))
+        const zIndexes = [...document.querySelectorAll<HTMLElement>('.tabby-modal')].map(x => Number(x.style.zIndex))
         expect(zIndexes[1]).toBeGreaterThan(zIndexes[0])
 
         keydown(document.activeElement ?? document.body, 'Escape')
         await settle()
         await expect(second.result).rejects.toBe(ModalDismissReasons.Esc)
         expect(first.closed).toBe(false)
-        expect(document.querySelectorAll('.modal-content')).toHaveLength(1)
+        expect(document.querySelectorAll('.tabby-modal-content')).toHaveLength(1)
 
         keydown(document.activeElement ?? document.body, 'Escape')
         await settle()
@@ -142,7 +142,7 @@ describe('ModalService', () => {
         const { modals } = setup()
         modals.open(NameModal, { name: 'x' })
         await settle(50)
-        expect(document.querySelector('.modal-content')!.contains(document.activeElement)).toBe(true)
+        expect(document.querySelector('.tabby-modal-content')!.contains(document.activeElement)).toBe(true)
     })
 
     it('dismissAll and per-modal providers', async () => {

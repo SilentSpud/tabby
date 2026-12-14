@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { autofocus, useActiveModal, useTranslate } from '../ui'
+import { Button, Input, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, autofocus, useActiveModal, useTranslate } from '../ui'
 
 export type QuickConnectResolution<T> = { error: string } | { target: string, summary: string[], value: T }
 
@@ -91,16 +91,17 @@ export function QuickConnectModal<T> (props: QuickConnectModalProps<T>): JSX.Ele
     const profileSummary = untrack(() => props.profileSummary ?? [])
 
     return <>
-        <div class='modal-header'>
-            <h5 class='m-0'>{t('Quick connect: {name}', { name: props.profileName })}</h5>
-        </div>
+        <ModalHeader>
+            <ModalTitle>{t('Quick connect: {name}', { name: props.profileName })}</ModalTitle>
+        </ModalHeader>
         <Switch>
             <Match when={!confirming()}>
-                <div class='modal-body quick-connect-host'>
-                    <label for='quick-connect-host'>{t('Host or IP address')}</label>
-                    <input
+                <ModalBody class='quick-connect-host'>
+                    <Label for='quick-connect-host' class='tw:mb-2 tw:block'>{t('Host or IP address')}</Label>
+                    <Input
                         id='quick-connect-host'
-                        class={['form-control', { 'is-invalid': !!error() }]}
+                        class={error() ? 'tw:border-destructive' : undefined}
+                        aria-invalid={error() ? 'true' : undefined}
                         type='text'
                         autocomplete='off'
                         spellcheck='false'
@@ -121,22 +122,22 @@ export function QuickConnectModal<T> (props: QuickConnectModalProps<T>): JSX.Ele
                         }}
                     />
                     <Show when={error()}>
-                        <div class='invalid-feedback d-block quick-connect-error'>{error()}</div>
+                        <div class='quick-connect-error tw:mt-1 tw:text-sm tw:text-destructive'>{error()}</div>
                     </Show>
                     <Show when={profileSummary.length}>
-                        <div class='text-muted small mt-2'>
+                        <div class='tw:text-muted-foreground tw:text-sm tw:mt-2'>
                             <For each={profileSummary}>{line => <div>{line}</div>}</For>
                         </div>
                     </Show>
-                </div>
-                <div class='modal-footer'>
-                    <button class='btn btn-primary' disabled={busy() || !input().trim()} onClick={() => void next()}>{t('Next')}</button>
-                    <button class='btn btn-secondary' onClick={cancel}>{t('Cancel')}</button>
-                </div>
+                </ModalBody>
+                <ModalFooter>
+                    <Button disabled={busy() || !input().trim()} onClick={() => void next()}>{t('Next')}</Button>
+                    <Button variant='secondary' onClick={cancel}>{t('Cancel')}</Button>
+                </ModalFooter>
             </Match>
             <Match when={confirming()}>{c => <>
-                <div
-                    class='modal-body quick-connect-confirm'
+                <ModalBody
+                    class='quick-connect-confirm'
                     tabindex='-1'
                     style={{ outline: 'none' }}
                     ref={el => { confirmEl = el }}
@@ -155,18 +156,18 @@ export function QuickConnectModal<T> (props: QuickConnectModalProps<T>): JSX.Ele
                     }}
                 >
                     <div>{t('Connect to this host?')}</div>
-                    <pre class='quick-connect-target mt-2 mb-0 p-2 rounded' style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', background: 'rgba(0, 0, 0, .2)', 'font-size': '1.2em' }}>{c().target}</pre>
+                    <pre class='quick-connect-target tw:mt-2 tw:mb-0 tw:p-2 tw:rounded-md' style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', background: 'rgba(0, 0, 0, .2)', 'font-size': '1.2em' }}>{c().target}</pre>
                     <Show when={c().summary.length}>
-                        <ul class='quick-connect-summary mt-2 mb-0'>
+                        <ul class='quick-connect-summary tw:mt-2 tw:mb-0'>
                             <For each={c().summary}>{line => <li>{line}</li>}</For>
                         </ul>
                     </Show>
-                </div>
-                <div class='modal-footer'>
-                    <button class='btn btn-primary' onClick={connect}>{t('Connect')}</button>
-                    <button class='btn btn-secondary' onClick={back}>{t('Change')}</button>
-                    <button class='btn btn-secondary' onClick={cancel}>{t('Cancel')}</button>
-                </div>
+                </ModalBody>
+                <ModalFooter>
+                    <Button onClick={connect}>{t('Connect')}</Button>
+                    <Button variant='secondary' onClick={back}>{t('Change')}</Button>
+                    <Button variant='secondary' onClick={cancel}>{t('Cancel')}</Button>
+                </ModalFooter>
             </>}</Match>
         </Switch>
     </>

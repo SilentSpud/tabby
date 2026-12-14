@@ -1,14 +1,14 @@
 import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Toggle, useTranslate } from '../ui'
+import { Button, NativeSelect, Toggle, ToggleGroup, useTranslate } from '../ui'
 import type { TabViewProps } from './tabHost'
 import type { WelcomeTabComponent } from './welcomeTab.component'
 import './welcomeTab.view.scss'
 
 const COLOR_SCHEME_MODES = [
-    { value: 'auto', id: 'colorSchemeModeAuto', label: 'From system' },
-    { value: 'dark', id: 'colorSchemeModeDark', label: 'Always dark' },
-    { value: 'light', id: 'colorSchemeModeLight', label: 'Always light' },
+    { value: 'auto', label: 'From system' },
+    { value: 'dark', label: 'Always dark' },
+    { value: 'light', label: 'Always light' },
 ]
 
 /**
@@ -20,17 +20,17 @@ export function WelcomeTabView (props: TabViewProps<WelcomeTabComponent>): JSX.E
     const tab = props.tab
     const store = () => tab.config.store
 
-    return <div class='welcome-page-content container mt-3 mb-3'>
-        <div class='mb-3'>
+    return <div class='welcome-page-content tw:container tw:mx-auto tw:px-3 tw:my-4'>
+        <div class='tw:mb-4'>
             <div class='tabby-logo' />
             <h1 class='tabby-title'>Tabby<sup>α</sup></h1>
         </div>
 
-        <div class='text-center mb-3'>{t('Thank you for downloading Tabby!')}</div>
+        <div class='tw:text-center tw:mb-4'>{t('Thank you for downloading Tabby!')}</div>
 
         <div class='form-line'>
             <div class='header'><div class='title'>{t('Language')}</div></div>
-            <select class='form-control' onChange={e => {
+            <NativeSelect onChange={e => {
                 const index = e.currentTarget.selectedIndex
                 store().language = index === 0 ? null : tab.allLanguages[index - 1].code
                 tab.config.save()
@@ -39,27 +39,19 @@ export function WelcomeTabView (props: TabViewProps<WelcomeTabComponent>): JSX.E
                 <For each={tab.allLanguages}>{lang =>
                     <option value={lang.code} selected={store().language === lang.code}>{lang.name}</option>
                 }</For>
-            </select>
+            </NativeSelect>
         </div>
 
         <div class='form-line'>
             <div class='header'><div class='title'>{t('Switch color scheme')}</div></div>
-            <div class='btn-group' role='group'>
-                <For each={COLOR_SCHEME_MODES}>{mode => <>
-                    <input
-                        class='btn-check'
-                        type='radio'
-                        name='colorSchemeMode'
-                        id={mode.id}
-                        checked={store().appearance.colorSchemeMode === mode.value}
-                        onChange={() => {
-                            store().appearance.colorSchemeMode = mode.value
-                            tab.config.save()
-                        }}
-                    />
-                    <label class='btn btn-secondary' for={mode.id}><span>{t(mode.label)}</span></label>
-                </>}</For>
-            </div>
+            <ToggleGroup
+                value={store().appearance.colorSchemeMode}
+                options={COLOR_SCHEME_MODES.map(mode => ({ value: mode.value, label: t(mode.label) }))}
+                onChange={value => {
+                    store().appearance.colorSchemeMode = value
+                    tab.config.save()
+                }}
+            />
         </div>
 
         <div class='form-line'>
@@ -70,8 +62,8 @@ export function WelcomeTabView (props: TabViewProps<WelcomeTabComponent>): JSX.E
             <Toggle checked={tab.enableGlobalHotkey} onChange={v => { tab.enableGlobalHotkey = v }} />
         </div>
 
-        <div class='text-center mt-5'>
-            <button class='btn btn-primary' onClick={() => tab.closeAndDisable()}>{t('Close and never show again')}</button>
+        <div class='tw:text-center tw:mt-12'>
+            <Button onClick={() => tab.closeAndDisable()}>{t('Close and never show again')}</Button>
         </div>
     </div>
 }

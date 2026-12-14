@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js'
-import { Checkbox, PlatformService, autofocus, useService, useTranslate } from 'tabby-core'
+import { Button, Checkbox, Input, PlatformService, autofocus, useService, useTranslate } from 'tabby-core'
 import type { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SSHProfile } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -130,21 +130,21 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
     }
 
     return <div class={['keyboard-interactive-auth-panel', props.class]} onClick={e => e.stopPropagation()}>
-        <div class='d-flex'>
+        <div class='tw:flex'>
             <strong>{t('Keyboard-interactive auth')}</strong>
-            <div class='ms-2'>{sanitizeServerText(prompt.name)}</div>
+            <div class='tw:ms-2'>{sanitizeServerText(prompt.name)}</div>
         </div>
 
         <div class='prompt-text'>
             <For each={parsePromptText(sanitizeServerText(prompt.prompts[step()].prompt))}>{part =>
                 <Show when={part.url} fallback={<span>{part.text}</span>}>
-                    <a href={part.url} rel='noreferrer noopener' onClick={e => openPromptLink(part.url, e)}>{part.text}</a>
+                    <a class='tw:text-primary tw:underline' href={part.url} rel='noreferrer noopener' onClick={e => openPromptLink(part.url, e)}>{part.text}</a>
                 </Show>
             }</For>
         </div>
 
-        <input
-            class='form-control mt-2'
+        <Input
+            class='ki-response tw:mt-2'
             ref={[el => { input = el }, autofocus]}
             type={shouldEcho() ? 'text' : 'password'}
             placeholder='Response'
@@ -157,22 +157,22 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
             }}
         />
 
-        <div class='d-flex mt-3'>
+        <div class='tw:mt-4 tw:flex tw:items-center'>
             <Show when={isPassword()}>
                 <Checkbox checked={remember()} onChange={setRemember} text={t('Save password')} />
             </Show>
 
-            <div class='ms-auto' />
+            <div class='tw:ms-auto' />
 
             <Show when={step() > 0}>
-                <button class='btn btn-secondary me-3' onClick={previous}>{t('Back')}</button>
+                <Button variant='secondary' class='ki-back tw:me-4' onClick={previous}>{t('Back')}</Button>
             </Show>
 
-            <button class='btn btn-primary' onClick={next}>
+            <Button class='ki-next' onClick={next}>
                 <Show when={!isLast()} fallback={<span>{t('Finish')}</span>}>
                     <span>{t('Next')}</span>
                 </Show>
-            </button>
+            </Button>
         </div>
     </div>
 }

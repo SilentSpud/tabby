@@ -1,62 +1,18 @@
 // Styles for plugins/tabby-core/src/ui primitives. Imported once by the frontend.
 
-// modal: Bootstrap's .modal is display:none until .show + .d-block; Kobalte
-// renders the content, the wrapper only positions it
-.modal.d-block {
-    overflow-x: hidden;
-    overflow-y: auto;
-}
-
-// dropdown menus are portalled to <body>; keep them above modals
-[data-popper-positioner] > .dropdown-menu,
-.dropdown-menu[data-expanded] {
-    position: static;
-    display: block;
-}
-
+// Kobalte's popper wrapper copies the menu's z-index; keep it above modals
 [data-popper-positioner] {
-    z-index: 1070 !important;
+    z-index: 2000 !important;
 }
 
 .tabby-typeahead {
-    z-index: 1070;
     max-height: 60vh;
-    overflow: auto;
 }
 
-.tooltip {
-    z-index: 1080;
-    pointer-events: none;
-}
-
-// toggle / checkbox (were :host styles of ToggleComponent)
+// toggle (the SolidUI Switch); keeps the 30px line of a settings row
 .tabby-toggle {
     flex: none;
-    display: inline-flex;
-    border-radius: 3px;
-    line-height: 30px;
     height: 30px;
-    transition: 0.25s opacity;
-    align-items: center;
-    padding-right: 10px;
-    padding-left: 10px;
-    margin-left: -10px;
-
-    .form-check {
-        margin: 0;
-    }
-
-    &.disabled {
-        opacity: 0.5;
-    }
-
-    * {
-        cursor: pointer;
-    }
-}
-
-.tabby-checkbox.disabled {
-    opacity: 0.5;
 }
 
 // color picker (was tabby-terminal's colorPicker.component.scss)
@@ -94,7 +50,7 @@
     padding: 0;
 
     &.active {
-        outline: 2px solid var(--bs-primary, #0d6efd);
+        outline: 2px solid var(--theme-primary);
         outline-offset: 1px;
     }
 }

@@ -3,7 +3,7 @@
  * ngx-translate, ngx-filesize, ngx-colors, ngx-infinite-scroll and the
  * tabby-core directives. See docs/migration/SOLID_PORTING.md.
  */
-export { ModalService, ModalHost, useActiveModal, ModalDismissReasons } from './modal'
+export { ModalService, ModalHost, useActiveModal, ModalDismissReasons, ModalHeader, ModalTitle, ModalBody, ModalFooter, ModalCloseButton } from './modal'
 export type { ModalOptions, ModalRef, ActiveModal } from './modal'
 export { Dropdown } from './dropdown'
 export type { DropdownProps, DropdownToggleProps, DropdownItemProps, DropdownMenuProps } from './dropdown'
@@ -22,6 +22,7 @@ export type { AutofocusOptions } from './refs'
 export { dropList, draggable, dragState, moveItemInArray, transferArrayItem, copyArrayItem } from './dnd'
 export type { DropEvent, DropListOptions, DraggableOptions, DropListRef, DragState, Orientation } from './dnd'
 export { NotificationsService, Toaster } from './notifications'
+export { showContextMenu, closeContextMenu } from './contextMenu'
 export { TranslateService, useTranslate, formatDate, ALL_LANGUAGES, _ } from './i18n'
 export type { TranslationTable, TranslationLoader, TranslateParams, LangChangeEvent } from './i18n'
 export { formatFileSize } from './format'
@@ -29,3 +30,4 @@ export { useObservable, useSubscription, useTicker } from './rx'
 export { attachFloating } from './floating'
 export type { Placement, FloatingOptions } from './floating'
 export { ROOT_COMPONENT, AppShell } from './root'
+export * from './solidui'

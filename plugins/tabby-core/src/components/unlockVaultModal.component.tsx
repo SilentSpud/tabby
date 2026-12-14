@@ -1,6 +1,6 @@
 import { createSignal, For, Show, onSettled } from 'solid-js'
 import { BackendError, type VaultBiometricMethod } from '../api/backend'
-import { Dropdown, autofocus, useActiveModal, useTranslate } from '../ui'
+import { Alert, Button, Dropdown, Input, InputGroup, ModalBody, autofocus, buttonVariants, useActiveModal, useTranslate } from '../ui'
 
 export interface UnlockVaultResult {
     /** Empty when `biometric` is set */
@@ -89,12 +89,12 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
         unlockWithBiometric()
     })
 
-    return <div class='modal-body'>
-        <div class='d-flex align-items-center mb-3'>
-            <h3 class='m-0'>{t('Vault is locked')}</h3>
-            <div class='ms-auto'>
+    return <ModalBody>
+        <div class='tw:flex tw:items-center tw:mb-4'>
+            <h3 class='tw:m-0 tw:text-2xl tw:font-medium'>{t('Vault is locked')}</h3>
+            <div class='tw:ms-auto'>
                 <Dropdown placement='bottom-end'>
-                    <Dropdown.Toggle class='btn btn-link' caret>
+                    <Dropdown.Toggle class={buttonVariants({ variant: 'link' })} caret>
                         <Show when={rememberFor()} fallback={t('Do not remember')}>
                             {t('Remember for {time} while Tabby is open', { time: rememberForDisplay(rememberFor()) })}
                         </Show>
@@ -108,21 +108,21 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
                 </Dropdown>
             </div>
         </div>
-        <div class='text-muted small mb-3'>
+        <div class='tw:text-muted-foreground tw:text-sm tw:mb-4'>
             {t('The master passphrase is kept in memory only. Closing Tabby requires unlocking the vault again.')}
         </div>
         <Show when={biometricAvailable()}>
-            <button class='btn btn-primary w-100 mb-3' disabled={biometricBusy()} onClick={() => unlockWithBiometric()}>
-                <i class='nf nf-fa-fingerprint me-2' />
+            <Button class='tw:w-full tw:mb-4' disabled={biometricBusy()} onClick={() => unlockWithBiometric()}>
+                <i class='nf nf-fa-fingerprint' />
                 {biometricLabel()}
-            </button>
+            </Button>
         </Show>
         <Show when={biometricError()}>
-            <div class='alert alert-warning small'>{biometricError()}</div>
+            <Alert variant='warning'>{biometricError()}</Alert>
         </Show>
-        <div class='input-group'>
-            <input
-                class='form-control form-control-lg'
+        <InputGroup>
+            <Input
+                class='tw:h-10 tw:text-base'
                 type='password'
                 ref={autofocus}
                 placeholder='Master passphrase'
@@ -142,8 +142,8 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
                 }}
             />
             <Show when={passphrase()}>
-                <button class='btn btn-secondary' onClick={() => ok()}><i class='nf nf-fa-check' /></button>
+                <Button variant='secondary' class='tw:h-10' onClick={() => ok()}><i class='nf nf-fa-check' /></Button>
             </Show>
-        </div>
-    </div>
+        </InputGroup>
+    </ModalBody>
 }

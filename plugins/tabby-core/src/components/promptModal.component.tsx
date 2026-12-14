@@ -1,5 +1,5 @@
 import { createSignal, Show, untrack } from 'solid-js'
-import { Checkbox, autofocus, useActiveModal } from '../ui'
+import { Button, Checkbox, Input, ModalBody, autofocus, useActiveModal } from '../ui'
 
 /**
  * Solid port of PromptModalComponent (worked example 1 in
@@ -33,9 +33,8 @@ export function PromptModal (props: PromptModalProps) {
     const ok = () => modal.close({ value: value(), remember: remember() })
     const cancel = () => modal.close(null)
 
-    return <div class='modal-body'>
-        <input
-            class='form-control'
+    return <ModalBody>
+        <Input
             type={props.password ? 'password' : 'text'}
             ref={autofocus}
             value={value()}
@@ -55,11 +54,11 @@ export function PromptModal (props: PromptModalProps) {
                 }
             }}
         />
-        <div class='d-flex align-items-start mt-2'>
+        <div class='tw:flex tw:items-start tw:mt-2'>
             <Show when={props.showRememberCheckbox}>
                 <Checkbox checked={remember()} onChange={setRemember} text='Remember' />
             </Show>
-            <button class='btn btn-primary ms-auto' onClick={ok}>OK</button>
+            <Button class='tw:ms-auto' onClick={ok}>OK</Button>
         </div>
-    </div>
+    </ModalBody>
 }

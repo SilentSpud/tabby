@@ -1,6 +1,6 @@
 import './tunnelsModal.component.scss'
 import { createSignal, For, Show, createStore, snapshot } from 'solid-js'
-import { ConfigService, NotificationsService, PartialProfile, Profile, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
+import { Button, ConfigService, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, NotificationsService, Separator, PartialProfile, Profile, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { ForwardedPortConfig, PortForwardType } from '../host'
 import { formatTunnel } from '../tunnels'
 import { SidebarPlusI18nService } from '../i18n'
@@ -187,13 +187,13 @@ export function TunnelsModal (props: TunnelsModalProps) {
     }
 
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title no-wrap'>{t('Tunnels: {name}', { name: props.profile.name })}</h5>
-            <button class='btn-close' onClick={close} />
-        </div>
-        <div class='modal-body tunnels-modal'>
+        <ModalHeader>
+            <ModalTitle class='no-wrap'>{t('Tunnels: {name}', { name: props.profile.name })}</ModalTitle>
+            <ModalCloseButton onClick={close} />
+        </ModalHeader>
+        <ModalBody class='tunnels-modal'>
             <Show when={!profileTunnels().length}>
-                <div class='text-muted small mt-1'>{t('No tunnels configured on this profile.')}</div>
+                <div class='tw:text-muted-foreground tw:text-sm tw:mt-1'>{t('No tunnels configured on this profile.')}</div>
             </Show>
             <For each={profileTunnels()}>{(fw, i) =>
                 <div
@@ -201,7 +201,7 @@ export function TunnelsModal (props: TunnelsModalProps) {
                     title={t('Double-click to edit this tunnel')}
                     onDblClick={() => startEditTunnel(i())}
                 >
-                    <span class='me-auto no-wrap'>{formatTunnel(fw)}</span>
+                    <span class='tw:me-auto no-wrap'>{formatTunnel(fw)}</span>
                     <Show when={!isLive(fw)} fallback={
                         <div class='action disabled' title={t('This tunnel is currently mounted on the open session. Deleting it here would remove its configuration without cutting the tunnel, which would keep running until the session closes. Close the session to be able to delete it.')}>
                             <div class='nf nf-fw nf-fa-lock' />
@@ -213,51 +213,51 @@ export function TunnelsModal (props: TunnelsModalProps) {
                     </Show>
                 </div>
             }</For>
-            <hr />
-            <div class='d-flex gap-1 mb-1'>
-                <select class='form-control form-control-sm tunnel-type'
+            <Separator class='tunnel-separator' />
+            <div class='tw:flex tw:gap-1 tw:mb-1'>
+                <NativeSelect class='tw:h-7 tw:px-2 tunnel-type'
                     onChange={e => setDraft(d => { d.type = tunnelTypes[e.currentTarget.selectedIndex] })}>
                     <For each={tunnelTypes}>{type => <option value={type} selected={draft.type === type}>{type}</option>}</For>
-                </select>
-                <input class='form-control form-control-sm' type='number'
+                </NativeSelect>
+                <Input class='tw:h-7 tw:px-2' type='number'
                     value={draft.port ?? ''}
                     placeholder={t('Listening port')}
                     onInput={e => setDraft(d => { d.port = numberOrNull(e.currentTarget.value) })}
                     onKeyDown={onKey} />
             </div>
             <Show when={!isDynamicDraft()}>
-                <div class='d-flex gap-1 mb-1'>
-                    <input class='form-control form-control-sm' type='text'
+                <div class='tw:flex tw:gap-1 tw:mb-1'>
+                    <Input class='tw:h-7 tw:px-2'
                         value={draft.targetAddress}
                         placeholder={t('Target host')}
                         onInput={e => setDraft(d => { d.targetAddress = e.currentTarget.value })} />
-                    <input class='form-control form-control-sm' type='number'
+                    <Input class='tw:h-7 tw:px-2' type='number'
                         value={draft.targetPort ?? ''}
                         placeholder={t('Target port')}
                         onInput={e => setDraft(d => { d.targetPort = numberOrNull(e.currentTarget.value) })}
                         onKeyDown={onKey} />
                 </div>
             </Show>
-            <input class='form-control form-control-sm mb-1' type='text'
+            <Input class='tw:h-7 tw:px-2 tw:mb-1'
                 value={draft.description}
                 placeholder={t('Description (optional)')}
                 onInput={e => setDraft(d => { d.description = e.currentTarget.value })} />
-            <div class='tunnel-hint small mb-1'>{tunnelHint()}</div>
+            <div class='tunnel-hint tw:mb-1'>{tunnelHint()}</div>
             <Show when={error()}>
-                <div class='text-danger small mb-1'>{error()}</div>
+                <div class='tw:text-destructive tw:text-sm tw:mb-1'>{error()}</div>
             </Show>
-            <div class='d-flex gap-2'>
-                <button class='btn btn-sm btn-primary' onClick={() => addProfileTunnel()}>
+            <div class='tw:flex tw:gap-2'>
+                <Button size='sm' onClick={() => addProfileTunnel()}>
                     {editing() === null ? t('Add the tunnel') : t('Save')}
-                </button>
+                </Button>
                 <Show when={editing() !== null}>
-                    <button class='btn btn-sm btn-secondary' onClick={cancelEditTunnel}>{t('Cancel')}</button>
+                    <Button variant='secondary' size='sm' onClick={cancelEditTunnel}>{t('Cancel')}</Button>
                 </Show>
             </div>
-            <div class='text-muted small mt-2'>{t('Takes effect at the next session launch.')}</div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-primary' onClick={close}>{t('Close')}</button>
-        </div>
+            <div class='tw:text-muted-foreground tw:text-sm tw:mt-2'>{t('Takes effect at the next session launch.')}</div>
+        </ModalBody>
+        <ModalFooter>
+            <Button onClick={close}>{t('Close')}</Button>
+        </ModalFooter>
     </>
 }

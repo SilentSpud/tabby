@@ -249,11 +249,11 @@ sidebar-plus-transfers {
     // line, it does not compete with the running ones.
     .transfer-done {
         .transfer-arrow {
-            color: var(--theme-success, var(--bs-success, #2ea043));
+            color: var(--theme-success, #2ea043);
         }
 
         .transfer-progress-fill {
-            background-color: var(--theme-success, var(--bs-success, #2ea043));
+            background-color: var(--theme-success, #2ea043);
             opacity: .55;
         }
     }
@@ -261,7 +261,7 @@ sidebar-plus-transfers {
     // A cancelled line keeps its partial bar, which says how far it got, the
     // one thing the word "cancelled" alone does not.
     .transfer-cancelled .transfer-progress-fill {
-        background-color: var(--theme-danger, var(--bs-danger, #dc3545));
+        background-color: var(--theme-danger, #dc3545);
         opacity: .55;
     }
 
@@ -279,15 +279,15 @@ sidebar-plus-transfers {
         }
 
         .transfer-figure {
-            color: var(--bs-danger);
+            color: var(--theme-danger, #dc3545);
         }
 
         .transfer-arrow {
-            color: var(--theme-danger, var(--bs-danger, #dc3545));
+            color: var(--theme-danger, #dc3545);
         }
 
         .transfer-progress-fill {
-            background-color: var(--theme-danger, var(--bs-danger, #dc3545));
+            background-color: var(--theme-danger, #dc3545);
         }
     }
 }

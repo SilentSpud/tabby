@@ -1,11 +1,11 @@
 import { For, Match, Show, Switch, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    ConfigService, HostAppService, ModalService, Nav, NotificationsService, PlatformService, PromptModal, Toggle,
-    TranslateService, formatDate, useService, useTranslate, type PromptResult,
+    Alert, Button, Card, ConfigService, HostAppService, Input, ModalService, NotificationsService, PlatformService, PromptModal,
+    Tabs, TabsContent, TabsList, TabsTrigger, Toggle, TranslateService, formatDate, useService, useTranslate, type PromptResult,
 } from 'tabby-core'
 import { ConfigSyncService, type Config } from '../services/configSync.service'
-import { FormLine } from './settingsForm'
+import { FormLine, SettingsHeading } from './settingsForm'
 
 /** "Config sync" settings page (was `ConfigSyncSettingsTabComponent`) */
 export function ConfigSyncSettingsTab (): JSX.Element {
@@ -114,37 +114,34 @@ export function ConfigSyncSettingsTab (): JSX.Element {
         </FormLine>
 
     return <div class='content-box config-sync-settings-tab'>
-        <h3 class='mb-3'>{t('Config sync')}</h3>
-        <Nav>
-            <Nav.List class='nav-tabs'>
-                <Nav.Link value='sync'>{t('Sync')}</Nav.Link>
-                <Nav.Link value='advanced'>{t('Advanced')}</Nav.Link>
-            </Nav.List>
-            <div class='tab-content'>
-                <Nav.Content value='sync'>
+        <SettingsHeading class='tw:mb-4'>{t('Config sync')}</SettingsHeading>
+        <Tabs defaultValue='sync'>
+            <TabsList>
+                <TabsTrigger value='sync'>{t('Sync')}</TabsTrigger>
+                <TabsTrigger value='advanced'>{t('Advanced')}</TabsTrigger>
+            </TabsList>
+            <div>
+                <TabsContent value='sync'>
                     <FormLine title={t('Sync host')}>
-                        <div class='input-group w-50'>
-                            <input
-                                class='form-control'
-                                type='text'
+                        <div class='tw:flex tw:gap-2 tw:w-1/2'>
+                            <Input
                                 value={sync().host ?? ''}
                                 onInput={e => { sync().host = e.currentTarget.value }}
                                 onKeyDown={e => { if (e.key === 'Enter') { config.save() } }}
                                 onChange={() => { config.save(); testConnection() }}
                             />
                             <Show when={sync().host}>
-                                <button class='btn btn-secondary' aria-label={t('Open')} onClick={openSyncHost}>
+                                <Button variant='secondary' size='icon' class='tw:shrink-0' aria-label={t('Open')} onClick={openSyncHost}>
                                     <i class='nf nf-fa-up_right_from_square' />
-                                </button>
+                                </Button>
                             </Show>
                         </div>
                     </FormLine>
 
                     <Show when={sync().host}>
                         <FormLine title={t('Secret sync token')} description={t('Get it from the Tabby Web settings window')}>
-                            <div class='input-group'>
-                                <input
-                                    class='form-control'
+                            <div class='tw:flex tw:items-center tw:gap-2'>
+                                <Input
                                     type='password'
                                     value={sync().token ?? ''}
                                     onInput={e => { sync().token = e.currentTarget.value }}
@@ -152,16 +149,16 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                     onChange={() => { config.save(); testConnection() }}
                                 />
                                 <Show when={sync().token}>
-                                    <div class='input-group-text'>
+                                    <div class='tw:shrink-0'>
                                         <Switch>
                                             <Match when={connectionSuccessful() === null}>
-                                                <i class='nf nf-fw nf-fa-circle_notch nf-spin text-warning' />
+                                                <i class='nf nf-fw nf-fa-circle_notch nf-spin tw:text-warning' />
                                             </Match>
                                             <Match when={connectionSuccessful()}>
-                                                <i class='nf nf-fw nf-fa-check text-success' />
+                                                <i class='nf nf-fw nf-fa-check tw:text-success' />
                                             </Match>
                                             <Match when={connectionSuccessful() === false}>
-                                                <i class='nf nf-fw nf-fa-triangle_exclamation text-danger' />
+                                                <i class='nf nf-fw nf-fa-triangle_exclamation tw:text-destructive' />
                                             </Match>
                                         </Switch>
                                     </div>
@@ -170,21 +167,21 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                         </FormLine>
                     </Show>
 
-                    <div class='alert alert-info d-flex align-items-center'>
-                        <div class='me-auto'>
+                    <Alert variant='info'>
+                        <div class='tw:me-auto'>
                             <span>{t('Config sync requires an instance of the Tabby Web service.')}</span>
-                            <a class='ms-1' href='#' onClick={e => {
+                            <a class='tw:ms-1 tw:text-primary tw:underline' href='#' onClick={e => {
                                 e.preventDefault()
                                 platform.openExternal('https://github.com/SilentSpud/tabby/tree/main/web')
                             }}>{t('Learn more')}</a>
                         </div>
-                    </div>
+                    </Alert>
 
                     <Show when={sync().token && connectionSuccessful() === false}>
-                        <div class='alert alert-danger'>
+                        <Alert variant='destructive'>
                             <i class='nf nf-fa-triangle_exclamation' />
-                            <span class='ms-2'>{t('Connection failed: {error}', { error: String(connectionError()) })}</span>
-                        </div>
+                            <span>{t('Connection failed: {error}', { error: String(connectionError()) })}</span>
+                        </Alert>
                     </Show>
 
                     <Show when={connectionSuccessful()}>
@@ -192,42 +189,42 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                         <Show when={configs()} fallback={
                             <div>
                                 <i class='nf nf-fw nf-fa-circle_notch nf-spin' />
-                                <span class='ms-2'>{t('Loading configs...')}</span>
+                                <span class='tw:ms-2'>{t('Loading configs...')}</span>
                             </div>
                         }>{list =>
-                            <div class='list-group list-group-light'>
+                            <Card class='tw:flex tw:flex-col tw:p-1.5'>
                                 <For each={list()}>{cfg =>
-                                    <div class={['list-group-item d-flex align-items-center', { active: isActiveConfig(cfg) }]}>
-                                        <i class={['nf nf-fw text-success', { 'nf-fa-check': isActiveConfig(cfg) }]} />
+                                    <div class={['tw:flex tw:items-center tw:px-2 tw:py-1.5 tw:rounded-md', { 'tw:bg-accent': isActiveConfig(cfg) }]}>
+                                        <i class={['nf nf-fw tw:text-success', { 'nf-fa-check': isActiveConfig(cfg) }]} />
                                         <i class='nf nf-fw nf-fa-file' />
-                                        <div class='ms-2 d-flex flex-column align-items-start'>
+                                        <div class='tw:ms-2 tw:flex tw:flex-col tw:items-start'>
                                             <div>{cfg.name}</div>
-                                            <small class='text-muted'>{t('Modified on {date}', { date: formatDate(cfg.modified_at) })}</small>
+                                            <small class='tw:text-muted-foreground'>{t('Modified on {date}', { date: formatDate(cfg.modified_at) })}</small>
                                         </div>
-                                        <div class='me-auto' />
-                                        <button class={['btn btn-link ms-1', { 'hover-reveal': !isActiveConfig(cfg) }]} onClick={() => uploadAndSync(cfg)}>
+                                        <div class='tw:me-auto' />
+                                        <Button variant='ghost' size='sm' class={isActiveConfig(cfg) ? 'tw:ms-1' : 'tw:ms-1 hover-reveal'} onClick={() => uploadAndSync(cfg)}>
                                             <i class='nf nf-fa-arrow_up' />
-                                            <span class='ms-2'>{isActiveConfig(cfg) ? t('Upload') : t('Replace')}</span>
-                                        </button>
-                                        <button class={['btn btn-link ms-1', { 'hover-reveal': !isActiveConfig(cfg) }]} onClick={() => downloadAndSync(cfg)}>
+                                            <span>{isActiveConfig(cfg) ? t('Upload') : t('Replace')}</span>
+                                        </Button>
+                                        <Button variant='ghost' size='sm' class={isActiveConfig(cfg) ? 'tw:ms-1' : 'tw:ms-1 hover-reveal'} onClick={() => downloadAndSync(cfg)}>
                                             <i class='nf nf-fa-arrow_down' />
-                                            <span class='ms-2'>{t('Download')}</span>
-                                        </button>
-                                        <button class={['btn btn-link ms-1', { 'hover-reveal': !isActiveConfig(cfg) }]} onClick={() => deleteConfig(cfg)}>
+                                            <span>{t('Download')}</span>
+                                        </Button>
+                                        <Button variant='ghost' size='sm' class={isActiveConfig(cfg) ? 'tw:ms-1' : 'tw:ms-1 hover-reveal'} onClick={() => deleteConfig(cfg)}>
                                             <i class='nf nf-fa-trash' />
-                                            <span class='ms-2'>{t('Delete')}</span>
-                                        </button>
+                                            <span>{t('Delete')}</span>
+                                        </Button>
                                     </div>
                                 }</For>
-                                <a class='list-group-item list-group-item-action d-flex align-items-center' href='#' onClick={e => {
+                                <a class='tw:flex tw:items-center tw:px-2 tw:py-2 tw:rounded-md tw:text-foreground tw:no-underline tw:hover:bg-accent' href='#' onClick={e => {
                                     e.preventDefault()
                                     uploadAsNew()
                                 }}>
                                     <i class='nf nf-fw' />
                                     <i class='nf nf-fw nf-fa-cloud_arrow_up' />
-                                    <div class='ms-2'>{t('Upload as a new config')}</div>
+                                    <div class='tw:ms-2'>{t('Upload as a new config')}</div>
                                 </a>
-                            </div>
+                            </Card>
                         }</Show>
                     </Show>
 
@@ -236,20 +233,20 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                             <Toggle checked={!!sync().auto} onChange={v => { sync().auto = v; config.save() }} />
                         </FormLine>
                     </Show>
-                </Nav.Content>
+                </TabsContent>
 
-                <Nav.Content value='advanced'>
+                <TabsContent value='advanced'>
                     <Show when={!config.store.encrypted} fallback={
-                        <div class='alert alert-info'>
+                        <Alert variant='info'>
                             <div>{t('Partial config sync is not possible when the config is encrypted via Vault.')}</div>
-                        </div>
+                        </Alert>
                     }>
                         {partToggle(t('Sync hotkeys'), 'hotkeys')}
                         {partToggle(t('Sync window settings'), 'appearance')}
                         {partToggle(t('Sync Vault'), 'vault')}
                     </Show>
-                </Nav.Content>
+                </TabsContent>
             </div>
-        </Nav>
+        </Tabs>
     </div>
 }

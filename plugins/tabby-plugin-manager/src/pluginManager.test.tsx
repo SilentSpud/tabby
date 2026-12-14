@@ -98,7 +98,7 @@ describe('plugin manager page', () => {
         await until(() => root.querySelector('.restart-button'), 'restart prompt')
 
         // installed tab: upgrade offer for docker 1.0.0 → 1.2.0, uninstall, disable
-        click(Array.from(root.querySelectorAll('.nav-link')).find(x => x.textContent === 'Installed')!)
+        click(Array.from(root.querySelectorAll('[role=tab]')).find(x => x.textContent === 'Installed')!)
         await until(() => header('docker')?.textContent?.includes('Upgrade to 1.2.0'), 'upgrade offer')
         click(header('docker')!)
         const uninstall = await until(() => root.querySelector<HTMLButtonElement>('[data-testid="uninstall"]'), 'uninstall button')
@@ -116,7 +116,7 @@ describe('plugin manager page', () => {
         // built-ins cannot be disabled or uninstalled
         click(header('core')!)
         await until(() => header('core')?.getAttribute('aria-expanded') === 'true', 'core expanded')
-        const coreItem = header('core')!.closest('.accordion-item')!
+        const coreItem = header('core')!.closest('.tabby-accordion-item')!
         expect(coreItem.querySelector<HTMLButtonElement>('[data-testid="disable"]')!.disabled).toBe(true)
         expect(coreItem.querySelector('[data-testid="uninstall"]')).toBeNull()
         dispose()

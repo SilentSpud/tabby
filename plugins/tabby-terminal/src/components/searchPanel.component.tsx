@@ -2,7 +2,7 @@
 import { Show, createSignal, onCleanup, onSettled, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { Subject, debounceTime } from 'rxjs'
-import { _, ConfigService, NotificationsService, TranslateService, tooltip, useService, useSubscription, useTranslate } from 'tabby-core'
+import { _, Button, ConfigService, Input, InputGroup, InputGroupText, NotificationsService, TranslateService, cn, tooltip, useService, useSubscription, useTranslate } from 'tabby-core'
 import type { SearchOptions, SearchState } from '../frontends/frontend'
 import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import caseIcon from '../icons/case.svg?raw'
@@ -147,18 +147,20 @@ export function SearchPanel (props: SearchPanelProps): JSX.Element {
         stopRepeat()
     })
 
-    const toggleButton = (key: ToggleOption, icon: string, hint: string) => <button
-        class={['btn', options()[key] ? 'btn-info' : 'btn-link']}
+    const toggleButton = (key: ToggleOption, icon: string, hint: string) => <Button
+        variant={options()[key] ? 'info' : 'ghost'}
+        size='icon-sm'
         ref={tooltip(() => t(hint), { placement: 'bottom' })}
         onClick={() => toggle(key)}
         innerHTML={icon}
     />
 
-    return <div class={['search-panel', props.class]}>
-        <div class='input-group'>
-            <input
+    // `tw:flex` sits in the class list so a caller's `tw:hidden` can replace it
+    return <div class={cn('search-panel tw:flex', props.class)}>
+        <InputGroup>
+            <Input
                 ref={input}
-                class={['search-input', 'form-control', { 'text-danger': state().resultCount === 0 }]}
+                class={cn('search-input tw:h-full', state().resultCount === 0 && 'tw:text-destructive')}
                 type='text'
                 value={query()}
                 placeholder={t('Search')}
@@ -183,23 +185,23 @@ export function SearchPanel (props: SearchPanelProps): JSX.Element {
                 }}
             />
             <Show when={state().resultCount > 0}>
-                <span class='input-group-text result-counter'>{(state().resultIndex ?? 0) + 1} / {state().resultCount}</span>
+                <InputGroupText class='result-counter'>{(state().resultIndex ?? 0) + 1} / {state().resultCount}</InputGroupText>
             </Show>
-        </div>
+        </InputGroup>
 
         <Show when={state().resultCount > 0}>
-            <button class='btn btn-link' ref={tooltip(() => t('Search up'), { placement: 'bottom' })} onClick={() => findPrevious()} innerHTML={arrowUpIcon} />
-            <button class='btn btn-link' ref={tooltip(() => t('Search down'), { placement: 'bottom' })} onClick={() => findNext()} innerHTML={arrowDownIcon} />
+            <Button variant='ghost' size='icon-sm' ref={tooltip(() => t('Search up'), { placement: 'bottom' })} onClick={() => findPrevious()} innerHTML={arrowUpIcon} />
+            <Button variant='ghost' size='icon-sm' ref={tooltip(() => t('Search down'), { placement: 'bottom' })} onClick={() => findNext()} innerHTML={arrowDownIcon} />
         </Show>
 
-        <div class='me-2' />
+        <div class='tw:me-2' />
 
         {toggleButton('caseSensitive', caseIcon, _('Case sensitivity'))}
         {toggleButton('regex', regexpIcon, _('Regular expression'))}
         {toggleButton('wholeWord', wholeWordIcon, _('Whole word'))}
 
-        <div class='me-2' />
+        <div class='tw:me-2' />
 
-        <button class='btn btn-link' onClick={() => props.onClose()} innerHTML={closeIcon} />
+        <Button variant='ghost' size='icon-sm' onClick={() => props.onClose()} innerHTML={closeIcon} />
     </div>
 }

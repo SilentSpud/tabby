@@ -77,7 +77,7 @@ async function openTabs (injector: Injector): Promise<void> {
 
 /**
  * Transfers in flight, on every load: the in-memory filesystems start over with the page.
- * Recovered SSH tabs connect when first shown, so each host's transfers wait for that.
+ * Each host's transfers wait for its tab to connect (restored tabs do at startup: `recoverTabsConnect`).
  */
 async function startTransfers (injector: Injector): Promise<void> {
     await Promise.all([webTransfers(injector), piTransfers(injector)])

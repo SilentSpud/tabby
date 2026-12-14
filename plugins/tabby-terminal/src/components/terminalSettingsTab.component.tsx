@@ -1,6 +1,6 @@
 import { For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, HostAppService, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
+import { Alert, Button, ConfigService, HostAppService, Input, List, ListItem, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
 import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
 
 /** Settings > Terminal (was `TerminalSettingsTabComponent`) */
@@ -27,7 +27,7 @@ export function TerminalSettingsTab (): JSX.Element {
 
     return <div class='terminal-settings-tab content-box'>
         <div>
-            <h3 class='mb-3'>{t('Rendering')}</h3>
+            <h3 class='tw:mb-4'>{t('Rendering')}</h3>
 
             <Show when={!isWeb}>
                 <FormLine title={t('Frontend')} description={t('Switches terminal frontend implementation (experimental)')}>
@@ -43,8 +43,7 @@ export function TerminalSettingsTab (): JSX.Element {
             </Show>
 
             <FormLine title={t('Scrollback')} description={t('Number of lines kept in the buffer')}>
-                <input
-                    class='form-control'
+                <Input
                     type='number'
                     value={terminal().scrollbackLines}
                     onInput={e => setTerminal('scrollbackLines', e.currentTarget.valueAsNumber)}
@@ -67,7 +66,7 @@ export function TerminalSettingsTab (): JSX.Element {
             />
         </div>
 
-        <div class='mt-4'>
+        <div class='tw:mt-6'>
             <h3>{t('Keyboard')}</h3>
             {toggle('altIsMeta', t('Use {altKeyName} as the Meta key', { altKeyName }), t('Lets the shell handle Meta key instead of OS'))}
             {toggle(
@@ -78,7 +77,7 @@ export function TerminalSettingsTab (): JSX.Element {
             {toggle('scrollOnInput', t('Scroll on input'), t('Scrolls the terminal to the bottom on user input'))}
         </div>
 
-        <div class='mt-4'>
+        <div class='tw:mt-6'>
             <h3>{t('Mouse')}</h3>
 
             <FormLine
@@ -104,8 +103,7 @@ export function TerminalSettingsTab (): JSX.Element {
             {toggle('pasteOnMiddleClick', t('Paste on middle-click'))}
 
             <FormLine title={t('Word separators')} description={t('Double-click selection will stop at these characters')}>
-                <input
-                    class='form-control'
+                <Input
                     type='text'
                     placeholder={' ()[]{}\'"'}
                     value={terminal().wordSeparator}
@@ -130,7 +128,7 @@ export function TerminalSettingsTab (): JSX.Element {
             </Show>
         </div>
 
-        <div class='mt-4'>
+        <div class='tw:mt-6'>
             <h3>{t('Clipboard')}</h3>
             {toggle('copyOnSelect', t('Copy on select'))}
             {toggle('copyAsHTML', t('Copy with formatting'))}
@@ -156,32 +154,32 @@ export function TerminalSettingsTab (): JSX.Element {
 
             <Show when={terminal().clipboardWrite === 'ask' && terminal().clipboardWriteAllowedHosts?.length}>
                 <FormLine title={t('Hosts always allowed to copy')}>
-                    <div class='list-group'>
+                    <List>
                         <For each={terminal().clipboardWriteAllowedHosts as string[]}>{host =>
-                            <div class='list-group-item d-flex align-items-center'>
-                                <code class='me-auto'>{host}</code>
-                                <button
-                                    class='btn btn-link btn-sm p-0'
+                            <ListItem>
+                                <code class='tw:me-auto'>{host}</code>
+                                <Button
+                                    variant='ghost'
+                                    size='icon-sm'
                                     title={t('Remove')}
                                     onClick={() => setTerminal('clipboardWriteAllowedHosts', (terminal().clipboardWriteAllowedHosts as string[]).filter(x => x !== host))}
                                 >
                                     <i class='nf nf-fa-trash' />
-                                </button>
-                            </div>
+                                </Button>
+                            </ListItem>
                         }</For>
-                    </div>
+                    </List>
                 </FormLine>
             </Show>
         </div>
 
-        <div class='mt-4'>
+        <div class='tw:mt-6'>
             <h3>{t('File transfers')}</h3>
             <FormLine
                 title={t('Maximum ZMODEM download size (MiB)')}
                 description={t('Larger files sent with sz are skipped. 0 means no limit.')}
             >
-                <input
-                    class='form-control'
+                <Input
                     type='number'
                     min='0'
                     value={terminal().zmodemMaxDownloadSize ?? 0}
@@ -190,7 +188,7 @@ export function TerminalSettingsTab (): JSX.Element {
             </FormLine>
         </div>
 
-        <div class='mt-4'>
+        <div class='tw:mt-6'>
             <h3>{t('Sound')}</h3>
 
             <FormLine title={t('Terminal bell')}>
@@ -214,14 +212,14 @@ export function TerminalSettingsTab (): JSX.Element {
             {toggle('tmuxIntegration', t('tmux integration'), t('Open the windows and panes of `tmux -CC` as tabs and splits'))}
 
             <Show when={terminal().bell !== 'audible' && (terminal().profile || '').startsWith('wsl')}>
-                <div class='alert alert-info d-flex align-items-center'>
-                    <div class='me-auto'>{t('WSL terminal bell can only be muted via Volume Mixer')}</div>
-                    <button class='btn btn-secondary' onClick={openWSLVolumeMixer}>{t('Show Mixer')}</button>
-                </div>
+                <Alert variant='info'>
+                    <div class='tw:me-auto'>{t('WSL terminal bell can only be muted via Volume Mixer')}</div>
+                    <Button variant='secondary' onClick={openWSLVolumeMixer}>{t('Show Mixer')}</Button>
+                </Alert>
             </Show>
         </div>
 
-        <div class='mt-4'>
+        <div class='tw:mt-6'>
             <h3>{t('Startup')}</h3>
             <Show when={!isWeb}>
                 {toggle('autoOpen', t('Auto-open a terminal on app start'))}
@@ -238,11 +236,17 @@ export function TerminalSettingsTab (): JSX.Element {
                     checked={config.store.recoverTabsHistory !== false}
                     onChange={v => { config.store.recoverTabsHistory = v; save() }}
                 />
+                <ToggleLine
+                    title={t('Reconnect restored tabs on app start')}
+                    description={t('Connect every restored session at once, rather than each one when its tab is first opened')}
+                    checked={!!config.store.recoverTabsConnect}
+                    onChange={v => { config.store.recoverTabsConnect = v; save() }}
+                />
             </Show>
         </div>
 
         <Show when={hostApp.platform === Platform.Windows}>
-            <div class='mt-4'>
+            <div class='tw:mt-6'>
                 <h3>{t('Windows')}</h3>
                 {toggle('setComSpec', t('Set Tabby as %COMSPEC%'), t('Allows opening .bat files in tabs, but breaks some shells'))}
                 {toggle('windowsRefreshEnvironment', t('Refresh environment variables from registry'), t('Reload PATH and other variables from the Windows registry for each new session'))}

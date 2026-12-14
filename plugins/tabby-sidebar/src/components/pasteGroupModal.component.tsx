@@ -1,6 +1,6 @@
 /* eslint-disable solid/no-innerhtml -- the only HTML is a translated sentence around an escaped group name */
 import { Show } from 'solid-js'
-import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
+import { Button, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 import './pasteGroupModal.component.scss'
 
@@ -42,37 +42,37 @@ export function PasteGroupModal (props: PasteGroupModalProps) {
     const collisionSentence = () => t('A folder named <strong>{name}</strong> already exists at the root.', { name: escapeHtml(props.groupName ?? '') })
 
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title no-wrap'>{t('Paste the folder: {name}', { name: props.groupName ?? '' })}</h5>
-            <button class='btn-close' onClick={cancel} />
-        </div>
-        <div class='modal-body paste-group-modal'>
-            <p innerHTML={collisionSentence()} />
-            <p class='paste-group-count'>{t('To paste: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.', { folders: props.folders ?? 0, profiles: props.profiles ?? 0 })}</p>
+        <ModalHeader>
+            <ModalTitle class='no-wrap'>{t('Paste the folder: {name}', { name: props.groupName ?? '' })}</ModalTitle>
+            <ModalCloseButton onClick={cancel} />
+        </ModalHeader>
+        <ModalBody class='paste-group-modal'>
+            <p class='tw:mt-0 tw:mb-4' innerHTML={collisionSentence()} />
+            <p class='paste-group-count tw:mt-0 tw:mb-4'>{t('To paste: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.', { folders: props.folders ?? 0, profiles: props.profiles ?? 0 })}</p>
             <Show when={props.purged}>
                 <div class='paste-group-purge'>
-                    <div class='nf nf-fw nf-fa-shield_halved me-2' />
+                    <div class='nf nf-fw nf-fa-shield_halved tw:me-2' />
                     <span>{t('Removed from the export: {info}. Re-enter after pasting.', { info: props.purged })}</span>
                 </div>
             </Show>
             <div class='paste-group-choice'>
                 {/* Suffixing cannot lose anything, so it is where Enter lands. */}
-                <button class='btn btn-primary w-100' ref={autofocus} onClick={() => choose('suffix')}>
-                    <div class='nf nf-fw nf-fa-plus me-2' />
+                <Button class='tw:w-full tw:gap-0' ref={autofocus} onClick={() => choose('suffix')}>
+                    <div class='nf nf-fw nf-fa-plus tw:me-2' />
                     {t('Paste alongside')}
-                </button>
+                </Button>
                 <div class='paste-group-hint'>{t('A new folder "{name}". Nothing existing is touched.', { name: props.suffixedName ?? '' })}</div>
             </div>
             <div class='paste-group-choice'>
-                <button class='btn btn-secondary w-100' onClick={() => choose('merge')}>
-                    <div class='nf nf-fw nf-fa-code_merge me-2' />
+                <Button variant='secondary' class='tw:w-full tw:gap-0' onClick={() => choose('merge')}>
+                    <div class='nf nf-fw nf-fa-code_merge tw:me-2' />
                     {t('Merge into the existing folder')}
-                </button>
+                </Button>
                 <div class='paste-group-hint'>{t('Profiles and subfolders added to "{name}". Duplicates are not detected.', { name: props.groupName ?? '' })}</div>
             </div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-secondary' onClick={cancel}>{t('Cancel')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='secondary' onClick={cancel}>{t('Cancel')}</Button>
+        </ModalFooter>
     </>
 }

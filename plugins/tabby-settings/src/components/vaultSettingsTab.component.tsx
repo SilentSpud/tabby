@@ -1,13 +1,13 @@
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    BackendError, ConfigService, Dropdown, ModalService, NotificationsService, PlatformService, PromptModal, Toggle,
-    TranslateService, VaultService, VAULT_SECRET_TYPE_FILE, base64ToBytes, bytesToBase64, useService, useSubscription,
+    BackendError, Button, Card, ConfigService, Dropdown, ModalService, NotificationsService, PlatformService, PromptModal, Toggle,
+    TranslateService, VaultService, VAULT_SECRET_TYPE_FILE, base64ToBytes, buttonVariants, bytesToBase64, useService, useSubscription,
     useTranslate, type PromptResult, type Vault, type VaultBiometricStatus, type VaultFileSecret, type VaultSecret,
 } from 'tabby-core'
 import { SetVaultPassphraseModal } from './setVaultPassphraseModal.component'
 import { ShowSecretModal } from './showSecretModal.component'
-import { FormLine } from './settingsForm'
+import { FormLine, SearchField, SettingsHeading } from './settingsForm'
 
 /** Human-readable name of a vault secret */
 function getSecretLabel (translate: TranslateService, secret: VaultSecret): string {
@@ -206,18 +206,18 @@ export function VaultSettingsTab (): JSX.Element {
 
     return <div class='content-box vault-settings-tab'>
         <Show when={enabled()} fallback={
-            <div class='text-center'>
-                <i class='nf nf-fa-key nf-3x m-3' />
-                <h3 class='m-3'>{t('Vault is not configured')}</h3>
-                <div class='m-3'>{t('Vault is an always-encrypted container for secrets such as SSH passwords and private key passphrases.')}</div>
-                <button class='btn btn-primary m-2' onClick={enableVault}>{t('Set master passphrase')}</button>
+            <div class='tw:text-center'>
+                <i class='nf nf-fa-key nf-3x tw:m-4' />
+                <SettingsHeading class='tw:m-4'>{t('Vault is not configured')}</SettingsHeading>
+                <div class='tw:m-4'>{t('Vault is an always-encrypted container for secrets such as SSH passwords and private key passphrases.')}</div>
+                <Button class='tw:m-2' onClick={enableVault}>{t('Set master passphrase')}</Button>
             </div>
         }>
-            <div class='d-flex align-items-center mb-3'>
-                <h3 class='m-0'>{t('Vault')}</h3>
-                <div class='d-flex ms-auto'>
+            <div class='tw:flex tw:items-center tw:mb-4'>
+                <SettingsHeading class='tw:m-0'>{t('Vault')}</SettingsHeading>
+                <div class='tw:flex tw:ms-auto'>
                     <Dropdown placement='bottom-end'>
-                        <Dropdown.Toggle class='btn btn-secondary' caret>{t('Options')}</Dropdown.Toggle>
+                        <Dropdown.Toggle class={buttonVariants({ variant: 'secondary' })} caret>{t('Options')}</Dropdown.Toggle>
                         <Dropdown.Menu>
                             <Dropdown.Item onSelect={changePassphrase}>
                                 <i class='nf nf-fw nf-fa-key' />
@@ -233,33 +233,30 @@ export function VaultSettingsTab (): JSX.Element {
             </div>
 
             <Show when={contents()} fallback={
-                <div class='text-center'>
+                <div class='tw:text-center'>
                     <i class='nf nf-fa-key nf-3x' />
-                    <h3 class='m-3'>{t('Vault is locked')}</h3>
-                    <button class='btn btn-primary m-2' onClick={loadVault}>{t('Show vault contents')}</button>
+                    <SettingsHeading class='tw:m-4'>{t('Vault is locked')}</SettingsHeading>
+                    <Button class='tw:m-2' onClick={loadVault}>{t('Show vault contents')}</Button>
                 </div>
             }>{vaultContents => <>
-                <div class='input-group mb-4'>
-                    <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
-                    <input class='form-control' type='search' placeholder={t('Filter')}
-                        value={searchTerm()} onInput={e => setSearchTerm(e.currentTarget.value)} />
-                </div>
+                <SearchField class='tw:mb-6' placeholder={t('Filter')} value={searchTerm()} onInput={setSearchTerm} />
 
                 <Show when={!vaultContents().secrets.length}>
-                    <div class='text-center'>
+                    <div class='tw:text-center'>
                         <i class='nf nf-md-set_none nf-3x' />
-                        <h3 class='m-3'>{t('Vault is empty')}</h3>
+                        <SettingsHeading class='tw:m-4'>{t('Vault is empty')}</SettingsHeading>
                     </div>
                 </Show>
 
-                <div class='list-group'>
+                <Show when={filteredSecrets().length}>
+                <Card class='tw:flex tw:flex-col tw:p-1.5'>
                     <For each={filteredSecrets()}>{secret =>
-                        <div class='list-group-item d-flex align-items-center p-1 ps-3'>
+                        <div class='tw:flex tw:items-center tw:gap-3 tw:h-9 tw:ps-3 tw:rounded-md tw:hover:bg-accent'>
                             <i class='nf nf-fa-key' />
-                            <div class='me-auto'>{label(secret)}</div>
+                            <div class='tw:me-auto'>{label(secret)}</div>
                             <div class='hover-reveal'>
                                 <Dropdown placement='bottom-end'>
-                                    <Dropdown.Toggle class='btn btn-link' aria-label={t('Options')}>
+                                    <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon' })} aria-label={t('Options')}>
                                         <i class='nf nf-fa-ellipsis_vertical' />
                                     </Dropdown.Toggle>
                                     <Dropdown.Menu>
@@ -290,9 +287,10 @@ export function VaultSettingsTab (): JSX.Element {
                             </div>
                         </div>
                     }</For>
-                </div>
+                </Card>
+                </Show>
 
-                <h3 class='mt-5'>{t('Options')}</h3>
+                <SettingsHeading class='tw:mt-12'>{t('Options')}</SettingsHeading>
                 <FormLine title={t('Encrypt config file')} description={t('Puts all of Tabby\'s configuration into the vault')}>
                     <Toggle checked={!!config.store.encrypted} onChange={() => toggleConfigEncrypted()} />
                 </FormLine>

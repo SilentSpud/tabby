@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { NotificationsService, TranslateService, useService, useTranslate, _ } from 'tabby-core'
+import { ModalBody, ModalHeader, ModalTitle, NotificationsService, TranslateService, useService, useTranslate, _ } from 'tabby-core'
 import { ForwardedPort } from '../session/forwards'
 import type { SSHSession } from '../session/ssh'
 import { ForwardedPortConfig } from '../api'
@@ -47,16 +47,16 @@ export function SSHPortForwardingModal (props: SSHPortForwardingModalProps) {
 
     return <>
         <Show when={ports().length}>
-            <div class='modal-header'>
-                <h5 class='m-0'>{t('Forwarded ports')}</h5>
-            </div>
+            <ModalHeader>
+                <ModalTitle>{t('Forwarded ports')}</ModalTitle>
+            </ModalHeader>
         </Show>
-        <div class='modal-body pt-0'>
+        <ModalBody class='tw:pt-0'>
             <SSHPortForwardingConfig
                 model={ports()}
                 onForwardAdded={onForwardAdded}
                 onForwardRemoved={onForwardRemoved}
             />
-        </div>
+        </ModalBody>
     </>
 }

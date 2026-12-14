@@ -6,7 +6,7 @@
     overflow-y: auto;
 
     &.vibrant {
-        background: rgba(var(--bs-dark-rgb), 0.55);
+        background: color-mix(in srgb, var(--theme-dark) 55%, transparent);
         backdrop-filter: blur(10px);
     }
 

@@ -1,7 +1,7 @@
 import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { LinkConfirmationService, useService, useTranslate, type LinkAction, type LinkConfirmation } from 'tabby-core'
-import { FormLine } from './settingsForm'
+import { LinkConfirmationService, NativeSelect, useService, useTranslate, type LinkAction, type LinkConfirmation } from 'tabby-core'
+import { FormLine, SettingsHeading } from './settingsForm'
 
 /**
  * Settings > Application > "tabby:// links": what each kind of link may do without asking
@@ -22,19 +22,18 @@ export function LinkConfirmationSettings (): JSX.Element {
     ]
 
     return <>
-        <h3>{t('tabby:// links')}</h3>
-        <p class='text-muted'>{t('Any web page can open a tabby:// link. Choose what each kind of link may do; "Don\'t ask again" in the prompt changes these.')}</p>
+        <SettingsHeading>{t('tabby:// links')}</SettingsHeading>
+        <p class='tw:text-muted-foreground'>{t('Any web page can open a tabby:// link. Choose what each kind of link may do; "Don\'t ask again" in the prompt changes these.')}</p>
         <For each={rows}>{row =>
             <FormLine title={row.title()} description={row.description()}>
-                <select
-                    class='form-control'
+                <NativeSelect
                     data-testid={`link-confirmation-${row.action}`}
                     onChange={e => links.set(row.action, e.currentTarget.value as LinkConfirmation)}
                 >
                     <option value='ask' selected={links.get(row.action) === 'ask'}>{t('Ask')}</option>
                     <option value='allow' selected={links.get(row.action) === 'allow'}>{t('Allow')}</option>
                     <option value='deny' selected={links.get(row.action) === 'deny'}>{t('Block')}</option>
-                </select>
+                </NativeSelect>
             </FormLine>
         }</For>
     </>

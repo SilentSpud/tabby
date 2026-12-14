@@ -5,8 +5,10 @@ window-controls {
     color: inherit;
 }
 
-window-controls > button.btn {
+window-controls > button {
+    display: inline-flex;
     flex: none;
+    cursor: pointer;
     border: none;
     box-shadow: none;
     border-radius: 0;

@@ -2,8 +2,11 @@ import { For, createSignal } from 'solid-js'
 import { Popover } from '@kobalte/core/popover'
 import type { JSX } from '@solidjs/web'
 import { tooltip } from './tooltip'
-
-let nextId = 0
+import { Checkbox as SolidUICheckbox } from './solidui/checkbox'
+import { Switch } from './solidui/switch'
+import { cn } from './solidui/utils'
+import { inputClass } from './solidui/input'
+import { MENU } from './dropdown'
 
 export interface CheckboxProps {
     /** Replaces `[(ngModel)]`: pass the value and a change handler */
@@ -16,20 +19,16 @@ export interface CheckboxProps {
     id?: string
 }
 
-/** Port of tabby-core's `<checkbox>` (`CheckboxComponent`) */
+/** Port of tabby-core's `<checkbox>` (`CheckboxComponent`), drawn by SolidUI's Checkbox */
 export function Checkbox (props: CheckboxProps): JSX.Element {
-    const id = props.id ?? `tabby-checkbox-${++nextId}`
-    return <div class={['tabby-checkbox', 'form-check', 'form-checkbox', props.class, { active: props.checked, disabled: !!props.disabled }]}>
-        <input
-            type='checkbox'
-            class='form-check-input'
-            id={id}
-            checked={props.checked}
-            disabled={props.disabled}
-            onChange={event => props.onChange(event.currentTarget.checked)}
-        />
-        <label class='form-check-label' for={id}>{props.text}</label>
-    </div>
+    return <SolidUICheckbox
+        class={cn('tabby-checkbox', props.class, { active: props.checked, disabled: !!props.disabled })}
+        id={props.id}
+        checked={props.checked}
+        onChange={v => props.onChange(v)}
+        disabled={props.disabled}
+        label={props.text}
+    />
 }
 
 export interface ToggleProps {
@@ -41,21 +40,15 @@ export interface ToggleProps {
     'aria-label'?: string
 }
 
-/** Port of tabby-core's `<toggle>` (`ToggleComponent`), a Bootstrap form switch */
+/** Port of tabby-core's `<toggle>` (`ToggleComponent`), drawn by SolidUI's Switch */
 export function Toggle (props: ToggleProps): JSX.Element {
-    return <div class={['tabby-toggle', props.class, { active: props.checked, disabled: !!props.disabled }]}>
-        <div class='form-check form-switch'>
-            <input
-                type='checkbox'
-                role='switch'
-                class='form-check-input'
-                aria-label={props['aria-label']}
-                checked={props.checked}
-                disabled={props.disabled}
-                onChange={event => props.onChange(event.currentTarget.checked)}
-            />
-        </div>
-    </div>
+    return <Switch
+        class={cn('tabby-toggle', props.class, { active: props.checked, disabled: !!props.disabled })}
+        checked={props.checked}
+        onChange={v => props.onChange(v)}
+        disabled={props.disabled}
+        aria-label={props['aria-label']}
+    />
 }
 
 /** Swatches offered by the color picker popover (ngx-colors' default palette, trimmed) */
@@ -102,7 +95,7 @@ export function ColorPicker (props: ColorPickerProps): JSX.Element {
             {props.title}
         </Popover.Trigger>
         <Popover.Portal>
-            <Popover.Content class='tabby-color-picker dropdown-menu show p-2'>
+            <Popover.Content class={cn(MENU, 'tabby-color-picker tw:p-2')}>
                 <div class='tabby-color-picker-palette'>
                     <For each={props.palette ?? DEFAULT_PALETTE}>
                         {color => <button
@@ -114,17 +107,17 @@ export function ColorPicker (props: ColorPickerProps): JSX.Element {
                         />}
                     </For>
                 </div>
-                <div class='d-flex gap-2 mt-2'>
+                <div class='tw:mt-2 tw:flex tw:gap-2'>
                     <input
                         type='color'
-                        class='form-control form-control-color'
+                        class={inputClass('tw:w-10 tw:shrink-0 tw:cursor-pointer tw:p-0.5')}
                         aria-label='Custom color'
                         value={/^#[0-9a-f]{6}$/i.test(props.value) ? props.value : '#000000'}
                         onInput={event => commit(event.currentTarget.value)}
                     />
                     <input
                         type='text'
-                        class='form-control form-control-sm font-monospace'
+                        class={inputClass('tw:font-mono')}
                         aria-label='Hex color'
                         value={draft()}
                         onInput={event => setDraft(event.currentTarget.value)}

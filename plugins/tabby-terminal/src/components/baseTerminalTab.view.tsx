@@ -1,6 +1,6 @@
 import { Show, onSettled } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import type { TabViewProps } from 'tabby-core'
+import { Button, type TabViewProps } from 'tabby-core'
 import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SearchPanel } from './searchPanel.component'
 import './baseTerminalTab.component.scss'
@@ -54,17 +54,19 @@ export function BaseTerminalTabView<T extends BaseTerminalTabComponent<any>> (pr
         <div class='terminal-tab-toolbar-spacer' />
         <div class='content' ref={content} style={{ opacity: tab.frontendIsReady ? 1 : 0 }} />
         <Show when={tab.showSearchPanel && tab.frontend}>
-            <SearchPanel tab={tab} class={tab.hasFocus ? undefined : 'd-none'} onClose={() => tab.hideSearch()} />
+            <SearchPanel tab={tab} class={tab.hasFocus ? undefined : 'tw:hidden'} onClose={() => tab.hideSearch()} />
         </Show>
         <Show when={tab.enableToolbar && !tab.pinToolbar}>
-            <button
-                class='btn btn-sm btn-link toolbar-pin-button'
+            <Button
+                variant='ghost'
+                size='sm'
+                class='toolbar-pin-button'
                 onClick={() => tab.togglePinToolbar()}
                 onMouseEnter={() => tab.showToolbar()}
                 onMouseLeave={() => tab.hideToolbar()}
             >
                 <i class='nf nf-fa-wrench' />
-            </button>
+            </Button>
         </Show>
         {props.children}
     </div>

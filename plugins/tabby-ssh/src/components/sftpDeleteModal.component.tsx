@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, onSettled } from 'solid-js'
-import { useActiveModal, useTranslate } from 'tabby-core'
+import { Button, Label, ModalBody, ModalFooter, useActiveModal, useTranslate } from 'tabby-core'
 import type { SFTPFile, SFTPSession } from '../session/sftp'
 
 export interface SFTPDeleteModalProps {
@@ -48,12 +48,12 @@ export function SFTPDeleteModal (props: SFTPDeleteModalProps) {
     })
 
     return <>
-        <div class='modal-body'>
-            <label>{t('Deleting')}</label>
-            <div class='no-wrap'>{progressMessage()}</div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-danger' onClick={cancel}>{t('Cancel')}</button>
-        </div>
+        <ModalBody>
+            <Label>{t('Deleting')}</Label>
+            <div class='tw:truncate'>{progressMessage()}</div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='destructive' onClick={cancel}>{t('Cancel')}</Button>
+        </ModalFooter>
     </>
 }

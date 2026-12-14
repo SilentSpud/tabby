@@ -62,6 +62,15 @@ function setup (config = configStub(), extra: any[] = []) {
     return { modals: mounted.injector.get(ModalService), injector: mounted.injector, config }
 }
 
+/** Kobalte's tab triggers select on pointerdown, not on click */
+function click (el: Element) {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }))
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+}
+
 const button = (text: string) => [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === text)!
 
 function typeInto (el: HTMLInputElement|HTMLTextAreaElement, value: string) {
@@ -75,7 +84,7 @@ describe('sidebar modals', () => {
         const { modals } = setup()
         const ref = modals.open(NoteModal, { targetName: 'web', text: 'old' })
         await settle()
-        expect(document.querySelector('.modal-title')!.textContent).toContain('web')
+        expect(document.querySelector('.tabby-modal-title')!.textContent).toContain('web')
         typeInto(document.querySelector('textarea')!, 'new note')
         button('Save').click()
         await expect(ref.result).resolves.toBe('new note')
@@ -184,7 +193,7 @@ describe('settings page', () => {
         expect(SidebarPlusSettingsTabComponent.requestedSection).toBeNull()
         const root = mounted.container
         expect(root.querySelector('.content-box.sidebar-plus-wide-page .sidebar-plus-settings')).toBeTruthy()
-        expect(root.querySelector('.nav-link.active')!.textContent).toBe('Features')
+        expect(root.querySelector('.tabby-nav-link[data-selected]')!.textContent).toBe('Features')
 
         const notesCard = [...root.querySelectorAll('.feature-card')].find(c => c.textContent?.includes('A free-form memo') || c.querySelector('.title')?.textContent?.startsWith('Notes'))!
         expect(notesCard.classList.contains('off')).toBe(false)
@@ -198,7 +207,7 @@ describe('settings page', () => {
         expect(notesCard.classList.contains('off')).toBe(true)
 
         // General page
-        ;(root.querySelector('.nav-link') as HTMLElement).click()
+        click(root.querySelector('.tabby-nav-link')!)
         await settle()
         expect(root.textContent).toContain('Show the sidebar')
     })

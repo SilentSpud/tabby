@@ -2,7 +2,7 @@
 import { For, Show } from 'solid-js'
 import { FileDownload, PlatformService, type FileTransfer } from '../api/platform'
 import { useService } from '../di'
-import { TranslateService, formatFileSize, tooltip, useTicker, useTranslate } from '../ui'
+import { Button, Dropdown, Progress, TranslateService, formatFileSize, tooltip, useTicker, useTranslate } from '../ui'
 import timesIcon from '../icons/times.svg?raw'
 import checkIcon from '../icons/check.svg?raw'
 import downloadIcon from '../icons/download.svg?raw'
@@ -36,7 +36,7 @@ export function TransfersMenu (props: TransfersMenuProps) {
 
     const isDownload = (transfer: FileTransfer) => transfer instanceof FileDownload
     const progress = (transfer: FileTransfer) => (tick(), Math.round(100 * transfer.getCompletedBytes() / transfer.getSize()))
-    const progressType = (transfer: FileTransfer) => (tick(), transfer.isComplete() ? 'success' : transfer.isCancelled() ? 'danger' : 'info')
+    const progressClass = (transfer: FileTransfer) => (tick(), transfer.isComplete() ? 'tw:bg-success' : transfer.isCancelled() ? 'tw:bg-destructive' : 'tw:bg-info')
 
     const showTransfer = (transfer: FileTransfer) => {
         const path = (transfer as any).filePath
@@ -81,9 +81,9 @@ export function TransfersMenu (props: TransfersMenuProps) {
     }
 
     return <div class={['transfers-menu', { vibrant: props.vibrant }]}>
-        <div class='d-flex align-items-center'>
-            <div class='dropdown-header'>{t('File transfers')}</div>
-            <button class='btn btn-link ms-auto' aria-label={t('Abort all')} onClick={e => { e.stopPropagation(); removeAll() }} innerHTML={timesIcon} />
+        <div class='transfers-menu-header tw:flex tw:items-center'>
+            <Dropdown.Header>{t('File transfers')}</Dropdown.Header>
+            <Button variant='ghost' size='icon' class='tw:ms-auto' aria-label={t('Abort all')} onClick={e => { e.stopPropagation(); removeAll() }} innerHTML={timesIcon} />
         </div>
         <For each={props.transfers}>
             {transfer => <div class='transfer' onClick={() => showTransfer(transfer)}>
@@ -92,12 +92,10 @@ export function TransfersMenu (props: TransfersMenuProps) {
                     <label class='no-wrap' ref={tooltip(() => transfer.getName())}>
                         {transfer.getName()}
                         <Show when={(tick(), transfer.getStatus())}>
-                            {status => <span class='ms-2 text-muted'>({status()})</span>}
+                            {status => <span class='tw:ms-2 tw:text-muted-foreground'>({status()})</span>}
                         </Show>
                     </label>
-                    <div class='progress' role='progressbar' aria-valuenow={progress(transfer)} aria-valuemin={0} aria-valuemax={100}>
-                        <div class={`progress-bar bg-${progressType(transfer)}`} style={{ width: `${progress(transfer)}%` }} />
-                    </div>
+                    <Progress class='tw:my-1' value={progress(transfer)} barClass={progressClass(transfer)} />
                     <div class='metadata'>
                         <div class='size'>{formatFileSize(transfer.getSize())}</div>
                         <Show when={(tick(), transfer.getSpeed())}>
@@ -106,16 +104,18 @@ export function TransfersMenu (props: TransfersMenuProps) {
                     </div>
                 </div>
                 <Show when={(tick(), transfer.isCancelled() && transfer.resume)}>
-                    <button
-                        class='btn btn-link'
+                    <Button
+                        variant='ghost'
+                        size='icon'
                         aria-label={t('Resume')}
                         ref={tooltip(() => t('Resume'))}
                         onClick={e => { e.stopPropagation(); resumeTransfer(transfer) }}
                         innerHTML={resumeIcon}
                     />
                 </Show>
-                <button
-                    class='btn btn-link'
+                <Button
+                    variant='ghost'
+                    size='icon'
                     onClick={e => { e.stopPropagation(); removeTransfer(transfer) }}
                     innerHTML={(tick(), transfer.isComplete()) ? checkIcon : timesIcon}
                 />

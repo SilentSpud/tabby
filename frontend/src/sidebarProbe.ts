@@ -42,7 +42,7 @@ export async function runSidebarProbe (injector: Injector, env?: ProbeEnv): Prom
             report.ok = !!host && !rowNames().includes('web-1') && rowNames().includes('stage-1')
         } else {
             // Filter
-            const input = document.querySelector<HTMLInputElement>('.sidebar-plus-tree-host input.form-control')
+            const input = document.querySelector<HTMLInputElement>('.sidebar-plus-tree-host input.sidebar-plus-filter')
             if (!input) {
                 throw new Error('no filter field')
             }

@@ -70,7 +70,7 @@ describe('tabby-settings plugin', () => {
         const { root, dispose } = mountApp(injector)
         injector.get(SettingsCommandProvider).open()
         const tab = await until(() => root.querySelector('settings-tab .settings-tab'), 'settings tab')
-        const links = Array.from(tab.querySelectorAll('.nav-link')).map(x => x.textContent?.trim())
+        const links = Array.from(tab.querySelectorAll('[role=tab]')).map(x => x.textContent?.trim())
         expect(links).toEqual(expect.arrayContaining(['Application', 'Profiles & connections', 'Hotkeys', 'Window', 'Vault', 'Config sync', 'Plugins', 'Config file']))
         expect(tab.querySelector('h3')?.textContent).toBe('Application settings')
 
@@ -100,11 +100,10 @@ describe('tabby-settings plugin', () => {
         expect(config.store.appearance.lastTabClosesWindow).toBe(true)
 
         // radio group: tabs location
-        const bottom = Array.from(root.querySelectorAll<HTMLLabelElement>('settings-tab label.btn')).find(x => x.textContent === 'Bottom' && x.previousElementSibling?.getAttribute('name')?.startsWith('settings-radio'))
         const tabsLine = Array.from(root.querySelectorAll('settings-tab .form-line')).find(x => x.querySelector('.title')?.textContent === 'Tabs location')!
-        const bottomInput = Array.from(tabsLine.querySelectorAll<HTMLInputElement>('input.btn-check'))[1]
-        expect(bottom).toBeTruthy()
-        bottomInput.click()
+        const bottom = Array.from(tabsLine.querySelectorAll<HTMLButtonElement>('button')).find(x => x.textContent === 'Bottom')!
+        expect(bottom.getAttribute('aria-pressed')).toBe('false')
+        bottom.click()
         await until(() => storedConfig()?.appearance?.tabsLocation === 'bottom', 'tabs location saved (debounced)')
 
         expect(root.querySelector('.restart-button')).toBeNull()
@@ -241,7 +240,7 @@ describe('profile editor', () => {
         name.value = 'Renamed'
         name.dispatchEvent(new InputEvent('input', { bubbles: true }))
         flush()
-        expect(document.querySelector('.modal-header h3')?.textContent).toBe('Renamed')
+        expect(document.querySelector('.tabby-modal-title')?.textContent).toBe('Renamed')
 
         document.querySelector<HTMLButtonElement>('[data-testid="save-profile"]')!.click()
         const result = await ref.result

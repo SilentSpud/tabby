@@ -1,6 +1,6 @@
 /* eslint-disable solid/no-innerhtml -- only bundled SVG icons (`?raw` imports) are inserted as HTML */
 import { For, Show } from 'solid-js'
-import { LocaleService, autofocus, dropZone, formatDate, formatFileSize, useService, useTranslate } from 'tabby-core'
+import { Alert, Button, Input, InputGroup, List, LocaleService, autofocus, listItemClass, dropZone, formatDate, formatFileSize, useService, useTranslate } from 'tabby-core'
 import timesIcon from '../../../tabby-core/src/icons/times.svg?raw'
 import type { SFTPPanelComponent } from './sftpPanel.component'
 import './sftpPanel.component.scss'
@@ -21,16 +21,15 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
     return <div class={['sftp-panel', props.class]}>
         <div class='header'>
             <Show when={panel.editingPath !== null} fallback={
-                <div class='breadcrumb' onDblClick={() => panel.editPath()}>
-                    <a class='breadcrumb-item text-decoration-none' onClick={() => panel.navigate('/')}>SFTP</a>
+                <div class='sftp-breadcrumb' onDblClick={() => panel.editPath()}>
+                    <a class='sftp-breadcrumb-item' onClick={() => panel.navigate('/')}>SFTP</a>
                     <For each={panel.pathSegments}>{segment =>
-                        <a class='breadcrumb-item text-decoration-none' onClick={() => panel.navigate(segment.path)}>{segment.name}</a>
+                        <a class='sftp-breadcrumb-item' onClick={() => panel.navigate(segment.path)}>{segment.name}</a>
                     }</For>
                 </div>
             }>
-                <input
-                    class='form-control flex-grow-1 w-0'
-                    type='text'
+                <Input
+                    class='sftp-path-input tw:w-0 tw:grow'
                     ref={autofocus}
                     value={panel.editingPath ?? ''}
                     onInput={e => { panel.editingPath = e.currentTarget.value }}
@@ -46,44 +45,42 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                 />
             </Show>
 
-            <div class='breadcrumb-spacer flex-grow-1 h-100' onDblClick={() => panel.editPath()} />
+            <div class='breadcrumb-spacer tw:h-full tw:grow' onDblClick={() => panel.editPath()} />
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.navigate(panel.path)}>
-                <i class='nf nf-fa-rotate me-1' />
+            <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => panel.navigate(panel.path)}>
+                <i class='nf nf-fa-rotate' />
                 <div>{t('Refresh')}</div>
-            </button>
+            </Button>
 
             <Show when={!panel.showFilter}>
-                <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => { panel.showFilter = true }}>
-                    <i class='nf nf-fa-filter me-1' />
+                <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => { panel.showFilter = true }}>
+                    <i class='nf nf-fa-filter' />
                     <div>{t('Filter')}</div>
-                </button>
+                </Button>
             </Show>
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.openCreateDirectoryModal()}>
-                <i class='nf nf-fa-plus me-1' />
+            <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => panel.openCreateDirectoryModal()}>
+                <i class='nf nf-fa-plus' />
                 <div>{t('Create directory')}</div>
-            </button>
+            </Button>
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.upload()}>
-                <i class='nf nf-fa-upload me-1' />
+            <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => panel.upload()}>
+                <i class='nf nf-fa-upload' />
                 <div>{t('Upload files')}</div>
-            </button>
+            </Button>
 
-            <button class='btn btn-link btn-sm flex-shrink-0 d-flex' disabled={!panel.connected} onClick={() => panel.uploadFolder()}>
-                <i class='nf nf-fa-upload me-1' />
+            <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => panel.uploadFolder()}>
+                <i class='nf nf-fa-upload' />
                 <div>{t('Upload folder')}</div>
-            </button>
+            </Button>
 
-            <button class='btn btn-link text-decoration-none sftp-close' title={t('Close')} onClick={() => panel.close()} innerHTML={timesIcon} />
+            <Button variant='ghost' size='icon-sm' class='sftp-close' title={t('Close')} aria-label={t('Close')} onClick={() => panel.close()} innerHTML={timesIcon} />
         </div>
 
         <Show when={panel.showFilter}>
-            <div class='filter-bar px-3 py-2 border-bottom'>
-                <div class='input-group'>
-                    <input
-                        class='form-control'
-                        type='text'
+            <div class='filter-bar tw:border-b tw:border-solid tw:border-border tw:px-4 tw:py-2'>
+                <InputGroup>
+                    <Input
                         placeholder='Filter...'
                         ref={autofocus}
                         value={panel.filterText}
@@ -97,10 +94,10 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                             }
                         }}
                     />
-                    <button class='btn btn-secondary' onClick={() => panel.clearFilter()}>
+                    <Button variant='secondary' class='sftp-clear-filter' onClick={() => panel.clearFilter()}>
                         <i class='nf nf-fa-xmark' />
-                    </button>
-                </div>
+                    </Button>
+                </InputGroup>
             </div>
         </Show>
 
@@ -109,51 +106,51 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
             onTransfer: upload => panel.uploadOneFolder(upload),
         })}>
             <Show when={panel.shouldShowCWDTip && !panel.cwdDetectionAvailable}>
-                <a class='alert alert-info d-flex align-items-center' onClick={() => panel.platform.openExternal(CWD_DETECTION_HELP_URL)}>
-                    <div class='me-auto'>
+                <Alert variant='info' class='sftp-cwd-tip tw:cursor-pointer' onClick={() => panel.platform.openExternal(CWD_DETECTION_HELP_URL)}>
+                    <div class='tw:me-auto'>
                         <strong>{t('Working directory detection')}</strong>
                         <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>
                     </div>
-                    <button class='close' onClick={e => {
+                    <Button variant='ghost' size='icon-sm' aria-label={t('Close')} onClick={e => {
                         e.stopPropagation()
                         panel.dismissCWDTip()
                     }}>
                         <i class='nf nf-fa-xmark' />
-                    </button>
-                </a>
+                    </Button>
+                </Alert>
             </Show>
 
             <Show when={panel.connectionError !== null}>
-                <div class='alert alert-danger sftp-connection-error'>
+                <Alert variant='destructive' class='sftp-connection-error tw:flex-col tw:items-start tw:gap-0'>
                     <strong>{t('Could not open SFTP')}</strong>
                     <div class='sftp-connection-error-message'>{panel.connectionError}</div>
-                    <button class='btn btn-sm btn-primary mt-2 sftp-retry' onClick={() => panel.retry()}>
-                        <i class='nf nf-fa-arrow_rotate_right me-1' />
+                    <Button size='sm' class='sftp-retry tw:mt-2' onClick={() => panel.retry()}>
+                        <i class='nf nf-fa-arrow_rotate_right' />
                         {t('Retry')}
-                    </button>
-                </div>
+                    </Button>
+                </Alert>
             </Show>
 
             <Show when={panel.connectionError === null && panel.sftp && !panel.connecting} fallback={
                 <Show when={panel.connectionError === null}><div>{t('Connecting')}</div></Show>
             }>
                 <Show when={panel.fileList !== null} fallback={<div>{t('Loading')}</div>}>
-                    <div class='list-group list-group-light'>
+                    <List class='sftp-file-list'>
                         <Show when={panel.path !== '/' && !filterActive()}>
-                            <div class='list-group-item list-group-item-action d-flex align-items-center sftp-go-up' onClick={() => panel.goUp()}>
+                            <div class={listItemClass({ action: true }, 'sftp-go-up')} onClick={() => panel.goUp()}>
                                 <i class='nf nf-fw nf-fa-turn_up' />
                                 <div>{t('Go up')}</div>
                             </div>
                         </Show>
                         <For each={panel.filteredFileList}>{item =>
                             <div
-                                class='list-group-item list-group-item-action d-flex align-items-center sftp-item'
+                                class={listItemClass({ action: true }, 'sftp-item')}
                                 onContextMenu={e => panel.showContextMenu(item, e)}
                                 onClick={() => panel.open(item)}
                             >
                                 <i class={['nf-fw', panel.getIcon(item)]} />
                                 <div class='name'>{item.name}</div>
-                                <div class='me-auto' />
+                                <div class='tw:me-auto' />
                                 <Show when={!item.isDirectory}>
                                     <div class='size'>{formatFileSize(item.size)}</div>
                                 </Show>
@@ -161,12 +158,12 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
                                 <div class='mode'>{panel.getModeString(item)}</div>
                             </div>
                         }</For>
-                    </div>
+                    </List>
                     <Show when={filterActive() && panel.filteredFileList.length === 0}>
-                        <div class='alert alert-info text-center mt-3'>
-                            <i class='nf nf-fa-magnifying_glass me-2' />
+                        <Alert variant='info' class='sftp-no-matches tw:mt-4 tw:justify-center tw:gap-2'>
+                            <i class='nf nf-fa-magnifying_glass' />
                             <span>{t('No files match the filter "{filterText}"', { filterText: panel.filterText })}</span>
-                        </div>
+                        </Alert>
                     </Show>
                 </Show>
             </Show>

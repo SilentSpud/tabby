@@ -4,14 +4,14 @@ title-bar {
     flex: 0 0 max($titlebar-height, env(titlebar-area-height, $titlebar-height));
     display: flex;
     background: var(--theme-bg-more-2);
-    color: var(--bs-body-color);
+    color: var(--theme-fg);
 
     .title {
         flex: auto;
         padding-left: 15px;
         line-height: max($titlebar-height, env(titlebar-area-height, $titlebar-height));
         -webkit-app-region: drag;
-        color: var(--bs-body-color);
+        color: var(--theme-fg);
     }
 
     window-controls {

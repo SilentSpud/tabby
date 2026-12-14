@@ -1,6 +1,6 @@
 import './snippetsModal.component.scss'
 import { createSignal, For, Show } from 'solid-js'
-import { PartialProfile, PartialProfileGroup, Profile, ProfileGroup, useActiveModal, useService, useTranslate } from 'tabby-core'
+import { Button, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, cn, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { SidebarSnippet } from '../configProvider'
 import { SidebarPlusSnippetsService, SnippetVariableRow } from '../snippets.service'
 
@@ -16,6 +16,9 @@ export interface SnippetsModalProps {
 }
 
 type Choice = 'inherit'|'yes'|'no'
+
+/** Compact fields, level with the `sm` buttons beside them */
+const SMALL_FIELD = 'tw:h-7 tw:px-2'
 
 /**
  * Everything a profile or folder says about snippets, in one centred modal.
@@ -124,24 +127,24 @@ export function SnippetsModal (props: SnippetsModalProps) {
     const inheritedDelay = (): number => snippets.resolveDelay(chain.slice(1))
 
     const ChoiceSelect = (p: { value: Choice, onChange: (v: string) => void, inheritLabel: string }) =>
-        <select class='form-control form-control-sm' onChange={e => p.onChange(e.currentTarget.value)}>
+        <NativeSelect class={cn(SMALL_FIELD, 'snippet-setting-field')} onChange={e => p.onChange(e.currentTarget.value)}>
             <option value='inherit' selected={p.value === 'inherit'}>{p.inheritLabel}</option>
             <option value='no' selected={p.value === 'no'}>{t('Write without confirming')}</option>
             <option value='yes' selected={p.value === 'yes'}>{t('Write and run')}</option>
-        </select>
+        </NativeSelect>
     const LaunchSelect = (p: { value: Choice, onChange: (v: string) => void, inheritLabel: string }) =>
-        <select class='form-control form-control-sm' onChange={e => p.onChange(e.currentTarget.value)}>
+        <NativeSelect class={cn(SMALL_FIELD, 'snippet-setting-field')} onChange={e => p.onChange(e.currentTarget.value)}>
             <option value='inherit' selected={p.value === 'inherit'}>{p.inheritLabel}</option>
             <option value='no' selected={p.value === 'no'}>{t('Do nothing')}</option>
             <option value='yes' selected={p.value === 'yes'}>{t('Launch the session')}</option>
-        </select>
+        </NativeSelect>
 
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title no-wrap'>{t('Snippets: {name}', { name: ownerName })}</h5>
-            <button class='btn-close' onClick={close} />
-        </div>
-        <div class='modal-body snippets-modal'>
+        <ModalHeader>
+            <ModalTitle class='no-wrap'>{t('Snippets: {name}', { name: ownerName })}</ModalTitle>
+            <ModalCloseButton onClick={close} />
+        </ModalHeader>
+        <ModalBody class='snippets-modal'>
             <div class='snippets-modal-section'>
                 <Show when={!ownSnippets().length && !inheritedSnippets().length}>
                     <div class='snippets-modal-empty'>{t('No snippets.')}</div>
@@ -152,8 +155,10 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             <div class='snippet-line-name'>{s().name}</div>
                             <code class='snippet-line-command'>{s().command}</code>
                         </div>
-                        <button
-                            class={['btn btn-sm btn-secondary snippet-tune-btn', { active: tuning() === s().id }]}
+                        <Button
+                            variant='secondary'
+                            size='sm'
+                            class={cn('snippet-tune-btn', tuning() === s().id && 'active')}
                             title={t('Variables and behaviour of this snippet here')}
                             onClick={() => setTuning(tuning() === s().id ? null : s().id)}
                         >
@@ -161,9 +166,9 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             <Show when={missingCount(s())}>
                                 <span class='snippet-tune-badge'>{missingCount(s())}</span>
                             </Show>
-                        </button>
-                        <button class='btn btn-sm btn-secondary' title={t('Remove from here: stays in the library')}
-                            onClick={() => snippets.detach(ownerId, s())}>{t('Detach')}</button>
+                        </Button>
+                        <Button variant='secondary' size='sm' title={t('Remove from here: stays in the library')}
+                            onClick={() => snippets.detach(ownerId, s())}>{t('Detach')}</Button>
                     </div>
                     <Show when={tuning() === s().id}>
                         <div class='snippet-tuning'>
@@ -176,9 +181,8 @@ export function SnippetsModal (props: SnippetsModalProps) {
                                             <span class='snippet-var-required'>{v().required ? '*' : ''}</span>
                                         </label>
                                         <div class='snippet-var-field'>
-                                            <input
-                                                class={['form-control form-control-sm', { 'inherited-value': !v().own }]}
-                                                type='text'
+                                            <Input
+                                                class={cn(SMALL_FIELD, !v().own && 'inherited-value')}
                                                 value={v().own}
                                                 placeholder={v().resolved || t('to fill in')}
                                                 onChange={e => {
@@ -221,7 +225,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             <Show when={resolvedFor(s().id, 'autoLaunch')}>
                                 <div class='snippet-setting'>
                                     <label>{t('Wait')}</label>
-                                    <input class='form-control form-control-sm' type='number' min='0' max='60000' step='500'
+                                    <Input class={cn(SMALL_FIELD, 'snippet-setting-field')} type='number' min='0' max='60000' step='500'
                                         value={overrideDelay(s().id)}
                                         placeholder={t('follow')}
                                         onChange={e => setOverrideDelay(s().id, e.currentTarget.value)} />
@@ -241,10 +245,10 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             <code class='snippet-line-command'>{e().snippet.command}</code>
                         </div>
                         <div class='snippet-line-source'>{e().source}</div>
-                        <button class='btn btn-sm btn-secondary'
+                        <Button variant='secondary' size='sm'
                             title={e().muted ? t('Reactivate here') : t('No longer offer here: stays attached to the folder')}
                             onClick={() => snippets.toggleMuted(ownerId, e().snippet)}
-                        >{e().muted ? t('Reactivate') : t('Disable here')}</button>
+                        >{e().muted ? t('Reactivate') : t('Disable here')}</Button>
                     </div>
                 }</For>
             </div>
@@ -260,8 +264,8 @@ export function SnippetsModal (props: SnippetsModalProps) {
                                     <i class='nf nf-fw nf-fa-circle_info snippet-line-info' title={s().command} />
                                 </div>
                             </div>
-                            <button class='btn btn-sm btn-secondary' title={t('Attach here')}
-                                onClick={() => snippets.attach(ownerId, s())}>{t('Attach')}</button>
+                            <Button variant='secondary' size='sm' title={t('Attach here')}
+                                onClick={() => snippets.attach(ownerId, s())}>{t('Attach')}</Button>
                         </div>
                     }</For>
                 </div>
@@ -288,7 +292,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                 <Show when={autoLaunchOn()}>
                     <div class='snippet-setting'>
                         <label>{t('Wait')}</label>
-                        <input class={['form-control form-control-sm', { 'inherited-value': !delay() }]}
+                        <Input class={cn(SMALL_FIELD, 'snippet-setting-field', !delay() && 'inherited-value')}
                             type='number' min='0' max='60000' step='500'
                             value={delay()}
                             placeholder={`${inheritedDelay()} ms`}
@@ -299,10 +303,10 @@ export function SnippetsModal (props: SnippetsModalProps) {
                     <div class='snippets-modal-note'>{t('Inherited from the content of the folder.')}</div>
                 </Show>
             </div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-secondary me-auto' onClick={openLibrary}>{t('Manage the library')}</button>
-            <button class='btn btn-primary' onClick={close}>{t('Close')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='secondary' class='tw:me-auto' onClick={openLibrary}>{t('Manage the library')}</Button>
+            <Button onClick={close}>{t('Close')}</Button>
+        </ModalFooter>
     </>
 }

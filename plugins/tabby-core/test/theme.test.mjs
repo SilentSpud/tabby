@@ -31,12 +31,12 @@ function themeFill (html, selector) {
 
 describe('theme: SVG icons in list rows', () => {
     it('tints a plain icon SVG', () => {
-        assert.equal(themeFill('<a class="list-group-item"><svg id="t"></svg></a>', '#t'), 'var(--bs-body-color)')
+        assert.equal(themeFill('<a class="tabby-list-item"><svg id="t"></svg></a>', '#t'), 'var(--theme-fg)')
     })
 
     it('leaves a profile\'s own SVG icon with its authored colours', () => {
         const icon = '<svg id="t" fill="#e44"><g><path id="p" /></g></svg>'
-        const html = `<a class="list-group-item"><profile-icon><div class="icon">${icon}</div></profile-icon></a>`
+        const html = `<a class="tabby-list-item"><profile-icon><div class="icon">${icon}</div></profile-icon></a>`
         assert.equal(themeFill(html, '#t'), '')
         assert.equal(themeFill(html, '#p'), '')
     })

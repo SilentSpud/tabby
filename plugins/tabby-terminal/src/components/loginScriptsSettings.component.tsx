@@ -1,6 +1,6 @@
 import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Dropdown, PlatformService, moveItemInArray, TranslateService, useService, useTranslate } from 'tabby-core'
+import { Button, Dropdown, Input, InputGroup, InputGroupText, PlatformService, buttonVariants, moveItemInArray, TranslateService, useService, useTranslate } from 'tabby-core'
 import type { LoginScript, LoginScriptsOptions } from '../middleware/loginScriptProcessing'
 
 export interface LoginScriptsSettingsProps {
@@ -59,9 +59,8 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
     return <div class='login-scripts-settings'>
         <div>
             <For each={scripts()} keyed={false}>{(script, index) =>
-                <div class='input-group flex-grow-1'>
-                    <input
-                        class='form-control'
+                <InputGroup class='tw:grow'>
+                    <Input
                         type='text'
                         placeholder='Expect'
                         value={script().expect}
@@ -70,8 +69,7 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                             updateScript(index, s => { s.expect = value })
                         }}
                     />
-                    <input
-                        class='form-control'
+                    <Input
                         type='text'
                         placeholder='Send'
                         value={script().send}
@@ -80,10 +78,10 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                             updateScript(index, s => { s.send = value })
                         }}
                     />
-                    <div class='input-group-text p-0 border-0'>
+                    <InputGroupText class='tw:p-0 tw:border-0'>
                         <div class='hover-reveal'>
                             <Dropdown placement='bottom-end'>
-                                <Dropdown.Toggle class='btn btn-link btn-sm'>
+                                <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}>
                                     <i class='nf nf-fw nf-fa-gear' />
                                 </Dropdown.Toggle>
                                 <Dropdown.Menu>
@@ -102,35 +100,39 @@ export function LoginScriptsSettings (props: LoginScriptsSettingsProps): JSX.Ele
                                 </Dropdown.Menu>
                             </Dropdown>
                         </div>
-                        <button
-                            class='btn btn-link btn-sm hover-reveal'
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            class='hover-reveal'
                             title={t('Move up')}
                             aria-label={t('Move up')}
                             disabled={index === 0}
                             onClick={() => moveScript(index, -1)}
                         >
                             <i class='nf nf-fw nf-fa-arrow_up' />
-                        </button>
-                        <button
-                            class='btn btn-link btn-sm hover-reveal'
+                        </Button>
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            class='hover-reveal'
                             title={t('Move down')}
                             aria-label={t('Move down')}
                             disabled={index === scripts().length - 1}
                             onClick={() => moveScript(index, 1)}
                         >
                             <i class='nf nf-fw nf-fa-arrow_down' />
-                        </button>
-                        <button class='btn btn-link btn-sm hover-reveal' onClick={() => deleteScript(index)}>
+                        </Button>
+                        <Button variant='ghost' size='icon-sm' class='hover-reveal' onClick={() => deleteScript(index)}>
                             <i class='nf nf-fw nf-fa-trash_can' />
-                        </button>
-                    </div>
-                </div>
+                        </Button>
+                    </InputGroupText>
+                </InputGroup>
             }</For>
         </div>
 
-        <button class='btn btn-secondary mt-2' onClick={addScript}>
+        <Button variant='secondary' class='tw:mt-2' onClick={addScript}>
             <i class='nf nf-fa-plus' />
             <span>{t('New item')}</span>
-        </button>
+        </Button>
     </div>
 }

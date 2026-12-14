@@ -1,6 +1,7 @@
-import { omit } from 'solid-js'
-import { Tabs, useTabsContext } from '@kobalte/core/tabs'
+import { createContext, omit, useContext } from 'solid-js'
+import { Tabs } from '@kobalte/core/tabs'
 import type { JSX } from '@solidjs/web'
+import { cn } from './solidui/utils'
 
 export interface NavProps {
     children?: JSX.Element
@@ -13,13 +14,13 @@ export interface NavProps {
 }
 
 /**
- * Bootstrap nav on Kobalte Tabs (arrow-key navigation, aria). Replaces
+ * Tab strip on Kobalte Tabs (arrow-key navigation, aria). Replaces
  * `ngbNav` + `ngbNavItem` + `ngbNavLink` + `ngbNavContent` + `[ngbNavOutlet]`:
  *
  * ```tsx
  * const [tab, setTab] = createSignal('general')
  * <Nav value={tab()} onChange={setTab}>
- *     <Nav.List class='nav-tabs'>
+ *     <Nav.List>
  *         <Nav.Link value='general'>{t('General')}</Nav.Link>
  *         <Nav.Link value='advanced'>{t('Advanced')}</Nav.Link>
  *     </Nav.List>
@@ -45,14 +46,32 @@ export function Nav (props: NavProps): JSX.Element {
     </Tabs>
 }
 
+export type NavVariant = 'tabs' | 'pills'
+
+const NavVariantContext = createContext<() => NavVariant>(() => 'tabs')
+
 export interface NavListProps extends JSX.HTMLAttributes<HTMLDivElement> {
-    /** `nav-tabs` (default), `nav-pills`, ... */
+    /** `tabs` (default): uppercase labels over an underline. `pills`: filled when selected */
+    variant?: NavVariant
     class?: string
 }
 
 function NavList (props: NavListProps): JSX.Element {
-    const rest = omit(props, 'class')
-    return <Tabs.List {...rest as any} class={['nav', props.class ?? 'nav-tabs']} />
+    const rest = omit(props, 'class', 'variant')
+    const variant = () => props.variant ?? 'tabs'
+    return <NavVariantContext value={variant}>
+        <Tabs.List {...rest as any} class={cn(
+            'tabby-nav tw:flex tw:flex-wrap tw:data-[orientation=vertical]:flex-col',
+            variant() === 'tabs' ? 'tw:mb-2.5 tw:gap-5' : 'tw:gap-1',
+            props.class,
+        )} />
+    </NavVariantContext>
+}
+
+const LINK = 'tabby-nav-link tw:cursor-pointer tw:border-0 tw:bg-transparent tw:text-[var(--theme-fg-more)] tw:no-underline tw:outline-none tw:hover:text-[var(--theme-fg-less)] tw:focus-visible:outline-2 tw:focus-visible:outline-ring tw:data-disabled:pointer-events-none tw:data-disabled:opacity-50'
+const LINK_VARIANTS = {
+    tabs: 'tw:border-b-2 tw:border-solid tw:border-transparent tw:px-0 tw:py-1 tw:text-sm tw:font-bold tw:uppercase tw:data-selected:border-foreground tw:data-selected:text-foreground',
+    pills: 'tw:rounded-md tw:px-3 tw:py-1.5 tw:text-left tw:data-selected:bg-primary tw:data-selected:text-primary-foreground tw:data-selected:hover:text-primary-foreground',
 }
 
 export interface NavLinkProps extends JSX.HTMLAttributes<HTMLButtonElement> {
@@ -62,15 +81,12 @@ export interface NavLinkProps extends JSX.HTMLAttributes<HTMLButtonElement> {
 
 function NavLink (props: NavLinkProps): JSX.Element {
     const rest = omit(props, 'class', 'value', 'disabled')
-    const tabs = useTabsContext()
+    const variant = useContext(NavVariantContext)
     return <Tabs.Trigger
         {...rest as any}
         value={props.value}
         disabled={props.disabled}
-        class={['nav-link', props.class, {
-            active: tabs.listState().selectedKey() === props.value,
-            disabled: !!props.disabled,
-        }]}
+        class={cn(LINK, LINK_VARIANTS[variant()], props.class)}
     />
 }
 
@@ -82,12 +98,11 @@ export interface NavContentProps extends JSX.HTMLAttributes<HTMLDivElement> {
 
 function NavContent (props: NavContentProps): JSX.Element {
     const rest = omit(props, 'class', 'value', 'keepMounted')
-    const tabs = useTabsContext()
     return <Tabs.Content
         {...rest as any}
         value={props.value}
         forceMount={props.keepMounted}
-        class={['tab-pane', props.class, { active: tabs.listState().selectedKey() === props.value }]}
+        class={cn('tabby-tab-pane tw:not-data-selected:hidden', props.class)}
     />
 }
 

@@ -1,6 +1,6 @@
 import { For, Show, createStore, snapshot, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { hostInfo, useTranslate } from 'tabby-core'
+import { Button, Input, InputGroup, InputGroupText, hostInfo, useTranslate } from 'tabby-core'
 
 export interface EnvironmentEditorProps {
     /** Variables to edit (read once; the editor keeps its own list while open) */
@@ -50,10 +50,10 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
 
     return <div class='environment-editor' style={{ display: 'block' }}>
         <For each={state.vars} keyed={false}>{(pair, i) =>
-            <div class='mb-2 d-flex align-items-center'>
-                <div class='input-group'>
-                    <input
-                        class='form-control w-25 text-monospace'
+            <div class='tw:mb-2 tw:flex tw:items-center'>
+                <InputGroup>
+                    <Input
+                        class='tw:font-mono'
                         placeholder='Variable name'
                         value={pair().key}
                         onInput={e => {
@@ -62,9 +62,10 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
                         }}
                         onBlur={emitUpdate}
                     />
-                    <span class='input-group-text'>=</span>
-                    <input
-                        class='form-control w-50 text-monospace'
+                    <InputGroupText>=</InputGroupText>
+                    {/* Twice the name's width, as Bootstrap's w-25 / w-50 had it */}
+                    <Input
+                        class='tw:flex-[2]! tw:font-mono'
                         placeholder='Value'
                         value={pair().value}
                         onInput={e => {
@@ -73,27 +74,27 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
                         }}
                         onBlur={emitUpdate}
                     />
-                    <button class='btn btn-secondary' onClick={() => {
+                    <Button variant='secondary' onClick={() => {
                         editAndEmit(vars => { vars.splice(i, 1) })
                     }}>
                         <i class='nf nf-fw nf-fa-trash' />
-                    </button>
-                </div>
+                    </Button>
+                </InputGroup>
             </div>
         }</For>
 
-        <div class='d-flex'>
-            <button class='btn btn-secondary' onClick={() => setState(s => { s.vars.push({ key: '', value: '' }) })}>
-                <i class='nf nf-fa-plus me-2' />
+        <div class='tw:flex'>
+            <Button variant='secondary' onClick={() => setState(s => { s.vars.push({ key: '', value: '' }) })}>
+                <i class='nf nf-fa-plus' />
                 <span>{t('Add')}</span>
-            </button>
+            </Button>
 
-            <div class='ms-auto' />
-            <div class='text-muted'>{t('Substitutions allowed.')}</div>
+            <div class='tw:ms-auto' />
+            <div class='tw:text-muted-foreground'>{t('Substitutions allowed.')}</div>
             <Show when={shouldShowExample()}>
-                <div class='d-flex ms-1'>
-                    <div class='text-muted'>{t('Example:')}</div>
-                    <a class='ms-1' href='#' onClick={e => { e.preventDefault(); addExample() }}>extend PATH</a>
+                <div class='tw:flex tw:ms-1'>
+                    <div class='tw:text-muted-foreground'>{t('Example:')}</div>
+                    <a class='tw:ms-1 tw:text-primary tw:underline' href='#' onClick={e => { e.preventDefault(); addExample() }}>extend PATH</a>
                 </div>
             </Show>
         </div>

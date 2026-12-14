@@ -41,8 +41,9 @@ describe('parseBaudRate', () => {
 describe('selectBaudRate', () => {
     it('resolves a standard rate picked from the list', async () => {
         const { result } = await open()
-        const item = [...document.querySelectorAll<HTMLElement>('.selector-modal .list-group-item')]
-            .find(x => x.textContent?.includes('115200'))!
+        // The deepest element with the text; the click bubbles to the option
+        const item = [...document.querySelectorAll<HTMLElement>('.selector-modal *')]
+            .find(x => !x.children.length && x.textContent?.includes('115200'))!
         item.click()
         expect(await result).toBe(115200)
     })

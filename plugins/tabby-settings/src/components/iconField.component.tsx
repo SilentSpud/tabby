@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { IconPickerModal, ModalService, ProfileIcon, tooltip, useService, useTranslate } from 'tabby-core'
+import { Button, IconPickerModal, Input, ModalService, ProfileIcon, tooltip, useService, useTranslate } from 'tabby-core'
 
 export interface IconFieldProps {
     value?: string|null
@@ -19,13 +19,13 @@ export function IconField (props: IconFieldProps): JSX.Element {
         }, { size: 'lg' }).result.then(value => props.onChange(value), () => null)
     }
 
-    return <div class='input-group icon-field'>
-        <button type='button' class='btn btn-secondary icon-field-preview' data-testid='icon-field-browse'
+    return <div class='icon-field tw:flex tw:gap-2'>
+        <Button variant='secondary' class='icon-field-preview' data-testid='icon-field-browse'
             ref={tooltip(() => t('Browse icons'))} onClick={browse}>
             <ProfileIcon icon={props.value} color={props.color} />
-        </button>
-        <input class='form-control' type='text' placeholder='nf nf-md-server'
+        </Button>
+        <Input placeholder='nf nf-md-server'
             value={props.value ?? ''} onInput={e => props.onChange(e.currentTarget.value)} />
-        <button type='button' class='btn btn-secondary' onClick={browse}>{t('Browse')}</button>
+        <Button variant='secondary' onClick={browse}>{t('Browse')}</Button>
     </div>
 }

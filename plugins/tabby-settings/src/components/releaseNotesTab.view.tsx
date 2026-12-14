@@ -9,11 +9,11 @@ export function ReleaseNotesView (props: TabViewProps<ReleaseNotesComponent>): J
     const platform = useService(PlatformService)
     const tab = props.tab
     return <div class='release-notes' ref={infiniteScroll(() => tab.onScrolled(), { distance: 2, throttle: 50 })}>
-        <div class='container'>
+        <div class='tw:container tw:mx-auto tw:px-3'>
             <For each={tab.releases}>{release =>
                 <div>
-                    <h1>{release.name}</h1>
-                    <div class='text-muted'>{release.version} / {formatDate(release.date)}</div>
+                    <h1 class='tw:text-4xl tw:font-medium tw:leading-tight'>{release.name}</h1>
+                    <div class='tw:text-muted-foreground'>{release.version} / {formatDate(release.date)}</div>
                     <section ref={fastHtmlBind(() => release.content, url => platform.openExternal(url))} />
                 </div>
             }</For>

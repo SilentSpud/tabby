@@ -1,6 +1,6 @@
-// Scoped under one class rather than styling `.modal-body` at large: this
+// Scoped under one class rather than styling the modal body at large: this
 // stylesheet is injected as plain global CSS like every other one in this
-// plugin (side-effect import), so a bare `.modal-body` rule would reach every
+// plugin (side-effect import), so a bare body rule would reach every
 // modal Tabby opens.
 .snippets-modal {
     .snippets-modal-section {
@@ -96,7 +96,7 @@
             font-size: 0.85em;
         }
 
-        .btn.active {
+        .snippet-tune-btn.active {
             border-color: var(--theme-primary);
             color: var(--theme-primary);
         }
@@ -201,7 +201,7 @@
             font-size: 0.85em;
         }
 
-        .form-control {
+        .snippet-setting-field {
             flex: 0 0 auto;
             width: 16rem;
         }

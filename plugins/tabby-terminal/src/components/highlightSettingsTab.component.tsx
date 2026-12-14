@@ -1,6 +1,9 @@
 import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Checkbox, ColorPicker, ConfigService, Dropdown, PartialProfile, PlatformService, Profile, ProfilesService, Toggle, TranslateService, moveItemInArray, useService, useTranslate } from 'tabby-core'
+import {
+    Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, PartialProfile, PlatformService, Profile, ProfilesService, Toggle,
+    TranslateService, buttonVariants, cn, moveItemInArray, useService, useTranslate,
+} from 'tabby-core'
 import { ToggleLine } from './settingsForm'
 import { HighlightRule, compileRule } from '../features/highlight/rules'
 
@@ -82,7 +85,7 @@ export function HighlightSettingsTab (): JSX.Element {
     }
 
     return <div class='highlight-settings-tab content-box'>
-        <h3 class='mb-3'>{t('Keyword highlighting')}</h3>
+        <h3 class='tw:mb-4'>{t('Keyword highlighting')}</h3>
 
         <ToggleLine
             title={t('Highlight keywords')}
@@ -97,21 +100,21 @@ export function HighlightSettingsTab (): JSX.Element {
             onChange={v => { settings().alternateScreen = v; save() }}
         />
 
-        <h3 class='mt-4 mb-2'>{t('Rules')}</h3>
-        <div class='text-muted mb-2'>{t('Where rules overlap, the one higher in the list wins.')}</div>
+        <h3 class='tw:mt-6 tw:mb-2'>{t('Rules')}</h3>
+        <div class='tw:text-muted-foreground tw:mb-2'>{t('Where rules overlap, the one higher in the list wins.')}</div>
 
         <For each={rules()} keyed={false}>{(rule, index) =>
-            <div class='highlight-rule mb-2'>
-                <div class='input-group'>
-                    <div class='input-group-text'>
+            <div class='highlight-rule tw:mb-2'>
+                <InputGroup>
+                    <InputGroupText>
                         <Toggle
                             aria-label={t('Enabled')}
                             checked={rule().enabled !== false}
                             onChange={v => updateRule(index, r => { r.enabled = v })}
                         />
-                    </div>
-                    <input
-                        class={['form-control', 'font-monospace', { 'is-invalid': !!problem(rule()) }]}
+                    </InputGroupText>
+                    <Input
+                        class={cn('tw:font-mono', !!problem(rule()) && 'tw:border-destructive')}
                         type='text'
                         placeholder={rule().regex ? t('Regular expression') : t('Text')}
                         aria-label={t('Pattern')}
@@ -121,7 +124,7 @@ export function HighlightSettingsTab (): JSX.Element {
                             updateRule(index, r => { r.pattern = value })
                         }}
                     />
-                    <div class='input-group-text gap-2'>
+                    <InputGroupText class='tw:gap-2'>
                         <Checkbox
                             text={t('Text')}
                             checked={!!rule().foreground}
@@ -146,10 +149,10 @@ export function HighlightSettingsTab (): JSX.Element {
                                 onChange={v => updateRule(index, r => { r.background = v })}
                             />
                         </Show>
-                    </div>
-                    <div class='input-group-text p-0 border-0'>
+                    </InputGroupText>
+                    <InputGroupText class='tw:p-0 tw:border-0'>
                         <Dropdown placement='bottom-end'>
-                            <Dropdown.Toggle class='btn btn-link btn-sm' title={t('Options')} aria-label={t('Options')}>
+                            <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })} title={t('Options')} aria-label={t('Options')}>
                                 <i class='nf nf-fw nf-fa-gear' />
                             </Dropdown.Toggle>
                             <Dropdown.Menu>
@@ -169,7 +172,7 @@ export function HighlightSettingsTab (): JSX.Element {
                         </Dropdown>
                         <Dropdown placement='bottom-end'>
                             <Dropdown.Toggle
-                                class={['btn', 'btn-link', 'btn-sm', { 'text-info': !!rule().profiles?.length }]}
+                                class={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), !!rule().profiles?.length && 'tw:text-info')}
                                 title={rule().profiles?.length ? t('Only some profiles') : t('All profiles')}
                                 aria-label={t('Profiles')}
                             >
@@ -192,45 +195,47 @@ export function HighlightSettingsTab (): JSX.Element {
                                 }</For>
                             </Dropdown.Menu>
                         </Dropdown>
-                        <button
-                            class='btn btn-link btn-sm'
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
                             title={t('Move up')}
                             aria-label={t('Move up')}
                             disabled={index === 0}
                             onClick={() => moveRule(index, -1)}
                         >
                             <i class='nf nf-fw nf-fa-arrow_up' />
-                        </button>
-                        <button
-                            class='btn btn-link btn-sm'
+                        </Button>
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
                             title={t('Move down')}
                             aria-label={t('Move down')}
                             disabled={index === rules().length - 1}
                             onClick={() => moveRule(index, 1)}
                         >
                             <i class='nf nf-fw nf-fa-arrow_down' />
-                        </button>
-                        <button class='btn btn-link btn-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => deleteRule(index)}>
+                        </Button>
+                        <Button variant='ghost' size='icon-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => deleteRule(index)}>
                             <i class='nf nf-fw nf-fa-trash_can' />
-                        </button>
-                    </div>
-                </div>
+                        </Button>
+                    </InputGroupText>
+                </InputGroup>
                 <Show when={problem(rule())}>
-                    {message => <div class='text-danger small mt-1'>{translate.instant(message())}</div>}
+                    {message => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>}
                 </Show>
             </div>
         }</For>
 
-        <div class='d-flex gap-2 mt-2'>
-            <button class='btn btn-secondary' onClick={() => addRule()}>
+        <div class='tw:flex tw:gap-2 tw:mt-2'>
+            <Button variant='secondary' onClick={() => addRule()}>
                 <i class='nf nf-fa-plus' />
                 <span>{t('New rule')}</span>
-            </button>
+            </Button>
             <Show when={!rules().length}>
-                <button class='btn btn-secondary' onClick={addExamples}>
+                <Button variant='secondary' onClick={addExamples}>
                     <i class='nf nf-fa-list' />
                     <span>{t('Add log level examples')}</span>
-                </button>
+                </Button>
             </Show>
         </div>
     </div>

@@ -1,4 +1,4 @@
-import { useActiveModal } from 'tabby-core'
+import { ModalBody, useActiveModal } from 'tabby-core'
 import type { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SSHProfile } from '../api'
 import { KeyboardInteractiveAuthPanel } from './keyboardInteractiveAuthPanel.component'
@@ -15,7 +15,7 @@ export interface KeyboardInteractiveAuthModalProps {
  */
 export function KeyboardInteractiveAuthModal (props: KeyboardInteractiveAuthModalProps) {
     const modal = useActiveModal<void>()
-    return <div class='modal-body'>
+    return <ModalBody>
         <KeyboardInteractiveAuthPanel profile={props.profile} prompt={props.prompt} onDone={() => modal.close()} />
-    </div>
+    </ModalBody>
 }

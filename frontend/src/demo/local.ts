@@ -1,6 +1,6 @@
 /**
  * This computer as the demo shows it: the app shell's commands (`app_*`, `os_info`, config,
- * keychain, `fs_*`, PTYs, TCP, serial) and the Tauri plugins tabby-tauri calls (window, menu,
+ * keychain, `fs_*`, PTYs, TCP, serial) and the Tauri plugins tabby-tauri calls (window,
  * dialog, clipboard, opener, updater).
  */
 import { demoConfig } from './config'
@@ -9,7 +9,7 @@ import { localHost, wslHost, type DemoOS, type Host } from './hosts'
 import { FakeShell, type ShellFlavor } from './shell'
 import { bytesOf, openStream, type DemoStream } from './streams'
 import { CommandError, header, sendToChannel, type CommandHandler } from './tauri'
-import { messageBox, pathPrompt, showMenu, type MenuItemSpec } from './ui'
+import { messageBox, pathPrompt } from './ui'
 import { VFSError } from './vfs'
 
 export const CONFIG_KEY = 'tabby.demo.config.yaml'
@@ -70,17 +70,11 @@ function readKeychain (): Record<string, string> {
     }
 }
 
-function position (at: any): { x: number, y: number }|null {
-    const p = at?.Logical ?? at?.Physical ?? at?.position ?? at
-    return typeof p?.x === 'number' ? { x: p.x, y: p.y } : null
-}
-
 export function localCommands (os: DemoOS): { commands: Record<string, CommandHandler>, host: Host } {
     const host = localHost(os)
     const wsl = os === 'windows' ? wslHost() : null
     const fs = host.fs
     const ptys = new Map<number, { cwd: string, pid: number }>()
-    const menus = new Map<number, MenuItemSpec[]>()
     let nextPid = 4200
     let nextRid = 1
     let clipboard = ''
@@ -314,18 +308,6 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
             document.title = `${value} - Tabby demo`
         },
         'plugin:window|set_fullscreen': ({ value }) => value ? document.documentElement.requestFullscreen().catch(() => null) : document.exitFullscreen().catch(() => null),
-
-        'plugin:menu|new': ({ options }) => {
-            const rid = nextRid++
-            menus.set(rid, options?.items ?? [])
-            return [rid, `menu-${rid}`]
-        },
-        'plugin:menu|popup': ({ rid, at }) => {
-            showMenu(menus.get(rid) ?? [], position(at))
-        },
-        'plugin:resources|close': ({ rid }) => {
-            menus.delete(rid)
-        },
 
         'plugin:dialog|message': ({ message, title, buttons }) => {
             const labels: string[] = typeof buttons === 'object' && buttons

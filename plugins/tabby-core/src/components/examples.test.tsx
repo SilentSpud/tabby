@@ -18,7 +18,7 @@ describe('PromptModal (worked example 1)', () => {
         mounted = mount(() => <ModalHost />)
         const ref = mounted.injector.get(ModalService).open(PromptModal, { prompt: 'Name', value: 'old', ...props })
         await settle(10)
-        return { ref, input: document.querySelector<HTMLInputElement>('.modal input.form-control')! }
+        return { ref, input: document.querySelector<HTMLInputElement>('.tabby-modal-content input:not([type=checkbox])')! }
     }
 
     it('focuses the input and resolves with the value on Enter', async () => {
@@ -37,9 +37,9 @@ describe('PromptModal (worked example 1)', () => {
     it('shows the remember checkbox and password input', async () => {
         const { ref, input } = await open({ password: true, showRememberCheckbox: true })
         expect(input.type).toBe('password')
-        document.querySelector<HTMLInputElement>('.modal input[type=checkbox]')!.click()
+        document.querySelector<HTMLInputElement>('.tabby-modal-content input[type=checkbox]')!.click()
         flush()
-        document.querySelector<HTMLButtonElement>('.modal .btn-primary')!.click()
+        ;[...document.querySelectorAll<HTMLButtonElement>('.tabby-modal-content button')].find(b => b.textContent === 'OK')!.click()
         await expect(ref.result).resolves.toEqual({ value: 'old', remember: true })
     })
 
@@ -90,12 +90,13 @@ describe('TransfersMenu (worked example 3)', () => {
         expect(rows[0].querySelector('.icon svg')).toBeInTheDocument()
         expect(rows[0].textContent).toContain('file.txt')
         expect(rows[0].querySelector('.size')!.textContent).toBe('2.05 kB')
-        expect(rows[0].querySelector<HTMLElement>('.progress-bar')!.style.width).toBe('0%')
+        expect(rows[0].querySelector<HTMLElement>('[role=progressbar] > div')!.style.width).toBe('0%')
 
         download.progress(1024)
         await settle(300)
-        expect(rows[0].querySelector<HTMLElement>('.progress-bar')!.style.width).toBe('50%')
-        expect(rows[0].querySelector('.progress-bar')).toHaveClass('bg-info')
+        expect(rows[0].querySelector<HTMLElement>('[role=progressbar] > div')!.style.width).toBe('50%')
+        expect(rows[0].querySelector('[role=progressbar]')).toHaveAttribute('aria-valuenow', '50')
+        expect(rows[0].querySelector('[role=progressbar] > div')).toHaveClass('tw:bg-info')
         expect(rows[0].querySelector('.speed')).toBeInTheDocument()
     })
 
@@ -117,7 +118,7 @@ describe('TransfersMenu (worked example 3)', () => {
 
     it('asks before aborting active transfers', async () => {
         const { platform, list } = setup([new TestDownload('a', 10)], 1)
-        document.querySelector<HTMLButtonElement>('.transfers-menu > .d-flex button')!.click()
+        document.querySelector<HTMLButtonElement>('.transfers-menu-header button')!.click()
         await settle()
         expect(platform.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({ message: 'There are active file transfers', buttons: ['Abort all', 'Do not abort'] }))
         expect(list()).toHaveLength(1)

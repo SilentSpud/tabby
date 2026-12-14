@@ -8,6 +8,8 @@ export function demoConfig (os: DemoOS): string {
         version: 8,
         enableWelcomeTab: false,
         recoverTabs: true,
+        // The sidebar's sessions, tunnels and transfers need the restored tabs connected
+        recoverTabsConnect: true,
         appearance: {
             dock: 'off',
         },

@@ -1,13 +1,12 @@
 import {
     DirectoryUpload, FileDownload, HTMLFileUpload, Inject, Injectable, Injector, ModalService, NotificationsService,
-    Platform, PlatformService, TranslateService, _,
+    Platform, PlatformService, TranslateService, _, showContextMenu,
 } from 'tabby-core'
 import type {
     ClipboardContent, DirectoryDownload, FileUpload, FileUploadOptions, MenuItemOptions, MessageBoxOptions, MessageBoxResult,
 } from 'tabby-core'
 
 import { MessageBoxModal } from './components/messageBoxModal.component'
-import { showContextMenu } from './components/contextMenu.component'
 import { WEB_CONNECTOR, type WebConnector } from './connector'
 import { detectConfigPlatform } from './services/hostApp.service'
 

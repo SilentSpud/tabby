@@ -1,6 +1,6 @@
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ColorPicker, ConfigService, deepEqual, PlatformService, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
+import { Badge, Button, ColorPicker, ConfigService, deepEqual, Input, InputGroup, InputGroupText, Label, List, ListItem, PlatformService, Separator, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { useStockColorSchemes } from './colorSchemeSelector.component'
 import './colorSchemeSettingsForMode.component.scss'
@@ -93,21 +93,21 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
     return <div class='color-scheme-settings-for-mode content-box'>
         <div class='head'>
             <Show when={!editing()}>
-                <div class='d-flex align-items-center'>
-                    <strong class='me-2'>{t('Current color scheme')}</strong>
+                <div class='tw:flex tw:items-center'>
+                    <strong class='tw:me-2'>{t('Current color scheme')}</strong>
                     <span>{selected()?.name ?? 'Custom'}</span>
-                    <div class='me-auto' />
-                    <div class='btn-toolbar'>
-                        <button class='btn btn-secondary' onClick={() => setEditing(true)}>
+                    <div class='tw:me-auto' />
+                    <div class='tw:flex'>
+                        <Button variant='secondary' onClick={() => setEditing(true)}>
                             <i class='nf nf-fa-pen' />
                             <span>{t('Edit')}</span>
-                        </button>
-                        <div class='me-1' />
+                        </Button>
+                        <div class='tw:me-1' />
                         <Show when={currentCustom()}>
-                            <button class='btn btn-danger' onClick={() => deleteScheme(current())}>
+                            <Button variant='destructive' onClick={() => deleteScheme(current())}>
                                 <i class='nf nf-fa-trash' />
                                 <span>{t('Delete')}</span>
-                            </button>
+                            </Button>
                         </Show>
                     </div>
                 </div>
@@ -115,10 +115,9 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
 
             <Show when={editing()}>
                 <div>
-                    <div class='mb-3'>
-                        <label>{t('Name')}</label>
-                        <input
-                            class='form-control'
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-2 tw:block'>{t('Name')}</Label>
+                        <Input
                             type='text'
                             value={current().name}
                             onChange={e => {
@@ -128,7 +127,7 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
                         />
                     </div>
 
-                    <div class='mb-3'>
+                    <div class='tw:mb-4'>
                         <For each={COLOR_FIELDS}>{field =>
                             <ColorPicker
                                 value={current()[field.key] ?? ''}
@@ -152,58 +151,59 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
             <ColorSchemePreview scheme={current()} />
 
             <Show when={editing()}>
-                <div class='btn-toolbar d-flex mt-2'>
-                    <div class='me-auto' />
-                    <button class='btn btn-primary' onClick={saveScheme}>
+                <div class='tw:flex tw:mt-2'>
+                    <div class='tw:me-auto' />
+                    <Button onClick={saveScheme}>
                         <i class='nf nf-fa-check' />
                         <span>{t('Save')}</span>
-                    </button>
-                    <div class='me-1' />
-                    <button class='btn btn-secondary' onClick={() => setEditing(false)}>
+                    </Button>
+                    <div class='tw:me-1' />
+                    <Button variant='secondary' onClick={() => setEditing(false)}>
                         <i class='nf nf-fa-xmark' />
                         <span>{t('Cancel')}</span>
-                    </button>
+                    </Button>
                 </div>
             </Show>
 
-            <hr class='mt-3 mb-4' />
+            <Separator class='tw:mt-4 tw:mb-6' />
 
-            <div class='input-group mb-3'>
-                <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
-                <input
-                    class='form-control'
+            <InputGroup class='tw:mb-4'>
+                <InputGroupText><i class='nf nf-fw nf-fa-magnifying_glass' /></InputGroupText>
+                <Input
                     type='search'
                     placeholder={t('Search color schemes')}
                     value={filter()}
                     onInput={e => setFilter(e.currentTarget.value)}
                 />
-            </div>
+            </InputGroup>
         </div>
 
         <div class='body'>
-            <div class='list-group list-group-light mb-3'>
+            <List class='tw:mb-4'>
                 <For each={all()}>{scheme =>
-                    <div
-                        class={['list-group-item', 'list-group-item-action', { active: selected() === scheme }]}
+                    <ListItem
+                        action
+                        active={selected() === scheme}
+                        class='color-scheme-item tw:flex-col tw:items-stretch tw:gap-0'
                         hidden={!!filter() && !scheme.name.toLowerCase().includes(filter().toLowerCase())}
                         onClick={() => selectScheme(scheme)}
                     >
-                        <div class='d-flex w-100 align-items-center'>
+                        <div class='tw:flex tw:w-full tw:items-center'>
                             <i class={['nf', 'nf-fw', { 'nf-fa-check': selected() === scheme }]} />
-                            <div class='ms-2' />
-                            <div class='me-auto'>
+                            <div class='tw:ms-2' />
+                            <div class='tw:me-auto'>
                                 <span>{scheme.name}</span>
                                 <Show when={custom().includes(scheme)}>
-                                    <span class='badge text-bg-info ms-2'>{t('Custom')}</span>
+                                    <Badge variant='info' class='tw:ms-2'>{t('Custom')}</Badge>
                                 </Show>
                             </div>
                             <div>
-                                <div class='d-flex'>
+                                <div class='tw:flex'>
                                     <For each={COLOR_INDEXES.slice(0, 8)}>{index =>
                                         <div class='swatch' style={{ 'background-color': scheme.colors[index] }} />
                                     }</For>
                                 </div>
-                                <div class='d-flex'>
+                                <div class='tw:flex'>
                                     <For each={COLOR_INDEXES.slice(8, 16)}>{index =>
                                         <div class='swatch' style={{ 'background-color': scheme.colors[index] }} />
                                     }</For>
@@ -211,9 +211,9 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
                             </div>
                         </div>
                         <ColorSchemePreview scheme={scheme} />
-                    </div>
+                    </ListItem>
                 }</For>
-            </div>
+            </List>
         </div>
     </div>
 }

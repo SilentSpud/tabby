@@ -18,13 +18,13 @@ body {
     }
 }
 
-.modal-dialog, .modal-backdrop, .no-drag {
+.tabby-modal-dialog, .tabby-modal-backdrop, .no-drag {
     -webkit-app-region: no-drag;
 }
 
 // A dialog covers the whole window, tab bar included, so the window couldn't be moved while one was open: keep a
 // strip the height of the tab bar draggable. The dialog box itself is below it and stays no-drag.
-.modal::before {
+.tabby-modal::before {
     content: '';
     position: fixed;
     top: 0;
@@ -36,20 +36,6 @@ body {
 
 .selectable {
     user-select: text;
-}
-
-a, button {
-    &.btn {
-        display: inline-flex;
-        align-items: center;
-        flex-wrap: nowrap;
-
-        & > svg {
-            pointer-events: none;
-            // width: 16px;
-            // height: 16px;
-        }
-    }
 }
 
 .form-line {
@@ -71,12 +57,11 @@ a, button {
         }
     }
 
-    &>.form-control, &>.input-group {
+    // Input, NativeSelect and InputGroup fill their container; a settings row gives them a third
+    &>input, &>select, &>textarea, &>.tabby-input-group {
         width: 33%;
-    }
-
-    &>.form-check {
-        display: flex;
+        min-width: 8rem;
+        flex: none;
     }
 }
 
@@ -126,11 +111,6 @@ input[type=range] {
     &::-moz-range-track { @include track(); }
 }
 
-// was a[ngbdropdownitem]
-.dropdown-item {
-    cursor: pointer;
-}
-
 // was ngb-typeahead-window
 .tabby-typeahead {
     max-height: 60vh;
@@ -168,28 +148,10 @@ input[type=range] {
     }
 }
 
-.dropdown {
-    .dropdown-toggle::after {
-        vertical-align: 0.15em;
-        margin-left: .5em;
-        opacity: .5;
-    }
-
-    .dropdown-item {
-        i + span {
-            margin-left: 10px;
-        }
-    }
-}
-
 .no-wrap {
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
-}
-
-.list-group-item > button {
-    margin: -7px 0;
 }
 
 .content-box {
@@ -199,22 +161,6 @@ input[type=range] {
 
 // Windows high contrast mode
 @media screen and (forced-colors: active) {
-    .form-switch .form-check-label::before {
-        background: buttonface;
-    }
-
-    .form-switch .form-check-label::after {
-        background: buttontext;
-    }
-
-    .form-switch .form-check-input:checked ~ .form-check-label::before {
-        background: activetext;
-    }
-
-    .form-switch .form-check-input:checked ~ .form-check-label::after {
-        background: canvas;
-    }
-
     color-scheme-preview, terminaltab > .content {
         forced-color-adjust: none;
     }

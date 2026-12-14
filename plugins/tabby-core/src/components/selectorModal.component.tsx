@@ -3,7 +3,8 @@ import { firstBy } from 'thenby'
 import FuzzySearch from 'fuzzy-search'
 import type { SelectorOption } from '../api/selector'
 import { autofocus } from '../ui/refs'
-import { useActiveModal } from '../ui/modal'
+import { ModalBody, useActiveModal } from '../ui/modal'
+import { Badge, Input, List, listItemClass } from '../ui/solidui'
 import { ProfileIcon } from './profileIcon.component'
 import './selectorModal.component.scss'
 
@@ -99,13 +100,13 @@ export function SelectorModal<T> (props: SelectorModalProps<T>) {
         items[index]?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
     }
 
-    return <div class='modal-body selector-modal' onKeyDown={onKeyDown} onKeyUp={e => {
+    return <ModalBody class='selector-modal tw:p-0' onKeyDown={onKeyDown} onKeyUp={e => {
         if (e.key === 'Backspace') {
             preventEdit = false
         }
     }}>
-        <input
-            class='form-control form-control-lg'
+        <Input
+            class='tw:h-10 tw:rounded-none tw:border-0 tw:text-base'
             type='text'
             ref={autofocus}
             placeholder={props.name}
@@ -113,31 +114,31 @@ export function SelectorModal<T> (props: SelectorModalProps<T>) {
             onInput={e => updateFilter(e.currentTarget.value)}
         />
         <Show when={filtered().length}>
-            <div class='list-group list-group-light'>
+            <List flush class='selector-options'>
                 <For each={filtered()}>{(option, i) => <>
                     <Show when={hasGroups() && option.group !== filtered()[i() - 1]?.group}>
-                        <label class='group-header'>{option.group}</label>
+                        <label class='group-header tw:font-bold'>{option.group}</label>
                     </Show>
                     <a
-                        class={['list-group-item', 'list-group-item-action', 'd-flex', 'align-items-center', { active: selected() === i() }]}
+                        class={listItemClass({ active: selected() === i() }, 'selector-option tw:cursor-pointer tw:rounded-md tw:py-2.5')}
                         ref={el => { items[i()] = el }}
                         onClick={() => select(option)}
                     >
                         <ProfileIcon icon={option.icon} color={option.color} />
-                        <div class='title me-2'>{optionText(option)}</div>
+                        <div class='title tw:me-2'>{optionText(option)}</div>
                         <Show when={option.description !== optionText(option)}>
-                            <div class='description no-wrap text-muted'>{option.description}</div>
+                            <div class={['description no-wrap', selected() === i() ? 'tw:opacity-75' : 'tw:text-muted-foreground']}>{option.description}</div>
                         </Show>
-                        <div class='ms-auto' />
+                        <div class='tw:ms-auto' />
                         <Show when={selected() === i() && canEditSelected()}>
-                            <div class='no-wrap badge text-bg-secondary ms-2'><span>BACKSPACE</span><i class='nf nf-fa-pencil ms-1' /></div>
+                            <Badge variant='secondary' class='tw:ms-2 tw:gap-1'><span>BACKSPACE</span><i class='nf nf-fa-pencil' /></Badge>
                         </Show>
                         <Show when={selected() === i()}>
-                            <div class='no-wrap badge text-bg-secondary ms-2'><span>ENTER</span><i class='nf nf-fa-arrow_right ms-1' /></div>
+                            <Badge variant='secondary' class='tw:ms-2 tw:gap-1'><span>ENTER</span><i class='nf nf-fa-arrow_right' /></Badge>
                         </Show>
                     </a>
                 </>}</For>
-            </div>
+            </List>
         </Show>
-    </div>
+    </ModalBody>
 }

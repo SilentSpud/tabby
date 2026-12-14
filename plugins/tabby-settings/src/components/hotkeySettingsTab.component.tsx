@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { ConfigService, HotkeysService, PlatformService, tooltip, useService, useTranslate, _, type Hotkey, type HotkeyDescription } from 'tabby-core'
 import { MultiHotkeyInput, type NormalizedHotkey } from './multiHotkeyInput.component'
+import { SearchField, SettingsHeading } from './settingsForm'
 import './hotkeySettingsTab.component.scss'
 
 _('Search hotkeys')
@@ -72,22 +73,18 @@ export function HotkeySettingsTab (): JSX.Element {
     }
 
     return <div class='hotkey-settings-tab'>
-        <h3 class='mb-3'>{t('Hotkeys')}</h3>
+        <SettingsHeading class='tw:mb-4'>{t('Hotkeys')}</SettingsHeading>
 
-        <div class='input-group mb-4'>
-            <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
-            <input class='form-control' type='search' placeholder={t('Search hotkeys')}
-                value={filter()} onInput={e => setFilter(e.currentTarget.value)} />
-        </div>
+        <SearchField class='tw:mb-6' placeholder={t('Search hotkeys')} value={filter()} onInput={setFilter} />
 
-        <div class='mb-3'>
+        <div class='tw:mb-4'>
             <For each={descriptions()}>{hotkey =>
                 <Show when={!filter() || matches(hotkey, filter())}>
-                    <div class='row align-items-center' data-hotkey-id={hotkey.id}>
-                        <div class='col-7 py-2 hotkey-name-cell'>
+                    <div class='tw:grid tw:grid-cols-12 tw:items-center tw:gap-x-6' data-hotkey-id={hotkey.id}>
+                        <div class='hotkey-name-cell tw:col-span-7 tw:py-2'>
                             <span ref={tooltip(hotkey.id)} onClick={() => platform.setClipboard({ text: hotkey.id })}>{t(hotkey.name)}</span>
                         </div>
-                        <div class='col-5 pe-3'>
+                        <div class='tw:col-span-5 tw:pe-4'>
                             <MultiHotkeyInput hotkeys={getHotkeys(hotkey.id)} onHotkeysChange={v => setHotkeys(hotkey.id, v)} />
                         </div>
                     </div>

@@ -52,19 +52,19 @@ describe('HostKeyPromptModal', () => {
 
     it('shows an unknown key and remembers it', async () => {
         const { ref, store } = await open(null)
-        expect(document.querySelector('.alert-danger')).toBeNull()
+        expect(document.querySelector('.host-key-mismatch')).toBeNull()
         expect(document.querySelector('.current-digest')!.textContent).toBe('NEWDIGEST')
-        document.querySelector<HTMLButtonElement>('.modal-footer .btn-primary')!.click()
+        document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')[0].click()
         await expect(ref.result).resolves.toBe(true)
         expect(store).toHaveBeenCalledWith({ host: 'h', port: 22, type: 'ssh-ed25519' }, 'NEWDIGEST')
     })
 
     it('warns about a changed key and can disconnect', async () => {
         const { ref, store } = await open({ digest: 'OLDDIGEST' })
-        expect(document.querySelector('.alert-danger')).not.toBeNull()
+        expect(document.querySelector('.host-key-mismatch')).not.toBeNull()
         expect(document.querySelector('.known-digest')!.textContent).toBe('OLDDIGEST')
-        const buttons = document.querySelectorAll<HTMLButtonElement>('.modal-footer button')
-        expect(buttons[0].classList.contains('btn-danger')).toBe(true)
+        const buttons = document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')
+        expect(buttons[0].dataset.variant).toBe('destructive')
         buttons[2].click()
         await expect(ref.result).resolves.toBe(false)
         expect(store).not.toHaveBeenCalled()
@@ -72,24 +72,24 @@ describe('HostKeyPromptModal', () => {
 
     it('warns when the host offers a key of a type it never used before', async () => {
         const { ref, store } = await open(null, [{ type: 'rsa-sha2-512', digest: 'RSADIGEST' }])
-        expect(document.querySelector('.alert-danger')).not.toBeNull()
+        expect(document.querySelector('.host-key-mismatch')).not.toBeNull()
         expect(document.querySelector('.known-digest')!.textContent).toBe('RSADIGEST')
-        expect(document.querySelector('.modal-body .badge.text-bg-danger')!.textContent).toBe('rsa-sha2-512')
-        expect(document.querySelectorAll<HTMLButtonElement>('.modal-footer button')[0].classList.contains('btn-danger')).toBe(true)
-        document.querySelectorAll<HTMLButtonElement>('.modal-footer button')[2].click()
+        expect(document.querySelector('.tabby-modal-body .known-key-type')!.textContent).toBe('rsa-sha2-512')
+        expect(document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')[0].dataset.variant).toBe('destructive')
+        document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')[2].click()
         await expect(ref.result).resolves.toBe(false)
         expect(store).not.toHaveBeenCalled()
     })
 
     it('does not warn about other key types when this type is already known', async () => {
         await open({ digest: 'NEWDIGEST' }, [{ type: 'rsa-sha2-512', digest: 'RSADIGEST' }])
-        expect(document.querySelector('.alert-danger')).toBeNull()
+        expect(document.querySelector('.host-key-mismatch')).toBeNull()
         expect(document.querySelector('.known-digest')).toBeNull()
     })
 
     it('accepts once without saving', async () => {
         const { ref, store } = await open({ digest: 'OLDDIGEST' })
-        document.querySelectorAll<HTMLButtonElement>('.modal-footer button')[1].click()
+        document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')[1].click()
         await expect(ref.result).resolves.toBe(true)
         expect(store).not.toHaveBeenCalled()
     })
@@ -100,7 +100,7 @@ describe('SFTP modals', () => {
         mounted = mount(() => <ModalHost />)
         const ref = mounted.injector.get(ModalService).open(SFTPCreateDirectoryModal)
         await settle(10)
-        const input = document.querySelector<HTMLInputElement>('.modal input')!
+        const input = document.querySelector<HTMLInputElement>('.tabby-modal input')!
         typeInto(input, 'newdir')
         input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
         await expect(ref.result).resolves.toBe('newdir')
@@ -134,35 +134,36 @@ describe('SSHPortForwardingConfig', () => {
             { type: PortForwardType.Dynamic, host: '127.0.0.1', port: 1080, targetAddress: '', targetPort: 0, description: '' },
         ]
         mounted = mount(() => <SSHPortForwardingConfig model={model} onForwardAdded={fw => added.push(fw)} onForwardRemoved={fw => removed.push(fw)} />)
-        const items = mounted.container.querySelectorAll('.list-group-item')
+        const items = mounted.container.querySelectorAll('.port-forward')
         expect(items.length).toBe(2)
         expect(items[0].textContent).toContain('db:5432')
         expect(items[0].textContent).toContain('database')
         expect(items[1].textContent).toContain('SOCKS proxy')
 
-        const remote = mounted.container.querySelector<HTMLInputElement>('#newForwardTypeRemote')!
-        remote.click()
+        // Local, Remote, Dynamic
+        const typeButton = (index: number) => mounted!.container.querySelectorAll<HTMLButtonElement>('.port-forward-type button')[index]
+        typeButton(1).click()
         flush()
-        const inputs = mounted.container.querySelectorAll<HTMLInputElement>('.input-group input')
+        const inputs = mounted.container.querySelectorAll<HTMLInputElement>('.port-forward-fields input')
         typeInto(inputs[1], '2222')
         typeInto(inputs[3], '22')
-        mounted.container.querySelector<HTMLButtonElement>('.btn-primary')!.click()
+        mounted.container.querySelector<HTMLButtonElement>('.port-forward-add')!.click()
         flush()
         expect(added).toEqual([{ type: PortForwardType.Remote, host: '127.0.0.1', port: 2222, targetAddress: '127.0.0.1', targetPort: 22, description: '' }])
         // the form is reset
-        expect(mounted.container.querySelector<HTMLInputElement>('#newForwardTypeLocal')!.checked).toBe(true)
+        expect(typeButton(0).getAttribute('aria-pressed')).toBe('true')
 
         // dynamic forwards have no target fields
-        mounted.container.querySelector<HTMLInputElement>('#newForwardTypeDynamic')!.click()
+        typeButton(2).click()
         flush()
-        expect(mounted.container.querySelectorAll('.input-group')[0].querySelectorAll('input').length).toBe(2)
+        expect(mounted.container.querySelector('.port-forward-fields')!.querySelectorAll('input').length).toBe(2)
 
-        mounted.container.querySelector<HTMLButtonElement>('.list-group-item button')!.click()
+        mounted.container.querySelector<HTMLButtonElement>('.port-forward button')!.click()
         flush()
         expect(removed).toEqual([model[0]])
         // the removed forward is put back in the form for editing
-        expect(mounted.container.querySelector<HTMLInputElement>('#newForwardTypeLocal')!.checked).toBe(true)
-        expect(mounted.container.querySelectorAll<HTMLInputElement>('.input-group input')[2].value).toBe('db')
+        expect(typeButton(0).getAttribute('aria-pressed')).toBe('true')
+        expect(mounted.container.querySelectorAll<HTMLInputElement>('.port-forward-fields input')[2].value).toBe('db')
     })
 })
 
@@ -190,14 +191,14 @@ describe('KeyboardInteractiveAuthPanel', () => {
             { provide: PlatformService, useValue: { openExternal } },
         ])
         await settle()
-        const input = mounted.container.querySelector<HTMLInputElement>('input.form-control')!
+        const input = mounted.container.querySelector<HTMLInputElement>('input.ki-response')!
         expect(input.type).toBe('password')
         expect(input.value).toBe('saved')
         expect(prompt.responses[0]).toBe('saved')
 
         mounted.container.querySelector<HTMLInputElement>('input[type=checkbox]')!.click()
         flush()
-        mounted.container.querySelector<HTMLButtonElement>('.btn-primary')!.click()
+        mounted.container.querySelector<HTMLButtonElement>('.ki-next')!.click()
         flush()
         expect(savePassword).toHaveBeenCalledWith(expect.anything(), 'saved')
         expect(input.type).toBe('text')
@@ -205,7 +206,7 @@ describe('KeyboardInteractiveAuthPanel', () => {
         expect(openExternal).toHaveBeenCalledWith('https://otp.example.com')
 
         typeInto(input, '123456')
-        expect(mounted.container.querySelector('.btn-primary')!.textContent).toBe('Finish')
+        expect(mounted.container.querySelector('.ki-next')!.textContent).toBe('Finish')
         input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
         await expect(prompt.promise).resolves.toEqual(['saved', '123456'])
         expect(done).toHaveBeenCalled()
@@ -262,7 +263,7 @@ describe('SFTPPanel', () => {
         const names = () => [...mounted!.container.querySelectorAll('.sftp-item .name')].map(x => x.textContent)
         // directories first, then by name
         expect(names()).toEqual(['docs', 'a.png', 'b.txt'])
-        expect([...mounted.container.querySelectorAll('.breadcrumb-item')].map(x => x.textContent)).toEqual(['SFTP', 'home', 'u'])
+        expect([...mounted.container.querySelectorAll('.sftp-breadcrumb-item')].map(x => x.textContent)).toEqual(['SFTP', 'home', 'u'])
         expect(mounted.container.querySelector('.sftp-item .mode')!.textContent).toBe('  drwxr-xr-x')
         expect(mounted.container.querySelectorAll('.sftp-item')[1].querySelector('.size')!.textContent).toBe('2.05 kB')
         expect(mounted.container.querySelector('.sftp-item i')!.className).toContain('nf-fa-folder')
@@ -306,14 +307,14 @@ describe('SFTPPanel', () => {
         typeInto(mounted.container.querySelector<HTMLInputElement>('.filter-bar input')!, 'ET')
         expect(names()).toEqual(['beta'])
         typeInto(mounted.container.querySelector<HTMLInputElement>('.filter-bar input')!, 'zzz')
-        expect(mounted.container.querySelector('.alert-info.text-center')).not.toBeNull()
+        expect(mounted.container.querySelector('.sftp-no-matches')).not.toBeNull()
         keydown(mounted.container.querySelector<HTMLInputElement>('.filter-bar input')!, 'Escape')
         flush()
         expect(mounted.container.querySelector('.filter-bar')).toBeNull()
         expect(names()).toEqual(['alpha', 'beta', 'gamma'])
 
         // edit the path by double click, go somewhere unreadable, land back
-        mounted.container.querySelector<HTMLElement>('.breadcrumb')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        mounted.container.querySelector<HTMLElement>('.sftp-breadcrumb')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
         flush()
         const pathInput = mounted.container.querySelector<HTMLInputElement>('.header input')!
         expect(pathInput.value).toBe('/')

@@ -2,15 +2,15 @@ import deepClone from 'clone-deep'
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    ConfigService, Dropdown, HostAppService, ModalService, Nav, Platform, PlatformService, ProfileProvider, ProfilesService,
+    Badge, Button, Card, ConfigService, Dropdown, HostAppService, Input, ModalService, NativeSelect, Platform, PlatformService, ProfileProvider, ProfilesService,
     QuickConnectProfileProvider, SelectorService, Toggle, TranslateService, useService, useServices, useSubscription,
-    useTranslate, _,
+    Tabs, TabsContent, TabsList, TabsTrigger, buttonVariants, useTranslate, _,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     ProfileIcon,
 } from 'tabby-core'
 import { EditProfileModal, type DefaultsMode } from './editProfileModal.component'
 import { EditProfileGroupModal, type EditProfileGroupModalComponentResult } from './editProfileGroupModal.component'
-import { FormLine, numberValue } from './settingsForm'
+import { FormLine, SearchField, SettingsHeading, numberValue } from './settingsForm'
 import './profilesSettingsTab.component.scss'
 
 _('Filter')
@@ -47,11 +47,11 @@ function sortProfileGroups<G extends PartialProfileGroup<ProfileGroup>> (groups:
     return result
 }
 
-const TYPE_COLORS: Record<string, string> = {
+const TYPE_COLORS: Record<string, 'secondary'|'success'|'info'|'default'|'warning'> = {
     ssh: 'secondary',
     serial: 'success',
     telnet: 'info',
-    'split-layout': 'primary',
+    'split-layout': 'default',
 }
 
 /**
@@ -319,22 +319,22 @@ export function ProfilesSettingsTab (): JSX.Element {
     const ProfileRow = (rowProps: { profile: PartialProfile<Profile> }): JSX.Element => {
         const profile = rowProps.profile
         return <div
-            class={['collapse-item d-flex align-items-center p-1 ps-4', { 'list-group-item-action': !profile.isBuiltin }]}
+            class={['collapse-item tw:flex tw:items-center tw:p-1 tw:ps-6', { 'tw:cursor-default': !!profile.isBuiltin }]}
             data-profile-id={profile.id}
             onClick={() => { if (!profile.isBuiltin) { editProfile(profile) } }}
         >
-            <ProfileIcon class='ms-1' icon={profile.icon} color={profile.color} />
-            <span class='ms-3 no-wrap'>{profile.name}</span>
-            <div class='text-muted no-wrap ms-2'>{getDescription(profile)}</div>
-            <div class='me-auto' />
+            <ProfileIcon class='tw:ms-1' icon={profile.icon} color={profile.color} />
+            <span class='tw:ms-4 no-wrap'>{profile.name}</span>
+            <div class='tw:text-muted-foreground no-wrap tw:ms-2'>{getDescription(profile)}</div>
+            <div class='tw:me-auto' />
             <Show when={!profile.isTemplate}>
-                <button class='btn btn-link hover-reveal ms-1' aria-label={t('Launch')} onClick={e => { e.stopPropagation(); launchProfile(profile) }}>
+                <Button variant='ghost' size='icon' class='hover-reveal tw:ms-1' aria-label={t('Launch')} onClick={e => { e.stopPropagation(); launchProfile(profile) }}>
                     <i class='nf nf-fa-play' />
-                </button>
+                </Button>
             </Show>
-            <div class='ms-1 hover-reveal' onClick={e => e.stopPropagation()}>
+            <div class='tw:ms-1 hover-reveal' onClick={e => e.stopPropagation()}>
                 <Dropdown placement='bottom-end'>
-                    <Dropdown.Toggle class='btn btn-link ms-1' aria-label={t('Options')}>
+                    <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon', class: 'tw:ms-1' })} aria-label={t('Options')}>
                         <i class='nf nf-fw nf-fa-ellipsis_vertical' />
                     </Dropdown.Toggle>
                     <Dropdown.Menu>
@@ -363,9 +363,11 @@ export function ProfilesSettingsTab (): JSX.Element {
                     </Dropdown.Menu>
                 </Dropdown>
             </div>
-            <div class={`ms-1 badge text-bg-${getTypeColorClass(profile)}`}>{getTypeLabel(profile)}</div>
+            <Show when={getTypeLabel(profile)}>
+                <Badge class='tw:ms-1' variant={getTypeColorClass(profile)}>{getTypeLabel(profile)}</Badge>
+            </Show>
             <Show when={isProfileBlacklisted(profile)}>
-                <div class='ms-1 text-danger nf nf-fa-eye_slash' />
+                <div class='tw:ms-1 tw:text-destructive nf nf-fa-eye_slash' />
             </Show>
         </div>
     }
@@ -373,16 +375,16 @@ export function ProfilesSettingsTab (): JSX.Element {
     const GroupNode = (nodeProps: { group: PartialProfileGroup<CollapsableProfileGroup> }): JSX.Element => {
         const group = nodeProps.group
         return <>
-            <div class='collapse-item d-flex align-items-center p-1' data-group-id={group.id} onClick={() => toggleGroupCollapse(group)}>
-                <ProfileIcon class='ms-1' icon={group.icon ?? (isCollapsed(group) ? 'nf nf-fa-folder_o' : 'nf nf-fa-folder_open_o')} color={group.color} />
-                <span class='ms-3 me-auto'>{group.name || t('Ungrouped')}</span>
+            <div class='collapse-item tw:flex tw:items-center tw:p-1' data-group-id={group.id} onClick={() => toggleGroupCollapse(group)}>
+                <ProfileIcon class='tw:ms-1' icon={group.icon ?? (isCollapsed(group) ? 'nf nf-fa-folder_o' : 'nf nf-fa-folder_open_o')} color={group.color} />
+                <span class='tw:ms-4 tw:me-auto'>{group.name || t('Ungrouped')}</span>
                 <Show when={group.editable && group.name}>
-                    <button class='btn btn-sm btn-link hover-reveal ms-2' aria-label={t('Edit')} onClick={e => { e.stopPropagation(); editProfileGroup(group) }}>
+                    <Button variant='ghost' size='icon' class='hover-reveal tw:ms-2' aria-label={t('Edit')} onClick={e => { e.stopPropagation(); editProfileGroup(group) }}>
                         <i class='nf nf-fa-pencil' />
-                    </button>
-                    <button class='btn btn-sm btn-link hover-reveal ms-2' aria-label={t('Delete')} onClick={e => { e.stopPropagation(); deleteProfileGroup(group) }}>
+                    </Button>
+                    <Button variant='ghost' size='icon' class='hover-reveal' aria-label={t('Delete')} onClick={e => { e.stopPropagation(); deleteProfileGroup(group) }}>
                         <i class='nf nf-fa-trash_can' />
-                    </button>
+                    </Button>
                 </Show>
             </div>
             <Show when={!isCollapsed(group)}>
@@ -392,23 +394,23 @@ export function ProfilesSettingsTab (): JSX.Element {
                     </Show>
                 }</For>
                 <For each={group.children ?? []}>{child =>
-                    <div class='ps-4'><GroupNode group={child} /></div>
+                    <div class='tw:ps-6'><GroupNode group={child} /></div>
                 }</For>
             </Show>
         </>
     }
 
     return <div class='profiles-settings-tab'>
-        <h3 class='mb-3'>{t('Profiles')}</h3>
-        <Nav>
-            <Nav.List class='nav-tabs'>
-                <Nav.Link value='profiles'>{t('Profiles')}</Nav.Link>
-                <Nav.Link value='advanced'>{t('Advanced')}</Nav.Link>
-            </Nav.List>
-            <div class='tab-content'>
-                <Nav.Content value='profiles'>
+        <SettingsHeading class='tw:mb-4'>{t('Profiles')}</SettingsHeading>
+        <Tabs defaultValue='profiles'>
+            <TabsList>
+                <TabsTrigger value='profiles'>{t('Profiles')}</TabsTrigger>
+                <TabsTrigger value='advanced'>{t('Advanced')}</TabsTrigger>
+            </TabsList>
+            <div>
+                <TabsContent value='profiles'>
                     <FormLine title={t('Default profile for new tabs')}>
-                        <select class='form-control' data-testid='default-profile' onChange={e => {
+                        <NativeSelect data-testid='default-profile' onChange={e => {
                             config.store.terminal.profile = e.currentTarget.value
                             config.save()
                         }}>
@@ -424,18 +426,14 @@ export function ProfilesSettingsTab (): JSX.Element {
                                     <option value={profile.id} selected={config.store.terminal.profile === profile.id}>{profile.name}</option>
                                 }</For>
                             </optgroup>
-                        </select>
+                        </NativeSelect>
                     </FormLine>
 
-                    <div class='d-flex mb-3'>
-                        <div class='input-group'>
-                            <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
-                            <input class='form-control' type='search' placeholder={t('Filter')}
-                                value={filter()} onInput={e => setFilter(e.currentTarget.value)} />
-                        </div>
-                        <div class='d-inline-block flex-shrink-0 ms-3'>
+                    <div class='tw:flex tw:items-center tw:gap-3 tw:mb-3'>
+                        <SearchField placeholder={t('Filter')} value={filter()} onInput={setFilter} />
+                        <div class='tw:shrink-0'>
                             <Dropdown placement='bottom-end'>
-                                <Dropdown.Toggle class='btn btn-primary' caret data-testid='new-menu'>
+                                <Dropdown.Toggle class={buttonVariants()} caret data-testid='new-menu'>
                                     <i class='nf nf-fw nf-fa-plus' />
                                     <span>{t('New')}</span>
                                 </Dropdown.Toggle>
@@ -453,15 +451,15 @@ export function ProfilesSettingsTab (): JSX.Element {
                         </div>
                     </div>
 
-                    <div class='d-flex flex-column my-3 p-2 collapse-container'>
+                    <Card class='tw:flex tw:flex-col tw:gap-0.5 tw:my-3 tw:p-1.5'>
                         <For each={rootGroups()}>{group => <GroupNode group={group} />}</For>
-                    </div>
-                </Nav.Content>
+                    </Card>
+                </TabsContent>
 
-                <Nav.Content value='advanced'>
+                <TabsContent value='advanced'>
                     <Show when={config.store.profiles.length > 0}>
                         <FormLine class='content-box' title={t('Show recent profiles in selector')} description={t('Set to 0 to disable recent profiles')}>
-                            <input class='form-control' type='number' min='0' step='1'
+                            <Input type='number' min='0' step='1'
                                 value={config.store.terminal.showRecentProfiles}
                                 onInput={e => {
                                     const v = numberValue(e.currentTarget)
@@ -481,44 +479,44 @@ export function ProfilesSettingsTab (): JSX.Element {
 
                     <Show when={hostApp.platform === Platform.Windows}>
                         <FormLine class='content-box' title={t('Terminal identification')} description={t('How Tabby presents itself through environment vars')}>
-                            <select class='form-control' onChange={e => {
+                            <NativeSelect onChange={e => {
                                 config.store.terminal.identification = e.currentTarget.value
                                 config.save()
                             }}>
                                 <option value='wt' selected={config.store.terminal.identification === 'wt'}>Windows Terminal</option>
                                 <option value='cygwin' selected={config.store.terminal.identification === 'cygwin'}>Cygwin</option>
-                            </select>
+                            </NativeSelect>
                         </FormLine>
                     </Show>
 
                     <FormLine title={t('Default "Connect to" type')} description={t('Default connection type used by quick connect feature (ex. SSH, Telnet)')}>
-                        <select class='form-control' onChange={e => {
+                        <NativeSelect onChange={e => {
                             config.store.defaultQuickConnectProvider = e.currentTarget.value
                             config.save()
                         }}>
                             <For each={quickConnectProviders}>{provider =>
                                 <option value={provider.id} selected={config.store.defaultQuickConnectProvider === provider.id}>{provider.name}</option>
                             }</For>
-                        </select>
+                        </NativeSelect>
                     </FormLine>
 
                     <FormLine class='content-box' title={t('Default profile settings')} description={t('These apply to all profiles of a given type')} />
 
-                    <div class='list-group mt-3 mb-3 content-box'>
+                    <Card class='tw:flex tw:flex-col tw:my-3 tw:p-1.5 content-box'>
                         <For each={profileProviders}>{provider =>
-                            <a class='list-group-item list-group-item-action d-flex align-items-center' data-provider-id={provider.id}
+                            <div class='tw:flex tw:items-center tw:h-9 tw:px-3 tw:rounded-md tw:cursor-pointer tw:hover:bg-accent' data-provider-id={provider.id}
                                 onClick={() => editDefaults(provider)}>
                                 {t(provider.name)}
-                                <div class='me-auto' />
-                                <button class='btn btn-link hover-reveal ms-1' aria-label={t('Restore settings to defaults ?')}
+                                <div class='tw:me-auto' />
+                                <Button variant='ghost' size='icon' class='hover-reveal tw:ms-1' aria-label={t('Restore settings to defaults ?')}
                                     onClick={e => { e.stopPropagation(); deleteDefaults(provider) }}>
                                     <i class='nf nf-fa-trash_arrow_up' />
-                                </button>
-                            </a>
+                                </Button>
+                            </div>
                         }</For>
-                    </div>
-                </Nav.Content>
+                    </Card>
+                </TabsContent>
             </div>
-        </Nav>
+        </Tabs>
     </div>
 }

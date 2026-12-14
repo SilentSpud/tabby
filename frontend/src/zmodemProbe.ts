@@ -94,7 +94,7 @@ export async function runZmodemProbe (injector: Injector, env?: ProbeEnv): Promi
         tab.output$.subscribe((s: string) => { output += s })
         // The host key prompt only shows for a host not in knownHosts yet
         await waitFor('ssh session open', () => {
-            [...document.querySelectorAll<HTMLButtonElement>('.modal-footer button')].find(b => /once/i.test(b.textContent ?? ''))?.click()
+            [...document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')].find(b => /once/i.test(b.textContent ?? ''))?.click()
             return tab.session?.open
         }, 20000)
         await run('echo zm-$((6*7))', /zm-42/)

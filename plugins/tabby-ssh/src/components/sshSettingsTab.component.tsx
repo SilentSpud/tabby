@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { Backend, ConfigService, HostAppService, Platform, Toggle, useService, useTranslate } from 'tabby-core'
+import { Alert, Backend, ConfigService, HostAppService, Input, NativeSelect, Platform, Toggle, useService, useTranslate } from 'tabby-core'
 import { X11Socket } from '../session/x11'
 
 /**
@@ -27,7 +27,7 @@ export function SSHSettingsTab () {
     const isWeb = hostApp.platform === Platform.Web
 
     return <div class='content-box ssh-settings-tab'>
-        <h3>SSH</h3>
+        <h3 class='tw:mb-4'>SSH</h3>
 
         <div class='form-line'>
             <div class='header'>
@@ -49,9 +49,8 @@ export function SSHSettingsTab () {
                     <div class='title'>{t('WinSCP path')}</div>
                     <div class='description'>{t('When WinSCP is detected, you can launch an SCP session from the context menu.')}</div>
                 </div>
-                <input
-                    class='form-control'
-                    type='text'
+                <Input
+                    class='tw:w-1/3'
                     placeholder='Auto-detect'
                     value={ssh().winSCPPath ?? ''}
                     onInput={e => set('winSCPPath', e.currentTarget.value || null)}
@@ -63,11 +62,11 @@ export function SSHSettingsTab () {
                     <div class='title'>{t('Agent type')}</div>
                     <div class='description'>{t('Forces a specific SSH agent connection type.')}</div>
                 </div>
-                <select class='form-control' onChange={e => set('agentType', e.currentTarget.value)}>
+                <NativeSelect class='tw:w-1/3' onChange={e => set('agentType', e.currentTarget.value)}>
                     <option value='auto' selected={ssh().agentType === 'auto'}>{t('Automatic')}</option>
                     <option value='pageant' selected={ssh().agentType === 'pageant'}>Pageant</option>
                     <option value='pipe' selected={ssh().agentType === 'pipe'}>Named pipe</option>
-                </select>
+                </NativeSelect>
             </div>
         </Show>
 
@@ -77,9 +76,8 @@ export function SSHSettingsTab () {
                     <div class='title'>{t('Agent pipe path')}</div>
                     <div class='description'>{t('Sets the SSH agent\'s named pipe path.')}</div>
                 </div>
-                <input
-                    class='form-control'
-                    type='text'
+                <Input
+                    class='tw:w-1/3'
                     placeholder='Default: \\.\pipe\openssh-ssh-agent'
                     value={ssh().agentPath ?? ''}
                     onInput={e => set('agentPath', e.currentTarget.value || null)}
@@ -93,9 +91,8 @@ export function SSHSettingsTab () {
                     <div class='title'>{t('Override X11 display')}</div>
                     <div class='description'>{t('Path or address of the local X11 socket')}</div>
                 </div>
-                <input
-                    class='form-control'
-                    type='text'
+                <Input
+                    class='tw:w-1/3'
                     placeholder={defaultX11Display()}
                     value={ssh().x11Display ?? ''}
                     onInput={e => set('x11Display', e.currentTarget.value || null)}
@@ -104,9 +101,9 @@ export function SSHSettingsTab () {
         </Show>
 
         <Show when={isWeb}>
-            <div class='alert alert-info'>{t('In the browser, SSH connections are encrypted end to end in this page and only relayed by the connection gateway. Agent authentication, agent and X11 forwarding, port forwarding and proxy commands need the desktop app.')}</div>
+            <Alert variant='info'>{t('In the browser, SSH connections are encrypted end to end in this page and only relayed by the connection gateway. Agent authentication, agent and X11 forwarding, port forwarding and proxy commands need the desktop app.')}</Alert>
         </Show>
 
-        <div class='alert alert-info'>{t('SSH connection management is now done through the "Profiles & connections" tab')}</div>
+        <Alert variant='info'>{t('SSH connection management is now done through the "Profiles & connections" tab')}</Alert>
     </div>
 }

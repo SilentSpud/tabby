@@ -1,5 +1,7 @@
 import { For, Show, createEffect, createSignal, omit, onCleanup, untrack } from 'solid-js'
 import { Portal } from '@solidjs/web'
+import { ITEM, MENU } from './dropdown'
+import { cn } from './solidui/utils'
 import type { JSX } from '@solidjs/web'
 import { attachFloating } from './floating'
 
@@ -46,7 +48,7 @@ export interface TypeaheadProps<T> extends Omit<JSX.InputHTMLAttributes<HTMLInpu
  *
  * ```tsx
  * <Typeahead
- *     class='form-control'
+ *     class={inputClass()}
  *     value={host()}
  *     onChange={setHost}
  *     search={term => knownHosts.filter(x => x.includes(term))}
@@ -187,7 +189,7 @@ export function Typeahead<T> (props: TypeaheadProps<T>): JSX.Element {
                     }}
                     id={id}
                     role='listbox'
-                    class={['dropdown-menu', 'show', 'tabby-typeahead', props.popupClass]}
+                    class={cn(MENU, 'tabby-typeahead', props.popupClass)}
                 >
                     <For each={results()}>
                         {(item, index) => <button
@@ -195,7 +197,7 @@ export function Typeahead<T> (props: TypeaheadProps<T>): JSX.Element {
                             id={`${id}-${index()}`}
                             role='option'
                             aria-selected={index() === active() ? 'true' : 'false'}
-                            class={['dropdown-item', { active: index() === active() }]}
+                            class={cn(ITEM, index() === active() && 'tw:bg-accent')}
                             onPointerDown={event => event.preventDefault()}
                             onMouseEnter={() => setActive(index())}
                             onClick={() => pick(item)}

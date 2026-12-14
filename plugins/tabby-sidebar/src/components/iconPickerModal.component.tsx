@@ -1,13 +1,11 @@
 import './iconPickerModal.component.scss'
-import { createSignal, For, onCleanup, Show } from 'solid-js'
-import { Portal } from '@solidjs/web'
-import { ConfigService, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
+import { createSignal, For, Show } from 'solid-js'
+import { Button, ConfigService, ContextMenuItem, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, PartialProfile, PointContextMenu, PartialProfileGroup, Profile, ProfileGroup, ProfilesService, Separator, Textarea, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { loadIconEntries, PickerIcon } from '../icons'
 import { sanitizeSvgIcon } from '../svgSanitizer'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarWorkspace } from '../configProvider'
 import { SidebarPlusI18nService } from '../i18n'
-import { clampInViewport } from '../viewport'
 import { ProfileIcon } from './profileIcon'
 
 const MAX_RECENT_ICONS = 20
@@ -55,18 +53,7 @@ export function IconPickerModal (props: IconPickerModalProps) {
         setIconMenu({ icon, x: event.clientX, y: event.clientY })
     }
 
-    // Closes the favorite menu on any click outside it
-    const onDocumentClick = (event: MouseEvent) => {
-        if (!(event.target as HTMLElement).closest?.('.icon-context-menu')) {
-            setIconMenu(null)
-        }
-    }
-    document.addEventListener('click', onDocumentClick)
-    onCleanup(() => document.removeEventListener('click', onDocumentClick))
-
-    const toggleFavoriteIcon = (icon: string, event: Event) => {
-        event.preventDefault()
-        event.stopPropagation()
+    const toggleFavoriteIcon = (icon: string) => {
         config.store.sidebarPlus ??= {}
         const favorites: string[] = [...favoriteIcons()]
         const index = favorites.indexOf(icon)
@@ -182,31 +169,17 @@ export function IconPickerModal (props: IconPickerModalProps) {
             </Show>
         </a>
 
-    // The favorite menu is a nested floating element: clamped to the window
-    // once rendered at its real size.
-    const placeMenu = (el: HTMLElement) => {
-        setTimeout(() => {
-            const menu = iconMenu()
-            if (!menu || !el.isConnected) {
-                return
-            }
-            const { x, y } = clampInViewport(el, menu.x, menu.y)
-            el.style.left = `${x}px`
-            el.style.top = `${y}px`
-        })
-    }
-
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title'>{t('Choose an icon')}</h5>
-            <button class='btn-close' onClick={close} />
-        </div>
-        <div class='modal-body icon-picker-modal'>
+        <ModalHeader>
+            <ModalTitle>{t('Choose an icon')}</ModalTitle>
+            <ModalCloseButton onClick={close} />
+        </ModalHeader>
+        <ModalBody class='icon-picker-modal'>
             <Show when={props.workspace?.icon}>
-                <a class='small d-block mb-1' href='#' onClick={e => { e.preventDefault(); void clearWorkspaceIcon() }}>{t('Remove the icon')}</a>
+                <a class='tw:block tw:mb-1 tw:text-sm tw:text-primary tw:underline' href='#' onClick={e => { e.preventDefault(); void clearWorkspaceIcon() }}>{t('Remove the icon')}</a>
             </Show>
             <Show when={!iconQuery()}>
-                <div class='text-muted small'>{t('Favorites')}</div>
+                <div class='tw:text-muted-foreground tw:text-sm'>{t('Favorites')}</div>
                 <Show when={favoriteIcons().length} fallback={
                     <div class='icon-picker-empty'>{t('Right-click an icon: "Add to favorites"')}</div>
                 }>
@@ -215,13 +188,13 @@ export function IconPickerModal (props: IconPickerModalProps) {
                     </div>
                 </Show>
                 <Show when={recentIcons().length}>
-                    <div class='text-muted small'>{t('Recently used')}</div>
+                    <div class='tw:text-muted-foreground tw:text-sm'>{t('Recently used')}</div>
                     <div class='icon-picker-grid'>
                         <For each={recentIcons()}>{c => <Tile icon={c} title={c} />}</For>
                     </div>
                 </Show>
             </Show>
-            <input class='form-control form-control-sm mb-1 mt-1' type='text'
+            <Input class='tw:h-7 tw:px-2 tw:my-1'
                 value={iconQuery()}
                 placeholder={t('Search (e.g. server, folder, star...)')}
                 onInput={e => void onIconQueryChange(e.currentTarget.value)} />
@@ -230,39 +203,31 @@ export function IconPickerModal (props: IconPickerModalProps) {
                     <For each={iconMatches()}>{e => <Tile icon={e.value} title={e.name} variants={e.variants} />}</For>
                 </div>
             </Show>
-            <hr />
+            <Separator class='tw:my-4' />
             <div class='icon-picker-custom'>
-                <a class='small' href='#' onClick={e => { e.preventDefault(); setShowCustomSvgInput(!showCustomSvgInput()) }}>{t('Import from an SVG...')}</a>
+                <a class='tw:text-sm tw:text-primary tw:underline' href='#' onClick={e => { e.preventDefault(); setShowCustomSvgInput(!showCustomSvgInput()) }}>{t('Import from an SVG...')}</a>
                 <Show when={showCustomSvgInput()}>
-                    <textarea class='form-control form-control-sm mt-1' rows='3'
+                    <Textarea class='tw:mt-1 tw:min-h-0 tw:px-2 tw:py-1' rows='3'
                         value={customSvgText()}
                         placeholder='<svg viewBox="0 0 24 24">...</svg>'
                         onInput={e => setCustomSvgText(e.currentTarget.value)} />
                     <Show when={customSvgError()}>
-                        <div class='text-danger small mt-1'>{customSvgError()}</div>
+                        <div class='tw:text-destructive tw:text-sm tw:mt-1'>{customSvgError()}</div>
                     </Show>
-                    <button class='btn btn-sm btn-secondary mt-1' onClick={() => applyCustomSvg()}>{t('Apply the SVG')}</button>
+                    <Button variant='secondary' size='sm' class='tw:mt-1' onClick={() => applyCustomSvg()}>{t('Apply the SVG')}</Button>
                 </Show>
             </div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-primary' onClick={close}>{t('Close')}</button>
-        </div>
-        {/* Outside the scrolling grids, which would clip it */}
-        <Show when={iconMenu()}>{menu =>
-            <Portal>
-                <div class='icon-context-menu' ref={placeMenu}
-                    style={{ left: `${menu().x}px`, top: `${menu().y}px` }}
-                    onClick={e => e.stopPropagation()}>
-                    <a class='group-context-menu-item' href='#' onClick={e => {
-                        toggleFavoriteIcon(menu().icon, e)
-                        setIconMenu(null)
-                    }}>
-                        <ProfileIcon class='me-2' icon={menu().icon} />
-                        {isFavoriteIcon(menu().icon) ? t('Remove from favorites') : t('Add to favorites')}
-                    </a>
-                </div>
-            </Portal>
+        </ModalBody>
+        <ModalFooter>
+            <Button onClick={close}>{t('Close')}</Button>
+        </ModalFooter>
+        <Show keyed when={iconMenu()}>{menu =>
+            <PointContextMenu x={menu.x} y={menu.y} onClose={() => setIconMenu(null)}>
+                <ContextMenuItem onSelect={() => toggleFavoriteIcon(menu.icon)}>
+                    <ProfileIcon icon={menu.icon} />
+                    {isFavoriteIcon(menu.icon) ? t('Remove from favorites') : t('Add to favorites')}
+                </ContextMenuItem>
+            </PointContextMenu>
         }</Show>
     </>
 }

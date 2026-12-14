@@ -32,9 +32,7 @@ settings-tab {
     }
 
     .link-card {
-        display: flex;
         line-height: 1;
-        align-items: center;
     }
 
     .settings-content {
@@ -42,35 +40,23 @@ settings-tab {
         min-height: 0;
         flex: 1 0 0;
 
-        > .nav {
+        > .settings-nav {
             padding: 20px 10px;
             width: 222px;
             flex: none;
             overflow-y: auto;
-            flex-wrap: nowrap;
-
-            > .nav-link {
-                text-align: left;
-                border: none;
-                background: none;
-            }
-
-            > .nav-link.active {
-                background: var(--bs-nav-pills-link-active-bg);
-            }
         }
 
-        > .tab-content {
+        > .settings-panes {
             flex: auto;
             padding: 20px 0;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
 
-            > .tab-pane {
+            > .settings-pane {
                 padding: 0 30px;
                 min-height: 100%;
-                display: block;
 
                 > .settings-tab-body {
                     display: block;
@@ -79,13 +65,13 @@ settings-tab {
                 }
             }
 
-            > .tab-pane.config-file-pane {
+            > .settings-pane.config-file-pane[data-selected] {
                 display: flex;
             }
         }
     }
 
-    .settings-tab.pad-window-controls .settings-content > .nav {
+    .settings-tab.pad-window-controls .settings-content > .settings-nav {
         padding-top: 40px;
     }
 

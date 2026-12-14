@@ -1,10 +1,10 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    ConfigService, DockingService, HostAppService, Platform, PlatformService, Screen, Theme, Toggle,
+    ConfigService, DockingService, HostAppService, NativeSelect, Platform, PlatformService, Screen, Theme, Toggle,
     WIN_BUILD_FLUENT_BG_SUPPORTED, WIN_BUILD_MICA_SUPPORTED, isWindowsBuild, useService, useServices, useSubscription, useTranslate,
 } from 'tabby-core'
-import { FormLine, RadioButtons, createConfigSaver, numberValue } from './settingsForm'
+import { FormLine, RadioButtons, SettingsHeading, createConfigSaver, numberValue } from './settingsForm'
 
 /** "Window" settings page (was `WindowSettingsTabComponent`) */
 export function WindowSettingsTab (): JSX.Element {
@@ -53,18 +53,18 @@ export function WindowSettingsTab (): JSX.Element {
     }
 
     return <div class='content-box'>
-        <h3 class='mb-3'>{t('Window')}</h3>
+        <SettingsHeading class='tw:mb-4'>{t('Window')}</SettingsHeading>
 
         <Show when={themes.length > 1}>
             <FormLine title={t('Theme')}>
-                <select class='form-control' onChange={e => {
+                <NativeSelect onChange={e => {
                     appearance().theme = themes[e.currentTarget.selectedIndex].name
                     saveConfiguration()
                 }}>
                     <For each={themes}>{theme =>
                         <option selected={appearance().theme === theme.name}>{t(theme.name)}</option>
                     }</For>
-                </select>
+                </NativeSelect>
             </FormLine>
         </Show>
 
@@ -151,7 +151,7 @@ export function WindowSettingsTab (): JSX.Element {
                 () => store().minimizeToTray, v => { store().minimizeToTray = v }, () => saveConfiguration())}
         </Show>
 
-        <h3 class='mt-4'>{t('Docking')}</h3>
+        <SettingsHeading class='tw:mt-6'>{t('Docking')}</SettingsHeading>
 
         <Show when={docking}>
             <FormLine title={t('Dock the terminal')} description={t('Snaps the window to a side of the screen')}>
@@ -170,9 +170,8 @@ export function WindowSettingsTab (): JSX.Element {
         </Show>
 
         <Show when={dockEnabled()}>
-            <FormLine class='ms-5' title={t('Display on')} description={t('Snaps the window to a side of the screen')}>
+            <FormLine class='tw:ms-12' title={t('Display on')} description={t('Snaps the window to a side of the screen')}>
                 <RadioButtons
-                    class=''
                     value={appearance().dockScreen}
                     options={[
                         { value: 'current', label: t('Current') },
@@ -182,8 +181,8 @@ export function WindowSettingsTab (): JSX.Element {
                 />
             </FormLine>
             {toggleLine(t('Dock always on top'), t('Keep docked terminal always on top'),
-                () => appearance().dockAlwaysOnTop, v => { appearance().dockAlwaysOnTop = v }, dock, 'ms-5')}
-            <FormLine class='ms-5' title={t('Docked terminal size')} description={t('Window dimension away from the edge')}>
+                () => appearance().dockAlwaysOnTop, v => { appearance().dockAlwaysOnTop = v }, dock, 'tw:ms-12')}
+            <FormLine class='tw:ms-12' title={t('Docked terminal size')} description={t('Window dimension away from the edge')}>
                 <input
                     type='range'
                     min='0.05'
@@ -194,7 +193,7 @@ export function WindowSettingsTab (): JSX.Element {
                     onChange={dock}
                 />
             </FormLine>
-            <FormLine class='ms-5' title={t('Docked terminal space')} description={t('Window dimension along the edge')}>
+            <FormLine class='tw:ms-12' title={t('Docked terminal space')} description={t('Window dimension along the edge')}>
                 <input
                     type='range'
                     min='0.2'
@@ -206,10 +205,10 @@ export function WindowSettingsTab (): JSX.Element {
                 />
             </FormLine>
             {toggleLine(t('Hide window on focus loss'), t('Hides the docked terminal when you click away.'),
-                () => appearance().dockHideOnBlur, v => { appearance().dockHideOnBlur = v }, () => saveConfiguration(), 'ms-5')}
+                () => appearance().dockHideOnBlur, v => { appearance().dockHideOnBlur = v }, () => saveConfiguration(), 'tw:ms-12')}
         </Show>
 
-        <h3 class='mt-4'>{t('Tabs')}</h3>
+        <SettingsHeading class='tw:mt-6'>{t('Tabs')}</SettingsHeading>
 
         <FormLine title={t('Tabs location')}>
             <RadioButtons
@@ -250,7 +249,7 @@ export function WindowSettingsTab (): JSX.Element {
             <Show when={store().terminal.hideCloseButtonOnInactiveTabs}>
                 {toggleLine(t('Double-click to close inactive tabs'),
                     t('Double-clicking the spot where the close button is hidden closes the tab, instead of opening the rename dialog. Double-clicking the rest of the tab still renames it. If "Ask before closing a tab" is on, it asks first.'),
-                    () => store().terminal.doubleClickClosesInactiveTabs, v => { store().terminal.doubleClickClosesInactiveTabs = v }, save, 'ms-5')}
+                    () => store().terminal.doubleClickClosesInactiveTabs, v => { store().terminal.doubleClickClosesInactiveTabs = v }, save, 'tw:ms-12')}
             </Show>
         </Show>
         {toggleLine(t('Ask before closing a tab'),
@@ -259,7 +258,7 @@ export function WindowSettingsTab (): JSX.Element {
         {toggleLine(t('Close the window after closing the last tab'), undefined,
             () => appearance().lastTabClosesWindow, v => { appearance().lastTabClosesWindow = v }, save)}
 
-        <h3 class='mt-4'>{t('Panes')}</h3>
+        <SettingsHeading class='tw:mt-6'>{t('Panes')}</SettingsHeading>
 
         <FormLine title={t('Pane resize step')} description={t('For keyboard shortcuts')}>
             <input
@@ -274,7 +273,7 @@ export function WindowSettingsTab (): JSX.Element {
         {toggleLine(t('Focus follows mouse'), t('Moving the mouse over an inactive pane will cause it to activate'),
             () => store().terminal.focusFollowsMouse, v => { store().terminal.focusFollowsMouse = v }, saveAndRestart)}
 
-        <h3 class='mt-4'>{t('Hacks')}</h3>
+        <SettingsHeading class='tw:mt-6'>{t('Hacks')}</SettingsHeading>
 
         <Show when={!isPlatform(Platform.Web)}>
             {toggleLine(t('Disable GPU acceleration'), t('Tick this if you\'re experiencing aliasing, ghosting or other visual issues'),

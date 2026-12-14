@@ -6,7 +6,7 @@ import {
 } from 'tabby-core'
 import { mount, settle, keydown } from '../../../../plugins/tabby-core/src/ui/test-utils'
 import {
-    TabbyWebSettingsTab, TabbyWebSettingsTabProvider, WEB_CONNECTOR, WebBackend, WebPlatformService, createWebPlatform, detectConfigPlatform, resolveWebConnector, showContextMenu,
+    TabbyWebSettingsTab, TabbyWebSettingsTabProvider, WEB_CONNECTOR, WebBackend, WebPlatformService, createWebPlatform, detectConfigPlatform, resolveWebConnector,
     type WebConnector, type WebConnectorSocket,
 } from './index'
 
@@ -286,67 +286,6 @@ describe('web platform plugin', () => {
 
         dispose()
         container.remove()
-    })
-})
-
-describe('context menu', () => {
-    it('renders items, separators, checks and submenus, and runs the clicked item', async () => {
-        const clicked: string[] = []
-        showContextMenu([
-            { label: 'Copy', click: () => clicked.push('copy') },
-            { type: 'separator' },
-            { label: 'Disabled', enabled: false, click: () => clicked.push('disabled') },
-            { label: 'Wrap', type: 'checkbox', checked: true, click: () => clicked.push('wrap') },
-            { label: 'More', submenu: [{ label: 'Nested', click: () => clicked.push('nested') }] },
-        ], { x: 10, y: 20 })
-        await settle()
-        const menu = document.querySelector<HTMLElement>('.context-menu.show')!
-        expect(menu.style.left).toBe('10px')
-        expect(menu.querySelectorAll('.dropdown-divider')).toHaveLength(1)
-        const items = [...menu.querySelectorAll<HTMLButtonElement>('.dropdown-item')]
-        expect(items.map(x => x.textContent?.trim())).toEqual(['Copy', 'Disabled', 'Wrap', 'More', 'Nested'])
-        expect(items[1].disabled).toBe(true)
-        expect(items[2].querySelector('.nf-fa-check')).not.toBeNull()
-
-        items[3].dispatchEvent(new MouseEvent('mouseenter'))
-        items[3].parentElement!.dispatchEvent(new MouseEvent('mouseenter'))
-        expect(items[4].closest('.dropdown-menu')!.classList.contains('show')).toBe(true)
-        items[4].click()
-        await settle()
-        expect(clicked).toEqual(['nested'])
-        expect(document.querySelector('.context-menu')).toBeNull()
-    })
-
-    it('closes on Escape and on clicks outside, and replaces an open menu', async () => {
-        showContextMenu([{ label: 'One' }])
-        await settle()
-        showContextMenu([{ label: 'Two' }])
-        await settle()
-        expect(document.querySelectorAll('.context-menu.show')).toHaveLength(1)
-        expect(document.querySelector('.context-menu')!.textContent).toContain('Two')
-
-        keydown(document.body, 'Escape')
-        await settle()
-        expect(document.querySelector('.context-menu')).toBeNull()
-
-        showContextMenu([{ label: 'Three' }])
-        await settle()
-        document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-        await settle()
-        expect(document.querySelector('.context-menu')).toBeNull()
-    })
-
-    it('moves focus with the arrow keys', async () => {
-        showContextMenu([{ label: 'A' }, { label: 'B', enabled: false }, { label: 'C' }])
-        await settle()
-        keydown(document.body, 'ArrowDown')
-        expect(document.activeElement?.textContent).toBe('A')
-        keydown(document.activeElement!, 'ArrowDown')
-        expect(document.activeElement?.textContent).toBe('C')
-        keydown(document.activeElement!, 'ArrowDown')
-        expect(document.activeElement?.textContent).toBe('A')
-        keydown(document.body, 'Escape')
-        await settle()
     })
 })
 

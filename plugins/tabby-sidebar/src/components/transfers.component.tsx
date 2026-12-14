@@ -80,10 +80,10 @@ export function SidebarPlusTransfers (): JSX.Element {
         <Show when={transfers.entries.length}>
             <div class='sidebar-plus-transfers'>
                 <a class='transfers-header' href='#' onClick={toggle}>
-                    <div class={['nf nf-fw me-1', { 'nf-fa-chevron_down': !collapsed(), 'nf-fa-chevron_right': collapsed() }]} />
+                    <div class={['nf nf-fw tw:me-1', { 'nf-fa-chevron_down': !collapsed(), 'nf-fa-chevron_right': collapsed() }]} />
                     <span>{t('Transfers')}</span>
                     <span class={['transfers-count', { active: transfers.activeCount > 0 }]} title={transfers.summaryTitle}>{transfers.summary}</span>
-                    <div class='transfer-clear ms-auto' onClick={clear} title={t('Clear the list — running transfers will be cancelled')}>
+                    <div class='transfer-clear tw:ms-auto' onClick={clear} title={t('Clear the list — running transfers will be cancelled')}>
                         <div class='nf nf-fw nf-fa-broom' />
                     </div>
                 </a>
@@ -100,7 +100,7 @@ export function SidebarPlusTransfers (): JSX.Element {
                                 title={e().tooltip}
                             >
                                 <div class={['nf nf-fw transfer-arrow', e().icon]} />
-                                <span class='transfer-name no-wrap me-auto'>{e().name}</span>
+                                <span class='transfer-name no-wrap tw:me-auto'>{e().name}</span>
                                 <Show when={e().otherSession}>
                                     <span class='transfer-session no-wrap' title={t('Belongs to another session ({label})', { label: e().sessionLabel })}>{e().sessionLabel}</span>
                                 </Show>

@@ -78,7 +78,7 @@ export function dragPreview (className: string, icon: string|null|undefined, col
     }
     root.appendChild(iconBox)
     const label = document.createElement('span')
-    label.className = 'ms-2'
+    label.className = 'tw:ms-2'
     label.textContent = name
     root.appendChild(label)
     if (count) {

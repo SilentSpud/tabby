@@ -1,10 +1,12 @@
-import { Component, For, createContext, createSignal, untrack, useContext } from 'solid-js'
+import { Component, For, createContext, createSignal, omit, untrack, useContext } from 'solid-js'
 import { Dialog } from '@kobalte/core/dialog'
 import type { JSX } from '@solidjs/web'
 import { Injectable, Injector, InjectorProvider, Provider, inject, useInjector } from '../di'
+import { cn } from './solidui/utils'
+import { useTranslate } from './i18n'
 
 export interface ModalOptions {
-    /** Bootstrap dialog size */
+    /** Dialog width: 300, 500 (default), 800 or 1140px */
     size?: 'sm' | 'lg' | 'xl'
     /** `'static'`: clicks outside do not dismiss. `false`: no backdrop element. Default `true` */
     backdrop?: boolean | 'static'
@@ -13,9 +15,9 @@ export interface ModalOptions {
     centered?: boolean
     scrollable?: boolean
     fullscreen?: boolean | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'
-    /** Extra class on the `.modal` element (NgbModal `windowClass`) */
+    /** Extra class on the `.tabby-modal` element (NgbModal `windowClass`) */
     windowClass?: string
-    /** Extra class on `.modal-dialog` */
+    /** Extra class on `.tabby-modal-dialog` */
     modalDialogClass?: string
     backdropClass?: string
     /** Injector for the modal subtree; defaults to the one that rendered `<ModalHost>` */
@@ -77,7 +79,7 @@ export function useActiveModal<R = unknown> (): ActiveModal<R> {
 }
 
 /**
- * Opens components as Bootstrap-styled modals on top of Kobalte's Dialog
+ * Opens components as modals on top of Kobalte's Dialog
  * (focus trap, Escape, outside clicks, stacking, aria). Replaces `NgbModal`:
  *
  * ```ts
@@ -185,6 +187,24 @@ export class ModalService {
 
 const BASE_Z_INDEX = 1050
 
+const SIZES = {
+    sm: 'tw:max-w-[300px]',
+    md: 'tw:max-w-[500px]',
+    lg: 'tw:max-w-[800px]',
+    xl: 'tw:max-w-[1140px]',
+}
+
+const FULLSCREEN = 'tw:m-0 tw:h-full tw:w-screen tw:max-w-none tw:[&>.tabby-modal-content]:h-full tw:[&>.tabby-modal-content]:rounded-none tw:[&>.tabby-modal-content]:border-0'
+
+// Tailwind only sees literal class names, so each breakpoint is spelled out
+const FULLSCREEN_BELOW = {
+    sm: 'tw:max-sm:m-0 tw:max-sm:h-full tw:max-sm:w-screen tw:max-sm:max-w-none',
+    md: 'tw:max-md:m-0 tw:max-md:h-full tw:max-md:w-screen tw:max-md:max-w-none',
+    lg: 'tw:max-lg:m-0 tw:max-lg:h-full tw:max-lg:w-screen tw:max-lg:max-w-none',
+    xl: 'tw:max-xl:m-0 tw:max-xl:h-full tw:max-xl:w-screen tw:max-xl:max-w-none',
+    xxl: 'tw:max-2xl:m-0 tw:max-2xl:h-full tw:max-2xl:w-screen tw:max-2xl:max-w-none',
+}
+
 /** Renders the modal stack. Place once near the root, inside `<InjectorProvider>`. */
 export function ModalHost (): JSX.Element {
     const modals = inject(ModalService)
@@ -227,27 +247,25 @@ function ModalWindow (props: { entry: ModalEntry, index: number, hostInjector: I
     >
         <Dialog.Portal>
             {options.backdrop !== false && <div
-                class={['modal-backdrop', 'fade', 'show', options.backdropClass]}
+                class={cn('tabby-modal-backdrop tw:fixed tw:inset-0 tw:bg-black/50', options.backdropClass)}
                 style={{ 'z-index': zIndex() }}
             />}
             <div
-                class={['modal', 'fade', 'show', 'd-block', options.windowClass]}
+                class={cn('tabby-modal tw:fixed tw:inset-0 tw:overflow-y-auto tw:outline-none', options.windowClass)}
                 style={{ 'z-index': zIndex() + 1 }}
                 role='presentation'
             >
-                <div class={[
-                    'modal-dialog',
-                    options.size && `modal-${options.size}`,
+                <div class={cn(
+                    'tabby-modal-dialog tw:relative tw:mx-auto tw:my-7 tw:w-[calc(100%-1rem)]',
+                    SIZES[options.size ?? 'md'],
+                    options.centered && 'tw:flex tw:min-h-[calc(100%-3.5rem)] tw:items-center',
+                    options.scrollable && 'tw:h-[calc(100%-3.5rem)] tw:[&>.tabby-modal-content]:max-h-full tw:[&>.tabby-modal-content]:overflow-hidden tw:[&_.tabby-modal-body]:overflow-y-auto',
+                    options.fullscreen === true && FULLSCREEN,
+                    typeof options.fullscreen === 'string' && FULLSCREEN_BELOW[options.fullscreen],
                     options.modalDialogClass,
-                    {
-                        'modal-dialog-centered': !!options.centered,
-                        'modal-dialog-scrollable': !!options.scrollable,
-                        'modal-fullscreen': options.fullscreen === true,
-                    },
-                    typeof options.fullscreen === 'string' && `modal-fullscreen-${options.fullscreen}-down`,
-                ]}>
+                )}>
                     <Dialog.Content
-                        class='modal-content'
+                        class='tabby-modal-content tw:relative tw:flex tw:w-full tw:flex-col tw:rounded-lg tw:border tw:border-solid tw:border-border tw:bg-background tw:text-foreground tw:shadow-lg tw:outline-none'
                         aria-labelledby={options.ariaLabelledBy}
                         aria-describedby={options.ariaDescribedBy}
                         onEscapeKeyDown={event => {
@@ -283,4 +301,41 @@ function ModalWindow (props: { entry: ModalEntry, index: number, hostInjector: I
             </div>
         </Dialog.Portal>
     </Dialog>
+}
+
+type DivProps = JSX.HTMLAttributes<HTMLDivElement> & { class?: string }
+
+/** Title row of a modal; put a `ModalTitle` and optionally a `ModalCloseButton` in it */
+export function ModalHeader (props: DivProps): JSX.Element {
+    const rest = omit(props, 'class')
+    return <div {...rest} class={cn('tabby-modal-header tw:flex tw:shrink-0 tw:items-center tw:justify-between tw:gap-2 tw:px-4 tw:pb-2 tw:pt-4', props.class)} />
+}
+
+export function ModalTitle (props: JSX.HTMLAttributes<HTMLHeadingElement> & { class?: string }): JSX.Element {
+    const rest = omit(props, 'class')
+    return <h5 {...rest} class={cn('tabby-modal-title tw:m-0 tw:text-lg tw:font-semibold tw:leading-tight', props.class)} />
+}
+
+export function ModalBody (props: DivProps): JSX.Element {
+    const rest = omit(props, 'class')
+    return <div {...rest} class={cn('tabby-modal-body tw:relative tw:flex-auto tw:px-4 tw:py-2', props.class)} />
+}
+
+/** Button row; right-aligned */
+export function ModalFooter (props: DivProps): JSX.Element {
+    const rest = omit(props, 'class')
+    return <div {...rest} class={cn('tabby-modal-footer tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-end tw:gap-2 tw:px-4 tw:pb-4 tw:pt-2', props.class)} />
+}
+
+/** The header's × button; replaces `.btn-close` */
+export function ModalCloseButton (props: { onClick: () => void, class?: string }): JSX.Element {
+    const t = useTranslate()
+    return <button
+        type='button'
+        aria-label={t('Close')}
+        class={cn('tabby-modal-close tw:inline-flex tw:size-7 tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-md tw:border-0 tw:bg-transparent tw:text-foreground tw:opacity-60 tw:hover:bg-accent tw:hover:opacity-100', props.class)}
+        onClick={() => props.onClick()}
+    >
+        <svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M2 2l12 12M14 2L2 14' stroke='currentColor' stroke-width='2' stroke-linecap='round' /></svg>
+    </button>
 }

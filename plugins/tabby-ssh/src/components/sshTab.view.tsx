@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { Dropdown, HostAppService, autofocus, Platform, PlatformService, useService, useTranslate, type TabViewProps } from 'tabby-core'
+import { Button, Dropdown, HostAppService, buttonVariants, autofocus, Platform, PlatformService, useService, useTranslate, type TabViewProps } from 'tabby-core'
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SSHTabComponent } from './sshTab.component'
 import type { SSHShellSession } from '../session/shell'
@@ -21,56 +21,56 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
 
     return <BaseTerminalTabView tab={tab} class='ssh-tab'>
         <TerminalToolbar tab={tab}>
-            <Show when={isOpen()} fallback={<i class='nf nf-xs nf-fa-circle text-danger me-2' />}>
-                <i class='nf nf-xs nf-fa-circle text-success me-2' />
+            <Show when={isOpen()} fallback={<i class='nf nf-xs nf-fa-circle tw:me-2 tw:text-destructive' />}>
+                <i class='nf nf-xs nf-fa-circle tw:me-2 tw:text-success' />
             </Show>
-            <strong class='me-auto' style={{ 'user-select': 'text', cursor: 'text' }} onClick={e => e.stopPropagation()}>
+            <strong class='tw:me-auto' style={{ 'user-select': 'text', cursor: 'text' }} onClick={e => e.stopPropagation()}>
                 {options().user}@{options().host}:{options().port}
             </strong>
 
             <Show when={session() && !session()!.supportsWorkingDirectory() && !tab.usesMosh}>
-                <div class='me-2'>
+                <div class='tw:me-2'>
                     <Dropdown placement='bottom-end'>
-                        <Dropdown.Toggle class='btn btn-sm btn-link'>
-                            <i class='nf nf-fa-lightbulb_o text-primary' />
+                        <Dropdown.Toggle class={buttonVariants({ variant: 'link', size: 'sm' })}>
+                            <i class='nf nf-fa-lightbulb_o tw:text-primary' />
                         </Dropdown.Toggle>
-                        <Dropdown.Menu class='bg-dark'>
-                            <Dropdown.Item class='d-flex align-items-center' onSelect={() => platform.openExternal(CWD_DETECTION_HELP_URL)}>
-                                <div class='me-auto'>
+                        <Dropdown.Menu>
+                            <Dropdown.Item onSelect={() => platform.openExternal(CWD_DETECTION_HELP_URL)}>
+                                <div class='tw:me-auto'>
                                     <strong>{t('Working directory detection')}</strong>
                                     <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>
                                 </div>
-                                <i class='nf nf-fa-arrow_right ms-4' />
+                                <i class='nf nf-fa-arrow_right tw:ms-6' />
                             </Dropdown.Item>
                         </Dropdown.Menu>
                     </Dropdown>
                 </div>
             </Show>
 
-            <button class='btn btn-sm btn-link me-2' onClick={() => tab.reconnect()}>
+            <Button variant='link' size='sm' class='tw:me-2' onClick={() => tab.reconnect()}>
                 <i class='nf nf-fa-arrow_rotate_right' />
                 <span>{t('Reconnect')}</span>
-            </button>
+            </Button>
 
             <Show when={isOpen() && !tab.usesMosh}>
-                <button class='btn btn-sm btn-link me-2 ssh-open-sftp' onClick={() => tab.openSFTP()}>
+                <Button variant='link' size='sm' class='ssh-open-sftp tw:me-2' onClick={() => tab.openSFTP()}>
                     <i class='nf nf-fa-folder_open_o' />
                     <span>SFTP</span>
-                </button>
+                </Button>
             </Show>
 
             <Show when={isOpen() && hostApp.platform !== Platform.Web && !tab.usesMosh}>
-                <button class='btn btn-sm btn-link ssh-ports' onClick={() => tab.showPortForwarding()}>
+                <Button variant='link' size='sm' class='ssh-ports' onClick={() => tab.showPortForwarding()}>
                     <i class='nf nf-fa-plug' />
                     <span>{t('Ports')}</span>
-                </button>
+                </Button>
             </Show>
         </TerminalToolbar>
 
         <Show when={tab.sftpPanelVisible && tab.sshSession}>
-            <div class='sftp-panel-container terminal-panel-slide bg-dark' onClick={e => e.stopPropagation()}>
+            <div class='sftp-panel-container terminal-panel-slide tw:bg-[var(--theme-dark)]' onClick={e => e.stopPropagation()}>
                 <SFTPPanel
-                    class='h-100'
+                    class='tw:h-full'
                     session={tab.sshSession!}
                     path={tab.sftpPath}
                     cwdDetectionAvailable={session()?.supportsWorkingDirectory() ?? false}
@@ -83,7 +83,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
         <Show when={tab.reconnectDialogMessage !== null}>
             <div class='ssh-reconnect-overlay'>
                 <div
-                    class='ssh-reconnect-dialog bg-dark'
+                    class='ssh-reconnect-dialog tw:bg-[var(--theme-dark)]'
                     role='alertdialog'
                     aria-labelledby='ssh-reconnect-title'
                     onClick={e => e.stopPropagation()}
@@ -94,20 +94,20 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                         }
                     }}
                 >
-                    <h5 class='mb-2' id='ssh-reconnect-title'>
-                        <i class='nf nf-fa-plug text-danger me-2' />
+                    <h5 class='tw:mb-2 tw:text-lg tw:font-semibold' id='ssh-reconnect-title'>
+                        <i class='nf nf-fa-plug tw:me-2 tw:text-destructive' />
                         {t('Disconnected')}
                     </h5>
-                    <div class='text-muted mb-1'>{options().user}@{options().host}:{options().port}</div>
-                    <div class='ssh-reconnect-message mb-3'>{tab.reconnectDialogMessage}</div>
-                    <div class='d-flex justify-content-end'>
-                        <button class='btn btn-secondary me-2 ssh-reconnect-close' onClick={() => tab.destroy()}>
+                    <div class='tw:mb-1 tw:text-muted-foreground'>{options().user}@{options().host}:{options().port}</div>
+                    <div class='ssh-reconnect-message tw:mb-4'>{tab.reconnectDialogMessage}</div>
+                    <div class='tw:flex tw:justify-end tw:gap-2'>
+                        <Button variant='secondary' class='ssh-reconnect-close' onClick={() => tab.destroy()}>
                             {t('Close tab')}
-                        </button>
-                        <button class='btn btn-primary ssh-reconnect-retry' ref={autofocus} onClick={() => tab.reconnect()}>
-                            <i class='nf nf-fa-arrow_rotate_right me-1' />
+                        </Button>
+                        <Button class='ssh-reconnect-retry' ref={autofocus} onClick={() => tab.reconnect()}>
+                            <i class='nf nf-fa-arrow_rotate_right' />
                             {t('Reconnect')}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -116,7 +116,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
         {/* Keyed: the panel reads its prompt once, so a new round must remount it */}
         <Show when={tab.activeKIPrompt} keyed>{prompt =>
             <KeyboardInteractiveAuthPanel
-                class='bg-dark'
+                class='tw:bg-[var(--theme-dark)]'
                 prompt={prompt}
                 profile={tab.profile}
                 onDone={() => {

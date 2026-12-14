@@ -203,6 +203,14 @@
 // whatever else the column holds, and `margin-top: auto` against the bottom
 // when nothing above grows (the hidden items panel replaces the tree). Capped
 // so a busy session cannot eat a short window; the blocks scroll inside it.
+// A rule above every top-level group, and between the live blocks, to split the sections
+.sidebar-plus-tree-host .live-blocks > :is(.active-sessions, .active-tunnels, .recent-profiles) ~ :is(.active-sessions, .active-tunnels, .recent-profiles),
+.sidebar-plus-tree-host .live-blocks > :is(.active-sessions, .active-tunnels, .recent-profiles) ~ sidebar-plus-transfers:not(:empty) {
+    margin-top: .25rem;
+    padding-top: .25rem;
+    border-top: 1px solid var(--theme-secondary);
+}
+
 .sidebar-plus-tree-host .live-blocks {
     order: 2;
     flex: 0 0 auto;
@@ -787,9 +795,7 @@
     }
 }
 
-.group-context-menu,
-.group-context-submenu,
-.icon-context-menu {
+.group-context-menu {
     position: fixed;
     z-index: 100;
     min-width: 140px;
@@ -802,23 +808,6 @@
     background-color: var(--theme-bg);
     border: 1px solid var(--theme-secondary);
     box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
-
-    .group-context-menu-header {
-        display: flex;
-        align-items: center;
-        padding: .35rem .5rem;
-        margin-bottom: .25rem;
-        border-bottom: 1px solid var(--theme-secondary);
-        font-weight: 600;
-        font-size: .85rem;
-        overflow: hidden;
-
-        .profile-icon {
-            width: 15px;
-            height: 15px;
-            flex: 0 0 auto;
-        }
-    }
 
     .group-context-menu-item {
         display: flex;
@@ -833,34 +822,13 @@
             background-color: var(--theme-secondary);
         }
 
-        // The icon-tile menu shows the icon being pinned instead of a generic
-        // star — sized like the .nf glyphs the other menu items use, so the
-        // labels stay aligned whichever kind of item is rendered.
+        // A workspace's icon, sized like the .nf glyphs so the labels align
         .profile-icon {
             flex: 0 0 auto;
             width: 15px;
             height: 15px;
         }
     }
-
-    // Thin rule between logical groups (top-level actions / Manage /More /
-    // Delete) in the folder and profile menus — the same shade used for the
-    // header's own border, kept out of .group-context-submenu on purpose:
-    // the two submenu panels are single flat lists, nothing in them to split.
-    .group-context-menu-separator {
-        height: 1px;
-        margin: .25rem .2rem;
-        background-color: var(--theme-secondary);
-    }
-}
-
-// The carrying entry ("Manage"/"More") ends in a chevron pinned to the right
-// edge by .me-auto on the label right before it — never on the chevron
-// itself, so a short label still leaves the chevron flush right rather than
-// right after the text.
-.group-context-menu-item .nf-fa-chevron_right {
-    opacity: .6;
-    font-size: .75rem;
 }
 
 // Shared box styling for the small floating popups anchored at
@@ -937,7 +905,7 @@
     }
 }
 
-.btn-hidden-toggle {
+.sidebar-plus-tree-host .filter-bar-toggle {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
@@ -1013,7 +981,7 @@
         // news, hence a colour and not just a dimming. Theme variable first,
         // with a fallback for themes that do not define it.
         &.tunnel-lost {
-            color: var(--bs-warning, #d9a406);
+            color: var(--theme-warning, #d9a406);
         }
 
         // Which session carries the tunnel, kept on the row rather than folded
@@ -1287,9 +1255,9 @@ $compact-indent-step: 14px;
         flex: 0 0 $compact-indent-step;
         width: $compact-indent-step;
 
-        // Bootstrap's `.ms-1` carries !important.
+        // Outranks the chevron's `tw:ms-1`: utilities sit in a lower cascade layer.
         .nf {
-            margin-left: 0 !important;
+            margin-left: 0;
         }
     }
 

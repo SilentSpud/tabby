@@ -5,7 +5,6 @@ import { ModalService, useService, useTranslate, type Hotkey } from 'tabby-core'
 import { HotkeyInputModal } from './hotkeyInputModal.component'
 import './multiHotkeyInput.component.scss'
 
-// The theme styles `multi-hotkey-input` by tag name
 const Host = dynamic(() => 'multi-hotkey-input')
 
 /** Hotkeys with `strokes` always an array */

@@ -1,10 +1,8 @@
-import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, Backend, hostPath, resolveInsideBase, hostInfo } from 'tabby-core'
+import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, Backend, hostPath, resolveInsideBase, hostInfo, showContextMenu } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { invoke } from '@tauri-apps/api/core'
-import { Menu, MenuItemOptions as TauriMenuItemOptions, SubmenuOptions, CheckMenuItemOptions, PredefinedMenuItemOptions } from '@tauri-apps/api/menu'
-import { LogicalPosition } from '@tauri-apps/api/dpi'
 import { TauriHostAppService } from './hostApp.service'
 import { TauriHostWindow } from './hostWindow.service'
 import { TauriShellIntegrationService } from './shellIntegration.service'
@@ -13,7 +11,6 @@ import { mapMessageBoxButtons, resolveMessageBoxResult } from '../messageBox'
 
 const CHUNK_SIZE = 256 * 1024
 
-type TauriMenuItem = TauriMenuItemOptions|SubmenuOptions|CheckMenuItemOptions|PredefinedMenuItemOptions
 
 @Injectable({ providedIn: 'root' })
 export class TauriPlatformService extends PlatformService {
@@ -204,28 +201,9 @@ export class TauriPlatformService extends PlatformService {
         }
     }
 
+    // The app's own menu rather than a native one: it follows the theme and works the same everywhere
     popupContextMenu (menu: MenuItemOptions[], event?: MouseEvent): void {
-        Menu.new({ items: menu.map(item => this.toTauriMenuItem(item)) as any })
-            .then(m => m.popup(event ? new LogicalPosition(event.clientX, event.clientY) : undefined))
-            .catch(error => console.error('Could not show the context menu:', error))
-    }
-
-    private toTauriMenuItem (item: MenuItemOptions): TauriMenuItem {
-        if (item.type === 'separator') {
-            return { item: 'Separator' }
-        }
-        if (item.submenu) {
-            return {
-                text: item.label,
-                enabled: item.enabled ?? true,
-                items: item.submenu.map(x => this.toTauriMenuItem(x)) as any,
-            }
-        }
-        const action = () => item.click?.()
-        if (item.type === 'checkbox' || item.type === 'radio') {
-            return { text: item.label, enabled: item.enabled ?? true, checked: !!item.checked, action }
-        }
-        return { text: item.label, enabled: item.enabled ?? true, action }
+        showContextMenu(menu, event ? { x: event.clientX, y: event.clientY } : undefined)
     }
 
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {

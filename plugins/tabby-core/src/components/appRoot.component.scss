@@ -140,12 +140,7 @@
             color: #aaa;
             border: none;
             border-radius: 0;
-
-            align-items: center;
-
-            &.dropdown-toggle::after {
-                display: none;
-            }
+            background: transparent;
         }
 
         &>.tabs {
@@ -215,8 +210,7 @@
     }
 }
 
-.btn-tab-bar svg,
-.btn-tab-bar + .dropdown-menu svg {
+.btn-tab-bar svg {
     width: calc(22px * var(--spaciness));
     height: calc(16px * var(--spaciness));
     fill: white;

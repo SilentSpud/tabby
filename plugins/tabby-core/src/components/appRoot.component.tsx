@@ -35,9 +35,9 @@ import './appRoot.component.scss'
 /** A toolbar button: a [[Command]] shown in the tab bar's left or right button group */
 function ToolbarButton (props: { command: Command }): JSX.Element {
     const platform = useService(PlatformService)
-    return <div class='d-flex'>
+    return <div class='tw:flex'>
         <button
-            class='btn btn-secondary btn-tab-bar'
+            class='btn-tab-bar'
             data-command-id={props.command.id}
             ref={[
                 tooltip(() => props.command.label),
@@ -262,12 +262,12 @@ export function AppRoot (): JSX.Element {
             />
         </Show>
 
-        <div class='window d-flex'>
+        <div class='window tw:flex'>
             <Show when={ready()}>
                 <Slots slots={startSlots()} />
             </Show>
             <Show when={ready()}>
-                <div class={['content', 'main', 'h-100', {
+                <div class={['content', 'main', 'tw:h-full', {
                     'tabs-on-top': tabsLocation() === 'top' || hasVerticalTabs(),
                     'tabs-on-left': tabsLocation() === 'left',
                     'tabs-on-right': tabsLocation() === 'right',
@@ -303,14 +303,14 @@ export function AppRoot (): JSX.Element {
                                 }</For>
                             </div>
 
-                            <div class='btn-group background'>
+                            <div class='tab-bar-buttons background tw:flex'>
                                 <For each={leftButtons()}>{command => <ToolbarButton command={command} />}</For>
 
                                 <Show when={!chrome.hideNativeTransfers}>
-                                    <div class='d-flex transfers-dropdown'>
+                                    <div class='transfers-dropdown tw:flex'>
                                         <Dropdown open={transfersOpen()} onOpenChange={setTransfersOpen} placement='bottom-end'>
                                             <Dropdown.Toggle
-                                                class='btn btn-secondary btn-tab-bar btn-transfers'
+                                                class='btn-tab-bar btn-transfers'
                                                 hidden={transfers().length === 0}
                                                 ref={tooltip(() => t('File transfers'))}
                                                 innerHTML={transfersIcon}
@@ -335,11 +335,11 @@ export function AppRoot (): JSX.Element {
                                 data-tauri-drag-region={spaceIsDragRegion() ? '' : undefined}
                             />
 
-                            <div class='btn-group background'>
+                            <div class='tab-bar-buttons background tw:flex'>
                                 <For each={rightButtons()}>{command => <ToolbarButton command={command} />}</For>
                                 <Show when={updatesAvailable()}>
                                     <button
-                                        class='btn btn-secondary btn-tab-bar btn-update'
+                                        class='btn-tab-bar btn-update'
                                         ref={tooltip(() => t('Update available - Click to install'))}
                                         innerHTML={giftIcon}
                                         onClick={() => updater?.update()}

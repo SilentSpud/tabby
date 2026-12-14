@@ -2,8 +2,8 @@ import { Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import {
-    ConnectableProfileProvider, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus,
-    useActiveModal, useService, useTranslate,
+    Button, ConnectableProfileProvider, Input, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, NativeSelect, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus,
+    inputClass, useActiveModal, useService, useTranslate,
     type ConfigProxy, type FullyDefined, type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     type ProfileProvider, type ProfileSettingsProps,
 } from 'tabby-core'
@@ -105,28 +105,28 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
     }
 
     return <>
-        <div class='modal-header'>
+        <ModalHeader>
             <Show when={defaultsMode === 'disabled'} fallback={
-                <h3 class='m-0'>{t('Defaults for {type}', { type: provider.name })}</h3>
+                <ModalTitle class='tw:text-2xl tw:font-medium'>{t('Defaults for {type}', { type: provider.name })}</ModalTitle>
             }>
-                <h3 class='m-0'>{profile().name}</h3>
+                <ModalTitle class='tw:text-2xl tw:font-medium'>{profile().name}</ModalTitle>
             </Show>
-        </div>
+        </ModalHeader>
 
-        <div class='modal-body edit-profile-modal'>
-            <div class='row'>
-                <div class='col-12 col-lg-4'>
+        <ModalBody class='edit-profile-modal'>
+            <div class='tw:grid tw:grid-cols-12 tw:gap-x-6'>
+                <div class='tw:col-span-12 tw:lg:col-span-4'>
                     <Show when={defaultsMode === 'disabled'}>
-                        <div class='mb-3'>
-                            <label>{t('Name')}</label>
-                            <input class='form-control' type='text' data-testid='profile-name' ref={autofocus}
+                        <div class='tw:mb-4'>
+                            <Label class='tw:block tw:mb-1.5'>{t('Name')}</Label>
+                            <Input data-testid='profile-name' ref={autofocus}
                                 value={profile().name ?? ''} onInput={e => update(p => { p.name = e.currentTarget.value })} />
                         </div>
 
-                        <div class='mb-3'>
-                            <label>{t('Group')}</label>
+                        <div class='tw:mb-4'>
+                            <Label class='tw:block tw:mb-1.5'>{t('Group')}</Label>
                             <Typeahead
-                                class='form-control'
+                                class={inputClass()}
                                 placeholder='Ungrouped'
                                 value={groupText()}
                                 onChange={text => {
@@ -141,8 +141,8 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                             />
                         </div>
 
-                        <div class='mb-3'>
-                            <label>{t('Icon')}</label>
+                        <div class='tw:mb-4'>
+                            <Label class='tw:block tw:mb-1.5'>{t('Icon')}</Label>
                             <IconField value={profile().icon} color={profile().color} onChange={v => update(p => { p.icon = v })} />
                         </div>
                     </Show>
@@ -154,12 +154,12 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                     </Show>
 
                     <FormLine title={t('Color')} />
-                    <div class='d-flex gap-2'>
-                        <input class='form-control color-picker' type='color'
+                    <div class='tw:flex tw:gap-2'>
+                        <Input class='color-picker' type='color'
                             value={/^#[0-9a-f]{6}$/i.test(profile().color ?? '') ? profile().color! : '#000000'}
                             onInput={e => update(p => { p.color = e.currentTarget.value })} />
                         <Typeahead
-                            class='form-control'
+                            class={inputClass()}
                             placeholder='#000000'
                             value={profile().color ?? ''}
                             onChange={v => update(p => { p.color = v || null })}
@@ -174,14 +174,14 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                     </FormLine>
 
                     <FormLine title={t('When a session ends')} description={profile().behaviorOnSessionEnd === 'auto' ? t('Only close the tab when session is explicitly terminated') : undefined}>
-                        <select class='form-control' onChange={e => update(p => { p.behaviorOnSessionEnd = e.currentTarget.value as any })}>
+                        <NativeSelect onChange={e => update(p => { p.behaviorOnSessionEnd = e.currentTarget.value as any })}>
                             <option value='auto' selected={profile().behaviorOnSessionEnd === 'auto'}>{t('Auto')}</option>
                             <option value='keep' selected={profile().behaviorOnSessionEnd === 'keep'}>{t('Keep')}</option>
                             <Show when={isConnectable}>
                                 <option value='reconnect' selected={profile().behaviorOnSessionEnd === 'reconnect'}>{t('Reconnect')}</option>
                             </Show>
                             <option value='close' selected={profile().behaviorOnSessionEnd === 'close'}>{t('Close')}</option>
-                        </select>
+                        </NativeSelect>
                     </FormLine>
 
                     <Show when={!profile().isQuickConnect}>
@@ -196,20 +196,20 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
                                 onChange={v => update(p => { (p as any).clearServiceMessagesOnConnect = v })} />
                         </FormLine>
                     </Show>
-                    <div class='mb-4' />
+                    <div class='tw:mb-6' />
                 </div>
 
                 <Show when={provider.settingsComponent}>
-                    <div class='col-12 col-lg-8 profile-settings-slot'>
+                    <div class='profile-settings-slot tw:col-span-12 tw:lg:col-span-8'>
                         <Settings profile={profile()} update={update} onSave={onSave} />
                     </div>
                 </Show>
             </div>
-        </div>
+        </ModalBody>
 
-        <div class='modal-footer'>
-            <button class='btn btn-primary' data-testid='save-profile' onClick={save}>{t('Save')}</button>
-            <button class='btn btn-danger' onClick={() => modal.dismiss()}>{t('Cancel')}</button>
-        </div>
+        <ModalFooter>
+            <Button data-testid='save-profile' onClick={save}>{t('Save')}</Button>
+            <Button variant='outline' onClick={() => modal.dismiss()}>{t('Cancel')}</Button>
+        </ModalFooter>
     </>
 }

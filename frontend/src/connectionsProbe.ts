@@ -76,9 +76,9 @@ async function probeSSH (injector: Injector, spec: ProbeSpec, steps: Steps): Pro
     const output = collectOutput(await waitFor('ssh tab frontend', () => tab.frontend && tab))
 
     // Host key prompt: answer through the modal
-    const acceptOnce = await waitFor('host key modal', () => [...document.querySelectorAll<HTMLButtonElement>('.modal-footer button')]
+    const acceptOnce = await waitFor('host key modal', () => [...document.querySelectorAll<HTMLButtonElement>('.tabby-modal-footer button')]
         .find(b => /once/i.test(b.textContent ?? '')))
-    steps.hostKeyDigestShown = document.querySelector('.modal .current-digest')?.textContent ?? null
+    steps.hostKeyDigestShown = document.querySelector('.tabby-modal .current-digest')?.textContent ?? null
     await screenshotPause(spec, 'ssh-host-key')
     acceptOnce.click()
 
@@ -87,16 +87,16 @@ async function probeSSH (injector: Injector, spec: ProbeSpec, steps: Steps): Pro
     tab.sendInput('echo "ui-conn says $((6 * 7))"\r')
     await waitFor('command output', () => output.text().includes('ui-conn says 42'))
     steps.sshCommandOutput = 'ui-conn says 42'
-    steps.toolbarStatus = !!hostOf(tab).querySelector('.terminal-toolbar .nf-fa-circle.text-success')
+    steps.toolbarStatus = !!hostOf(tab).querySelector('.terminal-toolbar .nf-fa-circle.tw\\:text-success')
     await screenshotPause(spec, 'ssh-terminal')
 
     // SFTP panel from the toolbar
     hostOf(tab).querySelector<HTMLButtonElement>('.ssh-open-sftp')!.click()
     const panel = await waitFor('sftp panel', () => hostOf(tab).querySelector<HTMLElement>('.sftp-panel'))
-    await waitFor('sftp listing', () => panel.querySelector('.list-group'))
+    await waitFor('sftp listing', () => panel.querySelector('.sftp-file-list'))
 
     // Navigate by editing the path
-    panel.querySelector<HTMLElement>('.breadcrumb')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    panel.querySelector<HTMLElement>('.sftp-breadcrumb')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
     const pathInput = await waitFor('path input', () => panel.querySelector<HTMLInputElement>('.header input'))
     pathInput.value = ssh.dir
     pathInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
@@ -138,12 +138,12 @@ async function probeSSH (injector: Injector, spec: ProbeSpec, steps: Steps): Pro
 
     // Create a directory through the modal
     ;[...panel.querySelectorAll<HTMLButtonElement>('.header button')].find(b => b.textContent?.includes('Create directory'))!.click()
-    const dirInput = await waitFor('create dir modal', () => document.querySelector<HTMLInputElement>('.modal input'))
+    const dirInput = await waitFor('create dir modal', () => document.querySelector<HTMLInputElement>('.tabby-modal input'))
     dirInput.value = 'made-by-probe'
     dirInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
     await sleep(50)
-    document.querySelector<HTMLButtonElement>('.modal .btn-success')!.click()
-    await waitFor('created dir', () => panel.querySelector('.breadcrumb')?.textContent?.includes('made-by-probe'))
+    document.querySelector<HTMLButtonElement>('.sftp-create-directory-confirm')!.click()
+    await waitFor('created dir', () => panel.querySelector('.sftp-breadcrumb')?.textContent?.includes('made-by-probe'))
     steps.sftpMkdir = (await backend.fs.stat(`${ssh.dir}/made-by-probe`)).isDirectory
 
     // Close the panel, then the tab (disconnect)

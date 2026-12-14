@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { HostAppService, Nav, Platform, ProfileSettingsProps, Toggle, Typeahead, useService, useTranslate } from 'tabby-core'
+import { HostAppService, Input, Label, NativeSelect, Nav, Platform, ProfileSettingsProps, Toggle, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
 import { BAUD_RATES, SerialPortInfo, SerialProfile } from '../api'
 import { SerialService } from '../services/serial.service'
@@ -35,8 +35,8 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
 
     const numberLine = (key: 'databits'|'stopbits', title: JSX.Element, placeholder: string) => <div class='form-line'>
         <div class='header'><div class='title'>{title}</div></div>
-        <input
-            class='form-control'
+        <Input
+            class='tw:w-1/3'
             type='number'
             placeholder={placeholder}
             value={options()[key] ?? ''}
@@ -64,7 +64,7 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
 
     return <div class='serial-profile-settings'>
         <Nav defaultValue='general'>
-            <Nav.List class='nav-tabs'>
+            <Nav.List>
                 <Nav.Link value='general'>{t('General')}</Nav.Link>
                 <Nav.Link value='advanced'>{t('Advanced')}</Nav.Link>
                 <Nav.Link value='colors'>{t('Colors')}</Nav.Link>
@@ -73,13 +73,13 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
             </Nav.List>
 
             <Nav.Content value='general'>
-                <div class='row'>
+                <div class='tw:grid tw:grid-cols-12 tw:gap-4'>
                     <Show when={!isWeb}>
-                        <div class='col-6'>
-                            <div class='mb-3'>
-                                <label>{t('Device')}</label>
+                        <div class='tw:col-span-6'>
+                            <div class='tw:mb-4'>
+                                <Label class='tw:block tw:mb-1.5'>{t('Device')}</Label>
                                 <Typeahead<string>
-                                    class='form-control serial-port-input'
+                                    class={inputClass('serial-port-input')}
                                     placeholder={t('Ask every time')}
                                     value={options().port ?? ''}
                                     onChange={value => update(o => { o.port = value })}
@@ -91,11 +91,11 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
                         </div>
                     </Show>
 
-                    <div class='col-6'>
-                        <div class='mb-3'>
-                            <label>{t('Baud rate')}</label>
+                    <div class='tw:col-span-6'>
+                        <div class='tw:mb-4'>
+                            <Label class='tw:block tw:mb-1.5'>{t('Baud rate')}</Label>
                             <Typeahead<number>
-                                class='form-control serial-baud-input'
+                                class={inputClass('serial-baud-input')}
                                 type='number'
                                 placeholder={t('Ask every time')}
                                 value={options().baudrate?.toString() ?? ''}
@@ -117,14 +117,14 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
                 {numberLine('stopbits', t('Stop bits'), '1')}
                 <div class='form-line'>
                     <div class='header'><div class='title'>{t('Parity')}</div></div>
-                    <select class='form-control' onChange={e => {
+                    <NativeSelect class='tw:w-1/3' onChange={e => {
                         const value = PARITIES[e.currentTarget.selectedIndex].value
                         update(o => { o.parity = value as SerialOptions['parity'] })
                     }}>
                         <For each={PARITIES}>{p =>
                             <option value={p.value} selected={options().parity === p.value}>{p.label()}</option>
                         }</For>
-                    </select>
+                    </NativeSelect>
                 </div>
                 {toggleLine('rtscts', 'RTS / CTS')}
                 {toggleLine('xon', 'XON')}

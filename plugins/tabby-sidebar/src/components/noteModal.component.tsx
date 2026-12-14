@@ -1,5 +1,5 @@
 import { createSignal, untrack } from 'solid-js'
-import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
+import { Button, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, Textarea, autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 export interface NoteModalProps {
     targetName?: string
@@ -25,14 +25,13 @@ export function NoteModal (props: NoteModalProps) {
     const cancel = () => modal.dismiss()
 
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title no-wrap'>{t('Note: {name}', { name: props.targetName ?? '' })}</h5>
-            <button class='btn-close' onClick={cancel} />
-        </div>
-        <div class='modal-body'>
+        <ModalHeader>
+            <ModalTitle class='no-wrap'>{t('Note: {name}', { name: props.targetName ?? '' })}</ModalTitle>
+            <ModalCloseButton onClick={cancel} />
+        </ModalHeader>
+        <ModalBody>
             {/* Ctrl+Enter saves, plain Enter inserts a line break: a note is prose. */}
-            <textarea
-                class='form-control'
+            <Textarea
                 rows='10'
                 ref={[el => { field = el }, autofocus({ caretAtEnd: true })]}
                 value={text()}
@@ -45,11 +44,11 @@ export function NoteModal (props: NoteModalProps) {
                     }
                 }}
             />
-            <div class='text-muted small mt-2'>{t('Clearing the field removes the note.')}</div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-secondary' onClick={cancel}>{t('Cancel')}</button>
-            <button class='btn btn-primary' onClick={save}>{t('Save')}</button>
-        </div>
+            <div class='tw:text-muted-foreground tw:text-sm tw:mt-2'>{t('Clearing the field removes the note.')}</div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='secondary' onClick={cancel}>{t('Cancel')}</Button>
+            <Button onClick={save}>{t('Save')}</Button>
+        </ModalFooter>
     </>
 }

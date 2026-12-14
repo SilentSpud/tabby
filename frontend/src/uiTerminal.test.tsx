@@ -94,8 +94,8 @@ describe('settings components', () => {
         input(pattern, '(a+)+')
         await settle()
         expect(config.store.terminal.highlight.rules[0].pattern).toBe('(a+)+')
-        expect(pattern.classList.contains('is-invalid')).toBe(true)
-        expect(root.querySelector('.highlight-rule .text-danger')?.textContent).toContain('Nested repetition')
+        expect(pattern.classList.contains('tw:border-destructive')).toBe(true)
+        expect(root.querySelector('.highlight-rule .tw\\:text-destructive')?.textContent).toContain('Nested repetition')
     })
 
     it('LoginScriptsSettings adds and edits scripts through update()', async () => {

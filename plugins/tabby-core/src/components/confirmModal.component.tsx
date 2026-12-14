@@ -1,6 +1,6 @@
 import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Checkbox, ModalService, useActiveModal } from '../ui'
+import { Button, Checkbox, ModalBody, ModalFooter, ModalService, useActiveModal } from '../ui'
 
 export interface ConfirmModalProps {
     /** The question */
@@ -35,24 +35,24 @@ export function ConfirmModal (props: ConfirmModalProps): JSX.Element {
     const defaultId = untrack(() => props.defaultId ?? 0)
 
     return <>
-        <div class='modal-body'>
+        <ModalBody>
             <div class='confirm-message' style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' }}>{props.message}</div>
             <Show when={props.detail}>
-                <pre class='confirm-detail mt-3 mb-0 p-2 rounded' style={{ 'max-height': '12em', overflow: 'auto', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', background: 'rgba(0, 0, 0, .2)' }}>{props.detail}</pre>
+                <pre class='confirm-detail tw:mt-4 tw:mb-0 tw:p-2 tw:rounded-md' style={{ 'max-height': '12em', overflow: 'auto', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', background: 'rgba(0, 0, 0, .2)' }}>{props.detail}</pre>
             </Show>
             <Show when={props.checkboxLabel}>
-                <Checkbox class='mt-3' checked={checked()} onChange={setChecked} text={props.checkboxLabel!} />
+                <Checkbox class='tw:mt-4' checked={checked()} onChange={setChecked} text={props.checkboxLabel!} />
             </Show>
-        </div>
-        <div class='modal-footer'>
+        </ModalBody>
+        <ModalFooter>
             <For each={props.buttons}>{(label, index) =>
-                <button
-                    class={['btn', index() === defaultId ? 'btn-primary' : 'btn-secondary']}
+                <Button
+                    variant={index() === defaultId ? 'default' : 'secondary'}
                     data-autofocus={index() === defaultId ? '' : undefined}
                     onClick={() => modal.close({ response: index(), checkboxChecked: !!props.checkboxLabel && checked() })}
-                >{label}</button>
+                >{label}</Button>
             }</For>
-        </div>
+        </ModalFooter>
     </>
 }
 

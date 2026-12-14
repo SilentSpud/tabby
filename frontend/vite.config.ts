@@ -3,6 +3,7 @@ import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import solid from '@solidjs/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
@@ -23,6 +24,7 @@ export default defineConfig(_env => ({
     base: './',
     plugins: [
         solid(),
+        tailwindcss(),
     ],
     resolve: {
         alias: [

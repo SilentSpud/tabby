@@ -84,21 +84,21 @@ export function WindowControls (props: { class?: string }): JSX.Element {
     })
 
     return <window-controls class={props.class} ref={element}>
-        <button class={['btn btn-dark btn-minimize', states('minimize')]} data-window-button='minimize' title={t('Minimize')} onClick={() => hostWindow.minimize()}>
+        <button class={['btn-minimize', states('minimize')]} data-window-button='minimize' title={t('Minimize')} onClick={() => hostWindow.minimize()}>
             <svg version='1.1' width='10' height='10'><path d='M 0,5 10,5 10,6 0,6 Z' /></svg>
         </button>
         <Show when={hostWindow.maximized} fallback={
-            <button class={['btn btn-dark btn-maximize', states('maximize')]} data-window-button='maximize' title={t('Maximize')} onClick={() => hostWindow.toggleMaximize()}>
+            <button class={['btn-maximize', states('maximize')]} data-window-button='maximize' title={t('Maximize')} onClick={() => hostWindow.toggleMaximize()}>
                 <svg version='1.1' width='10' height='10'><path d='M 0,0 0,10 10,10 10,0 Z M 1,1 9,1 9,9 1,9 Z' /></svg>
             </button>
         }>
-            <button class={['btn btn-dark btn-restore', states('maximize')]} data-window-button='maximize' title={t('Restore')} onClick={() => hostWindow.toggleMaximize()}>
+            <button class={['btn-restore', states('maximize')]} data-window-button='maximize' title={t('Restore')} onClick={() => hostWindow.toggleMaximize()}>
                 <svg version='1.1' width='10' height='10' viewBox='0 0 512 512'>
                     <path d='M464 0H144c-26.5 0-48 21.5-48 48v48H48c-26.5 0-48 21.5-48 48v320c0 26.5 21.5 48 48 48h320c26.5 0 48-21.5 48-48v-48h48c26.5 0 48-21.5 48-48V48c0-26.5-21.5-48-48-48zM32 144c0-8.8 7.2-16 16-16h320c8.8 0 16 7.2 16 16v320c0 8.8-7.2 16-16 16H48c-8.8 0-16-7.2-16-16v-80zm448 224c0 8.8-7.2 16-16 16h-48V144c0-26.5-21.5-48-48-48H128V48c0-8.8 7.2-16 16-16h320c8.8 0 16 7.2 16 16v320z' />
                 </svg>
             </button>
         </Show>
-        <button class={['btn btn-danger btn-close-window', states('close')]} data-window-button='close' title={t('Close')} onClick={() => app.closeWindow()}>
+        <button class={['btn-close-window', states('close')]} data-window-button='close' title={t('Close')} onClick={() => app.closeWindow()}>
             <svg version='1.1' width='10' height='10'><path d='M 0,0 0,0.7 4.3,5 0,9.3 0,10 0.7,10 5,5.7 9.3,10 10,10 10,9.3 5.7,5 10,0.7 10,0 9.3,0 5,4.3 0.7,0 Z' /></svg>
         </button>
     </window-controls>

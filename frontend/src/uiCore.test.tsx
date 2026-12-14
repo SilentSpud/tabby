@@ -354,7 +354,7 @@ describe('AppRoot', () => {
         (globalThis as any).safeModeReason = new Error('plugin exploded')
         await boot()
         await settle(20)
-        const modal = document.querySelector('.modal')
+        const modal = document.querySelector('.tabby-modal-content')
         expect(modal?.textContent).toContain('plugin exploded')
         expect(booted!.injector.get(ModalService).hasOpenModals()).toBe(true)
     })
@@ -496,7 +496,7 @@ describe('SelectorModal', () => {
             { name: 'Beta', icon: '<svg class="custom"></svg>', result: 2 },
         ])
         await settle(20)
-        const items = [...document.querySelectorAll<HTMLElement>('.selector-modal .list-group-item')]
+        const items = [...document.querySelectorAll<HTMLElement>('.selector-modal .selector-option')]
         expect(items.length).toBe(2)
         expect(items[0].querySelector('profile-icon i.nf.nf-fa-terminal')).not.toBeNull()
         expect(items[0].querySelector<HTMLElement>('profile-icon i')!.style.color).toBe('red')

@@ -37,7 +37,7 @@ export async function probeSettings (injector: Injector): Promise<SettingsProbeR
         commands.open('window')
         const root = await poll(() => document.querySelector('settings-tab .settings-tab'), 5000)
         report.opened = !!root && injector.get(AppService).activeTab?.title === 'Settings'
-        report.pages = Array.from(root?.querySelectorAll('.nav-link') ?? []).map(x => x.textContent?.trim() ?? '')
+        report.pages = Array.from(root?.querySelectorAll('.tabby-nav-link') ?? []).map(x => x.textContent?.trim() ?? '')
 
         const line = await poll(() => Array.from(document.querySelectorAll('settings-tab .form-line'))
             .find(x => x.querySelector('.title')?.textContent === 'Close the window after closing the last tab'), 5000)

@@ -6,7 +6,7 @@ export interface TooltipOptions {
     /** Delay before showing, ms. Default 750 (Tabby's NgbTooltipConfig.openDelay) */
     openDelay?: number
     closeDelay?: number
-    /** Extra class on `.tooltip` (ngbTooltip `tooltipClass`) */
+    /** Extra class on the tooltip element (ngbTooltip `tooltipClass`) */
     class?: string
     /** Parent for the tooltip element, default `document.body` (ngbTooltip `container: 'body'`) */
     container?: HTMLElement
@@ -65,11 +65,11 @@ export function tooltip (content: string | null | undefined | (() => string | nu
         tip = document.createElement('div')
         tip.id = id
         tip.setAttribute('role', 'tooltip')
-        tip.className = ['tooltip', 'bs-tooltip-auto', 'fade', 'show', options.class].filter(Boolean).join(' ')
+        tip.className = ['tooltip', 'show', 'tw:pointer-events-none tw:absolute tw:z-[2100] tw:max-w-[300px] tw:text-xs', options.class].filter(Boolean).join(' ')
         const arrowEl = document.createElement('div')
-        arrowEl.className = 'tooltip-arrow'
+        arrowEl.className = 'tooltip-arrow tw:absolute tw:size-2 tw:rotate-45 tw:bg-black/90'
         inner = document.createElement('div')
-        inner.className = 'tooltip-inner'
+        inner.className = 'tooltip-inner tw:relative tw:rounded-md tw:bg-black/90 tw:px-2 tw:py-1 tw:text-center tw:text-white'
         inner.textContent = text
         tip.append(arrowEl, inner)
         ;(options.container ?? document.body).appendChild(tip)

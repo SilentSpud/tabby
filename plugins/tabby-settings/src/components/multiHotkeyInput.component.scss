@@ -1,4 +1,3 @@
-// The rest of the look is in tabby-core's theme (`multi-hotkey-input`)
 multi-hotkey-input.multi-hotkey-input {
     display: flex;
     // Wrap instead of overflowing the narrow right-hand column (was nowrap)
@@ -13,19 +12,32 @@ multi-hotkey-input.multi-hotkey-input {
     .item {
         display: flex;
         flex: none;
+        background: var(--theme-bg-more);
+        border: 1px solid var(--theme-primary);
+        border-radius: 3px;
+        margin-right: 5px;
 
         .body {
             flex: none;
             display: flex;
+            padding: 3px 0 2px;
 
             .stroke {
                 flex: none;
+                padding: 0 6px;
+                border-right: 1px solid var(--theme-bg);
             }
         }
 
         .remove {
             flex: none;
+            padding: 3px 8px 2px;
         }
+    }
+
+    .item:has(.duplicate) {
+        background-color: var(--theme-danger);
+        border: 1px solid var(--theme-danger);
     }
 
     .add {
@@ -37,6 +49,8 @@ multi-hotkey-input.multi-hotkey-input {
         text-overflow: ellipsis;
         opacity: 0;
         white-space: nowrap;
+        color: #777;
+        padding: 4px 10px 0;
 
         &:first-child {
             opacity: 1;
@@ -47,5 +61,15 @@ multi-hotkey-input.multi-hotkey-input {
             padding-left: 0;
             padding-right: 0;
         }
+    }
+
+    .add, .item .body, .item .remove {
+        &:hover { background: var(--theme-bg-more); }
+        &:active { background: var(--theme-bg-more-2); }
+    }
+
+    .add:has(.duplicate), .item:has(.duplicate) .body, .item:has(.duplicate) .remove {
+        &:hover { background: var(--theme-danger-less); }
+        &:active { background: var(--theme-danger-less-2); }
     }
 }

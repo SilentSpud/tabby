@@ -1,0 +1,110 @@
+/*
+ * Tailwind for the whole UI, prefixed `tw:` so its utilities can't collide with
+ * plugins' own class names. Preflight and the base styles are layered: any unlayered
+ * stylesheet (the app's SCSS, a third-party theme) wins over them, so utilities stay
+ * unlayered too.
+ */
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" prefix(tw) source(none);
+
+/* The built-in plugins and the app shell; third-party plugins get what these use */
+@source "../../../../*/src/**/*.{ts,tsx}";
+@source "../../../../../frontend/src/**/*.{ts,tsx}";
+
+/* SolidUI's tokens, taken from the active theme (themes.service sets --theme-*; Bootstrap's are the fallback) */
+@theme inline {
+    --color-background: var(--theme-bg, var(--bs-body-bg));
+    --color-foreground: var(--theme-fg, var(--bs-body-color));
+    --color-card: var(--theme-bg-more, var(--bs-tertiary-bg));
+    --color-card-foreground: var(--theme-fg, var(--bs-body-color));
+    --color-popover: var(--theme-bg-more, var(--bs-tertiary-bg));
+    --color-popover-foreground: var(--theme-fg, var(--bs-body-color));
+    --color-muted: var(--theme-bg-more, var(--bs-tertiary-bg));
+    --color-muted-foreground: var(--theme-fg-more-2, var(--bs-secondary-color));
+    --color-accent: var(--theme-bg-more-2, var(--bs-secondary-bg));
+    --color-accent-foreground: var(--theme-fg, var(--bs-body-color));
+    --color-border: var(--theme-bg-more-2, var(--bs-border-color));
+    --color-input: var(--theme-bg-more-2, var(--bs-border-color));
+    --color-ring: var(--theme-primary, var(--bs-primary));
+    --color-primary: var(--theme-primary, var(--bs-primary));
+    --color-primary-foreground: var(--theme-primary-fg, #fff);
+    --color-secondary: var(--theme-secondary, var(--bs-secondary-bg));
+    --color-secondary-foreground: var(--theme-secondary-fg, var(--bs-body-color));
+    --color-destructive: var(--theme-danger, var(--bs-danger));
+    --color-destructive-foreground: var(--theme-danger-fg, #fff);
+    --color-warning: var(--theme-warning, var(--bs-warning));
+    --color-warning-foreground: var(--theme-warning-fg, #000);
+    --color-success: var(--theme-success, var(--bs-success));
+    --color-success-foreground: var(--theme-success-fg, #fff);
+    --color-info: var(--theme-info, var(--bs-info));
+    --color-info-foreground: var(--theme-info-fg, #fff);
+
+    --radius-sm: 2px;
+    --radius-md: 4px;
+    --radius-lg: 6px;
+    --radius-xl: 8px;
+}
+
+/* What Preflight resets but the UI was written against (Bootstrap's Reboot) */
+@layer base {
+    body {
+        margin: 0;
+        font-family: "Source Sans Pro", system-ui, sans-serif;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--theme-fg, var(--bs-body-color));
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        margin: 0 0 0.5rem;
+        font-weight: 500;
+        line-height: 1.2;
+    }
+
+    h1 { font-size: 2.5rem; }
+    h2 { font-size: 2rem; }
+    h3 { font-size: 1.75rem; }
+    h4 { font-size: 1.5rem; }
+    h5 { font-size: 1.25rem; }
+    h6 { font-size: 1rem; }
+
+    p, ol, ul, dl, pre {
+        margin: 0 0 1rem;
+    }
+
+    ol, ul {
+        padding-left: 2rem;
+        list-style: revert;
+    }
+
+    a {
+        color: var(--theme-primary, var(--bs-primary));
+    }
+
+    hr {
+        margin: 1rem 0;
+        opacity: 0.25;
+    }
+
+    label {
+        display: inline-block;
+    }
+
+    code, kbd, pre, samp {
+        font-size: 0.875em;
+    }
+
+    ::placeholder {
+        color: var(--theme-fg-more-2);
+        opacity: 1;
+    }
+}
+
+/* NativeSelect's chevron (a data URL can't take currentColor) */
+.sui-select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23808080' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 12px;
+}

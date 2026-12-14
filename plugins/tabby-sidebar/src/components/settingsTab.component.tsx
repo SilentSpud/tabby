@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Toggle, useInjector, Injectable, ModalService, ConfigService } from 'tabby-core'
+import { Button, Input, NativeSelect, Nav, Textarea, Toggle, ToggleGroup, useInjector, Injectable, ModalService, ConfigService } from 'tabby-core'
 import './settingsTab.component.scss'
 import './settingsNav.scss'
 import { ConfirmModal } from './confirmModal.component'
@@ -82,9 +82,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         }
     }
 
-    /** `href='#'` is what gives the tabs their pointer and focus behaviour; without this the page would jump to the top on every click. */
-    setSection (section: 'general'|'features'|'snippets', event: Event): void {
-        event.preventDefault()
+    setSection (section: 'general'|'features'|'snippets'): void {
         this.section = section
     }
 
@@ -461,15 +459,15 @@ function FormLine (props: { title: JSX.Element, hint?: string, description?: JSX
 
 /** A `<select>` over string values, written back through `onChange`. */
 function Select (props: { id?: string, value: string, options: [string, string][], onChange: (value: string) => void }): JSX.Element {
-    return <select id={props.id} class='form-control' onChange={e => props.onChange(e.currentTarget.value)}>
+    return <NativeSelect id={props.id} class='settings-field' onChange={e => props.onChange(e.currentTarget.value)}>
         <For each={props.options}>{([value, label]) =>
             <option value={value} selected={props.value === value}>{label}</option>
         }</For>
-    </select>
+    </NativeSelect>
 }
 
 function NumberInput (props: { id?: string, value: number, onChange: (value: string) => void }): JSX.Element {
-    return <input id={props.id} class='form-control' type='number' min='0' step='1'
+    return <Input id={props.id} class='settings-field' type='number' min='0' step='1'
         value={props.value}
         onChange={e => props.onChange(e.currentTarget.value)} />
 }
@@ -482,7 +480,7 @@ function FeatureCard (props: {
 }): JSX.Element {
     return <div class={['feature-card', { off: !props.on, wide: !!props.wide }]}>
         <FormLine class='block-switch' title={props.title} hint={props.hint} description={props.description}
-            extra={<Show when={props.warning}><div class='description text-warning'>{props.warning}</div></Show>}>
+            extra={<Show when={props.warning}><div class='description feature-warning'>{props.warning}</div></Show>}>
             <Toggle checked={props.on} disabled={props.disabled} onChange={props.onChange} />
         </FormLine>
         <Show when={props.on && props.children}>
@@ -574,8 +572,8 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
                                 <div class='snippet-item-uses'>{c.attachedToLabel(s)}</div>
                             </Show>
                             <div class='snippet-item-actions'>
-                                <button class='btn btn-sm btn-secondary' onClick={() => c.editSnippet(s)}>{c.lblEdit}</button>
-                                <button class='btn btn-sm btn-danger' onClick={() => c.deleteSnippet(s)}>{c.lblDelete}</button>
+                                <Button variant='secondary' size='sm' onClick={() => c.editSnippet(s)}>{c.lblEdit}</Button>
+                                <Button variant='destructive' size='sm' onClick={() => c.deleteSnippet(s)}>{c.lblDelete}</Button>
                             </div>
                         </div>
                         <pre class='snippet-item-command'>{s.command}</pre>
@@ -591,26 +589,26 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
                         </Show>
                     </div>
                 }</For>
-                <button class='btn btn-primary mt-3' onClick={() => c.newSnippet()}>{c.lblNewSnippet}</button>
+                <Button class='tw:mt-4' onClick={() => c.newSnippet()}>{c.lblNewSnippet}</Button>
             </div>
         }>{draft =>
             <div class='snippet-editor'>
                 <FormLine title={c.lblName} description={c.lblNameDesc}>
-                    <input class='form-control' type='text'
+                    <Input class='settings-field'
                         value={draft().name}
                         placeholder={c.lblNamePlaceholder}
                         onInput={e => { draft().name = e.currentTarget.value; c.$changed() }} />
                 </FormLine>
                 <FormLine class='stacked' title={c.lblCommand}
                     description={<>{c.lblCommandUse} <code>{'{{nom}}'}</code> {c.lblCommandRequired} <code>{'{{nom=valeur}}'}</code> {c.lblCommandDefault}</>}>
-                    <textarea class='form-control snippet-editor-command' rows='6'
+                    <Textarea class='settings-field snippet-editor-command' rows='6'
                         value={draft().command}
                         placeholder='sudo systemctl restart nginx'
                         onInput={e => { draft().command = e.currentTarget.value; c.$changed() }} />
                 </FormLine>
                 <div class='snippet-editor-actions'>
-                    <button class='btn btn-primary' onClick={() => c.saveDraft()}>{c.lblSave}</button>
-                    <button class='btn btn-secondary' onClick={() => c.cancelEdit()}>{c.lblCancel}</button>
+                    <Button onClick={() => c.saveDraft()}>{c.lblSave}</Button>
+                    <Button variant='secondary' onClick={() => c.cancelEdit()}>{c.lblCancel}</Button>
                     <Show when={c.w(draft()).id && c.attachmentCount(draft())}>
                         <div class='snippet-editor-warning'>{c.lblDraftWarning}</div>
                     </Show>
@@ -626,20 +624,18 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
  */
 export function SidebarPlusSettingsTab (): JSX.Element {
     const c = useInjector().instantiate(SidebarPlusSettingsTabComponent)
-    const tab = (id: 'general'|'features'|'snippets', label: string) =>
-        <li class='nav-item'>
-            <a class={['nav-link', { active: c.section === id }]} href='#' onClick={e => c.setSection(id, e)}>{label}</a>
-        </li>
 
     return <div class='sidebar-plus-settings-page sidebar-plus-wide-page content-box'>
         <div class='sidebar-plus-settings'>
-            <h3 class='mb-1'>{c.lblPageTitle}</h3>
-            <div class='sidebar-plus-settings-subtitle mb-3'>{c.lblPageSubtitle}</div>
-            <ul class='nav nav-tabs sidebar-plus-settings-nav'>
-                {tab('general', c.lblGeneral)}
-                {tab('features', c.lblFeatures)}
-                <Show when={c.blockOn('showSnippets')}>{tab('snippets', 'Snippets')}</Show>
-            </ul>
+            <h3 class='tw:mt-0 tw:mb-1 tw:text-[1.75rem] tw:font-medium tw:leading-tight'>{c.lblPageTitle}</h3>
+            <div class='sidebar-plus-settings-subtitle tw:mb-4'>{c.lblPageSubtitle}</div>
+            <Nav value={c.section} onChange={v => c.setSection(v as 'general'|'features'|'snippets')}>
+                <Nav.List class='sidebar-plus-settings-nav'>
+                    <Nav.Link value='general'>{c.lblGeneral}</Nav.Link>
+                    <Nav.Link value='features'>{c.lblFeatures}</Nav.Link>
+                    <Show when={c.blockOn('showSnippets')}><Nav.Link value='snippets'>Snippets</Nav.Link></Show>
+                </Nav.List>
+            </Nav>
 
             <Show when={c.section === 'general'}>
                 <div class='feature-grid'>
@@ -676,18 +672,15 @@ export function SidebarPlusSettingsTab (): JSX.Element {
             <Show when={c.section === 'features'}>
                 <div class='feature-toolbar'>
                     <div class='section-intro'>{c.lblFeaturesIntro}</div>
-                    <div class='btn-group feature-layout-switch'>
-                        <button type='button' class={['btn btn-sm', c.featureLayout === 'grouped' ? 'btn-primary' : 'btn-secondary']}
-                            onClick={() => c.setFeatureLayout('grouped')}>
-                            <i class='nf nf-fa-layer_group' />
-                            {c.lblLayoutGrouped}
-                        </button>
-                        <button type='button' class={['btn btn-sm', c.featureLayout === 'flat' ? 'btn-primary' : 'btn-secondary']}
-                            onClick={() => c.setFeatureLayout('flat')}>
-                            <i class='nf nf-fa-table_cells_large' />
-                            {c.lblLayoutFlat}
-                        </button>
-                    </div>
+                    <ToggleGroup
+                        class='feature-layout-switch'
+                        value={c.featureLayout}
+                        onChange={v => c.setFeatureLayout(v)}
+                        options={[
+                            { value: 'grouped', label: <><i class='nf nf-fa-layer_group' />{c.lblLayoutGrouped}</> },
+                            { value: 'flat', label: <><i class='nf nf-fa-table_cells_large' />{c.lblLayoutFlat}</> },
+                        ] as const}
+                    />
                 </div>
                 <Show when={c.featureLayout === 'grouped'} fallback={
                     <div class='feature-grid'>

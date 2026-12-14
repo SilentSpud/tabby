@@ -23,9 +23,11 @@ start-page {
         background: rgba(0,0,0,.5);
     }
 
-    .list-group-item svg {
+    .start-page-command svg {
         width: 16px;
         height: 16px;
         margin-right: 10px;
+        fill: var(--theme-fg);
+        fill-opacity: 0.75;
     }
 }

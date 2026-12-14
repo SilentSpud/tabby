@@ -1,17 +1,21 @@
-// The rest of the look is in tabby-core's theme (`hotkey-input-modal`)
 hotkey-input-modal.hotkey-input-modal {
-    // keep .modal-header/.modal-body/.modal-footer direct flex items of .modal-content
+    // keep the header, body and footer direct flex items of .tabby-modal-content
     display: contents;
-
-    > .modal-body {
-        padding: 0 !important;
-    }
 
     .input {
         display: flex;
+        padding: 10px;
+        font-size: 24px;
+        line-height: 27px;
+        height: 55px;
 
         .stroke {
             flex: none;
+            background: var(--theme-bg-more);
+            border: 1px solid var(--theme-primary);
+            border-radius: 3px;
+            margin-right: 10px;
+            padding: 3px 10px;
         }
     }
 
@@ -22,9 +26,11 @@ hotkey-input-modal.hotkey-input-modal {
     .timeout {
         height: 5px;
         margin: 0 0 15px;
+        background: var(--theme-bg-more-2);
 
         div {
             height: 5px;
+            background: var(--theme-info);
         }
     }
 }

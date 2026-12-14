@@ -2,8 +2,9 @@ import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
-    Backend, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Nav, NotificationsService, PartialProfile, Platform, PlatformService,
-    ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, TranslateService, VaultService, useService, useTranslate, _,
+    Backend, Button, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NotificationsService,
+    PartialProfile, Platform, PlatformService, ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, ToggleGroup, TranslateService,
+    VaultService, buttonVariants, cn, useService, useTranslate, _,
 } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings } from 'tabby-terminal'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -248,9 +249,8 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             x.targetAddress === fw.targetAddress && x.targetPort === fw.targetPort && x.description === fw.description))
     })
 
-    const textInput = (key: keyof SSHOptions, placeholder?: string) => <input
-        class='form-control'
-        type='text'
+    const textInput = (key: keyof SSHOptions, placeholder?: string, inputClass?: string) => <Input
+        class={inputClass}
         placeholder={placeholder}
         value={(options()[key] as string|null) ?? ''}
         onInput={e => {
@@ -258,8 +258,8 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             update(o => { (o as any)[key] = value })
         }}
     />
-    const numberInput = (key: keyof SSHOptions, placeholder?: string) => <input
-        class='form-control'
+    const numberInput = (key: keyof SSHOptions, placeholder?: string, inputClass?: string) => <Input
+        class={inputClass}
         type='number'
         placeholder={placeholder}
         value={(options()[key] as number|null) ?? ''}
@@ -280,12 +280,12 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
         {control}
     </div>
 
-    const AUTH_METHODS: { value: SSHOptions['auth'], id: string, icon: string, label: string, web: boolean }[] = [
-        { value: null, id: 'authAuto', icon: 'nf nf-fa-lightbulb_o', label: _('Auto'), web: true },
-        { value: 'password', id: 'authPassword', icon: 'nf nf-fa-font', label: _('Password'), web: true },
-        { value: 'publicKey', id: 'authPublicKey', icon: 'nf nf-fa-key', label: _('Key'), web: true },
-        { value: 'agent', id: 'authAgent', icon: 'nf nf-fa-user_secret', label: _('Agent'), web: false },
-        { value: 'keyboardInteractive', id: 'authKeyboardInteractive', icon: 'nf nf-fa-keyboard_o', label: _('Interactive'), web: true },
+    const AUTH_METHODS: { value: SSHOptions['auth'], icon: string, label: string, web: boolean }[] = [
+        { value: null, icon: 'nf nf-fa-lightbulb_o', label: _('Auto'), web: true },
+        { value: 'password', icon: 'nf nf-fa-font', label: _('Password'), web: true },
+        { value: 'publicKey', icon: 'nf nf-fa-key', label: _('Key'), web: true },
+        { value: 'agent', icon: 'nf nf-fa-user_secret', label: _('Agent'), web: false },
+        { value: 'keyboardInteractive', icon: 'nf nf-fa-keyboard_o', label: _('Interactive'), web: true },
     ]
 
     const ALGORITHM_SECTIONS: { type: SSHAlgorithmType, title: string }[] = [
@@ -298,13 +298,15 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
 
     const connectionModeItem = (mode: SSHConnectionMode, description?: string) =>
         <Dropdown.Item onSelect={() => setConnectionMode(mode)}>
-            <div>{t(CONNECTION_MODE_TITLES[mode])}</div>
-            <Show when={description}><div class='text-muted'>{t(description!)}</div></Show>
+            <div>
+                <div>{t(CONNECTION_MODE_TITLES[mode])}</div>
+                <Show when={description}><div class='tw:text-muted-foreground'>{t(description!)}</div></Show>
+            </div>
         </Dropdown.Item>
 
     return <div class='ssh-profile-settings'>
         <Nav defaultValue='general'>
-            <Nav.List class='nav-tabs'>
+            <Nav.List>
                 <Nav.Link value='general'>{t('General')}</Nav.Link>
                 <Show when={!isWeb}>
                     <Nav.Link value='ports'>{t('Ports')}</Nav.Link>
@@ -317,11 +319,11 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             </Nav.List>
 
             <Nav.Content value='general'>
-                <div class='d-flex w-100 mt-3'>
-                    <div class='mb-3 me-2'>
-                        <label>{t('Connection')}</label>
+                <div class='tw:mt-4 tw:flex tw:w-full'>
+                    <div class='tw:mb-4 tw:me-2'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Connection')}</Label>
                         <Dropdown>
-                            <Dropdown.Toggle class='btn btn-secondary d-block connection-mode' caret>
+                            <Dropdown.Toggle class={cn(buttonVariants({ variant: 'secondary' }), 'connection-mode')} caret>
                                 {t(CONNECTION_MODE_TITLES[connectionMode()])}
                             </Dropdown.Toggle>
                             <Dropdown.Menu>
@@ -336,32 +338,32 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         </Dropdown>
                     </div>
 
-                    <div class='mb-3 w-100 me-2'>
-                        <label>{t('Host')}</label>
+                    <div class='tw:mb-4 tw:me-2 tw:w-full'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Host')}</Label>
                         <Show when={!props.profile.isQuickConnect} fallback={
-                            <input class='form-control' type='text' disabled placeholder={t('Asked for when the profile is opened')} />
+                            <Input disabled placeholder={t('Asked for when the profile is opened')} />
                         }>
                             {textInput('host')}
                         </Show>
                     </div>
-                    <div class='mb-3'>
-                        <label>{t('Port')}</label>
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Port')}</Label>
                         {numberInput('port', '22')}
                     </div>
                 </div>
 
                 <Show when={connectionMode() === 'proxyCommand'}>
-                    <div class='mb-3'>
-                        <label>{t('Proxy command')}</label>
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Proxy command')}</Label>
                         {textInput('proxyCommand')}
-                        <div class='text-muted small mt-1'>{t('Supports %h (host), %p (port), %r (user) and %% (a literal %).')}</div>
+                        <div class='tw:mt-1 tw:text-sm tw:text-muted-foreground'>{t('Supports %h (host), %p (port), %r (user) and %% (a literal %).')}</div>
                     </div>
                 </Show>
 
                 <Show when={connectionMode() === 'jumpHost'}>
-                    <div class='mb-3'>
-                        <label>{t('Jump host')}</label>
-                        <select class='form-control' onChange={e => {
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Jump host')}</Label>
+                        <NativeSelect onChange={e => {
                             const index = e.currentTarget.selectedIndex
                             const id = index === 0 ? null : jumpHosts()[index - 1]?.id ?? null
                             update(o => { o.jumpHost = id })
@@ -370,36 +372,36 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                             <For each={jumpHosts()}>{x =>
                                 <option selected={options().jumpHost === x.id}>{getJumpHostLabel(x)}</option>
                             }</For>
-                        </select>
+                        </NativeSelect>
                     </div>
                 </Show>
 
                 <Show when={connectionMode() === 'socksProxy'}>
-                    <div class='d-flex w-100'>
-                        <div class='mb-3 w-100 me-2'>
-                            <label>{t('SOCKS proxy host')}</label>
+                    <div class='tw:flex tw:w-full'>
+                        <div class='tw:mb-4 tw:me-2 tw:w-full'>
+                            <Label class='tw:mb-1.5 tw:block'>{t('SOCKS proxy host')}</Label>
                             {textInput('socksProxyHost')}
                         </div>
-                        <div class='mb-3'>
-                            <label>{t('SOCKS proxy port')}</label>
+                        <div class='tw:mb-4'>
+                            <Label class='tw:mb-1.5 tw:block'>{t('SOCKS proxy port')}</Label>
                             {numberInput('socksProxyPort', '5000')}
                         </div>
                     </div>
-                    <div class='mb-3'>
-                        <label>{t('SOCKS proxy username')}</label>
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('SOCKS proxy username')}</Label>
                         {textInput('socksProxyUser', t('None'))}
-                        <small class='form-text text-muted'>{t('The password is asked for when connecting and can be saved in the keychain or vault')}</small>
+                        <div class='tw:mt-1 tw:text-xs tw:text-muted-foreground'>{t('The password is asked for when connecting and can be saved in the keychain or vault')}</div>
                     </div>
                 </Show>
 
                 <Show when={connectionMode() === 'httpProxy'}>
-                    <div class='d-flex w-100'>
-                        <div class='mb-3 w-100 me-2'>
-                            <label>{t('HTTP proxy host')}</label>
+                    <div class='tw:flex tw:w-full'>
+                        <div class='tw:mb-4 tw:me-2 tw:w-full'>
+                            <Label class='tw:mb-1.5 tw:block'>{t('HTTP proxy host')}</Label>
                             {textInput('httpProxyHost')}
                         </div>
-                        <div class='mb-3'>
-                            <label>{t('HTTP proxy port')}</label>
+                        <div class='tw:mb-4'>
+                            <Label class='tw:mb-1.5 tw:block'>{t('HTTP proxy port')}</Label>
                             {numberInput('httpProxyPort', '5000')}
                         </div>
                     </div>
@@ -409,29 +411,22 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     ? t('Connect without a terminal, to serve as a jump host; the connection shows in the sidebar instead of a tab')
                     : t('Connect without a terminal, for the port forwards, SOCKS proxy and as a jump host; the connection shows in the sidebar instead of a tab'))}
 
-                <div class='mb-3'>
-                    <label>{t('Username')}</label>
+                <div class='tw:mb-4'>
+                    <Label class='tw:mb-1.5 tw:block'>{t('Username')}</Label>
                     {textInput('user', t('Ask every time'))}
                 </div>
 
-                <div class='mb-3'>
-                    <label>{t('Authentication method')}</label>
-                    <div class='btn-group mt-1 w-100'>
-                        <For each={AUTH_METHODS.filter(m => m.web || !isWeb)}>{m => <>
-                            <input
-                                class='btn-check'
-                                type='radio'
-                                name='auth'
-                                id={m.id}
-                                checked={(options().auth ?? null) === m.value}
-                                onChange={() => update(o => { o.auth = m.value })}
-                            />
-                            <label class='btn btn-secondary' for={m.id}>
-                                <i class={m.icon} />
-                                <div class='m-0'>{t(m.label)}</div>
-                            </label>
-                        </>}</For>
-                    </div>
+                <div class='tw:mb-4'>
+                    <Label class='tw:mb-1.5 tw:block'>{t('Authentication method')}</Label>
+                    <ToggleGroup
+                        class='ssh-auth-method tw:flex tw:w-full tw:[&>*]:flex-1'
+                        value={options().auth ?? null}
+                        options={AUTH_METHODS.filter(m => m.web || !isWeb).map(m => ({
+                            value: m.value,
+                            label: <><i class={cn(m.icon, 'tw:me-1.5')} /><span>{t(m.label)}</span></>,
+                        }))}
+                        onChange={value => update(o => { o.auth = value })}
+                    />
                 </div>
 
                 <Show when={options().user && (!options().auth || options().auth === 'password')}>
@@ -443,15 +438,15 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                             </Show>
                         </div>
                         <Show when={hasSavedPassword()} fallback={
-                            <button class='btn btn-success ms-4' onClick={setPassword}>
+                            <Button variant='success' class='tw:ms-6' onClick={setPassword}>
                                 <i class='nf nf-fa-key' />
                                 <span>{t('Set password')}</span>
-                            </button>
+                            </Button>
                         }>
-                            <button class='btn btn-danger ms-4' onClick={clearSavedPassword}>
+                            <Button variant='destructive' class='tw:ms-6' onClick={clearSavedPassword}>
                                 <i class='nf nf-fa-trash_can' />
                                 <span>{t('Forget')}</span>
-                            </button>
+                            </Button>
                         </Show>
                     </div>
                 </Show>
@@ -468,42 +463,42 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         </div>
                         <Show when={vault.isEnabled()}>
                             <Show when={hasOtpSecret()} fallback={
-                                <button class='btn btn-success ms-4' onClick={setOtpSecret}>
+                                <Button variant='success' class='tw:ms-6' onClick={setOtpSecret}>
                                     <i class='nf nf-fa-clock' />
                                     <span>{t('Set secret')}</span>
-                                </button>
+                                </Button>
                             }>
-                                <button class='btn btn-danger ms-4' onClick={clearOtpSecret}>
+                                <Button variant='destructive' class='tw:ms-6' onClick={clearOtpSecret}>
                                     <i class='nf nf-fa-trash_can' />
                                     <span>{t('Forget')}</span>
-                                </button>
+                                </Button>
                             </Show>
                         </Show>
                     </div>
                 </Show>
 
                 <Show when={!isWeb && options().auth === 'agent'}>
-                    <div class='mb-3'>
-                        <label>{t('Agent key')}</label>
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Agent key')}</Label>
                         <Show when={options().agentPublicKey}>
-                            <div class='list-group mb-2'>
-                                <div class='list-group-item d-flex align-items-center p-1 ps-3'>
+                            <List class='tw:mb-2'>
+                                <ListItem class='tw:p-1 tw:ps-4'>
                                     <i class='nf nf-fa-key' />
-                                    <div class='no-wrap me-auto' title={options().agentPublicKey ?? ''}>
+                                    <div class='tw:me-auto tw:min-w-0 tw:truncate' title={options().agentPublicKey ?? ''}>
                                         {selectedAgentKey() ? [selectedAgentKey()!.comment, selectedAgentKey()!.fingerprint].filter(x => x).join(' · ') : t('Invalid public key')}
                                     </div>
-                                    <button class='btn btn-link' onClick={clearAgentKey}>
+                                    <Button variant='ghost' size='icon' aria-label={t('Remove')} onClick={clearAgentKey}>
                                         <i class='nf nf-fa-trash' />
-                                    </button>
-                                </div>
-                            </div>
+                                    </Button>
+                                </ListItem>
+                            </List>
                         </Show>
-                        <button class='btn btn-secondary' onClick={chooseAgentKey} disabled={loadingAgentKeys()}>
+                        <Button variant='secondary' onClick={chooseAgentKey} disabled={loadingAgentKeys()}>
                             <i class='nf nf-fa-user_secret' />
                             <span>{t('Choose from agent')}</span>
-                        </button>
+                        </Button>
                         <Show when={agentKeyError()}>
-                            <div class='text-danger mt-2'>{agentKeyError()}</div>
+                            <div class='tw:mt-2 tw:text-destructive'>{agentKeyError()}</div>
                         </Show>
                     </div>
                     <Show when={options().agentPublicKey}>
@@ -512,23 +507,25 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                 </Show>
 
                 <Show when={!options().auth || options().auth === 'publicKey'}>
-                    <div class='mb-3'>
-                        <label>{t('Private keys')}</label>
-                        <div class='list-group mb-2'>
-                            <For each={options().privateKeys}>{path =>
-                                <div class='list-group-item d-flex align-items-center p-1 ps-3'>
-                                    <i class='nf nf-fa-key' />
-                                    <div class='no-wrap me-auto' title={path}>{path}</div>
-                                    <button class='btn btn-link' onClick={() => removePrivateKey(path)}>
-                                        <i class='nf nf-fa-trash' />
-                                    </button>
-                                </div>
-                            }</For>
-                        </div>
-                        <button class='btn btn-secondary' onClick={addPrivateKey}>
+                    <div class='tw:mb-4'>
+                        <Label class='tw:mb-1.5 tw:block'>{t('Private keys')}</Label>
+                        <Show when={options().privateKeys?.length}>
+                            <List class='tw:mb-2'>
+                                <For each={options().privateKeys}>{path =>
+                                    <ListItem class='tw:p-1 tw:ps-4'>
+                                        <i class='nf nf-fa-key' />
+                                        <div class='tw:me-auto tw:min-w-0 tw:truncate' title={path}>{path}</div>
+                                        <Button variant='ghost' size='icon' aria-label={t('Remove')} onClick={() => removePrivateKey(path)}>
+                                            <i class='nf nf-fa-trash' />
+                                        </Button>
+                                    </ListItem>
+                                }</For>
+                            </List>
+                        </Show>
+                        <Button variant='secondary' onClick={addPrivateKey}>
                             <i class='nf nf-fa-folder_open' />
                             <span>{t('Add a private key')}</span>
-                        </button>
+                        </Button>
                     </div>
                 </Show>
             </Nav.Content>
@@ -552,14 +549,14 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                                 <div class='title'>{t('mosh-server command')}</div>
                                 <div class='description'>{t('Run on the remote host; set a full path if mosh-server is not in the PATH of non-interactive shells')}</div>
                             </div>
-                            {textInput('moshServer', 'mosh-server')}
+                            {textInput('moshServer', 'mosh-server', 'tw:w-1/3')}
                         </div>
                         <div class='form-line'>
                             <div class='header'>
                                 <div class='title'>{t('mosh-client path')}</div>
                                 <div class='description'>{t('Leave empty to look for mosh-client in PATH')}</div>
                             </div>
-                            {textInput('moshClient', 'mosh-client')}
+                            {textInput('moshClient', 'mosh-client', 'tw:w-1/3')}
                         </div>
                     </Show>
                     {toggleLine('x11', t('X11 forwarding'))}
@@ -573,34 +570,34 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         <div class='title'>{t('Terminal type')}</div>
                         <div class='description'>{t('Value of $TERM reported to the remote host (e.g. xterm-256color, vt100)')}</div>
                     </div>
-                    {textInput('term', 'xterm-256color')}
+                    {textInput('term', 'xterm-256color', 'tw:w-1/3')}
                 </div>
                 <div class='form-line'>
                     <div class='header'>
                         <div class='title'>{t('Remote command')}</div>
                         <div class='description'>{t('Run this command on the remote host instead of the login shell (same as RemoteCommand in ssh_config)')}</div>
                     </div>
-                    {textInput('remoteCommand', 'tmux new -A -s main')}
+                    {textInput('remoteCommand', 'tmux new -A -s main', 'tw:w-1/3')}
                 </div>
                 <div class='form-line'>
                     <div class='header'>
                         <div class='title'>{t('SFTP server command')}</div>
                         <div class='description'>{t('Run this command to start SFTP when the server\'s sftp subsystem is broken; leave empty to use the subsystem')}</div>
                     </div>
-                    {textInput('sftpServerCommand', '/usr/lib/openssh/sftp-server')}
+                    {textInput('sftpServerCommand', '/usr/lib/openssh/sftp-server', 'tw:w-1/3')}
                 </div>
-                {formLine(t('Keep Alive Interval (Milliseconds)'), numberInput('keepaliveInterval', '0'))}
-                {formLine(t('Max Keep Alive Count'), numberInput('keepaliveCountMax', '3'))}
-                {formLine(t('Ready Timeout (Milliseconds)'), numberInput('readyTimeout', '20000'))}
+                {formLine(t('Keep Alive Interval (Milliseconds)'), numberInput('keepaliveInterval', '0', 'tw:w-1/3'))}
+                {formLine(t('Max Keep Alive Count'), numberInput('keepaliveCountMax', '3', 'tw:w-1/3'))}
+                {formLine(t('Ready Timeout (Milliseconds)'), numberInput('readyTimeout', '20000', 'tw:w-1/3'))}
             </Nav.Content>
 
             <Nav.Content value='ciphers'>
                 <For each={ALGORITHM_SECTIONS}>{section =>
-                    <div class='form-line align-items-start'>
+                    <div class='form-line tw:items-start'>
                         <div class='header'>
                             <div class='title'>{t(section.title)}</div>
                         </div>
-                        <div class='w-75'>
+                        <div class='tw:w-3/4'>
                             <For each={supportedAlgorithms[section.type]}>{alg =>
                                 <div>
                                     <Checkbox

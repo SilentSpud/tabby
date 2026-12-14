@@ -6,11 +6,11 @@
  */
 import {
     Backend, BackendNotSupportedError, ConsoleLogger, DockingService, HostAppService, HostWindowService, Injectable,
-    Injector, LogService, Logger, Platform, PlatformService, UpdaterService, definePlugin, corePlugin,
+    Injector, LogService, Logger, Platform, PlatformService, UpdaterService, definePlugin, corePlugin, showContextMenu,
 } from 'tabby-core'
 import type {
     AppInfo, ClipboardContent, ConfigAPI, DirectoryDownload, DirectoryUpload, FileDownload, FileUpload, FsAPI, KeychainAPI,
-    MessageBoxOptions, MessageBoxResult, OSInfo, PluginsAPI, ProcessAPI, Screen, StreamsAPI, SystemAPI,
+    MenuItemOptions, MessageBoxOptions, MessageBoxResult, OSInfo, PluginsAPI, ProcessAPI, Screen, StreamsAPI, SystemAPI,
 } from 'tabby-core'
 
 export const CONFIG_STORAGE_KEY = 'tabby.config.yaml'
@@ -148,8 +148,8 @@ class BrowserPlatformService extends PlatformService {
         window.addEventListener('error', event => handler(event.error))
     }
 
-    popupContextMenu (): void {
-        console.warn('Context menus are not available in the browser platform')
+    popupContextMenu (menu: MenuItemOptions[], event?: MouseEvent): void {
+        showContextMenu(menu, event ? { x: event.clientX, y: event.clientY } : undefined)
     }
 
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {

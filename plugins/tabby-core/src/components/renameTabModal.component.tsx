@@ -1,5 +1,5 @@
 import { createSignal, untrack } from 'solid-js'
-import { autofocus, useActiveModal, useTranslate } from '../ui'
+import { Button, Input, ModalBody, ModalFooter, autofocus, useActiveModal, useTranslate } from '../ui'
 
 export interface RenameTabModalProps {
     value?: string
@@ -13,9 +13,8 @@ export function RenameTabModal (props: RenameTabModalProps) {
     const save = () => modal.close(value())
 
     return <>
-        <div class='modal-body'>
-            <input
-                class='form-control'
+        <ModalBody>
+            <Input
                 type='text'
                 ref={autofocus({ select: true })}
                 value={value()}
@@ -26,10 +25,10 @@ export function RenameTabModal (props: RenameTabModalProps) {
                     }
                 }}
             />
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-primary' onClick={save}>{t('Save')}</button>
-            <button class='btn btn-secondary' onClick={() => modal.dismiss()}>{t('Cancel')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button onClick={save}>{t('Save')}</Button>
+            <Button variant='secondary' onClick={() => modal.dismiss()}>{t('Cancel')}</Button>
+        </ModalFooter>
     </>
 }

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { NotificationsService, PlatformService, useActiveModal, useService, useTranslate, type VaultSecret } from 'tabby-core'
+import { Button, Input, ModalBody, ModalFooter, ModalHeader, ModalTitle, NotificationsService, PlatformService, useActiveModal, useService, useTranslate, type VaultSecret } from 'tabby-core'
 
 export interface ShowSecretModalProps {
     title: string
@@ -19,17 +19,19 @@ export function ShowSecretModal (props: ShowSecretModalProps): JSX.Element {
     }
 
     return <>
-        <h4 class='modal-header m-0 pb-0'>{props.title}</h4>
-        <div class='modal-body'>
-            <div class='input-group w-100'>
-                <input class='form-control' type='text' value={props.secret.value} disabled />
-                <button class='btn btn-secondary' aria-label={t('Copy')} onClick={copySecret}>
+        <ModalHeader class='tw:pb-0'>
+            <ModalTitle class='tw:text-xl tw:font-medium'>{props.title}</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+            <div class='tw:flex tw:gap-2'>
+                <Input value={props.secret.value} disabled />
+                <Button variant='secondary' size='icon' class='tw:shrink-0' aria-label={t('Copy')} onClick={copySecret}>
                     <i class='nf nf-fa-copy' />
-                </button>
+                </Button>
             </div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-primary' onClick={() => modal.dismiss()}>{t('Close')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button onClick={() => modal.dismiss()}>{t('Close')}</Button>
+        </ModalFooter>
     </>
 }

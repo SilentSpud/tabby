@@ -44,6 +44,8 @@ profileDefaults:
     disableDynamicTitle: true
 recoverTabs: true
 recoverTabsHistory: true
+# Restored tabs connect at startup rather than when first opened
+recoverTabsConnect: false
 # What tabby:// links (and `tabby run`/`paste` on the command line) may do: ask, allow or deny
 linkConfirmations:
   open: ask

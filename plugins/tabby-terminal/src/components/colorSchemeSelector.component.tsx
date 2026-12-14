@@ -1,6 +1,6 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, TerminalColorScheme, _, useService, useServices, useTranslate } from 'tabby-core'
+import { ConfigService, Input, InputGroup, InputGroupText, List, ListItem, TerminalColorScheme, _, useService, useServices, useTranslate } from 'tabby-core'
 import { TerminalColorSchemeProvider } from '../api/colorSchemeProvider'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 
@@ -50,45 +50,45 @@ export function ColorSchemeSelector (props: ColorSchemeSelectorProps): JSX.Eleme
     return <div class={['color-scheme-selector', 'content-box', props.class]} style={{ display: 'block', 'max-height': '100vh', 'overflow-y': 'auto' }}>
         <div class='head'>
             <Show when={props.value}>{value =>
-                <div class='bg-dark p-3 mb-4'>
-                    <div class='d-flex align-items-center'>
+                <div class='tw:bg-[var(--theme-dark)] tw:p-4 tw:mb-6'>
+                    <div class='tw:flex tw:items-center'>
                         <span>{value().name}</span>
-                        <div class='me-auto' />
-                        <a class='btn-link' href='#' onClick={e => { e.preventDefault(); props.onChange(undefined) }}>{t('Clear')}</a>
+                        <div class='tw:me-auto' />
+                        <a class='tw:text-primary tw:no-underline tw:hover:underline' href='#' onClick={e => { e.preventDefault(); props.onChange(undefined) }}>{t('Clear')}</a>
                     </div>
                     <ColorSchemePreview scheme={value()} />
                 </div>
             }</Show>
 
-            <div class='input-group mb-3'>
-                <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
-                <input
-                    class='form-control'
+            <InputGroup class='tw:mb-4'>
+                <InputGroupText><i class='nf nf-fw nf-fa-magnifying_glass' /></InputGroupText>
+                <Input
                     type='search'
                     placeholder={t('Search color schemes')}
                     value={filter()}
                     onInput={e => setFilter(e.currentTarget.value)}
                 />
-            </div>
+            </InputGroup>
         </div>
 
         <div class='body'>
-            <div class='list-group list-group-light mb-3'>
+            <List class='tw:mb-4'>
                 <For each={all()}>{scheme =>
-                    <div
-                        class='list-group-item list-group-item-action'
+                    <ListItem
+                        action
+                        class='color-scheme-item tw:flex-col tw:items-stretch tw:gap-0'
                         hidden={!visible(scheme)}
                         onClick={() => props.onChange(scheme)}
                     >
-                        <div class='d-flex w-100 align-items-center'>
+                        <div class='tw:flex tw:w-full tw:items-center'>
                             <i class={['nf', 'nf-fw', { 'nf-fa-check': props.value?.name === scheme.name }]} />
-                            <div class='ms-2' />
-                            <div class='me-auto'>{scheme.name}</div>
+                            <div class='tw:ms-2' />
+                            <div class='tw:me-auto'>{scheme.name}</div>
                         </div>
                         <ColorSchemePreview scheme={scheme} />
-                    </div>
+                    </ListItem>
                 }</For>
-            </div>
+            </List>
         </div>
     </div>
 }

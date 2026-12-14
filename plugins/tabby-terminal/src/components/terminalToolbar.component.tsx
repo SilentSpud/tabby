@@ -1,6 +1,6 @@
 import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { AppService, SplitTabComponent, draggable, useService, useTranslate } from 'tabby-core'
+import { AppService, Button, SplitTabComponent, draggable, useService, useTranslate } from 'tabby-core'
 import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import './terminalToolbar.component.scss'
 
@@ -54,15 +54,16 @@ export function TerminalToolbar (props: TerminalToolbarProps): JSX.Element {
             {props.children}
 
             <Show when={tab().enableToolbar}>
-                <button
-                    class='btn btn-sm btn-link'
+                <Button
+                    variant='ghost'
+                    size='sm'
                     onClick={() => tab().togglePinToolbar()}
                     onMouseEnter={() => tab().showToolbar()}
                     onMouseLeave={() => tab().hideToolbar()}
                 >
                     <i class='nf nf-fa-thumbtack' />
                     <span>{tab().pinToolbar ? t('Unpin') : t('Pin')}</span>
-                </button>
+                </Button>
             </Show>
         </div>
     </div>

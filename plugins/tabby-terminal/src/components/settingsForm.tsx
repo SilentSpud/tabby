@@ -1,6 +1,6 @@
 import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Toggle } from 'tabby-core'
+import { NativeSelect, Toggle, ToggleGroup } from 'tabby-core'
 import { FormLine } from 'tabby-settings'
 
 /** The `.form-line` row, shared with every other settings page (tabby-settings) */
@@ -13,29 +13,14 @@ export function ToggleLine (props: { title: JSX.Element, description?: JSX.Eleme
     </FormLine>
 }
 
-/**
- * Bootstrap radio button group (`input.btn-check` + `label.btn`), was
- * `[(ngModel)]` on each radio.
- */
+/** A single choice among a few values, drawn by SolidUI's ToggleGroup (`name`/`id` are kept for callers) */
 export function RadioGroup<T> (props: {
     name: string
     options: { value: T, id: string, label: JSX.Element }[]
     value: T
     onChange: (value: T) => void
 }): JSX.Element {
-    return <div class='btn-group' role='group'>
-        <For each={props.options}>{option => <>
-            <input
-                class='btn-check'
-                type='radio'
-                name={props.name}
-                id={option.id}
-                checked={props.value === option.value}
-                onChange={() => props.onChange(option.value)}
-            />
-            <label class='btn btn-secondary' for={option.id}><span>{option.label}</span></label>
-        </>}</For>
-    </div>
+    return <ToggleGroup aria-label={props.name} value={props.value} options={props.options} onChange={props.onChange} />
 }
 
 /**
@@ -48,9 +33,9 @@ export function ValueSelect<T> (props: {
     onChange: (value: T) => void
     class?: string
 }): JSX.Element {
-    return <select class={['form-control', props.class]} onChange={e => props.onChange(props.options[e.currentTarget.selectedIndex].value)}>
+    return <NativeSelect class={props.class} onChange={e => props.onChange(props.options[e.currentTarget.selectedIndex].value)}>
         <For each={props.options}>{option =>
             <option selected={option.value === props.value}>{option.label}</option>
         }</For>
-    </select>
+    </NativeSelect>
 }

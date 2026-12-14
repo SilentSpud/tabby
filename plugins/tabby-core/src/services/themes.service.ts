@@ -104,6 +104,7 @@ export class ThemesService {
 
         vars['--body-bg'] = background.string()
         if (this.findCurrentTheme().followsColorScheme) {
+            // --bs-* stay for third-party themes and plugins that still ship Bootstrap
             vars['--bs-body-bg'] = theme.background
             vars['--bs-body-color'] = theme.foreground
             vars['--bs-black'] = theme.colors[0]

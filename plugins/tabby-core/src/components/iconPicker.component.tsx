@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { iconClass, loadNerdFontGlyphs, NERD_FONT_SETS, type NerdFontGlyph } from '../icons'
-import { useActiveModal } from '../ui/modal'
+import { ModalBody, ModalFooter, ModalHeader, ModalTitle, useActiveModal } from '../ui/modal'
+import { Button, Input } from '../ui/solidui'
 import { useTranslate } from '../ui/i18n'
 import { autofocus } from '../ui/refs'
 import { ProfileIcon } from './profileIcon.component'
@@ -210,15 +211,15 @@ export function IconPicker (props: IconPickerProps): JSX.Element {
                 </Show>
             </div>
             <div class='icon-picker-search'>
-                <input class='form-control' type='search' ref={autofocus} data-testid='icon-picker-search'
+                <Input type='search' ref={autofocus} data-testid='icon-picker-search'
                     placeholder={t('Search {count} icons', { count: glyphs()?.length ?? 0 })}
                     value={query()} onInput={e => changeQuery(e.currentTarget.value)} onKeyDown={onSearchKey} />
                 <div class='icon-picker-name'>
-                    <Show when={preview()} fallback={<span class='text-muted'>{t('Type to search, arrows and Enter to pick')}</span>}>
+                    <Show when={preview()} fallback={<span class='tw:text-muted-foreground'>{t('Type to search, arrows and Enter to pick')}</span>}>
                         {name => <>
                             <code>nf-{name()}</code>
-                            <span class='text-muted ms-2'>{NERD_FONT_SETS.find(s => s.prefix === setOf(name()))?.name}</span>
-                            <span class='text-muted ms-2'>U+{byName().get(name())?.code.toUpperCase()}</span>
+                            <span class='tw:text-muted-foreground tw:ms-2'>{NERD_FONT_SETS.find(s => s.prefix === setOf(name()))?.name}</span>
+                            <span class='tw:text-muted-foreground tw:ms-2'>U+{byName().get(name())?.code.toUpperCase()}</span>
                         </>}
                     </Show>
                 </div>
@@ -277,15 +278,15 @@ export function IconPickerModal (props: IconPickerModalProps): JSX.Element {
     const t = useTranslate()
     const modal = useActiveModal<string>()
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title'>{t('Choose an icon')}</h5>
-        </div>
-        <div class='modal-body'>
+        <ModalHeader>
+            <ModalTitle>{t('Choose an icon')}</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
             <IconPicker value={props.value} color={props.color} onPick={value => modal.close(value)} />
-        </div>
-        <div class='modal-footer'>
-            <button type='button' class='btn btn-secondary me-auto' onClick={() => modal.close('')}>{t('No icon')}</button>
-            <button type='button' class='btn btn-primary' onClick={() => modal.dismiss()}>{t('Cancel')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='secondary' class='tw:me-auto' onClick={() => modal.close('')}>{t('No icon')}</Button>
+            <Button onClick={() => modal.dismiss()}>{t('Cancel')}</Button>
+        </ModalFooter>
     </>
 }

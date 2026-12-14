@@ -26,10 +26,10 @@ function click (el: Element) {
 }
 
 describe('Dropdown', () => {
-    it('opens a Bootstrap menu and runs the selected item', async () => {
+    it('opens a menu and runs the selected item', async () => {
         const selected = vi.fn()
         mounted = mount(() => <Dropdown>
-            <Dropdown.Toggle class='btn btn-link' caret>Menu</Dropdown.Toggle>
+            <Dropdown.Toggle class='btn' caret>Menu</Dropdown.Toggle>
             <Dropdown.Menu>
                 <Dropdown.Item onSelect={() => selected('rename')}>Rename</Dropdown.Item>
                 <Dropdown.Divider />
@@ -37,20 +37,20 @@ describe('Dropdown', () => {
             </Dropdown.Menu>
         </Dropdown>)
         const toggle = byText('Menu', 'button')!
-        expect(toggle).toHaveClass('btn', 'dropdown-toggle')
-        expect(document.querySelector('.dropdown-menu')).toBeNull()
+        expect(toggle).toHaveClass('btn')
+        expect(document.querySelector('.tabby-dropdown-menu')).toBeNull()
 
         click(toggle)
         await settle(10)
-        const menu = document.querySelector('.dropdown-menu.show')!
+        const menu = document.querySelector('.tabby-dropdown-menu')!
         expect(menu).toBeInTheDocument()
-        expect(menu.querySelectorAll('.dropdown-item')).toHaveLength(2)
-        expect(menu.querySelector('.dropdown-divider')).toBeInTheDocument()
+        expect(menu.querySelectorAll('.tabby-dropdown-item')).toHaveLength(2)
+        expect(menu.querySelector('.tabby-dropdown-divider')).toBeInTheDocument()
 
-        click(byText('Delete', '.dropdown-item')!)
+        click(byText('Delete', '.tabby-dropdown-item')!)
         await settle(10)
         expect(selected).toHaveBeenCalledWith('delete')
-        expect(document.querySelector('.dropdown-menu')).toBeNull()
+        expect(document.querySelector('.tabby-dropdown-menu')).toBeNull()
     })
 })
 
@@ -58,7 +58,7 @@ describe('Nav', () => {
     it('switches content and marks the active link', async () => {
         const [tab, setTab] = createSignal('general')
         mounted = mount(() => <Nav value={tab()} onChange={setTab}>
-            <Nav.List class='nav-pills'>
+            <Nav.List variant='pills'>
                 <Nav.Link value='general'>General</Nav.Link>
                 <Nav.Link value='advanced'>Advanced</Nav.Link>
             </Nav.List>
@@ -69,17 +69,17 @@ describe('Nav', () => {
         </Nav>)
         await settle(20)
         await settle()
-        expect(document.querySelector('.nav.nav-pills')).toBeInTheDocument()
-        expect(byText('General', '.nav-link')).toHaveClass('active')
+        expect(document.querySelector('.tabby-nav')).toBeInTheDocument()
+        expect(byText('General', '.tabby-nav-link')).toHaveAttribute('data-selected')
         expect(document.body.textContent).toContain('general content')
         expect(document.body.textContent).not.toContain('advanced content')
 
-        click(byText('Advanced', '.nav-link')!)
+        click(byText('Advanced', '.tabby-nav-link')!)
         await settle(20)
         await settle()
         expect(tab()).toBe('advanced')
-        expect(byText('Advanced', '.nav-link')).toHaveClass('active')
-        expect(byText('General', '.nav-link')).not.toHaveClass('active')
+        expect(byText('Advanced', '.tabby-nav-link')).toHaveAttribute('data-selected')
+        expect(byText('General', '.tabby-nav-link')).not.toHaveAttribute('data-selected')
         expect(document.body.textContent).toContain('advanced content')
         expect(document.body.textContent).not.toContain('general content')
 
@@ -104,17 +104,17 @@ describe('Accordion', () => {
         </Accordion>)
         await settle(20)
         await settle()
-        expect(document.querySelectorAll('.accordion-item')).toHaveLength(2)
-        expect(byText('Alpha', '.accordion-button')).toHaveClass('collapsed')
+        expect(document.querySelectorAll('.tabby-accordion-item')).toHaveLength(2)
+        expect(byText('Alpha', '.tabby-accordion-button')).not.toHaveAttribute('data-expanded')
         expect(document.body.textContent).not.toContain('alpha body')
 
-        click(byText('Alpha', '.accordion-button')!)
+        click(byText('Alpha', '.tabby-accordion-button')!)
         await settle(20)
         await settle()
         expect(document.body.textContent).toContain('alpha body')
-        expect(byText('Alpha', '.accordion-button')).not.toHaveClass('collapsed')
+        expect(byText('Alpha', '.tabby-accordion-button')).toHaveAttribute('data-expanded')
 
-        click(byText('Beta', '.accordion-button')!)
+        click(byText('Beta', '.tabby-accordion-button')!)
         await settle(20)
         await settle()
         expect(document.body.textContent).toContain('beta body')
@@ -189,12 +189,12 @@ describe('Typeahead', () => {
         let options = document.querySelectorAll('[role=option]')
         expect(options).toHaveLength(2)
         expect(input.getAttribute('aria-expanded')).toBe('true')
-        expect(options[0]).toHaveClass('active')
+        expect(options[0]).toHaveAttribute('aria-selected', 'true')
 
         keydown(input, 'ArrowDown')
         flush()
         options = document.querySelectorAll('[role=option]')
-        expect(options[1]).toHaveClass('active')
+        expect(options[1]).toHaveAttribute('aria-selected', 'true')
         expect(input.getAttribute('aria-activedescendant')).toBe(options[1].id)
 
         keydown(input, 'Enter')

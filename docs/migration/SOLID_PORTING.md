@@ -21,7 +21,7 @@ Tests: `plugins/tabby-core/src/components/examples.test.tsx`, `plugins/tabby-ter
 1. Create `x.component.tsx` beside `x.component.ts` (same base name). Delete the `.ts` and `.pug` once nothing
    Angular uses them any more (usually when the whole package is ported).
 2. `@Component` class → function component. `@Input` → props, `@Output` → `onX` callback props.
-3. Pug → JSX with the mapping in §3. Bootstrap classes stay as they are.
+3. Pug → JSX with the mapping in §3. Bootstrap classes become primitives and `tw:` utilities (`TAILWIND.md`).
 4. `styleUrls` → `import './x.scss'`, with `:host` replaced by a root class (§1.3).
 5. Injected services → `useService(Token)` (or `inject(Token)`) in the component body.
 6. Mutable state → `createSignal` / `createStore`. Values that Angular picked up through change detection need an
@@ -442,8 +442,8 @@ const result = await modals.open(PromptModal, { prompt: 'Password', password: tr
 ```
 
 Inside the modal, `NgbActiveModal` → `useActiveModal<Result>()` with `close(value)`, `dismiss(reason)`.
-The markup is the same Bootstrap structure as before: render `.modal-header`, `.modal-body`, `.modal-footer` as the
-component's top-level elements, and the host provides `.modal > .modal-dialog > .modal-content`.
+Render `ModalHeader` (with `ModalTitle`), `ModalBody` and `ModalFooter` as the component's top-level elements; the
+host provides the dialog frame (`.tabby-modal > .tabby-modal-dialog > .tabby-modal-content`).
 
 | NgbModalOptions | ModalOptions |
 |---|---|
@@ -521,8 +521,7 @@ The content may be a string or an accessor (reactive). Default open delay is 750
 - `ngb-accordion` / `ngbAccordion` → `<Accordion>`, `<Accordion.Item value>`, `<Accordion.Header>`, `<Accordion.Body>`
   (`multiple`, `collapsible`, `keepMounted` on the item).
 - `toggle`, `checkbox`, `color-picker` (tabby-core / tabby-terminal) → `Toggle`, `Checkbox`, `ColorPicker`.
-- `ngb-progressbar([type]='t', [value]='v')` → Bootstrap markup:
-  `<div class='progress'><div class={`progress-bar bg-${t}`} style={{ width: `${v}%` }} /></div>`.
+- `ngb-progressbar([type]='t', [value]='v')` → `<Progress value={v} barClass='tw:bg-success' />`.
 - `NotificationsService.notice/info/error` keep their API (solid-sonner underneath). `<Toaster />` is in the app shell.
 
 ---
@@ -742,7 +741,7 @@ What changed (full file: `plugins/tabby-core/src/components/transfersMenu.compon
   `:host` replaced by `.transfers-menu` in `transfersMenu.component.scss`.
 - `!{require('../icons/times.svg')}` → `import timesIcon from '../icons/times.svg?raw'` and `innerHTML`.
 - `[ngbTooltip]='transfer.getName()'` → `ref={tooltip(() => transfer.getName())}`.
-- `ngb-progressbar` → Bootstrap `.progress > .progress-bar.bg-*`.
+- `ngb-progressbar` → `<Progress>` with a `barClass` per state.
 - `{{transfer.getSize()|filesize}}` → `formatFileSize(transfer.getSize())`.
 - `FileTransfer` objects mutate themselves; progress, status and speed are read through `useTicker(250)` (§4.6).
 - `this.platform.showMessageBox(…)` and `translate.instant(…)` are unchanged apart from `useService`.

@@ -137,6 +137,8 @@ async function ready (): Promise<void> {
 const rowNames = () => [...document.querySelectorAll('[data-profile-row] .item-name')].map(e => e.textContent?.trim())
 const groupRow = (id: string) => document.querySelector<HTMLElement>(`[data-group-id="${id}"]`)
 const profileRow = (id: string) => document.querySelector<HTMLElement>(`[data-profile-row][data-profile-id="${id}"]`)
+// Collapsed folders stay mounted, hidden, so they remain drop targets
+const shown = (el: HTMLElement|null) => !!el && !el.closest('[hidden]')
 
 beforeEach(() => {
     window.localStorage.clear()
@@ -163,7 +165,7 @@ describe('sidebar tree view', () => {
     it('typing in the filter narrows the rows, clearing restores the tree', async () => {
         setup()
         await ready()
-        const input = document.querySelector<HTMLInputElement>('input.form-control')!
+        const input = document.querySelector<HTMLInputElement>('input.sidebar-plus-filter')!
         expect(input).toBeTruthy()
         input.value = 'stage'
         input.dispatchEvent(new InputEvent('input', { bubbles: true }))
@@ -181,13 +183,13 @@ describe('sidebar tree view', () => {
     it('collapsing a group hides its profiles and survives a remount', async () => {
         setup()
         await ready()
-        expect(profileRow('p-web')).toBeTruthy()
+        expect(shown(profileRow('p-web'))).toBe(true)
         groupRow('g-prod')!.click()
         await ready()
-        expect(profileRow('p-web')).toBeNull()
+        expect(shown(profileRow('p-web'))).toBe(false)
         // Children folders fold with it
-        expect(groupRow('g-nested')).toBeNull()
-        expect(profileRow('p-stage')).toBeTruthy()
+        expect(shown(groupRow('g-nested'))).toBe(false)
+        expect(shown(profileRow('p-stage'))).toBe(true)
         expect(JSON.parse(window.localStorage.sidebarPlusGroupCollapsed)).toMatchObject({ 'g-prod': true })
 
         mounted!.dispose()
@@ -195,13 +197,13 @@ describe('sidebar tree view', () => {
         document.body.innerHTML = ''
         setup()
         await ready()
-        expect(groupRow('g-prod')).toBeTruthy()
-        expect(profileRow('p-web')).toBeNull()
-        expect(profileRow('p-stage')).toBeTruthy()
+        expect(shown(groupRow('g-prod'))).toBe(true)
+        expect(shown(profileRow('p-web'))).toBe(false)
+        expect(shown(profileRow('p-stage'))).toBe(true)
 
         groupRow('g-prod')!.click()
         await ready()
-        expect(profileRow('p-web')).toBeTruthy()
+        expect(shown(profileRow('p-web'))).toBe(true)
         expect(JSON.parse(window.localStorage.sidebarPlusGroupCollapsed)).toMatchObject({ 'g-prod': false })
     })
 
@@ -228,6 +230,79 @@ describe('sidebar tree view', () => {
         play.click()
         await ready()
         expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-web' }))
+    })
+})
+
+/** Kobalte menu items select on pointerup */
+function click (el: Element) {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }))
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+}
+
+const rightClick = (el: Element) => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 }))
+const menu = () => document.querySelector<HTMLElement>('.tabby-context-menu')
+const menuItem = (text: string) => [...document.querySelectorAll<HTMLElement>('.tabby-context-menu-item')].find(x => x.textContent?.trim() === text)
+
+describe('context menus', () => {
+    it('a folder menu lists its actions under a header, its submenus open', async () => {
+        setup()
+        await ready()
+        rightClick(groupRow('g-prod')!)
+        await ready()
+        expect(menu()?.querySelector('.tabby-context-menu-label')?.textContent).toBe('Prod')
+        const items = [...menu()!.querySelectorAll('[role=menuitem]')].map(x => x.textContent?.trim())
+        expect(items).toEqual(['Launch all sessions', 'New folder...', 'New profile...', 'Manage', 'More', 'Delete'])
+
+        click(menuItem('Manage')!)
+        await ready()
+        expect(menuItem('Rename...')).toBeTruthy()
+        expect(menuItem('Move folder...')).toBeTruthy()
+        expect(menuItem('Add to favorites')).toBeTruthy()
+    })
+
+    it('an item opening a form popup leaves it open after the menu closes', async () => {
+        const { ctrl } = setup()
+        await ready()
+        rightClick(profileRow('p-web')!)
+        await ready()
+        click(menuItem('Manage')!)
+        await ready()
+        click(menuItem('Rename...')!)
+        await ready()
+        expect(menu()).toBeNull()
+        expect(ctrl().isRenameMode).toBe(true)
+        expect(ctrl().contextMenuProfile?.id).toBe('p-web')
+        expect(document.querySelector<HTMLInputElement>('.create-popup input')?.value).toBe('web-1')
+    })
+
+    it('runs the selected action and closes', async () => {
+        const { profiles, ctrl } = setup()
+        await ready()
+        rightClick(profileRow('p-db')!)
+        await ready()
+        click(menuItem('Launch the session')!)
+        await ready()
+        expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-db' }))
+        expect(menu()).toBeNull()
+        expect(ctrl().contextMenuProfile).toBeNull()
+    })
+
+    it('the empty space menu offers creation, Escape closes it', async () => {
+        const { ctrl } = setup()
+        await ready()
+        rightClick(document.querySelector('.sidebar-plus-tree')!)
+        await ready()
+        expect(menuItem('New folder...')).toBeTruthy()
+        expect(menuItem('Paste the folder')).toBeTruthy()
+        expect(menuItem('Collapse all')).toBeTruthy()
+
+        menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await ready()
+        expect(menu()).toBeNull()
+        expect(ctrl().contextMenuRoot).toBe(false)
     })
 })
 

@@ -1,6 +1,6 @@
 import { onSettled } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { useActiveModal, useService } from 'tabby-core'
+import { Button, ModalBody, useActiveModal, useService } from 'tabby-core'
 import { SidebarPlusI18nService } from '../i18n'
 
 export interface ConfirmModalProps {
@@ -13,7 +13,7 @@ export interface ConfirmModalProps {
 }
 
 /**
- * Small yes/no modal, HTML/Bootstrap rather than a native OS dialog —
+ * Small yes/no modal, HTML rather than a native OS dialog —
  * `platform.showMessageBox()` is a system confirm box, which is exactly what
  * every confirmation in this plugin is meant to avoid (piège #42).
  * Closes with `true` (confirm) or `false` (cancel); Escape dismisses.
@@ -31,15 +31,16 @@ export function ConfirmModal (props: ConfirmModalProps): JSX.Element {
         setTimeout(() => target?.focus())
     })
 
-    return <div class='modal-body sidebar-plus-confirm-modal'>
-        <p class='mb-3'>{props.message}</p>
-        <div class='d-flex'>
-            <button class='btn btn-secondary ms-auto' ref={cancelButton} onClick={() => modal.close(false)}>{i18n.t('Cancel')}</button>
-            <button
-                class={['btn ms-2', { 'btn-danger': props.danger ?? true, 'btn-primary': !(props.danger ?? true) }]}
+    return <ModalBody class='sidebar-plus-confirm-modal tw:py-4'>
+        <p class='tw:mt-0 tw:mb-4'>{props.message}</p>
+        <div class='tw:flex'>
+            <Button variant='secondary' class='tw:ms-auto' ref={cancelButton} onClick={() => modal.close(false)}>{i18n.t('Cancel')}</Button>
+            <Button
+                variant={(props.danger ?? true) ? 'destructive' : 'default'}
+                class='tw:ms-2'
                 ref={confirmButton}
                 onClick={() => modal.close(true)}
-            >{props.confirmLabel ?? i18n.t('Confirm')}</button>
+            >{props.confirmLabel ?? i18n.t('Confirm')}</Button>
         </div>
-    </div>
+    </ModalBody>
 }

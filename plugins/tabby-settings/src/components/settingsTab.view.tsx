@@ -1,11 +1,14 @@
 import { For, Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Nav, Platform, Toggle, iconClass, useTranslate, useSubscription, type TabViewProps } from 'tabby-core'
+import {
+    Button, Card, Input, NativeSelect, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toggle, iconClass, useTranslate,
+    useSubscription, type TabViewProps,
+} from 'tabby-core'
 import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
-import { FormLine, numberValue } from './settingsForm'
+import { FormLine, SettingsHeading, numberValue } from './settingsForm'
 import { LinkConfirmationSettings } from './linkConfirmationSettings.component'
 import './settingsTab.component.scss'
 
@@ -23,10 +26,10 @@ function providerIcon (icon: string|undefined): string {
 
 function ProviderLink (props: { provider: SettingsTabProvider }): JSX.Element {
     const t = useTranslate()
-    return <Nav.Link value={props.provider.id} class='d-flex align-items-center' draggable={false}>
-        <i class={['nf-fw me-2', providerIcon(props.provider.icon)]} />
+    return <TabsTrigger value={props.provider.id} draggable={false}>
+        <i class={['nf-fw', providerIcon(props.provider.icon)]} />
         <span>{t(props.provider.title)}</span>
-    </Nav.Link>
+    </TabsTrigger>
 }
 
 /** View of [[SettingsTabComponent]] */
@@ -37,40 +40,40 @@ export function SettingsTabView (props: TabViewProps<SettingsTabComponent>): JSX
     const others = tab.settingsProviders.filter(x => !x.prioritized)
 
     return <div class={['settings-tab', { 'pad-window-controls': tab.padWindowControls }]}>
-        <Nav value={tab.activeTab} onChange={v => { tab.activeTab = v }} orientation='vertical' class='settings-content'>
-            <Nav.List class='nav-pills flex-column'>
-                <Nav.Link value='application' class='d-flex align-items-center' draggable={false}>
-                    <i class='nf nf-fw nf-fa-window_maximize me-2' />
+        <Tabs value={tab.activeTab} onChange={v => { tab.activeTab = v }} orientation='vertical' class='settings-content tw:gap-0'>
+            <TabsList class='settings-nav'>
+                <TabsTrigger value='application' draggable={false}>
+                    <i class='nf nf-fw nf-fa-window_maximize' />
                     <span>{t('Application')}</span>
-                </Nav.Link>
+                </TabsTrigger>
                 <For each={prioritized}>{provider => <ProviderLink provider={provider} />}</For>
-                <div class='mb-3' />
+                <div class='tw:mb-4' />
                 <For each={others}>{provider => <ProviderLink provider={provider} />}</For>
-                <Nav.Link value='config-file' class='d-flex align-items-center' draggable={false}>
-                    <i class='nf nf-fw nf-fa-code me-2' />
+                <TabsTrigger value='config-file' draggable={false}>
+                    <i class='nf nf-fw nf-fa-code' />
                     <span>{t('Config file')}</span>
-                </Nav.Link>
-            </Nav.List>
+                </TabsTrigger>
+            </TabsList>
 
-            <div class='tab-content'>
-                <Nav.Content value='application'>
+            <div class='settings-panes'>
+                <TabsContent value='application' class='settings-pane'>
                     <ApplicationSettings tab={tab} />
-                </Nav.Content>
+                </TabsContent>
                 <For each={tab.settingsProviders}>{provider =>
-                    <Nav.Content value={provider.id}>
+                    <TabsContent value={provider.id} class='settings-pane'>
                         <SettingsTabBody provider={provider} />
-                    </Nav.Content>
+                    </TabsContent>
                 }</For>
-                <Nav.Content value='config-file' class='config-file-pane'>
+                <TabsContent value='config-file' class='settings-pane config-file-pane'>
                     <ConfigFileEditor tab={tab} />
-                </Nav.Content>
+                </TabsContent>
             </div>
-        </Nav>
+        </Tabs>
 
         <Show when={tab.config.restartRequested}>
-            <button class='btn btn-warning btn-block restart-button' onClick={() => tab.restartApp()}>
+            <Button variant='warning' class='restart-button' onClick={() => tab.restartApp()}>
                 {t('Restart the app to apply changes')}
-            </button>
+            </Button>
         </Show>
     </div>
 }
@@ -83,61 +86,61 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
     const notWeb = () => tab.hostApp.platform !== Platform.Web
 
     return <div class='content-box'>
-        <div class='row'>
-            <div class='col-12 col-md-6'>
+        <div class='tw:grid tw:grid-cols-12 tw:gap-x-6'>
+            <div class='tw:col-span-12 tw:md:col-span-6'>
                 <div class='logo-area'>
-                    <div class='tabby-logo mt-3' />
+                    <div class='tabby-logo tw:mt-4' />
                     <h1 class='tabby-title'>Tabby<sup>α</sup></h1>
-                    <div class='text-muted'>{tab.homeBase.appVersion}</div>
+                    <div class='tw:text-muted-foreground'>{tab.homeBase.appVersion}</div>
 
                     <Show when={!tab.updateAvailable && notWeb()}>
-                        <button class='btn btn-secondary mt-3 mb-2' disabled={tab.checkingForUpdate} onClick={() => tab.checkForUpdates()}>
+                        <Button variant='secondary' class='tw:mt-4 tw:mb-2' disabled={tab.checkingForUpdate} onClick={() => tab.checkForUpdates()}>
                             <i class={['nf nf-fa-arrows_rotate', { 'nf-spin': tab.checkingForUpdate }]} />
                             <span>{t('Check for updates')}</span>
-                        </button>
+                        </Button>
                     </Show>
                     <Show when={tab.updateAvailable}>
-                        <button class='btn btn-info mt-3 mb-2' onClick={() => tab.updater.update()}>
+                        <Button variant='info' class='tw:mt-4 tw:mb-2' onClick={() => tab.updater.update()}>
                             <i class='nf nf-fa-arrows_rotate' />
                             <span>{t('Update')}</span>
-                        </button>
+                        </Button>
                     </Show>
                 </div>
             </div>
 
-            <div class='col-12 col-md-6'>
-                <div class='list-group list-group-light mb-5'>
-                    <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.reportBug()}>
+            <div class='tw:col-span-12 tw:md:col-span-6'>
+                <Card class='tw:flex tw:flex-col tw:p-1.5 tw:mb-12'>
+                    <button class='link-card tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-foreground tw:cursor-pointer tw:hover:bg-accent' onClick={() => tab.homeBase.reportBug()}>
                         <i class='nf nf-fw nf-fa-bug' />
                         <div>
                             <div>{t('Report a problem')}</div>
-                            <small class='text-muted'>{t('Generate a pre-filled GitHub issue')}</small>
+                            <small class='tw:text-muted-foreground'>{t('Generate a pre-filled GitHub issue')}</small>
                         </div>
                     </button>
-                    <button class='list-group-item list-group-item-action link-card' onClick={() => tab.homeBase.openGitHub()}>
+                    <button class='link-card tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-foreground tw:cursor-pointer tw:hover:bg-accent' onClick={() => tab.homeBase.openGitHub()}>
                         <i class='nf nf-fw nf-fa-github' />
                         <div>
                             <div>GitHub</div>
-                            <small class='text-muted'>{t('Source code')}</small>
+                            <small class='tw:text-muted-foreground'>{t('Source code')}</small>
                         </div>
                     </button>
-                    <button class='list-group-item list-group-item-action link-card' onClick={() => tab.showReleaseNotes()}>
+                    <button class='link-card tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-foreground tw:cursor-pointer tw:hover:bg-accent' onClick={() => tab.showReleaseNotes()}>
                         <i class='nf nf-fw nf-fa-book' />
                         <div>
                             <div>{t('What\'s new')}</div>
-                            <small class='text-muted'>{t('Show release notes')}</small>
+                            <small class='tw:text-muted-foreground'>{t('Show release notes')}</small>
                         </div>
                     </button>
-                </div>
+                </Card>
             </div>
         </div>
 
-        <h3>{t('Application settings')}</h3>
+        <SettingsHeading>{t('Application settings')}</SettingsHeading>
         <div class='form-line'>
             <div class='header'>
                 <div class='title'>{t('Language')}</div>
             </div>
-            <select class='form-control' data-testid='language' onChange={e => {
+            <NativeSelect data-testid='language' onChange={e => {
                 const index = e.currentTarget.selectedIndex
                 store().language = index === 0 ? null : tab.allLanguages[index - 1].code
                 tab.saveConfiguration(true)
@@ -146,7 +149,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                 <For each={tab.allLanguages}>{lang =>
                     <option value={lang.code} selected={store().language === lang.code}>{lang.name}</option>
                 }</For>
-            </select>
+            </NativeSelect>
         </div>
 
         <Show when={tab.platform.isShellIntegrationSupported()}>
@@ -176,10 +179,10 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                 }} />
             </FormLine>
             <FormLine title={t('Debugging')}>
-                <button class='btn btn-secondary' onClick={() => tab.hostWindow.openDevTools()}>
+                <Button variant='secondary' onClick={() => tab.hostWindow.openDevTools()}>
                     <i class='nf nf-fa-bug' />
                     <span>{t('Open DevTools')}</span>
-                </button>
+                </Button>
             </FormLine>
         </Show>
 
@@ -187,7 +190,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             <LinkConfirmationSettings />
         </Show>
 
-        <h3>{t('Accessibility')}</h3>
+        <SettingsHeading>{t('Accessibility')}</SettingsHeading>
         <FormLine title={t('Enable animations')}>
             <Toggle checked={!!store().accessibility.animations} onChange={v => {
                 store().accessibility.animations = v
@@ -195,8 +198,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             }} />
         </FormLine>
         <FormLine title={t('Minimum contrast ratio')}>
-            <input
-                class='form-control'
+            <Input
                 type='number'
                 min='1'
                 max='21'
@@ -224,42 +226,42 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
     // Was `onConfigChange` in the Angular constructor: reload when the config changes on disk or in the UI
     useSubscription(tab.config.changed$, () => setContent(tab.readConfigFile()))
 
-    return <div class='d-flex flex-column w-100 h-100'>
-        <div class='h-100 d-flex'>
-            <div class='w-100 d-flex flex-column'>
-                <h3>{t('Config file')}</h3>
-                <textarea
-                    class='form-control h-100'
+    return <div class='tw:flex tw:flex-col tw:w-full tw:h-full'>
+        <div class='tw:h-full tw:flex'>
+            <div class='tw:w-full tw:flex tw:flex-col'>
+                <SettingsHeading>{t('Config file')}</SettingsHeading>
+                <Textarea
+                    class='tw:h-full'
                     data-testid='config-file'
                     value={content()}
                     onInput={e => setContent(e.currentTarget.value)}
                 />
             </div>
             <Show when={showDefaults()}>
-                <div class='w-100 d-flex flex-column'>
-                    <h3>{t('Defaults')}</h3>
-                    <textarea class='form-control h-100' value={tab.configDefaults} readonly />
+                <div class='tw:w-full tw:flex tw:flex-col'>
+                    <SettingsHeading>{t('Defaults')}</SettingsHeading>
+                    <Textarea class='tw:h-full' value={tab.configDefaults} readonly />
                 </div>
             </Show>
         </div>
-        <div class='mt-3 d-flex'>
+        <div class='tw:mt-4 tw:flex'>
             <Show when={valid()} fallback={
-                <button class='btn btn-primary' disabled>
-                    <i class='nf nf-fa-triangle_exclamation me-2' />
+                <Button disabled>
+                    <i class='nf nf-fa-triangle_exclamation' />
                     <span>{t('Invalid syntax')}</span>
-                </button>
+                </Button>
             }>
-                <button class='btn btn-primary' data-testid='save-config-file' onClick={() => tab.saveConfigFile(content())}>
-                    <i class='nf nf-fa-check me-2' />
+                <Button data-testid='save-config-file' onClick={() => tab.saveConfigFile(content())}>
+                    <i class='nf nf-fa-check' />
                     <span>{t('Save and apply')}</span>
-                </button>
+                </Button>
             </Show>
-            <button class='btn btn-secondary ms-auto' onClick={() => setShowDefaults(!showDefaults())}>{t('Show defaults')}</button>
+            <Button variant='secondary' class='tw:ms-auto' onClick={() => setShowDefaults(!showDefaults())}>{t('Show defaults')}</Button>
             <Show when={tab.platform.getConfigPath()}>
-                <button class='btn btn-secondary ms-3' onClick={() => tab.showConfigFile()}>
-                    <i class='nf nf-fa-square_up_right me-2' />
+                <Button variant='secondary' class='tw:ms-4' onClick={() => tab.showConfigFile()}>
+                    <i class='nf nf-fa-square_up_right' />
                     <span>{t('Show config file')}</span>
-                </button>
+                </Button>
             </Show>
         </div>
     </div>

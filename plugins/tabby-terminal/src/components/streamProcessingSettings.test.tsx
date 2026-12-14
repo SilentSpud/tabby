@@ -17,6 +17,8 @@ function click (el: Element) {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
 }
 
+const toggles = () => [...document.querySelectorAll('button[aria-haspopup]')]
+
 describe('StreamProcessingSettings (worked example 2)', () => {
     function setup () {
         const [profile, setProfile] = createStore<{ options: StreamProcessingOptions }>({
@@ -31,8 +33,7 @@ describe('StreamProcessingSettings (worked example 2)', () => {
 
     it('shows the current modes', () => {
         setup()
-        const toggles = [...document.querySelectorAll('.dropdown-toggle')].map(x => x.textContent)
-        expect(toggles).toEqual(['Normal', 'Hexadecimal'])
+        expect(toggles().map(x => x.textContent)).toEqual(['Normal', 'Hexadecimal'])
         const selects = document.querySelectorAll('select')
         expect(selects[0].selectedIndex).toBe(0)
         expect(selects[1].selectedIndex).toBe(4)
@@ -41,14 +42,14 @@ describe('StreamProcessingSettings (worked example 2)', () => {
 
     it('updates the store from the dropdown and the select', async () => {
         const profile = setup()
-        click(document.querySelector('.dropdown-toggle')!)
+        click(toggles()[0])
         await settle(10)
-        const item = [...document.querySelectorAll('.dropdown-item')].find(x => x.textContent?.startsWith('Line by line'))!
+        const item = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent?.startsWith('Line by line'))!
         expect(item.textContent).toContain('Line editor, input is sent after you press Enter')
         click(item)
         await settle(10)
         expect(profile.options.inputMode).toBe('readline')
-        expect(document.querySelector('.dropdown-toggle')!.textContent).toBe('Line by line')
+        expect(toggles()[0].textContent).toBe('Line by line')
 
         const select = document.querySelectorAll('select')[1]
         select.selectedIndex = 0
@@ -64,6 +65,6 @@ describe('StreamProcessingSettings (worked example 2)', () => {
         await translate.use('de-DE')
         flush()
         expect(document.querySelector('.form-line .title')!.textContent).toBe('Eingabemodus')
-        expect(document.querySelector('.dropdown-toggle')!.textContent).toBe('Normal (de)')
+        expect(toggles()[0].textContent).toBe('Normal (de)')
     })
 })

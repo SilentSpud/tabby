@@ -1,12 +1,11 @@
 import { For, createSignal, onCleanup } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, HotkeysService, useActiveModal, useService, useSubscription, useTranslate, type Keystroke } from 'tabby-core'
+import { Button, ConfigService, HotkeysService, ModalBody, ModalFooter, ModalHeader, ModalTitle, useActiveModal, useService, useSubscription, useTranslate, type Keystroke } from 'tabby-core'
 import './hotkeyInputModal.component.scss'
 
 const INPUT_TIMEOUT = 1000
 
-// The theme styles `hotkey-input-modal` by tag name
 const Host = dynamic(() => 'hotkey-input-modal')
 
 /**
@@ -57,19 +56,19 @@ export function HotkeyInputModal (): JSX.Element {
     })
 
     return <Host class={['hotkey-input-modal', { animated: !!config.store.accessibility.animations }]}>
-        <div class='modal-header'>
-            <h5>{t('Press the key now')}</h5>
-        </div>
-        <div class='modal-body'>
+        <ModalHeader>
+            <ModalTitle>{t('Press the key now')}</ModalTitle>
+        </ModalHeader>
+        <ModalBody class='tw:p-0'>
             <div class='input' data-testid='hotkey-strokes'>
                 <For each={value()}>{stroke => <div class='stroke'>{stroke}</div>}</For>
             </div>
             <div class='timeout'>
                 <div style={{ width: `${timeoutProgress()}%` }} />
             </div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-primary' onClick={() => modal.dismiss()}>{t('Cancel')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='outline' onClick={() => modal.dismiss()}>{t('Cancel')}</Button>
+        </ModalFooter>
     </Host>
 }

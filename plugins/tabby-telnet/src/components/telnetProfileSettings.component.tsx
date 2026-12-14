@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { HostAppService, Nav, Platform, ProfileSettingsProps, useService, useTranslate } from 'tabby-core'
+import { HostAppService, Input, Label, NativeSelect, Nav, Platform, ProfileSettingsProps, useService, useTranslate } from 'tabby-core'
 import { InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
 import { examplePipePath, type TelnetProfile, type TelnetTransport } from '../session'
 
@@ -17,7 +17,7 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
 
     return <div class='telnet-profile-settings'>
         <Nav defaultValue='general'>
-            <Nav.List class='nav-tabs'>
+            <Nav.List>
                 <Nav.Link value='general'>{t('General')}</Nav.Link>
                 <Nav.Link value='login-scripts'>{t('Login scripts')}</Nav.Link>
                 <Nav.Link value='input'>{t('Input')}</Nav.Link>
@@ -25,10 +25,9 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
 
             <Nav.Content value='general'>
                 <Show when={!isWeb || isPipe()}>
-                    <div class='mb-3'>
-                        <label>{t('Connect to')}</label>
-                        <select
-                            class='form-control'
+                    <div class='tw:mb-4'>
+                        <Label class='tw:block tw:mb-1.5'>{t('Connect to')}</Label>
+                        <NativeSelect
                             disabled={isWeb}
                             onChange={e => {
                                 const value = e.currentTarget.value as TelnetTransport
@@ -37,15 +36,14 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
                         >
                             <option value='tcp' selected={!isPipe()}>{t('Host and port')}</option>
                             <option value='pipe' selected={isPipe()}>{t('Named pipe / Unix socket')}</option>
-                        </select>
+                        </NativeSelect>
                     </div>
                 </Show>
 
                 <Show when={isPipe()} fallback={<>
-                    <div class='mb-3'>
-                        <label>{t('Host')}</label>
-                        <input
-                            class='form-control'
+                    <div class='tw:mb-4'>
+                        <Label class='tw:block tw:mb-1.5'>{t('Host')}</Label>
+                        <Input
                             type='text'
                             value={options().host ?? ''}
                             onInput={e => {
@@ -55,10 +53,9 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
                         />
                     </div>
 
-                    <div class='mb-3'>
-                        <label>{t('Port')}</label>
-                        <input
-                            class='form-control'
+                    <div class='tw:mb-4'>
+                        <Label class='tw:block tw:mb-1.5'>{t('Port')}</Label>
+                        <Input
                             type='number'
                             placeholder='22'
                             value={options().port ?? ''}
@@ -69,10 +66,9 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
                         />
                     </div>
                 </>}>
-                    <div class='mb-3'>
-                        <label>{t('Pipe or socket path')}</label>
-                        <input
-                            class='form-control'
+                    <div class='tw:mb-4'>
+                        <Label class='tw:block tw:mb-1.5'>{t('Pipe or socket path')}</Label>
+                        <Input
                             type='text'
                             placeholder={examplePipePath(hostApp.platform)}
                             value={options().pipePath ?? ''}
@@ -81,7 +77,7 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
                                 update(o => { o.pipePath = value })
                             }}
                         />
-                        <small class='form-text text-muted'>{hostApp.platform === Platform.Windows
+                        <small class='tw:block tw:mt-1 tw:text-xs tw:text-muted-foreground'>{hostApp.platform === Platform.Windows
                             ? t('A named pipe, such as a Hyper-V or VirtualBox COM port')
                             : t('A Unix-domain socket, such as a QEMU serial console')}</small>
                     </div>

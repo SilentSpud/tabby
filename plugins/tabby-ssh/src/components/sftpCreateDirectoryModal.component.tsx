@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js'
-import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
+import { Button, Input, Label, ModalBody, ModalFooter, autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 /**
  * Asks for a directory name. Closes with the name, or `''` on cancel.
@@ -14,12 +14,10 @@ export function SFTPCreateDirectoryModal () {
     const cancel = () => modal.close('')
 
     return <>
-        <div class='modal-body'>
-            <label>{t('Name for the new directory')}</label>
-            <div class='mb-3 w-100 me-2'>
-                <input
-                    class='form-control'
-                    type='text'
+        <ModalBody>
+            <Label class='tw:mb-2 tw:block'>{t('Name for the new directory')}</Label>
+            <div class='tw:mb-4 tw:w-full'>
+                <Input
                     ref={autofocus}
                     value={name()}
                     onInput={e => setName(e.currentTarget.value)}
@@ -30,10 +28,10 @@ export function SFTPCreateDirectoryModal () {
                     }}
                 />
             </div>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-success' onClick={() => create()}>{t('Create')}</button>
-            <button class='btn btn-danger' onClick={cancel}>{t('Cancel')}</button>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='success' class='sftp-create-directory-confirm' onClick={() => create()}>{t('Create')}</Button>
+            <Button variant='destructive' onClick={cancel}>{t('Cancel')}</Button>
+        </ModalFooter>
     </>
 }

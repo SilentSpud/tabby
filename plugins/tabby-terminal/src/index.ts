@@ -3,10 +3,11 @@
  * frontend, terminal decorators and settings, as a `definePlugin()` module
  * (was the Angular `TerminalModule`).
  */
-import corePlugin, { ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider, definePlugin } from 'tabby-core'
+import corePlugin, { AppService, BaseTabComponent, ConfigService, ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider, SplitTabComponent, definePlugin } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
 
 import { TerminalDecorator } from './api/decorator'
+import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 import { TerminalContextMenuItemProvider } from './api/contextMenuProvider'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
 import { TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider, HighlightSettingsTabProvider } from './settings'
@@ -52,6 +53,30 @@ export const terminalPlugin = definePlugin({
         { provide: CLIHandler, useClass: TerminalCLIHandler, multi: true },
         { provide: TerminalColorSchemeProvider, useClass: DefaultColorSchemes, multi: true },
     ],
+    bootstrap (injector) {
+        const app = injector.get(AppService)
+        const config = injector.get(ConfigService)
+        app.tabsRecovered$.subscribe(() => {
+            if (!config.store.recoverTabsConnect) {
+                return
+            }
+            const start = (tabs: BaseTabComponent[]) => {
+                for (const tab of tabs) {
+                    if (tab instanceof BaseTerminalTabComponent) {
+                        tab.startInBackground()
+                    }
+                }
+            }
+            for (const tab of app.tabs) {
+                if (tab instanceof SplitTabComponent) {
+                    // A restored split recovers its panes after it renders; initialized$ completes then
+                    tab.initialized$.subscribe({ complete: () => start(tab.getAllTabs()) })
+                } else {
+                    start([tab])
+                }
+            }
+        })
+    },
 })
 
 export default terminalPlugin

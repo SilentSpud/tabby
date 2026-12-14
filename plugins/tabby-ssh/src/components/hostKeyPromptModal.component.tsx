@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import { useActiveModal, useService, useTranslate } from 'tabby-core'
+import { Alert, Badge, Button, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { KnownHostSelector, SSHKnownHostsService } from '../services/sshKnownHosts.service'
 
 export interface HostKeyPromptModalProps {
@@ -28,48 +28,50 @@ export function HostKeyPromptModal (props: HostKeyPromptModalProps) {
     const cancel = () => modal.close(false)
 
     return <>
-        <div class='modal-header'>
-            <h3 class='m-0'>{t('Host key verification')}</h3>
-        </div>
+        <ModalHeader>
+            <ModalTitle>{t('Host key verification')}</ModalTitle>
+        </ModalHeader>
 
-        <div class='modal-body pt-0'>
+        <ModalBody class='tw:pt-0'>
             <Show when={isMismatched}>
-                <div class='alert alert-danger'>
-                    <strong>{t('Warning: remote host\'s key has suddenly changed!')}</strong>
-                    <div>{t('You could be under a man-in-the-middle attack right now, or the host key could have just been changed.')}</div>
-                </div>
+                <Alert variant='destructive' class='host-key-mismatch'>
+                    <div>
+                        <strong>{t('Warning: remote host\'s key has suddenly changed!')}</strong>
+                        <div>{t('You could be under a man-in-the-middle attack right now, or the host key could have just been changed.')}</div>
+                    </div>
+                </Alert>
                 <For each={previousKeys}>{key =>
-                    <div class='mb-3'>
-                        <div class='d-flex align-items-center'>
-                            <label>{t('Last known host key fingerprint')}</label>
-                            <div class='badge text-bg-danger ms-auto'>{key.type}</div>
+                    <div class='tw:mb-4'>
+                        <div class='tw:mb-1 tw:flex tw:items-center'>
+                            <Label>{t('Last known host key fingerprint')}</Label>
+                            <Badge variant='destructive' class='known-key-type tw:ms-auto'>{key.type}</Badge>
                         </div>
-                        <code class='known-digest'>{key.digest}</code>
+                        <code class='known-digest tw:break-all tw:text-sm'>{key.digest}</code>
                     </div>
                 }</For>
             </Show>
 
-            <div class='mb-3'>
-                <div class='d-flex align-items-center'>
-                    <label>{t('Current host key fingerprint')}</label>
-                    <div class='badge text-bg-success ms-auto'>{props.selector.type}</div>
+            <div class='tw:mb-4'>
+                <div class='tw:mb-1 tw:flex tw:items-center'>
+                    <Label>{t('Current host key fingerprint')}</Label>
+                    <Badge variant='success' class='current-key-type tw:ms-auto'>{props.selector.type}</Badge>
                 </div>
-                <code class='current-digest'>{props.digest}</code>
+                <code class='current-digest tw:break-all tw:text-sm'>{props.digest}</code>
             </div>
-        </div>
+        </ModalBody>
 
-        <div class='modal-footer'>
-            <div class='w-100'>
-                <button class={['d-block w-100 mb-3 btn btn-primary', { 'btn-danger': isMismatched }]} onClick={acceptAndSave}>
+        <ModalFooter>
+            <div class='tw:flex tw:w-full tw:flex-col tw:gap-4'>
+                <Button class='tw:w-full' variant={isMismatched ? 'destructive' : 'default'} data-variant={isMismatched ? 'destructive' : 'default'} onClick={acceptAndSave}>
                     {t('Accept and remember key')}
-                </button>
-                <button class={['d-block w-100 mb-3 btn btn-secondary', { 'btn-warning': isMismatched }]} onClick={accept}>
+                </Button>
+                <Button class='tw:w-full' variant={isMismatched ? 'warning' : 'secondary'} data-variant={isMismatched ? 'warning' : 'secondary'} onClick={accept}>
                     {t('Accept just this once')}
-                </button>
-                <button class={['d-block w-100 btn btn-secondary', { 'btn-danger': !isMismatched }]} onClick={cancel}>
+                </Button>
+                <Button class='tw:w-full' variant={isMismatched ? 'secondary' : 'destructive'} data-variant={isMismatched ? 'secondary' : 'destructive'} onClick={cancel}>
                     {t('Disconnect')}
-                </button>
+                </Button>
             </div>
-        </div>
+        </ModalFooter>
     </>
 }

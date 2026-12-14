@@ -1,7 +1,7 @@
 import * as shellQuote from 'shell-quote'
 import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { tooltip, useTranslate } from 'tabby-core'
+import { Button, Input, InputGroup, Label, tooltip, useTranslate } from 'tabby-core'
 import type { SessionOptions } from '../api'
 
 export interface CommandLineEditorProps {
@@ -35,19 +35,19 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
 
     return <div class='command-line-editor'>
         <Show when={!argvMode()}>
-            <div class='mb-3'>
-                <label>{t('Command line')}</label>
-                <div class='input-group'>
-                    <a
-                        class='input-group-text text-decoration-none'
-                        href='#'
+            <div class='tw:mb-4'>
+                <Label class='tw:block tw:mb-1.5'>{t('Command line')}</Label>
+                <InputGroup>
+                    <Button
+                        variant='outline'
+                        class='tw:bg-accent tw:text-muted-foreground'
                         ref={tooltip('Split into unescaped arguments')}
-                        onClick={e => { e.preventDefault(); setArgvMode(true) }}
+                        onClick={() => setArgvMode(true)}
                     >
                         <i class='nf nf-fw nf-fa-caret_right' />
-                    </a>
-                    <input
-                        class='form-control text-monospace'
+                    </Button>
+                    <Input
+                        class='tw:font-mono'
                         value={command()}
                         onInput={e => {
                             const value = e.currentTarget.value
@@ -59,24 +59,24 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                             })
                         }}
                     />
-                </div>
+                </InputGroup>
             </div>
         </Show>
 
         <Show when={argvMode()}>
-            <div class='mb-3'>
-                <label>{t('Program')}</label>
-                <div class='input-group'>
-                    <a
-                        class='input-group-text text-decoration-none'
-                        href='#'
+            <div class='tw:mb-4'>
+                <Label class='tw:block tw:mb-1.5'>{t('Program')}</Label>
+                <InputGroup>
+                    <Button
+                        variant='outline'
+                        class='tw:bg-accent tw:text-muted-foreground'
                         ref={tooltip('Combine into a single escaped command')}
-                        onClick={e => { e.preventDefault(); switchToCommand() }}
+                        onClick={() => switchToCommand()}
                     >
                         <i class='nf nf-fw nf-fa-caret_down' />
-                    </a>
-                    <input
-                        class='form-control text-monospace'
+                    </Button>
+                    <Input
+                        class='tw:font-mono'
                         type='text'
                         value={props.options.command}
                         onInput={e => {
@@ -84,15 +84,15 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                             props.update(o => { o.command = value })
                         }}
                     />
-                </div>
+                </InputGroup>
             </div>
 
-            <div class='mb-3'>
-                <label>{t('Arguments')}</label>
+            <div class='tw:mb-4'>
+                <Label class='tw:block tw:mb-1.5'>{t('Arguments')}</Label>
                 <For each={props.options.args ?? []} keyed={false}>{(arg, i) =>
-                    <div class='input-group'>
-                        <input
-                            class='form-control text-monospace'
+                    <InputGroup>
+                        <Input
+                            class='tw:font-mono'
                             type='text'
                             value={arg()}
                             onInput={e => {
@@ -100,19 +100,19 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
                                 props.update(o => { o.args[i] = value })
                             }}
                         />
-                        <button class='btn btn-secondary' onClick={() => props.update(o => { o.args.splice(i, 1) })}>
+                        <Button variant='secondary' onClick={() => props.update(o => { o.args.splice(i, 1) })}>
                             <i class='nf nf-fw nf-fa-trash' />
-                        </button>
-                    </div>
+                        </Button>
+                    </InputGroup>
                 }</For>
-                <div class='mt-2'>
-                    <button class='btn btn-secondary' onClick={() => props.update(o => {
+                <div class='tw:mt-2'>
+                    <Button variant='secondary' onClick={() => props.update(o => {
                         o.args ??= []
                         o.args.push('')
                     })}>
-                        <i class='nf nf-fa-plus me-2' />
+                        <i class='nf nf-fa-plus' />
                         <span>{t('Add')}</span>
-                    </button>
+                    </Button>
                 </div>
             </div>
         </Show>

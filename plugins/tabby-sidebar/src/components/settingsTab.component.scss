@@ -25,7 +25,7 @@
 
     // A block whose host support is gone: the row stays readable but says
     // plainly that the choice is not the user's any more.
-    .description.text-warning {
+    .description.feature-warning {
         color: rgba(255, 193, 87, 0.95);
     }
 
@@ -61,8 +61,14 @@
         }
     }
 
-    .feature-layout-switch .btn {
+    .feature-layout-switch button {
         white-space: nowrap;
+
+        // The icon keeps its distance from the label: the spacing is part of
+        // the button here, not of the markup.
+        i.nf {
+            margin-right: 0.4rem;
+        }
     }
 
     // One category of the grouped layout: a small title over its own grid.
@@ -160,7 +166,7 @@
         }
     }
 
-    .form-control {
+    .settings-field {
         background: rgba(0, 0, 0, 0.22);
         border: 1px solid rgba(128, 128, 128, 0.45);
         transition: border-color 0.15s ease, background 0.15s ease;
@@ -217,7 +223,7 @@
         // A button sizes to its own label, always. Squeezed between a field and
         // the edge of the row it would wrap its text onto a second line, which
         // reads as a broken control rather than a narrow one.
-        .btn {
+        .control > button:not([role='switch']) {
             flex: 0 0 auto;
             white-space: nowrap;
         }
@@ -236,7 +242,7 @@
         }
 
         // The field takes what the buttons leave, rather than the reverse.
-        .form-control {
+        .settings-field {
             flex: 1 1 auto;
             min-width: 0;
         }
@@ -363,20 +369,13 @@
     }
 
     // Kept narrow: a number of seconds needs three characters, not a full row.
-    input.form-control[type='number'] {
+    input.settings-field[type='number'] {
         width: 6rem;
     }
 
-    select.form-control {
+    select.settings-field {
         display: inline-block;
         width: auto;
         min-width: 12rem;
-    }
-
-    // The icon inside a button keeps its distance from the label even if a
-    // future Bootstrap drops the `me-*` utilities — the spacing is part of the
-    // button here, not of the markup.
-    .btn i.nf {
-        margin-right: 0.4rem;
     }
 }

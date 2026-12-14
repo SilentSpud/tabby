@@ -4,6 +4,7 @@ import 'source-sans-pro/source-sans-pro.css'
 import 'source-code-pro/source-code-pro.css'
 import '@xterm/xterm/css/xterm.css'
 import '@tabby/frontend/styles/index.scss'
+import '../../../plugins/tabby-core/src/ui/solidui/solidui.css'
 import themeCss from '../../../plugins/tabby-core/src/theme.new.scss?inline'
 
 import * as solidJs from 'solid-js'

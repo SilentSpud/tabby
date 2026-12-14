@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, PlatformService, ThemesService, Typeahead, useService, useTranslate } from 'tabby-core'
+import { ConfigService, Input, InputGroup, PlatformService, Textarea, ThemesService, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { FormLine, RadioGroup, ToggleLine } from './settingsForm'
 import './appearanceSettingsTab.component.scss'
@@ -12,7 +12,7 @@ function escapeRegExp (s: string): string {
 /** Font name autocomplete over the system's fonts (was `[ngbTypeahead]='fontAutocomplete'`) */
 function FontInput (props: { fonts: string[], value: string, onChange: (value: string) => void, class?: string }): JSX.Element {
     return <Typeahead<string>
-        class={['form-control', props.class].filter(Boolean).join(' ')}
+        class={inputClass(props.class)}
         value={props.value ?? ''}
         onChange={props.onChange}
         onSelectItem={props.onChange}
@@ -48,8 +48,7 @@ export function AppearanceSettingsTab (): JSX.Element {
     }
     onCleanup(() => clearTimeout(cssTimer))
 
-    const numberInput = (key: string, attrs: { min?: number, max?: number, step?: number } = {}) => <input
-        class='form-control'
+    const numberInput = (key: string, attrs: { min?: number, max?: number, step?: number } = {}) => <Input
         type='number'
         min={attrs.min}
         max={attrs.max}
@@ -65,17 +64,17 @@ export function AppearanceSettingsTab (): JSX.Element {
     />
 
     return <div class='appearance-settings-tab'>
-        <h3 class='mb-3'>{t('Appearance')}</h3>
+        <h3 class='tw:mb-4'>{t('Appearance')}</h3>
 
         <FormLine title={t('Font')}>
-            <div class='input-group w-75'>
+            <InputGroup class='tw:w-3/4'>
                 <FontInput
                     fonts={fonts()}
                     value={terminal().font}
                     onChange={v => { terminal().font = v; save() }}
                 />
-                <input
-                    class='form-control font-size-input'
+                <Input
+                    class='font-size-input'
                     type='number'
                     max='48'
                     value={terminal().fontSize}
@@ -87,16 +86,16 @@ export function AppearanceSettingsTab (): JSX.Element {
                         }
                     }}
                 />
-            </div>
+            </InputGroup>
         </FormLine>
 
-        <div class='row'>
-            <div class='col-12 col-md-6'>
+        <div class='tw:grid tw:grid-cols-12 tw:gap-4'>
+            <div class='tw:col-span-12 tw:md:col-span-6'>
                 <ToggleLine title={t('Enable font ligatures')} checked={!!terminal().ligatures} onChange={v => { terminal().ligatures = v; save() }} />
                 <FormLine title={t('Normal font weight')}>{numberInput('fontWeight', { min: 100, max: 900, step: 100 })}</FormLine>
                 <FormLine title={t('Bold font weight')}>{numberInput('fontWeightBold', { min: 100, max: 900, step: 100 })}</FormLine>
             </div>
-            <div class='col-12 col-md-6'>
+            <div class='tw:col-span-12 tw:md:col-span-6'>
                 <ColorSchemePreview scheme={terminal().colorScheme} fontPreview />
             </div>
         </div>
@@ -148,8 +147,8 @@ export function AppearanceSettingsTab (): JSX.Element {
 
             <FormLine title={t('Custom CSS')}><></></FormLine>
 
-            <textarea
-                class='form-control mb-5'
+            <Textarea
+                class='tw:mb-12'
                 value={config.store.appearance.css}
                 onInput={e => { config.store.appearance.css = e.currentTarget.value; saveDebounced() }}
             />

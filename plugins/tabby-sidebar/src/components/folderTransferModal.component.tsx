@@ -1,5 +1,5 @@
 import { createSignal, For, Show, untrack } from 'solid-js'
-import { autofocus, useActiveModal, useTranslate } from 'tabby-core'
+import { Button, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, NativeSelect, autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
 /** One destination in the folder move/copy dialog; null means the tree root. */
 export interface FolderTransferDestination {
@@ -39,15 +39,14 @@ export function FolderTransferModal (props: FolderTransferModalProps) {
     const cancel = () => modal.dismiss()
 
     return <>
-        <div class='modal-header'>
-            <h5 class='modal-title'>{action() === 'move' ? t('Move folder') : t('Copy folder')}</h5>
-        </div>
-        <div class='modal-body'>
-            <p class='fw-semibold mb-2'>{props.sourceName}</p>
-            <p class='mb-3'>{t('Choose a destination and confirm. All subfolders and profiles are included.')}</p>
-            <label class='form-label' for='sidebar-plus-folder-destination'>{t('Destination folder')}</label>
-            <select
-                class='form-select'
+        <ModalHeader>
+            <ModalTitle>{action() === 'move' ? t('Move folder') : t('Copy folder')}</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+            <p class='tw:font-semibold tw:mt-0 tw:mb-2'>{props.sourceName}</p>
+            <p class='tw:mt-0 tw:mb-4'>{t('Choose a destination and confirm. All subfolders and profiles are included.')}</p>
+            <Label class='tw:mb-2 tw:block' for='sidebar-plus-folder-destination'>{t('Destination folder')}</Label>
+            <NativeSelect
                 id='sidebar-plus-folder-destination'
                 name='folderDestination'
                 ref={autofocus}
@@ -58,16 +57,16 @@ export function FolderTransferModal (props: FolderTransferModalProps) {
                 <For each={destinations()}>{d =>
                     <option value={d.value} selected={d.value === selected()}>{d.label}</option>
                 }</For>
-            </select>
+            </NativeSelect>
             <Show when={action() === 'copy'}>
-                <p class='text-muted small mt-3 mb-0'>{t('Copies retain saved connection settings and credentials.')}</p>
+                <p class='tw:text-muted-foreground tw:text-sm tw:mt-4 tw:mb-0'>{t('Copies retain saved connection settings and credentials.')}</p>
             </Show>
-        </div>
-        <div class='modal-footer'>
-            <button class='btn btn-secondary' type='button' onClick={cancel}>{t('Cancel')}</button>
-            <button class='btn btn-primary' type='button' onClick={confirm} disabled={!canConfirm()}>
+        </ModalBody>
+        <ModalFooter>
+            <Button variant='secondary' onClick={cancel}>{t('Cancel')}</Button>
+            <Button onClick={confirm} disabled={!canConfirm()}>
                 {action() === 'move' ? t('Confirm move') : t('Confirm copy')}
-            </button>
-        </div>
+            </Button>
+        </ModalFooter>
     </>
 }

@@ -1,4 +1,4 @@
-import { Observable, Subject, take, auditTime, debounce, interval, takeUntil } from 'rxjs'
+import { AsyncSubject, Observable, Subject, merge, take, auditTime, debounce, interval, takeUntil } from 'rxjs'
 import colors from 'ansi-colors'
 import {
     AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform,
@@ -138,6 +138,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private sessionHandlers = new SubscriptionContainer()
     private searchFocusRequested = new Subject<string>()
     private viewAttached = false
+    private startRequested = new AsyncSubject<void>()
     private spinner = new TerminalSpinner(x => {
         try {
             if (!this.frontend) {
@@ -452,7 +453,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     /**
      * Called by the view once its DOM is in the document: attaches the frontend to
-     * `content` now if the tab has focus, else on its first focus.
+     * `content` now if the tab has focus or [[startInBackground]] was called, else on its first focus.
      * @hidden
      */
     attachView (content: HTMLElement): void {
@@ -471,8 +472,17 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         if (this.hasFocus) {
             attach()
         } else {
-            this.focused$.pipe(take(1)).subscribe(() => attach())
+            merge(this.focused$, this.startRequested).pipe(take(1)).subscribe(() => attach())
         }
+    }
+
+    /**
+     * Starts the terminal, and so its session, without waiting for the tab to be shown: a
+     * background tab otherwise connects on its first focus
+     */
+    startInBackground (): void {
+        this.startRequested.next()
+        this.startRequested.complete()
     }
 
     /** Terminal tabs stay put unless their type moves its session live ([[prepareLiveTransfer]]) */

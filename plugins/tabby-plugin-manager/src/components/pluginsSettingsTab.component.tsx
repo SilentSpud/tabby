@@ -3,9 +3,11 @@ import semverGt from 'semver/functions/gt'
 import semverValid from 'semver/functions/valid'
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Accordion, ConfigService, Nav, PlatformService, useService, useSubscription, useTranslate, _, type PluginInfo } from 'tabby-core'
+import {
+    Accordion, Alert, Badge, Button, ConfigService, Input, InputGroup, InputGroupText, Nav, PlatformService, buttonVariants, cn, useService,
+    useSubscription, useTranslate, _, type PluginInfo,
+} from 'tabby-core'
 import { PluginManagerService } from '../services/pluginManager.service'
-import './pluginsSettingsTab.component.scss'
 
 export enum BusyState { Installing = 'Installing', Uninstalling = 'Uninstalling' }
 
@@ -17,22 +19,22 @@ _('Search plugins')
 function PluginDetails (props: { plugin: PluginInfo, onShowInfo: () => void }): JSX.Element {
     const t = useTranslate()
     return <div>
-        <div class='d-flex align-items-center gap-3'>
+        <div class='tw:flex tw:items-center tw:gap-4'>
             <strong>{t('Version')}</strong>
             <span>{props.plugin.version}</span>
         </div>
-        <div class='d-flex align-items-center gap-3'>
+        <div class='tw:flex tw:items-center tw:gap-4'>
             <strong>{t('Author')}</strong>
             <Show when={(props.plugin as any).isOfficial} fallback={
-                <a class='btn btn-link px-0 w-auto' onClick={() => props.onShowInfo()}>
+                <a class={cn(buttonVariants({ variant: 'link' }), 'tw:px-0 tw:w-auto tw:hover:bg-transparent tw:hover:opacity-80')} onClick={() => props.onShowInfo()}>
                     <span>{props.plugin.author}</span>
-                    <i class='nf nf-fw nf-fa-up_right_from_square ms-2' />
+                    <i class='nf nf-fw nf-fa-up_right_from_square' />
                 </a>
             }>
-                <div class='badge text-bg-success'>
+                <Badge variant='success'>
                     <i class='nf nf-fa-check' />
-                    <span class='ms-1'>{t('Official')}</span>
-                </div>
+                    <span class='tw:ms-1'>{t('Official')}</span>
+                </Badge>
             </Show>
         </div>
     </div>
@@ -116,63 +118,63 @@ export function PluginsSettingsTab (): JSX.Element {
     const ignore = (p: Promise<unknown>) => { p.catch(() => null) }
 
     return <div class='content-box plugins-settings-tab'>
-        <div class='d-flex mb-3'>
-            <h3>{t('Plugins')}</h3>
-            <button class='btn btn-secondary btn-sm ms-auto' onClick={() => platform.openPath(pluginManager.userPluginsPath)}>
+        <div class='tw:flex tw:mb-4'>
+            <h3 class='tw:mt-0 tw:mb-2 tw:text-2xl tw:font-medium tw:leading-tight'>{t('Plugins')}</h3>
+            <Button variant='secondary' size='sm' class='tw:ms-auto' onClick={() => platform.openPath(pluginManager.userPluginsPath)}>
                 <i class='nf nf-fa-folder' />
                 <span>{t('Plugins folder')}</span>
-            </button>
+            </Button>
         </div>
 
         <Show when={errorMessage()}>
-            <div class='alert alert-danger'>
+            <Alert variant='destructive' class='tw:block'>
                 <strong>{t('Error in {plugin}:', { plugin: erroredPlugin() })}</strong>
-                <pre>{errorMessage()}</pre>
-            </div>
+                <pre class='tw:mt-1 tw:mb-0 tw:overflow-auto tw:text-sm'>{errorMessage()}</pre>
+            </Alert>
         </Show>
 
         <Nav>
-            <Nav.List class='nav-tabs mb-2'>
+            <Nav.List>
                 <Nav.Link value='available'>{t('Available')}</Nav.Link>
                 <Nav.Link value='installed'>{t('Installed')}</Nav.Link>
             </Nav.List>
-            <div class='tab-content mb-4'>
+            <div class='tw:mb-6'>
                 <Nav.Content value='available'>
-                    <div class='input-group mb-3 mt-3'>
-                        <div class='input-group-text'>
+                    <InputGroup class='tw:my-4'>
+                        <InputGroupText>
                             <i class={['nf nf-fw', availableReady() ? 'nf-fa-magnifying_glass' : 'nf-fa-circle_notch nf-spin']} />
-                        </div>
-                        <input class='form-control' type='text' data-testid='search-available' placeholder={t('Search plugins')}
+                        </InputGroupText>
+                        <Input data-testid='search-available' placeholder={t('Search plugins')}
                             value={availableFilter()}
                             onInput={e => {
                                 setAvailableFilter(e.currentTarget.value)
                                 availableQuery$.next(e.currentTarget.value)
                             }} />
-                    </div>
+                    </InputGroup>
 
-                    <Accordion class='mb-4'>
+                    <Accordion class='tw:mb-6'>
                         <For each={(available() ?? []).filter(x => !isAlreadyInstalled(x))}>{plugin =>
                             <Accordion.Item value={plugin.name}>
                                 <Accordion.Header>
-                                    <div class='text-start' data-plugin={plugin.name}>
-                                        <strong class='d-block'>{plugin.name}</strong>
-                                        <small class='d-block text-muted'>{plugin.description}</small>
+                                    <div class='tw:text-left' data-plugin={plugin.name}>
+                                        <strong class='tw:block'>{plugin.name}</strong>
+                                        <small class='tw:block tw:text-muted-foreground'>{plugin.description}</small>
                                     </div>
                                 </Accordion.Header>
                                 <Accordion.Body>
-                                    <div class='d-flex flex-column flex-md-row gap-3 align-items-start'>
-                                        <button class='btn btn-primary btn-block justify-content-center' data-testid='install'
+                                    <div class='tw:flex tw:flex-col tw:md:flex-row tw:gap-4 tw:items-start'>
+                                        <Button data-testid='install'
                                             disabled={!!busy()[plugin.name]} onClick={() => ignore(installPlugin(plugin))}>
                                             <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Installing ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-cloud_arrow_down']} />
-                                            <span class='ms-2'>{t('Get')}</span>
-                                        </button>
+                                            <span>{t('Get')}</span>
+                                        </Button>
                                         <Show when={plugin.homepage}>
-                                            <button class='btn btn-secondary btn-block justify-content-center' onClick={() => platform.openExternal(plugin.homepage ?? '')}>
+                                            <Button variant='secondary' onClick={() => platform.openExternal(plugin.homepage ?? '')}>
                                                 <i class='nf nf-fw nf-fa-up_right_from_square' />
-                                                <span class='ms-2'>{t('Homepage')}</span>
-                                            </button>
+                                                <span>{t('Homepage')}</span>
+                                            </Button>
                                         </Show>
-                                        <div class='ms-auto' />
+                                        <div class='tw:ms-auto' />
                                         <PluginDetails plugin={plugin} onShowInfo={() => showPluginInfo(plugin)} />
                                     </div>
                                 </Accordion.Body>
@@ -182,30 +184,30 @@ export function PluginsSettingsTab (): JSX.Element {
                 </Nav.Content>
 
                 <Nav.Content value='installed'>
-                    <div class='input-group mb-3 mt-3'>
-                        <div class='input-group-text'><i class='nf nf-fw nf-fa-magnifying_glass' /></div>
-                        <input class='form-control' type='text' placeholder={t('Search plugins')}
+                    <InputGroup class='tw:my-4'>
+                        <InputGroupText><i class='nf nf-fw nf-fa-magnifying_glass' /></InputGroupText>
+                        <Input placeholder={t('Search plugins')}
                             value={installedFilter()} onInput={e => setInstalledFilter(e.currentTarget.value)} />
-                    </div>
+                    </InputGroup>
 
-                    <Accordion class='mb-4'>
+                    <Accordion class='tw:mb-6'>
                         <For each={installedPlugins()}>{plugin =>
                             <Accordion.Item value={plugin.name}>
                                 <Accordion.Header>
-                                    <div class='text-start me-auto' data-plugin={plugin.name}>
+                                    <div class='tw:text-left tw:me-auto' data-plugin={plugin.name}>
                                         <div>
                                             <strong>{plugin.name}</strong>
                                             <Show when={plugin.isBuiltin}>
-                                                <small class='text-muted ms-2'>{t('Built-in')}</small>
+                                                <small class='tw:text-muted-foreground tw:ms-2'>{t('Built-in')}</small>
                                             </Show>
                                             <Show when={!isPluginEnabled(plugin)}>
-                                                <small class='text-warning ms-2'>{t('Disabled')}</small>
+                                                <small class='tw:text-warning tw:ms-2'>{t('Disabled')}</small>
                                             </Show>
                                         </div>
-                                        <small class='d-block text-muted'>{plugin.description}</small>
+                                        <small class='tw:block tw:text-muted-foreground'>{plugin.description}</small>
                                     </div>
                                     <Show when={knownUpgrades()[plugin.name]}>{upgrade =>
-                                        <span role='button' class={['btn btn-primary ms-2', { disabled: !!busy()[plugin.name] }]}
+                                        <span role='button' class={cn(buttonVariants(), 'tw:ms-2', !!busy()[plugin.name] && 'tw:pointer-events-none tw:opacity-50')}
                                             onClick={e => { e.stopPropagation(); ignore(upgradePlugin(plugin)) }}>
                                             <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Installing ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-arrow_up']} />
                                             <span>{t('Upgrade to {version}', { version: upgrade().version })}</span>
@@ -213,27 +215,27 @@ export function PluginsSettingsTab (): JSX.Element {
                                     }</Show>
                                 </Accordion.Header>
                                 <Accordion.Body>
-                                    <div class='d-flex flex-column flex-md-row gap-3 align-items-start'>
+                                    <div class='tw:flex tw:flex-col tw:md:flex-row tw:gap-4 tw:items-start'>
                                         <Show when={isPluginEnabled(plugin)}>
-                                            <button class='btn btn-warning btn-block justify-content-center' data-testid='disable'
+                                            <Button variant='warning' data-testid='disable'
                                                 disabled={!canDisablePlugin(plugin)} onClick={() => setPluginEnabled(plugin, false)}>
                                                 {t('Disable')}
-                                            </button>
+                                            </Button>
                                         </Show>
                                         <Show when={canDisablePlugin(plugin) && !isPluginEnabled(plugin)}>
-                                            <button class='btn btn-success btn-block justify-content-center' data-testid='enable'
+                                            <Button variant='success' data-testid='enable'
                                                 onClick={() => setPluginEnabled(plugin, true)}>
                                                 {t('Enable')}
-                                            </button>
+                                            </Button>
                                         </Show>
                                         <Show when={!plugin.isBuiltin}>
-                                            <button class='btn btn-danger btn-block justify-content-center' data-testid='uninstall'
+                                            <Button variant='destructive' data-testid='uninstall'
                                                 disabled={!!busy()[plugin.name]} onClick={() => ignore(uninstallPlugin(plugin))}>
                                                 <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Uninstalling ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-trash']} />
                                                 <span>{t('Uninstall')}</span>
-                                            </button>
+                                            </Button>
                                         </Show>
-                                        <div class='ms-auto' />
+                                        <div class='tw:ms-auto' />
                                         <PluginDetails plugin={plugin} onShowInfo={() => showPluginInfo(plugin)} />
                                     </div>
                                 </Accordion.Body>

@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js'
-import { useTranslate } from 'tabby-core'
+import { Button, Input, InputGroup, InputGroupText, List, ListItem, ToggleGroup, useTranslate } from 'tabby-core'
 import { ForwardedPortConfig, PortForwardType } from '../api'
 
 export interface SSHPortForwardingConfigProps {
@@ -44,92 +44,83 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
     }
 
     const isDynamic = () => newForward().type === PortForwardType.Dynamic
-    const numberInput = (key: 'port'|'targetPort') => <input
-        class='form-control'
+    const numberInput = (key: 'port'|'targetPort') => <Input
         type='number'
         value={newForward()[key]}
         onInput={e => edit({ [key]: e.currentTarget.valueAsNumber })}
     />
     const hostPort = () => <>
-        <input class='form-control' type='text' value={newForward().host} onInput={e => edit({ host: e.currentTarget.value })} />
-        <div class='input-group-text'>:</div>
+        <Input value={newForward().host} onInput={e => edit({ host: e.currentTarget.value })} />
+        <InputGroupText>:</InputGroupText>
         {numberInput('port')}
-        <div class='input-group-text'>&rarr;</div>
+        <InputGroupText>&rarr;</InputGroupText>
     </>
 
     const TYPES = [
-        { type: PortForwardType.Local, id: 'newForwardTypeLocal', label: () => t('Local') },
-        { type: PortForwardType.Remote, id: 'newForwardTypeRemote', label: () => t('Remote') },
-        { type: PortForwardType.Dynamic, id: 'newForwardTypeDynamic', label: dynamicLabel },
+        { type: PortForwardType.Local, label: () => t('Local') },
+        { type: PortForwardType.Remote, label: () => t('Remote') },
+        { type: PortForwardType.Dynamic, label: dynamicLabel },
     ]
 
     return <div class='ssh-port-forwarding-config'>
-        <div class='list-group mb-3'>
-            <For each={props.model}>{fw =>
-                <div class='list-group-item d-flex align-items-center'>
-                    <div>
-                        <div class='d-flex align-items-center'>
-                            <strong>{TYPES.find(x => x.type === fw.type)?.label()}</strong>
-                            <div class='ms-3'>{fw.host}:{fw.port}</div>
-                            <div class='ms-2'>&rarr;</div>
-                            <Show when={fw.type !== PortForwardType.Dynamic} fallback={<div class='ms-2'>{t('SOCKS proxy')}</div>}>
-                                <div class='ms-2'>{fw.targetAddress}:{fw.targetPort}</div>
-                            </Show>
+        <Show when={props.model.length}>
+            <List class='tw:mb-4'>
+                <For each={props.model}>{fw =>
+                    <ListItem class='port-forward'>
+                        <div>
+                            <div class='tw:flex tw:items-center'>
+                                <strong>{TYPES.find(x => x.type === fw.type)?.label()}</strong>
+                                <div class='tw:ms-4'>{fw.host}:{fw.port}</div>
+                                <div class='tw:ms-2'>&rarr;</div>
+                                <Show when={fw.type !== PortForwardType.Dynamic} fallback={<div class='tw:ms-2'>{t('SOCKS proxy')}</div>}>
+                                    <div class='tw:ms-2'>{fw.targetAddress}:{fw.targetPort}</div>
+                                </Show>
+                            </div>
+                            <div>{fw.description}</div>
                         </div>
-                        <div>{fw.description}</div>
-                    </div>
-                    <button class='btn btn-link hover-reveal ms-auto' title={t('Remove')} onClick={() => remove(fw)}>
-                        <i class='nf nf-fa-trash_can' />
-                    </button>
-                </div>
-            }</For>
-        </div>
-
-        <h5>{t('Add a port forward')}</h5>
-
-        <Show when={isDynamic()} fallback={
-            <div class='input-group mb-2'>
-                {hostPort()}
-                <input class='form-control' type='text' value={newForward().targetAddress} onInput={e => edit({ targetAddress: e.currentTarget.value })} />
-                <div class='input-group-text'>:</div>
-                {numberInput('targetPort')}
-            </div>
-        }>
-            <div class='input-group mb-2'>
-                {hostPort()}
-                <div class='input-group-text' style={{ flex: '3 1 0' }}>{t('SOCKS proxy')}</div>
-            </div>
+                        <Button variant='ghost' size='icon-sm' class='hover-reveal tw:ms-auto' title={t('Remove')} aria-label={t('Remove')} onClick={() => remove(fw)}>
+                            <i class='nf nf-fa-trash_can' />
+                        </Button>
+                    </ListItem>
+                }</For>
+            </List>
         </Show>
 
-        <div class='input-group mb-2'>
-            <input
-                class='form-control'
-                type='text'
-                placeholder={t('Description')}
-                value={newForward().description}
-                onInput={e => edit({ description: e.currentTarget.value })}
+        <h5 class='tw:mb-2 tw:text-base tw:font-semibold'>{t('Add a port forward')}</h5>
+
+        <Show when={isDynamic()} fallback={
+            <InputGroup class='port-forward-fields tw:mb-2'>
+                {hostPort()}
+                <Input value={newForward().targetAddress} onInput={e => edit({ targetAddress: e.currentTarget.value })} />
+                <InputGroupText>:</InputGroupText>
+                {numberInput('targetPort')}
+            </InputGroup>
+        }>
+            <InputGroup class='port-forward-fields tw:mb-2'>
+                {hostPort()}
+                <InputGroupText style={{ flex: '3 1 0' }}>{t('SOCKS proxy')}</InputGroupText>
+            </InputGroup>
+        </Show>
+
+        <Input
+            class='port-forward-description tw:mb-2'
+            placeholder={t('Description')}
+            value={newForward().description}
+            onInput={e => edit({ description: e.currentTarget.value })}
+        />
+
+        <div class='tw:flex tw:items-center'>
+            <ToggleGroup
+                class='port-forward-type tw:me-auto'
+                value={newForward().type}
+                options={TYPES.map(x => ({ value: x.type, label: x.label() }))}
+                onChange={type => edit({ type })}
             />
-        </div>
 
-        <div class='d-flex'>
-            <div class='btn-group me-auto'>
-                <For each={TYPES}>{x => <>
-                    <input
-                        class='btn-check'
-                        type='radio'
-                        id={x.id}
-                        name='newForwardType'
-                        checked={newForward().type === x.type}
-                        onChange={() => edit({ type: x.type })}
-                    />
-                    <label class='btn btn-secondary m-0' for={x.id}>{x.label()}</label>
-                </>}</For>
-            </div>
-
-            <button class='btn btn-primary' onClick={addForward}>
-                <i class='nf nf-fa-check me-2' />
+            <Button class='port-forward-add' onClick={addForward}>
+                <i class='nf nf-fa-check' />
                 <span>{t('Forward port')}</span>
-            </button>
+            </Button>
         </div>
     </div>
 }
