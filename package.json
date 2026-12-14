@@ -9,8 +9,10 @@
   "scripts": {
     "dev": "tauri dev --config scripts/tauri.dev.conf.json",
     "dev:frontend": "vite frontend --port 1420 --strictPort",
+    "dev:demo": "vite frontend --mode demo --port 1421 --strictPort",
     "build": "bun run build:typings && tauri build --no-bundle",
     "build:frontend": "vite build frontend",
+    "build:demo": "vite build frontend --mode demo --outDir dist-demo",
     "build:typings": "node scripts/build-typings.mjs",
     "bundle": "tauri build",
     "tauri": "tauri",

@@ -47,6 +47,7 @@ OS, packaging and the plugin API.
 | --- | --- |
 | `bun install` | JavaScript dependencies for the whole workspace, at the repo root |
 | `bun run dev` | Vite on port 1420 plus the app (`tauri dev`) |
+| `bun run dev:demo` | The desktop UI in a browser on port 1421 with fake shells, SSH, SFTP and transfers (`HACKING.md`, Demo mode) |
 | `bun run build` / `bun run bundle` | Release binary / installers and packages in `target/release/bundle/` |
 | `bun run typecheck` | `tsc` over the frontend, every package and the Node tests |
 | `bun run lint` | ESLint (TypeScript and Solid rules) |

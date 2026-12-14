@@ -31,6 +31,7 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | Command | What it does |
 |---|---|
 | `bun run dev` | Vite dev server on port 1420 plus the app (`tauri dev`) |
+| `bun run dev:demo` | The desktop UI in a browser at http://localhost:1421 with fake data (see below) |
 | `bun run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
 | `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
 | `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
@@ -41,6 +42,21 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |
 
 `bun run tauri <args>` runs the Tauri CLI directly, e.g. `bun run tauri build --debug --bundles deb`.
+
+## Demo mode
+
+`bun run dev:demo` serves the desktop app to a plain browser, with hot reload, for previewing UI changes without
+building the native side. It runs the real `tabby-tauri` platform; only the Tauri runtime underneath is replaced
+(`frontend/src/demo/`). Every command is answered in the page: local shells and SSH servers are a pretend shell over
+in-memory filesystems that SFTP shares, and the first run opens SSH tabs (one split, one through a jump host) with
+port forwards, a Telnet switch, a serial device, the SFTP panel and file transfers in flight. Nothing reaches the
+network, except the plugin manager's search (`http_request` goes through `fetch`).
+
+- `?os=windows|macos|linux` picks the host OS (default: the browser's), `?reset` forgets the demo's config and tabs.
+  The DEMO badge in the corner does both, and `drop` disconnects every SSH session.
+- Config and tabs persist in `localStorage`; files changed in the demo are gone after a reload.
+- `bun run build:demo` builds the same as a static site into `frontend/dist-demo/`. Production builds leave the demo
+  out (`import.meta.env.MODE === 'demo'`).
 
 # Packaging
 

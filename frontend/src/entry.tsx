@@ -35,6 +35,8 @@ registerSharedModule('tabby-local', tabbyLocal)
 registerSharedModule('tabby-settings', tabbySettings)
 registerSharedModule('tabby-ssh', tabbySsh)
 
+let demoState: import('./demo').DemoState|null = null
+
 interface PlatformChoice {
     plugin: PluginDefinition
     /** Platform providers for built-in packages (tabby-terminal, tabby-local) */
@@ -50,6 +52,11 @@ interface PlatformChoice {
  */
 async function loadPlatform (): Promise<PlatformChoice> {
     const override = (globalThis as any).__TABBY_BACKEND__ as BootBackend|undefined
+    if (import.meta.env.MODE === 'demo') {
+        // Fakes the Tauri runtime, so the branch below loads the real desktop platform
+        const demo = await import('./demo')
+        demoState = demo.installDemo()
+    }
     if ((globalThis as any).__TAURI_INTERNALS__) {
         const tauri = await import('tabby-tauri')
         tauri.forwardConsoleToLog()
@@ -120,7 +127,12 @@ async function main () {
         const details = result.failures.map(x => String((x.error as Error)?.message ?? x.error)).join('\n')
         setTimeout(() => result.injector.get(tabbyCore.NotificationsService).error(`Some plugins could not be loaded: ${names}`, details), 1000)
     }
-    if (platform.inTauri) {
+    if (demoState) {
+        const state = demoState
+        import('./demo').then(demo => demo.startDemo(result.injector, state)).catch(error => {
+            console.error('Demo scenario failed:', error)
+        })
+    } else if (platform.inTauri) {
         import('./probes').then(probes => probes.runProbes(result.injector)).catch(error => {
             console.error('Probes failed:', error)
         })
