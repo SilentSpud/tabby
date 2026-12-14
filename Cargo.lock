@@ -6330,7 +6330,7 @@ dependencies = [
 
 [[package]]
 name = "tabby-app"
-version = "1.0.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "gtk",
  "libloading 0.9.1",
@@ -6427,7 +6427,7 @@ dependencies = [
 
 [[package]]
 name = "tabby-pty"
-version = "1.0.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "libc",
  "parking_lot",
@@ -6479,7 +6479,7 @@ dependencies = [
 
 [[package]]
 name = "tabby-stream"
-version = "1.0.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "log",
  "parking_lot",
@@ -6492,7 +6492,7 @@ dependencies = [
 
 [[package]]
 name = "tabby-system"
-version = "1.0.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "apple-native-keyring-store",
