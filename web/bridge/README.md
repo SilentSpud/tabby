@@ -6,10 +6,10 @@ RxJS and no runtime dependencies. The app's side of it is `webapp/src/platform/`
 
 ```sh
 bun install --frozen-lockfile
-bun run build       # ../public/bridge/bridge.js (+ .map) and dist/types/*.d.ts
+bun run build       # ../public/bridge/bridge.js (+ .map)
 bun run watch       # rebuild on change, unminified
 bun test            # unit tests against a fake WebSocket, fetch, timers and iframe
-bun run typecheck   # tsc --noEmit
+bun run typecheck   # bun check: the TypeScript that ships with Bun
 ```
 
 ## Files
