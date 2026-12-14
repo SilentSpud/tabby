@@ -594,8 +594,9 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
       TAURI_UPDATER_ENDPOINT: ${{ vars.TAURI_UPDATER_ENDPOINT }}
-      # Code signing (DigiCert KeyLocker) only for tags, like before
-      SIGN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags') }}
+      # Code signing (DigiCert KeyLocker) only for tags, and only once SIGN_WINDOWS is set: the
+      # KeyLocker credentials are currently rejected
+      SIGN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags') && vars.SIGN_WINDOWS == 'true' }}
     steps:
     - name: Checkout
       uses: actions/checkout@v4
