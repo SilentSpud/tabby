@@ -50,28 +50,6 @@
       "name": "tabby-auto-sudo-password",
       "version": "1.0.231-nightly.0",
     },
-    "plugins/tabby-better-sidebar": {
-      "name": "tabby-better-sidebar",
-      "version": "1.0.231-nightly.0",
-      "dependencies": {
-        "dompurify": "^3.4.12",
-        "filesize": "^11.0.22",
-        "fuzzy-search": "^3.2.1",
-      },
-      "devDependencies": {
-        "@iconify-json/mdi": "^1.2.3",
-        "@iconify-json/tabler": "^1.2.37",
-      },
-      "peerDependencies": {
-        "@solidjs/web": "^2.0.5",
-        "rxjs": "^7",
-        "solid-js": "^2.0.5",
-        "tabby-core": "*",
-        "tabby-settings": "*",
-        "tabby-ssh": "*",
-        "tabby-terminal": "*",
-      },
-    },
     "plugins/tabby-community-color-schemes": {
       "name": "tabby-community-color-schemes",
       "version": "1.0.231-nightly.0",
@@ -180,6 +158,28 @@
         "rxjs": "^7",
         "solid-js": "^2.0.5",
         "tabby-core": "*",
+      },
+    },
+    "plugins/tabby-sidebar": {
+      "name": "tabby-sidebar",
+      "version": "1.0.231-nightly.0",
+      "dependencies": {
+        "dompurify": "^3.4.12",
+        "filesize": "^11.0.22",
+        "fuzzy-search": "^3.2.1",
+      },
+      "devDependencies": {
+        "@iconify-json/mdi": "^1.2.3",
+        "@iconify-json/tabler": "^1.2.37",
+      },
+      "peerDependencies": {
+        "@solidjs/web": "^2.0.5",
+        "rxjs": "^7",
+        "solid-js": "^2.0.5",
+        "tabby-core": "*",
+        "tabby-settings": "*",
+        "tabby-ssh": "*",
+        "tabby-terminal": "*",
       },
     },
     "plugins/tabby-ssh": {
@@ -1023,8 +1023,6 @@
 
     "tabby-auto-sudo-password": ["tabby-auto-sudo-password@workspace:plugins/tabby-auto-sudo-password"],
 
-    "tabby-better-sidebar": ["tabby-better-sidebar@workspace:plugins/tabby-better-sidebar"],
-
     "tabby-community-color-schemes": ["tabby-community-color-schemes@workspace:plugins/tabby-community-color-schemes"],
 
     "tabby-core": ["tabby-core@workspace:plugins/tabby-core"],
@@ -1040,6 +1038,8 @@
     "tabby-serial": ["tabby-serial@workspace:plugins/tabby-serial"],
 
     "tabby-settings": ["tabby-settings@workspace:plugins/tabby-settings"],
+
+    "tabby-sidebar": ["tabby-sidebar@workspace:plugins/tabby-sidebar"],
 
     "tabby-ssh": ["tabby-ssh@workspace:plugins/tabby-ssh"],
 

@@ -92,7 +92,7 @@ tabby
 ├─ tabby-ssh, tabby-telnet, tabby-serial
 ├─ tabby-settings                    # The settings tab
 ├─ tabby-plugin-manager              # Installs other plugins
-├─ tabby-better-sidebar              # The profile sidebar
+├─ tabby-sidebar                     # The profile sidebar
 └─ tabby-community-color-schemes, tabby-linkifier, tabby-auto-sudo-password
 ```
 

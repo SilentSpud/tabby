@@ -4,7 +4,7 @@ import type { ViewComponent } from './views'
 
 /**
  * A component the app root renders beside the tab area, inside the main row
- * (`.window`). This is how tabby-better-sidebar adds its tree (`'start'`) and
+ * (`.window`). This is how tabby-sidebar adds its tree (`'start'`) and
  * its SFTP dock (`'end'`) instead of inserting nodes into the DOM:
  *
  * ```ts

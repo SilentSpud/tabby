@@ -17,6 +17,7 @@ import { sanitiseIcon } from './iconSanitize'
  * so there is nothing secret to strip on the way out or the way back in.
  */
 
+// The plugin's old name: it is in every exported share
 const SHARE_FORMAT = 'tabby-better-sidebar/workspace'
 const SHARE_VERSION = 1
 

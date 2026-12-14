@@ -9,7 +9,8 @@ export const PLUGIN_BLACKLIST = [
     'terminus-elastic-quick-cmds', // broken and abandoned, fork of quick-commands
     'tabby-fig', // abandoned,
     'tabby-plugin-fig-integration', // abandoned,
-    'tabby-better-sidebar-miller', // fork of tabby-better-sidebar, which is now bundled with Tabby
+    'tabby-better-sidebar', // now bundled with Tabby as tabby-sidebar
+    'tabby-better-sidebar-miller', // fork of tabby-better-sidebar
 ]
 
 /**
@@ -32,5 +33,5 @@ export const BUILTIN_ONLY_PLUGINS = [
     'tabby-electron',
     'tabby-tauri',
     'tabby-web',
-    'tabby-better-sidebar',
+    'tabby-sidebar',
 ]

@@ -2,7 +2,7 @@
 
 # 📁 The sidebar
 
-**Tabby's built-in connection sidebar** (`tabby-better-sidebar`) — pinned
+**Tabby's built-in connection sidebar** (`tabby-sidebar`) — pinned
 favourites, live connection status, drag & drop, workspaces and SSH tunnels.
 
 **English** · [Français](README.fr.md)

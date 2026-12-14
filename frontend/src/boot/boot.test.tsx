@@ -30,7 +30,8 @@ describe('plugin discovery', () => {
             pkg('tabby-no-keyword', {}, ['other']),
             pkg('tabby-clickable-links'), // PLUGIN_BLACKLIST
             pkg('tabby-ssh'), // built in
-            pkg('tabby-better-sidebar'), // built in since 9f271eda
+            pkg('tabby-sidebar'), // built in
+            pkg('tabby-better-sidebar'), // its old npm name, PLUGIN_BLACKLIST
             pkg('tabby-web'), // never loaded
             pkg('terminus-docker', {}, ['terminus-plugin']), // legacy copy, overridden
             pkg('tabby-hidden'),

@@ -20,7 +20,7 @@ export default tseslint.config(
             'docs/**',
             // Tabby Web checks its own TypeScript (web/AGENTS.md)
             'web/**',
-            'plugins/tabby-better-sidebar/src/dashboardIcons.json',
+            'plugins/tabby-sidebar/src/dashboardIcons.json',
         ],
     },
 
@@ -36,7 +36,7 @@ export default tseslint.config(
         },
     },
     {
-        files: ['plugins/tabby-better-sidebar/scripts/**/*.js'],
+        files: ['plugins/tabby-sidebar/scripts/**/*.js'],
         languageOptions: { sourceType: 'commonjs' },
     },
 

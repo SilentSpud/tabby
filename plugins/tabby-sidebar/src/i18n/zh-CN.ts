@@ -424,8 +424,8 @@ const zh_CN: Record<string, string> = {
     'Every block below can be switched off; the sidebar itself can too.': '下面的每个区块都可以关闭；侧边栏本身也可以。',
 
     // Toasts, dialogs and captions that used to be hard-coded in French
-    'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar 无法在此版本的 Tabby 上启动——详情请查看控制台',
-    'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar：{lost}——在此版本的 Tabby 上不可用',
+    'tabby-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-sidebar 无法在此版本的 Tabby 上启动——详情请查看控制台',
+    'tabby-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-sidebar：{lost}——在此版本的 Tabby 上不可用',
     'the sidebar itself': '侧边栏本身',
     'active sessions and tunnels': '活动会话和隧道',
     'profile creation and editing': '配置的创建和编辑',

@@ -1,6 +1,6 @@
 //! `drag_out_start({paths, icon?, mode?})`: a native OS drag of local files out of the window,
 //! replacing Electron's `webContents.startDrag()` and the loopback HTTP server
-//! (`DownloadURL` drag) of `tabby-better-sidebar`.
+//! (`DownloadURL` drag) of `tabby-sidebar`.
 //!
 //! Built on the `drag` crate (CrabNebula, also behind `tauri-plugin-drag`). The command must
 //! be called while the mouse button is held, from a `mousedown`/`dragstart` handler; it resolves

@@ -1,5 +1,5 @@
 /**
- * Real-app self-test for tabby-better-sidebar, used by
+ * Real-app self-test for tabby-sidebar, used by
  * docs/migration/notes/ui-sidebar.md.
  *
  * Runs only when the process environment has `TABBY_SIDEBAR_PROBE=<file>`.

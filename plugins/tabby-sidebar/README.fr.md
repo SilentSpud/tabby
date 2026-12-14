@@ -2,7 +2,7 @@
 
 # 📁 La barre latérale
 
-**La barre latérale de connexions intégrée à Tabby** (`tabby-better-sidebar`) — favoris
+**La barre latérale de connexions intégrée à Tabby** (`tabby-sidebar`) — favoris
 épinglés, statut de connexion en direct, glisser-déposer, espaces de travail et
 tunnels SSH.
 

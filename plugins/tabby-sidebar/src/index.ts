@@ -13,7 +13,7 @@ import { SettingsTabProvider } from './host'
  * `./host`; list those plugins before this one in the built-ins.
  */
 export default definePlugin({
-    id: 'tabby-better-sidebar',
+    id: 'tabby-sidebar',
     imports: [corePlugin],
     providers: [
         { provide: ConfigProvider, useClass: SidebarPlusConfigProvider, multi: true },

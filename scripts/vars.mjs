@@ -20,7 +20,7 @@ export const builtinPlugins = [
     'tabby-terminal',
     'tabby-community-color-schemes',
     'tabby-ssh',
-    'tabby-better-sidebar',
+    'tabby-sidebar',
     'tabby-serial',
     'tabby-telnet',
     'tabby-local',

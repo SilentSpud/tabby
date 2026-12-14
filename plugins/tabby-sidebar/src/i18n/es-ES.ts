@@ -429,8 +429,8 @@ const es_ES: Record<string, string> = {
     'Every block below can be switched off; the sidebar itself can too.': 'Cada bloque siguiente se puede desactivar; la barra lateral también.',
 
     // Toasts, dialogs and captions that used to be hard-coded in French
-    'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar no puede iniciarse en esta versión de Tabby — vea la consola para más detalles',
-    'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar: {lost} — no disponible en esta versión de Tabby',
+    'tabby-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-sidebar no puede iniciarse en esta versión de Tabby — vea la consola para más detalles',
+    'tabby-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-sidebar: {lost} — no disponible en esta versión de Tabby',
     'the sidebar itself': 'la propia barra lateral',
     'active sessions and tunnels': 'las sesiones activas y los túneles',
     'profile creation and editing': 'la creación y edición de perfiles',

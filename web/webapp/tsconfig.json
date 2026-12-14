@@ -11,8 +11,8 @@
       "tabby-auto-sudo-password": [
         "../../plugins/tabby-auto-sudo-password/src/index.ts"
       ],
-      "tabby-better-sidebar": [
-        "../../plugins/tabby-better-sidebar/src/index.ts"
+      "tabby-sidebar": [
+        "../../plugins/tabby-sidebar/src/index.ts"
       ],
       "tabby-community-color-schemes": [
         "../../plugins/tabby-community-color-schemes/src/index.ts"

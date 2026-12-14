@@ -33,7 +33,7 @@ OS, packaging and the plugin API.
 | `plugins/tabby-tauri/` | Tauri platform services and the `Backend` implementation |
 | `plugins/tabby-terminal/`, `plugins/tabby-local/` | Terminal tabs; local shells and their profiles |
 | `plugins/tabby-ssh/`, `plugins/tabby-telnet/`, `plugins/tabby-serial/` | Connection profiles and tabs |
-| `plugins/tabby-settings/`, `plugins/tabby-plugin-manager/`, `plugins/tabby-better-sidebar/` | The settings tab, the plugin installer, the profile sidebar |
+| `plugins/tabby-settings/`, `plugins/tabby-plugin-manager/`, `plugins/tabby-sidebar/` | The settings tab, the plugin installer, the profile sidebar |
 | `plugins/tabby-community-color-schemes/`, `plugins/tabby-linkifier/`, `plugins/tabby-auto-sudo-password/` | Smaller built-in plugins |
 | `locale/` | UI translations (JSON); `en-US.json` is generated (`docs/TRANSLATING.md`) |
 | `scripts/` | Typings, docs, i18n, versioning, packaging and probe scripts |

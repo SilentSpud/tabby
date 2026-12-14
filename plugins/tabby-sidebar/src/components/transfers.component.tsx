@@ -58,7 +58,7 @@ export function SidebarPlusTransfers (): JSX.Element {
         event.stopPropagation()
         const run = entry.transfer.resume
         transfers.remove(entry)
-        run?.().catch(error => console.warn(`[better-sidebar] resuming ${entry.name} failed`, error))
+        run?.().catch(error => console.warn(`[tabby-sidebar] resuming ${entry.name} failed`, error))
     }
 
     /** Asks before clearing when something is still running, because clearing cancels it. */

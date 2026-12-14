@@ -56,13 +56,13 @@ export class SidebarPlusMountService extends ReactiveController {
         }
         const lost = report.failed.map(p => this.i18n.t(p.feature.message, p.feature.params)).join(', ')
         console.error(
-            '[tabby-better-sidebar] Host compatibility check failed:',
+            '[tabby-sidebar] Host compatibility check failed:',
             report.failed.map(p => p.id).join(', '),
         )
         this.notifications.error(
             report.fatal
-                ? this.i18n.t('tabby-better-sidebar cannot start on this version of Tabby — see the console for details')
-                : this.i18n.t('tabby-better-sidebar: {lost} — unavailable on this version of Tabby', { lost }),
+                ? this.i18n.t('tabby-sidebar cannot start on this version of Tabby — see the console for details')
+                : this.i18n.t('tabby-sidebar: {lost} — unavailable on this version of Tabby', { lost }),
         )
     }
 

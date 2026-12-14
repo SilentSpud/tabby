@@ -6,7 +6,7 @@
       "path": "./plugins/tabby-auto-sudo-password"
     },
     {
-      "path": "./plugins/tabby-better-sidebar"
+      "path": "./plugins/tabby-sidebar"
     },
     {
       "path": "./plugins/tabby-community-color-schemes"

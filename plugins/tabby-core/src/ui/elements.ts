@@ -3,7 +3,7 @@
  *
  * The Angular components were rendered as elements named after their
  * selectors (`<tab-header>`, `<title-bar>`, ...). Themes, user CSS and
- * plugins (tabby-better-sidebar) style and query those names, so the Solid
+ * plugins (tabby-sidebar) style and query those names, so the Solid
  * ports keep them as plain (unregistered) custom elements.
  */
 import type { JSX } from '@solidjs/web/jsx-runtime'

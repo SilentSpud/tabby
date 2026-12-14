@@ -47,7 +47,7 @@ export default defineConfig(_env => ({
             { find: /^tabby-telnet$/, replacement: path.join(repoRoot, 'plugins/tabby-telnet/src/index.ts') },
             { find: /^tabby-serial$/, replacement: path.join(repoRoot, 'plugins/tabby-serial/src/index.ts') },
             { find: /^tabby-auto-sudo-password$/, replacement: path.join(repoRoot, 'plugins/tabby-auto-sudo-password/src/index.ts') },
-            { find: /^tabby-better-sidebar$/, replacement: path.join(repoRoot, 'plugins/tabby-better-sidebar/src/index.ts') },
+            { find: /^tabby-sidebar$/, replacement: path.join(repoRoot, 'plugins/tabby-sidebar/src/index.ts') },
         ],
         dedupe: SHARED_SINGLETONS,
         // `.tsx` before `.ts` (from the Angular port, when both existed; no file has both now)

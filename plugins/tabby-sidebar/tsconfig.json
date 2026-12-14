@@ -5,7 +5,7 @@
     "emitDeclarationOnly": true,
     "rootDir": "src",
     "declarationDir": "typings",
-    "tsBuildInfoFile": "../../node_modules/.cache/typings/tabby-better-sidebar.tsbuildinfo"
+    "tsBuildInfoFile": "../../node_modules/.cache/typings/tabby-sidebar.tsbuildinfo"
   },
   "include": [
     "src"

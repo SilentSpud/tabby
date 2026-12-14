@@ -11,7 +11,7 @@ import sshPlugin from 'tabby-ssh'
 import telnetPlugin from 'tabby-telnet'
 import serialPlugin from 'tabby-serial'
 import autoSudoPasswordPlugin from 'tabby-auto-sudo-password'
-import betterSidebarPlugin from 'tabby-better-sidebar'
+import sidebarPlugin from 'tabby-sidebar'
 
 /**
  * Wiring that belongs to the frontend itself: translations from `locale/*.json`
@@ -55,7 +55,7 @@ export function builtinPlugins (platform: PluginDefinition, platformExtras: Plug
         telnetPlugin,
         serialPlugin,
         autoSudoPasswordPlugin,
-        betterSidebarPlugin,
+        sidebarPlugin,
         ...platformExtras,
     ]
 }

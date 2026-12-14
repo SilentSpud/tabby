@@ -1,5 +1,5 @@
 {
-  "name": "tabby-better-sidebar",
+  "name": "tabby-sidebar",
   "version": "1.0.231-nightly.0",
   "description": "Enhanced connection sidebar for Tabby: pinned favorites, live connection status, active sessions, workspaces, SSH tunnels, drag & drop, a transfer manager, and a custom icon picker.",
   "keywords": [

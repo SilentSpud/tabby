@@ -21,6 +21,7 @@ import { cleanTags } from './profileTags'
  * this plugin cannot vouch for does not leave either.
  */
 
+// The plugin's old name: it is in every exported share
 const SHARE_FORMAT = 'tabby-better-sidebar/group'
 const SHARE_VERSION = 1
 

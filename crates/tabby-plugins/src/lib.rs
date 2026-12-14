@@ -50,6 +50,7 @@ pub const PLUGIN_BLACKLIST: &[&str] = &[
     "terminus-elastic-quick-cmds",
     "tabby-fig",
     "tabby-plugin-fig-integration",
+    "tabby-better-sidebar",
     "tabby-better-sidebar-miller",
 ];
 
