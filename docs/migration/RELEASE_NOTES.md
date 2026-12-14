@@ -16,27 +16,32 @@ What you should notice:
 - **Much smaller downloads and installs** (the Linux .deb is about 25 MB, down from about 100 MB), and
   less memory use.
 - **Faster startup.**
-- **Same settings, same place.** Tabby keeps reading and writing `config.yaml` in the folder it
-  always used, so your profiles, hotkeys, color schemes and vault carry over without an import:
-  - Windows: `%APPDATA%\tabby`
-  - macOS: `~/Library/Application Support/tabby`
-  - Linux: `~/.config/tabby` (or `$XDG_CONFIG_HOME/tabby`)
+- **Its own settings folder.** This Tabby keeps `config.yaml`, plugins and logs in a `tabby-rs`
+  folder, apart from the Electron app's `tabby` folder. To bring your profiles, hotkeys, color
+  schemes and vault over, copy `config.yaml` from the old folder into the new one:
+  - Windows: `%APPDATA%\tabby-rs` (was `%APPDATA%\tabby`)
+  - macOS: `~/Library/Application Support/tabby-rs` (was `.../tabby`)
+  - Linux: `~/.config/tabby-rs` or `$XDG_CONFIG_HOME/tabby-rs` (was `~/.config/tabby`)
   - Portable mode (Windows): the `data` folder next to the executable
   - `TABBY_CONFIG_DIRECTORY` still overrides the config folder.
 - **Saved passwords stay where they were.** Passwords in the system keychain (Windows Credential
   Manager, macOS Keychain, Secret Service on Linux) are read under the same names as before.
-- **Same app identity.** The app keeps the identifier `org.tabby`, so Windows taskbar pins and jump
-  lists, macOS notifications and keychain permissions keep working after the update.
+- **New app identity.** The app identifier is now `com.silentspud.tabby` instead of `org.tabby`, so
+  Windows taskbar pins and jump lists and macOS notification and keychain permissions have to be
+  set up again after the update.
 
 ## Updating from an Electron version
 
-- **Windows:** the built-in updater installs the new version over the old one, in the same folder.
-  Shortcuts, the taskbar pin, the Explorer "Open Tabby here" entries and your settings are kept.
-  The old entry disappears from "Apps & features"; the new one is called "Tabby".
+The Electron app's built-in updater does not offer this version: install it yourself.
+
+- **Windows:** the installer leaves an Electron-based Tabby alone unless you answer Yes when it
+  asks (or pass `/REPLACEELECTRON` to a silent install). It then installs over the old one, in the
+  same folder: shortcuts, the taskbar pin, the Explorer "Open Tabby here" entries and your settings
+  are kept, and the old entry disappears from "Apps & features". Left alone, both need their own
+  folder: the installer stops if you pick the Electron one.
   - If you installed Tabby "for all users", the new installer asks for administrator rights.
   - Administrators now see a UAC prompt when they install or update, even for a per-user install.
-- **macOS:** the built-in updater replaces `Tabby.app`. Keychain entries stay accessible because the
-  app is signed by the same developer.
+- **macOS:** install the new `Tabby.app` from the .dmg.
 - **Linux, Debian/Ubuntu and RPM packages:** update through the packagecloud repository as usual.
   The package is still called `tabby`. The program now lives in `/usr/bin/tabby` (it was
   `/opt/Tabby`).
@@ -103,12 +108,12 @@ folders from the config folder listed above; Tabby does not use them any more: `
 `Code Cache`, `GPUCache`, `DawnCache`, `Local Storage`, `Session Storage`, `IndexedDB`,
 `blob_storage`, `Network`, `Crashpad`, `Preferences`, `window-state.json`.
 
-The new version keeps its own web view data and window positions in folders named `org.tabby`:
+The new version keeps its own web view data and window positions in folders named `com.silentspud.tabby`:
 
 | | Web view data | Window positions |
 |---|---|---|
-| Windows | `%LOCALAPPDATA%\org.tabby` | `%APPDATA%\org.tabby` |
-| macOS | `~/Library/WebKit/org.tabby`, `~/Library/Caches/org.tabby` | `~/Library/Application Support/org.tabby` |
-| Linux | `~/.local/share/org.tabby` | `~/.config/org.tabby` |
+| Windows | `%LOCALAPPDATA%\com.silentspud.tabby` | `%APPDATA%\com.silentspud.tabby` |
+| macOS | `~/Library/WebKit/com.silentspud.tabby`, `~/Library/Caches/com.silentspud.tabby` | `~/Library/Application Support/com.silentspud.tabby` |
+| Linux | `~/.local/share/com.silentspud.tabby` | `~/.config/com.silentspud.tabby` |
 
 In portable mode the web view data goes to `data/webview` instead.

@@ -103,7 +103,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, hidden: bool, cli: Option<CliE
         }
     }
     // Portable mode keeps everything next to the executable, as Electron kept its storage in
-    // `userData`; otherwise the webview uses its default (`%LOCALAPPDATA%\org.tabby`, ...).
+    // `userData`; otherwise the webview uses its default (`%LOCALAPPDATA%\com.silentspud.tabby`, ...).
     if config.paths().portable {
         builder = builder.data_directory(config.paths().user_data_dir.join("webview"));
     }

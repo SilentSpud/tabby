@@ -78,7 +78,7 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         : os === 'macos'
             ? [{ path: '/dev/cu.usbserial-0001', manufacturer: 'Silicon Labs', description: 'CP2102 USB to UART Bridge Controller', vendorId: '10c4', productId: 'ea60' }]
             : [{ path: '/dev/ttyUSB0', manufacturer: 'Silicon Labs', description: 'CP2102 USB to UART Bridge Controller', vendorId: '10c4', productId: 'ea60' }, { path: '/dev/ttyACM0', manufacturer: 'Arduino', description: 'Arduino Uno', vendorId: '2341', productId: '0043' }]
-    const configDir = os === 'windows' ? 'C:\\Users\\demo\\AppData\\Roaming\\tabby' : os === 'macos' ? '/Users/demo/Library/Application Support/tabby' : '/home/demo/.config/tabby'
+    const configDir = os === 'windows' ? 'C:\\Users\\demo\\AppData\\Roaming\\tabby-rs' : os === 'macos' ? '/Users/demo/Library/Application Support/tabby-rs' : '/home/demo/.config/tabby-rs'
     const tempDir = os === 'windows' ? 'C:\\Users\\demo\\AppData\\Local\\Temp' : '/tmp'
     const downloads = fs.join(host.home, 'Downloads')
 

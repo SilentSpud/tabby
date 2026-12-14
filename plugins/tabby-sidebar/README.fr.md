@@ -145,8 +145,8 @@ l'installer, puis relancer Tabby entièrement.
 <summary>Directement avec npm</summary>
 
 ```bash
-# Dans le dossier de plugins de Tabby : %APPDATA%\tabby\plugins sur Windows,
-# ~/.config/tabby/plugins sur macOS/Linux
+# Dans le dossier de plugins de Tabby : %APPDATA%\tabby-rs\plugins sur Windows,
+# ~/.config/tabby-rs/plugins sur macOS/Linux
 npm install tabby-better-sidebar
 ```
 

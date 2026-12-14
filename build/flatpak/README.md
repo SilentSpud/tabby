@@ -1,6 +1,6 @@
 # Flatpak
 
-`io.github.silentspud.Tabby.yml` packages a release binary into a Flatpak on the GNOME runtime,
+`com.silentspud.tabby.yml` packages a release binary into a Flatpak on the GNOME runtime,
 which ships WebKitGTK 4.1. CI builds it in the `Flatpak` job of `.github/workflows/build.yml`
 and uploads `tabby-<version>-linux-x64.flatpak`.
 
@@ -9,7 +9,7 @@ and uploads `tabby-<version>-linux-x64.flatpak`.
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user tabby-<version>-linux-x64.flatpak
-flatpak run io.github.silentspud.Tabby
+flatpak run com.silentspud.tabby
 ```
 
 The bundle names Flathub as its runtime source, so the install fetches `org.gnome.Platform` if it
@@ -21,18 +21,16 @@ is missing. The bundle is built without the updater key: update by installing th
 bun install
 bun run tauri build --no-bundle      # target/release/tabby
 flatpak-builder --user --install-deps-from=flathub --force-clean \
-  --repo=flatpak-repo flatpak-build build/flatpak/io.github.silentspud.Tabby.yml
+  --repo=flatpak-repo flatpak-build build/flatpak/com.silentspud.tabby.yml
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  flatpak-repo tabby.flatpak io.github.silentspud.Tabby
+  flatpak-repo tabby.flatpak com.silentspud.tabby
 scripts/probe-bundle.sh tabby.flatpak   # headless boot probe, pty included
 ```
 
 ## App id
 
-Flatpak wants a reverse-DNS id under a domain the publisher controls, which `org.tabby` (the
-Tauri `identifier`) is not. The id is `io.github.silentspud.Tabby` for the Flatpak only: changing
-the Tauri identifier would move the web view's storage and the D-Bus and Windows app ids of every
-other build. Inside the sandbox those are separate anyway (`~/.var/app/io.github.silentspud.Tabby`).
+The Flatpak id is `com.silentspud.tabby`, the same as the Tauri `identifier` of every other build.
+Its data lives in `~/.var/app/com.silentspud.tabby`.
 
 ## Sandbox permissions
 
@@ -45,10 +43,10 @@ other build. Inside the sandbox those are separate anyway (`~/.var/app/io.github
 | `--share=network` | SSH, Telnet, plugins, the config sync |
 | `--talk-name=org.freedesktop.secrets` | The keychain (Secret Service) for saved passwords and the vault |
 | `--talk-name=org.freedesktop.Notifications`, `org.kde.StatusNotifierWatcher` | Notifications and the tray |
-| `--own-name=org.tabby.SingleInstance` | Opening a second window or a `tabby://` link reaches the running instance |
+| `--own-name=com.silentspud.tabby.SingleInstance` | Opening a second window or a `tabby://` link reaches the running instance |
 | `--socket=wayland`, `--socket=fallback-x11`, `--device=dri`, `--share=ipc` | Display and GPU |
 
-Remove what you don't need with `flatpak override --user --nodevice=all io.github.silentspud.Tabby`
+Remove what you don't need with `flatpak override --user --nodevice=all com.silentspud.tabby`
 and the like.
 
 ## How local shells work

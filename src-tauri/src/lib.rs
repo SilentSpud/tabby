@@ -76,7 +76,7 @@ pub fn run() {
     // shortcuts. Dev builds keep the default so they don't join the installed app's taskbar pin.
     #[cfg(windows)]
     if !cfg!(debug_assertions) {
-        if let Err(e) = platform::windows::set_app_user_model_id("org.tabby") {
+        if let Err(e) = platform::windows::set_app_user_model_id("com.silentspud.tabby") {
             eprintln!("could not set the AppUserModelID: {e}");
         }
     }

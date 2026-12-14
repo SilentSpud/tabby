@@ -1,6 +1,6 @@
 # Packages a release binary built beforehand (`bun run build`, which leaves target/release/tabby);
-# see build/flatpak/README.md. The app id is Flatpak-only: the Tauri identifier stays `org.tabby`.
-id: io.github.silentspud.Tabby
+# see build/flatpak/README.md. The app id matches the Tauri identifier.
+id: com.silentspud.tabby
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -24,24 +24,24 @@ finish-args:
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.kde.StatusNotifierWatcher
   # tauri-plugin-single-instance names its D-Bus service after the Tauri identifier
-  - --own-name=org.tabby.SingleInstance
+  - --own-name=com.silentspud.tabby.SingleInstance
 modules:
   - name: tabby
     buildsystem: simple
     build-commands:
       - install -Dm755 tabby /app/bin/tabby
-      - install -Dm644 io.github.silentspud.Tabby.desktop -t /app/share/applications
-      - install -Dm644 io.github.silentspud.Tabby.metainfo.xml -t /app/share/metainfo
-      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.silentspud.Tabby.svg
-      - for s in 16 32 64 128 256 512; do install -Dm644 ${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.silentspud.Tabby.png;
+      - install -Dm644 com.silentspud.tabby.desktop -t /app/share/applications
+      - install -Dm644 com.silentspud.tabby.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/com.silentspud.tabby.svg
+      - for s in 16 32 64 128 256 512; do install -Dm644 ${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/com.silentspud.tabby.png;
         done
     sources:
       - type: file
         path: ../../target/release/tabby
       - type: file
-        path: io.github.silentspud.Tabby.desktop
+        path: com.silentspud.tabby.desktop
       - type: file
-        path: io.github.silentspud.Tabby.metainfo.xml
+        path: com.silentspud.tabby.metainfo.xml
       - type: file
         path: ../icons/icon.svg
       - type: file

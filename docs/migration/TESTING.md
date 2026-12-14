@@ -35,8 +35,8 @@ bun run tauri build --bundles deb,appimage    # Linux packages in target/release
   `XDG_CONFIG_HOME=/tmp/tabby-test/cfg XDG_DATA_HOME=/tmp/tabby-test/data target/release/tabby`
   (absolute paths only, or the app falls back to `~/.config`). On every OS,
   `TABBY_CONFIG_DIRECTORY=/some/folder` moves only `config.yaml`, the plugins and the logs.
-- To test migration from Electron, do the opposite: run against a copy of a real Electron-era
-  `~/.config/tabby` (or `%APPDATA%\tabby`, `~/Library/Application Support/tabby`).
+- To test settings from Electron, copy a real Electron-era `config.yaml` (from `~/.config/tabby`,
+  `%APPDATA%\tabby` or `~/Library/Application Support/tabby`) into the matching `tabby-rs` folder.
 
 ### From the built packages (Linux)
 
@@ -46,11 +46,11 @@ bun run tauri build --bundles deb,appimage    # Linux packages in target/release
 - **AppImage:** `chmod +x Tabby_*.AppImage && ./Tabby_*.AppImage` (needs FUSE 2; otherwise
   `APPIMAGE_EXTRACT_AND_RUN=1 ./Tabby_*.AppImage`).
 - `scripts/probe-bundle.sh <bundle>` starts a bundle headless with an empty home and checks that it
-  boots, that a PTY works and that the config lands in `~/.config/tabby`.
+  boots, that a PTY works and that the config lands in `~/.config/tabby-rs`.
 
 ### Logs
 
-- Web view log: `log.txt` in the config folder (`~/.config/tabby/log.txt`).
+- Web view log: `log.txt` in the config folder (`~/.config/tabby-rs/log.txt`).
 - Native log: `logs/` in the config folder.
 - Startup failures: `main-process-errors.log` in the config folder.
 - Settings > Application > Debugging > "Open DevTools" opens the web inspector (all builds).
@@ -77,8 +77,8 @@ They are configured and type-checked, but nobody has seen them work there.
 
 ### Start-up and migration
 
-- [ ] First start with an existing Electron config: profiles, hotkeys, color scheme, theme and
-      vault are all there. The config file is still in the old folder.
+- [ ] First start with an Electron `config.yaml` copied into the `tabby-rs` folder: profiles,
+      hotkeys, color scheme, theme and vault are all there.
 - [ ] Saved passwords from the Electron version work without asking again (keychain).
 - [ ] Recent profiles and restored tabs start empty once (expected, see section 3).
 - [ ] Window size and position are remembered from now on.
@@ -191,8 +191,6 @@ They are configured and type-checked, but nobody has seen them work there.
 
 - [ ] Settings > Application > "Check for updates" with a build that has updater artifacts
       (needs the owner's update host and key, section 4).
-- [ ] An Electron install updates itself to the Tauri build (the handover). **(never run on
-      Windows or macOS)**
 - [ ] Builds without updater artifacts (portable, .deb, .rpm) only link to the releases page.
 
 ### Platform-specific (never run: no macOS or Windows hardware was available)
@@ -208,9 +206,10 @@ macOS:
 
 Windows:
 
-- [ ] NSIS installer: "for me" and "for all users", the UAC prompt, install over an Electron
-      install (shortcuts, taskbar pin and Explorer integration kept, old entry removed from Apps).
-- [ ] Jump list and taskbar grouping (AppUserModelID `org.tabby`).
+- [ ] NSIS installer: "for me" and "for all users", the UAC prompt, an Electron install
+      left alone by default, and replaced on Yes or `/REPLACEELECTRON` (shortcuts, taskbar pin and
+      Explorer integration kept, old entry removed from Apps).
+- [ ] Jump list and taskbar grouping (AppUserModelID `com.silentspud.tabby`).
 - [ ] Acrylic and blur vibrancy, opacity with WebView2.
 - [ ] Elevated tabs: the UAC prompt appears, the shell runs as administrator (`net session`
       succeeds), typing, resizing, closing the tab and cancelling the prompt all behave.
@@ -228,7 +227,7 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
   `definePlugin()` build (`HACKING.md`). CSS-only themes keep working, but some class names changed.
 - Electron's browser storage is not migrated: recent profiles, restored tabs, collapsed groups and
   the sidebar layout start empty once.
-- Window positions and web view data live in new `org.tabby` folders next to the config folder.
+- Window positions and web view data live in new `com.silentspud.tabby` folders next to the config folder.
 - `tabby run` options for the program go after `--` (`tabby run -- htop -d`).
 - Message boxes have at most three buttons.
 - Docking remembers the screen by name: pick it again once.
@@ -270,14 +269,8 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
   generate -w tabby-updater.key`), store `TAURI_SIGNING_PRIVATE_KEY` (and `_PASSWORD`) as
   secrets, and set the repository variable `TAURI_UPDATER_PUBKEY`. Until then, every `v*` tag
   build fails on purpose (`notes/w3-packaging.md`, "Updates").
-- **Version.** `Cargo.toml` `[workspace.package] version` is the placeholder `1.0.0-alpha.1`. The
-  first Tauri release must be higher than the last Electron release (`1.0.238`), or neither updater
-  offers it. CI derives the version from the tag (`scripts/version.mjs --from-git`).
-- **Electron → Tauri handover feed.** Publish electron-updater files for the first Tauri release on
-  the feed the Electron app reads (keygen, channel `stable`, and GitHub `latest-<arch>`):
-  `scripts/electron-bridge-feed.mjs --file <bundle> --out <name>.yml`, uploaded with keygen's
-  API or dashboard (`KEYGEN_TOKEN`). Optionally ship one last Electron release first. Details:
-  `notes/w3-packaging.md`, "Electron → Tauri bridge".
+- **Version.** `Cargo.toml` `[workspace.package] version` is the placeholder `1.0.0-alpha.1`. CI
+  derives the version from the tag (`scripts/version.mjs --from-git`).
 - **Signing secrets in CI.** macOS: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
   `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_PASSWORD` (the old `CSC_LINK`, `CSC_KEY_PASSWORD` and
   `APPSTORE_*` values). Windows (DigiCert KeyLocker): `SM_CLIENT_CERT_FILE_B64`, `SM_API_KEY`,

@@ -81,7 +81,7 @@ mod tests {
             ("HOME", "/home/me"),
             ("TERM", "xterm-256color"),
             ("COLORTERM", "truecolor"),
-            ("FLATPAK_ID", "io.github.silentspud.Tabby"),
+            ("FLATPAK_ID", "com.silentspud.tabby"),
             ("container", "flatpak"),
         ]
         .into_iter()

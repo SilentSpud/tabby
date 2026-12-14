@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.silentspud.Tabby</id>
+  <id>com.silentspud.tabby</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Tabby</name>
   <summary>A terminal, SSH, Telnet and serial client</summary>
-  <developer id="io.github.silentspud">
+  <developer id="com.silentspud">
     <name>Tabby Developers</name>
   </developer>
   <description>
@@ -18,7 +18,7 @@
       host's programs and files rather than the sandbox's.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.silentspud.Tabby.desktop</launchable>
+  <launchable type="desktop-id">com.silentspud.tabby.desktop</launchable>
   <url type="homepage">https://github.com/SilentSpud/tabby</url>
   <url type="bugtracker">https://github.com/SilentSpud/tabby/issues</url>
   <categories>

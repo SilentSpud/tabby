@@ -1,9 +1,9 @@
-//! Where Tabby keeps its data, matching the Electron app exactly so existing installs keep
-//! their config:
+//! Where Tabby keeps its data, laid out like the Electron app's but in its own folder, so it
+//! never shares a config with an upstream Tabby install:
 //!
-//! * `userData` is `<appData>/tabby`: `~/.config/tabby` (or `$XDG_CONFIG_HOME/tabby`) on Linux,
-//!   `%APPDATA%\tabby` on Windows, `~/Library/Application Support/tabby` on macOS. Not Tauri's
-//!   default, which would be derived from the identifier (`org.tabby`).
+//! * `userData` is `<appData>/tabby-rs`: `~/.config/tabby-rs` (or `$XDG_CONFIG_HOME/tabby-rs`) on
+//!   Linux, `%APPDATA%\tabby-rs` on Windows, `~/Library/Application Support/tabby-rs` on macOS. Not
+//!   Tauri's default, which would be derived from the identifier (`com.silentspud.tabby`).
 //! * Portable mode (`app/lib/portable.ts`): if a `data` folder exists next to the executable,
 //!   it is `userData`.
 //! * The config directory is `$TABBY_CONFIG_DIRECTORY` if set, else `userData`
@@ -13,8 +13,8 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// Electron's app name, the last component of `userData`.
-pub const APP_DIR_NAME: &str = "tabby";
+/// The last component of `userData`.
+pub const APP_DIR_NAME: &str = "tabby-rs";
 /// Name of the portable-mode data folder next to the executable.
 pub const PORTABLE_DIR_NAME: &str = "data";
 /// Environment variable overriding the config directory.
@@ -122,16 +122,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_is_app_data_tabby() {
+    fn default_is_app_data_tabby_rs() {
         let tmp = tempfile::tempdir().unwrap();
         let p = AppPaths::resolve_with(&PathInputs {
             exe_dir: Some(tmp.path().join("bin")),
             app_data_dir: Some(tmp.path().join("appdata")),
             config_dir_env: None,
         });
-        assert_eq!(p.user_data_dir, tmp.path().join("appdata/tabby"));
-        assert_eq!(p.config_path, tmp.path().join("appdata/tabby/config.yaml"));
-        assert_eq!(p.user_plugins_dir, tmp.path().join("appdata/tabby/plugins"));
+        assert_eq!(p.user_data_dir, tmp.path().join("appdata/tabby-rs"));
+        assert_eq!(p.config_path, tmp.path().join("appdata/tabby-rs/config.yaml"));
+        assert_eq!(p.user_plugins_dir, tmp.path().join("appdata/tabby-rs/plugins"));
         assert!(!p.portable);
     }
 

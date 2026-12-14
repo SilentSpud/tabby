@@ -179,7 +179,7 @@ mod imp {
     };
     use security_framework::passwords_options::{AccessControlOptions, PasswordOptions};
 
-    const SERVICE: &str = "org.tabby.vault";
+    const SERVICE: &str = "com.silentspud.tabby.vault";
     const ACCOUNT: &str = "biometric-passphrase";
 
     const ERR_USER_CANCELED: i32 = -128;

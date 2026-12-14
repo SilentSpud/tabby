@@ -1,7 +1,8 @@
 ; Hooks for Tauri's NSIS installer (`bundle.windows.nsis.installerHooks` in
 ; src-tauri/tauri.windows.conf.json). See docs/migration/notes/w3-packaging.md.
 ;
-; 1. Take over an Electron-based Tabby install (electron-builder NSIS): run its
+; 1. Off by default (a prompt that defaults to No, or /REPLACEELECTRON): take
+;    over an Electron-based Tabby install (electron-builder NSIS): run its
 ;    uninstaller in update mode (keeps shortcuts, shell integration and
 ;    %APPDATA%\tabby), install into the same folder so taskbar pins that point
 ;    at <dir>\Tabby.exe keep working, and rename its "Tabby Terminal" shortcuts
@@ -273,18 +274,40 @@ FunctionEnd
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
-  ; Squirrel-based Tabby (before electron-builder NSIS)
-  ${If} ${FileExists} "$LOCALAPPDATA\tabby\Update.exe"
-    nsExec::Exec '"$LOCALAPPDATA\tabby\Update.exe" --uninstall -s'
-  ${EndIf}
-
   Push $R0
   Push $R1
   Push $R2
+  Push $R3
+  ; Replace an Electron-based Tabby only when asked: this is a separate product
+  StrCpy $R3 0
+  ClearErrors
+  ${GetOptions} $CMDLINE "/REPLACEELECTRON" $R1
+  ${IfNot} ${Errors}
+    StrCpy $R3 1
+  ${EndIf}
+
   ; Only an Electron install in the scope we install to (per user or per machine)
   ReadRegStr $R0 SHCTX "${TABBY_ELECTRON_INSTALL_KEY}" "InstallLocation"
+  ${IfNot} ${FileExists} "$R0\${TABBY_ELECTRON_UNINSTALLER}"
+    StrCpy $R0 ""
+  ${EndIf}
+
   ${If} $R0 != ""
-  ${AndIf} ${FileExists} "$R0\${TABBY_ELECTRON_UNINSTALLER}"
+  ${AndIf} $R3 = 0
+  ${AndIfNot} ${Silent}
+    ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "An Electron-based Tabby is installed in $R0.$\r$\n$\r$\nUninstall it and install this Tabby into its folder? Its shortcuts are kept; its settings stay in %APPDATA%\tabby but this Tabby does not read them." IDYES`
+      StrCpy $R3 1
+    ${EndIf}
+  ${EndIf}
+
+  ; Squirrel-based Tabby (before electron-builder NSIS)
+  ${If} $R3 = 1
+  ${AndIf} ${FileExists} "$LOCALAPPDATA\tabby\Update.exe"
+    nsExec::Exec '"$LOCALAPPDATA\tabby\Update.exe" --uninstall -s'
+  ${EndIf}
+
+  ${If} $R0 != ""
+  ${AndIf} $R3 = 1
     DetailPrint "Replacing the Electron-based Tabby in $R0"
     ReadRegStr $R2 HKLM "${TABBY_ELECTRON_INSTALL_KEY}" "InstallLocation"
     ${If} $R2 == $R0
@@ -317,7 +340,13 @@ FunctionEnd
     !insertmacro TabbyRenameShortcut "$DESKTOP\${TABBY_ELECTRON_SHORTCUT}.lnk" "$DESKTOP\${PRODUCTNAME}.lnk"
 
     SetOutPath $INSTDIR
+  ${ElseIf} $R0 != ""
+  ${AndIf} $INSTDIR == $R0
+    ; Both use %LOCALAPPDATA%\Programs\Tabby by default; Tabby.exe would overwrite the Electron one
+    MessageBox MB_OK|MB_ICONSTOP "$INSTDIR holds the Electron-based Tabby. Run this installer again and choose another folder, or let it replace the Electron one." /SD IDOK
+    Abort
   ${EndIf}
+  Pop $R3
   Pop $R2
   Pop $R1
   Pop $R0
@@ -325,22 +354,6 @@ FunctionEnd
 
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro TabbyPathPostInstall
-
-  ; electron-updater runs the handover installer as `setup.exe --updated /S --force-run`
-  ; and expects it to start the app again; Tauri's installer only knows `/R`.
-  ${If} ${Silent}
-    Push $R0
-    ClearErrors
-    ${GetOptions} $CMDLINE "--force-run" $R0
-    ${IfNot} ${Errors}
-      !ifdef TABBY_HOOKS_TEST
-        DetailPrint "would start $INSTDIR\${MAINBINARYNAME}.exe"
-      !else
-        nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
-      !endif
-    ${EndIf}
-    Pop $R0
-  ${EndIf}
 !macroend
 
 !macro removeOwnedTabbyRegistration KEY COMMAND_KEY ARGUMENTS

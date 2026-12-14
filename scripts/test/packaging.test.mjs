@@ -86,19 +86,3 @@ test('updater manifest has installer-specific keys for signed bundles only', () 
     assert.equal(m.version, '1.2.3-nightly.4')
     assert.throws(() => manifest(['tabby-1.0.0-linux-x64.deb'], { version: '1.0.0', baseUrl: 'x', readSig: () => '' }))
 })
-
-test('electron-updater feed for the handover', async () => {
-    const { feed, versionFromName } = await import('../electron-bridge-feed.mjs')
-    const yaml = (await import('js-yaml')).default
-    assert.equal(versionFromName('tabby-1.1.0-setup-x64.exe'), '1.1.0')
-    assert.equal(versionFromName('tabby-1.1.0-nightly.3-macos-arm64.zip'), '1.1.0-nightly.3')
-    assert.throws(() => versionFromName('Tabby_1.1.0_x64-setup.exe'))
-    const info = yaml.load(feed({ fileName: 'tabby-1.1.0-setup-x64.exe', sha512: 'abc+/=', size: 42, version: '1.1.0', releaseDate: '2026-12-08T00:00:00.000Z' }))
-    assert.deepEqual(info, {
-        version: '1.1.0',
-        files: [{ url: 'tabby-1.1.0-setup-x64.exe', sha512: 'abc+/=', size: 42 }],
-        path: 'tabby-1.1.0-setup-x64.exe',
-        sha512: 'abc+/=',
-        releaseDate: '2026-12-08T00:00:00.000Z',
-    })
-})

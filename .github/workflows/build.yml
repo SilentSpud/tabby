@@ -396,14 +396,14 @@ jobs:
         name: Linux RPM (${{ matrix.arch }})
         path: dist/*.rpm
 
-  # Packages the release binary with build/flatpak/io.github.silentspud.Tabby.yml. No updater
+  # Packages the release binary with build/flatpak/com.silentspud.tabby.yml. No updater
   # overlay: Flatpak installs update through Flatpak.
   Flatpak:
     needs: [Lint, Rust]
     if: vars.BUILD_LINUX == 'true'
     runs-on: ubuntu-24.04
     env:
-      FLATPAK_APP_ID: io.github.silentspud.Tabby
+      FLATPAK_APP_ID: com.silentspud.tabby
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -530,9 +530,6 @@ jobs:
     - name: Collect packages
       run: |
         node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
-        # A .zip of the app for Squirrel.Mac: the Electron → Tauri handover through electron-updater
-        version=$(node scripts/version.mjs)
-        ditto -c -k --keepParent target/${{ matrix.rust_triple }}/release/bundle/macos/Tabby.app "dist/tabby-$version-macos-${{ matrix.arch }}.zip"
 
     # Provenance (which workflow, commit and runner built each file) and the SBOM, signed with
     # Sigstore and checkable with `gh attestation verify <file> --repo <owner>/tabby`
@@ -566,12 +563,10 @@ jobs:
         path: dist/*.dmg
 
     - uses: actions/upload-artifact@v4
-      name: Upload ZIP and updater bundle
+      name: Upload updater bundle
       with:
-        name: macOS .zip (${{ matrix.arch }})
-        path: |
-          dist/*.zip
-          dist/*.app.tar.gz*
+        name: macOS updater bundle (${{ matrix.arch }})
+        path: dist/*.app.tar.gz*
 
   Windows:
     name: Windows (${{ matrix.arch }})
