@@ -6,9 +6,7 @@ import './settingsNav.scss'
 import { ConfirmModal } from './confirmModal.component'
 import { ReactiveController } from '../reactive'
 import { SidebarSnippet } from '../configProvider'
-import { SidebarPlusEditorService } from '../editorLauncher.service'
 import { hostSupports } from '../hostCompat'
-import { normalizeSftpDateFormat } from '../sftpDate'
 import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 
@@ -54,10 +52,9 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      * walks the groups; the flat one walks `featureCards`, the same cards in
      * the same order with the group titles left out.
      */
-    readonly featureGroups: { id: 'profiles'|'ssh'|'sftp', icon: string, cards: string[] }[] = [
+    readonly featureGroups: { id: 'profiles'|'ssh', icon: string, cards: string[] }[] = [
         { id: 'profiles', icon: 'nf-fa-list', cards: ['workspaces', 'activeToggle', 'filter', 'recent', 'notes', 'tags', 'snippets'] },
-        { id: 'ssh', icon: 'nf-fa-network_wired', cards: ['sessions', 'tunnels'] },
-        { id: 'sftp', icon: 'nf-fa-folder_open', cards: ['sftp', 'transfers'] },
+        { id: 'ssh', icon: 'nf-fa-network_wired', cards: ['sessions', 'tunnels', 'transfers'] },
     ]
 
     readonly featureCards: string[] = this.featureGroups.flatMap(g => g.cards)
@@ -69,20 +66,16 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      */
     featureLayout: 'grouped'|'flat' = readFeatureLayout()
 
-    editorPath: string
-
     /** The snippet open in the editor, `null` when the list is showing. A blank `id` means it is new. */
     draft: SidebarSnippet|null = null
 
     constructor (
-        private editors: SidebarPlusEditorService,
         private config: ConfigService,
         private snippetsService: SidebarPlusSnippetsService,
         private modals: ModalService,
         private i18n: SidebarPlusI18nService,
     ) {
         super()
-        this.editorPath = this.editors.editorPath
         if (SidebarPlusSettingsTabComponent.requestedSection) {
             this.section = SidebarPlusSettingsTabComponent.requestedSection
             SidebarPlusSettingsTabComponent.requestedSection = null
@@ -107,7 +100,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     groupTitle (id: string): string {
         switch (id) {
             case 'ssh': return this.lblGroupSsh
-            case 'sftp': return this.lblGroupSftp
             default: return this.lblGroupProfiles
         }
     }
@@ -145,8 +137,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblLayoutFlat (): string { return this.i18n.t('Simple list') }
     get lblGroupProfiles (): string { return this.i18n.t('Profile list') }
     get lblGroupSsh (): string { return this.i18n.t('SSH connections') }
-    get lblGroupSftp (): string { return this.i18n.t('SFTP') }
-    get lblNeedsSftp (): string { return this.i18n.t('Needs the SFTP view.') }
     get lblTunnels (): string { return this.i18n.t('Active tunnels') }
     get lblTunnelsHint (): string { return this.i18n.t('Mirrors the state of Tabby port forwarding.') }
     get lblTunnelsDesc (): string { return this.i18n.t('Port forwarding panel and badges on the profiles.') }
@@ -191,56 +181,11 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblActiveSessions (): string { return this.i18n.t('Active sessions') }
     get lblActiveSessionsHint (): string { return this.i18n.t('One row per pane, not per tab.') }
     get lblActiveSessionsDesc (): string { return this.i18n.t('Open SSH connections, at the top or bottom of the sidebar.') }
-    get lblSessionsPosition (): string { return this.i18n.t('Position in the sidebar') }
-    get lblSessionsPositionDesc (): string { return this.i18n.t('At the bottom, the block sits under the profiles.') }
-    get lblPositionTop (): string { return this.i18n.t('At the top') }
-    get lblPositionBottom (): string { return this.i18n.t('At the bottom') }
     get lblPing (): string { return this.i18n.t('Latency probe, in seconds') }
     get lblPingHint (): string { return this.i18n.t('A real SFTP round trip, not an ICMP ping.') }
     get lblPingDesc (): string { return this.i18n.t('Colors the dot of each session. 0 disables.') }
-    get lblSftp (): string { return this.i18n.t('SFTP view') }
-    get lblSftpHint (): string { return this.i18n.t('One SFTP channel per session actually browsed.') }
-    get lblSftpDesc (): string { return this.i18n.t('The SFTP tab of the sidebar and its panel.') }
-    get lblPlacement (): string { return this.i18n.t('Position of the SFTP view') }
-    get lblPlacementHint (): string { return this.i18n.t('Docked on the right, the profile tree stays visible next to the files.') }
-    get lblPlacementDesc (): string { return this.i18n.t('On the right, the SFTP tab of the sidebar opens and closes the panel.') }
-    get lblPlacementSidebar (): string { return this.i18n.t('In the sidebar, in place of the profiles (default)') }
-    get lblPlacementRight (): string { return this.i18n.t('Column on the right of the window') }
-    get lblEditor (): string { return this.i18n.t('Remote file editor') }
-    get lblEditorHint (): string { return this.i18n.t('The file is copied, edited, then sent back to the server.') }
-    get lblEditorDesc (): string { return this.i18n.t('Program opened on double-click. Empty, Windows decides.') }
-    get lblEditorPlaceholder (): string { return this.i18n.t('No editor chosen') }
-    get lblBrowse (): string { return this.i18n.t('Browse...') }
-    get lblClear (): string { return this.i18n.t('Erase') }
-    get lblDragOut (): string { return this.i18n.t('Drag a folder out to Explorer') }
-    get lblDragOutHint (): string { return this.i18n.t('The folder is downloaded in full before the drop.') }
-    get lblDragOutDesc (): string { return this.i18n.t('Beyond 25 files or 20 MB, confirmation is asked.') }
-    get lblClipboard (): string { return this.i18n.t('Copy, cut and paste files') }
-    get lblClipboardHint (): string { return this.i18n.t('Also pastes files copied in the file manager of the system. On Windows, one file at a time.') }
-    get lblClipboardDesc (): string { return this.i18n.t('Ctrl+C, Ctrl+X, Ctrl+V (Cmd on macOS), Enter and Backspace act on the panel once it has been clicked.') }
-    get lblAutoRefresh (): string { return this.i18n.t('Automatic refresh, in seconds') }
-    get lblAutoRefreshHint (): string { return this.i18n.t('Only changed entries are redrawn.') }
-    get lblAutoRefreshDesc (): string { return this.i18n.t('0 disables; every cycle re-reads the folder.') }
-    get lblAutoReturn (): string { return this.i18n.t('Return to Profiles when no SSH session is open any more') }
-    get lblAutoReturnHint (): string { return this.i18n.t('Also covers the waiting screen of the SFTP panel.') }
-    get lblAutoReturnDesc (): string { return this.i18n.t('Waits for the grace period of the displayed session to end.') }
-    get lblDeleteDefault (): string { return this.i18n.t('Deletion: button activated by Enter') }
-    get lblDeleteDefaultHint (): string { return this.i18n.t('No deletion can be undone afterwards.') }
-    get lblDeleteApplies (): string { return this.i18n.t('Applies to') }
-    get lblDeleteRightClick (): string { return this.i18n.t('and to the right click.') }
-    get lblDeleteEscape (): string { return this.i18n.t('always cancels.') }
-    get lblKeyDel (): string { return this.i18n.t('Del') }
-    get lblKeyEsc (): string { return this.i18n.t('Esc') }
-    get lblOptionCancel (): string { return this.i18n.t('Cancel: the safe answer (default)') }
-    get lblOptionConfirm (): string { return this.i18n.t('Delete: Del then Enter in one gesture') }
-    get lblDateFormat (): string { return this.i18n.t('Date format') }
-    get lblDateFormatHint (): string { return this.i18n.t('The two fixed formats give the time in 24-hour format in the tooltip.') }
-    get lblDateFormatDesc (): string { return this.i18n.t('Date column and tooltip of the SFTP listing.') }
-    get lblDateLocale (): string { return this.i18n.t('Follow Tabby\'s language') }
-    get lblDateDmy (): string { return this.i18n.t('Day/month/year (08/10/2026)') }
-    get lblDateIso (): string { return this.i18n.t('ISO 8601 (2026-10-08)') }
     get lblTransfers (): string { return this.i18n.t('Transfer manager') }
-    get lblTransfersHint (): string { return this.i18n.t('Also mirrors the transfers of the native SFTP panel.') }
+    get lblTransfersHint (): string { return this.i18n.t('Mirrors the transfers of the SFTP panel of SSH tabs.') }
     get lblTransfersDesc (): string { return this.i18n.t('Panel shown at the bottom of the sidebar.') }
     get lblSnippetsIntro (): string { return this.i18n.t('A command written once, usable everywhere it is attached.') }
     get lblNoSnippets (): string { return this.i18n.t('No snippets yet.') }
@@ -366,16 +311,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         return (this.config.store.sidebarPlus?.[key] ?? true) && this.hostHas(requires)
     }
 
-    /** The SFTP view switched on and carried by the host: what its card's options and the transfers card hang on. */
-    get sftpOn (): boolean {
-        return this.blockOn('showSftp', 'sftp-panel')
-    }
-
-    /** The transfer manager only exists under the SFTP view; its own switch is kept as set while that view is off. */
-    get transfersOn (): boolean {
-        return this.sftpOn && this.blockOn('showTransfers')
-    }
-
     /** Whether the host still provides a precondition. No id means nothing to require. */
     hostHas (id?: string): boolean {
         return !id || hostSupports(id)
@@ -393,7 +328,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         this.config.store.sidebarPlus[key] = value
         // Nothing else to poke: the sidebar and the mount service both listen
         // to `config.changed$`, which is where the block is reconciled (an
-        // active workspace dropped, a filter cleared, the SFTP view left).
+        // active workspace dropped, a filter cleared).
         await this.config.save()
     }
 
@@ -430,56 +365,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
 
     async setWorkspaceSelectorMode (value: string): Promise<void> {
         this.config.store.sidebarPlus.workspaceSelectorMode = value
-        await this.config.save()
-    }
-
-    get dragOutFolders (): boolean {
-        return !!this.config.store.sidebarPlus?.sftpDragOutFolders
-    }
-
-    async setDragOutFolders (value: boolean): Promise<void> {
-        this.config.store.sidebarPlus.sftpDragOutFolders = value
-        await this.config.save()
-    }
-
-    get sftpClipboard (): boolean {
-        return !!this.config.store.sidebarPlus?.sftpClipboard
-    }
-
-    async setSftpClipboard (value: boolean): Promise<void> {
-        this.config.store.sidebarPlus.sftpClipboard = value
-        await this.config.save()
-    }
-
-    get deleteDefaultButton (): string {
-        return this.config.store.sidebarPlus?.sftpDeleteDefaultButton ?? 'cancel'
-    }
-
-    async setDeleteDefaultButton (value: string): Promise<void> {
-        this.config.store.sidebarPlus.sftpDeleteDefaultButton = value
-        await this.config.save()
-    }
-
-    get dateFormat (): string {
-        return normalizeSftpDateFormat(this.config.store.sidebarPlus?.sftpDateFormat)
-    }
-
-    /** Applied at once: the date format is part of the SFTP listing's row cache signature, no folder change needed. */
-    async setDateFormat (value: string): Promise<void> {
-        this.config.store.sidebarPlus.sftpDateFormat = normalizeSftpDateFormat(value)
-        await this.config.save()
-    }
-
-    get sftpPlacement (): string {
-        return this.config.store.sidebarPlus?.sftpPlacement === 'right' ? 'right' : 'sidebar'
-    }
-
-    /**
-     * Applied at once. SidebarPlusMountService mounts or takes back the dock
-     * on `config.changed$`, and the tree carries an open SFTP view over.
-     */
-    async setSftpPlacement (value: string): Promise<void> {
-        this.config.store.sidebarPlus.sftpPlacement = value === 'right' ? 'right' : 'sidebar'
         await this.config.save()
     }
 
@@ -532,67 +417,15 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         await this.config.save()
     }
 
-    get autoRefreshSeconds (): number {
-        return Number(this.config.store.sidebarPlus?.sftpAutoRefreshSeconds ?? 0)
-    }
-
-    /** Clamped to whole seconds and never negative; 0 is the documented "off". */
-    async setAutoRefreshSeconds (value: unknown): Promise<void> {
-        const seconds = Math.max(0, Math.round(Number(value) || 0))
-        this.config.store.sidebarPlus.sftpAutoRefreshSeconds = seconds
-        await this.config.save()
-    }
-
-    get autoReturnToProfiles (): boolean {
-        return this.config.store.sidebarPlus?.sftpAutoReturnToProfiles ?? true
-    }
-
-    async setAutoReturnToProfiles (value: boolean): Promise<void> {
-        this.config.store.sidebarPlus.sftpAutoReturnToProfiles = value
-        await this.config.save()
-    }
-
-    get activeSessionsPosition (): 'top'|'bottom' {
-        return this.config.store.sidebarPlus?.activeSessionsPosition === 'bottom' ? 'bottom' : 'top'
-    }
-
-    /** Applied by the tree's host binding, which reads the key on every change detection pass. */
-    async setActiveSessionsPosition (value: string): Promise<void> {
-        this.config.store.sidebarPlus.activeSessionsPosition = value === 'bottom' ? 'bottom' : 'top'
-        await this.config.save()
-    }
-
     get pingIntervalSeconds (): number {
         return Number(this.config.store.sidebarPlus?.pingIntervalSeconds ?? 0)
     }
 
-    /** Same clamping as the auto-refresh above: whole seconds, never negative, 0 being the documented "off". */
+    /** Clamped to whole seconds and never negative; 0 is the documented "off". */
     async setPingIntervalSeconds (value: unknown): Promise<void> {
         const seconds = Math.max(0, Math.round(Number(value) || 0))
         this.config.store.sidebarPlus.pingIntervalSeconds = seconds
         await this.config.save()
-    }
-
-    async save (): Promise<void> {
-        await this.editors.setEditorPath(this.editorPath.trim())
-    }
-
-    async browse (): Promise<void> {
-        const picked = await this.editors.pickEditorPath()
-        if (!picked) {
-            return
-        }
-        await this.editors.setEditorPath(picked)
-        this.editorPath = picked
-    }
-
-    async clear (): Promise<void> {
-        this.editorPath = ''
-        await this.editors.setEditorPath('')
-    }
-
-    get canOpenWith (): boolean {
-        return this.editors.canOpenWith
     }
 }
 
@@ -704,11 +537,6 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
             <FeatureCard title={c.lblActiveSessions} hint={c.lblActiveSessionsHint} description={c.lblActiveSessionsDesc}
                 on={c.blockOn('showActiveSessions', 'ssh-tab')} onChange={v => c.setBlock('showActiveSessions', v)}
                 disabled={!c.hostHas('ssh-tab')} warning={c.hostHas('ssh-tab') ? null : c.lblUnavailable}>
-                <FormLine title={c.lblSessionsPosition} description={c.lblSessionsPositionDesc}>
-                    <Select id='sidebar-plus-sessions-position' value={c.activeSessionsPosition}
-                        options={[['top', c.lblPositionTop], ['bottom', c.lblPositionBottom]]}
-                        onChange={v => c.setActiveSessionsPosition(v)} />
-                </FormLine>
                 <FormLine title={c.lblPing} hint={c.lblPingHint} description={c.lblPingDesc}>
                     <NumberInput id='sidebar-plus-ping-interval' value={c.pingIntervalSeconds} onChange={v => c.setPingIntervalSeconds(v)} />
                 </FormLine>
@@ -719,62 +547,9 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
                 on={c.blockOn('showTunnels', 'ssh-tab')} onChange={v => c.setBlock('showTunnels', v)}
                 disabled={!c.hostHas('ssh-tab')} warning={c.hostHas('ssh-tab') ? null : c.lblUnavailable} />
         </Match>
-        <Match when={props.card === 'sftp'}>
-            <FeatureCard title={c.lblSftp} hint={c.lblSftpHint} description={c.lblSftpDesc} wide bodyClass='two-columns'
-                on={c.sftpOn} onChange={v => c.setBlock('showSftp', v)}
-                disabled={!c.hostHas('sftp-panel')} warning={c.hostHas('sftp-panel') ? null : c.lblUnavailable}>
-                <FormLine class='full-row' title={c.lblPlacement} hint={c.lblPlacementHint} description={c.lblPlacementDesc}>
-                    <Select id='sidebar-plus-sftp-placement' value={c.sftpPlacement}
-                        options={[['sidebar', c.lblPlacementSidebar], ['right', c.lblPlacementRight]]}
-                        onChange={v => c.setSftpPlacement(v)} />
-                </FormLine>
-                <FormLine class='stacked full-row' title={c.lblEditor} hint={c.lblEditorHint} description={c.lblEditorDesc}>
-                    <input id='sidebar-plus-editor-path' class='form-control' type='text'
-                        value={c.editorPath}
-                        title={c.editorPath}
-                        placeholder={c.lblEditorPlaceholder}
-                        onInput={e => { c.editorPath = e.currentTarget.value }}
-                        onChange={() => c.save()} />
-                    <button class='btn btn-primary' onClick={() => c.browse()}>
-                        <i class='nf nf-fa-folder_open' />
-                        {c.lblBrowse}
-                    </button>
-                    <Show when={c.editorPath}>
-                        <button class='btn btn-secondary' onClick={() => c.clear()}>
-                            <i class='nf nf-fa-xmark' />
-                            {c.lblClear}
-                        </button>
-                    </Show>
-                </FormLine>
-                <FormLine title={c.lblDragOut} hint={c.lblDragOutHint} description={c.lblDragOutDesc}>
-                    <Toggle checked={c.dragOutFolders} onChange={v => c.setDragOutFolders(v)} />
-                </FormLine>
-                <FormLine title={c.lblClipboard} hint={c.lblClipboardHint} description={c.lblClipboardDesc}>
-                    <Toggle checked={c.sftpClipboard} onChange={v => c.setSftpClipboard(v)} />
-                </FormLine>
-                <FormLine title={c.lblAutoRefresh} hint={c.lblAutoRefreshHint} description={c.lblAutoRefreshDesc}>
-                    <NumberInput id='sidebar-plus-auto-refresh' value={c.autoRefreshSeconds} onChange={v => c.setAutoRefreshSeconds(v)} />
-                </FormLine>
-                <FormLine title={c.lblAutoReturn} hint={c.lblAutoReturnHint} description={c.lblAutoReturnDesc}>
-                    <Toggle checked={c.autoReturnToProfiles} onChange={v => c.setAutoReturnToProfiles(v)} />
-                </FormLine>
-                <FormLine title={c.lblDeleteDefault} hint={c.lblDeleteDefaultHint}
-                    description={<>{c.lblDeleteApplies} <kbd>{c.lblKeyDel}</kbd> {c.lblDeleteRightClick} <kbd>{c.lblKeyEsc}</kbd> {c.lblDeleteEscape}</>}>
-                    <Select id='sidebar-plus-delete-default' value={c.deleteDefaultButton}
-                        options={[['cancel', c.lblOptionCancel], ['confirm', c.lblOptionConfirm]]}
-                        onChange={v => c.setDeleteDefaultButton(v)} />
-                </FormLine>
-                <FormLine title={c.lblDateFormat} hint={c.lblDateFormatHint} description={c.lblDateFormatDesc}>
-                    <Select id='sidebar-plus-date-format' value={c.dateFormat}
-                        options={[['locale', c.lblDateLocale], ['dmy', c.lblDateDmy], ['iso', c.lblDateIso]]}
-                        onChange={v => c.setDateFormat(v)} />
-                </FormLine>
-            </FeatureCard>
-        </Match>
         <Match when={props.card === 'transfers'}>
             <FeatureCard title={c.lblTransfers} hint={c.lblTransfersHint} description={c.lblTransfersDesc}
-                on={c.transfersOn} onChange={v => c.setBlock('showTransfers', v)}
-                disabled={!c.sftpOn} warning={c.sftpOn ? null : c.lblNeedsSftp} />
+                on={c.blockOn('showTransfers')} onChange={v => c.setBlock('showTransfers', v)} />
         </Match>
     </Switch>
 }

@@ -5,204 +5,12 @@
  * Plurals only carry the `other` category: Chinese has no grammatical number.
  */
 const zh_CN: Record<string, string> = {
-    // sftpPanel.component.ts — header line, auto-return-to-Profiles notices
-    'SSH session lost ({tab}) — back to Profiles view': 'SSH 会话已断开（{tab}）——返回配置视图',
-    'SSH session lost — back to Profiles view': 'SSH 会话已断开——返回配置视图',
-    'No more active SSH session — back to Profiles view': '没有活动的 SSH 会话了——返回配置视图',
-
-    // sftpPanel.component.pug — freeze toggle, waiting placeholder
-    'Frozen view — click to follow focus again': '视图已冻结——点击以重新跟随焦点',
-    'Freeze view on this session': '在此会话上冻结视图',
-    'Waiting for an active SSH session.': '正在等待活动的 SSH 会话。',
-    'Open an SSH profile — the panel will follow the selected tab.': '打开一个 SSH 配置——面板会跟随选中的标签页。',
-
-    // sftpBrowser.component.ts — availableColumns / displayToggles
-    'Size': '大小',
-    'File size': '文件大小',
-    'Date': '日期',
-    'Date modified': '修改日期',
-    'Perm.': '权限',
-    'Permissions in octal (755)': '八进制权限（755）',
-    'Rights': '权限',
-    'Permissions in long form (drwxr-xr-x)': '长格式权限（drwxr-xr-x）',
-    'Type': '类型',
-    'Item type': '项目类型',
-    'Ext.': '扩展名',
-    'File extension': '文件扩展名',
-    'Folders first': '文件夹优先',
-    'Show hidden files': '显示隐藏文件',
-    'Column borders': '列边框',
-    'Alternating rows': '隔行变色',
-    'Sort by': '排序方式',
-    'Sort by this column': '按此列排序',
-
-    // sftpBrowser.component.pug — favorite folders menu
-    'Favorite folders': '收藏的文件夹',
-    'Favorites are saved per profile, and this session has none.': '收藏按配置保存，而此会话没有配置。',
-    'No favorites yet — add the current folder below.': '还没有收藏——在下方添加当前文件夹。',
-    'Add the current folder': '添加当前文件夹',
-    'Remove the current folder': '移除当前文件夹',
-
-    // sftpBrowser.component.ts — downloadFolder()
-    'Destination folder for {name}': '{name} 的目标文件夹',
-    'Download here': '下载到此处',
-    '{name} downloaded to {base}': '{name} 已下载到 {base}',
-    '{name}: incomplete download': '{name}：下载不完整',
-
-    // sftpBrowser.component.ts — createFileFromMenu()
-    'New file name': '新文件名',
-    'The name cannot contain "/"': '名称不能包含“/”',
-    '{name} already exists': '{name} 已存在',
-    'Could not create {name}': '无法创建 {name}',
-
-    // sftpBrowser.component.ts — openEntry()
-    'Could not follow the link {name}': '无法跟随链接 {name}',
-    '{name} points to a target that cannot be found': '{name} 指向的目标不存在',
-    '{name} → {target}': '{name} → {target}',
-
-    // sftpBrowser.component.ts — confirmHeavyDirectory()
-    'Could not read the contents of {name}': '无法读取 {name} 的内容',
-    '"{name}" contains more than {count} files ({size} at least). Everything will be downloaded before drag-and-drop becomes possible, with no progress and no way to cancel. Continue?':
-        '“{name}”包含超过 {count} 个文件（至少 {size}）。全部下载完成后才能拖放，过程中没有进度也无法取消。是否继续？',
-    'Download': '下载',
-
-    // sftpBrowser.component.ts — receiveDrop() / resolveDestination()
-    'Could not read what was dropped': '无法读取拖入的内容',
-    '{name} is not a folder — nothing was moved': '{name} 不是文件夹——未移动任何内容',
-    '{name} is not a folder — sending to {path}': '{name} 不是文件夹——正在发送到 {path}',
-
-    // sftpBrowser.component.ts — confirmOverwrite()
-    '{names}, and {rest, plural, one {# more} other {# more}}': '{names}，以及另外 {rest, plural, other {# 项}}',
-    '{count} files already exist under {destination} and will be overwritten: {list}. Continue?':
-        '{destination} 下已存在 {count} 个文件，将被覆盖：{list}。是否继续？',
-    'A file already exists under {destination} and will be overwritten: {list}. Continue?':
-        '{destination} 下已存在一个文件，将被覆盖：{list}。是否继续？',
-    'Overwrite': '覆盖',
-
-    // sftpBrowser.component.ts — reportDrop()
-    // Only the `other` branch: Chinese does not inflect for number.
-    '{sent, plural, one {# file} other {# files}} sent to {destination} ({folders, plural, one {# folder} other {# folders}})':
-        '{sent, plural, other {# 个文件}}已发送到 {destination}（{folders, plural, other {# 个文件夹}}）',
-    '{sent, plural, one {# file} other {# files}} sent to {destination}':
-        '{sent, plural, other {# 个文件}}已发送到 {destination}',
-    '{folders, plural, one {# folder} other {# folders}} created in {destination}':
-        '已在 {destination} 创建 {folders, plural, other {# 个文件夹}}',
-    'Could not send {failed, plural, one {# file} other {# files}} of {total}':
-        '无法发送 {total} 个文件中的 {failed, plural, other {# 个}}',
-
-    // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Sidebar':
-        '已禁用向外拖拽文件夹——可在 设置 → 侧边栏 中启用',
-
-    // sftpBrowser.component.ts — receiveMove()
-    '{name} cannot be moved into itself': '{name} 不能移动到自身',
-    '{name} already exists in {destination}': '{name} 在 {destination} 中已存在',
-    'Could not move {name}: {error}': '无法移动 {name}：{error}',
-    '{name} moved to {destination}': '{name} 已移动到 {destination}',
-    'Could not move {name} to {destination}': '无法将 {name} 移动到 {destination}',
-    '{count} items moved to {destination}': '已将 {count} 项移动到 {destination}',
-    'No move succeeded': '没有移动成功',
-    '{succeeded} moved, {failed} failed': '成功 {succeeded} 项，失败 {failed} 项',
-
-    // SFTP clipboard (option sftpClipboard), in sftpBrowser.component.ts/.pug,
-    // sftpConflictModal.component.ts and settingsTab.component.ts
-    'Copy, cut and paste files': '复制、剪切和粘贴文件',
-    'Also pastes files copied in the file manager of the system. On Windows, one file at a time.':
-        '也可以粘贴在系统文件管理器中复制的文件。在 Windows 上一次只能一个文件。',
-    'Ctrl+C, Ctrl+X, Ctrl+V (Cmd on macOS), Enter and Backspace act on the panel once it has been clicked.':
-        '点击面板后，Ctrl+C、Ctrl+X、Ctrl+V（macOS 上为 Cmd）、回车和退格键即作用于面板。',
-    'Paste files copied here, or copied in your file manager': '粘贴在这里或在文件管理器中复制的文件',
-    'Paste': '粘贴',
-    'Copy selection ({count})': '复制所选（{count}）',
-    'Copy': '复制',
-    'Cut selection ({count})': '剪切所选（{count}）',
-    'Cut': '剪切',
-    'Paste into this folder': '粘贴到此文件夹',
-    '{count, plural, one {# item cut} other {# items cut}}': '{count, plural, other {已剪切 # 项}}',
-    '{count, plural, one {# item copied} other {# items copied}}': '{count, plural, other {已复制 # 项}}',
-    'The clipboard holds no files': '剪贴板里没有文件',
-    '{name} cannot be copied into itself': '{name} 不能复制到自身',
-    'Copied across sessions. The originals were left in place.': '已跨会话复制。原文件保留在原位。',
-    '{name} was replaced, but its previous version stays on the server as {backup}': '{name} 已被替换，但旧版本仍以 {backup} 保留在服务器上',
-    'Could not copy {name}: {error}': '无法复制 {name}：{error}',
-    'The copied files no longer exist': '复制的文件已不存在',
-    'neither a file nor a folder': '既不是文件也不是文件夹',
-    'Could not upload {name}: {error}': '无法上传 {name}：{error}',
-    'No copy succeeded': '没有复制成功',
-    'No upload succeeded': '没有上传成功',
-    '{succeeded} copied, {failed} failed': '成功 {succeeded} 项，失败 {failed} 项',
-    '{succeeded} uploaded, {failed} failed': '成功上传 {succeeded} 项，失败 {failed} 项',
-    'Nothing was pasted because every item was skipped': '没有粘贴任何内容，因为所有项目都被跳过了',
-    '{succeeded} pasted, {skipped} skipped': '已粘贴 {succeeded} 项，跳过 {skipped} 项',
-    '{name} copied to {destination}': '{name} 已复制到 {destination}',
-    '{name} uploaded to {destination}': '{name} 已上传到 {destination}',
-    '{count} items copied to {destination}': '已将 {count} 项复制到 {destination}',
-    '{count} items uploaded to {destination}': '已将 {count} 项上传到 {destination}',
-    'Keep both': '保留两者',
-    'Skip': '跳过',
-    'Do this for the remaining files': '对其余文件也这样处理',
-    '"{name}" already exists in {destination}.': '“{name}” 在 {destination} 中已存在。',
-    '"Keep both" gives the pasted file a new name. "Overwrite" replaces the one on the server.': '“保留两者”会给粘贴的文件起一个新名字。“覆盖”会替换服务器上的文件。',
-    '"Keep both" gives the pasted item a new name. Overwriting is only offered for a file replacing another file.':
-        '“保留两者”会给粘贴的项目起一个新名字。只有用文件替换另一个文件时才提供“覆盖”。',
-
-    // sftpBrowser.component.ts — showContextMenu()
-    'Open with...': '打开方式…',
+    // Labels shared across the sidebar
     'Rename...': '重命名…',
     'Delete': '删除',
-    'Delete selection ({count})': '删除所选（{count}）',
-
-    // sftpBrowser.component.ts — renameEntry()
-    'New name for "{name}"': '为“{name}”输入新名称',
-    'The name cannot contain "/" — this renames, it does not move': '名称不能包含“/”——这里只是重命名，不是移动',
-    '{name} already exists in this folder': '{name} 已在此文件夹中存在',
-    'Could not rename {name}': '无法重命名 {name}',
-    '{old} renamed to {new}': '{old} 已重命名为 {new}',
-
-    // sftpBrowser.component.ts — delete confirmations (single + bulk)
-    'Delete folder "{name}" and everything in it?': '删除文件夹“{name}”及其中的所有内容？',
-    'Confirm deletion of "{name}"?': '确认删除“{name}”？',
-    '{name} deleted': '{name} 已删除',
-    'Could not delete {name}': '无法删除 {name}',
-    'Delete {count} items? This action is irreversible.': '删除 {count} 项？此操作不可撤销。',
-    '{name}: {error}': '{name}：{error}',
-    '{count} items deleted': '已删除 {count} 项',
-    '{succeeded} deleted, {failed} failed': '成功删除 {succeeded} 项，失败 {failed} 项',
-
-    // sftpBrowser.component.ts — typeLabel() / rowTooltip()
-    'Link': '链接',
     'Folder': '文件夹',
-    'File': '文件',
-    'Size: {size} ({bytes} bytes)': '大小：{size}（{bytes} 字节）',
-    'Modified: {date}': '修改时间：{date}',
-    'Permissions: {octal} — {long}': '权限：{octal} — {long}',
-    'Type: {type}': '类型：{type}',
-    'Symbolic link': '符号链接',
-
-    // sftpBrowser.component.pug — toolbar
-    'Double-click to type a path': '双击以输入路径',
-    'Type the path by hand': '手动输入路径',
-    'Refresh': '刷新',
-    'Filter the list': '过滤列表',
-    'New remote folder': '新建远程文件夹',
-    'Send files to the server': '发送文件到服务器',
-    'Send a folder to the server': '发送文件夹到服务器',
-    'Filter...': '过滤…',
-    'Clear the filter': '清除过滤',
-
-    // sftpBrowser.component.pug — body, grid, sentinel
     'Connecting...': '正在连接…',
-    'Loading...': '正在加载…',
     'Name': '名称',
-    'Go up one level': '返回上一级',
-    '… {n} more items': '… 还有 {n} 项',
-    'No file matches the filter.': '没有文件匹配过滤条件。',
-
-    // sftpBrowser.component.pug — floating menus
-    'Create a folder': '创建文件夹',
-    'Create a file': '创建文件',
-    'Display settings': '显示设置',
-    'Columns': '列',
 
     // confirmModal.component.ts/.pug
     'Confirm': '确认',
@@ -296,10 +104,7 @@ const zh_CN: Record<string, string> = {
     '{count, plural, one {# incomplete at destination} other {# incomplete at destination}}': '{count, plural, other {# 项目标处不完整}}',
 
     // sidebarTree.component.pug — view tabs, live sessions, recents, tunnels (lot 3)
-    'Profiles': '配置',
-    'SFTP of the active session': '活动会话的 SFTP',
     'Active sessions': '活动会话',
-    'Open the SFTP of this session': '打开此会话的 SFTP',
     'Recently launched': '最近启动',
     'Active tunnels': '活动隧道',
     'resuming…': '正在恢复…',
@@ -524,8 +329,6 @@ const zh_CN: Record<string, string> = {
     'Simple list': '简单列表',
     'Profile list': '配置文件列表',
     'SSH connections': 'SSH 连接',
-    'SFTP': 'SFTP',
-    'Needs the SFTP view.': '需要 SFTP 视图。',
     'Otherwise the results stay, to open several connections in a row.': '否则结果保留，便于连续打开多个连接。',
     'A library of commands attached to profiles and folders.': '附加到配置和文件夹的命令库。',
     'The "Snippets" entry of the right click and its dedicated tab.': '右键菜单中的“片段”项及其专属标签页。',
@@ -548,57 +351,13 @@ const zh_CN: Record<string, string> = {
     'A list shown under the active sessions.': '显示在活动会话下方的列表。',
     'One row per pane, not per tab.': '每个窗格一行，而非每个标签页。',
     'Open SSH connections, at the top or bottom of the sidebar.': '打开的 SSH 连接，位于侧边栏顶部或底部。',
-    'Position in the sidebar': '在侧边栏中的位置',
-    'At the bottom, the block sits under the profiles.': '位于底部时，该区块显示在配置列表下方。',
-    'At the top': '顶部',
-    'At the bottom': '底部',
     'Latency probe, in seconds': '延迟探测，单位秒',
     'A real SFTP round trip, not an ICMP ping.': '真实的 SFTP 往返，而非 ICMP ping。',
     'Colors the dot of each session. 0 disables.': '为每个会话的圆点着色。0 表示禁用。',
 
-    // settingsTab.component.ts — SFTP block
-    'SFTP view': 'SFTP 视图',
-    'One SFTP channel per session actually browsed.': '每个实际浏览的会话一个 SFTP 通道。',
-    'The SFTP tab of the sidebar and its panel.': '侧边栏的 SFTP 标签页及其面板。',
-    'Position of the SFTP view': 'SFTP 视图的位置',
-    'Docked on the right, the profile tree stays visible next to the files.': '停靠在右侧时，配置树仍显示在文件旁边。',
-    'On the right, the SFTP tab of the sidebar opens and closes the panel.': '停靠在右侧时，侧边栏的 SFTP 标签页用于打开和关闭该面板。',
-    'In the sidebar, in place of the profiles (default)': '在侧边栏中，取代配置列表（默认）',
-    'Column on the right of the window': '窗口右侧的独立栏',
-    'Hide the SFTP panel': '隐藏 SFTP 面板',
-    'Show or hide the SFTP panel': '显示或隐藏 SFTP 面板',
-    'Remote file editor': '远程文件编辑器',
-    'The file is copied, edited, then sent back to the server.': '文件被复制、编辑，然后发送回服务器。',
-    'Program opened on double-click. Empty, Windows decides.': '双击时打开的程序。留空则由 Windows 决定。',
-    'No editor chosen': '未选择编辑器',
-    'Browse...': '浏览…',
-    'Erase': '清除',
-    'Drag a folder out to Explorer': '将文件夹拖拽到资源管理器',
-    'The folder is downloaded in full before the drop.': '拖放前会先完整下载该文件夹。',
-    'Beyond 25 files or 20 MB, confirmation is asked.': '超过 25 个文件或 20 MB 时会请求确认。',
-    'Automatic refresh, in seconds': '自动刷新，单位秒',
-    'Only changed entries are redrawn.': '仅重绘发生变化的条目。',
-    '0 disables; every cycle re-reads the folder.': '0 表示禁用；每个周期都会重新读取文件夹。',
-    'Return to Profiles when no SSH session is open any more': '不再有打开的 SSH 会话时返回配置视图',
-    'Also covers the waiting screen of the SFTP panel.': '也适用于 SFTP 面板的等待界面。',
-    'Waits for the grace period of the displayed session to end.': '等待所显示会话的宽限期结束。',
-    'Deletion: button activated by Enter': '删除：按回车激活按钮',
-    'No deletion can be undone afterwards.': '删除后无法撤销。',
-    'Applies to': '适用于',
-    'and to the right click.': '以及右键菜单。',
-    'always cancels.': '始终取消。',
-    'Del': 'Del',
-    'Esc': 'Esc',
-    'Cancel: the safe answer (default)': '取消：安全的答案（默认）',
-    'Delete: Del then Enter in one gesture': '删除：一键完成 Del 然后 Enter',
-    'Date format': '日期格式',
-    'The two fixed formats give the time in 24-hour format in the tooltip.': '两种固定格式在提示中以 24 小时制显示时间。',
-    'Date column and tooltip of the SFTP listing.': 'SFTP 列表的日期列和提示。',
-    'Follow Tabby\'s language': '跟随 Tabby 的语言',
-    'Day/month/year (08/10/2026)': '日/月/年（08/10/2026）',
-    'ISO 8601 (2026-10-08)': 'ISO 8601（2026-10-08）',
+    // settingsTab.component.ts — transfers block
     'Transfer manager': '传输管理器',
-    'Also mirrors the transfers of the native SFTP panel.': '也镜像原生 SFTP 面板的传输。',
+    'Mirrors the transfers of the SFTP panel of SSH tabs.': '镜像 SSH 标签页 SFTP 面板的传输。',
     'Panel shown at the bottom of the sidebar.': '显示在侧边栏底部的面板。',
 
     // settingsTab.component.ts — snippet library
@@ -664,39 +423,11 @@ const zh_CN: Record<string, string> = {
     'Sidebar': '侧边栏',
     'Every block below can be switched off; the sidebar itself can too.': '下面的每个区块都可以关闭；侧边栏本身也可以。',
 
-    // sidebarTree.component.pug — outbound links in the footer
-
-    // Toasts, dialogs and captions that used to be hard-coded in French —
-    // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,
-    // editorLauncher.service.ts, mount.service.ts / hostCompat.ts, hotkeys.ts,
-    // snippets.service.ts, sftpBrowser.component.pug (preparing marker).
-    'Could not download {path}': '无法下载 {path}',
-    '{name} opened — every save will be sent back to the server': '{name} 已打开——每次保存都会发回服务器',
-    '{name} has changed on the server, and your local copy has unsaved changes. Taking the server version will lose those local changes.':
-        '{name} 已在服务器上更改，而你的本地副本有未保存的修改。采用服务器版本将丢失这些本地修改。',
-    'Take the server version': '采用服务器版本',
-    'Could not refresh {name} from the server': '无法从服务器刷新 {name}',
-    '{name} was refreshed from the server': '{name} 已从服务器刷新',
-    '{name} has changed on the server since it was opened. Saving will overwrite those remote changes. Continue?':
-        '{name} 自打开以来已在服务器上更改。保存将覆盖这些远程修改。是否继续？',
-    '{name} was not sent back — the remote file is untouched': '{name} 未发回——远程文件保持不变',
-    '{name} sent back to the server': '{name} 已发回服务器',
-    'Could not send {name} back': '无法发回 {name}',
-    'Dragging out to the OS is not available on this installation': '此安装不支持拖出到操作系统',
-    'Could not start the drag': '无法开始拖动',
-    'Could not prepare {name} for dragging': '无法准备 {name} 以供拖动',
-    '{name} is ready — drag it again to drop it': '{name} 已就绪——请再次拖动以放下',
-    '{name} has changed on the server — drag it again to get the current version': '{name} 已在服务器上更改——请再次拖动以获取当前版本',
-    '{name} was sent back, but its permissions could not be restored ({mode})': '{name} 已发回，但无法恢复其权限（{mode}）',
-    'No file picker is available to choose an editor': '没有可用于选择编辑器的文件选择器',
-    'editor': '编辑器',
-    'Could not launch the editor {path}': '无法启动编辑器 {path}',
-    'Could not open the "Open with" dialog': '无法打开“打开方式”对话框',
+    // Toasts, dialogs and captions that used to be hard-coded in French
     'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar 无法在此版本的 Tabby 上启动——详情请查看控制台',
     'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar：{lost}——在此版本的 Tabby 上不可用',
     'the sidebar itself': '侧边栏本身',
-    'active sessions, SFTP and tunnels': '活动会话、SFTP 和隧道',
-    'the SFTP panel': 'SFTP 面板',
+    'active sessions and tunnels': '活动会话和隧道',
     'profile creation and editing': '配置的创建和编辑',
     'Insert a line break': '插入换行',
     'Filter the sidebar profiles': '过滤侧边栏配置',
@@ -705,12 +436,6 @@ const zh_CN: Record<string, string> = {
     'folder': '文件夹',
     'profile': '配置',
     'snippet default': '片段默认值',
-    'preparing...': '准备中…',
-    'The download of {name} could not start': '{name} 的下载未能开始',
-    'no file at destination ({path})': '目标位置没有文件（{path}）',
-    '{actual} bytes at destination, {expected} expected': '目标位置为 {actual} 字节，预期 {expected} 字节',
-    '{name}: arrival not verified — {reason}': '{name}：未验证是否送达——{reason}',
-    'The upload of {name} could not start': '{name} 的上传未能开始',
 
     // sidebarTree / folderTransferModal: folder move and copy without dragging
     'Move folder...': '移动文件夹...',
@@ -733,7 +458,6 @@ const zh_CN: Record<string, string> = {
     'Could not copy folder "{name}".': '无法复制文件夹“{name}”。',
 
     'Some changes may already be saved; check the destination.': '部分更改可能已保存；请检查目标文件夹。',
-
 }
 
 export default zh_CN

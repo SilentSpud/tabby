@@ -19,221 +19,12 @@
  * zero change).
  */
 const fr_FR: Record<string, string> = {
-    // sftpPanel.component.ts — header line, auto-return-to-Profiles notices
-    'SSH session lost ({tab}) — back to Profiles view': 'Session SSH perdue ({tab}) — retour sur la vue Profils',
-    'SSH session lost — back to Profiles view': 'Session SSH perdue — retour sur la vue Profils',
-    'No more active SSH session — back to Profiles view': 'Plus aucune session SSH active — retour sur la vue Profils',
-
-    // sftpPanel.component.pug — freeze toggle, waiting placeholder
-    'Frozen view — click to follow focus again': 'Vue figée — cliquer pour suivre à nouveau le focus',
-    'Freeze view on this session': 'Figer la vue sur cette session',
-    'Waiting for an active SSH session.': 'En attente d\'une session SSH active.',
-    'Open an SSH profile — the panel will follow the selected tab.': 'Ouvrez un profil SSH — le panneau suivra l\'onglet sélectionné.',
-
-    // sftpBrowser.component.ts — AVAILABLE_COLUMNS / DISPLAY_TOGGLES
-    'Size': 'Taille',
-    'File size': 'Taille du fichier',
-    'Date': 'Date',
-    'Date modified': 'Date de modification',
-    'Perm.': 'Perm.',
-    'Permissions in octal (755)': 'Permissions en octal (755)',
-    'Rights': 'Droits',
-    'Permissions in long form (drwxr-xr-x)': 'Permissions en format long (drwxr-xr-x)',
-    'Type': 'Type',
-    'Item type': 'Nature de l’élément',
-    'Ext.': 'Ext.',
-    'File extension': 'Extension du fichier',
-    'Folders first': 'Dossiers en premier',
-    'Show hidden files': 'Afficher les fichiers cachés',
-    'Column borders': 'Bordures de colonnes',
-    'Alternating rows': 'Lignes alternées',
-    'Sort by': 'Trier par',
-    'Sort by this column': 'Trier sur cette colonne',
-
-    // sftpBrowser.component.pug — favorite folders menu
-    'Favorite folders': 'Dossiers favoris',
-    'Favorites are saved per profile, and this session has none.': 'Les favoris sont enregistrés par profil, et cette session n\'en a pas.',
-    'No favorites yet — add the current folder below.': 'Aucun favori pour l\'instant — ajoutez le dossier courant ci-dessous.',
-    'Add the current folder': 'Ajouter le dossier courant',
-    'Remove the current folder': 'Retirer le dossier courant',
-
-    // sftpBrowser.component.ts — downloadFolder()
-    'Destination folder for {name}': 'Dossier de destination pour {name}',
-    'Download here': 'Télécharger ici',
-    '{name} downloaded to {base}': '{name} téléchargé dans {base}',
-    '{name}: incomplete download': '{name} : téléchargement incomplet',
-
-    // sftpBrowser.component.ts — createFileFromMenu()
-    'New file name': 'Nom du nouveau fichier',
-    'The name cannot contain "/"': 'Le nom ne peut pas contenir de « / »',
-    '{name} already exists': '{name} existe déjà',
-    'Could not create {name}': 'Impossible de créer {name}',
-
-    // sftpBrowser.component.ts — openEntry()
-    'Could not follow the link {name}': 'Impossible de suivre le lien {name}',
-    '{name} points to a target that cannot be found': '{name} pointe vers une cible introuvable',
-    '{name} → {target}': '{name} → {target}',
-
-    // sftpBrowser.component.ts — confirmHeavyDirectory()
-    'Could not read the contents of {name}': 'Impossible de lire le contenu de {name}',
-    '"{name}" contains more than {count} files ({size} at least). Everything will be downloaded before drag-and-drop becomes possible, with no progress and no way to cancel. Continue?':
-        '"{name}" contient plus de {count} fichiers ({size} au moins). Tout sera téléchargé avant que le glisser-déposer ne devienne possible, sans progression ni annulation. Continuer ?',
-    'Download': 'Télécharger',
-
-    // sftpBrowser.component.ts — receiveDrop() / resolveDestination()
-    'Could not read what was dropped': 'Impossible de lire ce qui a été déposé',
-    '{name} is not a folder — nothing was moved': '{name} n’est pas un dossier — rien n’a été déplacé',
-    '{name} is not a folder — sending to {path}': '{name} n’est pas un dossier — envoi dans {path}',
-
-    // sftpBrowser.component.ts — confirmOverwrite()
-    '{names}, and {rest, plural, one {# more} other {# more}}': '{names}, et {rest, plural, one {# autre} other {# autres}}',
-    '{count} files already exist under {destination} and will be overwritten: {list}. Continue?':
-        '{count} fichiers existent déjà sous {destination} et seront écrasés : {list}. Continuer ?',
-    'A file already exists under {destination} and will be overwritten: {list}. Continue?':
-        'Un fichier existe déjà sous {destination} et sera écrasé : {list}. Continuer ?',
-    'Overwrite': 'Écraser',
-
-    // sftpBrowser.component.ts — reportDrop()
-    // Each plural agreement is written as a full inflected word ("envoyé" /
-    // "envoyés") rather than a bare suffix ("" / "s"): a bare ASCII suffix
-    // inside its own {…} would look exactly like an ICU placeholder to the
-    // lexical param check in `lint:i18n`, and get flagged as an invented one
-    // ("s") the English source never declares. The accented word sidesteps
-    // that false positive (its extra letters break the plain \w+ match) and
-    // reads the same either way.
-    '{sent, plural, one {# file} other {# files}} sent to {destination} ({folders, plural, one {# folder} other {# folders}})':
-        '{sent, plural, one {# fichier} other {# fichiers}} {sent, plural, one {envoyé} other {envoyés}} vers {destination} ({folders, plural, one {# dossier} other {# dossiers}})',
-    '{sent, plural, one {# file} other {# files}} sent to {destination}':
-        '{sent, plural, one {# fichier} other {# fichiers}} {sent, plural, one {envoyé} other {envoyés}} vers {destination}',
-    '{folders, plural, one {# folder} other {# folders}} created in {destination}':
-        '{folders, plural, one {# dossier} other {# dossiers}} {folders, plural, one {créé} other {créés}} dans {destination}',
-    // Reformulated: the original French negation ("ne...pas") inflects with
-    // the same `failed` count that feeds the plural block, which would have
-    // glued a straight apostrophe to a `{failed, plural, ...}` brace (the
-    // ICU escape trap) — reworded around it rather than risking the swallow.
-    'Could not send {failed, plural, one {# file} other {# files}} of {total}':
-        'Envoi impossible pour {failed, plural, one {# fichier} other {# fichiers}} sur {total}',
-
-    // sftpBrowser.component.ts — askedToLeave()
-    'Dragging folders out is disabled — enable it in Settings → Sidebar':
-        'Le glisser-déposer des dossiers vers l’extérieur est désactivé — activez-le dans Paramètres → Barre latérale',
-
-    // sftpBrowser.component.ts — receiveMove()
-    '{name} cannot be moved into itself': '{name} ne peut pas être déplacé dans lui-même',
-    '{name} already exists in {destination}': '{name} existe déjà dans {destination}',
-    'Could not move {name}: {error}': 'Impossible de déplacer {name} : {error}',
-    '{name} moved to {destination}': '{name} déplacé vers {destination}',
-    'Could not move {name} to {destination}': 'Impossible de déplacer {name} vers {destination}',
-    '{count} items moved to {destination}': '{count} éléments déplacés vers {destination}',
-    'No move succeeded': 'Aucun déplacement n’a abouti',
-    '{succeeded} moved, {failed} failed': '{succeeded} déplacés, {failed} en échec',
-
-    // SFTP clipboard (option sftpClipboard), in sftpBrowser.component.ts/.pug,
-    // sftpConflictModal.component.ts and settingsTab.component.ts
-    'Copy, cut and paste files': 'Copier, couper et coller des fichiers',
-    'Also pastes files copied in the file manager of the system. On Windows, one file at a time.':
-        'Colle aussi les fichiers copiés dans le gestionnaire de fichiers du système. Sous Windows, un fichier à la fois.',
-    'Ctrl+C, Ctrl+X, Ctrl+V (Cmd on macOS), Enter and Backspace act on the panel once it has been clicked.':
-        'Ctrl+C, Ctrl+X, Ctrl+V (Cmd sous macOS), Entrée et Retour arrière agissent sur le panneau une fois qu’on a cliqué dedans.',
-    'Paste files copied here, or copied in your file manager': 'Coller les fichiers copiés ici ou dans votre gestionnaire de fichiers',
-    'Paste': 'Coller',
-    'Copy selection ({count})': 'Copier la sélection ({count})',
-    'Copy': 'Copier',
-    'Cut selection ({count})': 'Couper la sélection ({count})',
-    'Cut': 'Couper',
-    'Paste into this folder': 'Coller dans ce dossier',
-    '{count, plural, one {# item cut} other {# items cut}}': '{count, plural, one {# élément coupé} other {# éléments coupés}}',
-    '{count, plural, one {# item copied} other {# items copied}}': '{count, plural, one {# élément copié} other {# éléments copiés}}',
-    'The clipboard holds no files': 'Le presse-papiers ne contient aucun fichier',
-    '{name} cannot be copied into itself': '{name} ne peut pas être copié dans lui-même',
-    'Copied across sessions. The originals were left in place.': 'Copié entre deux sessions. Les originaux sont restés en place.',
-    '{name} was replaced, but its previous version stays on the server as {backup}':
-        '{name} a été remplacé, mais son ancienne version reste sur le serveur sous le nom {backup}',
-    'Could not copy {name}: {error}': 'Impossible de copier {name} : {error}',
-    'The copied files no longer exist': 'Les fichiers copiés n’existent plus',
-    'neither a file nor a folder': 'ni un fichier ni un dossier',
-    'Could not upload {name}: {error}': 'Impossible d’envoyer {name} : {error}',
-    'No copy succeeded': 'Aucune copie n’a abouti',
-    'No upload succeeded': 'Aucun envoi n’a abouti',
-    '{succeeded} copied, {failed} failed': '{succeeded} copiés, {failed} en échec',
-    '{succeeded} uploaded, {failed} failed': '{succeeded} envoyés, {failed} en échec',
-    'Nothing was pasted because every item was skipped': 'Rien n’a été collé, car tous les éléments ont été ignorés',
-    '{succeeded} pasted, {skipped} skipped': '{succeeded} collés, {skipped} ignorés',
-    '{name} copied to {destination}': '{name} copié vers {destination}',
-    '{name} uploaded to {destination}': '{name} envoyé vers {destination}',
-    '{count} items copied to {destination}': '{count} éléments copiés vers {destination}',
-    '{count} items uploaded to {destination}': '{count} éléments envoyés vers {destination}',
-    'Keep both': 'Conserver les deux',
-    'Skip': 'Ignorer',
-    'Do this for the remaining files': 'Faire de même pour les fichiers restants',
-    '"{name}" already exists in {destination}.': '« {name} » existe déjà dans {destination}.',
-    '"Keep both" gives the pasted file a new name. "Overwrite" replaces the one on the server.':
-        '« Conserver les deux » donne un nouveau nom au fichier collé. « Écraser » remplace celui du serveur.',
-    '"Keep both" gives the pasted item a new name. Overwriting is only offered for a file replacing another file.':
-        '« Conserver les deux » donne un nouveau nom à l’élément collé. Écraser n’est proposé que pour un fichier qui en remplace un autre.',
-
-    // sftpBrowser.component.ts — showContextMenu()
-    'Open with...': 'Ouvrir avec...',
+    // Labels shared across the sidebar
     'Rename...': 'Renommer...',
     'Delete': 'Supprimer',
-    'Delete selection ({count})': 'Supprimer la sélection ({count})',
-
-    // sftpBrowser.component.ts — renameEntry()
-    'New name for "{name}"': 'Nouveau nom de « {name} »',
-    'The name cannot contain "/" — this renames, it does not move': 'Le nom ne peut pas contenir de « / » — ceci renomme, cela ne déplace pas',
-    '{name} already exists in this folder': '{name} existe déjà dans ce dossier',
-    'Could not rename {name}': 'Impossible de renommer {name}',
-    '{old} renamed to {new}': '{old} renommé en {new}',
-
-    // sftpBrowser.component.ts — delete confirmations (single + bulk)
-    'Delete folder "{name}" and everything in it?': 'Supprimer le dossier "{name}" et tout son contenu ?',
-    // English source reworded to dodge an exact-string collision with a
-    // Tabby msgid (`lint:i18n` reported ÉCRASE TABBY): the native "Delete
-    // "{name}"?" carries a stray space before its closing quote in French,
-    // and merging our value over it would have replaced that wording
-    // app-wide. The French value below is unaffected — same text as before.
-    'Confirm deletion of "{name}"?': 'Supprimer "{name}" ?',
-    '{name} deleted': '{name} supprimé',
-    'Could not delete {name}': 'Impossible de supprimer {name}',
-    'Delete {count} items? This action is irreversible.': 'Supprimer {count} éléments ? Cette action est irréversible.',
-    '{name}: {error}': '{name} : {error}',
-    '{count} items deleted': '{count} éléments supprimés',
-    '{succeeded} deleted, {failed} failed': '{succeeded} supprimés, {failed} en échec',
-
-    // sftpBrowser.component.ts — typeLabel() / rowTooltip()
-    'Link': 'Lien',
     'Folder': 'Dossier',
-    'File': 'Fichier',
-    'Size: {size} ({bytes} bytes)': 'Taille : {size} ({bytes} octets)',
-    'Modified: {date}': 'Modifié : {date}',
-    'Permissions: {octal} — {long}': 'Permissions : {octal} — {long}',
-    'Type: {type}': 'Type : {type}',
-    'Symbolic link': 'Lien symbolique',
-
-    // sftpBrowser.component.pug — toolbar
-    'Double-click to type a path': 'Double-cliquer pour saisir un chemin',
-    'Type the path by hand': 'Saisir le chemin à la main',
-    'Refresh': 'Actualiser',
-    'Filter the list': 'Filtrer la liste',
-    'New remote folder': 'Nouveau dossier distant',
-    'Send files to the server': 'Envoyer des fichiers vers le serveur',
-    'Send a folder to the server': 'Envoyer un dossier vers le serveur',
-    'Filter...': 'Filtrer...',
-    'Clear the filter': 'Effacer le filtre',
-
-    // sftpBrowser.component.pug — body, grid, sentinel
     'Connecting...': 'Connexion...',
-    'Loading...': 'Chargement...',
     'Name': 'Nom',
-    'Go up one level': 'Remonter d’un niveau',
-    '… {n} more items': '… encore {n} éléments',
-    'No file matches the filter.': 'Aucun fichier ne correspond au filtre.',
-
-    // sftpBrowser.component.pug — floating menus
-    'Create a folder': 'Créer un dossier',
-    'Create a file': 'Créer un fichier',
-    'Display settings': 'Paramètres d’affichage',
-    'Columns': 'Colonnes',
 
     // confirmModal.component.ts/.pug
     'Confirm': 'Confirmer',
@@ -327,10 +118,7 @@ const fr_FR: Record<string, string> = {
     '{count, plural, one {# incomplete at destination} other {# incomplete at destination}}': '{count, plural, one {# incomplet à destination} other {# incomplets à destination}}',
 
     // sidebarTree.component.pug — view tabs, live sessions, recents, tunnels (lot 3)
-    'Profiles': 'Profils',
-    'SFTP of the active session': 'SFTP de la session active',
     'Active sessions': 'Sessions actives',
-    'Open the SFTP of this session': 'Ouvrir le SFTP de cette session',
     // Key reworded from the natural "Recent": Tabby already owns that msgid
     // with a different French value ("Récent"), and merging ours over it
     // would rename it app-wide (ÉCRASE TABBY in lint:i18n). Same for
@@ -559,8 +347,6 @@ const fr_FR: Record<string, string> = {
     'Simple list': 'Liste simple',
     'Profile list': 'Liste des profils',
     'SSH connections': 'Connexions SSH',
-    'SFTP': 'SFTP',
-    'Needs the SFTP view.': 'Nécessite la vue SFTP.',
     'Otherwise the results stay, to open several connections in a row.': 'Sinon les résultats restent, pour ouvrir plusieurs connexions de suite.',
     'A library of commands attached to profiles and folders.': 'Bibliothèque de commandes attachées aux profils et aux dossiers.',
     'The "Snippets" entry of the right click and its dedicated tab.': 'Entrée « Snippets… » du clic droit et onglet dédié.',
@@ -583,57 +369,13 @@ const fr_FR: Record<string, string> = {
     'A list shown under the active sessions.': 'Liste affichée sous les sessions actives.',
     'One row per pane, not per tab.': 'Une ligne par pane, pas par onglet.',
     'Open SSH connections, at the top or bottom of the sidebar.': 'Connexions SSH ouvertes, en haut ou en bas de la sidebar.',
-    'Position in the sidebar': 'Place dans la sidebar',
-    'At the bottom, the block sits under the profiles.': 'En bas, le bloc passe sous les profils.',
-    'At the top': 'En haut',
-    'At the bottom': 'En bas',
     'Latency probe, in seconds': 'Mesure de latence, en secondes',
     'A real SFTP round trip, not an ICMP ping.': 'Aller-retour SFTP réel, pas un ping ICMP.',
     'Colors the dot of each session. 0 disables.': 'Colore la pastille de chaque session. 0 désactive.',
 
-    // settingsTab.component.ts — SFTP block
-    'SFTP view': 'Vue SFTP',
-    'One SFTP channel per session actually browsed.': 'Un canal SFTP par session réellement parcourue.',
-    'The SFTP tab of the sidebar and its panel.': 'Onglet SFTP de la sidebar et son panneau.',
-    'Position of the SFTP view': 'Emplacement de la vue SFTP',
-    'Docked on the right, the profile tree stays visible next to the files.': 'À droite, l’arbre des profils reste visible à côté des fichiers.',
-    'On the right, the SFTP tab of the sidebar opens and closes the panel.': 'À droite, l’onglet SFTP de la sidebar ouvre et ferme le panneau.',
-    'In the sidebar, in place of the profiles (default)': 'Dans la sidebar, à la place des profils (par défaut)',
-    'Column on the right of the window': 'Colonne à droite de la fenêtre',
-    'Hide the SFTP panel': 'Masquer le panneau SFTP',
-    'Show or hide the SFTP panel': 'Afficher ou masquer le panneau SFTP',
-    'Remote file editor': 'Éditeur des fichiers distants',
-    'The file is copied, edited, then sent back to the server.': 'Le fichier est copié, édité, puis renvoyé au serveur.',
-    'Program opened on double-click. Empty, Windows decides.': 'Programme ouvert au double-clic. Vide, Windows décide.',
-    'No editor chosen': 'Aucun éditeur choisi',
-    'Browse...': 'Parcourir...',
-    'Erase': 'Effacer',
-    'Drag a folder out to Explorer': 'Glisser un dossier vers l\'Explorateur',
-    'The folder is downloaded in full before the drop.': 'Le dossier est téléchargé en entier avant le dépôt.',
-    'Beyond 25 files or 20 MB, confirmation is asked.': 'Au-delà de 25 fichiers ou 20 Mo, confirmation demandée.',
-    'Automatic refresh, in seconds': 'Rafraîchissement automatique, en secondes',
-    'Only changed entries are redrawn.': 'Seules les entrées modifiées sont redessinées.',
-    '0 disables; every cycle re-reads the folder.': '0 désactive ; chaque cycle relit le dossier.',
-    'Return to Profiles when no SSH session is open any more': 'Revenir sur Profils quand plus aucune session SSH n\'est ouverte',
-    'Also covers the waiting screen of the SFTP panel.': 'Couvre aussi l\'écran d\'attente du panneau SFTP.',
-    'Waits for the grace period of the displayed session to end.': 'Attend la fin du délai de grâce de la session affichée.',
-    'Deletion: button activated by Enter': 'Suppression : bouton activé par Entrée',
-    'No deletion can be undone afterwards.': 'Aucune suppression n\'est annulable ensuite.',
-    'Applies to': 'S\'applique à',
-    'and to the right click.': 'et au clic droit.',
-    'always cancels.': 'annule toujours.',
-    'Del': 'Suppr',
-    'Esc': 'Échap',
-    'Cancel: the safe answer (default)': 'Annuler — la réponse sûre (défaut)',
-    'Delete: Del then Enter in one gesture': 'Supprimer — Suppr puis Entrée en un geste',
-    'Date format': 'Format de date',
-    'The two fixed formats give the time in 24-hour format in the tooltip.': 'Les deux formats fixes donnent l\'heure sur 24 h dans l\'infobulle.',
-    'Date column and tooltip of the SFTP listing.': 'Colonne Date et infobulle de la liste SFTP.',
-    'Follow Tabby\'s language': 'Suivre la langue de Tabby',
-    'Day/month/year (08/10/2026)': 'Jour/mois/année (08/10/2026)',
-    'ISO 8601 (2026-10-08)': 'ISO 8601 (2026-10-08)',
+    // settingsTab.component.ts — transfers block
     'Transfer manager': 'Gestionnaire de transferts',
-    'Also mirrors the transfers of the native SFTP panel.': 'Reflète aussi les transferts du panneau SFTP natif.',
+    'Mirrors the transfers of the SFTP panel of SSH tabs.': 'Reflète les transferts du panneau SFTP des onglets SSH.',
     'Panel shown at the bottom of the sidebar.': 'Panneau affiché en bas de sidebar.',
 
     // settingsTab.component.ts — snippet library
@@ -699,34 +441,11 @@ const fr_FR: Record<string, string> = {
     'Sidebar': 'Barre latérale',
     'Every block below can be switched off; the sidebar itself can too.': 'Chaque bloc ci-dessous peut être désactivé ; la sidebar elle-même aussi.',
 
-    // sidebarTree.component.pug — liens sortants du pied de page
-
-    // Toasts, dialogs and captions that used to be hard-coded in French —    // sftpRemoteEdit.ts, sftpDragOut.ts, transfers.ts, dragOutServer.service.ts,    // editorLauncher.service.ts, mount.service.ts / hostCompat.ts, hotkeys.ts,    // snippets.service.ts, sftpBrowser.component.pug (preparing marker).
-    'Could not download {path}': 'Impossible de télécharger {path}',
-    '{name} opened — every save will be sent back to the server': '{name} ouvert — chaque enregistrement sera renvoyé au serveur',
-    '{name} has changed on the server, and your local copy has unsaved changes. Taking the server version will lose those local changes.': '{name} a changé sur le serveur, et votre copie locale a des modifications non enregistrées. Reprendre la version du serveur fera perdre ces modifications locales.',
-    'Take the server version': 'Reprendre celle du serveur',
-    'Could not refresh {name} from the server': 'Impossible d\'actualiser {name} depuis le serveur',
-    '{name} was refreshed from the server': '{name} a été actualisé depuis le serveur',
-    '{name} has changed on the server since it was opened. Saving will overwrite those remote changes. Continue?': '{name} a changé sur le serveur depuis son ouverture. Enregistrer écrasera ces modifications distantes. Continuer ?',
-    '{name} was not sent back — the remote file is untouched': '{name} n\'a pas été renvoyé — le fichier distant est intact',
-    '{name} sent back to the server': '{name} renvoyé sur le serveur',
-    'Could not send {name} back': 'Échec du renvoi de {name}',
-    'Dragging out to the OS is not available on this installation': 'Le glisser-déposer sortant n\'est pas disponible sur cette installation',
-    'Could not start the drag': 'Impossible de démarrer le glisser-déposer',
-    'Could not prepare {name} for dragging': 'Impossible de préparer {name} pour le glisser-déposer',
-    '{name} is ready — drag it again to drop it': '{name} est prêt — glissez-le à nouveau pour le déposer',
-    '{name} has changed on the server — drag it again to get the current version': '{name} a changé sur le serveur — reglissez-le pour obtenir la version à jour',
-    '{name} was sent back, but its permissions could not be restored ({mode})': '{name} a été renvoyé, mais ses permissions n\'ont pas pu être rétablies ({mode})',
-    'No file picker is available to choose an editor': 'Aucun sélecteur de fichier disponible pour choisir un éditeur',
-    'editor': 'éditeur',
-    'Could not launch the editor {path}': 'Impossible de lancer l\'éditeur {path}',
-    'Could not open the "Open with" dialog': 'Impossible d\'ouvrir la boîte « Ouvrir avec »',
+    // Toasts, dialogs and captions that used to be hard-coded in French
     'tabby-better-sidebar cannot start on this version of Tabby — see the console for details': 'tabby-better-sidebar ne peut pas démarrer sur cette version de Tabby — voir la console pour le détail',
     'tabby-better-sidebar: {lost} — unavailable on this version of Tabby': 'tabby-better-sidebar : {lost} — indisponible sur cette version de Tabby',
     'the sidebar itself': 'la sidebar elle-même',
-    'active sessions, SFTP and tunnels': 'les sessions actives, le SFTP et les tunnels',
-    'the SFTP panel': 'le panneau SFTP',
+    'active sessions and tunnels': 'les sessions actives et les tunnels',
     'profile creation and editing': 'la création et l\'édition de profils',
     'Insert a line break': 'Insérer un saut de ligne',
     'Filter the sidebar profiles': 'Filtrer les profils de la barre latérale',
@@ -735,12 +454,6 @@ const fr_FR: Record<string, string> = {
     'folder': 'dossier',
     'profile': 'profil',
     'snippet default': 'défaut du snippet',
-    'preparing...': 'préparation...',
-    'The download of {name} could not start': 'Le téléchargement de {name} n\'a pas pu démarrer',
-    'no file at destination ({path})': 'aucun fichier à destination ({path})',
-    '{actual} bytes at destination, {expected} expected': '{actual} octets à destination, {expected} attendus',
-    '{name}: arrival not verified — {reason}': '{name} : arrivée non vérifiée — {reason}',
-    'The upload of {name} could not start': 'L\'envoi de {name} n\'a pas pu démarrer',
 
     // sidebarTree / folderTransferModal: folder move and copy without dragging
     'Move folder...': 'Déplacer le dossier...',
@@ -763,7 +476,6 @@ const fr_FR: Record<string, string> = {
     'Could not copy folder "{name}".': 'Impossible de copier le dossier « {name} ».',
 
     'Some changes may already be saved; check the destination.': 'Certaines modifications peuvent déjà avoir été enregistrées ; vérifiez le dossier de destination.',
-
 }
 
 export default fr_FR

@@ -1,13 +1,13 @@
 import { APP_ROOT_SLOT, AppChromeService } from 'tabby-core'
-import { SSHTabComponent, SFTPSession } from './host'
+import { SSHTabComponent } from './host'
 import { TranslatableMessage } from './i18nMessage'
 import { checkProfileModalInputs } from './profileModal'
 
 /**
  * What this plugin needs from its host, named one by one.
  *
- * The plugin reaches into Tabby well past its public API — it subclasses
- * `SFTPPanelComponent`, narrows tabs with `instanceof SSHTabComponent`, opens
+ * The plugin reaches into Tabby well past its public API — it narrows tabs
+ * with `instanceof SSHTabComponent`, opens
  * `EditProfileModalComponent` (which the typings do not export), and renders
  * itself through the app root's slots. None of that is
  * contractual, and a Tabby update can take any of it away.
@@ -24,8 +24,8 @@ import { checkProfileModalInputs } from './profileModal'
  *   perfectly compatible release and stay silent on a fork or a local build
  *   that moved something. What is verified is the contact points themselves.
  * - **Not an all-or-nothing gate.** Each precondition names the feature it
- *   carries, so a missing `SFTPPanelComponent` costs the SFTP view and nothing
- *   else. Only `mount-container` is fatal, because without it there is no
+ *   carries, so a missing `SSHTabComponent` costs the sessions and tunnels
+ *   and nothing else. Only `mount-container` is fatal, because without it there is no
  *   sidebar to degrade.
  */
 export interface HostPrecondition {
@@ -51,22 +51,15 @@ const HOST_PRECONDITIONS: HostPrecondition[] = [
         id: 'mount-container',
         feature: { message: 'the sidebar itself' },
         // The app root's slots (APP_ROOT_SLOT) and chrome service, which
-        // the sidebar and the SFTP dock are rendered through. Was a DOM
+        // the sidebar is rendered through. Was a DOM
         // selector for the app root's `.window` row before the Solid port.
         check: () => !!APP_ROOT_SLOT &&isClass(AppChromeService),
         fatal: true,
     },
     {
         id: 'ssh-tab',
-        feature: { message: 'active sessions, SFTP and tunnels' },
+        feature: { message: 'active sessions and tunnels' },
         check: () => isClass(SSHTabComponent),
-    },
-    {
-        id: 'sftp-panel',
-        feature: { message: 'the SFTP panel' },
-        // The browser itself is this package's own code since the Solid port
-        // (sftpPanelBase.ts); what it needs from tabby-ssh is the session.
-        check: () => isClass(SFTPSession),
     },
     {
         id: 'edit-profile-modal',

@@ -33,7 +33,6 @@ import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabC
 import type { SSHSession } from '../host'
 import { settingsTabRequest } from './settingsTab.component.tsx'
 import { SIDEBAR_SETTINGS_TAB_ID } from '../settings'
-import type { SidebarPlusSftpComponent } from './sftpPanel.component'
 import { SnippetsModal, SnippetsModalResult } from './snippetsModal.component.tsx'
 import { NoteModal } from './noteModal.component.tsx'
 import { TagsModal } from './tagsModal.component.tsx'
@@ -48,7 +47,7 @@ import { CdkDragDrop } from './dragDrop'
 /**
  * A live forward as the session holds it. The `ForwardedPort` class is not
  * exported by the vendored typings' index — borrowed through the one member
- * that publicly exposes it, same pattern as `SftpSession` in transfers.ts.
+ * that publicly exposes it.
  */
 type LiveForward = NonNullable<SSHTabComponent['sshSession']>['forwardedPorts'][number]
 import { SidebarSnippet, SidebarWorkspace } from '../configProvider'
@@ -57,7 +56,6 @@ import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from '../hotkeys'
 import { SidebarPlusVisibilityService } from '../visibility.service'
-import { SidebarPlusSftpViewService } from '../sftpView.service'
 import { PingState, SidebarPlusPingService } from '../ping.service'
 import { focusTab, getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../tabs'
 import { hostSupports } from '../hostCompat'
@@ -215,19 +213,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * The filter field itself, so the hotkey can put the cursor in it.
      *
-     * Optional on purpose: it lives under `*ngIf='!sftpMode'`, so it is simply
-     * absent while the sidebar shows the SFTP view.
+     * Optional: absent while `showFilter` is off.
      */
     filterInput?: { nativeElement: HTMLInputElement }
     /** The profile tree's scrolling box, read and restored around a reload (#17). */
     treeScroll?: { nativeElement: HTMLElement }
-    /**
-     * Reference to the mounted SFTP panel, so openSessionSftp() can reach
-     * past its own focus-follows-tab handshake and unfreeze a pin left
-     * standing from an earlier navigation. Optional: absent whenever
-     * `showSftp` is off, since the tag itself is `*ngIf`'d out then.
-     */
-    sftpPanel?: SidebarPlusSftpComponent
     private hotkeySubscription: Subscription|null = null
     private visibilitySubscription: Subscription|null = null
 
@@ -263,54 +253,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     get workspaceSelectorMode (): 'tabs'|'dropdown' {
         return this.config.store.sidebarPlus?.workspaceSelectorMode ?? 'tabs'
-    }
-
-    ////// SFTP //////
-    /**
-     * Swaps the whole sidebar between the profile tree and the SFTP view of
-     * the focused SSH session. Deliberately a *global* toggle for this first
-     * pass rather than one state per tab: the roadmap leaves the question open
-     * ("bascule par onglet ou globale ?"), and a single mode is the version
-     * that can be judged in use before committing to per-tab bookkeeping.
-     *
-     * **Never restored across restarts**, by explicit user request
-     * (2026-08-01): the sidebar always comes back on Profils. The SFTP view
-     * only makes sense next to the session it was opened for, and that session
-     * is gone after a restart — landing in it meant switching back by hand
-     * every single time. The toggle stays session-local state, held in this
-     * field alone.
-     *
-     * Only ever true in the sidebar placement. With the view docked on the
-     * right of the window (`sftpPlacement: 'right'`), the tree always shows
-     * the profiles and the dock has its own open state, in
-     * SidebarPlusSftpViewService.
-     */
-    sftpMode = false
-
-    /**
-     * True when the SFTP view lives in the right-hand dock instead of
-     * replacing this tree. False whenever the view is switched off, so that
-     * the sidebar then looks exactly as it does in the sidebar placement.
-     */
-    get sftpInDock (): boolean {
-        return this.showSftp && this.sftpView.inDock
-    }
-
-    /** Whether the right-hand dock is open. Drives the SFTP tab's highlight in that placement. */
-    get sftpDockOpen (): boolean {
-        return this.sftpView.dockOpen
-    }
-
-    /**
-     * Whether the transfer list belongs to the dock right now.
-     *
-     * It goes with the SFTP view while the dock is open, under the file list,
-     * and comes back to the bottom of the sidebar the moment the dock closes.
-     * A transfer keeps running whether or not anyone is looking at it, so the
-     * list must never disappear with the panel. Only one host renders it.
-     */
-    get transfersInDock (): boolean {
-        return this.sftpInDock && this.sftpView.dockOpen
     }
 
     /**
@@ -593,7 +535,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         private injector: Injector,
         private transfers: SidebarPlusTransfersService,
         private i18n: SidebarPlusI18nService,
-        private sftpView: SidebarPlusSftpViewService,
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: any,
     ) {
         super()
@@ -635,7 +576,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.reconcileHiddenBlocks()
             // Before the rows are rebuilt, so they come back with their pills.
             this.refreshTagPills()
-            this.reconcileSftpPlacement()
             // refreshTree(), not loadTreeItems() alone: a save during a search
             // (a host key accepted on the first connection, a favorite) used
             // to swap the results for the whole tree, filter text still in the
@@ -1304,24 +1244,17 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * Puts the cursor in the filter field, selecting whatever is already in it
      * so a second search overwrites the first instead of appending to it.
-     *
-     * Switches back to the profile tree first when the sidebar is showing SFTP:
-     * the field does not exist in that view, and doing nothing at all would
-     * make the hotkey look broken. The focus is deferred one turn because the
-     * field is only rendered on the change detection pass that follows.
+     * Deferred one turn because the field is only rendered on the change
+     * detection pass that follows.
      */
     focusFilter (): void {
         if (!this.showFilter) {
-            // Switching the view to the profiles for a field that is not there
-            // would be worse than doing nothing: the hotkey would appear to
-            // work, and take the user out of SFTP for nothing.
             return
         }
         this.zone.run(() => {
             // A field on a hidden sidebar cannot take the focus; asking for
             // it is asking to see the sidebar.
             this.visibility.setHidden(false)
-            this.sftpMode = false
             this.showHiddenPanel = false
         })
         setTimeout(() => {
@@ -2075,7 +2008,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * No `hostSupports(...)` gate, unlike its neighbours: a relaunch is a
      * generic profile action (SSH, local, whatever a provider offers), not
-     * tied to the SSH tab or the SFTP panel the other blocks depend on.
+     * tied to the SSH tab the other blocks depend on.
      */
     get showRecentProfiles (): boolean {
         return this.config.store.sidebarPlus?.showRecentProfiles ?? true
@@ -2085,25 +2018,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return (this.config.store.sidebarPlus?.showTunnels ?? true) && hostSupports('ssh-tab')
     }
 
-    get showSftp (): boolean {
-        return (this.config.store.sidebarPlus?.showSftp ?? true) && hostSupports('sftp-panel')
-    }
-
     /**
-     * The transfers panel, which belongs to the SFTP view and is switched off
-     * with it.
-     *
-     * Subordinate rather than independent because that is where transfers come
-     * from in practice, and because the settings page groups an option with the
-     * feature it belongs to. The nuance to keep in mind: the registry also
-     * mirrors transfers *this plugin did not start* — the native SFTP panel's,
-     * another plugin's — and those become invisible here when the SFTP view is
-     * off. That is why switching it off also stops hiding Tabby's own transfers
-     * menu (see SidebarPlusMountService): the plugin must not hide the host's
-     * only remaining readout of something it no longer shows itself.
+     * The registry also mirrors transfers this plugin did not start (Tabby's own
+     * SFTP panel's), which is where they all come from now.
      */
     get showTransfers (): boolean {
-        return this.showSftp && (this.config.store.sidebarPlus?.showTransfers ?? true)
+        return this.config.store.sidebarPlus?.showTransfers ?? true
     }
 
     get showWorkspaces (): boolean {
@@ -2133,13 +2053,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Called from the `config.changed$` path. Each case is a state that would
      * otherwise be unreachable *and* unexplainable: a workspace still filtering
      * the tree with no tab bar to switch away from it, a filter still hiding
-     * rows with no field showing why, an SFTP view with no way back to the
-     * profiles.
+     * rows with no field showing why.
      */
     private reconcileHiddenBlocks (): void {
-        if (!this.showSftp && this.sftpMode) {
-            this.sftpMode = false
-        }
         if (this.showWorkspaces) {
             // Coming back on: restore the selection the user last made, which
             // the branch below deliberately left in localStorage.
@@ -2167,54 +2083,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!this.showFilter && this.filter) {
             this.filter = ''
             void this.onFilterChange()
-        }
-    }
-
-    ////// SFTP VIEW //////
-    setSftpMode (on: boolean): void {
-        if (on && !this.showSftp) {
-            return
-        }
-        if (this.sftpInDock) {
-            // Docked on the right, the tree stays and the dock opens or closes.
-            if (on) {
-                this.sftpView.show()
-            } else {
-                this.sftpView.hide()
-            }
-            return
-        }
-        this.sftpMode = on
-        if (on) {
-            // Leaving this on would put the sidebar back into the hidden-items
-            // panel — not the tree — the next time SFTP is switched off.
-            this.showHiddenPanel = false
-        }
-    }
-
-    /** The SFTP tab of the sidebar in the right-hand placement, which opens and closes the dock. */
-    toggleSftpDock (): void {
-        this.setSftpMode(!this.sftpView.dockOpen)
-    }
-
-    /**
-     * Carries an open SFTP view over when the placement changes, so that the
-     * view the user was looking at moves to the other host instead of
-     * closing. Called from `config.changed$`, after SidebarPlusMountService
-     * has mounted or taken back the dock. The panel itself is not rebuilt,
-     * because both hosts draw from SidebarPlusSftpPanelCacheService, so the
-     * session keeps the SFTP channel it already had.
-     */
-    private reconcileSftpPlacement (): void {
-        if (!this.showSftp) {
-            return
-        }
-        if (this.sftpView.inDock && this.sftpMode) {
-            this.sftpMode = false
-            this.sftpView.show()
-        } else if (!this.sftpView.inDock && this.sftpView.dockOpen) {
-            this.sftpView.hide()
-            this.setSftpMode(true)
         }
     }
 
@@ -2412,15 +2280,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** No line limit on the wrapped names (#18), only with wrapNames on. */
     get wrapNamesUnlimited (): boolean {
         return this.wrapNames && (this.config.store.sidebarPlus?.wrapNamesUnlimited ?? false)
-    }
-
-    /**
-     * Active sessions at the bottom of the sidebar instead of the top. A class
-     * on the host, like wrapNames: the block keeps one place in the template,
-     * and the stylesheet moves it to the end of the content column.
-     */
-    get activeSessionsAtBottom (): boolean {
-        return this.config.store.sidebarPlus?.activeSessionsPosition === 'bottom'
     }
 
     /**
@@ -3722,25 +3581,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         focusTab(this.app, session.tab)
     }
 
-    /** Jumps to the session *and* swaps the sidebar to its SFTP view — the panel follows the focused tab, so the order matters. */
-    openSessionSftp (session: ActiveSession, event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        // A freeze left over from an earlier navigation must not swallow
-        // this click: naming one particular session here is a more explicit
-        // gesture than the pin it might be overriding, and letting the pin
-        // win would make the shortcut silently do nothing. Unfreeze before
-        // focusTab() — sync() runs off the resulting focus change, so the
-        // panel is free to follow by the time it fires.
-        this.sftpPanel?.unfreeze()
-        if (this.sftpInDock) {
-            // The dock's panel is not a child of this component.
-            this.sftpView.unfreezeRequested.next()
-        }
-        focusTab(this.app, session.tab)
-        this.setSftpMode(true)
-    }
-
     ////// MULTI-SELECTION (profiles only, never groups) //////
     /**
      * Ephemeral and never persisted — and deliberately a set of *ids* rather
@@ -4559,14 +4399,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.setTagsFor(id, [])
         }
 
-        // Favorite SFTP folders are keyed by profile id. Copy, drop, reassign
-        // — like the notes just above, and for the same reason.
-        if (kind === 'profile' && id in (sidebarPlus.sftpFavorites ?? {})) {
-            const sftpFavorites: Record<string, string[]> = { ...sidebarPlus.sftpFavorites }
-            delete sftpFavorites[id]
-            sidebarPlus.sftpFavorites = sftpFavorites
-        }
-
         if (kind === 'group') {
             // Collapsed state lives in localStorage, not in config.yaml — same
             // reasoning as in migrateWorkspaceGroupId(), and unreadable storage
@@ -4995,13 +4827,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (profile.id) {
                 profileIds.set(profile.id, duplicated.id)
                 this.snippets.copy(profile.id, duplicated.id)
-                const favorites = this.config.store.sidebarPlus?.sftpFavorites?.[profile.id]
-                if (favorites) {
-                    this.config.store.sidebarPlus.sftpFavorites = {
-                        ...(this.config.store.sidebarPlus.sftpFavorites ?? {}),
-                        [duplicated.id]: [...favorites],
-                    }
-                }
             }
         }
         for (const child of all.filter(group => group.parentGroupId === original.id)) {

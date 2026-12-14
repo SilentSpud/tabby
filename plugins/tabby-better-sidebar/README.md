@@ -3,8 +3,7 @@
 # 📁 The sidebar
 
 **Tabby's built-in connection sidebar** (`tabby-better-sidebar`) — pinned
-favourites, live connection status, drag & drop, and a contextual SFTP browser
-living *inside* the sidebar rather than in a separate docked panel.
+favourites, live connection status, drag & drop, workspaces and SSH tunnels.
 
 **English** · [Français](README.fr.md)
 
@@ -17,8 +16,8 @@ living *inside* the sidebar rather than in a separate docked panel.
 Originally the third-party Better Sidebar plugin, now the only sidebar Tabby
 ships. It has pinned favourites, live connection status, drag & drop across
 folders, named workspaces, SSH tunnel
-management, snippets, notes, and a full SFTP browser that lives in the
-sidebar's own space and follows whichever SSH tab has focus.
+management, snippets, notes and a transfer manager. Browsing files is left to
+the SFTP panel of the SSH tab.
 
 **Every block is independent, and each one can be switched off** in
 **Settings → Sidebar** — if you never use SSH tunnels or workspaces, turn those
@@ -32,8 +31,8 @@ stop being displayed.
 - **Live connection status** per profile, with an optional latency indicator —
   a timed SFTP round trip on the session's own channel, not an ICMP ping, so it
   measures the delay you actually feel when typing
-- **Active sessions** section at the top, one row per pane rather than per tab,
-  with uptime, a click to focus and a shortcut to that session's SFTP view
+- **Active sessions** section under the tree, one row per pane rather than per tab,
+  with uptime and a click to focus
 - **Recent profiles** — the five most recently launched, all types together
   (off by default)
 - **Drag & drop** reordering — profiles and folders, including moving a profile
@@ -85,51 +84,11 @@ right click, and custom SVGs can be imported (sanitised with
 The two large icon collections are loaded **on the first search only**, in a
 separate bundle, so they cost nothing at startup.
 
-## 📂 SFTP
+## 📊 Transfers
 
-The browser replaces the profile tree in the sidebar's own space and follows
-whichever SSH tab has focus — each tab remembers where it was, and the view can
-be **frozen** on one session so it stops following the focused tab.
-
-- **Configurable columns** (size, date, octal and long permissions, type,
-  extension), folders-first sorting, hidden files toggle, zebra striping
-- **Date format of your choice**: Tabby's language, day/month/year
-  (`08/10/2026`) or ISO 8601 (`2026-10-08`)
-- **Favorite folders, per profile** — the star button lists them and adds or
-  removes the current folder; one click jumps to a saved path
-- **Sort by name, date or size** — click a column header to sort on it, click
-  again to flip the direction; date and size start with the newest and the
-  biggest at the top. Also in the header's right-click menu, for a column
-  that is hidden. The choice is remembered
-- **Multiple selection**, files *and* folders, for bulk delete and move
-- **Chunked loading** of large directory listings
-- **Double-click opens a file in a code editor**, never through the OS file
-  association — so double-clicking an executable edits it instead of running it.
-  Saving sends the file back automatically, checking first that the remote copy
-  has not changed in the meantime, and restoring its permissions afterwards.
-  Symbolic links are resolved, so it is the target that gets edited, not the
-  link
-- **"Open with…"** stays available, but only from the context menu
-- **Create, rename and delete** entries — `Delete` key included, with an HTML
-  confirmation whose default button you choose in the settings
-- **Move entries** by dragging them onto a folder — a server-side rename,
-  nothing transits
-- **Drag a file out to the OS**: the download starts when you drop it, wherever
-  you dropped it
-- **Copy, cut and paste files**, optional and off by default.
-  <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and
-  <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd> on macOS) or the context menu,
-  within a session or from one session to another, and files copied in your
-  file manager paste too. A name already taken asks whether to keep both,
-  overwrite (a file only) or skip. <kbd>Enter</kbd> opens the selection and
-  <kbd>Backspace</kbd> goes up a folder. On Windows, Explorer only shares one
-  copied file at a time with Tabby. Adapted from the fork by
-  [miller806](https://github.com/miller806/tabby-better-sidebar-miller)
 - **Transfer manager** at the bottom of the sidebar — progress, speed, ETA and
-  elapsed time per transfer, an arrival check that flags a copy that did not
-  land whole, cancel confirmation, visible from both views, hidden when empty
-- **Optional auto-refresh** of the listing, off by default
-- **Auto-return** to the profile view once no tab has an active SFTP session
+  elapsed time for every transfer of the SSH tabs' SFTP panel, cancel
+  confirmation, hidden when empty
 
 ## 📝 Snippets, notes and sharing
 
@@ -151,7 +110,7 @@ be **frozen** on one session so it stops following the focused tab.
 
 The interface follows Tabby's language — English, plus French, Spanish,
 German and Simplified Chinese, covering the whole plugin: profile tree, context
-menus, active sessions and tunnels, SFTP browser, dialogs, transfers and the
+menus, active sessions and tunnels, dialogs, transfers and the
 settings tab. Any other locale falls back to English.
 
 ## Elsewhere
@@ -162,8 +121,7 @@ settings tab. Any other locale falls back to English.
   <kbd>Enter</kbd> opens the highlighted one in a new tab;
   <kbd>Shift</kbd>+<kbd>Enter</kbd> opens it in a split of the active tab
 - <kbd>Alt</kbd>+<kbd>B</kbd> hides the sidebar and brings it back, without
-  closing anything — open SFTP views, the filter and the selection are still
-  there. The binding can be changed in **Settings → Hotkeys**
+  closing anything — the filter and the selection are still there. The binding can be changed in **Settings → Hotkeys**
 - A **Sidebar** tab in Tabby's settings
 
 ## 📦 Installation
@@ -202,7 +160,6 @@ Tabby's own `config.yaml`.
 |---|---|---|
 | `enabled` | `true` | Shows the sidebar. Off, it disappears without uninstalling anything; this settings page stays reachable |
 | `showActiveSessions` | `true` | Open SSH connections, at the top of the sidebar |
-| `activeSessionsPosition` | `top` | Where the active sessions sit: `top`, or `bottom` under the profiles |
 | `showRecentProfiles` | `false` | The five most recently launched profiles |
 | `showTunnels` | `true` | Port forwarding panel and badges on the profiles |
 | `showWorkspaces` | `true` | Workspace bar above the list |
@@ -214,7 +171,6 @@ Tabby's own `config.yaml`.
 | `wrapNames` | `false` | Long names on up to two lines instead of one cut-off line |
 | `wrapNamesUnlimited` | `false` | With `wrapNames` on, no line limit. The whole name shows, however long |
 | `compactRows` | `false` | Shorter profile and folder rows with a narrower indent. Icons and `wrapNames` keep working |
-| `showSftp` | `true` | The SFTP tab of the sidebar and its panel |
 | `showTransfers` | `true` | Transfer manager at the bottom of the sidebar |
 | `showSnippets` | `true` | The *Snippets* entry of the right click and its tab |
 | `showNotes` | `true` | The *note* entry of the right click and its badge |
@@ -231,22 +187,6 @@ latency probe, no transfer tracking for a panel nobody is looking at.
 | `hideImportedSsh` | `false` | Hides the folder Tabby imports from `~/.ssh/config` from the tree and the search. Its servers stay in the recent profiles, the active sessions and Pinned |
 | `workspaceSelectorMode` | `tabs` | Workspace bar as tabs, or as a dropdown list |
 | `pingIntervalSeconds` | `0` | Latency probe interval; `0` disables it |
-| `sftpPlacement` | `sidebar` | Where the SFTP view lives: `sidebar`, in place of the profiles, or `right`, a column on the right of the window that the SFTP tab of the sidebar opens and closes. Its width is kept per machine |
-| `sftpAutoRefreshSeconds` | `0` | Re-reads the current folder on a cycle; `0` disables it |
-| `sftpAutoReturnToProfiles` | `true` | Returns to the profile view when no SSH session is open any more |
-| `sftpEditorPath` | *(empty)* | Program opened on double-click. Empty, Windows decides |
-| `sftpDeleteDefaultButton` | `cancel` | Which button <kbd>Enter</kbd> activates in the SFTP delete confirmation |
-| `sftpDragOutFolders` | `false` | Allows dragging a *folder* out to the OS, not just a file |
-| `sftpClipboard` | `false` | Copy, cut and paste of files in the SFTP browser, paste of files copied in the system file manager, <kbd>Enter</kbd> and <kbd>Backspace</kbd> navigation |
-| `sftpColumns` | `size`, `date`, `mode` | Columns shown in the SFTP listing |
-| `sftpFoldersFirst` | `true` | Sorts folders before files |
-| `sftpFavorites` | *(empty)* | Favorite remote folders, keyed by profile id |
-| `sftpSortKey` | `name` | Column the listing is sorted on: `name`, `date` or `size` |
-| `sftpSortDescending` | `false` | Sort direction |
-| `sftpDateFormat` | `locale` | How dates are written in the listing: `locale` (Tabby's language), `dmy` (`08/10/2026`) or `iso` (`2026-10-08`); the tooltip adds the time |
-| `sftpShowHidden` | `true` | Shows dot-files |
-| `sftpColumnBorders` | `true` | Column separators in the listing |
-| `sftpZebra` | `true` | Alternating row background |
 
 Your favourites, workspaces, snippets, notes, custom icons and orderings are
 stored under the same key. They are data, not settings, and nothing here
@@ -304,8 +244,7 @@ browsable as a small static site.
 - [miller806](https://github.com/miller806/tabby-better-sidebar-miller), for the
   MIT fork several features were adapted from: lighter event handling, transfer
   progress and session badge, active sessions at the bottom, hiding the imported
-  ~/.ssh/config folder, compact rows, server tags, SFTP copy and paste and the
-  right-hand SFTP column. Thank you!
+  ~/.ssh/config folder, compact rows and server tags. Thank you!
 - [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) — the
   service logo collection (Apache-2.0)
 - [Iconify](https://iconify.design) Material Design Icons and Tabler, and

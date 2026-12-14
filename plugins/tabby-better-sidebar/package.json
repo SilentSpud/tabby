@@ -1,7 +1,7 @@
 {
   "name": "tabby-better-sidebar",
   "version": "1.0.231-nightly.0",
-  "description": "Enhanced connection sidebar for Tabby: a contextual SFTP browser inside the sidebar itself, pinned favorites, live connection status, active sessions, workspaces, SSH tunnels, drag & drop (including dragging remote files out to the OS), a transfer manager, and a custom icon picker.",
+  "description": "Enhanced connection sidebar for Tabby: pinned favorites, live connection status, active sessions, workspaces, SSH tunnels, drag & drop, a transfer manager, and a custom icon picker.",
   "keywords": [
     "tabby-builtin-plugin"
   ],
@@ -18,8 +18,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "lint:i18n": "node scripts/lint-i18n.js",
-    "test": "node --test scripts/test-sftp-clipboard.js"
+    "lint:i18n": "node scripts/lint-i18n.js"
   },
   "dependencies": {
     "dompurify": "^3.4.12",

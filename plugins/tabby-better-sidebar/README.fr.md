@@ -3,9 +3,8 @@
 # 📁 La barre latérale
 
 **La barre latérale de connexions intégrée à Tabby** (`tabby-better-sidebar`) — favoris
-épinglés, statut de connexion en direct, glisser-déposer, et un explorateur
-SFTP contextuel qui vit *dans* la sidebar plutôt que dans un panneau docké à
-part.
+épinglés, statut de connexion en direct, glisser-déposer, espaces de travail et
+tunnels SSH.
 
 [English](README.md) · **Français**
 
@@ -18,8 +17,8 @@ part.
 À l'origine le plugin tiers Better Sidebar, c'est désormais la seule sidebar
 livrée avec Tabby. Elle offre les favoris épinglés, le statut de connexion en direct, le glisser-déposer
 entre dossiers, des espaces de travail nommés, la gestion des tunnels SSH, des
-snippets, des notes, et un explorateur SFTP complet qui occupe l'espace de la
-sidebar et suit l'onglet SSH ayant le focus.
+snippets, des notes et un gestionnaire de transferts. La navigation dans les
+fichiers reste au panneau SFTP de l'onglet SSH.
 
 **Chaque bloc est indépendant, et chacun se désactive** depuis **Paramètres →
 Barre latérale** — si vous n'utilisez jamais les tunnels SSH ni les espaces
@@ -34,9 +33,8 @@ exactement où ils sont, ils cessent simplement d'être affichés.
   optionnel — un aller-retour SFTP chronométré sur le canal de la session
   elle-même, et non un ping ICMP, de sorte qu'il mesure le délai réellement
   ressenti à la frappe
-- **Section « Sessions actives »** en haut, une ligne par volet plutôt que par
-  onglet, avec le temps de connexion, un clic pour donner le focus et un
-  raccourci vers la vue SFTP de cette session
+- **Section « Sessions actives »** sous l'arbre, une ligne par volet plutôt que par
+  onglet, avec le temps de connexion et un clic pour donner le focus
 - **Profils récents** — les cinq derniers lancés, tous types confondus
   (désactivé par défaut)
 - **Glisser-déposer** pour réorganiser — profils et dossiers, y compris déplacer
@@ -92,57 +90,11 @@ favori d'un clic droit, et des SVG personnalisés peuvent être importés
 Les deux grandes collections ne sont chargées qu'**à la première recherche**,
 dans un fichier séparé : elles ne coûtent rien au démarrage.
 
-## 📂 SFTP
+## 📊 Transferts
 
-L'explorateur remplace l'arbre des profils dans l'espace de la sidebar et suit
-l'onglet SSH ayant le focus — chaque onglet se souvient d'où il en était, et la
-vue peut être **figée** sur une session pour cesser de suivre le focus.
-
-- **Colonnes configurables** (taille, date, permissions en octal et en format
-  long, type, extension), tri dossiers d'abord, affichage des fichiers cachés,
-  lignes alternées
-- **Format de date au choix** : celui de la langue de Tabby, jour/mois/année
-  (`08/10/2026`) ou ISO 8601 (`2026-10-08`)
-- **Dossiers favoris, par profil** — le bouton étoile les liste et ajoute ou
-  retire le dossier courant ; un clic ramène au chemin enregistré
-- **Tri par nom, date ou taille** — un clic sur le titre de colonne trie
-  dessus, un second inverse le sens ; date et taille commencent par le plus
-  récent et le plus gros. Aussi dans le menu du clic droit sur l'en-tête, pour
-  une colonne masquée. Le choix est mémorisé
-- **Sélection multiple**, fichiers *et* dossiers, pour supprimer ou déplacer par
-  lot
-- **Chargement par blocs** des listings volumineux
-- **Le double-clic ouvre un fichier dans un éditeur de code**, jamais via
-  l'association de fichiers du système — double-cliquer un exécutable l'édite au
-  lieu de le lancer. L'enregistrement renvoie le fichier automatiquement, après
-  avoir vérifié que la copie distante n'a pas changé entre-temps, et restaure
-  ses permissions. Les liens symboliques sont résolus : c'est la cible qui est
-  éditée, pas le lien
-- **« Ouvrir avec… »** reste disponible, mais seulement depuis le menu contextuel
-- **Créer, renommer et supprimer** des entrées — touche `Suppr` comprise, avec
-  une confirmation HTML dont vous choisissez le bouton par défaut dans les
-  réglages
-- **Déplacer une entrée** en la glissant sur un dossier — un `rename` côté
-  serveur, rien ne transite
-- **Glisser un fichier vers le système** : le téléchargement démarre au dépôt,
-  là où vous l'avez déposé
-- **Copier, couper et coller des fichiers**, en option et désactivé par défaut.
-  <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> et
-  <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd> sous macOS) ou le menu
-  contextuel, dans une session ou d'une session à l'autre, et les fichiers
-  copiés dans votre gestionnaire de fichiers se collent aussi. Un nom déjà pris
-  demande s'il faut garder les deux, écraser (un fichier seulement) ou ignorer.
-  <kbd>Entrée</kbd> ouvre la sélection et <kbd>Retour arrière</kbd> remonte d'un
-  dossier. Sous Windows, l'Explorateur ne transmet à Tabby qu'un fichier copié à
-  la fois. Repris du fork de
-  [miller806](https://github.com/miller806/tabby-better-sidebar-miller)
 - **Gestionnaire de transferts** en bas de la sidebar — progression, vitesse,
-  temps restant estimé et temps écoulé par transfert, contrôle d'arrivée qui
-  signale une copie incomplète à destination, confirmation avant annulation,
-  visible depuis les deux vues, masqué quand il est vide
-- **Rafraîchissement automatique** du listing, optionnel, désactivé par défaut
-- **Retour automatique** à la vue Profils dès qu'aucun onglet n'a plus de
-  session SFTP active
+  temps restant estimé et temps écoulé de chaque transfert du panneau SFTP des
+  onglets SSH, confirmation avant annulation, masqué quand il est vide
 
 ## 📝 Snippets, notes et partage
 
@@ -165,7 +117,7 @@ vue peut être **figée** sur une session pour cesser de suivre le focus.
 
 L'interface suit la langue de Tabby — anglais, plus français, espagnol,
 allemand et chinois simplifié, sur l'ensemble du plugin : arbre des profils,
-menus contextuels, sessions actives et tunnels, explorateur SFTP, dialogues,
+menus contextuels, sessions actives et tunnels, dialogues,
 transferts et onglet de réglages. Toute autre langue retombe sur
 l'anglais.
 
@@ -177,7 +129,7 @@ l'anglais.
   <kbd>Entrée</kbd> ouvre celui en surbrillance dans un nouvel onglet ;
   <kbd>Maj</kbd>+<kbd>Entrée</kbd> l'ouvre dans un écran partagé de l'onglet actif
 - <kbd>Alt</kbd>+<kbd>B</kbd> masque la sidebar et la fait revenir, sans rien
-  fermer — vues SFTP ouvertes, filtre et sélection sont toujours là. Le
+  fermer — filtre et sélection sont toujours là. Le
   raccourci se change dans **Paramètres → Raccourcis**
 - Un onglet **Barre latérale** dans les paramètres de Tabby
 
@@ -217,7 +169,6 @@ sous `sidebarPlus` dans le `config.yaml` de Tabby.
 |---|---|---|
 | `enabled` | `true` | Affiche la sidebar. Éteinte, elle disparaît sans rien désinstaller ; cette page de réglages reste accessible |
 | `showActiveSessions` | `true` | Connexions SSH ouvertes, en haut de la sidebar |
-| `activeSessionsPosition` | `top` | Place des sessions actives, `top` ou `bottom` (sous les profils) |
 | `showRecentProfiles` | `false` | Les cinq profils lancés le plus récemment |
 | `showTunnels` | `true` | Panneau de redirection de ports et badges sur les profils |
 | `showWorkspaces` | `true` | Barre des espaces de travail, au-dessus de la liste |
@@ -229,7 +180,6 @@ sous `sidebarPlus` dans le `config.yaml` de Tabby.
 | `wrapNames` | `false` | Noms longs sur deux lignes au plus, au lieu d'une ligne coupée |
 | `wrapNamesUnlimited` | `false` | Avec `wrapNames` allumé, sans limite de lignes. Le nom s'affiche en entier, quelle que soit sa longueur |
 | `compactRows` | `false` | Lignes de profils et de dossiers moins hautes, retrait réduit. Les icônes et `wrapNames` fonctionnent toujours |
-| `showSftp` | `true` | L'onglet SFTP de la sidebar et son panneau |
 | `showTransfers` | `true` | Gestionnaire de transferts en bas de la sidebar |
 | `showSnippets` | `true` | L'entrée *Snippets* du clic droit et son onglet |
 | `showNotes` | `true` | L'entrée *note* du clic droit et son badge |
@@ -247,22 +197,6 @@ personne ne regarde.
 | `hideImportedSsh` | `false` | Masque de l'arbre et de la recherche le dossier que Tabby importe de `~/.ssh/config`. Ses serveurs restent dans les profils récents, les sessions actives et Épinglés |
 | `workspaceSelectorMode` | `tabs` | Barre des espaces de travail en onglets, ou en liste déroulante |
 | `pingIntervalSeconds` | `0` | Intervalle de la sonde de latence ; `0` la désactive |
-| `sftpPlacement` | `sidebar` | Emplacement de la vue SFTP : `sidebar`, à la place des profils, ou `right`, une colonne à droite de la fenêtre que l'onglet SFTP de la sidebar ouvre et ferme. Sa largeur est gardée par machine |
-| `sftpAutoRefreshSeconds` | `0` | Relit le dossier courant à intervalle régulier ; `0` désactive |
-| `sftpAutoReturnToProfiles` | `true` | Revient à la vue Profils quand plus aucune session SSH n'est ouverte |
-| `sftpEditorPath` | *(vide)* | Programme ouvert au double-clic. Vide, Windows décide |
-| `sftpDeleteDefaultButton` | `cancel` | Bouton activé par <kbd>Entrée</kbd> dans la confirmation de suppression SFTP |
-| `sftpDragOutFolders` | `false` | Autorise le glisser d'un *dossier* vers le système, et pas seulement d'un fichier |
-| `sftpClipboard` | `false` | Copier, couper et coller des fichiers dans l'explorateur SFTP, coller les fichiers copiés dans le gestionnaire de fichiers du système, navigation avec <kbd>Entrée</kbd> et <kbd>Retour arrière</kbd> |
-| `sftpColumns` | `size`, `date`, `mode` | Colonnes affichées dans le listing SFTP |
-| `sftpFoldersFirst` | `true` | Trie les dossiers avant les fichiers |
-| `sftpFavorites` | *(vide)* | Dossiers distants favoris, par identifiant de profil |
-| `sftpSortKey` | `name` | Colonne de tri du listing : `name`, `date` ou `size` |
-| `sftpSortDescending` | `false` | Sens du tri |
-| `sftpDateFormat` | `locale` | Écriture des dates du listing : `locale` (langue de Tabby), `dmy` (`08/10/2026`) ou `iso` (`2026-10-08`) ; l'infobulle ajoute l'heure |
-| `sftpShowHidden` | `true` | Affiche les fichiers commençant par un point |
-| `sftpColumnBorders` | `true` | Séparateurs de colonnes dans le listing |
-| `sftpZebra` | `true` | Fond de ligne alterné |
 
 Vos favoris, espaces de travail, snippets, notes, icônes personnalisées et
 ordres de tri sont rangés sous la même clé. Ce sont des données, pas des
@@ -324,8 +258,7 @@ livré, consultables comme un petit site statique.
   fork sous licence MIT dont plusieurs fonctionnalités sont reprises et
   adaptées : allègement du travail par événement, progression des transferts et
   badge de session, sessions actives en bas, masquage du dossier importé de
-  ~/.ssh/config, lignes compactes, étiquettes sur les serveurs, copier-coller
-  SFTP et colonne SFTP à droite. Merci !
+  ~/.ssh/config, lignes compactes et étiquettes sur les serveurs. Merci !
 - [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) — la
   collection de logos de services (Apache-2.0)
 - [Iconify](https://iconify.design) Material Design Icons et Tabler, ainsi que

@@ -54,60 +54,23 @@
     border: 1px solid var(--theme-secondary);
 }
 
-// Scoped to the plugin's tag for the same reason as the input rule above:
-// this file is global CSS, and `.view-mode-bar` is generic enough to collide.
-.sidebar-plus-tree-host .view-mode-bar {
-    gap: .25rem;
-    margin-bottom: .35rem;
-
-    .view-mode-tab {
-        display: inline-flex;
-        align-items: center;
-        flex: 1 1 0;
-        justify-content: center;
-        padding: .15rem .5rem;
-        border-radius: .2rem;
-        font-size: .75rem;
-        color: inherit;
-        text-decoration: none;
-        background-color: var(--theme-bg-more-2);
-        border: 1px solid var(--theme-secondary);
-
-        &:hover {
-            background-color: var(--theme-secondary);
-        }
-
-        &.active {
-            background-color: var(--theme-primary);
-            color: var(--theme-bg);
-            border-color: var(--theme-primary);
-        }
-    }
-}
-
-// Scoped to the plugin's tag, like the .view-mode-bar rules above: this file
+// Scoped to the plugin's tag, like the input rule above: this file
 // is injected as global CSS, and these class names are generic enough to hit
 // the rest of Tabby otherwise.
 //
 // The row styles are deliberately restated here rather than shared with
 // `.tree-item`: that block is nested inside `.sidebar-plus-tree`, and this
 // section sits *above* it as a sibling, so none of it would apply.
-.sidebar-plus-tree-host .active-sessions {
-    // Like .active-tunnels below: an item of the sidebar's flex column would
-    // otherwise default to `flex-shrink: 1` and be squeezed by the SFTP panel
-    // (`flex-grow-1`) sitting right under it — the box shrinks, its rows don't,
-    // and the overflow lands on top of the panel.
-    flex: 0 0 auto;
-    margin-bottom: .35rem;
-
+// The section headers of the sessions, tunnels and recent profiles. Shared
+// here: nested under one block, they never reached the other two.
+.sidebar-plus-tree-host :is(.active-sessions, .active-tunnels, .recent-profiles) {
     .active-sessions-header {
         display: flex;
         align-items: center;
         padding: .15rem .25rem;
         border-radius: .2rem;
-        font-size: .7rem;
-        text-transform: uppercase;
-        letter-spacing: .03em;
+        font-size: .9rem;
+        font-weight: 600;
         color: var(--theme-secondary-fg);
         text-decoration: none;
         cursor: pointer;
@@ -123,17 +86,27 @@
     }
 
     .active-sessions-count {
-        font-size: .65rem;
-        padding: 0 .3rem;
+        font-size: .8rem;
+        font-weight: 400;
+        padding: 0 .4rem;
         border-radius: .5rem;
         background-color: var(--theme-secondary);
     }
+}
 
-    // Four rows visible, the rest on scroll. The block sits above the SFTP
-    // panel and is not compressible (`flex: 0 0 auto` above), so without a cap
-    // a dozen open sessions would squeeze the panel down to nothing in SFTP
-    // view. The cap is on this wrapper, not on .active-sessions, so the header
-    // and its counter stay visible while the list scrolls under them.
+.sidebar-plus-tree-host .active-sessions {
+    // Like .active-tunnels below: an item of the sidebar's flex column would
+    // otherwise default to `flex-shrink: 1` and be squeezed by the tree
+    // sitting under it — the box shrinks, its rows don't, and the overflow
+    // lands on top of the tree.
+    flex: 0 0 auto;
+    margin-bottom: .35rem;
+
+    // Four rows visible, the rest on scroll. The block is not compressible
+    // (`flex: 0 0 auto` above), so without a cap a dozen open sessions would
+    // squeeze the tree down to nothing. The cap is on this wrapper, not on
+    // .active-sessions, so the header and its counter stay visible while the
+    // list scrolls under them.
     //
     // 7rem = 4 × 1.75rem, the row height fixed just below. Both values move
     // together — a row is .25rem of padding twice plus its 1.25rem line.
@@ -159,10 +132,6 @@
 
         &:hover {
             background-color: var(--theme-secondary);
-
-            .actions {
-                display: flex;
-            }
         }
 
         // The pane currently in view. A left bar rather than a filled
@@ -227,81 +196,29 @@
             width: 15px;
             height: 15px;
         }
-
-        .actions {
-            display: none;
-            position: absolute;
-            right: 0;
-            flex-direction: row;
-            height: 100%;
-            padding: .25rem;
-            background: var(--theme-secondary);
-
-            .action {
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                height: 100%;
-                font-size: .6rem;
-                background-color: var(--theme-bg-more-2);
-                border-radius: .2rem;
-                padding: 0 .34rem;
-
-                &:hover {
-                    background-color: var(--theme-primary);
-                    color: var(--theme-secondary);
-                }
-            }
-        }
     }
 }
 
-// Active sessions at the bottom (`activeSessionsPosition: 'bottom'`, off by
-// default). Taken from the fork of miller806 and adapted. The fork moved the
-// block in the template, but here it keeps its single place and `order: 2`
-// sends it after every other member of the content column. In the profiles
-// view it lands under the tree, in the SFTP view under the panel and the
-// transfers. The footer is outside that column, so it stays below.
-//
-// `margin-top: auto` keeps the block against the bottom when nothing above it
-// grows (the hidden items panel replaces the tree). The block stays
-// `flex: 0 0 auto` as at the top, because a shrinkable block would be squeezed
-// in proportion to the SFTP panel's content height. The 25% cap is what keeps
-// it from eating a short window, and the list scrolls inside it.
-.sidebar-plus-tree-host.sidebar-plus-sessions-bottom .active-sessions {
+// Sessions, tunnels and transfers, under the tree. `order: 2` keeps them last
+// whatever else the column holds, and `margin-top: auto` against the bottom
+// when nothing above grows (the hidden items panel replaces the tree). Capped
+// so a busy session cannot eat a short window; the blocks scroll inside it.
+.sidebar-plus-tree-host .live-blocks {
     order: 2;
-    display: flex;
-    flex-direction: column;
-    max-height: 25%;
-    overflow: hidden;
+    flex: 0 0 auto;
+    max-height: 45%;
+    overflow-y: auto;
     margin-top: auto;
-    margin-bottom: 0;
     padding-top: .25rem;
     border-top: 1px solid var(--theme-secondary);
 
-    .active-sessions-header {
-        flex: 0 0 auto;
+    &:empty {
+        display: none;
     }
 
-    .active-sessions-list {
-        flex: 0 1 auto;
-        min-height: 0;
+    > :last-child {
+        margin-bottom: 0;
     }
-}
-
-// The multi-selection bar floats over the bottom of the content column, which
-// is where the sessions sit in this mode: it covered them and the footer. Here
-// it joins the column instead, just above the sessions (`order: 1`), and the
-// tree, a scroll container, gives up the room it takes.
-.sidebar-plus-tree-host.sidebar-plus-sessions-bottom .selection-bar {
-    position: relative;
-    order: 1;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    flex: 0 0 auto;
-    margin: .25rem 0;
-    box-shadow: none;
 }
 
 .workspace-bar {
@@ -1041,16 +958,10 @@
     }
 }
 
-// Pinned to the bottom of the sidebar rather than left in the flow under the
-// filter bar: at the top it sat between the controls and the tree, pushing the
-// whole tree down by two lines every time a selection existed. Anchored on the
-// <sidebar-plus-tree> tag, which is already position: relative for .grabber.
-// `right` clears the resize grabber so it stays grabbable.
-// Reuses .active-sessions-header/-count from the sessions block above, so the
-// two live-state sections read as one family. Scoped to the plugin's tag —
+// Scoped to the plugin's tag —
 // left unscoped it was global CSS matching any `.active-tunnels` elsewhere in
 // Tabby. Note that most rules in this file are *not* scoped that way: only this
-// one, `sidebar-plus-tree`, `… input`, `… .view-mode-bar`, `… .active-sessions`,
+// one, `sidebar-plus-tree`, `… input`, `… .active-sessions`,
 // `… .grabber` and `… .cdk-drag-placeholder` are. The rest carry class names
 // that appear nowhere in Tabby — checked against the installed app's
 // builtin-plugins, which is how `.grabber` was found to collide in the first
@@ -1155,9 +1066,7 @@
     }
 }
 
-// Reuses .active-sessions-header/-count like .active-tunnels above, for the
-// same "one family" reason — scoped to the plugin's tag, same rationale as
-// the two blocks above it.
+// Scoped to the plugin's tag, same rationale as the blocks above it.
 .sidebar-plus-tree-host .recent-profiles {
     flex: 0 0 auto;
     margin-bottom: .35rem;
@@ -1211,20 +1120,18 @@
     color: var(--theme-primary);
 }
 
+// In the column under the tree, above the live blocks (`order: 1`): floating,
+// it covered them. The tree, a scroll container, gives up the room it takes.
 .selection-bar {
-    position: absolute;
-    left: .5rem;
-    right: .75rem;
-    bottom: .5rem;
-    z-index: 5;
+    position: relative;
+    order: 1;
+    flex: 0 0 auto;
+    margin: .25rem 0;
     padding: .3rem .4rem;
     border-radius: .3rem;
     font-size: .75rem;
     background-color: var(--theme-bg-more-2);
     border-left: 2px solid var(--theme-primary);
-    // It now floats over the bottom of the tree instead of displacing it, so it
-    // needs to read as a layer above rather than as another row.
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
 
     .selection-clear {
         display: flex;

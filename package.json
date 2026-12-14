@@ -20,7 +20,7 @@
     "lint": "eslint .",
     "test": "bun run test:frontend && bun run test:unit && bun run test:ssh-term && bun run test:rust",
     "test:frontend": "vitest run --config frontend/vite.config.ts",
-    "test:unit": "node --import ./scripts/test-register.mjs --test \"plugins/tabby-{terminal,core,plugin-manager,tauri,local}/test/*.test.ts\" \"plugins/tabby-core/test/*.test.mjs\" \"plugins/tabby-auto-sudo-password/test/*.test.{ts,mjs}\" \"plugins/tabby-better-sidebar/scripts/test-*.js\"",
+    "test:unit": "node --import ./scripts/test-register.mjs --test \"plugins/tabby-{terminal,core,plugin-manager,tauri,local}/test/*.test.ts\" \"plugins/tabby-core/test/*.test.mjs\" \"plugins/tabby-auto-sudo-password/test/*.test.{ts,mjs}\"",
     "test:ssh-term": "node --experimental-strip-types --test plugins/tabby-ssh/test/*.test.ts",
     "test:rust": "cargo test --workspace && cargo test --manifest-path crates/tabby-ssh-web/Cargo.toml",
     "docs": "node scripts/build-docs.mjs",

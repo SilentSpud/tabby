@@ -5,7 +5,6 @@ import { mount, Mounted, settle } from '../../../tabby-core/src/ui/test-utils'
 
 vi.mock('../host', () => ({
     SSHTabComponent: class {},
-    SFTPSession: class {},
     BaseTerminalTabComponent: class {},
     SettingsTabProvider: class { getComponentType (): any { return null } },
     PortForwardType: { Local: 'Local', Remote: 'Remote', Dynamic: 'Dynamic' },
@@ -22,7 +21,6 @@ import { IconPickerModal } from './iconPickerModal.component'
 import { SidebarPlusSettingsTab, SidebarPlusSettingsTabComponent, settingsTabRequest } from './settingsTab.component'
 import { SidebarPlusSettingsTabProvider } from '../settings'
 import { SidebarPlusSnippetsService } from '../snippets.service'
-import { SidebarPlusEditorService } from '../editorLauncher.service'
 
 function configStub (sidebarPlus: Record<string, any> = {}) {
     return { store: { sidebarPlus }, save: vi.fn(async () => undefined), changed$: { subscribe: () => ({ unsubscribe () {} }) } }
@@ -47,8 +45,6 @@ const snippetsStub = {
     writeOverride: vi.fn(), writeSetting: vi.fn(),
 }
 
-const editorStub = { editorPath: '', canOpenWith: false, setEditorPath: vi.fn(), pickEditorPath: vi.fn() }
-
 let mounted: Mounted|null = null
 afterEach(() => {
     mounted?.dispose()
@@ -60,7 +56,6 @@ function setup (config = configStub(), extra: any[] = []) {
     mounted = mount(() => <ModalHost />, [
         { provide: ConfigService, useValue: config },
         { provide: SidebarPlusSnippetsService, useValue: snippetsStub },
-        { provide: SidebarPlusEditorService, useValue: editorStub },
         { provide: ProfilesService, useValue: { writeProfile: vi.fn(async () => undefined), writeProfileGroup: vi.fn(async () => undefined) } },
         ...extra,
     ])
@@ -184,7 +179,6 @@ describe('settings page', () => {
         mounted = mount(() => <SidebarPlusSettingsTab />, [
             { provide: ConfigService, useValue: config },
             { provide: SidebarPlusSnippetsService, useValue: snippetsStub },
-            { provide: SidebarPlusEditorService, useValue: editorStub },
         ])
         await settle()
         expect(SidebarPlusSettingsTabComponent.requestedSection).toBeNull()

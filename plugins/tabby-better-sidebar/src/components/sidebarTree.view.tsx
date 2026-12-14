@@ -7,7 +7,6 @@ import {
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { ProfileIcon } from './profileIcon'
 import { dragPreview, toCdkDragDrop } from './dragDrop'
-import { SidebarPlusSftpView } from './sftpPanel.view.tsx'
 import { SidebarPlusTransfers } from './transfers.component.tsx'
 import './sidebarTree.component.scss'
 
@@ -284,7 +283,6 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             'sidebar-plus-compact-rows': ctrl.compactRows,
             'sidebar-plus-wrap-names': ctrl.wrapNames,
             'sidebar-plus-wrap-unlimited': ctrl.wrapNamesUnlimited,
-            'sidebar-plus-sessions-bottom': ctrl.activeSessionsAtBottom,
             'sidebar-plus-mac-inset': ctrl.macInset,
         }]}
         hidden={ctrl.hiddenAttr === null ? undefined : true}
@@ -292,82 +290,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         onClick={preventHash}
     >
         <div class='p-2 sidebar-plus-content d-flex flex-column'>
-            <div class='view-mode-bar d-flex align-items-center'>
-                <Show when={!ctrl.sftpInDock}>
-                    <a class={['view-mode-tab', { active: !ctrl.sftpMode }]} onClick={() => ctrl.setSftpMode(false)} title={t('Profiles')} href='#'>
-                        <div class='nf nf-fw nf-fa-list me-1' />
-                        <span>{t('Profiles')}</span>
-                    </a>
-                </Show>
-                <Show when={ctrl.showSftp && !ctrl.sftpInDock}>
-                    <a class={['view-mode-tab', { active: ctrl.sftpMode }]} onClick={() => ctrl.setSftpMode(true)} title={t('SFTP of the active session')} href='#'>
-                        <div class='nf nf-fw nf-fa-folder_open me-1' />
-                        <span>SFTP</span>
-                    </a>
-                </Show>
-                <Show when={ctrl.sftpInDock}>
-                    <a class={['view-mode-tab', { active: ctrl.sftpDockOpen }]} onClick={() => ctrl.toggleSftpDock()} title={t('Show or hide the SFTP panel')} href='#'>
-                        <div class='nf nf-fw nf-fa-folder_open me-1' />
-                        <span>SFTP</span>
-                    </a>
-                </Show>
-            </div>
 
-            <Show when={ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)}>
-                <div class='active-sessions'>
-                    <a class='active-sessions-header' onClick={() => ctrl.toggleActiveSessions()} href='#'>
-                        <div class={['nf nf-fw me-1', ctrl.activeSessionsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
-                        <span class='me-auto'>{t('Active sessions')}</span>
-                        <span class='active-sessions-count'>{ctrl.activeSessions.length + ctrl.tunnelSessionRows.length}</span>
-                    </a>
-                    <Show when={!ctrl.activeSessionsCollapsed}>
-                        <div class='active-sessions-list'>
-                            <For each={list(ctrl.tunnelSessionRows)}>{row =>
-                                <a class='active-session tunnels-only-session' onClick={e => ctrl.openTunnelSessionTunnels(row, e)} title={row.tooltip} href='#'>
-                                    <span class={['status-dot ms-1', { 'status-dot-connected': row.connected }]} />
-                                    <div class='fw-20'><ProfileIcon class='ms-1' icon={row.icon} color={row.color} /></div>
-                                    <span class='ms-2 me-auto no-wrap item-name'>{row.name}</span>
-                                    <span class='session-uptime no-wrap'>
-                                        <div class='nf nf-fw nf-fa-link me-1' />{row.forwardCount}
-                                    </span>
-                                    <div class='actions'>
-                                        <div class='action' onClick={e => void ctrl.disconnectTunnelSession(row.profileId, e)} title={t('Disconnect')}>
-                                            <div class='nf nf-fw nf-md-power_plug_off' />
-                                        </div>
-                                    </div>
-                                </a>
-                            }</For>
-                            <For each={list(ctrl.activeSessions)}>{session =>
-                                <a
-                                    class={['active-session', { focused: ctrl.w(session).focused }]}
-                                    onClick={e => ctrl.focusSession(session, e)}
-                                    onMouseEnter={() => ctrl.onSessionHover(session, true)}
-                                    onMouseLeave={() => ctrl.onSessionHover(session, false)}
-                                    title={ctrl.sessionTooltip(session)}
-                                    href='#'
-                                >
-                                    <span class={['status-dot ms-1', ctrl.sessionDotClass(session)]} />
-                                    <div class='fw-20'><ProfileIcon class='ms-1' icon={ctrl.w(session).icon} color={session.color} /></div>
-                                    <span class='ms-2 me-auto no-wrap item-name'>{ctrl.w(session).name}</span>
-                                    <Show when={!ctrl.w(session).transferCount}>
-                                        <span class='session-uptime no-wrap'>{ctrl.sessionUptime(session)}</span>
-                                    </Show>
-                                    <Show when={ctrl.w(session).transferCount}>
-                                        <span class='session-transfer no-wrap'>{ctrl.w(session).transferLabel}</span>
-                                    </Show>
-                                    <div class='actions'>
-                                        <div class='action' onClick={e => ctrl.openSessionSftp(session, e)} title={t('Open the SFTP of this session')}>
-                                            <div class='nf nf-fw nf-fa-folder_open' />
-                                        </div>
-                                    </div>
-                                </a>
-                            }</For>
-                        </div>
-                    </Show>
-                </div>
-            </Show>
-
-            <Show when={ctrl.showRecentProfiles && !ctrl.sftpMode && ctrl.recentProfiles.length}>
+            <Show when={ctrl.showRecentProfiles && ctrl.recentProfiles.length}>
                 <div class='recent-profiles'>
                     <a class='active-sessions-header' onClick={() => ctrl.toggleRecentProfiles()} href='#'>
                         <div class={['nf nf-fw me-1', ctrl.recentProfilesCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
@@ -387,72 +311,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            <Show when={ctrl.showTunnels && !ctrl.sftpMode && ctrl.activeTunnels.length}>
-                <div class='active-tunnels'>
-                    <a class='active-sessions-header' onClick={() => ctrl.toggleActiveTunnels()} href='#'>
-                        <div class={['nf nf-fw me-1', ctrl.activeTunnelsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
-                        <span class='me-auto'>{t('Active tunnels')}</span>
-                        <span class='active-sessions-count'>{ctrl.activeTunnels.length}</span>
-                    </a>
-                    <Show when={!ctrl.activeTunnelsCollapsed}>
-                        <div>
-                            <For each={list(ctrl.activeTunnels)}>{(tunnel, i) => <>
-                                <a
-                                    class={['active-tunnel', { 'tunnel-waiting': tunnel.state === 'waiting', 'tunnel-lost': tunnel.state === 'lost' }]}
-                                    onClick={e => ctrl.toggleTunnelDetails(i(), e)}
-                                    title={tunnel.tooltip}
-                                    href='#'
-                                >
-                                    <div class={['nf nf-fw ms-1 tunnel-icon', {
-                                        'nf-fa-link': tunnel.state === 'live',
-                                        'nf-fa-rotate': tunnel.state === 'waiting',
-                                        'nf-fa-link_slash': tunnel.state === 'lost',
-                                    }]} />
-                                    <span class='ms-2 me-auto no-wrap item-name'>{tunnel.label}</span>
-                                    <Show when={tunnel.state === 'waiting'}><span class='tunnel-state'>{t('resuming…')}</span></Show>
-                                    <Show when={tunnel.state === 'lost'}><span class='tunnel-state'>{t('not restored')}</span></Show>
-                                    <span class='tunnel-session no-wrap'>{tunnel.sessionName}</span>
-                                    <div class='actions'>
-                                        <Show when={tunnel.url}>
-                                            <div class='action' onClick={e => ctrl.openTunnelUrl(tunnel, e)} title={t('Open {url} in the browser', { url: tunnel.url })}>
-                                                <div class='nf nf-fw nf-fa-arrow_up_right_from_square' />
-                                            </div>
-                                        </Show>
-                                        <Show when={tunnel.tab} fallback={
-                                            <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Edit the profile tunnels')}>
-                                                <div class='nf nf-fw nf-fa-pen' />
-                                            </div>
-                                        }>
-                                            <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Go to the session')}>
-                                                <div class='nf nf-fw nf-fa-terminal' />
-                                            </div>
-                                        </Show>
-                                    </div>
-                                </a>
-                                <Show when={ctrl.expandedTunnelIndex === i()}>
-                                    <div class='tunnel-details'><div class='no-wrap'>{tunnel.detail}</div></div>
-                                </Show>
-                            </>}</For>
-                        </div>
-                    </Show>
-                </div>
-            </Show>
-
-            {/* Hidden, not removed, when the tree shows: the SFTP panels are cached (see sftpPanel.component.ts) */}
-            <Show when={ctrl.showSftp && !ctrl.sftpInDock}>
-                <SidebarPlusSftpView
-                    class={['flex-grow-1', ctrl.sftpMode ? '' : 'd-none'].join(' ')}
-                    active={ctrl.sftpMode}
-                    onClosed={() => ctrl.setSftpMode(false)}
-                    api={panel => ctrl.$quiet(() => { ctrl.sftpPanel = panel })}
-                />
-            </Show>
-
-            <Show when={ctrl.showTransfers && !ctrl.transfersInDock}>
-                <SidebarPlusTransfers />
-            </Show>
-
-            <Show when={!ctrl.sftpMode && (ctrl.showActiveToggle || (ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'tabs'))}>
+            <Show when={ctrl.showActiveToggle || (ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'tabs')}>
                 <div class='workspace-bar d-flex align-items-center flex-wrap'>
                     <Show when={ctrl.showActiveToggle}>
                         <a class={['workspace-tab workspace-tab-active-only', { active: ctrl.activeOnly }]} onClick={() => ctrl.toggleActiveOnly()} title={t('Only the profiles with an open tab')} href='#'>
@@ -482,7 +341,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            <Show when={ctrl.showWorkspaces && !ctrl.sftpMode && ctrl.workspaceSelectorMode === 'dropdown'}>
+            <Show when={ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'dropdown'}>
                 <a class='workspace-bar-compact d-flex align-items-center' onClick={e => ctrl.openWorkspaceSwitcher(e)} title={ctrl.activeWorkspace?.name ?? t('All')} href='#'>
                     <Show when={ctrl.activeWorkspace?.icon}><ProfileIcon class='me-1' icon={ctrl.activeWorkspace?.icon} /></Show>
                     <span class='me-auto no-wrap'>{ctrl.activeWorkspace?.name ?? t('All')}</span>
@@ -493,7 +352,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </a>
             </Show>
 
-            <Show when={ctrl.showFilter && !ctrl.sftpMode}>
+            <Show when={ctrl.showFilter}>
                 <div class='d-flex align-items-center gap-1 mb-1'>
                     <input
                         ref={el => ctrl.$quiet(() => { ctrl.filterInput = { nativeElement: el } })}
@@ -523,7 +382,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            <Show when={(ctrl.selectionActive || ctrl.selectionNotice) && !ctrl.sftpMode}>
+            <Show when={(ctrl.selectionActive || ctrl.selectionNotice)}>
                 <div class='selection-bar'>
                     <Show when={ctrl.selectionNotice} fallback={<>
                         <div class='d-flex align-items-center'>
@@ -542,7 +401,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            <Show when={ctrl.showHiddenPanel && !ctrl.sftpMode}>
+            <Show when={ctrl.showHiddenPanel}>
                 <div class='hidden-items-panel'>
                     <Show when={!ctrl.hiddenGroupsInWorkspace.length && !ctrl.hiddenProfilesInWorkspace.length}>
                         <div class='text-muted small'>{t('No hidden items in this workspace.')}</div>
@@ -564,7 +423,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            <Show when={!ctrl.showHiddenPanel && !ctrl.sftpMode}>
+            <Show when={!ctrl.showHiddenPanel}>
                 <div
                     class='sidebar-plus-tree h-100'
                     ref={el => ctrl.$quiet(() => { ctrl.treeScroll = { nativeElement: el } })}
@@ -586,6 +445,111 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </div>
                 </div>
             </Show>
+
+            {/* Live state, under the tree: what is open now rather than what can be opened */}
+            <div class='live-blocks'>
+                <Show when={ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)}>
+                    <div class='active-sessions'>
+                        <a class='active-sessions-header' onClick={() => ctrl.toggleActiveSessions()} href='#'>
+                            <div class={['nf nf-fw me-1', ctrl.activeSessionsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
+                            <span class='me-auto'>{t('Active sessions')}</span>
+                            <span class='active-sessions-count'>{ctrl.activeSessions.length + ctrl.tunnelSessionRows.length}</span>
+                        </a>
+                        <Show when={!ctrl.activeSessionsCollapsed}>
+                            <div class='active-sessions-list'>
+                                <For each={list(ctrl.tunnelSessionRows)}>{row =>
+                                    <a class='active-session tunnels-only-session' onClick={e => ctrl.openTunnelSessionTunnels(row, e)} title={row.tooltip} href='#'>
+                                        <span class={['status-dot ms-1', { 'status-dot-connected': row.connected }]} />
+                                        <div class='fw-20'><ProfileIcon class='ms-1' icon={row.icon} color={row.color} /></div>
+                                        <span class='ms-2 me-auto no-wrap item-name'>{row.name}</span>
+                                        <span class='session-uptime no-wrap'>
+                                            <div class='nf nf-fw nf-fa-link me-1' />{row.forwardCount}
+                                        </span>
+                                        <div class='actions'>
+                                            <div class='action' onClick={e => void ctrl.disconnectTunnelSession(row.profileId, e)} title={t('Disconnect')}>
+                                                <div class='nf nf-fw nf-md-power_plug_off' />
+                                            </div>
+                                        </div>
+                                    </a>
+                                }</For>
+                                <For each={list(ctrl.activeSessions)}>{session =>
+                                    <a
+                                        class={['active-session', { focused: ctrl.w(session).focused }]}
+                                        onClick={e => ctrl.focusSession(session, e)}
+                                        onMouseEnter={() => ctrl.onSessionHover(session, true)}
+                                        onMouseLeave={() => ctrl.onSessionHover(session, false)}
+                                        title={ctrl.sessionTooltip(session)}
+                                        href='#'
+                                    >
+                                        <span class={['status-dot ms-1', ctrl.sessionDotClass(session)]} />
+                                        <div class='fw-20'><ProfileIcon class='ms-1' icon={ctrl.w(session).icon} color={session.color} /></div>
+                                        <span class='ms-2 me-auto no-wrap item-name'>{ctrl.w(session).name}</span>
+                                        <Show when={!ctrl.w(session).transferCount}>
+                                            <span class='session-uptime no-wrap'>{ctrl.sessionUptime(session)}</span>
+                                        </Show>
+                                        <Show when={ctrl.w(session).transferCount}>
+                                            <span class='session-transfer no-wrap'>{ctrl.w(session).transferLabel}</span>
+                                        </Show>
+                                    </a>
+                                }</For>
+                            </div>
+                        </Show>
+                    </div>
+                </Show>
+                <Show when={ctrl.showTunnels && ctrl.activeTunnels.length}>
+                    <div class='active-tunnels'>
+                        <a class='active-sessions-header' onClick={() => ctrl.toggleActiveTunnels()} href='#'>
+                            <div class={['nf nf-fw me-1', ctrl.activeTunnelsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
+                            <span class='me-auto'>{t('Active tunnels')}</span>
+                            <span class='active-sessions-count'>{ctrl.activeTunnels.length}</span>
+                        </a>
+                        <Show when={!ctrl.activeTunnelsCollapsed}>
+                            <div>
+                                <For each={list(ctrl.activeTunnels)}>{(tunnel, i) => <>
+                                    <a
+                                        class={['active-tunnel', { 'tunnel-waiting': tunnel.state === 'waiting', 'tunnel-lost': tunnel.state === 'lost' }]}
+                                        onClick={e => ctrl.toggleTunnelDetails(i(), e)}
+                                        title={tunnel.tooltip}
+                                        href='#'
+                                    >
+                                        <div class={['nf nf-fw ms-1 tunnel-icon', {
+                                            'nf-fa-link': tunnel.state === 'live',
+                                            'nf-fa-rotate': tunnel.state === 'waiting',
+                                            'nf-fa-link_slash': tunnel.state === 'lost',
+                                        }]} />
+                                        <span class='ms-2 me-auto no-wrap item-name'>{tunnel.label}</span>
+                                        <Show when={tunnel.state === 'waiting'}><span class='tunnel-state'>{t('resuming…')}</span></Show>
+                                        <Show when={tunnel.state === 'lost'}><span class='tunnel-state'>{t('not restored')}</span></Show>
+                                        <span class='tunnel-session no-wrap'>{tunnel.sessionName}</span>
+                                        <div class='actions'>
+                                            <Show when={tunnel.url}>
+                                                <div class='action' onClick={e => ctrl.openTunnelUrl(tunnel, e)} title={t('Open {url} in the browser', { url: tunnel.url })}>
+                                                    <div class='nf nf-fw nf-fa-arrow_up_right_from_square' />
+                                                </div>
+                                            </Show>
+                                            <Show when={tunnel.tab} fallback={
+                                                <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Edit the profile tunnels')}>
+                                                    <div class='nf nf-fw nf-fa-pen' />
+                                                </div>
+                                            }>
+                                                <div class='action' onClick={e => ctrl.focusTunnelSession(tunnel, e)} title={t('Go to the session')}>
+                                                    <div class='nf nf-fw nf-fa-terminal' />
+                                                </div>
+                                            </Show>
+                                        </div>
+                                    </a>
+                                    <Show when={ctrl.expandedTunnelIndex === i()}>
+                                        <div class='tunnel-details'><div class='no-wrap'>{tunnel.detail}</div></div>
+                                    </Show>
+                                </>}</For>
+                            </div>
+                        </Show>
+                    </div>
+                </Show>
+                <Show when={ctrl.showTransfers}>
+                    <SidebarPlusTransfers />
+                </Show>
+            </div>
         </div>
 
         <div class={['grabber', { resizing: ctrl.panelIsResizing }]} onMouseDown={e => ctrl.startResize(e)} />

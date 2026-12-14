@@ -126,82 +126,11 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // icon the user wants permanently at hand cannot live there.
             favoriteIcons: [] as string[],
             groupOrder: {} as Record<string, string[]>,
-            // Ids of the optional SFTP browser columns, in display order —
-            // the name column is always shown and never listed here. See
-            // SidebarPlusSftpBrowserComponent.AVAILABLE_COLUMNS for the ids.
-            sftpColumns: ['size', 'date', 'mode'] as string[],
-            // Editor a double-clicked remote file opens in — never the OS
-            // association, which would *run* an executable instead of editing
-            // it. Empty until the first double-click asks for one (or the
-            // settings tab sets it). Prefixed like its SFTP siblings above.
-            sftpEditorPath: '',
-            // Which button of the SFTP delete confirmation holds the focus,
-            // i.e. what `Entrée` triggers. Defaults to the non-destructive
-            // answer: a confirmation whose default is "yes" deletes on a reflex
-            // Entrée, and this one has no undo. 'confirm' is opt-in, from the
-            // settings tab, and makes Suppr puis Entrée a single gesture.
-            sftpDeleteDefaultButton: 'cancel' as 'confirm'|'cancel',
-            // Whether a directory can be dragged out to the OS. Off by
-            // default: `startDrag()` needs the whole tree on disk first, so the
-            // gesture appears to do nothing while it downloads — with no
-            // progress and no way to cancel. Files are always draggable.
-            sftpDragOutFolders: false,
-            // Copy, cut and paste of files in the SFTP browser (keyboard and
-            // context menus), Enter and Backspace navigation, and the paste of
-            // files copied in the file manager of the system. Off by default, because
-            // once on, a click in the panel takes the keyboard away from the
-            // terminal, which an existing user must not discover by surprise.
-            sftpClipboard: false,
-            // Seconds between two automatic reloads of the SFTP listing, 0 to
-            // disable. Off by default: SFTP has no change notification, so a
-            // refresh is a full readdir, which is not free on a large
-            // directory.
-            sftpAutoRefreshSeconds: 0,
-            // Whether the sidebar leaves the SFTP view for the profile tree on
-            // its own once no SSH tab anywhere in the app — splits included —
-            // still holds a live session, including from the panel's waiting
-            // placeholder (no tab bound at all). On by default: a stale SFTP
-            // view with nothing left to browse is not a state worth defending
-            // as a user choice. See SidebarPlusSftpComponent.sync() for the
-            // trigger itself, and the grace period it deliberately does not
-            // shortcut.
-            sftpAutoReturnToProfiles: true,
             // Seconds between two latency probes of each live SSH session, 0 to
-            // disable. Off by default, like the SFTP auto-refresh above and for
-            // a comparable reason: a probe is a real request sent to a real
+            // disable. Off by default: a probe is a real request sent to a real
             // server, so it is opt-in rather than something the plugin starts
             // doing on its own. See ping.service.ts for what is measured.
             pingIntervalSeconds: 0,
-            // Display toggles of the SFTP browser's header menu.
-            sftpFoldersFirst: true,
-            sftpShowHidden: true,
-            sftpColumnBorders: true,
-            sftpZebra: true,
-            // Favorite remote folders of the SFTP browser, keyed by profile
-            // id: a path means nothing outside the server it lives on. The
-            // whole record is copied and reassigned on every change — a
-            // nested object mutated in place does not persist (piège #23).
-            sftpFavorites: {} as Record<string, string[]>,
-            // Sort order of the SFTP listing: which column, and which way.
-            // Two flat keys rather than one `{ key, descending }` object —
-            // a nested object mutated in place does not persist (piège #23).
-            // Name ascending by default, i.e. what the listing always did
-            // before sorting became a choice. See sortBy() in the browser for
-            // the per-column default direction on the first click.
-            sftpSortKey: 'name' as 'name'|'date'|'size',
-            sftpSortDescending: false,
-            // How the date column and the row tooltip write a date: 'locale'
-            // follows Tabby's language (what the panel always did), 'dmy' is
-            // 08/10/2026 and 'iso' 2026-10-08 whatever the language. Display
-            // only — sorting reads the timestamp. See src/sftpDate.ts.
-            sftpDateFormat: 'locale' as 'locale'|'dmy'|'iso',
-            // Where the SFTP view lives. 'sidebar' puts it in place of the
-            // profile tree, as it always did. 'right' puts it in a full-height
-            // column docked on the right of the window (sftpDock.component.ts),
-            // the profile tree staying in the sidebar. 'sidebar' by default,
-            // so nothing changes for an existing configuration. See
-            // sftpView.service.ts.
-            sftpPlacement: 'sidebar' as 'sidebar'|'right',
             // Hides Tabby's own transfers button and dropdown from the tab bar,
             // the plugin's own panel showing the same transfers and more. On by
             // default: left visible, the native dropdown *opens by itself* on
@@ -233,11 +162,6 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // never persists (piège #23), and every key must be declared here
             // to survive a restart at all (piège #16).
             showActiveSessions: true,
-            // Where the active sessions block sits. 'top' is the layout the
-            // plugin always had, so it stays the default. 'bottom' moves the
-            // block under the profiles (or under the SFTP panel), right above
-            // the footer. Taken from the fork of miller806.
-            activeSessionsPosition: 'top' as 'top'|'bottom',
             // The MRU trail itself lives in localStorage
             // (sidebarPlusRecentProfiles — see SidebarPlusTreeComponent), not
             // here: it is per-machine usage, the same reasoning as
@@ -253,7 +177,6 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // on starts recording; the block appears once something is on it.
             showRecentProfiles: false,
             showTunnels: true,
-            showSftp: true,
             showTransfers: true,
             showWorkspaces: true,
             // How `.workspace-bar` itself is shown once showWorkspaces is on:

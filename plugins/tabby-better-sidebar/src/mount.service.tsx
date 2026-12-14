@@ -2,29 +2,24 @@ import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { AppChromeService, AppService, ConfigService, Injectable, NotificationsService, useService, type AppRootSlot } from 'tabby-core'
 import { SidebarTreeView } from './components/sidebarTree.view'
-import { SidebarPlusSftpDock } from './components/sftpDock.component'
-import { checkHost, hostSupports } from './hostCompat'
+import { checkHost } from './hostCompat'
 import { SidebarPlusI18nService } from './i18n'
 import { ReactiveController } from './reactive'
-import { SidebarPlusSftpPanelCacheService } from './sftpPanelCache.service'
-import { SidebarPlusSftpViewService } from './sftpView.service'
 import { SidebarPlusVisibilityService } from './visibility.service'
 
 /**
- * Decides whether the sidebar and the right-hand SFTP dock are shown.
+ * Decides whether the sidebar is shown.
  *
- * tabby-core's AppRoot renders both through APP_ROOT_SLOT (`SIDEBAR_SLOT`
- * and `SFTP_DOCK_SLOT` below, registered in index.ts): the slots stay
- * mounted for the app's lifetime and show their content while `treeOn` /
- * `dockOn` say so. Tabby's own transfers menu is hidden through
- * AppChromeService while the sidebar shows the transfers itself.
+ * tabby-core's AppRoot renders it through APP_ROOT_SLOT (`SIDEBAR_SLOT`
+ * below, registered in index.ts): the slot stays mounted for the app's
+ * lifetime and shows its content while `treeOn` says so. Tabby's own
+ * transfers menu is hidden through AppChromeService while the sidebar shows
+ * the transfers itself.
  */
 @Injectable({ providedIn: 'root' })
 export class SidebarPlusMountService extends ReactiveController {
     /** Whether the sidebar is rendered (plugin enabled, host usable). */
     treeOn = false
-    /** Whether the right-hand SFTP dock is rendered (`sftpPlacement: 'right'`). */
-    dockOn = false
 
     /** Whether the host failed a precondition that leaves nothing to mount. */
     private hostFatal = false
@@ -39,8 +34,6 @@ export class SidebarPlusMountService extends ReactiveController {
         private chrome: AppChromeService,
         private i18n: SidebarPlusI18nService,
         private visibility: SidebarPlusVisibilityService,
-        private sftpView: SidebarPlusSftpViewService,
-        private sftpPanels: SidebarPlusSftpPanelCacheService,
     ) {
         super()
         this.app.ready$.subscribe(() => {
@@ -89,19 +82,9 @@ export class SidebarPlusMountService extends ReactiveController {
         this.treeOn = enabled
 
         const sp = this.config.store.sidebarPlus
-        const sftpOn = enabled && (sp?.showSftp ?? true) && hostSupports('sftp-panel')
-        this.dockOn = sftpOn && this.sftpView.inDock
-        // The SFTP browsers outlive their host (sidebar or dock) so that a
-        // change of placement reuses them. Switching the view or the plugin
-        // off is the moment they are released.
-        if (!sftpOn) {
-            this.sftpView.hide()
-            this.sftpPanels.destroyAll()
-        }
         // Hiding Tabby's own transfers menu is only defensible while we show
         // those transfers ourselves.
-        const panelShown = (sp?.showSftp ?? true) && (sp?.showTransfers ?? true)
-        this.chrome.hideNativeTransfers = enabled && panelShown && (sp?.hideNativeTransfersMenu ?? true)
+        this.chrome.hideNativeTransfers = enabled && (sp?.showTransfers ?? true) && (sp?.hideNativeTransfersMenu ?? true)
     }
 }
 
@@ -112,15 +95,5 @@ function SidebarSlot (): JSX.Element {
     </Show>
 }
 
-function SftpDockSlot (): JSX.Element {
-    const mount = useService(SidebarPlusMountService)
-    return <Show when={mount.dockOn}>
-        <SidebarPlusSftpDock />
-    </Show>
-}
-
 /** The sidebar, left of the tab area */
 export const SIDEBAR_SLOT: AppRootSlot = { id: 'sidebar-plus-tree', position: 'start', component: SidebarSlot }
-
-/** The right-hand SFTP dock, right of the tab area */
-export const SFTP_DOCK_SLOT: AppRootSlot = { id: 'sidebar-plus-sftp-dock', position: 'end', component: SftpDockSlot, weight: 10 }

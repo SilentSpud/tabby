@@ -9,7 +9,6 @@ import { mount, Mounted, settle } from '../../../tabby-core/src/ui/test-utils'
 
 vi.mock('../host', () => ({
     SSHTabComponent: class {},
-    SFTPSession: class {},
     BaseTerminalTabComponent: class {},
     SettingsTabProvider: class { getComponentType (): any { return null } },
     PortForwardType: { Local: 'Local', Remote: 'Remote', Dynamic: 'Dynamic' },
@@ -20,7 +19,6 @@ vi.mock('../host', () => ({
 import { SidebarTreeView } from './sidebarTree.view'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { SidebarPlusMountService } from '../mount.service'
-import { SidebarPlusSftpViewService } from '../sftpView.service'
 import { SSHTunnelSessionsService } from '../host'
 
 /** Seeded tree: Prod (web-1, db-1) > Nested (deep-1); Staging (stage-1). */
@@ -281,8 +279,7 @@ describe('SidebarPlusMountService', () => {
         ])
         const service = mounted.injector.get(SidebarPlusMountService)
         const chrome = mounted.injector.get(AppChromeService)
-        const view = mounted.injector.get(SidebarPlusSftpViewService)
-        return { config, app, service, chrome, view }
+        return { config, app, service, chrome }
     }
 
     it('shows the tree and hides the native transfers menu by default, once ready', async () => {
@@ -292,12 +289,11 @@ describe('SidebarPlusMountService', () => {
         app.ready$.complete()
         await settle()
         expect(service.treeOn).toBe(true)
-        expect(service.dockOn).toBe(false)
         expect(chrome.hideNativeTransfers).toBe(true)
     })
 
-    it('follows config changes: disabled, transfers shown natively, SFTP on the right', async () => {
-        const { app, config, service, chrome, view } = setupMount({})
+    it('follows config changes: disabled, transfers shown natively', async () => {
+        const { app, config, service, chrome } = setupMount({})
         app.ready$.next()
         app.ready$.complete()
         await settle()
@@ -310,13 +306,10 @@ describe('SidebarPlusMountService', () => {
         config.store.sidebarPlus.enabled = false
         config.changed$.next()
         expect(service.treeOn).toBe(false)
-        expect(service.dockOn).toBe(false)
 
         config.store.sidebarPlus.enabled = true
-        config.store.sidebarPlus.sftpPlacement = 'right'
         config.changed$.next()
         expect(service.treeOn).toBe(true)
-        expect(service.dockOn).toBe(view.inDock)
     })
 
     it('treeOn is reactive for the slot', async () => {

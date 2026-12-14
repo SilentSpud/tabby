@@ -2,9 +2,8 @@ import corePlugin, { APP_ROOT_SLOT, ConfigProvider, definePlugin, HotkeyProvider
 
 import { SidebarPlusConfigProvider } from './configProvider'
 import { SidebarPlusSettingsTabProvider } from './settings'
-import { SFTP_DOCK_SLOT, SIDEBAR_SLOT, SidebarPlusMountService } from './mount.service'
+import { SIDEBAR_SLOT, SidebarPlusMountService } from './mount.service'
 import { SidebarPlusHotkeyProvider, SidebarPlusHotkeyService } from './hotkeys'
-import { SidebarPlusTempFilesService } from './tempFiles.service'
 import { SidebarPlusI18nService } from './i18n'
 import { SettingsTabProvider } from './host'
 
@@ -21,15 +20,12 @@ export default definePlugin({
         { provide: SettingsTabProvider, useClass: SidebarPlusSettingsTabProvider, multi: true },
         { provide: HotkeyProvider, useClass: SidebarPlusHotkeyProvider, multi: true },
         { provide: APP_ROOT_SLOT, useValue: SIDEBAR_SLOT, multi: true },
-        { provide: APP_ROOT_SLOT, useValue: SFTP_DOCK_SLOT, multi: true },
     ],
     bootstrap (injector) {
         // Instantiated for their constructors' work: translations, the hotkey
-        // stream, purging what earlier runs left in the temp directory, and
-        // deciding what the app root slots show once the app is ready.
+        // stream, and deciding what the app root slot shows once the app is ready.
         injector.get(SidebarPlusI18nService).install()
         injector.get(SidebarPlusHotkeyService)
-        injector.get(SidebarPlusTempFilesService)
         injector.get(SidebarPlusMountService)
     },
 })

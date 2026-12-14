@@ -12,9 +12,6 @@ declare module '@solidjs/web/jsx-runtime' {
     namespace JSX {
         interface IntrinsicElements {
             'sidebar-plus-tree': Tag
-            'sidebar-plus-sftp': Tag
-            'sidebar-plus-sftp-browser': Tag
-            'sidebar-plus-sftp-dock': Tag
             'sidebar-plus-transfers': Tag
         }
     }

@@ -8,9 +8,7 @@
 // below are deliberately the same as the tree's, so the three section headers
 // still read as one family — but they are stated here, where they apply.
 sidebar-plus-transfers {
-    // Not compressible: this block sits under the SFTP panel, which is
-    // flex-grow-1 and would otherwise squeeze it to nothing (same reason as
-    // .active-sessions).
+    // Not compressible, for the same reason as .active-sessions.
     flex: 0 0 auto;
     display: block;
     margin-top: .35rem;
@@ -23,9 +21,8 @@ sidebar-plus-transfers {
         gap: .35rem;
         padding: .15rem .25rem;
         border-radius: .2rem;
-        font-size: .7rem;
-        text-transform: uppercase;
-        letter-spacing: .03em;
+        font-size: .9rem;
+        font-weight: 600;
         color: var(--theme-secondary-fg);
         text-decoration: none;
         cursor: pointer;
@@ -45,13 +42,12 @@ sidebar-plus-transfers {
     // count is worth a glance.
     .transfers-count {
         flex: 0 0 auto;
-        font-size: .65rem;
+        font-size: .8rem;
         line-height: 1.1;
-        padding: .05rem .35rem;
+        font-weight: 400;
+        padding: .05rem .45rem;
         border-radius: .6rem;
         background-color: var(--theme-secondary);
-        text-transform: none;
-        letter-spacing: 0;
 
         &.active {
             background-color: var(--theme-primary, #0d6efd);
