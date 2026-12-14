@@ -531,12 +531,14 @@ export class XTermFrontend extends Frontend {
 
         // The bundled Nerd Font fallback only downloads once something asks for it; glyphs drawn before
         // then were cached by the WebGL atlas as missing
-        document.fonts?.load(`16px "${NERD_FONT_MONO_FAMILY}"`).then(faces => {
-            if (faces.length && !this.disposed) {
-                this.webGLAddon?.clearTextureAtlas()
-                this.xterm.refresh(0, this.xterm.rows - 1)
-            }
-        }, () => null)
+        if (this.configService.store.terminal.nerdFontSymbols !== false) {
+            document.fonts?.load(`16px "${NERD_FONT_MONO_FAMILY}"`).then(faces => {
+                if (faces.length && !this.disposed) {
+                    this.webGLAddon?.clearTextureAtlas()
+                    this.xterm.refresh(0, this.xterm.rows - 1)
+                }
+            }, () => null)
+        }
 
         // Work around font loading bugs
         await new Promise(resolve => setTimeout(resolve, this.hostApp.platform === Platform.Web ? 1000 : 0))

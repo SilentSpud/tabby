@@ -43,4 +43,9 @@ describe('getCSSFontFamily', () => {
         const families = getCSSFontFamily({ terminal: { font: 'Fira Code', fallbackFont: 'Noto Sans Mono' } })
         expect(families).toBe(`"Fira Code", "Noto Sans Mono", "${NERD_FONT_MONO_FAMILY}", "monospace-fallback", "monospace"`)
     })
+
+    it('leaves the bundled Nerd Font out when switched off', () => {
+        const families = getCSSFontFamily({ terminal: { font: 'Fira Code', fallbackFont: null, nerdFontSymbols: false } })
+        expect(families).toBe('"Fira Code", "monospace-fallback", "monospace"')
+    })
 })

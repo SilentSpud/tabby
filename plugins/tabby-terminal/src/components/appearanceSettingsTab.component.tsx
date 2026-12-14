@@ -133,6 +133,13 @@ export function AppearanceSettingsTab (): JSX.Element {
 
             <FormLine title={t('Minimum contrast ratio')}>{numberInput('minimumContrastRatio', { min: 1, max: 21, step: 0.5 })}</FormLine>
 
+            <ToggleLine
+                title={t('Nerd Font symbols')}
+                description={t('Draws Nerd Font icons without a patched font')}
+                checked={terminal().nerdFontSymbols !== false}
+                onChange={v => { terminal().nerdFontSymbols = v; save() }}
+            />
+
             <FormLine title={t('Fallback font')} description={t('A second font family used to display characters missing in the main font')}>
                 <FontInput fonts={fonts()} value={terminal().fallbackFont} onChange={v => { terminal().fallbackFont = v; save() }} />
             </FormLine>

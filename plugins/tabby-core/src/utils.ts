@@ -26,7 +26,9 @@ export function getCSSFontFamily (config: any): string {
         fonts.push(config.terminal.fallbackFont)
     }
     // Bundled, so prompts and TUIs drawing Nerd Font glyphs work without a patched font installed
-    fonts.push(NERD_FONT_MONO_FAMILY)
+    if (config.terminal.nerdFontSymbols !== false) {
+        fonts.push(NERD_FONT_MONO_FAMILY)
+    }
     fonts.push('monospace-fallback')
     fonts.push('monospace')
     fonts = fonts.map(x => `"${x}"`)

@@ -21,6 +21,7 @@ export class TerminalConfigProvider extends ConfigProvider {
             fontWeight: 400,
             fontWeightBold: 700,
             fallbackFont: null,
+            nerdFontSymbols: true,
             linePadding: 0,
             bell: 'off',
             bellFlashFrame: false,
