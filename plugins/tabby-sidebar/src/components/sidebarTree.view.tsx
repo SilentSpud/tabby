@@ -291,26 +291,6 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     >
         <div class='p-2 sidebar-plus-content d-flex flex-column'>
 
-            <Show when={ctrl.showRecentProfiles && ctrl.recentProfiles.length}>
-                <div class='recent-profiles'>
-                    <a class='active-sessions-header' onClick={() => ctrl.toggleRecentProfiles()} href='#'>
-                        <div class={['nf nf-fw me-1', ctrl.recentProfilesCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
-                        <span class='me-auto'>{t('Recently launched')}</span>
-                        <span class='active-sessions-count'>{ctrl.recentProfiles.length}</span>
-                    </a>
-                    <Show when={!ctrl.recentProfilesCollapsed}>
-                        <div>
-                            <For each={ctrl.recentProfiles}>{profile =>
-                                <a class='recent-profile' onClick={e => ctrl.launchRecentProfile(profile, e)} title={profile.name} href='#'>
-                                    <div class='fw-20'><ProfileIcon class='ms-1' icon={profile.icon} color={profile.color} /></div>
-                                    <span class='ms-2 no-wrap item-name'>{profile.name}</span>
-                                </a>
-                            }</For>
-                        </div>
-                    </Show>
-                </div>
-            </Show>
-
             <Show when={ctrl.showActiveToggle || (ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'tabs')}>
                 <div class='workspace-bar d-flex align-items-center flex-wrap'>
                     <Show when={ctrl.showActiveToggle}>
@@ -446,7 +426,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            {/* Live state, under the tree: what is open now rather than what can be opened */}
+            {/* Under the tree: what is open or was just opened, rather than what can be opened */}
             <div class='live-blocks'>
                 <Show when={ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)}>
                     <div class='active-sessions'>
@@ -542,6 +522,25 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                         <div class='tunnel-details'><div class='no-wrap'>{tunnel.detail}</div></div>
                                     </Show>
                                 </>}</For>
+                            </div>
+                        </Show>
+                    </div>
+                </Show>
+                <Show when={ctrl.showRecentProfiles && ctrl.recentProfiles.length}>
+                    <div class='recent-profiles'>
+                        <a class='active-sessions-header' onClick={() => ctrl.toggleRecentProfiles()} href='#'>
+                            <div class={['nf nf-fw me-1', ctrl.recentProfilesCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
+                            <span class='me-auto'>{t('Recently launched')}</span>
+                            <span class='active-sessions-count'>{ctrl.recentProfiles.length}</span>
+                        </a>
+                        <Show when={!ctrl.recentProfilesCollapsed}>
+                            <div>
+                                <For each={ctrl.recentProfiles}>{profile =>
+                                    <a class='recent-profile' onClick={e => ctrl.launchRecentProfile(profile, e)} title={profile.name} href='#'>
+                                        <div class='fw-20'><ProfileIcon class='ms-1' icon={profile.icon} color={profile.color} /></div>
+                                        <span class='ms-2 no-wrap item-name'>{profile.name}</span>
+                                    </a>
+                                }</For>
                             </div>
                         </Show>
                     </div>

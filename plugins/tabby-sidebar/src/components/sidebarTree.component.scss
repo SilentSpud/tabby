@@ -199,7 +199,7 @@
     }
 }
 
-// Sessions, tunnels and transfers, under the tree. `order: 2` keeps them last
+// Sessions, tunnels, recent profiles and transfers, under the tree. `order: 2` keeps them last
 // whatever else the column holds, and `margin-top: auto` against the bottom
 // when nothing above grows (the hidden items panel replaces the tree). Capped
 // so a busy session cannot eat a short window; the blocks scroll inside it.
