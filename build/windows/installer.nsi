@@ -165,21 +165,8 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !endif
 
 !if "${INSTALLMODE}" == "both"
-  !define MULTIUSER_MUI
-  ; Tabby: its own folder, apart from the Electron-based Tabby's Programs\Tabby
-  !define MULTIUSER_INSTALLMODE_INSTDIR "Tabby-Plus"
-  !define MULTIUSER_INSTALLMODE_COMMANDLINE
-  !if "${ARCH}" == "x64"
-    !define MULTIUSER_USE_PROGRAMFILES64
-  !else if "${ARCH}" == "arm64"
-    !define MULTIUSER_USE_PROGRAMFILES64
-  !endif
-  !define MULTIUSER_INSTALLMODE_DEFAULT_REGISTRY_KEY "${UNINSTKEY}"
-  !define MULTIUSER_INSTALLMODE_DEFAULT_REGISTRY_VALUENAME "CurrentUser"
-  !define MULTIUSER_INSTALLMODEPAGE_SHOWUSERNAME
-  !define MULTIUSER_INSTALLMODE_FUNCTION SetMultiUserInstallLocation
-  !define MULTIUSER_EXECUTIONLEVEL Highest
-  !include MultiUser.nsh
+  ; Tabby: in place of MultiUser.nsh, which made every admin elevate even for a per-user install
+  !include "${TAURIDIR}\..\build\windows\multiuser.nsh"
 !endif
 
 ; Installer icon, unless an installer hook already defined one
@@ -225,12 +212,14 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+; Tabby: also skipped in the copy multiuser.nsh relaunches elevated
+!define MUI_PAGE_CUSTOMFUNCTION_PRE TabbySkipIfRelaunched
 !insertmacro MUI_PAGE_WELCOME
 
 ; 2. License Page (if defined)
 !if "${LICENSE}" != ""
-  !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+  ; Tabby: as the welcome page
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE TabbySkipIfRelaunched
   !insertmacro MUI_PAGE_LICENSE "${LICENSE}"
 !endif
 

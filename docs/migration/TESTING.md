@@ -206,7 +206,9 @@ macOS:
 
 Windows:
 
-- [ ] NSIS installer: "for me" and "for all users", the UAC prompt, an Electron install
+- [ ] NSIS installer: "for me" with no UAC prompt, also as an admin; "for all users" relaunches
+      elevated (shield on Next, declining stays on the page), and its update and uninstall
+      elevate; an Electron install
       left alone by default, and replaced on Yes or `/REPLACEELECTRON` (shortcuts, taskbar pin and
       Explorer integration kept, old entry removed from Apps).
 - [ ] Jump list and taskbar grouping (AppUserModelID `com.silentspud.tabby`).

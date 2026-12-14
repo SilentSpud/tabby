@@ -20,13 +20,9 @@
 
 !include LogicLib.nsh
 
-; installMode "both": preselect "only for me", also for administrators and
-; silent installs. /AllUsers on the command line or the install mode page still
-; choose a per-machine install. This file is included before MultiUser.nsh, so
-; the define reaches it. The default folders are %LOCALAPPDATA%\Programs\Tabby-Plus
-; (FOLDERID_UserProgramFiles) per user and %ProgramFiles%\Tabby-Plus per machine,
-; named in installer.nsi.
-!define MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER
+; installMode "both" runs build/windows/multiuser.nsh: "for me" by default, into
+; %LOCALAPPDATA%\Programs\Tabby-Plus, with no UAC prompt; "for all users" (or
+; /AllUsers) relaunches the installer elevated and installs into %ProgramFiles%\Tabby-Plus.
 
 ; electron-builder's registry keys: UUID v5 of the appId `org.tabby` in
 ; electron-builder's namespace 50e065bc-3134-11e6-9bab-38c9862bdaf3.

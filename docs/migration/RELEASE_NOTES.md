@@ -39,8 +39,9 @@ The Electron app's built-in updater does not offer this version: install it your
   same folder: shortcuts, the taskbar pin, the Explorer "Open Tabby here" entries and your settings
   are kept, and the old entry disappears from "Apps & features". Left alone, both need their own
   folder: the installer stops if you pick the Electron one.
-  - If you installed Tabby "for all users", the new installer asks for administrator rights.
-  - Administrators now see a UAC prompt when they install or update, even for a per-user install.
+  - The installer needs no administrator rights for a per-user install, into
+    `%LOCALAPPDATA%\Programs\Tabby-Plus`. Only "for all users" (`%ProgramFiles%\Tabby-Plus`)
+    asks for them, as do updates and uninstalling of such an install.
 - **macOS:** install the new `Tabby.app` from the .dmg.
 - **Linux, Debian/Ubuntu and RPM packages:** update through the packagecloud repository as usual.
   The package is still called `tabby`. The program now lives in `/usr/bin/tabby` (it was

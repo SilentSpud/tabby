@@ -20,16 +20,18 @@ UAC.exe; the updater and the Electron → Tauri bridge; CI; docs.
 
 ### Windows installer
 
-- **NSIS only, `installMode: "both"`.** This gives the same choice the old installer had between
-  "for me" and "for all users".
-  - The default folders are `%LOCALAPPDATA%\Programs\Tabby-Plus` (`FOLDERID_UserProgramFiles`)
-    and `%ProgramFiles%\Tabby-Plus`, apart from the Electron app's `Tabby`. Tauri names them after
-    the product, so `build/windows/installer.nsi` is a copy of Tauri's template with that changed.
-  - `MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER`, set in the hooks, makes "for me" the default,
-    also for admins and for `/S`.
-  - Cost: because the installer requests the highest available level, admin users always see a
-    UAC prompt, even when they install for themselves. Electron's installer asked only for
-    per-machine installs.
+- **NSIS only, `installMode: "both"`,** with `build/windows/multiuser.nsh` in place of NSIS's
+  MultiUser.nsh, which requests the highest level and so gave every admin a UAC prompt even for a
+  per-user install. The installer runs as the invoking user:
+  - "for me" (the default, also for admins and `/S`) installs into
+    `%LOCALAPPDATA%\Programs\Tabby-Plus` (`FOLDERID_UserProgramFiles`) with no prompt;
+  - "for all users" relaunches it elevated (`runas`, with `/AllUsers /TABBYELEVATED`) into
+    `%ProgramFiles%\Tabby-Plus`. The elevated copy skips the pages already seen; the first waits
+    and exits with its code. `/S /AllUsers` and updates of a per-machine install, which the
+    updater starts unelevated, elevate at startup;
+  - the uninstaller finds its install by folder and elevates only for a per-machine one.
+  - `build/windows/installer.nsi` is a copy of Tauri's template that includes it, apart from the
+    Electron app's `Tabby` folder.
 - **No MSI.** electron-builder shipped NSIS. WiX also rejects non-numeric prerelease versions
   such as `-nightly.N`.
 - **The VC++ runtime is linked statically** (Tauri's default, `staticVCRuntime`). The old
