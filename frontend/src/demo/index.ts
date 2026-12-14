@@ -31,7 +31,7 @@ function pickOS (): DemoOS {
 /** Forgets the demo's config, saved passwords and open tabs */
 export function resetDemo (): void {
     for (const key of Object.keys(localStorage)) {
-        if (key.startsWith('tabby.demo.') || ['tabsRecovery', 'recentProfiles', 'openProfiles', 'profileGroupCollapsed'].includes(key)) {
+        if (key.startsWith('tabby.demo.') || key.startsWith('sidebarPlus') || ['tabsRecovery', 'recentProfiles', 'openProfiles', 'profileGroupCollapsed'].includes(key)) {
             localStorage.removeItem(key)
         }
     }
@@ -61,6 +61,8 @@ export function installDemo (): DemoState {
         history.replaceState(null, '', url)
     }
     localStorage.setItem('tabby.demo.config.os', os)
+    // The sidebar keeps its launch trail per machine, outside the config
+    localStorage.sidebarPlusRecentProfiles ??= JSON.stringify(['ssh:demo-pi', 'telnet:demo-switch', 'ssh:demo-staging'])
     const { commands } = localCommands(os)
     installTauriInternals({ ...commands, ...sshCommands, ...streamCommands })
     document.documentElement.classList.add('tabby-demo')

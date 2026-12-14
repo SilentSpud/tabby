@@ -14,6 +14,46 @@ export function demoConfig (os: DemoOS): string {
         terminal: {
             showRecentProfiles: 3,
         },
+        // Every optional block of the sidebar on, each with something to show
+        sidebarPlus: {
+            showRecentProfiles: true,
+            showTags: true,
+            pingIntervalSeconds: 5,
+            favorites: ['ssh:demo-prod-web'],
+            profileNotes: {
+                'ssh:demo-prod-db': 'Replica lag alert fires above 30 s. Failover runbook: wiki/db-failover',
+                'demo-staging': 'Rebuilt every Monday at 06:00 UTC',
+            },
+            profileTags: {
+                'ssh:demo-prod-web': ['web', 'eu-west'],
+                'ssh:demo-prod-db': ['db', 'eu-west'],
+                'ssh:demo-bastion': ['jump'],
+                'ssh:demo-pi': ['iot'],
+            },
+            snippetLibrary: [
+                { id: 'demo-snippet-logs', name: 'Follow the app log', command: 'tail -f /var/log/{{service=app}}.log' },
+                { id: 'demo-snippet-disk', name: 'Disk usage', command: 'df -h' },
+                { id: 'demo-snippet-restart', name: 'Restart nginx', command: 'sudo systemctl restart nginx' },
+            ],
+            snippetAttachments: {
+                'demo-production': ['demo-snippet-logs', 'demo-snippet-disk'],
+                'ssh:demo-prod-web': ['demo-snippet-restart'],
+                'demo-homelab': ['demo-snippet-disk'],
+            },
+            workspaces: [{
+                id: 'demo-workspace-oncall',
+                name: 'On call',
+                icon: 'fas fa-bell',
+                color: '#e5484d',
+                // Something for the hidden items panel to list
+                hiddenProfileIds: ['ssh:demo-down'],
+                hiddenGroupIds: ['demo-homelab'],
+                favorites: ['ssh:demo-prod-db'],
+                favoriteGroups: [],
+                groupOrder: {},
+                profileOrder: {},
+            }],
+        },
         groups: [
             { id: 'demo-production', name: 'Production', icon: 'fas fa-server', color: '#e5484d' },
             { id: 'demo-staging', name: 'Staging', icon: 'fas fa-flask', color: '#f5a524' },
