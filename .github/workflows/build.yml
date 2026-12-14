@@ -259,6 +259,8 @@ jobs:
   Linux:
     name: Linux (${{ matrix.arch }})
     needs: [Lint, Rust, SBOM]
+    # Off unless the repo variable is set
+    if: vars.BUILD_LINUX == 'true'
     permissions:
       contents: read
       id-token: write
@@ -398,6 +400,7 @@ jobs:
   # overlay: Flatpak installs update through Flatpak.
   Flatpak:
     needs: [Lint, Rust]
+    if: vars.BUILD_LINUX == 'true'
     runs-on: ubuntu-24.04
     env:
       FLATPAK_APP_ID: io.github.silentspud.Tabby
@@ -455,6 +458,8 @@ jobs:
   macOS:
     name: macOS (${{ matrix.arch }})
     needs: [Lint, Rust, SBOM]
+    # Off unless the repo variable is set
+    if: vars.BUILD_MACOS == 'true'
     permissions:
       contents: read
       id-token: write
@@ -716,7 +721,10 @@ jobs:
 
   Release:
     needs: [Linux, macOS, Windows]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # Runs past a skipped (switched off) platform job, not a failed one
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && needs.Windows.result == 'success' &&
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
