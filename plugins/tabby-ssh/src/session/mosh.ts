@@ -21,7 +21,7 @@ const LOCALE_VARIABLES = ['LANG', 'LC_ALL', 'LC_CTYPE']
 const CONNECT_LINE = /^MOSH CONNECT (\d{1,5}) ([A-Za-z0-9/+]{22})\s*$/m
 const SSH_CONNECTION_LINE = /^MOSH SSH_CONNECTION (\S+) (\d+) (\S+) (\d+)\s*$/m
 
-function shellQuote (value: string): string {
+export function shellQuote (value: string): string {
     return /^[\w@%+=:,./~-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`
 }
 

@@ -8,6 +8,7 @@ import { PasswordStorageService } from '../services/passwordStorage.service'
 import { SocksProxyCredentials } from './socksProxyAuth'
 import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
 import { SFTPSession } from './sftp'
+import { SCPSession } from './scp'
 import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType, ForwardedPortConfig } from '../api'
 import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
@@ -380,6 +381,11 @@ export class SSHSession {
             sftp.closed$.subscribe({ next: forget, complete: forget })
         }
         return new SFTPSession(this.sftp, this.injector)
+    }
+
+    /** For servers without SFTP: each transfer runs `scp` on its own exec channel */
+    openSCP (): SCPSession {
+        return new SCPSession(command => this.openExecChannel(command), this.injector.get(LogService).create('scp'))
     }
 
     /** Stops start() once the session is destroyed, disconnecting a client destroy() did not see */

@@ -16,6 +16,14 @@ export class SSHHotkeyProvider extends HotkeyProvider {
             id: 'open-sftp',
             name: this.translate.instant('Open SFTP panel'),
         },
+        {
+            id: 'scp-upload',
+            name: this.translate.instant('Upload files via SCP'),
+        },
+        {
+            id: 'scp-download',
+            name: this.translate.instant('Download a file via SCP'),
+        },
     ]
 
     constructor (private translate: TranslateService) { super() }

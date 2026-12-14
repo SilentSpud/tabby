@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, PromptModal, PromptModalProps, PromptResult, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version, posixPath } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession, SSHSessionTransferState } from '../session/ssh'
@@ -373,6 +373,51 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         setTimeout(() => {
             this.sftpPanelVisible = true
         }, 100)
+    }
+
+    /** Uploads picked files into a remote directory over SCP, for servers without SFTP */
+    async uploadWithSCP (): Promise<void> {
+        const session = this.sshSession
+        if (!session?.open) {
+            return
+        }
+        const directory = await this.promptRemotePath(this.translate.instant('Remote directory to upload into'), await this.session?.getWorkingDirectory() ?? '')
+        if (directory === null) {
+            return
+        }
+        const transfers = await this.platform.startUpload({ multiple: true })
+        const scp = session.openSCP()
+        for (const transfer of transfers) {
+            try {
+                await scp.upload(posixPath.join(directory || '.', transfer.getName()), transfer)
+            } catch (error) {
+                this.notifications.error(this.translate.instant('SCP upload failed'), error instanceof Error ? error.message : String(error))
+            }
+        }
+    }
+
+    /** Downloads one remote file over SCP */
+    async downloadWithSCP (): Promise<void> {
+        const session = this.sshSession
+        if (!session?.open) {
+            return
+        }
+        const cwd = await this.session?.getWorkingDirectory()
+        const path = await this.promptRemotePath(this.translate.instant('Remote file to download'), cwd ? posixPath.join(cwd, '/') : '')
+        if (!path) {
+            return
+        }
+        try {
+            await session.openSCP().download(path, header => this.platform.startDownload(header.name, header.mode, header.size))
+        } catch (error) {
+            this.notifications.error(this.translate.instant('SCP download failed'), error instanceof Error ? error.message : String(error))
+        }
+    }
+
+    private async promptRemotePath (prompt: string, value: string): Promise<string|null> {
+        const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, { prompt, value })
+        const result = await modal.result.catch(() => null)
+        return result ? result.value.trim() : null
     }
 
     /** Clicks on the tab body close the SFTP panel (was a `@HostListener('click')`) */

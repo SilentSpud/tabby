@@ -16,6 +16,8 @@ export class SSHConfigProvider extends ConfigProvider {
             'restart-ssh-session': [],
             'launch-winscp': [],
             'open-sftp': [],
+            'scp-upload': [],
+            'scp-download': [],
         },
     }
 

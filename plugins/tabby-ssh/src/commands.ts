@@ -30,6 +30,23 @@ export class SSHCommandProvider extends CommandProvider {
             hotkey: 'open-sftp',
             run: async () => tab.openSFTP(),
         }, {
+            id: 'ssh:scp-upload',
+            group: 'ssh:sftp',
+            weight: 10.52,
+            label: this.translate.instant('Upload files via SCP'),
+            locations: [CommandLocation.TabHeaderMenu, CommandLocation.TabBodyMenu],
+            hotkey: 'scp-upload',
+            // Not awaited: CommandService runs commands one at a time
+            run: async () => { void tab.uploadWithSCP() },
+        }, {
+            id: 'ssh:scp-download',
+            group: 'ssh:sftp',
+            weight: 10.53,
+            label: this.translate.instant('Download a file via SCP'),
+            locations: [CommandLocation.TabHeaderMenu, CommandLocation.TabBodyMenu],
+            hotkey: 'scp-download',
+            run: async () => { void tab.downloadWithSCP() },
+        }, {
             id: 'ssh:restart-session',
             label: this.translate.instant('Restart current SSH session'),
             locations: [],
