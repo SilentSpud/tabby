@@ -57,9 +57,13 @@ function cleanSvg (raw) {
     let s = raw
     s = s.replace(/<\?xml[^>]*\?>/gi, '')
     s = s.replace(/<!DOCTYPE[^>]*>/gi, '')
-    s = s.replace(/<!--[\s\S]*?-->/g, '')
-    s = s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    s = s.replace(/<script\b[^>]*\/>/gi, '')
+    // Until stable: removing one match can join the pieces around it into another
+    for (let prev; prev !== s;) {
+        prev = s
+        s = s.replace(/<!--[\s\S]*?-->/g, '')
+        s = s.replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/gi, '')
+        s = s.replace(/<script\b[^>]*\/>/gi, '')
+    }
     // Upstream files are already single-line for the vast majority, but a
     // handful (Inkscape exports) are pretty-printed with indentation that
     // only bloats the bundle once every file is concatenated into one JSON.

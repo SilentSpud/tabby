@@ -179,8 +179,8 @@ async fn secrets_stay_out_of_the_audit_log() {
     assert!(stored.custom_connection_gateway.is_some());
 
     let all: String = audit_rows(&db).await.iter().map(|r| r.detail.clone()).collect();
-    for secret in ["tok-123", "pw@", &token, &u.config_sync_token] {
-        assert!(!all.contains(secret), "audit leaked {secret}");
+    for (i, secret) in ["tok-123", "pw@", &token, &u.config_sync_token].into_iter().enumerate() {
+        assert!(!all.contains(secret), "audit leaked secret #{i}");
     }
     let blank = UserPatch { custom_connection_gateway: Some(Some("  ".into())), ..Default::default() };
     assert!(matches!(update_user(&db, &Actor::cli(), u.id, blank).await, Err(CoreError::Invalid(_))));

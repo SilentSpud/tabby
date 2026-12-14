@@ -13,7 +13,8 @@ import { messageBox, pathPrompt } from './ui'
 import { VFSError } from './vfs'
 
 export const CONFIG_KEY = 'tabby.demo.config.yaml'
-const KEYCHAIN_KEY = 'tabby.demo.keychain'
+// In memory only: a password typed into the demo must not land in localStorage in clear text
+const keychain = new Map<string, string>()
 
 function fsError (error: unknown): never {
     if (error instanceof VFSError) {
@@ -62,13 +63,6 @@ function flavorOf (command: string): ShellFlavor {
     return 'bash'
 }
 
-function readKeychain (): Record<string, string> {
-    try {
-        return JSON.parse(localStorage.getItem(KEYCHAIN_KEY) ?? '{}')
-    } catch {
-        return {}
-    }
-}
 
 export function localCommands (os: DemoOS): { commands: Record<string, CommandHandler>, host: Host } {
     const host = localHost(os)
@@ -155,17 +149,11 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         config_write: ({ content }) => {
             localStorage.setItem(CONFIG_KEY, content)
         },
-        keychain_get: ({ service, account }) => readKeychain()[`${service}/${account}`] ?? null,
+        keychain_get: ({ service, account }) => keychain.get(`${service}/${account}`) ?? null,
         keychain_set: ({ service, account, password }) => {
-            localStorage.setItem(KEYCHAIN_KEY, JSON.stringify({ ...readKeychain(), [`${service}/${account}`]: password }))
+            keychain.set(`${service}/${account}`, password)
         },
-        keychain_delete: ({ service, account }) => {
-            const all = readKeychain()
-            const had = `${service}/${account}` in all
-            delete all[`${service}/${account}`]
-            localStorage.setItem(KEYCHAIN_KEY, JSON.stringify(all))
-            return had
-        },
+        keychain_delete: ({ service, account }) => keychain.delete(`${service}/${account}`),
         vault_biometric_status: () => ({ method: null, enrolled: false }),
 
         fs_stat: ({ path }) => {

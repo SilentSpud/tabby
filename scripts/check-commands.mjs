@@ -66,7 +66,7 @@ const rel = p => path.relative(root, p)
 // --- 1. App commands used by the TS code ------------------------------------------------------
 
 /** Wrappers whose first string argument (or second, after an ipc object) is a command name */
-const INVOKE_CALL = /\b(?:invoke|call|registry)(?:<[^>()]*(?:<[^>()]*>[^>()]*)*>)?\s*\(\s*(?:[\w.]+\s*,\s*)?(['"`])([^'"`]+)\1/g
+const INVOKE_CALL = /\b(?:invoke|call|registry)(?:<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>)?\s*\(\s*(?:[\w.]+\s*,\s*)?(['"`])([^'"`]+)\1/g
 const PLUGIN_STRING = /(['"`])plugin:([\w-]+)\|([\w-]+)\1/g
 
 function usedAppCommands (files) {
