@@ -33,6 +33,8 @@ use crate::tunnel::{BoxedDuplex, TransportSpec, http_connect, socks5_connect, sp
 /// A channel nobody activated is closed after this long, as on the desktop: russh buffers its
 /// data meanwhile.
 pub const PENDING_CHANNEL_TIMEOUT: Duration = Duration::from_secs(60);
+/// Most `ssh_ping` waits for its reply when the caller gives no limit.
+pub const PING_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What the page provides.
 pub trait Host {
@@ -345,6 +347,13 @@ impl WebSsh {
             "ssh_disconnect" => {
                 self.disconnect(arg(a, "clientId")?).await?;
                 Reply::ok()
+            }
+            "ssh_ping" => {
+                let timeout = arg::<Option<u64>>(a, "timeoutMs")?
+                    .filter(|&t| t > 0)
+                    .map_or(PING_TIMEOUT, Duration::from_millis);
+                let ms = self.ping(arg(a, "clientId")?, timeout).await?;
+                Reply::json(json!({ "ms": ms }))
             }
             "ssh_auth_none" => {
                 let c = self.client(arg(a, "clientId")?)?;
@@ -926,6 +935,24 @@ impl WebSsh {
         match r {
             Ok(()) | Err(russh::Error::SendError) => Ok(()),
             Err(e) => Err(Error::ssh(e)),
+        }
+    }
+
+    /// Round trip of a `keepalive@openssh.com` request, in milliseconds (as the desktop app's).
+    async fn ping(&self, client_id: u32, timeout: Duration) -> Result<f64> {
+        let c = self.client(client_id)?;
+        let handle = c.handle.read().await;
+        let started = rt::now_ms();
+        let reply = rt::timeout(timeout, handle.send_ping()).await;
+        let elapsed = rt::now_ms() - started;
+        // russh's send_ping also returns Ok when the connection drops before the reply comes
+        let closed = || handle.is_closed() || c.shared.disconnected.get();
+        match reply {
+            None => Err(Error::new("timeout", "The server did not answer in time")),
+            Some(Err(russh::Error::SendError)) => Err(Error::new("closed", "The connection is closed")),
+            Some(Err(e)) => Err(Error::ssh(e)),
+            Some(Ok(())) if closed() => Err(Error::new("closed", "The connection is closed")),
+            Some(Ok(())) => Ok(elapsed.max(0.0)),
         }
     }
 

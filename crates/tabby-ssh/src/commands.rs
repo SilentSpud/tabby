@@ -4,6 +4,7 @@
 //! commands.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
@@ -163,6 +164,25 @@ pub fn ssh_reply(
 #[tauri::command]
 pub async fn ssh_disconnect(state: State<'_, SshManager>, client_id: u32) -> Result<()> {
     state.disconnect(client_id).await
+}
+
+/// Most a ping waits for its reply when the caller gives no limit.
+pub const PING_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Serialize)]
+pub struct PingResult {
+    pub ms: f64,
+}
+
+/// Round-trip time of the connection; `timeoutMs` defaults to [`PING_TIMEOUT`].
+#[tauri::command]
+pub async fn ssh_ping(
+    state: State<'_, SshManager>,
+    client_id: u32,
+    timeout_ms: Option<u64>,
+) -> Result<PingResult> {
+    let timeout = timeout_ms.filter(|&t| t > 0).map_or(PING_TIMEOUT, Duration::from_millis);
+    Ok(PingResult { ms: state.ping(client_id, timeout).await? })
 }
 
 #[tauri::command]

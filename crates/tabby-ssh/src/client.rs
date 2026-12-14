@@ -487,6 +487,10 @@ pub struct SshManager {
     inner: Arc<Inner>,
 }
 
+fn closed_error() -> Error {
+    Error::new("closed", "The connection is closed")
+}
+
 fn secs(v: Option<f64>) -> Option<Duration> {
     v.filter(|s| s.is_finite() && *s > 0.0)
         .map(Duration::from_secs_f64)
@@ -658,6 +662,25 @@ impl SshManager {
         match r {
             Ok(()) | Err(russh::Error::SendError) => Ok(()),
             Err(e) => Err(Error::ssh(e)),
+        }
+    }
+
+    /// Round trip of a `keepalive@openssh.com` request, in milliseconds. It opens no channel, so
+    /// it works on any server, and it waits behind the connection's own traffic like typing does.
+    pub async fn ping(&self, client_id: u32, timeout: Duration) -> Result<f64> {
+        let c = self.inner.client(client_id)?;
+        let handle = c.handle.read().await;
+        let started = std::time::Instant::now();
+        let reply = tokio::time::timeout(timeout, handle.send_ping()).await;
+        let elapsed = started.elapsed();
+        // russh's send_ping also returns Ok when the connection drops before the reply comes
+        let closed = || handle.is_closed() || c.shared.disconnected.load(Ordering::SeqCst);
+        match reply {
+            Err(_) => Err(Error::new("timeout", "The server did not answer in time")),
+            Ok(Err(russh::Error::SendError)) => Err(closed_error()),
+            Ok(Err(e)) => Err(Error::ssh(e)),
+            Ok(Ok(())) if closed() => Err(closed_error()),
+            Ok(Ok(())) => Ok(elapsed.as_secs_f64() * 1000.0),
         }
     }
 

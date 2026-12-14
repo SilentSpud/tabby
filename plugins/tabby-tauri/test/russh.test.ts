@@ -391,6 +391,17 @@ test('server-opened channels and forwards', async () => {
     assert.deepEqual(plugin.callsOf('ssh_forward_stop')[0].args, { forwardId: 1 })
 })
 
+test('ping returns the round trip and passes the timeout', async () => {
+    const { client } = await authenticated()
+    plugin.on('ssh_ping', () => ({ ms: 12.5 }))
+    assert.equal(await client.ping(), 12.5)
+    assert.equal(await client.ping(500), 12.5)
+    assert.deepEqual(plugin.callsOf('ssh_ping').map(c => c.args), [
+        { clientId: 7, timeoutMs: null },
+        { clientId: 7, timeoutMs: 500 },
+    ])
+})
+
 test('disconnect completes open channels', async () => {
     const { client, events } = await authenticated()
     const { ch } = await channel(client)

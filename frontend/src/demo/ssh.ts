@@ -147,6 +147,14 @@ export const sshCommands: Record<string, CommandHandler> = {
         return { clientId: c.id, peerAddress: `203.0.113.${c.id % 200}` }
     },
     ssh_reply: () => null,
+    ssh_ping: async ({ clientId }) => {
+        if (!clients.has(clientId)) {
+            throw new CommandError('notFound', `client ${clientId} not found`)
+        }
+        const ms = 18 + Math.random() * 12
+        await sleep(ms)
+        return { ms }
+    },
     ssh_disconnect: ({ clientId }) => {
         const c = clients.get(clientId)
         if (c) {

@@ -34,6 +34,7 @@ pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
         ssh_client_attach,
         ssh_reply,
         ssh_disconnect,
+        ssh_ping,
         ssh_auth_none,
         ssh_auth_password,
         ssh_auth_publickey,

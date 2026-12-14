@@ -405,6 +405,15 @@ export class AuthenticatedSSHClient extends Destructible {
         await this.client.call('ssh_disconnect')
     }
 
+    /**
+     * Extra: the connection's round-trip time in milliseconds, from a `keepalive@openssh.com`
+     * request. Rejects with kind `timeout` (default 10 s) or `closed`.
+     */
+    async ping (timeoutMs?: number): Promise<number> {
+        this.assertNotDestructed()
+        return (await this.client.call<{ ms: number }>('ssh_ping', { timeoutMs: timeoutMs ?? null })).ms
+    }
+
     async activateChannel (ch: NewChannel): Promise<Channel> {
         const channel = await ch.take().activate()
         return this.wrapChannel(channel)

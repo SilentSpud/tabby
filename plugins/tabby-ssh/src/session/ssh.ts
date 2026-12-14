@@ -407,6 +407,14 @@ export class SSHSession {
         return await fs.probe() ? fs : null
     }
 
+    /** The connection's round-trip time in milliseconds; needs no channel, so works without SFTP */
+    async ping (timeoutMs?: number): Promise<number> {
+        if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
+            throw new Error('Cannot ping before auth')
+        }
+        return this.ssh.ping(timeoutMs)
+    }
+
     /** For servers without SFTP: each transfer runs `scp` on its own exec channel */
     openSCP (): SCPSession {
         return new SCPSession(command => this.openExecChannel(command), this.injector.get(LogService).create('scp'))

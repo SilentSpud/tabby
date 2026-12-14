@@ -791,6 +791,39 @@ fn password_login() {
 }
 
 #[test]
+fn ping_times_a_round_trip() {
+    run(async {
+        let h = Harness::new(true);
+        let client = h
+            .connect(&russh_server(Flow::Password).await)
+            .await
+            .unwrap();
+        h.call(
+            "ssh_auth_password",
+            json!({ "clientId": client, "username": USER, "password": PASSWORD }),
+        )
+        .await
+        .unwrap();
+        for timeout in [json!(null), json!(5000)] {
+            let r = h
+                .call("ssh_ping", json!({ "clientId": client, "timeoutMs": timeout }))
+                .await
+                .unwrap();
+            let ms = r["ms"].as_f64().unwrap();
+            assert!((0.0..5000.0).contains(&ms), "{ms}");
+        }
+        h.call("ssh_disconnect", json!({ "clientId": client }))
+            .await
+            .unwrap();
+        let err = h
+            .call("ssh_ping", json!({ "clientId": client }))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, "notFound");
+    });
+}
+
+#[test]
 fn keyboard_interactive_password_then_one_time_code() {
     run(async {
         let h = Harness::new(true);

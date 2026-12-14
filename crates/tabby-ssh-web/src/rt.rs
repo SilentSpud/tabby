@@ -52,3 +52,15 @@ pub async fn timeout<T>(d: Duration, future: impl Future<Output = T>) -> Option<
         futures::future::Either::Right(_) => None,
     }
 }
+
+/// Milliseconds on a monotonic-enough clock: `std::time::Instant` panics on wasm32.
+#[cfg(target_arch = "wasm32")]
+pub fn now_ms() -> f64 {
+    js_sys::Date::now()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn now_ms() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+}

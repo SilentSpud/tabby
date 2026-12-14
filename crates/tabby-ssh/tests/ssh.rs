@@ -155,6 +155,21 @@ async fn exec_channel_output_stderr_exit_status() {
     assert_eq!(events.last(), Some(&StreamEvent::closed()));
 }
 
+#[tokio::test]
+async fn ping_times_a_round_trip_and_fails_once_disconnected() {
+    require_sshd!();
+    let sshd = Sshd::start();
+    let m = SshManager::new();
+    let (id, _events) = login(&m, &sshd).await;
+    for _ in 0..3 {
+        let ms = m.ping(id, TIMEOUT).await.unwrap();
+        assert!(ms > 0.0 && ms < TIMEOUT.as_secs_f64() * 1000.0, "{ms}");
+    }
+    m.disconnect(id).await.unwrap();
+    assert!(m.ping(id, TIMEOUT).await.is_err());
+    assert_eq!(m.ping(9999, TIMEOUT).await.unwrap_err().kind, "notFound");
+}
+
 fn exit_status(code: u32) -> StreamEvent {
     StreamEvent::new(
         "exit",
