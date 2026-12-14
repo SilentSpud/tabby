@@ -138,7 +138,8 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         },
         app_relaunch: () => location.reload(),
         app_quit: () => undefined,
-        app_register_global_hotkey: () => null,
+        // The specs that failed to register
+        app_register_global_hotkey: () => [],
         app_set_dock_menu: () => null,
         app_set_jump_list: () => null,
         window_bring_to_front: () => null,

@@ -307,8 +307,8 @@ export class XTermFrontend extends Frontend {
     /** Creates `xterm` with its addons and handlers, at the start and when an unloaded tab loads again */
     private createTerminal (cols?: number, rows?: number): void {
         this.xterm = new Terminal({
-            cols,
-            rows,
+            // xterm rejects an undefined size (logging an error) rather than using its default
+            ...cols && rows ? { cols, rows } : {},
             allowTransparency: true,
             allowProposedApi: true,
             overviewRuler: { width: 8 },
