@@ -25,7 +25,7 @@ fn setting<R: Runtime>(app: &AppHandle<R>, key: &str) -> bool {
 pub fn available<R: Runtime>(app: &AppHandle<R>) -> bool {
     available_with(
         setting(app, "hideTray"),
-        setting(app, "alwaysShowTray") || setting(app, "minimizeToTray"),
+        setting(app, "alwaysShowTray") || setting(app, "minimizeToTray") || setting(app, "hideOnBlur"),
         cfg!(target_os = "linux"),
         indicator_available,
     )

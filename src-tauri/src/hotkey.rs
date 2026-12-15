@@ -4,12 +4,20 @@
 use crate::docking;
 use crate::state::AppState;
 use crate::windows;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tabby_system::ConfigState;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 const THROTTLE: Duration = Duration::from_millis(100);
+
+/// Whether a global hotkey is registered, i.e. a hidden window can be brought back without the tray.
+static REGISTERED: AtomicBool = AtomicBool::new(false);
+
+pub fn is_registered() -> bool {
+    REGISTERED.load(Ordering::Relaxed)
+}
 
 /// Convert an Electron accelerator (what the frontend's `toElectronAccelerator` produces, e.g.
 /// `Ctrl+Shift+Space`, `Super+\``, `Command+Alt+T`) into a [`Shortcut`].
@@ -136,6 +144,7 @@ pub fn should_register<R: Runtime>(app: &AppHandle<R>) -> bool {
 pub fn register<R: Runtime>(app: &AppHandle<R>, specs: &[String]) -> Vec<String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
+    REGISTERED.store(false, Ordering::Relaxed);
     if !should_register(app) {
         return vec![];
     }
@@ -148,6 +157,7 @@ pub fn register<R: Runtime>(app: &AppHandle<R>, specs: &[String]) -> Vec<String>
             failed.push(spec.clone());
         }
     }
+    REGISTERED.store(specs.len() > failed.len(), Ordering::Relaxed);
     failed
 }
 

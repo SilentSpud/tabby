@@ -233,10 +233,14 @@ pub fn apply_docked_styles<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindo
     }
 }
 
-/// Hide docked windows when they lose focus to another app (`dockHideOnBlur`).
+/// Hide the windows when they lose focus to another app: docked ones with `dockHideOnBlur`, any
+/// with `hideOnBlur` (a quake-style terminal) as long as the tray or a global hotkey can bring them back.
 pub fn maybe_hide_on_blur<R: Runtime>(app: &AppHandle<R>, label: &str) {
     let config = app.state::<ConfigState>();
-    if dock_side(app) == "off" || !config.get_bool("appearance.dockHideOnBlur").unwrap_or(false) {
+    let docked = dock_side(app) != "off" && config.get_bool("appearance.dockHideOnBlur").unwrap_or(false);
+    let always = config.get_bool("hideOnBlur").unwrap_or(false)
+        && (crate::tray::available(app) || crate::hotkey::is_registered());
+    if !docked && !always {
         return;
     }
     let app = app.clone();

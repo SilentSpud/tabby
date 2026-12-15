@@ -62,6 +62,7 @@ confirmClose: false
 hideTray: false
 alwaysShowTray: false
 minimizeToTray: false
+hideOnBlur: false
 version: 1
 vault: null
 encrypted: false

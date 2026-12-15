@@ -165,6 +165,11 @@ export function WindowSettingsTab (): JSX.Element {
                 () => store().minimizeToTray, v => { store().minimizeToTray = v }, () => saveConfiguration())}
         </Show>
 
+        <Show when={!isPlatform(Platform.Web)}>
+            {toggleLine(t('Hide when Tabby loses focus'), t('Clicking away hides Tabby; the "Toggle terminal window" hotkey or the tray brings it back, for a quake-style terminal'),
+                () => store().hideOnBlur, v => { store().hideOnBlur = v }, () => saveConfiguration())}
+        </Show>
+
         <SettingsHeading class='tw:mt-6'>{t('Docking')}</SettingsHeading>
 
         <Show when={docking}>
