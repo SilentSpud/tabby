@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js'
-import { Alert, Backend, ConfigService, HostAppService, Input, NativeSelect, Platform, Toggle, useService, useTranslate } from 'tabby-core'
+import { Alert, Backend, ConfigService, HostAppService, Input, NativeSelect, PathInput, Platform, Toggle, useService, useTranslate } from 'tabby-core'
 import { X11Socket } from '../session/x11'
 
 /**
@@ -49,11 +49,14 @@ export function SSHSettingsTab () {
                     <div class='title'>{t('WinSCP path')}</div>
                     <div class='description'>{t('When WinSCP is detected, you can launch an SCP session from the context menu.')}</div>
                 </div>
-                <Input
+                <PathInput
+                    mode='file'
+                    filters={[{ name: 'WinSCP', extensions: ['exe'] }]}
                     class='tw:w-1/3'
                     placeholder='Auto-detect'
-                    value={ssh().winSCPPath ?? ''}
-                    onInput={e => set('winSCPPath', e.currentTarget.value || null)}
+                    aria-label={t('WinSCP path')}
+                    value={ssh().winSCPPath}
+                    onInput={value => set('winSCPPath', value || null)}
                 />
             </div>
 
