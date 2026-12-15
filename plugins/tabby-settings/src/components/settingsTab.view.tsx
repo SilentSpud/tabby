@@ -10,7 +10,7 @@ import { importElectronConfig } from './electronImportModal.component'
 import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
-import { FormLine, SettingsHeading } from './settingsForm'
+import { ConfigToggle, FormLine, SettingsHeading } from './settingsForm'
 import { LinkConfirmationSettings } from './linkConfirmationSettings.component'
 import './settingsTab.component.css'
 
@@ -166,12 +166,8 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
         }</Show>
 
         <Show when={notWeb()}>
-            <FormLine title={t('Automatic Updates')} description={t('Enable automatic installation of updates when they become available.')}>
-                <Toggle checked={!!store().enableAutomaticUpdates} onChange={v => {
-                    store().enableAutomaticUpdates = v
-                    tab.saveConfiguration()
-                }} />
-            </FormLine>
+            <ConfigToggle title={t('Automatic Updates')} description={t('Enable automatic installation of updates when they become available.')}
+                path='enableAutomaticUpdates' save={() => tab.saveConfiguration()} />
             <FormLine title={t('Debugging')}>
                 <Button variant='secondary' onClick={() => tab.hostWindow.openDevTools()}>
                     <i class='nf nf-fa-bug' />
@@ -185,12 +181,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
         </Show>
 
         <SettingsHeading>{t('Accessibility')}</SettingsHeading>
-        <FormLine title={t('Enable animations')}>
-            <Toggle checked={!!store().accessibility.animations} onChange={v => {
-                store().accessibility.animations = v
-                tab.saveConfiguration()
-            }} />
-        </FormLine>
+        <ConfigToggle title={t('Enable animations')} path='accessibility.animations' save={() => tab.saveConfiguration()} />
         <FormLine title={t('Minimum contrast ratio')}>
             <NumberInput
                 class='tw:w-1/3 tw:min-w-32 tw:flex-none'

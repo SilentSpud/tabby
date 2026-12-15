@@ -1,10 +1,10 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    ConfigService, DockingService, HostAppService, NativeSelect, Platform, PlatformService, Screen, Slider, Theme, Toggle,
+    ConfigService, DockingService, HostAppService, NativeSelect, Platform, PlatformService, Screen, Slider, Theme,
     WIN_BUILD_FLUENT_BG_SUPPORTED, WIN_BUILD_MICA_SUPPORTED, isWindowsBuild, useService, useServices, useSubscription, useTranslate,
 } from 'tabby-core'
-import { FormLine, RadioButtons, SettingsHeading, createConfigSaver } from './settingsForm'
+import { ConfigToggle, FormLine, RadioButtons, SettingsHeading, createConfigSaver } from './settingsForm'
 
 interface RangeFieldProps {
     value: number
@@ -66,17 +66,7 @@ export function WindowSettingsTab (): JSX.Element {
     }
     const dockEnabled = () => !!docking && appearance().dock !== 'off'
 
-    // title and description are already translated (`t('…')` at the call site keeps i18n extraction working)
-    const toggleLine = (title: string, description: string|undefined, get: () => boolean, set: (v: boolean) => void, after: () => void, cls?: string) =>
-        <FormLine class={cls} title={title} description={description}>
-            <Toggle checked={!!get()} onChange={v => { set(v); after() }} />
-        </FormLine>
-
     const save = () => config.save()
-    const saveAndRestart = () => {
-        config.save()
-        config.requestRestart()
-    }
 
     return <div class='content-box'>
         <SettingsHeading class='tw:mb-4'>{t('Window')}</SettingsHeading>
@@ -102,21 +92,22 @@ export function WindowSettingsTab (): JSX.Element {
         </FormLine>
 
         <Show when={isPlatform(Platform.Web) && store().web}>
-            {toggleLine(t('Ask before closing the browser tab'), t('Prevents accidental closing'),
-                () => store().web.preventAccidentalTabClosure, v => { store().web.preventAccidentalTabClosure = v }, () => saveConfiguration())}
+            <ConfigToggle title={t('Ask before closing the browser tab')}
+                description={t('Prevents accidental closing')}
+                path='web.preventAccidentalTabClosure' save={() => saveConfiguration()} />
         </Show>
         <Show when={!isPlatform(Platform.Web)}>
-            {toggleLine(t('Ask before closing the window'), t('Shows a confirmation dialog before closing Tabby'),
-                () => store().confirmClose, v => { store().confirmClose = v }, () => saveConfiguration())}
+            <ConfigToggle title={t('Ask before closing the window')}
+                description={t('Shows a confirmation dialog before closing Tabby')}
+                path='confirmClose' save={() => saveConfiguration()} />
         </Show>
 
         <Show when={platform.supportsWindowControls}>
-            <FormLine
+            <ConfigToggle
                 title={isPlatform(Platform.macOS) ? t('Vibrancy') : t('Acrylic background')}
                 description={t('Gives the window a blurred transparent background')}
-            >
-                <Toggle checked={!!appearance().vibrancy} onChange={v => { appearance().vibrancy = v; save() }} />
-            </FormLine>
+                path='appearance.vibrancy'
+            />
         </Show>
 
         <Show when={appearance().vibrancy && (fluentOption() || isMicaSupported)}>
@@ -154,20 +145,24 @@ export function WindowSettingsTab (): JSX.Element {
         </Show>
 
         <Show when={!isPlatform(Platform.Web) && !isPlatform(Platform.Linux)}>
-            {toggleLine(t('Hide tray icon'), t('Hide Tabby from tray or menu bar.'),
-                () => store().hideTray, v => { store().hideTray = v }, () => saveConfiguration(true))}
+            <ConfigToggle title={t('Hide tray icon')}
+                description={t('Hide Tabby from tray or menu bar.')}
+                path='hideTray' save={() => saveConfiguration(true)} />
         </Show>
 
         <Show when={!isPlatform(Platform.Web) && !store().hideTray}>
-            {toggleLine(t('Always show tray icon'), t('Keep Tabby in the tray or menu bar while its windows are open'),
-                () => store().alwaysShowTray, v => { store().alwaysShowTray = v }, () => saveConfiguration())}
-            {toggleLine(t('Minimize to tray'), t('Minimizing or closing the window hides it in the tray or menu bar instead'),
-                () => store().minimizeToTray, v => { store().minimizeToTray = v }, () => saveConfiguration())}
+            <ConfigToggle title={t('Always show tray icon')}
+                description={t('Keep Tabby in the tray or menu bar while its windows are open')}
+                path='alwaysShowTray' save={() => saveConfiguration()} />
+            <ConfigToggle title={t('Minimize to tray')}
+                description={t('Minimizing or closing the window hides it in the tray or menu bar instead')}
+                path='minimizeToTray' save={() => saveConfiguration()} />
         </Show>
 
         <Show when={!isPlatform(Platform.Web)}>
-            {toggleLine(t('Hide when Tabby loses focus'), t('Clicking away hides Tabby, for a quake-style terminal; the "Toggle terminal window" hotkey brings it back. Not while a file dialog is open, and only when the hotkey or the tray can bring it back (the hotkey on Linux)'),
-                () => store().hideOnBlur, v => { store().hideOnBlur = v }, () => saveConfiguration())}
+            <ConfigToggle title={t('Hide when Tabby loses focus')}
+                description={t('Clicking away hides Tabby, for a quake-style terminal; the "Toggle terminal window" hotkey brings it back. Not while a file dialog is open, and only when the hotkey or the tray can bring it back (the hotkey on Linux)')}
+                path='hideOnBlur' save={() => saveConfiguration()} />
         </Show>
 
         <SettingsHeading class='tw:mt-6'>{t('Docking')}</SettingsHeading>
@@ -199,8 +194,9 @@ export function WindowSettingsTab (): JSX.Element {
                     onChange={v => { appearance().dockScreen = v; dock() }}
                 />
             </FormLine>
-            {toggleLine(t('Dock always on top'), t('Keep docked terminal always on top'),
-                () => appearance().dockAlwaysOnTop, v => { appearance().dockAlwaysOnTop = v }, dock, 'tw:ms-12')}
+            <ConfigToggle class='tw:ms-12' title={t('Dock always on top')}
+                description={t('Keep docked terminal always on top')}
+                path='appearance.dockAlwaysOnTop' save={dock} />
             <FormLine class='tw:ms-12' title={t('Docked terminal size')} description={t('Window dimension away from the edge')}>
                 <RangeField min={0.05} max={1} step={0.01} label={t('Docked terminal size')}
                     value={appearance().dockFill}
@@ -213,8 +209,9 @@ export function WindowSettingsTab (): JSX.Element {
                     onChange={v => { appearance().dockSpace = v }}
                     onCommit={dock} />
             </FormLine>
-            {toggleLine(t('Hide window on focus loss'), t('Hides the docked terminal when you click away.'),
-                () => appearance().dockHideOnBlur, v => { appearance().dockHideOnBlur = v }, () => saveConfiguration(), 'tw:ms-12')}
+            <ConfigToggle class='tw:ms-12' title={t('Hide window on focus loss')}
+                description={t('Hides the docked terminal when you click away.')}
+                path='appearance.dockHideOnBlur' save={() => saveConfiguration()} />
         </Show>
 
         <SettingsHeading class='tw:mt-6'>{t('Panes')}</SettingsHeading>
@@ -225,20 +222,24 @@ export function WindowSettingsTab (): JSX.Element {
                 onChange={v => { store().terminal.paneResizeStep = v }}
                 onCommit={() => saveConfiguration()} />
         </FormLine>
-        {toggleLine(t('Focus follows mouse'), t('Moving the mouse over an inactive pane will cause it to activate'),
-            () => store().terminal.focusFollowsMouse, v => { store().terminal.focusFollowsMouse = v }, saveAndRestart)}
+        <ConfigToggle title={t('Focus follows mouse')}
+            description={t('Moving the mouse over an inactive pane will cause it to activate')}
+            path='terminal.focusFollowsMouse' requireRestart />
 
         <SettingsHeading class='tw:mt-6'>{t('Hacks')}</SettingsHeading>
 
         <Show when={!isPlatform(Platform.Web)}>
-            {toggleLine(t('Disable GPU acceleration'), t('Tick this if you\'re experiencing aliasing, ghosting or other visual issues'),
-                () => store().hacks.disableGPU, v => { store().hacks.disableGPU = v }, saveAndRestart)}
+            <ConfigToggle title={t('Disable GPU acceleration')}
+                description={t('Tick this if you\'re experiencing aliasing, ghosting or other visual issues')}
+                path='hacks.disableGPU' requireRestart />
         </Show>
         <Show when={isPlatform(Platform.Windows) && isFluentVibrancySupported}>
-            {toggleLine(t('Enable fluent background option'), t('Experimental Windows 10 background style known to cause issues'),
-                () => store().hacks.enableFluentBackground, v => { store().hacks.enableFluentBackground = v }, save)}
-            {toggleLine(t('Disable fluent background while dragging'), t('Fluent background sometimes causes drag lag'),
-                () => store().hacks.disableVibrancyWhileDragging, v => { store().hacks.disableVibrancyWhileDragging = v }, saveAndRestart)}
+            <ConfigToggle title={t('Enable fluent background option')}
+                description={t('Experimental Windows 10 background style known to cause issues')}
+                path='hacks.enableFluentBackground' />
+            <ConfigToggle title={t('Disable fluent background while dragging')}
+                description={t('Fluent background sometimes causes drag lag')}
+                path='hacks.disableVibrancyWhileDragging' requireRestart />
         </Show>
     </div>
 }

@@ -1,6 +1,7 @@
 import { createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, Nav, PlatformService, Toggle, ToggleGroup, _, useService, useTranslate } from 'tabby-core'
+import { ConfigService, Nav, PlatformService, _, useService, useTranslate } from 'tabby-core'
+import { ConfigToggle, FormLine, RadioButtons } from 'tabby-settings'
 import { ColorSchemeSettingsForMode } from './colorSchemeSettingsForMode.component'
 
 const COLOR_SCHEME_MODES = [
@@ -22,9 +23,8 @@ export function ColorSchemeSettingsTab (): JSX.Element {
     return <div class='color-scheme-settings-tab'>
         <h3 class='tw:mb-4'>{t('Color schemes')}</h3>
 
-        <div class='form-line tw:mb-6'>
-            <div class='header'><div class='title'>{t('Switch color scheme')}</div></div>
-            <ToggleGroup
+        <FormLine class='tw:mb-6' title={t('Switch color scheme')}>
+            <RadioButtons
                 value={store().appearance.colorSchemeMode}
                 options={COLOR_SCHEME_MODES.map(mode => ({ value: mode.value, label: <span>{t(mode.label)}</span> }))}
                 onChange={value => {
@@ -32,23 +32,15 @@ export function ColorSchemeSettingsTab (): JSX.Element {
                     config.save()
                 }}
             />
-        </div>
+        </FormLine>
 
-        <div class='form-line tw:mb-6'>
-            <div class='header'>
-                <div class='title'>{t('Generate 256-color palette')}</div>
-                <div class='description'>{t('Generate extended 256-color palette from your base 16 colors')}</div>
-            </div>
-            <Toggle checked={!!store().terminal.paletteGenerate} onChange={v => { store().terminal.paletteGenerate = v; config.save() }} />
-        </div>
+        <ConfigToggle class='tw:mb-6' title={t('Generate 256-color palette')}
+            description={t('Generate extended 256-color palette from your base 16 colors')}
+            path='terminal.paletteGenerate' />
 
-        <div class='form-line tw:mb-6'>
-            <div class='header'>
-                <div class='title'>{t('Harmonious palette')}</div>
-                <div class='description'>{t('Whether to invert generated light theme colors. This helps give the 256-color palette more semantic meaning.')}</div>
-            </div>
-            <Toggle checked={!!store().terminal.paletteHarmonious} onChange={v => { store().terminal.paletteHarmonious = v; config.save() }} />
-        </div>
+        <ConfigToggle class='tw:mb-6' title={t('Harmonious palette')}
+            description={t('Whether to invert generated light theme colors. This helps give the 256-color palette more semantic meaning.')}
+            path='terminal.paletteHarmonious' />
 
         <Nav value={tab()} onChange={setTab}>
             <Nav.List>

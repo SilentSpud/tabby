@@ -2,10 +2,10 @@ import { For, Match, Show, Switch, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Alert, Button, ConfigService, cn, HostAppService, Input, List, ListButton, ListItem, ModalService, NotificationsService, PasswordInput, PlatformService, PromptModal,
-    Tabs, TabsContent, TabsList, TabsTrigger, Toggle, TranslateService, formatDate, useService, useTranslate, type PromptResult,
+    Tabs, TabsContent, TabsList, TabsTrigger, TranslateService, formatDate, useService, useTranslate, type PromptResult,
 } from 'tabby-core'
 import { ConfigSyncService, type Config } from '../services/configSync.service'
-import { FormLine, SettingsHeading } from './settingsForm'
+import { ConfigToggle, FormLine, SettingsHeading } from './settingsForm'
 
 /** "Config sync" settings page (was `ConfigSyncSettingsTabComponent`) */
 export function ConfigSyncSettingsTab (): JSX.Element {
@@ -115,9 +115,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
     const openSyncHost = () => platform.openExternal(sync().host)
 
     const partToggle = (title: string, part: string) =>
-        <FormLine title={title}>
-            <Toggle checked={sync().parts[part] !== false} onChange={v => { sync().parts[part] = v; config.save() }} />
-        </FormLine>
+        <ConfigToggle title={title} path={`configSync.parts.${part}`} default />
 
     return <div class='content-box config-sync-settings-tab'>
         <SettingsHeading class='tw:mb-4'>{t('Config sync')}</SettingsHeading>
@@ -231,9 +229,8 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                     </Show>
 
                     <Show when={hasMatchingRemoteConfig()}>
-                        <FormLine title={t('Sync automatically')} description={t('Automatically upload changes and check for updates every minute')}>
-                            <Toggle checked={!!sync().auto} onChange={v => { sync().auto = v; config.save() }} />
-                        </FormLine>
+                        <ConfigToggle title={t('Sync automatically')} description={t('Automatically upload changes and check for updates every minute')}
+                            path='configSync.auto' />
                     </Show>
                 </TabsContent>
 

@@ -79,7 +79,8 @@ class SSHProfilesService extends ProfileProvider<SSHProfile> {
 }
 ```
 
-- Use `FormLine`, `RadioButtons` and `createConfigSaver` from `tabby-settings` for the usual form layout.
+- Use `FormLine`, `ToggleLine`, `ConfigToggle`, `RadioButtons`, `ValueSelect` and `createConfigSaver` from `tabby-settings`
+  for the usual form layout. `ConfigToggle` binds a boolean config key by its dotted path and saves on change.
 - To open the editor from elsewhere, call `showProfileEditModal(modals, profilesService, profile, { provider?, defaultsMode?, clone? })`.
 
 ## Adding a settings page
