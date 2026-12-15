@@ -1,7 +1,7 @@
 import * as shellQuote from 'shell-quote'
 import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, Input, InputGroup, Label, ToggleGroup, useTranslate } from 'tabby-core'
+import { Button, Input, InputGroup, Label, PathInput, ToggleGroup, useTranslate } from 'tabby-core'
 import type { SessionOptions } from '../api'
 
 export interface CommandLineEditorProps {
@@ -28,6 +28,15 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
     const [argvMode, setArgvMode] = createSignal(untrack(() => props.argvMode ?? false))
     const [command, setCommand] = createSignal(untrack(() => quoteCommandLine(props.options)))
 
+    const setCommandLine = (value: string) => {
+        setCommand(value)
+        const parsed = parseCommandLine(value)
+        props.update(o => {
+            o.command = parsed.command
+            o.args = parsed.args
+        })
+    }
+
     const switchToCommand = () => {
         setCommand(quoteCommandLine(props.options))
         setArgvMode(false)
@@ -52,29 +61,27 @@ export function CommandLineEditor (props: CommandLineEditorProps): JSX.Element {
         </div>
 
         <Show when={!argvMode()}>
-            <Input
-                class='tw:mb-4 tw:font-mono'
+            <PathInput
+                mode='file'
+                class='tw:mb-4'
+                inputClass='tw:font-mono'
+                aria-label={t('Command line')}
                 value={command()}
-                onInput={e => {
-                    const value = e.currentTarget.value
-                    setCommand(value)
-                    const parsed = parseCommandLine(value)
-                    props.update(o => {
-                        o.command = parsed.command
-                        o.args = parsed.args
-                    })
-                }}
+                defaultPath={props.options.command}
+                onInput={setCommandLine}
+                // Swaps the program and keeps the arguments
+                onPick={path => setCommandLine(quoteCommandLine({ command: path, args: props.options.args }))}
             />
         </Show>
 
         <Show when={argvMode()}>
-            <Input
-                class='tw:mb-4 tw:font-mono'
+            <PathInput
+                mode='file'
+                class='tw:mb-4'
+                inputClass='tw:font-mono'
+                aria-label={t('Program')}
                 value={props.options.command}
-                onInput={e => {
-                    const value = e.currentTarget.value
-                    props.update(o => { o.command = value })
-                }}
+                onInput={value => props.update(o => { o.command = value })}
             />
 
             <div class='tw:mb-4'>
