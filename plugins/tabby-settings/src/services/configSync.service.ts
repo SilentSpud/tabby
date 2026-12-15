@@ -662,7 +662,7 @@ export class ConfigSyncService {
             let value = this.partEnabled(part, encrypted) ? await part.read() : null
             // Off here or nothing to send (a file that won't parse): leaving it out would delete the remote copy
             if (value === null || value === undefined) {
-                remoteValues ??= await this.remotePartValues(remoteData)
+                remoteValues ??= await this.remotePartValues(remoteData, encrypted)
                 value = remoteValues[part.key]
             }
             if (value !== null && value !== undefined) {
@@ -683,10 +683,20 @@ export class ConfigSyncService {
         }
     }
 
-    private async remotePartValues (remoteData: any): Promise<Record<string, unknown>> {
+    /** The remote copies of the parts; encrypted ones only for an encrypted upload, which won't send them in plaintext */
+    private async remotePartValues (remoteData: any, encrypted: boolean): Promise<Record<string, unknown>> {
         const stored = remoteData?.[ENCRYPTED_PARTS_KEY] as StoredVault|undefined
         if (stored) {
-            return (await this.vault.decrypt(stored)).config ?? {}
+            if (!encrypted) {
+                return {}
+            }
+            try {
+                return (await this.vault.decrypt(stored)).config ?? {}
+            } catch (error) {
+                // Another passphrase or a cancelled unlock: the upload goes on without them
+                this.logger.warn('Could not decrypt the synced parts, leaving them out:', error)
+                return {}
+            }
         }
         return isPlainObject(remoteData) ? remoteData : {}
     }

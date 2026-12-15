@@ -623,6 +623,46 @@ describe('config sync', () => {
         expect(data.encryptedSyncParts).toBeUndefined()
     })
 
+    it('never decrypts the remote parts into a plaintext upload', async () => {
+        const injector = await boot(syncedConfig, [
+            { provide: HostAppService, useClass: LinuxHostApp },
+            { provide: ConfigSyncPartProvider, useClass: FakePart, multi: true },
+        ])
+        const server = mockSyncServer(injector)
+        const vault = injector.get(VaultService)
+        const decrypt = vi.fn(async () => { throw new Error('cancelled') })
+        vault.decrypt = decrypt
+        injector.get(ConfigService).store.configSync.parts.fakePart = false
+        const remoteContent = 'encrypted: true\nvault: {}\nencryptedSyncParts: { sealed: x }\n'
+        Object.assign(server.remote, { content: remoteContent })
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        // Another machine wrote meanwhile; there is no base, so the user keeps this config
+        Object.assign(server.remote, { modified_at: '2026-12-01T00:05:00Z' })
+        vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        expect(await sync.upload()).toBe(true)
+        const uploaded = yaml.load(server.remote.content) as any
+        expect(uploaded.encryptedSyncParts).toBeUndefined()
+        expect(uploaded.fakePart).toBeUndefined()
+        expect(decrypt).not.toHaveBeenCalled()
+    })
+
+    it('leaves out the remote parts it can\'t decrypt', async () => {
+        const injector = await boot(syncedConfig, [
+            { provide: HostAppService, useClass: LinuxHostApp },
+            { provide: ConfigSyncPartProvider, useClass: FakePart, multi: true },
+        ])
+        const vault = injector.get(VaultService)
+        vault.load = async () => ({ config: {}, secrets: [] })
+        vault.encrypt = async v => ({ sealed: JSON.stringify(v) }) as any
+        vault.decrypt = async () => { throw new Error('wrong passphrase') }
+        const sync = injector.get(ConfigSyncService)
+        ;(sync.parts.find(p => p.key === 'fakePart') as FakePart).data = null
+        const data: any = { encrypted: true, vault: {} }
+        await (sync as any).addPartsForUpload(data, { encrypted: true, encryptedSyncParts: { sealed: 'x' } })
+        expect(data.encryptedSyncParts).toBeUndefined()
+    })
+
     it('keeps uploading to a server that ignores the revision', async () => {
         const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
         const server = mockSyncServer(injector, false)
