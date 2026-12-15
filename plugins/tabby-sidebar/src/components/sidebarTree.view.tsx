@@ -547,7 +547,19 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         }
     }
 
-    return <div
+    const collapseButton = () => <Button variant='ghost' size='sm' class='filter-bar-toggle sidebar-plus-collapse' onClick={() => ctrl.collapseSidebar()} title={t('Collapse the sidebar')} aria-label={t('Collapse the sidebar')}>
+        <div class='nf nf-fw nf-fa-angles_left' />
+    </Button>
+
+    return <>
+    <Show when={ctrl.hiddenAttr !== null}>
+        <div class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.macInset }]}>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-expand' onClick={() => ctrl.expandSidebar()} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
+                <div class='nf nf-fw nf-fa-angles_right' />
+            </button>
+        </div>
+    </Show>
+    <div
         class={['sidebar-plus-tree-host', {
             'sidebar-plus-compact-rows': ctrl.compactRows,
             'sidebar-plus-wrap-names': ctrl.wrapNames,
@@ -665,7 +677,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     <Button variant='ghost' size='sm' class='filter-bar-toggle' disabled={ctrl.filtering} onClick={() => ctrl.toggleCollapseAll()} title={ctrl.anyGroupExpanded ? t('Collapse all') : t('Expand all')}>
                         <div class={['nf nf-fw ', ctrl.anyGroupExpanded ? 'nf-fa-down_left_and_up_right_to_center' : 'nf-fa-up_right_and_down_left_from_center']} />
                     </Button>
+                    {collapseButton()}
                 </div>
+            </Show>
+            <Show when={!ctrl.showFilter}>
+                <div class='tw:flex tw:justify-end tw:mb-1'>{collapseButton()}</div>
             </Show>
 
             <Show when={(ctrl.selectionActive || ctrl.selectionNotice)}>
@@ -1106,4 +1122,5 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             onConfirm={() => ctrl.deleteWorkspace()}
         />
     </div>
+    </>
 }

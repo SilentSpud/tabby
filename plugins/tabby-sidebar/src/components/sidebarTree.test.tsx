@@ -264,6 +264,25 @@ const rightClick = (el: Element) => el.dispatchEvent(new MouseEvent('contextmenu
 const menu = () => document.querySelector<HTMLElement>('.tabby-context-menu')
 const menuItem = (text: string) => [...document.querySelectorAll<HTMLElement>('.tabby-context-menu-item')].find(x => x.textContent?.trim() === text)
 
+describe('collapsing', () => {
+    it('collapses to a strip that expands it again, and remembers it', async () => {
+        setup()
+        await ready()
+        const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
+        const rail = () => document.querySelector<HTMLElement>('.sidebar-plus-rail')
+        expect(rail()).toBeNull()
+        document.querySelector<HTMLButtonElement>('.sidebar-plus-collapse')!.click()
+        await ready()
+        expect(host().hidden).toBe(true)
+        expect(rail()).toBeTruthy()
+        expect(window.localStorage.sidebarPlusHidden).toBe('1')
+        rail()!.querySelector('button')!.click()
+        await ready()
+        expect(host().hidden).toBe(false)
+        expect(rail()).toBeNull()
+    })
+})
+
 describe('context menus', () => {
     it('a folder menu lists its actions under a header, its submenus open', async () => {
         setup()
@@ -453,6 +472,20 @@ describe('SidebarPlusMountService', () => {
         config.store.sidebarPlus.enabled = true
         config.changed$.next()
         expect(service.treeOn).toBe(true)
+    })
+
+    it('leaves the sidebar out of a docked window', async () => {
+        const { app, config, service } = setupMount({})
+        app.ready$.next()
+        app.ready$.complete()
+        await settle()
+        expect(service.docked).toBe(false)
+        ;(config.store.appearance as any).dock = 'top'
+        config.changed$.next()
+        expect(service.docked).toBe(true)
+        ;(config.store.appearance as any).dock = 'off'
+        config.changed$.next()
+        expect(service.docked).toBe(false)
     })
 
     it('treeOn is reactive for the slot', async () => {

@@ -21,6 +21,9 @@ export class SidebarPlusMountService extends ReactiveController {
     /** Whether the sidebar is rendered (plugin enabled, host usable). */
     treeOn = false
 
+    /** A docked (quake-style) window is a terminal drawer: no sidebar in it */
+    docked = false
+
     /** Whether the host failed a precondition that leaves nothing to mount. */
     private hostFatal = false
 
@@ -80,6 +83,7 @@ export class SidebarPlusMountService extends ReactiveController {
             this.mountedBefore = true
         }
         this.treeOn = enabled
+        this.docked = (this.config.store.appearance?.dock ?? 'off') !== 'off'
 
         const sp = this.config.store.sidebarPlus
         // Hiding Tabby's own transfers menu is only defensible while we show
@@ -90,7 +94,7 @@ export class SidebarPlusMountService extends ReactiveController {
 
 function SidebarSlot (): JSX.Element {
     const mount = useService(SidebarPlusMountService)
-    return <Show when={mount.treeOn}>
+    return <Show when={mount.treeOn && !mount.docked}>
         <SidebarTreeView />
     </Show>
 }

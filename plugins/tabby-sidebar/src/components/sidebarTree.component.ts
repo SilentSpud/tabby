@@ -2061,6 +2061,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * attribute alone would lose to the tag's own `display: flex`, hence the
      * matching `[hidden]` rule in the stylesheet.
      */
+    collapseSidebar (): void {
+        this.zone.run(() => this.visibility.setHidden(true))
+    }
+
+    expandSidebar (): void {
+        this.zone.run(() => this.visibility.setHidden(false))
+    }
+
     get hiddenAttr (): ''|null {
         return this.visibility.hidden ? '' : null
     }
