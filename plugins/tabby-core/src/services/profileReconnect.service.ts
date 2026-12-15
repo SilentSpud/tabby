@@ -71,10 +71,8 @@ export class ProfileReconnectService {
         this.enabled = true
         const open = new Set(this.getOpenProfileIds())
         const profiles = await this.profiles.getProfiles()
+        const launches: typeof profiles = []
         for (const id of saved) {
-            if (this.destroyed) {
-                return
-            }
             const stored = profiles.find(x => x.id === id)
             if (!stored || open.has(id)) {
                 continue
@@ -84,10 +82,16 @@ export class ProfileReconnectService {
             if (!profile.reconnectOnStart || profile.isQuickConnect || profile.isTemplate) {
                 continue
             }
+            launches.push(stored)
+        }
+        for (const stored of this.profiles.prepareLaunchBatch(launches)) {
+            if (this.destroyed) {
+                return
+            }
             try {
                 await this.profiles.launchProfile(stored)
             } catch (error) {
-                this.logger.warn('Could not reconnect', id, error)
+                this.logger.warn('Could not reconnect', stored.id, error)
             }
         }
         this.save()

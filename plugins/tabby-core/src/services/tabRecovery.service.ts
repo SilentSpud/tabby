@@ -4,6 +4,7 @@ import { BaseTabComponent, GetRecoveryTokenOptions } from '../components/baseTab
 import { Logger, LogService } from './log.service'
 import { ConfigService } from './config.service'
 import { NewTabParameters } from './tabs.service'
+import { ProfileStartupService } from './profileStartup.service'
 
 /** @hidden */
 @Injectable({ providedIn: 'root' })
@@ -14,6 +15,7 @@ export class TabRecoveryService {
     private constructor (
         @Inject(TabRecoveryProvider) private tabRecoveryProviders: TabRecoveryProvider<BaseTabComponent>[]|null,
         private config: ConfigService,
+        private startup: ProfileStartupService,
         log: LogService,
     ) {
         this.logger = log.create('tabRecovery')
@@ -81,7 +83,10 @@ export class TabRecoveryService {
     async recoverTabs (): Promise<NewTabParameters<BaseTabComponent>[]> {
         if (window.localStorage.tabsRecovery) {
             const tabs: NewTabParameters<BaseTabComponent>[] = []
-            for (const token of JSON.parse(window.localStorage.tabsRecovery)) {
+            const tokens: RecoveryToken[] = JSON.parse(window.localStorage.tabsRecovery)
+            // Tabs keep their order: their sessions wait for the jump hosts among them instead
+            this.startup.prepareBatch(tokens.flatMap(profilesInToken), x => x)
+            for (const token of tokens) {
                 const tab = await this.recoverTab(token)
                 if (tab) {
                     tabs.push(tab)
@@ -91,4 +96,12 @@ export class TabRecoveryService {
         }
         return []
     }
+}
+
+/** Profiles of a token's tab and of the panes of a split */
+function profilesInToken (token: RecoveryToken|null): any[] {
+    if (!token) {
+        return []
+    }
+    return [...token.profile ? [token.profile] : [], ...(token.children ?? []).flatMap(profilesInToken)]
 }

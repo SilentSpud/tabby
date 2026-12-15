@@ -107,6 +107,14 @@ export abstract class ProfileProvider<P extends Profile> {
         return []
     }
 
+    /**
+     * Ids of the profiles this one connects through, such as an SSH jump host. Its sessions wait
+     * for theirs when they start at the same time ([[ProfileStartupService]])
+     */
+    getStartupDependencies (profile: P): string[] {
+        return []
+    }
+
     getSuggestedName (profile: PartialProfile<P>): string|null {
         return null
     }
