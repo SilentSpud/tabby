@@ -6,15 +6,12 @@ import { SidebarPlusI18nService } from './i18n'
 
 export type TransferDirection = 'up'|'down'
 /**
- * `handover` sits between the last byte we serve and the file actually being
- * where the user dropped it — see `HANDOVER_BYTES_PER_MS`.
- *
  * `unsound` is a transfer that *finished* but whose arrival check failed: every
  * byte we knew of was served, yet the file at destination is missing or has the
  * wrong size. Distinct from `failed` because "interrompu à N %" would be a lie —
  * nothing was interrupted, the copy just is not what it should be.
  */
-export type TransferState = 'active'|'handover'|'done'|'cancelled'|'failed'|'unsound'
+export type TransferState = 'active'|'done'|'cancelled'|'failed'|'unsound'
 
 /**
  * What a transfer is *about*, which the `FileTransfer` object cannot say:
@@ -83,13 +80,6 @@ export interface TransferEntry {
     lastTickAt: number
     /** What killed the transfer, shown on hover. Empty unless the state is `failed`. */
     failureReason: string
-    /**
-     * True when the last byte served is not the end of the story: the shell
-     * still has to write the file where it was dropped.
-     */
-    handsOver: boolean
-    /** When the handover is estimated to be over. Only meaningful while the state is `handover`. */
-    handoverUntil: number
     /** Where the entry lives on the server. Empty when the starter never said. */
     remotePath: string
     /** Which session carries it. Empty when the starter never said. */
@@ -109,8 +99,7 @@ export interface TransferEntry {
 }
 
 /**
- * The icon of a row. An arrow while the transfer runs, hands over or has
- * failed, a mark of the outcome otherwise. Exactly one class, so two glyphs
+ * The icon of a row. An arrow while the transfer runs or has failed, a mark of the outcome otherwise. Exactly one class, so two glyphs
  * never compete for the same icon.
  */
 function iconFor (direction: TransferDirection, state: TransferState): string {
@@ -134,31 +123,6 @@ const TICK_MS = 500
  * the network.
  */
 const SPEED_SMOOTHING = 0.25
-
-/**
- * Assumed rate of the shell's own copy, in bytes per millisecond (~200 MB/s).
- *
- * A drag-out served as a `DownloadURL` is not finished when our last byte
- * leaves: Chromium materialises the content into a temporary file and the shell
- * *copies* that to the drop site — 22 seconds of it, measured on 5.52 GB across
- * two volumes (piège #58). Announcing "terminé" at the end of our stream was
- * therefore a lie of exactly that length.
- *
- * Nothing signals the end of that copy: the shell never reports back, and the
- * destination is unknown on this route, so there is no file to watch either.
- * The wait is estimated from the size instead, deliberately on the slow side of
- * what was measured (250 MB/s) so the state ends late rather than early — the
- * whole point being to stop claiming a file is in place before it can be.
- * Approximate and accepted as such; a drop landing on the *same* volume is a
- * rename rather than a copy, and finishes long before this says so.
- */
-const HANDOVER_BYTES_PER_MS = 200 * 1024
-
-/** Floor on the handover, so a small file still shows the state rather than blinking through it. */
-const HANDOVER_MIN_MS = 400
-
-/** Ceiling, so a mis-estimate cannot leave a line stuck short of done. */
-const HANDOVER_MAX_MS = 120_000
 
 /**
  * The one formatting of a transfer's speed — a plain `bytes/s` reading, blank
@@ -249,31 +213,10 @@ export class SidebarPlusTransfersService extends ReactiveController {
     }
 
     /**
-     * What still needs the tick to run — which is not the same as what can still
-     * be cancelled.
-     *
-     * A line in `handover` has nothing left to interrupt on our side, so it does
-     * not belong in `activeCount` (which drives "clearing will cancel them").
-     * It does need the tick, though: its own end is a deadline nothing else
-     * watches, and stopping the timer on the last *active* transfer would leave
-     * it saying "remise au système" for the rest of the session.
+     * Records a transfer. Public for one this plugin starts itself: sent through
+     * `PlatformService`, it would also open Tabby's own transfers dropdown.
      */
-    private get runningCount (): number {
-        return this.entries.filter(entry => entry.state === 'active' || entry.state === 'handover').length
-    }
-
-    /**
-     * Shows a transfer this plugin started itself.
-     *
-     * `fileTransferStarted$` above covers everything that goes through
-     * `PlatformService`, which is most things — but not a transfer we construct
-     * ourselves, like the one serving a drag-and-drop out of the panel. Feeding
-     * that one to the native stream instead would have two unwanted effects:
-     * Tabby's own transfers dropdown *opens itself* on every emission, and its
-     * list is only ever emptied by clicking each line, so a hidden menu would
-     * accumulate entries nobody can reach.
-     */
-    track (transfer: FileTransfer, handsOver = false, context?: TransferContext): void {
+    track (transfer: FileTransfer, context?: TransferContext): void {
         // The single gate for both feeds — `fileTransferStarted$` above and our
         // own callers here. Placed on the way in rather than at the panel: an
         // entry recorded for a switched-off panel would grow a list nobody can
@@ -304,8 +247,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
                 lastBytes: transfer.getCompletedBytes(),
                 lastTickAt: now,
                 failureReason: '',
-                handsOver,
-                handoverUntil: 0,
                 remotePath: context?.remotePath ?? '',
                 sessionLabel: context?.sessionLabel ?? '',
                 sessionKey: context?.sessionKey ?? 0,
@@ -401,7 +342,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
             this.finish(entry, 'failed', Date.now())
             entry.failureReason = reason ?? ''
             this.refreshSummary()
-            if (!this.runningCount) {
+            if (!this.activeCount) {
                 this.stopTicking()
             }
         })
@@ -425,7 +366,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
             this.finish(entry, 'unsound', Date.now())
             entry.failureReason = reason ?? ''
             this.refreshSummary()
-            if (!this.runningCount) {
+            if (!this.activeCount) {
                 this.stopTicking()
             }
         })
@@ -440,9 +381,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * total when everything is over, the breakdown moving to the tooltip.
      */
     private refreshSummary (): void {
-        // Counted with the active ones: a handover is not finished, and the
-        // badge exists to say whether anything still is not.
-        const active = this.runningCount
+        const active = this.activeCount
         const done = this.entries.filter(entry => entry.state === 'done').length
         const cancelled = this.entries.filter(entry => entry.state === 'cancelled').length
         // Counted together for the badge: to someone deciding whether to look,
@@ -493,15 +432,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
         let stillRunning = false
         const now = Date.now()
         for (const entry of this.entries) {
-            // Our part is over; only the estimated wait is left to run down.
-            if (entry.state === 'handover') {
-                if (now >= entry.handoverUntil) {
-                    this.finish(entry, 'done', now)
-                } else {
-                    stillRunning = true
-                }
-                continue
-            }
             if (entry.state !== 'active') {
                 continue
             }
@@ -517,12 +447,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
             // whose completed/size ratio never moves off 0.
             if (entry.transfer.isComplete() || (entry.size > 0 && completed >= entry.size)) {
                 entry.percent = 100
-                if (entry.handsOver) {
-                    entry.handoverUntil = now + this.handoverDuration(entry.size)
-                    this.finish(entry, 'handover', now)
-                    stillRunning = true
-                    continue
-                }
                 this.finish(entry, 'done', now)
                 continue
             }
@@ -564,12 +488,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
             : ''
     }
 
-    /** How long the shell is assumed to need to put a file of this size in place. */
-    private handoverDuration (size: number): number {
-        const estimate = size / HANDOVER_BYTES_PER_MS
-        return Math.min(HANDOVER_MAX_MS, Math.max(HANDOVER_MIN_MS, estimate))
-    }
-
     /** Freezes a finished line: the duration it took, and no figure that keeps moving. */
     private finish (entry: TransferEntry, state: TransferState, now: number): void {
         entry.state = state
@@ -577,9 +495,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
         entry.elapsedLabel = formatDuration((now - entry.startedAtMs) / 1000)
         entry.etaLabel = ''
         entry.speedLabel = ''
-        // Every route here leaves `active`, including the `handover` branch in
-        // `tick()`: the per-profile arrows only ever count `active`, so this is
-        // the one place that has to say so regardless of which state is next.
+        // Every route here leaves `active`, which the per-profile arrows count.
         this.changed.emit()
     }
 
@@ -603,7 +519,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
         }
         this.entries = this.entries.filter(candidate => candidate !== entry)
         this.refreshSummary()
-        if (!this.runningCount) {
+        if (!this.activeCount) {
             this.stopTicking()
         }
         this.changed.emit()

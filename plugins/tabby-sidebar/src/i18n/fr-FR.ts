@@ -90,8 +90,6 @@ const fr_FR: Record<string, string> = {
     // transfers.component.pug — header, per-row states and tooltips (lot 3)
     'Transfers': 'Transferts',
     'Clear the list — running transfers will be cancelled': 'Vider la liste — les transferts en cours seront annulés',
-    'Transfer finished — the system is still placing the file at its destination. The shown duration is an estimate: nothing signals when this copy ends.': 'Transfert terminé — le système finit de placer le fichier à destination. La durée est estimée : rien ne signale la fin de cette copie.',
-    'handing over to the system…': 'remise au système…',
     'cancelled': 'annulé',
     'interrupted at {percent} %': 'interrompu à {percent} %',
     'incomplete at destination': 'incomplet à destination',
