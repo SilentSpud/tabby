@@ -71,7 +71,8 @@ export class TabRecoveryService {
                 tab.inputs.disableDynamicTitle = token.disableDynamicTitle
                 return tab
             } catch (error) {
-                this.logger.warn('Tab recovery crashed:', token, provider, error)
+                // Only the type: a token holds the profile and saved scrollback
+                this.logger.warn('Tab recovery crashed:', token.type, provider, error)
             }
         }
         return null
