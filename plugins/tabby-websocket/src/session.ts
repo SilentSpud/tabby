@@ -40,6 +40,7 @@ export class WebSocketSession extends BaseSession {
     private streamProcessor: TerminalStreamProcessor
     private columns = 80
     private rows = 24
+    private ended = false
 
     constructor (
         injector: Injector,
@@ -62,6 +63,7 @@ export class WebSocketSession extends BaseSession {
         this.emitServiceMessage(this.translate.instant('Connecting to {url}', { url: describeWebSocketUrl(url) }))
 
         let connection: WebSocketConnection
+        let shownProtocols: string[]
         try {
             const invalid = validateWebSocketUrl(url)
             if (invalid) {
@@ -76,7 +78,14 @@ export class WebSocketSession extends BaseSession {
                 throw new Error(this.translate.instant(e.message), { cause: e })
             }
             this.protocol = built.protocol
-            connection = this.connection = await openWebSocket(this.backend, { ...built.connect, timeoutMs: CONNECT_TIMEOUT_MS }, this.pageWebSocket)
+            shownProtocols = built.shownProtocols
+            connection = await openWebSocket(this.backend, { ...built.connect, timeoutMs: CONNECT_TIMEOUT_MS }, this.pageWebSocket)
+            // The tab closed while this connected
+            if (this.ended) {
+                connection.close(1000).catch(() => null)
+                return
+            }
+            this.connection = connection
         } catch (err) {
             this.emitServiceMessage(colors.bgRed.black(' X ') + ' ' + this.translate.instant('Connection failed: {error}', { error: this.translate.instant(err.message ?? String(err)) }))
             this.destroy()
@@ -96,8 +105,10 @@ export class WebSocketSession extends BaseSession {
             this.destroy()
         }))
 
-        this.emitServiceMessage(connection.protocol
-            ? this.translate.instant('Connected ({protocol})', { protocol: connection.protocol })
+        // Servers echo a credential offered as a subprotocol, which must stay out of the terminal and log
+        const negotiated = connection.protocol && shownProtocols.includes(connection.protocol) ? connection.protocol : null
+        this.emitServiceMessage(negotiated
+            ? this.translate.instant('Connected ({protocol})', { protocol: negotiated })
             : this.translate.instant('Connected'))
         this.open = true
         for (const message of this.protocol!.handshake(this.columns, this.rows)) {
@@ -142,6 +153,7 @@ export class WebSocketSession extends BaseSession {
     }
 
     async destroy (): Promise<void> {
+        this.ended = true
         this.streamProcessor.close()
         this.serviceMessage.complete()
         this.kill()

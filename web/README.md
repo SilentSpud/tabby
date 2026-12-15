@@ -76,7 +76,8 @@ Read from the environment, or from `.env` in the working directory.
 | `HTTP_HEADER_TIMEOUT`, `HTTP_BODY_TIMEOUT` | `30` | Seconds to send a request's headers (also the idle keep-alive limit) and between body chunks; `0` is off |
 | `HSTS_MAX_AGE` | `31536000` | `Strict-Transport-Security` age on HTTPS requests (`X-Forwarded-Proto: https`); `0` sends none |
 | `HSTS_INCLUDE_SUBDOMAINS` | off | Adds `includeSubDomains` |
-| `CSP_GATEWAY_SOURCES` | `ws: wss:` | Where the page may open gateway WebSockets, and the app WebSocket terminal profiles ([CSP](docs/DEPLOYMENT.md#content-security-policy)) |
+| `CSP_GATEWAY_SOURCES` | `ws: wss:` | Where the page may open gateway WebSockets ([CSP](docs/DEPLOYMENT.md#content-security-policy)) |
+| `CSP_WEBSOCKET_SOURCES` | none | Where the app's WebSocket terminal profiles may connect, e.g. `wss://ttyd.example.com` ([CSP](docs/DEPLOYMENT.md#content-security-policy)) |
 | `SOCIAL_AUTH_*` | unset | [Login providers](#authentication-providers) |
 | `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, the anonymous gateway limit and local login lockouts take the client from their `X-Forwarded-For`, and `X-Forwarded-Host` and `X-Forwarded-Proto` are read only from them (unset: from anyone) |
 | `FORWARD_AUTH_HEADER` | unset | Forward-auth login: the header a trusted proxy names the signed-in user in, e.g. `Remote-User`; needs `TRUSTED_PROXIES` ([details](docs/DEPLOYMENT.md#forward-auth-login)) |

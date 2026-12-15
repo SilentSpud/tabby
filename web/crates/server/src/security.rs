@@ -37,8 +37,11 @@ pub fn page_csp(settings: &Settings, nonce: &str) -> String {
 /// WebSocket profiles' sockets.
 pub fn terminal_csp(settings: &Settings) -> String {
     let ancestors = settings.app_origin.as_ref().map_or("'self'", |o| o.site.as_str());
-    // WebSocket terminal profiles connect from the app itself, to the same places the page may open gateways
-    let connect = format!("'self' {}", settings.csp_gateway_sources);
+    // The app holds decrypted secrets, so it reaches only what the admin listed for WebSocket profiles
+    let connect = match settings.csp_websocket_sources.as_str() {
+        "" => "'self'".to_owned(),
+        sources => format!("'self' {sources}"),
+    };
     [
         ("default-src", "'self'"),
         // xterm's image addon decodes sixel with inline WebAssembly

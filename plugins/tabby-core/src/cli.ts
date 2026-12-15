@@ -3,6 +3,7 @@ import { HostAppService } from './api/hostApp'
 import { CLIHandler, CLIEvent } from './api/cli'
 import { HostWindowService } from './api/hostWindow'
 import { QuickConnectProfileProvider } from './api/profileProvider'
+import type { PartialProfile, Profile } from './api/profileProvider'
 import { ProfilesService } from './services/profiles.service'
 import { LinkConfirmationService } from './services/linkConfirmation.service'
 import { TranslateService } from './ui/i18n'
@@ -34,8 +35,11 @@ export class ProfileCLIHandler extends CLIHandler {
             return true
         }
         if (op === 'quickConnect') {
-            if (await this.confirm(event, 'quickConnect', `${event.argv.providerId}: ${event.argv.query}`)) {
-                this.handleOpenQuickConnect(event.argv.providerId!, event.argv.query!)
+            const profile = this.parseQuickConnect(event.argv.providerId!, event.argv.query!)
+            // Named by its type: a claimed URL scheme can route the query away from the link's provider
+            if (profile && await this.confirm(event, 'quickConnect', `${profile.type}: ${event.argv.query}`)) {
+                this.profiles.openNewTabForProfile(profile)
+                this.hostWindow.bringToFront()
             }
             return true
         }
@@ -77,22 +81,20 @@ export class ProfileCLIHandler extends CLIHandler {
         this.hostWindow.bringToFront()
     }
 
-    private async handleOpenQuickConnect (providerId: string, query: string) {
+    private parseQuickConnect (providerId: string, query: string): PartialProfile<Profile>|null {
         const quickConnectProviders = this.profiles.getProviders()
             .filter((x): x is QuickConnectProfileProvider<any> => x instanceof QuickConnectProfileProvider)
         const provider = quickConnectProviders.find(x => x.id === providerId)
         if(!provider) {
             const available = quickConnectProviders.map(x => x.id).join(', ')
             console.error(`Requested provider "${providerId}" not found. Available providers: ${available}`)
-            return
+            return null
         }
         const profile = this.profiles.quickConnectWith(provider, query)
         if(!profile) {
             console.error(`Could not parse quick connect query "${query}"`)
-            return
         }
-        this.profiles.openNewTabForProfile(profile)
-        this.hostWindow.bringToFront()
+        return profile
     }
 }
 

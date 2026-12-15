@@ -134,6 +134,26 @@ async fn open(options: ConnectOptions) -> Result<(Client, Connected), WsError> {
 }
 
 #[tokio::test]
+async fn large_frames_cross_a_small_pipe() {
+    let (mut wr, mut rd) = tokio::io::duplex(64 * 1024);
+    let payload: Vec<u8> = (0..MAX_FRAME).map(|i| (i * 7) as u8).collect();
+    let sent = payload.clone();
+    let writer = tokio::spawn(async move {
+        write_frame(&mut wr, KIND_BINARY, &sent).await.unwrap();
+        write_frame(&mut wr, KIND_TEXT, b"x").await.unwrap();
+    });
+    assert_eq!(
+        read_frame(&mut rd).await.unwrap(),
+        Some((KIND_BINARY, payload))
+    );
+    assert_eq!(
+        read_frame(&mut rd).await.unwrap(),
+        Some((KIND_TEXT, b"x".to_vec()))
+    );
+    writer.await.unwrap();
+}
+
+#[tokio::test]
 async fn frames_round_trip_and_keep_their_kind() {
     let (port, mut headers) = server().await;
     let (mut client, connected) = open(ConnectOptions {

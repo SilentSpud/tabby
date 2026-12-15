@@ -77,7 +77,17 @@ async fn gateway_sources_are_configurable() {
     let (_, h, _) = get(&e.app, "tabby", "/login", &[]).await;
     assert!(csp(&h).contains("connect-src 'self' wss://gw.example.com;"), "{}", csp(&h));
     let (_, h, _) = get(&e.app, "tabby", "/terminal", &[]).await;
-    assert!(csp(&h).contains("connect-src 'self' wss://gw.example.com;"), "{}", csp(&h));
+    assert!(csp(&h).contains("connect-src 'self';"), "gateways stay out of the app: {}", csp(&h));
+}
+
+#[tokio::test]
+async fn websocket_sources_are_the_apps_alone() {
+    let _pages = common::rendering_pages().await;
+    let e = env_with(&[("CSP_WEBSOCKET_SOURCES", "wss://ttyd.example.com")]).await;
+    let (_, h, _) = get(&e.app, "tabby", "/terminal", &[]).await;
+    assert!(csp(&h).contains("connect-src 'self' wss://ttyd.example.com;"), "{}", csp(&h));
+    let (_, h, _) = get(&e.app, "tabby", "/login", &[]).await;
+    assert!(csp(&h).contains("connect-src 'self' ws: wss:;"), "{}", csp(&h));
 }
 
 #[tokio::test]
@@ -105,7 +115,7 @@ async fn same_origin_terminal() {
         let policy = csp(&h);
         assert!(policy.starts_with("default-src 'self'; script-src 'self' 'wasm-unsafe-eval';"), "{path}: {policy}");
         assert!(policy.ends_with("frame-ancestors 'self'"), "{path}: {policy}");
-        assert!(policy.contains("connect-src 'self' ws: wss:;"), "{path}: {policy}");
+        assert!(policy.contains("connect-src 'self';"), "{path}: {policy}");
     }
 }
 

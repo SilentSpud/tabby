@@ -1,6 +1,6 @@
 import { WebSocketConnectOptions, _ } from 'tabby-core'
 import { ConnectableTerminalProfile, InputProcessingOptions, LoginScriptsOptions, StreamProcessingOptions } from 'tabby-terminal'
-import { base64, createProtocol, WebSocketInputFrames, WebSocketProtocol, WebSocketProtocolMode } from './protocols'
+import { base64, createProtocol, K8S_SUBPROTOCOLS, WebSocketInputFrames, WebSocketProtocol, WebSocketProtocolMode } from './protocols'
 import { withQueryParam } from './url'
 
 /** Raw mode: where the saved credential goes */
@@ -57,6 +57,8 @@ export function splitSubprotocols (value: string|null|undefined): string[] {
 export function buildConnection (options: WebSocketProfileOptions, credential: string|null, nativeTransport: boolean): {
     connect: WebSocketConnectOptions
     protocol: WebSocketProtocol
+    /** The offered subprotocols that carry no credential, so the negotiated one may be shown */
+    shownProtocols: string[]
 } {
     const mode = options.mode ?? 'raw'
     let url = options.url.trim()
@@ -65,6 +67,7 @@ export function buildConnection (options: WebSocketProfileOptions, credential: s
         throw new WebSocketOptionsError(_('Custom headers need the desktop app'))
     }
     const subprotocols = splitSubprotocols(options.subprotocol)
+    const configured = subprotocols.filter(p => p !== credential)
 
     if (mode === 'raw' && credential !== null) {
         const auth = options.auth ?? 'none'
@@ -98,6 +101,7 @@ export function buildConnection (options: WebSocketProfileOptions, credential: s
             pingIntervalMs: Math.max(0, options.pingInterval ?? 0) * 1000,
         },
         protocol,
+        shownProtocols: mode === 'raw' ? configured : mode === 'k8s' ? [...K8S_SUBPROTOCOLS] : protocol.subprotocols,
     }
 }
 

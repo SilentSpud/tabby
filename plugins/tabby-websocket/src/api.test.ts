@@ -35,6 +35,14 @@ describe('buildConnection', () => {
         expect(buildConnection(options({ auth: 'none' }), 's', true).connect.url).toBe('wss://h/t')
     })
 
+    it('never lists a subprotocol that carries the credential as showable', () => {
+        expect(buildConnection(options({ auth: 'subprotocol', subprotocol: 'a' }), 's', false).shownProtocols).toEqual(['a'])
+        expect(buildConnection(options({ auth: 'subprotocol' }), 's', false).shownProtocols).toEqual([])
+        const k8s = buildConnection(options({ mode: 'k8s' }), 't', false)
+        expect(k8s.connect.protocols?.some(p => p.startsWith('base64url.bearer'))).toBe(true)
+        expect(k8s.shownProtocols.some(p => p.startsWith('base64url.bearer'))).toBe(false)
+    })
+
     it('refuses what the page transport can\'t send', () => {
         expect(() => buildConnection(options({ auth: 'bearer' }), 's', false)).toThrow(/desktop/)
         expect(() => buildConnection(options({ headers: 'X-A: 1' }), null, false)).toThrow(/desktop/)

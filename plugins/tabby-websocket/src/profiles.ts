@@ -1,6 +1,6 @@
-import { Injectable, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, _ } from 'tabby-core'
+import { ConfigService, Injectable, NewTabParameters, PartialProfile, Profile, TranslateService, QuickConnectProfileProvider, _ } from 'tabby-core'
 import { WebSocketProfile } from './api'
-import { WebSocketProfileSettingsComponent } from './components/webSocketProfileSettings.component'
+import { WebSocketProfileSettings } from './components/webSocketProfileSettings.component'
 import { WebSocketTabComponent } from './components/webSocketTab.component'
 import { WebSocketCredentialService } from './credentials'
 import { describeWebSocketUrl, isWebSocketUrl } from './url'
@@ -12,7 +12,7 @@ export class WebSocketProfilesService extends QuickConnectProfileProvider<WebSoc
     newProfileTitle = _('New WebSocket Connection')
     supportsQuickConnect = true
     quickConnectSchemes = ['ws', 'wss']
-    settingsComponent = WebSocketProfileSettingsComponent
+    settingsComponent = WebSocketProfileSettings
     configDefaults = {
         options: {
             url: '',
@@ -38,6 +38,7 @@ export class WebSocketProfilesService extends QuickConnectProfileProvider<WebSoc
     constructor (
         private translate: TranslateService,
         private credentials: WebSocketCredentialService,
+        private config: ConfigService,
     ) { super() }
 
     async getBuiltinProfiles (): Promise<PartialProfile<WebSocketProfile>[]> {
@@ -107,6 +108,14 @@ export class WebSocketProfilesService extends QuickConnectProfileProvider<WebSoc
     }
 
     deleteProfile (profile: WebSocketProfile): void {
-        this.credentials.delete(profile.options.url).catch(() => null)
+        const key = describeWebSocketUrl(profile.options.url ?? '')
+        // Credentials are keyed by URL and shared. Deferred: the profiles going in this delete leave the config first
+        queueMicrotask(() => {
+            const shared = (this.config.store.profiles as PartialProfile<Profile>[] ?? []).some(p =>
+                p.id !== profile.id && p.type === 'websocket' && describeWebSocketUrl(p.options?.url ?? '') === key)
+            if (!shared) {
+                this.credentials.delete(profile.options.url).catch(() => null)
+            }
+        })
     }
 }

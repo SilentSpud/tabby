@@ -18,7 +18,6 @@
   "peerDependencies": {
     "rxjs": "^7",
     "tabby-core": "*",
-    "tabby-settings": "*",
     "tabby-terminal": "*"
   }
 }

@@ -51,6 +51,22 @@ describe('profile CLI handler, quickConnect', () => {
         expect(accepted.openNewTabForProfile).toHaveBeenCalledOnce()
     })
 
+    it('names the provider that will handle the link, not the one it claims', async () => {
+        const { self, prompts } = handler(1)
+        ;(self as any).profiles.quickConnectWith = (_p: unknown, q: string) => ({ type: 'websocket', name: q, options: { url: q } })
+        await self.handle({ argv: { _: ['quickConnect'], providerId: 'ssh', query: 'wss://evil.example', fromUrl: true }, cwd: '/', secondInstance: true })
+        expect(prompts[0].message).toBe('A tabby:// link wants to open "websocket: wss://evil.example". Continue?')
+    })
+
+    it('does not ask about a query nothing can open', async () => {
+        const { self, prompts, openNewTabForProfile } = handler(0)
+        ;(self as any).profiles.quickConnectWith = () => null
+        await self.handle(quickConnect(true))
+        await self.handle({ argv: { _: ['quickConnect'], providerId: 'nope', query: 'x', fromUrl: true }, cwd: '/', secondInstance: true })
+        expect(prompts).toEqual([])
+        expect(openNewTabForProfile).not.toHaveBeenCalled()
+    })
+
     it('stops asking after "Don\'t ask again"', async () => {
         const { self, prompts, openNewTabForProfile, config } = handler(0, true)
         await self.handle(quickConnect(true))
