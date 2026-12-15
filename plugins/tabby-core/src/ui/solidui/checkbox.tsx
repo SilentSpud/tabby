@@ -15,7 +15,8 @@ export interface CheckboxProps {
 export function Checkbox (props: CheckboxProps): JSX.Element {
     return <KCheckbox
         class={cn('tw:inline-flex tw:items-center tw:gap-2', props.class)}
-        id={props.id}
+        // An explicit undefined id would override Kobalte's generated one: every input became "undefined-input"
+        {...props.id ? { id: props.id } : {}}
         checked={props.checked}
         onChange={v => props.onChange(v)}
         disabled={props.disabled}
