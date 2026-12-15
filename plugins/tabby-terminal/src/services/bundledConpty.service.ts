@@ -15,6 +15,8 @@ function errorMessage (error: unknown): string {
 export class BundledConptyService {
     private logger: Logger
     private updating: Promise<void>|null = null
+    /** Bumped by disable(): an enable() still downloading then leaves the setting off */
+    private disables = 0
 
     constructor (
         private backend: Backend,
@@ -40,13 +42,16 @@ export class BundledConptyService {
 
     /**
      * Asks before downloading, installs, then turns the setting on. Resolves false, with the
-     * setting off, when the user declines or the download or verification fails.
+     * setting off, when the user declines, the download or verification fails, or disable()
+     * is called meanwhile.
      */
     async enable (onProgress?: (progress: ConptyProgress) => void): Promise<boolean> {
         const conpty = this.backend.conpty
         if (!conpty || !this.available) {
             return false
         }
+        const disables = this.disables
+        const cancelled = () => this.disables !== disables
         try {
             const status = await conpty.status()
             if (!status.supported) {
@@ -64,7 +69,7 @@ export class BundledConptyService {
                     defaultId: 0,
                     cancelId: 1,
                 })
-                if (response !== 0) {
+                if (response !== 0 || cancelled()) {
                     this.setEnabled(false)
                     return false
                 }
@@ -73,7 +78,12 @@ export class BundledConptyService {
         } catch (error) {
             this.logger.error('Could not install the newer ConPTY:', error)
             this.setEnabled(false)
-            this.notifications.error(this.translate.instant('Could not download the newer ConPTY'), errorMessage(error))
+            if (!cancelled()) {
+                this.notifications.error(this.translate.instant('Could not download the newer ConPTY'), errorMessage(error))
+            }
+            return false
+        }
+        if (cancelled()) {
             return false
         }
         this.setEnabled(true)
@@ -82,6 +92,7 @@ export class BundledConptyService {
 
     /** Turns the setting off and offers to delete the downloaded files */
     async disable (): Promise<void> {
+        this.disables++
         this.setEnabled(false)
         const conpty = this.backend.conpty
         const status = await conpty?.status().catch(() => null)

@@ -297,6 +297,7 @@ export function TerminalSettingsTab (): JSX.Element {
                         title={t('Use bundled ConPTY')}
                         description={t('Downloads the newer ConPTY from Windows Terminal (Microsoft, via nuget.org) for your user')}
                         checked={!!terminal().useConPTY || !!conptyProgress()}
+                        disabled={!!conptyProgress()}
                         onChange={v => void toggleBundledConpty(v)}
                     />
                 </Show>

@@ -133,6 +133,26 @@ describe('BundledConptyService', () => {
         expect(error).toHaveBeenCalledWith('Could not download the newer ConPTY', expect.stringContaining('pinned SHA-256'))
     })
 
+    it('stays off when turned off while the download runs', async () => {
+        const root = await boot()
+        const config = root.get(ConfigService)
+        const fake = fakeConpty()
+        const ask = vi.spyOn(root.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        const service = windowsInjector(root, fake.api).get(BundledConptyService)
+
+        const enabled = service.enable()
+        await vi.waitFor(() => expect(fake.api.install).toHaveBeenCalled())
+        await service.disable()
+        fake.finish()
+        expect(await enabled).toBe(false)
+        expect(config.store.terminal.useConPTY).toBe(false)
+        expect(ask).toHaveBeenCalledTimes(1)
+
+        // A later enable is not affected by the earlier cancel.
+        expect(await service.enable()).toBe(true)
+        expect(config.store.terminal.useConPTY).toBe(true)
+    })
+
     it('turning it off offers to delete the files', async () => {
         const root = await boot()
         const config = root.get(ConfigService)
@@ -205,10 +225,17 @@ describe('TerminalSettingsTab', () => {
         toggle().click()
         await settle(10)
         expect(document.querySelector('[role=status]')?.textContent).toBe('Downloading ConPTY: 50%')
+        // Can't be turned off mid-download
+        expect(toggle().checked).toBe(true)
+        expect(toggle().disabled).toBe(true)
+        toggle().click()
+        await settle(10)
+        expect(fake.api.remove).not.toHaveBeenCalled()
         fake.finish()
         await settle(10)
         expect(document.querySelector('[role=status]')).toBeNull()
         expect(config.store.terminal.useConPTY).toBe(true)
+        expect(toggle().disabled).toBe(false)
 
         toggle().click()
         await settle(10)
