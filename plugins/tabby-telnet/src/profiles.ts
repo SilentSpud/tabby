@@ -1,4 +1,4 @@
-import { HostAppService, Injectable, NewTabParameters, PartialProfile, Platform, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
+import { HostAppService, Injectable, NewTabParameters, PartialProfile, Platform, TranslateService, QuickConnectProfileProvider, _ } from 'tabby-core'
 import { TelnetProfileSettingsComponent } from './components/telnetProfileSettings.component'
 import { TelnetTabComponent } from './components/telnetTab.component'
 import { examplePipePath, TelnetProfile } from './session'
@@ -8,6 +8,7 @@ import { examplePipePath, TelnetProfile } from './session'
 export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetProfile> {
     id = 'telnet'
     name = 'Telnet'
+    newProfileTitle = _('New Telnet Connection')
     supportsQuickConnect = true
     settingsComponent = TelnetProfileSettingsComponent
     configDefaults = {
@@ -36,7 +37,7 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
             {
                 id: `telnet:template`,
                 type: 'telnet',
-                name: this.translate.instant('Telnet Session'),
+                name: this.translate.instant('Telnet Connection'),
                 icon: 'nf nf-fa-network_wired',
                 options: {
                     host: '',

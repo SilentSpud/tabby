@@ -11,6 +11,7 @@ import { selectBaudRate } from './baudRate'
 export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
     id = 'serial'
     name = _('Serial')
+    newProfileTitle = _('New Serial Connection')
     settingsComponent = SerialProfileSettingsComponent
     configDefaults = {
         options: {

@@ -61,6 +61,8 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
     const defaultsMode = untrack(() => props.defaultsMode ?? 'disabled')
     const partialProfile = untrack(() => props.profile)
     const provider = untrack(() => props.profileProvider)
+    // A profile gets its id when first saved
+    const isNew = !partialProfile.id
 
     const proxy = profilesService.getConfigProxyForProfile<P>(partialProfile as any, {
         skipGlobalDefaults: defaultsMode === 'enabled',
@@ -144,7 +146,9 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
             <Show when={defaultsMode === 'disabled'} fallback={
                 <ModalTitle class='tw:text-2xl tw:font-medium'>{t('Defaults for {type}', { type: provider.name })}</ModalTitle>
             }>
-                <ModalTitle class='tw:text-2xl tw:font-medium'>{profile().name}</ModalTitle>
+                <ModalTitle class='tw:text-2xl tw:font-medium'>
+                    {isNew ? provider.newProfileTitle ? t(provider.newProfileTitle) : t('New {type} profile', { type: t(provider.name) }) : profile().name}
+                </ModalTitle>
             </Show>
         </ModalHeader>
 
