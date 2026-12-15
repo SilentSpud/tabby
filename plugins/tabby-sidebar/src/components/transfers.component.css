@@ -136,23 +136,6 @@ sidebar-plus-transfers {
         transition: width 180ms linear;
     }
 
-    /* The session badge, quiet because it is an annotation and the name is
-       what the row is about. Capped and ellipsised, so a long label never
-       pushes the figures off the row. */
-    .transfer-session {
-        flex: 0 1 auto;
-        max-width: 7rem;
-        padding: 0 .3rem;
-        border-radius: .6rem;
-        background-color: var(--theme-secondary);
-        color: var(--theme-secondary-fg, var(--theme-fg));
-        font-size: .62rem;
-        line-height: 1.15;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
     /* The name is the only part allowed to give way: it shrinks and ellipsises
        while everything else keeps its natural width. Without `flex: 1 1 0`, a
        long name pushed the figures and the timestamp past the edge and flex
@@ -281,26 +264,5 @@ sidebar-plus-transfers {
     .transfer-cancelled .transfer-name {
         opacity: .55;
         text-decoration: line-through;
-    }
-
-    /* Not struck through, unlike a cancelled one: part of the file did arrive,
-       and the line says how much. The colour is what distinguishes something
-       the user did from something that happened to them. */
-    .transfer-failed {
-        .transfer-name {
-            opacity: .8;
-        }
-
-        .transfer-figure {
-            color: var(--theme-danger, #dc3545);
-        }
-
-        .transfer-arrow {
-            color: var(--theme-danger, #dc3545);
-        }
-
-        .transfer-progress-fill {
-            background-color: var(--theme-danger, #dc3545);
-        }
     }
 }

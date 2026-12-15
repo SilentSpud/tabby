@@ -188,18 +188,3 @@ export function moveSelectionWithinArray (
     // template renders and CDK holds a reference to.
     data.splice(0, data.length, ...rest)
 }
-
-export function sortGroupIdsByDepthDesc (groups: PartialProfileGroup<ProfileGroup>[]): string[] {
-    const byId = new Map(groups.map(g => [g.id, g]))
-    const depthCache = new Map<string, number>()
-    const depthOf = (id: string): number => {
-        if (depthCache.has(id)) {
-            return depthCache.get(id)!
-        }
-        const parentId = (byId.get(id) as any)?.parentGroupId
-        const depth = parentId && byId.has(parentId) ? depthOf(parentId) + 1 : 0
-        depthCache.set(id, depth)
-        return depth
-    }
-    return [...groups].sort((a, b) => depthOf(b.id) - depthOf(a.id)).map(g => `groups-${g.id}`)
-}

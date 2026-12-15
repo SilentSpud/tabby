@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeWorkspaceFilterState, dropImportedSshConfig, moveSelectionWithinArray, parentGroupIdFromGroupContainerId, sortGroupIdsByDepthDesc } from './treeShape'
+import { computeWorkspaceFilterState, dropImportedSshConfig, moveSelectionWithinArray, parentGroupIdFromGroupContainerId } from './treeShape'
 
 const profiles = (...ids: string[]) => ids.map(id => ({ id, name: id })) as any[]
 const ids = (list: any[]) => list.map(p => p.id)
@@ -51,9 +51,7 @@ describe('dropImportedSshConfig', () => {
 })
 
 describe('drop list ids', () => {
-    it('sorts deepest folders first and maps the root list to null', () => {
-        const groups = [{ id: 'a' }, { id: 'b', parentGroupId: 'a' }, { id: 'c', parentGroupId: 'b' }] as any
-        expect(sortGroupIdsByDepthDesc(groups)).toEqual(['groups-c', 'groups-b', 'groups-a'])
+    it('maps the root list to null', () => {
         expect(parentGroupIdFromGroupContainerId('groups-root')).toBeNull()
         expect(parentGroupIdFromGroupContainerId('groups-x')).toBe('x')
     })

@@ -1,4 +1,4 @@
-import type { PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
+import type { PartialProfileGroup, ProfileGroup } from 'tabby-core'
 import type { SSHTabComponent } from '../../host'
 
 export interface CollapsableProfileGroup extends ProfileGroup {
@@ -7,8 +7,6 @@ export interface CollapsableProfileGroup extends ProfileGroup {
 }
 
 export type TreeGroup = PartialProfileGroup<CollapsableProfileGroup>
-export type AnyGroup = PartialProfileGroup<ProfileGroup>
-export type AnyProfile = PartialProfile<Profile>
 
 export type ProfileConnectionStatus = 'connected' | 'error'
 

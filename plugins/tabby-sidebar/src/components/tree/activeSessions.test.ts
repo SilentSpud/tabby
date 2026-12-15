@@ -37,16 +37,15 @@ function setup (tabs: any[] = [], blocks: Partial<Record<'showActiveSessions'|'s
     }
     const visibility = { hidden: false, changed: new Subject<boolean>() }
     const ping = { intervalMs: 0, poll: vi.fn(), state: () => 'unknown', latencyMs: () => null, $quiet: (fn: () => void) => fn() }
-    const transfers = { setCurrentSession: vi.fn() }
     const notices = { notice: vi.fn() }
     const settings = { showActiveSessions: blocks.showActiveSessions ?? true, showTunnels: blocks.showTunnels ?? true }
     const options = { openTunnels: vi.fn(), openProfilesChanged: vi.fn(), tabsChanged: vi.fn() }
     const injector = { get: () => null }
     const model = new ActiveSessionsModel(
-        app as any, { openExternal: vi.fn() } as any, injector as any, ping as any, transfers as any,
+        app as any, { openExternal: vi.fn() } as any, injector as any, ping as any,
         visibility as any, notices as any, translate, settings as any, options,
     )
-    return { model, app, visibility, ping, transfers, notices, settings, options }
+    return { model, app, visibility, ping, notices, settings, options }
 }
 
 /** Runs `read` in an effect and counts how often it re-runs */

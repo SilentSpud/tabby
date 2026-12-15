@@ -5,7 +5,6 @@ import type { SSHSession } from '../../host'
 import { SidebarPlusNoticesService } from '../../notices.service'
 import { PingState, SidebarPlusPingService } from '../../ping.service'
 import { focusTab, getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../../tabs'
-import { sessionKeyOf, SidebarPlusTransfersService } from '../../transfersRegistry.service'
 import { formatTunnel, tunnelKey } from '../../tunnels'
 import { SidebarPlusVisibilityService } from '../../visibility.service'
 import { SidebarSettings } from './settings'
@@ -87,8 +86,6 @@ export class ActiveSessionsModel {
     /** Duplicates already dismounted, so the poll does not dismount (or announce) them twice */
     private dismountedForwards = new WeakSet<LiveForward>()
     private openProfileKey = ''
-    /** Last key handed to `transfers.setCurrentSession()`, which re-renders the transfers list */
-    private transfersSessionKey: number|null = null
     private subscriptions: Subscription[] = []
     /** Focus moves between the panes of a split emit nothing on AppService */
     private splitFocusSubscription: Subscription|null = null
@@ -99,7 +96,6 @@ export class ActiveSessionsModel {
         private platform: PlatformService,
         private injector: Injector,
         private ping: SidebarPlusPingService,
-        private transfers: SidebarPlusTransfersService,
         private visibility: SidebarPlusVisibilityService,
         private notices: SidebarPlusNoticesService,
         private translate: TranslateService,
@@ -365,13 +361,6 @@ export class ActiveSessionsModel {
     private refreshSessions (): void {
         const wantSessions = this.settings.showActiveSessions
         const wantTunnels = this.settings.showTunnels
-
-        // Before the early return: the transfers list marks other sessions' rows whatever the blocks
-        const sessionKey = sessionKeyOf(this.resolveFocusedTab())
-        if (sessionKey !== this.transfersSessionKey) {
-            this.transfersSessionKey = sessionKey
-            this.transfers.setCurrentSession(sessionKey)
-        }
 
         if (!wantSessions && !wantTunnels) {
             // Nothing visible comes out of the scan. Start clean when a block comes back.

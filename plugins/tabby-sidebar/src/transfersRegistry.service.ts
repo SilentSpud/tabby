@@ -1,54 +1,10 @@
 import { filesize } from 'filesize'
-import { EventEmitter, Injectable, ConfigService, FileDownload, FileTransfer, PlatformService, TranslateService } from 'tabby-core'
+import { Injectable, ConfigService, FileDownload, FileTransfer, PlatformService, TranslateService } from 'tabby-core'
 import { ReactiveController } from './reactive'
 import { changeZone } from './zone'
 
 export type TransferDirection = 'up'|'down'
-/**
- * `unsound` is a transfer that *finished* but whose arrival check failed: every
- * byte we knew of was served, yet the file at destination is missing or has the
- * wrong size. Distinct from `failed` because "interrupted at N %" would be a lie —
- * nothing was interrupted, the copy just is not what it should be.
- */
-export type TransferState = 'active'|'done'|'cancelled'|'failed'|'unsound'
-
-/**
- * What a transfer is *about*, which the `FileTransfer` object cannot say:
- * `getName()` is all it exposes. Supplied by whoever starts the transfer —
- * the only party that knows — and shown on the line's tooltip.
- */
-export interface TransferContext {
-    remotePath?: string
-    /** The owning SSH tab's display name, same fallback rule as the sessions list. */
-    sessionLabel?: string
-    /** The owning SSH tab's identity, from `sessionKeyOf()`. 0 or absent when unknown. */
-    sessionKey?: number
-}
-
-const sessionKeys = new WeakMap<object, number>()
-let nextSessionKey = 1
-
-/**
- * A number standing for one tab for as long as it lives, 0 for none.
- *
- * The transfer list tells the rows of the session on screen from the others,
- * and the display label cannot do it, because two tabs of the same profile
- * carry the same name and a tab renamed after its transfer started no longer
- * matches its own rows. The tab object itself is the identity. It is kept in a
- * WeakMap rather than on the entry, so a line of history does not hold a
- * closed tab in memory. A reconnect keeps the tab, hence the key.
- */
-export function sessionKeyOf (tab: object|null|undefined): number {
-    if (!tab) {
-        return 0
-    }
-    let key = sessionKeys.get(tab)
-    if (!key) {
-        key = nextSessionKey++
-        sessionKeys.set(tab, key)
-    }
-    return key
-}
+export type TransferState = 'active'|'done'|'cancelled'
 
 /**
  * One line of the panel.
@@ -77,35 +33,15 @@ export interface TransferEntry {
     startedAtMs: number
     lastBytes: number
     lastTickAt: number
-    /** What killed the transfer, shown on hover. Empty unless the state is `failed`. */
-    failureReason: string
-    /** Where the entry lives on the server. Empty when the starter never said. */
-    remotePath: string
-    /** Which session carries it. Empty when the starter never said. */
-    sessionLabel: string
-    /** That session's identity, see `sessionKeyOf()`. 0 when the starter never said. */
-    sessionKey: number
-    /**
-     * True when the row belongs to a known session other than the one on
-     * screen, which makes the row show its session label. A field rather than
-     * a template call, refreshed by `setCurrentSession()`.
-     */
-    otherSession: boolean
-    /** The row's whole tooltip, composed once — name, remote path and session on their own lines. */
-    tooltip: string
     /** Font Awesome class of the row's icon, see `iconFor()`. */
     icon: string
 }
 
-/**
- * The icon of a row. An arrow while the transfer runs or has failed, a mark of the outcome otherwise. Exactly one class, so two glyphs
- * never compete for the same icon.
- */
+/** An arrow while the transfer runs, a mark of the outcome otherwise. */
 function iconFor (direction: TransferDirection, state: TransferState): string {
     switch (state) {
         case 'done': return 'nf-fa-check'
         case 'cancelled': return 'nf-fa-ban'
-        case 'unsound': return 'nf-fa-circle_exclamation'
         default: return direction === 'down' ? 'nf-fa-arrow_down' : 'nf-fa-arrow_up'
     }
 }
@@ -123,14 +59,8 @@ const TICK_MS = 500
  */
 const SPEED_SMOOTHING = 0.25
 
-/**
- * The one formatting of a transfer's speed — a plain `bytes/s` reading, blank
- * while nothing has moved yet. Exported rather than kept private: the active
- * sessions list's compact aggregate (sidebarTree.component.ts) reuses it for
- * its own combined-speed segment instead of duplicating the `filesize()` call
- * with its own rounding.
- */
-export function formatSpeed (bytesPerSecond: number): string {
+/** A `bytes/s` reading, blank while nothing has moved yet. */
+function formatSpeed (bytesPerSecond: number): string {
     return bytesPerSecond > 0 ? `${filesize(bytesPerSecond, { round: 1 })}/s` : ''
 }
 
@@ -164,28 +94,8 @@ export class SidebarPlusTransfersService extends ReactiveController {
     summary = ''
     /** The full breakdown, on hover: the badge itself only has room for what matters now. */
     summaryTitle = ''
-    /** `sessionKeyOf()` the focused pane, kept current by the sidebar. */
-    private currentSessionKey = 0
     private counter = 0
     private timer: ReturnType<typeof setInterval>|null = null
-
-    /**
-     * Fires whenever an entry is added or leaves the `active` state, and when
-     * one is dropped or the list is cleared — never on the tick's per-entry
-     * percent/speed refresh, which nothing outside this service needs to react
-     * to. Consumed by the sidebar tree's per-profile activity arrows, so they
-     * can recompute their own precomputed map without polling the registry
-     * from a template getter.
-     *
-     * Emitted from inside code that already runs in the Angular zone — `track()`
-     * wraps its body in `zone.run()`, `finish()` only ever runs from `tick()`
-     * (itself scheduled from inside that same `zone.run()`) or from
-     * `markFailed()`/`markUnsound()` (their own `zone.run()`), and `remove()`/
-     * `clear()` are only ever called from a template click binding. A subscriber
-     * outside this service should still not assume that and re-enter the zone
-     * itself if it mutates state a template reads.
-     */
-    readonly changed = new EventEmitter<void>()
 
     private zone = changeZone(() => this.$changed())
 
@@ -215,7 +125,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * Records a transfer. Public for one this plugin starts itself: sent through
      * `PlatformService`, it would also open Tabby's own transfers dropdown.
      */
-    track (transfer: FileTransfer, context?: TransferContext): void {
+    track (transfer: FileTransfer): void {
         // The single gate for both feeds — `fileTransferStarted$` above and our
         // own callers here. Placed on the way in rather than at the panel: an
         // entry recorded for a switched-off panel would grow a list nobody can
@@ -245,129 +155,11 @@ export class SidebarPlusTransfersService extends ReactiveController {
                 // A resumed download starts with the bytes the interrupted one wrote
                 lastBytes: transfer.getCompletedBytes(),
                 lastTickAt: now,
-                failureReason: '',
-                remotePath: context?.remotePath ?? '',
-                sessionLabel: context?.sessionLabel ?? '',
-                sessionKey: context?.sessionKey ?? 0,
-                otherSession: false,
-                tooltip: '',
                 icon: iconFor(direction, 'active'),
             }
-            entry.otherSession = this.isOtherSession(entry)
-            entry.tooltip = this.composeTooltip(entry)
             this.entries.unshift(entry)
             this.refreshSummary()
             this.startTicking()
-            this.changed.emit()
-        })
-    }
-
-    /**
-     * Completes an entry's context after the fact.
-     *
-     * Needed by the one feed that cannot pass it at `track()` time: a transfer
-     * started through `platform.startDownload()`/`startUpload()` is registered
-     * by the `fileTransferStarted$` subscription, synchronously, *inside* that
-     * call — the caller only holds the transfer once it is already tracked.
-     * Attaching afterwards closes the gap without a second bookkeeping path.
-     */
-    attachContext (transfer: FileTransfer, context: TransferContext): void {
-        const entry = this.entries.find(candidate => candidate.transfer === transfer)
-        if (!entry) {
-            return
-        }
-        entry.remotePath = context.remotePath ?? entry.remotePath
-        entry.sessionLabel = context.sessionLabel ?? entry.sessionLabel
-        entry.sessionKey = context.sessionKey ?? entry.sessionKey
-        entry.otherSession = this.isOtherSession(entry)
-        entry.tooltip = this.composeTooltip(entry)
-    }
-
-    /**
-     * Tells the list which session is on screen, by its `sessionKeyOf()`.
-     *
-     * Called by the sidebar on every focus change and on its 2s pass. The
-     * flags are only recomputed when the focus really moved.
-     */
-    setCurrentSession (key: number): void {
-        if (key === this.currentSessionKey) {
-            return
-        }
-        this.currentSessionKey = key
-        for (const entry of this.entries) {
-            entry.otherSession = this.isOtherSession(entry)
-        }
-    }
-
-    /**
-     * Whether a row names a session, and a session other than the focused one.
-     *
-     * Compared by identity, never by label. A row whose starter gave no
-     * identity (a transfer of Tabby's own SFTP panel, say) is left unmarked,
-     * since nothing honest can be said about it.
-     */
-    private isOtherSession (entry: TransferEntry): boolean {
-        return !!entry.sessionLabel && entry.sessionKey !== 0 && entry.sessionKey !== this.currentSessionKey
-    }
-
-    /** One line each, present parts only: the tooltip is read on hover, not parsed. */
-    private composeTooltip (entry: TransferEntry): string {
-        const parts = [entry.name]
-        if (entry.remotePath) {
-            parts.push(entry.remotePath)
-        }
-        if (entry.sessionLabel) {
-            parts.push(this.translate.instant('Session: {label}', { label: entry.sessionLabel }))
-        }
-        return parts.join('\n')
-    }
-
-    /**
-     * Marks a transfer that died instead of finishing.
-     *
-     * Nothing else can. The tick only ever reads `isCancelled()` and
-     * `isComplete()`, and a transfer whose SSH transport disappeared answers
-     * false to both: its line stayed `active` for good, frozen at whatever
-     * percentage it had reached, speed decaying to zero — which reads as "still
-     * going" for something that is over. Only the caller awaiting the transfer
-     * sees the rejection, so the caller is who reports it here.
-     */
-    markFailed (transfer: FileTransfer, reason?: string): void {
-        this.zone.run(() => {
-            const entry = this.entries.find(candidate => candidate.transfer === transfer)
-            if (!entry || entry.state !== 'active') {
-                return
-            }
-            this.finish(entry, 'failed', Date.now())
-            entry.failureReason = reason ?? ''
-            this.refreshSummary()
-            if (!this.activeCount) {
-                this.stopTicking()
-            }
-        })
-    }
-
-    /**
-     * Marks a transfer that finished but did not arrive sound.
-     *
-     * Reported by the arrival check that runs after a download to an imposed
-     * path — the only route where a destination exists to inspect. By the time
-     * the check runs, the tick may already have flipped the line to `done`,
-     * which is why `done` is accepted here where `markFailed()` refuses it:
-     * this is precisely a verdict *on* a finished transfer.
-     */
-    markUnsound (transfer: FileTransfer, reason?: string): void {
-        this.zone.run(() => {
-            const entry = this.entries.find(candidate => candidate.transfer === transfer)
-            if (!entry || (entry.state !== 'active' && entry.state !== 'done')) {
-                return
-            }
-            this.finish(entry, 'unsound', Date.now())
-            entry.failureReason = reason ?? ''
-            this.refreshSummary()
-            if (!this.activeCount) {
-                this.stopTicking()
-            }
         })
     }
 
@@ -383,17 +175,9 @@ export class SidebarPlusTransfersService extends ReactiveController {
         const active = this.activeCount
         const done = this.entries.filter(entry => entry.state === 'done').length
         const cancelled = this.entries.filter(entry => entry.state === 'cancelled').length
-        // Counted together for the badge: to someone deciding whether to look,
-        // "the copy is not sound" and "the copy died" are the same news.
-        const failed = this.entries.filter(entry => entry.state === 'failed' || entry.state === 'unsound').length
-        const unsound = this.entries.filter(entry => entry.state === 'unsound').length
-        // A failure outranks the plain total even when nothing is running: it is
-        // the one state the user has to know about without opening the list.
         this.summary = active > 0
             ? this.translate.instant('{count} running', { count: active })
-            : failed > 0
-                ? this.translate.instant('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed })
-                : String(this.entries.length)
+            : String(this.entries.length)
         const parts: string[] = []
         if (active > 0) {
             parts.push(this.translate.instant('{count} running', { count: active }))
@@ -403,12 +187,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
         }
         if (cancelled > 0) {
             parts.push(this.translate.instant('{count, plural, one {# cancelled} other {# cancelled}}', { count: cancelled }))
-        }
-        if (failed - unsound > 0) {
-            parts.push(this.translate.instant('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed - unsound }))
-        }
-        if (unsound > 0) {
-            parts.push(this.translate.instant('{count, plural, one {# incomplete at destination} other {# incomplete at destination}}', { count: unsound }))
         }
         this.summaryTitle = parts.join(', ')
     }
@@ -494,8 +272,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
         entry.elapsedLabel = formatDuration((now - entry.startedAtMs) / 1000)
         entry.etaLabel = ''
         entry.speedLabel = ''
-        // Every route here leaves `active`, which the per-profile arrows count.
-        this.changed.emit()
     }
 
     private stopTicking (): void {
@@ -521,7 +297,6 @@ export class SidebarPlusTransfersService extends ReactiveController {
         if (!this.activeCount) {
             this.stopTicking()
         }
-        this.changed.emit()
     }
 
     /** Clears the list. Live transfers are cancelled — the caller asks first. */
@@ -534,6 +309,5 @@ export class SidebarPlusTransfersService extends ReactiveController {
         this.entries = []
         this.refreshSummary()
         this.stopTicking()
-        this.changed.emit()
     }
 }

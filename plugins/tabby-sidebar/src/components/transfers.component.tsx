@@ -113,15 +113,11 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                                 class={['transfer-row', {
                                     'transfer-done': e().state === 'done',
                                     'transfer-cancelled': e().state === 'cancelled',
-                                    'transfer-failed': e().state === 'failed' || e().state === 'unsound',
                                 }]}
-                                title={e().tooltip}
+                                title={e().name}
                             >
                                 <div class={['nf nf-fw transfer-arrow', e().icon]} />
                                 <span class='transfer-name no-wrap tw:me-auto'>{e().name}</span>
-                                <Show when={e().otherSession}>
-                                    <span class='transfer-session no-wrap' title={t('Belongs to another session ({label})', { label: e().sessionLabel })}>{e().sessionLabel}</span>
-                                </Show>
                                 <Show when={e().state === 'active'}>
                                     <span class='transfer-speed'>{e().speedLabel}</span>
                                     <span class='transfer-figure'>{e().percent}%</span>
@@ -132,17 +128,11 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                                 <Show when={e().state === 'cancelled'}>
                                     <span class='transfer-figure'>{t('cancelled')}</span>
                                 </Show>
-                                <Show when={e().state === 'failed'}>
-                                    <span class='transfer-figure' title={e().failureReason}>{t('interrupted at {percent} %', { percent: e().percent })}</span>
-                                </Show>
-                                <Show when={e().state === 'unsound'}>
-                                    <span class='transfer-figure' title={e().failureReason}>{t('incomplete at destination')}</span>
-                                </Show>
                                 <Show when={e().etaLabel}>
                                     <span class='transfer-eta' title={t('Estimated time remaining')}>~{e().etaLabel}</span>
                                 </Show>
                                 <span class='transfer-time' title={t('Elapsed time')}>{e().elapsedLabel}</span>
-                                <Show when={(e().state === 'failed' || e().state === 'cancelled') && e().transfer.resume}>
+                                <Show when={e().state === 'cancelled' && e().transfer.resume}>
                                     <Button variant='ghost' size='icon-sm' class='transfer-resume' onClick={ev => resume(entry, ev)} title={t('Resume this download')} aria-label={t('Resume this download')}>
                                         <div class='nf nf-fw nf-fa-rotate_right' />
                                     </Button>

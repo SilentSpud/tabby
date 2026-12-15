@@ -60,7 +60,6 @@ import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniq
 import { parseTagsInput } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
-import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
 import { RecentProfilesModel } from './tree/recentProfiles'
@@ -71,7 +70,7 @@ import { Annotations } from './tree/annotations'
 import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
 import {
     computeWorkspaceFilterState, dropImportedSshConfig, groupIdFromContainerId, intoCollapsable, isBuiltinFolderProfile, isImportedSshConfigProfile,
-    isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId, readCollapsedTable, sortGroupIdsByDepthDesc,
+    isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId, readCollapsedTable,
 } from './tree/treeShape'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
@@ -188,18 +187,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** Whether the picker's "Local session" entry is expanded. */
     builtinTemplatesExpanded = false
 
-    // One getter per value of `contextMenuMode`, so the template never has to
-    // spell the string out.
-    //
-    // The escaping this was once thought to work around is real but harmless:
-    // pug does serialize `contextMenuMode === "icon"` as
-    // `contextMenuMode === &quot;icon&quot;` in the compiled template, and
-    // Angular decodes the entities before parsing the expression. Verified by
-    // compiling this very template — sixteen bindings elsewhere in it rely on
-    // quoted literals and work (`activeWorkspaceId === "all"`,
-    // `group.icon ?? "nf nf-fa-folder_o"`, and the connection status dot among
-    // them). So these getters are a readability choice, not a workaround: a
-    // new mode does not *have* to get one.
+    // One getter per value of `contextMenuMode`, so the view never spells the string out
     get isMenuMode (): boolean {
         return this.contextMenuMode === 'menu'
     }
@@ -260,7 +248,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         private notices: SidebarPlusNoticesService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         injector: Injector,
-        transfers: SidebarPlusTransfersService,
         private translate: TranslateService,
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: any,
     ) {
@@ -270,7 +257,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.ids = new TreeIds(config, snippets, this.annotations, () => this.rawGroupsSnapshot)
         this.layout = new SidebarLayout(visibility)
         this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
-        this.sessions = new ActiveSessionsModel(app, platform, injector, ping, transfers, visibility, notices, translate, this.settings, {
+        this.sessions = new ActiveSessionsModel(app, platform, injector, ping, visibility, notices, translate, this.settings, {
             openTunnels: profile => {
                 this.contextMenuProfile = profile
                 void this.openProfileTunnels()
@@ -539,7 +526,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const store = this.config.store
         return JSON.stringify([
             store.profiles, store.groups, store.sidebarPlus, store.profileBlacklist, store.pluginBlacklist,
-            store.terminal?.showBuiltinProfiles, store.language, this.activeWorkspaceId,
+            store.terminal?.showBuiltinProfiles, this.activeWorkspaceId,
         ])
     }
 
@@ -1075,21 +1062,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
         this.workspaceSwitcherOpen = false
         this.refreshTree()
-    }
-
-    /**
-     * Rows are tracked by id (#17). Every config save rebuilds the tree from
-     * fresh clones, so without this Angular threw away and recreated every
-     * row on each save: editing one profile redrew the whole list, and the
-     * view the user was in went with it. Kept rows keep their place, their
-     * focus and the scroll around them.
-     */
-    trackGroup (_index: number, group: PartialProfileGroup<ProfileGroup>): string {
-        return group.id
-    }
-
-    trackProfile (index: number, profile: PartialProfile<Profile>): string|number {
-        return profile.id ?? index
     }
 
     /** The language's table loads after the config save that switched it: the "Pinned" folder's name waits for it */
@@ -1846,10 +1818,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// DRAG & DROP //////
-    get profileListIds (): string[] {
-        return this.profileGroups.map(g => `profiles-${g.id}`)
-    }
-
     async onProfileDrop (
         event: CdkDragDrop<PartialProfile<Profile>[]>,
         targetGroup: PartialProfileGroup<ProfileGroup>,
@@ -1955,23 +1923,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             profile.weight = index
             return this.profilesService.writeProfile(profile)
         }))
-    }
-
-    /**
-     * CDK resolves a drop's target container by walking this array in order
-     * and taking the FIRST connected list whose element contains the drop
-     * point. Every nested `groups-<id>` list is rendered *inside*
-     * `#groups-root` (recursive template), so `#groups-root`'s element
-     * DOM-contains all of them — if it came first (as it used to), it always
-     * won, and a folder drag could never register as entering a nested
-     * folder no matter how precisely the user targeted it (confirmed via
-     * CDP: `containerId` was `groups-root` on every attempt, even aimed
-     * directly at a visible child row). Deepest-nested groups must be
-     * checked first, `groups-root` last, so an ancestor list never
-     * shadows a descendant one it happens to contain.
-     */
-    get groupListIds (): string[] {
-        return [...sortGroupIdsByDepthDesc(this.profileGroups), 'groups-root']
     }
 
     async onGroupDrop (
