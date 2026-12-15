@@ -2,10 +2,10 @@ import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PlatformService,
-    NativeSelect, TranslateService, _, buttonVariants, cn, moveItemInArray, useService, useTranslate,
+    NativeSelect, TranslateService, _, buttonVariants, cn, useService, useTranslate,
 } from 'tabby-core'
 import { ToggleLine } from 'tabby-settings'
-import { RuleList } from './ruleList.component'
+import { RuleList, createRuleListState } from './ruleList.component'
 import { ProfileMultiSelect } from './profileMultiSelect.component'
 import './highlightSettingsTab.component.css'
 import {
@@ -72,40 +72,26 @@ export function HighlightSettingsTab (): JSX.Element {
 
     const settings = () => config.store.terminal.highlight
     const stored = (): AnyHighlightRule[] => rulesService.rules
-    // The stored rules are plain objects, so the list renders copies taken on each edit
-    const [revision, setRevision] = createSignal(0)
-    const rules = (): AnyHighlightRule[] => {
-        revision()
-        return stored().map(r => JSON.parse(JSON.stringify(r)))
-    }
-    const save = () => {
-        setRevision(n => n + 1)
-        rulesService.save().catch(error => notifications.error(translate.instant('Could not save the highlighting rules'), String(error?.message ?? error)))
-    }
+    const state = createRuleListState<AnyHighlightRule>({
+        read: stored,
+        // The service's list is edited in place, then saved
+        write: list => {
+            stored().splice(0, stored().length, ...list)
+            rulesService.save().catch(error => notifications.error(translate.instant('Could not save the highlighting rules'), String(error?.message ?? error)))
+        },
+    })
+    const rules = state.rules
     const saveSettings = () => {
-        setRevision(n => n + 1)
+        state.refresh()
         config.save()
     }
-    const updateRule = <T extends AnyHighlightRule = HighlightRule> (index: number, fn: (rule: T) => void) => {
-        fn(stored()[index] as T)
-        save()
-    }
+    const updateRule = <T extends AnyHighlightRule = HighlightRule> (index: number, fn: (rule: T) => void) => state.update<T>(index, fn)
     const updateCondition = (index: number, c: number, fn: (condition: TableCondition) => void) =>
         updateRule<TableHighlightRule>(index, rule => fn(rule.conditions[c]))
 
-    const addRule = (rule?: AnyHighlightRule) => {
-        stored().push(rule ?? { pattern: '', regex: false, caseSensitive: false, foreground: null, background: '#c62828' })
-        save()
-    }
+    const addRule = (rule?: AnyHighlightRule) => state.add(rule ?? { pattern: '', regex: false, caseSensitive: false, foreground: null, background: '#c62828' })
     const addTableRule = () => addRule({ type: 'table', column: '', conditions: [{ op: '>', value: 80, foreground: null, background: '#c62828' }] })
-    const addExamples = () => {
-        stored().push(...EXAMPLE_RULES.map(r => ({ ...r })))
-        save()
-    }
-    const moveRule = (from: number, to: number) => {
-        moveItemInArray(stored(), from, to)
-        save()
-    }
+    const addExamples = () => state.add(...EXAMPLE_RULES.map(r => ({ ...r })))
     const [selected, setSelected] = createSignal<ReadonlySet<AnyHighlightRule>>(new Set())
     const isSelected = (index: number) => selected().has(stored()[index])
     const setRuleSelected = (index: number, value: boolean) => {
@@ -117,7 +103,7 @@ export function HighlightSettingsTab (): JSX.Element {
         }
         setSelected(next)
     }
-    const selectedCount = () => (revision(), stored().filter(r => selected().has(r)).length)
+    const selectedCount = () => (state.revision(), stored().filter(r => selected().has(r)).length)
 
     const exportRules = async () => {
         const chosen = stored().filter(r => selected().has(r))
@@ -178,7 +164,7 @@ export function HighlightSettingsTab (): JSX.Element {
         }
         const merged = mergeRules(stored(), parsed.rules, mode)
         await rulesService.setRules(merged.rules)
-        setRevision(n => n + 1)
+        state.refresh()
         const summary = translate.instant('{count, plural, one {Imported # rule} other {Imported # rules}}', { count: merged.added.length + (mode === 'replace' ? merged.duplicates.length : 0) })
         if (problems) {
             notifications.error(summary, translate.instant('Some rules were skipped:') + '\n' + problems)
@@ -187,10 +173,6 @@ export function HighlightSettingsTab (): JSX.Element {
         }
     }
 
-    const deleteRule = (index: number) => {
-        stored().splice(index, 1)
-        save()
-    }
     const describeRule = (rule: AnyHighlightRule) => isTableRule(rule) ? translate.instant('Table column {column}', { column: rule.column }) : rule.pattern
 
     const problem = (rule: HighlightRule) => {
@@ -418,8 +400,8 @@ export function HighlightSettingsTab (): JSX.Element {
             rowClass='highlight-row'
             describe={describeRule}
             onEnabledChange={(index, v) => updateRule<AnyHighlightRule>(index, r => { r.enabled = v })}
-            onMove={moveRule}
-            onDelete={deleteRule}
+            onMove={state.move}
+            onDelete={state.delete}
             leading={(_rule, index) => <Checkbox aria-label={t('Select for export')} checked={isSelected(index)} onChange={v => setRuleSelected(index, v)} />}
             title={byKind(textTitle, tableTitle)}
             actions={byKind(textActions, tableActions)}

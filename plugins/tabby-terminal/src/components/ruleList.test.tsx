@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSignal } from 'solid-js'
 import { PlatformService, ProfilesService, moveItemInArray } from 'tabby-core'
 import { Mounted, mount, settle } from '../../../tabby-core/src/ui/test-utils'
-import { RuleList } from './ruleList.component'
+import { RuleList, createRuleListState } from './ruleList.component'
 import { ProfileMultiSelect } from './profileMultiSelect.component'
 
 interface Rule { id: string, name: string, enabled?: boolean }
@@ -163,5 +163,34 @@ describe('ProfileMultiSelect', () => {
         click(items[2])
         await settle(10)
         expect(selected()).toEqual(['p1', 'p2'])
+    })
+})
+
+describe('createRuleListState', () => {
+    function setup () {
+        const stored: Rule[] = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
+        const write = vi.fn((list: Rule[]) => { stored.splice(0, stored.length, ...list) })
+        return { stored, write, state: createRuleListState<Rule>({ read: () => stored, write }) }
+    }
+
+    it('edits the stored rules and hands back copies', () => {
+        const { stored, write, state } = setup()
+        const first = stored[0]
+        state.update(0, r => { r.name = 'X' })
+        expect(stored[0]).toBe(first)
+        expect(first.name).toBe('X')
+        expect(state.rules()[0]).not.toBe(first)
+        expect(state.rules()[0]).toEqual(first)
+        expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    it('adds, moves and deletes, bumping the revision each time', async () => {
+        const { stored, state } = setup()
+        state.add({ id: 'c', name: 'C' })
+        state.move(2, 0)
+        state.delete(1)
+        expect(stored.map(r => r.id)).toEqual(['c', 'b'])
+        await settle()
+        expect(state.revision()).toBe(3)
     })
 })

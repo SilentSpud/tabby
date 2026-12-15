@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import {
     Button, Checkbox, ConfigService, Dropdown, Input, Label, ModalService, NativeSelect, NotificationsService, NumberInput,
     PromptModal, PromptModalProps, PromptResult, TranslateService, VaultService, VAULT_SECRET_TYPE_FILE,
-    VAULT_SECRET_TYPE_GENERIC, VAULT_SECRET_TYPE_TOTP, _, buttonVariants, cn, describeVaultSecret, moveItemInArray, useService, useSubscription, useTranslate,
+    VAULT_SECRET_TYPE_GENERIC, VAULT_SECRET_TYPE_TOTP, _, buttonVariants, cn, describeVaultSecret, useService, useSubscription, useTranslate,
     type VaultSecret,
 } from 'tabby-core'
 import {
@@ -12,7 +12,7 @@ import {
 } from '../features/secondaryVerification/rules'
 import { formatOtpSecret, parseOtpSecret } from '../features/secondaryVerification/otp'
 import { SecondaryVerificationService } from '../features/secondaryVerification/service'
-import { RuleList } from './ruleList.component'
+import { RuleList, createRuleListState } from './ruleList.component'
 import { ProfileMultiSelect } from './profileMultiSelect.component'
 
 const CHANNEL_LABELS: Record<VerificationChannel, string> = {
@@ -49,34 +49,23 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
     const notifications = useService(NotificationsService)
     const service = useService(SecondaryVerificationService)
 
-    const [revision, setRevision] = createSignal(0)
-    useSubscription(config.changed$, () => setRevision(n => n + 1))
-    // Copies: the stored rules are plain objects, replaced as a whole on each edit
-    const rules = (): SecondaryVerificationRule[] => (revision(), JSON.parse(JSON.stringify(service.rules)))
-    const setRules = (list: SecondaryVerificationRule[]) => {
-        service.setRules(list).then(() => setRevision(n => n + 1), error => notifications.error(translate.instant('Could not save the rules'), String(error?.message ?? error)))
-    }
-    const updateRule = (index: number, fn: (rule: SecondaryVerificationRule) => void) => {
-        const list = rules()
-        fn(list[index])
-        setRules(list)
-    }
+    const state = createRuleListState<SecondaryVerificationRule>({
+        read: () => service.rules,
+        write: list => {
+            service.setRules(list).then(() => state.refresh(), error => notifications.error(translate.instant('Could not save the rules'), String(error?.message ?? error)))
+        },
+    })
+    useSubscription(config.changed$, () => state.refresh())
+    const rules = state.rules
+    const updateRule = state.update
 
     const [expanded, setExpanded] = createSignal<string|null>(null)
     const addRule = () => {
         const rule = newRule(crypto.randomUUID())
-        setRules([...rules(), rule])
+        state.add(rule)
         setExpanded(rule.id)
     }
-    const restoreBuiltin = () => {
-        setRules([...rules(), JSON.parse(JSON.stringify(BUILTIN_OTP_RULE))])
-    }
-    const deleteRule = (index: number) => setRules(rules().filter((_r, i) => i !== index))
-    const moveRule = (from: number, to: number) => {
-        const list = rules()
-        moveItemInArray(list, from, to)
-        setRules(list)
-    }
+    const restoreBuiltin = () => state.add(JSON.parse(JSON.stringify(BUILTIN_OTP_RULE)))
 
     // Listing the vault needs it unlocked: only done when it is open already, or on request
     const [secrets, setSecrets] = createSignal<VerificationAnswerSource[]|null>(null)
@@ -336,8 +325,8 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
             expanded={expanded()}
             onExpandedChange={setExpanded}
             onEnabledChange={(index, v) => updateRule(index, r => { r.enabled = v })}
-            onMove={moveRule}
-            onDelete={deleteRule}
+            onMove={state.move}
+            onDelete={state.delete}
             title={rule => <>
                 <div class='tw:truncate'>{service.displayName(rule())}</div>
                 <div class='tw:truncate tw:text-sm tw:text-muted-foreground'>
