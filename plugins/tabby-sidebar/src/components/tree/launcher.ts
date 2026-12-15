@@ -62,7 +62,7 @@ export class Launcher {
             }
             return
         }
-        await Promise.all(profiles.map(profile => this.launch(profile)))
+        await Promise.all(this.profiles.prepareLaunchBatch(profiles).map(profile => this.launch(profile)))
     }
 
     /** Quick connects (and a template asking for its host) come through `quickConnected$` */

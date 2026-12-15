@@ -37,7 +37,7 @@ class FakeSession {
 // eslint-disable-next-line @typescript-eslint/no-implied-eval
 new Function('require', 'module', 'exports', compiled)((name: string) => {
     if (name === 'tabby-core') {
-        return { Injectable: () => (value: any) => value }
+        return { _: (value: string) => value, Injectable: () => (value: any) => value, ProfileStartupError: class extends Error { } }
     }
     if (name === '../russh') {
         return { AuthenticatedSSHClient }
@@ -47,7 +47,14 @@ new Function('require', 'module', 'exports', compiled)((name: string) => {
     }
     return require(name)
 }, serviceModule, serviceModule.exports)
-const { SSHMultiplexerService } = serviceModule.exports
+const idleStartup = { begin: () => ({ done () {}, fail () {} }), isPending: () => false, waitFor: async () => false }
+const translate = { instant: (text: string) => text }
+/** Jump host ordering has its own tests (sshMultiplexer.startup.test.ts) */
+class SSHMultiplexerService extends serviceModule.exports.SSHMultiplexerService {
+    constructor (profilesService: any) {
+        super(profilesService, idleStartup, translate)
+    }
+}
 const profile = { type: 'ssh', name: 'test', options: { host: 'test.invalid', user: 'test', port: 22 } }
 const create = () => new SSHMultiplexerService({ getConfigProxyForProfile: (value: any) => value })
 const session = () => ({ profile, isReusable: true, willDestroy$: new Subject() })

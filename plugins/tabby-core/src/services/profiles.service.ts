@@ -10,6 +10,7 @@ import { AppService } from './app.service'
 import { configMerge, ConfigProxy, ConfigService, FullyDefined } from './config.service'
 import { NotificationsService } from './notifications.service'
 import { SelectorService } from './selector.service'
+import { ProfileStartupService } from './profileStartup.service'
 import deepClone from 'clone-deep'
 import { v4 as uuidv4 } from 'uuid'
 import slugify from 'slugify'
@@ -61,6 +62,7 @@ export class ProfilesService {
         private modals: ModalService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: TabComponentType<BaseTabComponent>|null,
+        @Optional() @Inject(ProfileStartupService) private startup: ProfileStartupService|null = null,
     ) { }
 
     /*
@@ -336,6 +338,14 @@ export class ProfilesService {
     */
 
     /**
+     * For profiles opened together: puts jump hosts and the like first and has the sessions that
+     * go through another of them wait for it ([[ProfileStartupService]])
+     */
+    prepareLaunchBatch <P extends PartialProfile<Profile>> (profiles: P[]): P[] {
+        return this.startup?.prepareBatch(profiles, x => this.getConfigProxyForProfile(x)) ?? profiles
+    }
+
+    /**
      * Opens several profiles one after another, asking first.
      * Built-in profiles are skipped.
      */
@@ -353,7 +363,7 @@ export class ProfilesService {
                 return
             }
         }
-        for (const profile of profiles) {
+        for (const profile of this.prepareLaunchBatch(profiles)) {
             try {
                 await this.launchProfile(profile)
             } catch (error) {

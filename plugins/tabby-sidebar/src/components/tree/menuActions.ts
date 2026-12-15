@@ -96,7 +96,7 @@ export async function launchSelection (cx: TreeContext): Promise<void> {
         }
     }
     cx.selection.clear()
-    await Promise.all(profiles.map(profile => cx.launcher.launch(profile)))
+    await cx.launcher.launchAll(profiles, false)
 }
 
 export async function launchGroup (cx: TreeContext, group: TreeGroup): Promise<void> {

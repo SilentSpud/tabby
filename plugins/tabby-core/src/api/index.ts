@@ -69,6 +69,8 @@ export type { LinkAction, LinkConfirmation } from '../services/linkConfirmation.
 export { ThemesService } from '../services/themes.service'
 export { ProfilesService } from '../services/profiles.service'
 export { ProfileReconnectService } from '../services/profileReconnect.service'
+export { ProfileStartupService, ProfileStartupError, orderByDependencies, PROFILE_EXPECT_TIMEOUT } from '../services/profileStartup.service'
+export type { ProfileStart } from '../services/profileStartup.service'
 export { SelectorService } from '../services/selector.service'
 export { TabRecoveryService } from '../services/tabRecovery.service'
 export { TabTransferService } from '../services/tabTransfer.service'

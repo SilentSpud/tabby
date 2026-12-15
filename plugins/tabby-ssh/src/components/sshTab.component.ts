@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, GetRecoveryTokenOptions, Injectable, TabView, Injector, ModalService, Platform, PromptModal, PromptModalProps, PromptResult, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version, posixPath } from 'tabby-core'
+import { _, GetRecoveryTokenOptions, Injectable, ProfileStartupService, TabView, Injector, ModalService, Platform, PromptModal, PromptModalProps, PromptResult, RecoveryToken, TabCloseContext, TabCloseResult, TabTransfer, Version, posixPath } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession, SSHSessionTransferState } from '../session/ssh'
@@ -53,6 +53,7 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         public ssh: SSHService,
         private modals: ModalService,
         private sshMultiplexer: SSHMultiplexerService,
+        private startup: ProfileStartupService,
     ) {
         super(injector)
         this.enableToolbar = true
@@ -106,9 +107,16 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     }
 
     async setupOneSession (injector: Injector, profile: SSHProfile, multiplex = true): Promise<SSHSession> {
+        let waiting = false
         const prepared = await this.sshMultiplexer.prepareSession(injector, profile, {
             multiplex,
-            connectJumpHost: (jumpProfile, jumpMultiplex) => this.setupOneSession(this.injector, jumpProfile, jumpMultiplex),
+            connectJumpHost: (jumpProfile, jumpMultiplex) => {
+                if (waiting) {
+                    waiting = false
+                    this.stopSpinner()
+                }
+                return this.setupOneSession(this.injector, jumpProfile, jumpMultiplex)
+            },
             onJumpChannelError: (err, jumpProfile) => {
                 // A failure on a reused connection is retried on a fresh one first
                 if (!multiplex || !this.reusedSession) {
@@ -118,6 +126,16 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
                     )
                 }
             },
+            onWaitingForJumpHost: jumpProfile => {
+                const text = this.translate.instant(_('Waiting for jump host {name}'), { name: jumpProfile.name })
+                this.write('\r\n' + colors.black.bgWhite(' SSH ') + ` ${text}\r\n`)
+                this.startSpinner(text)
+                waiting = true
+            },
+        }).finally(() => {
+            if (waiting) {
+                this.stopSpinner()
+            }
         })
         const session = prepared.session
         if (prepared.reused) {
@@ -135,13 +153,11 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
             const starting = session
             const tabSubscription = this.destroyed$.subscribe({ complete: () => void starting.destroy() })
             try {
-                await session.start()
+                await this.sshMultiplexer.startSession(session)
             } finally {
                 tabSubscription.unsubscribe()
                 this.stopSpinner()
             }
-
-            this.sshMultiplexer.addSession(session)
         } else {
             // Not awaited: a slow bind must not keep the shell from taking its connection reference
             void session.applyProfilePortForwards(profile)
@@ -160,6 +176,10 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
             // Lets the auth loop move on instead of waiting on a panel that is gone
             this.activeKIPrompt?.reject()
             this.activeKIPrompt = null
+            // Tabs jumping through this one, dropped with it, reconnect after it rather than race it
+            if (this.profile.behaviorOnSessionEnd === 'reconnect' && !this.isDisconnectedByHand && this.frontend && this.profile.id) {
+                this.startup.expect([this.profile.id])
+            }
         })
 
         this.attachSessionHandler(session.keyboardInteractivePrompt$, prompt => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Subject } from 'rxjs'
-import { Backend, ConfigService, FileProvidersService, HostAppService, LogService, ModalService, NotificationsService, Platform, PromptModal, TranslateService, Version } from 'tabby-core'
+import { Backend, ConfigService, FileProvidersService, HostAppService, LogService, ModalService, NotificationsService, Platform, ProfileStartupService, PromptModal, TranslateService, Version } from 'tabby-core'
 import { SecondaryVerificationService } from 'tabby-terminal'
 import * as russh from '../russh'
 import { AutoPrivateKeyLocator, PortForwardType } from '../api'
@@ -246,7 +246,7 @@ describe('SSHSession teardown while connecting', () => {
     })
 
     it('the multiplexer does not keep a destroyed session', async () => {
-        const multiplexer = new SSHMultiplexerService({ getConfigProxyForProfile: (value: any) => value } as any)
+        const multiplexer = newMultiplexer({ getConfigProxyForProfile: (value: any) => value })
 
         const connecting = create({ password: 'right' })
         const orphan = connecting.newSession()
@@ -268,6 +268,10 @@ describe('SSHSession teardown while connecting', () => {
     })
 })
 
+function newMultiplexer (profilesService: unknown, startup = new ProfileStartupService({} as any)) {
+    return new SSHMultiplexerService(profilesService as any, startup, new TranslateService())
+}
+
 /** A tab with just what connecting touches (the constructor needs the whole app) */
 function createTab (env: ReturnType<typeof create>) {
     const tab = Object.create(SSHTabComponent.prototype) as SSHTabComponent
@@ -284,7 +288,7 @@ function createTab (env: ReturnType<typeof create>) {
         frontend: { input$: new Subject(), focus: () => null },
         translate: { instant: (s: string) => s },
         notifications: { error: () => null },
-        sshMultiplexer: new SSHMultiplexerService({ getConfigProxyForProfile: (value: any) => value } as any),
+        sshMultiplexer: newMultiplexer({ getConfigProxyForProfile: (value: any) => value }),
         write: () => null,
         startSpinner: () => null,
         stopSpinner: () => null,
@@ -344,9 +348,30 @@ describe('SSHTabComponent jump hosts', () => {
         Object.assign(tab, {
             notifications: { error },
             profilesService,
-            sshMultiplexer: new SSHMultiplexerService(profilesService as any),
+            sshMultiplexer: newMultiplexer(profilesService),
         })
         await expect(tab.setupOneSession(env.injector, env.profile)).rejects.toThrow(/administratively prohibited/)
         expect(error).toHaveBeenCalledWith('Could not set up port forward on {host}', expect.stringMatching(/administratively prohibited/))
+    })
+
+    it('says it waits for a jump host another tab is connecting', async () => {
+        const env = create({ password: 'right', jumpHost: 'jump' })
+        const { tab } = createTab(env)
+        const profilesService = {
+            getProfiles: async () => [{ ...env.profile, id: 'jump', name: 'Jump', options: { ...env.profile.options, jumpHost: undefined } }],
+            getConfigProxyForProfile: (value: any) => value,
+        }
+        const startup = new ProfileStartupService({} as any)
+        const write = vi.fn(), startSpinner = vi.fn(), stopSpinner = vi.fn()
+        Object.assign(tab, { write, startSpinner, stopSpinner, sshMultiplexer: newMultiplexer(profilesService, startup) })
+        const jumpTab = startup.begin('jump')
+        const connecting = tab.setupOneSession(env.injector, env.profile).catch(e => e)
+        await vi.waitFor(() => expect(startSpinner).toHaveBeenCalledWith('Waiting for jump host {name}'))
+        expect(write).toHaveBeenCalledWith(expect.stringContaining('Waiting for jump host {name}'))
+        expect(env.steps).toEqual([])
+        jumpTab.fail(new Error('Authentication failed'))
+        expect((await connecting).message).toBe('The jump host Jump did not connect: Authentication failed')
+        expect(stopSpinner).toHaveBeenCalled()
+        expect(env.steps).toEqual([])
     })
 })

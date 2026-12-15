@@ -133,6 +133,10 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         return this.injector.get(SSHTunnelSessionsService).sessions.flatMap(x => x.profile.id ? [x.profile.id] : [])
     }
 
+    getStartupDependencies (profile: SSHProfile): string[] {
+        return profile.options?.jumpHost ? [profile.options.jumpHost] : []
+    }
+
     getSuggestedName (profile: SSHProfile): string {
         return `${profile.options.user}@${profile.options.host}:${profile.options.port}`
     }

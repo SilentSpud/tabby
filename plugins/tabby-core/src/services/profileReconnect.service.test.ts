@@ -19,6 +19,7 @@ function create ({ tabs = [] as any[], running = [] as string[] } = {}) {
         getProfiles: async () => stored,
         getConfigProxyForProfile: (p: any) => ({ reconnectOnStart: false, isQuickConnect: false, isTemplate: false, ...p }),
         launchProfile: vi.fn(async (p: any) => { launched.push(p.id) }),
+        prepareLaunchBatch: vi.fn((list: any[]) => list),
     }
     const warn = vi.fn()
     const service = new ProfileReconnectService(app as any, profiles as any, { create: () => ({ warn }) } as any)
@@ -49,6 +50,16 @@ describe('ProfileReconnectService', () => {
         const { service, launched } = create({ tabs: [{ profile: { id: 'recovered' } }] })
         await service.restore()
         expect(launched).toEqual(['shell', 'tunnels'])
+    })
+
+    it('launches in the order the profiles start in, jump hosts first', async () => {
+        window.localStorage.openProfiles = JSON.stringify(['shell', 'tunnels'])
+        const { service, launched, profiles } = create()
+        // As if "shell" went through "tunnels"
+        profiles.prepareLaunchBatch.mockImplementationOnce((list: any[]) => [...list].reverse())
+        await service.restore()
+        expect(profiles.prepareLaunchBatch).toHaveBeenCalledWith([stored[0], stored[1]])
+        expect(launched).toEqual(['tunnels', 'shell'])
     })
 
     it('keeps the last session\'s list until it has been read', async () => {
