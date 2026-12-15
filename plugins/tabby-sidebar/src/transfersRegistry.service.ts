@@ -1,14 +1,13 @@
 import { filesize } from 'filesize'
-import { EventEmitter, Injectable, ConfigService, FileDownload, FileTransfer, PlatformService } from 'tabby-core'
+import { EventEmitter, Injectable, ConfigService, FileDownload, FileTransfer, PlatformService, TranslateService } from 'tabby-core'
 import { ReactiveController } from './reactive'
 import { changeZone } from './zone'
-import { SidebarPlusI18nService } from './i18n'
 
 export type TransferDirection = 'up'|'down'
 /**
  * `unsound` is a transfer that *finished* but whose arrival check failed: every
  * byte we knew of was served, yet the file at destination is missing or has the
- * wrong size. Distinct from `failed` because "interrompu à N %" would be a lie —
+ * wrong size. Distinct from `failed` because "interrupted at N %" would be a lie —
  * nothing was interrupted, the copy just is not what it should be.
  */
 export type TransferState = 'active'|'done'|'cancelled'|'failed'|'unsound'
@@ -56,7 +55,7 @@ export function sessionKeyOf (tab: object|null|undefined): number {
  *
  * Every displayed value is a plain field, refreshed on a tick — never a call
  * into the transfer from the template. A getter there would be re-evaluated on
- * every change detection pass, and Tabby runs a great many of them (piège #54).
+ * every change detection pass, and Tabby runs a great many of them.
  */
 export interface TransferEntry {
     id: number
@@ -89,7 +88,7 @@ export interface TransferEntry {
     /**
      * True when the row belongs to a known session other than the one on
      * screen, which makes the row show its session label. A field rather than
-     * a template call, refreshed by `setCurrentSession()` (piège #54).
+     * a template call, refreshed by `setCurrentSession()`.
      */
     otherSession: boolean
     /** The row's whole tooltip, composed once — name, remote path and session on their own lines. */
@@ -176,7 +175,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * percent/speed refresh, which nothing outside this service needs to react
      * to. Consumed by the sidebar tree's per-profile activity arrows, so they
      * can recompute their own precomputed map without polling the registry
-     * from a template getter (piège #54).
+     * from a template getter.
      *
      * Emitted from inside code that already runs in the Angular zone — `track()`
      * wraps its body in `zone.run()`, `finish()` only ever runs from `tick()`
@@ -184,7 +183,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * `markFailed()`/`markUnsound()` (their own `zone.run()`), and `remove()`/
      * `clear()` are only ever called from a template click binding. A subscriber
      * outside this service should still not assume that and re-enter the zone
-     * itself if it mutates state a template reads (piège #41).
+     * itself if it mutates state a template reads.
      */
     readonly changed = new EventEmitter<void>()
 
@@ -193,7 +192,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
     constructor (
         platform: PlatformService,
         private config: ConfigService,
-        private i18n: SidebarPlusI18nService,
+        private translate: TranslateService,
     ) {
         super()
         platform.fileTransferStarted$.subscribe(transfer => this.track(transfer))
@@ -318,7 +317,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
             parts.push(entry.remotePath)
         }
         if (entry.sessionLabel) {
-            parts.push(this.i18n.t('Session: {label}', { label: entry.sessionLabel }))
+            parts.push(this.translate.instant('Session: {label}', { label: entry.sessionLabel }))
         }
         return parts.join('\n')
     }
@@ -391,25 +390,25 @@ export class SidebarPlusTransfersService extends ReactiveController {
         // A failure outranks the plain total even when nothing is running: it is
         // the one state the user has to know about without opening the list.
         this.summary = active > 0
-            ? this.i18n.t('{count} running', { count: active })
+            ? this.translate.instant('{count} running', { count: active })
             : failed > 0
-                ? this.i18n.t('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed })
+                ? this.translate.instant('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed })
                 : String(this.entries.length)
         const parts: string[] = []
         if (active > 0) {
-            parts.push(this.i18n.t('{count} running', { count: active }))
+            parts.push(this.translate.instant('{count} running', { count: active }))
         }
         if (done > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# finished} other {# finished}}', { count: done }))
+            parts.push(this.translate.instant('{count, plural, one {# finished} other {# finished}}', { count: done }))
         }
         if (cancelled > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# cancelled} other {# cancelled}}', { count: cancelled }))
+            parts.push(this.translate.instant('{count, plural, one {# cancelled} other {# cancelled}}', { count: cancelled }))
         }
         if (failed - unsound > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed - unsound }))
+            parts.push(this.translate.instant('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed - unsound }))
         }
         if (unsound > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# incomplete at destination} other {# incomplete at destination}}', { count: unsound }))
+            parts.push(this.translate.instant('{count, plural, one {# incomplete at destination} other {# incomplete at destination}}', { count: unsound }))
         }
         this.summaryTitle = parts.join(', ')
     }

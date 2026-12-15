@@ -127,7 +127,7 @@ export class SidebarPlusPingService extends ReactiveController {
             }
             // russh resolves outside Angular's zone — the browser build of
             // zone.js does not patch Node's promises, so the dot would keep its
-            // old colour until something else triggered a cycle (piège #41).
+            // old colour until something else triggered a cycle.
             this.zone.run(() => {
                 if (ms === null) {
                     this.samples.delete(tab)

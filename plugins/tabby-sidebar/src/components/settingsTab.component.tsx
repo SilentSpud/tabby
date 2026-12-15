@@ -2,7 +2,7 @@ import { For, Match, Show, Switch } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Badge, Button, Collapsible, CollapsibleContent, Input, cn, Kbd, KbdGroup, NativeSelect, Nav, NumberInput, Textarea, Toggle,
-    useInjector, Injectable, ModalService, ConfigService,
+    useInjector, useService, useSubscription, Injectable, ModalService, ConfigService, TranslateService,
 } from 'tabby-core'
 import './settingsTab.component.css'
 import './settingsNav.css'
@@ -10,7 +10,6 @@ import { ConfirmModal } from './confirmModal.component'
 import { ReactiveController } from '../reactive'
 import { SidebarSnippet } from '../configProvider'
 import { hostSupports } from '../hostCompat'
-import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 
 /**
@@ -57,7 +56,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         private config: ConfigService,
         private snippetsService: SidebarPlusSnippetsService,
         private modals: ModalService,
-        private i18n: SidebarPlusI18nService,
+        private translate: TranslateService,
     ) {
         super()
         if (SidebarPlusSettingsTabComponent.requestedSection) {
@@ -84,111 +83,111 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     // literal in the pug: a straight apostrophe (or em dash) inside an inline
     // `| translate` expression breaks the JIT compiler at runtime, invisibly
     // to the webpack build — the lot-2 incident of 2026-08-08. Getters are
-    // fine on this cold page (unlike sidebarTree, piège #54).
-    get lblPageTitle (): string { return this.i18n.t('Sidebar') }
-    get lblPageSubtitle (): string { return this.i18n.t('Every block below can be switched off; the sidebar itself can too.') }
-    get lblGeneral (): string { return this.i18n.t('General') }
-    get lblSearch (): string { return this.i18n.t('Search') }
-    get lblAppearance (): string { return this.i18n.t('Appearance') }
-    get lblFolders (): string { return this.i18n.t('Folders') }
-    get lblProfileTools (): string { return this.i18n.t('Profile tools') }
-    get lblPanels (): string { return this.i18n.t('Panels') }
-    get lblHideBuiltin (): string { return this.i18n.t('Hide the Built-in folder') }
-    get lblHideBuiltinHint (): string { return this.i18n.t('Its profiles stay in the New profile menu, the recent profiles and the active sessions.') }
-    get lblHideBuiltinDesc (): string { return this.i18n.t('The shells and profiles Tabby provides itself, in the tree and the search.') }
-    get lblShowSidebar (): string { return this.i18n.t('Show the sidebar') }
-    get lblShowSidebarHint (): string { return this.i18n.t('Removes the sidebar without uninstalling anything.') }
-    get lblShowSidebarDesc (): string { return this.i18n.t('Untick to hide it; this page stays reachable.') }
-    get lblHideTransfersMenu (): string { return this.i18n.t('Hide the Tabby transfers menu') }
-    get lblHideTransfersMenuHint (): string { return this.i18n.t('Otherwise the native Tabby menu opens on every transfer.') }
-    get lblHideTransfersMenuDesc (): string { return this.i18n.t('The sidebar panel already shows the same transfers.') }
-    get lblHideImportedSsh (): string { return this.i18n.t('Hide the .ssh/config folder') }
-    get lblHideImportedSshHint (): string { return this.i18n.t('Those servers stay in the recent profiles, the active sessions and Pinned.') }
-    get lblHideImportedSshDesc (): string { return this.i18n.t('The folder Tabby imports from ~/.ssh/config, in the tree and the search.') }
-    get lblWrapNames (): string { return this.i18n.t('Wrap long names') }
-    get lblWrapNamesHint (): string { return this.i18n.t('With two lines at most, the full name stays in the tooltip.') }
-    get lblWrapOff (): string { return this.i18n.t('No, one line') }
-    get lblWrapTwo (): string { return this.i18n.t('Up to two lines') }
-    get lblWrapAll (): string { return this.i18n.t('No line limit') }
-    get lblWrapNamesDesc (): string { return this.i18n.t('Profiles, folders, recents, sessions and tunnels.') }
-    get lblCompactRows (): string { return this.i18n.t('Compact rows') }
-    get lblCompactRowsHint (): string { return this.i18n.t('Icons and the wrapping of long names are kept.') }
-    get lblCompactRowsDesc (): string { return this.i18n.t('Shorter profile and folder rows, with a narrower indent.') }
-    get lblGroupProfiles (): string { return this.i18n.t('Profile list') }
-    get lblTunnels (): string { return this.i18n.t('Active tunnels') }
-    get lblTunnelsHint (): string { return this.i18n.t('Mirrors the state of Tabby port forwarding.') }
-    get lblTunnelsDesc (): string { return this.i18n.t('Port forwarding panel and badges on the profiles.') }
-    get lblUnavailable (): string { return this.i18n.t('Unavailable on this version of Tabby. Your setting is kept.') }
-    get lblWorkspaces (): string { return this.i18n.t('Workspaces') }
-    get lblWorkspacesHint (): string { return this.i18n.t('"All" excludes nothing; the filter bar searches everywhere.') }
-    get lblWorkspacesDesc (): string { return this.i18n.t('Workspace bar, above the list.') }
-    get lblPresentation (): string { return this.i18n.t('Presentation') }
-    get lblPresentationHint (): string { return this.i18n.t('Tabs or a compact list, as you prefer.') }
-    get lblPresentationDesc (): string { return this.i18n.t('Changes how the workspace bar is displayed.') }
-    get lblModeTabs (): string { return this.i18n.t('Tabs (wrap onto new lines)') }
-    get lblModeDropdown (): string { return this.i18n.t('Dropdown list') }
-    get lblActiveToggle (): string { return this.i18n.t('"Active" tab') }
-    get lblActiveToggleHint (): string { return this.i18n.t('A disconnected tab still counts as open.') }
-    get lblActiveToggleDesc (): string { return this.i18n.t('Narrows the selected workspace to the profiles with an open tab, workspaces on or off.') }
-    get lblFilterBar (): string { return this.i18n.t('Filter bar') }
-    get lblFilterBarHint (): string { return this.i18n.t('Searches the name, description, host and username.') }
-    get lblFilterBarDesc (): string { return this.i18n.t('Search field and shortcut') }
-    get lblSplitSide (): string { return this.i18n.t('Shift+Enter opens a split') }
-    get lblSplitSideHint (): string { return this.i18n.t('Enter opens the highlighted result in a new tab; the arrows move the highlight.') }
-    get lblSplitSideDesc (): string { return this.i18n.t('Side of the active tab where the new pane opens.') }
-    get lblSideRight (): string { return this.i18n.t('To the right') }
-    get lblSideBelow (): string { return this.i18n.t('Below') }
-    get lblSideLeft (): string { return this.i18n.t('To the left') }
-    get lblSideAbove (): string { return this.i18n.t('Above') }
-    get lblClearOnLaunch (): string { return this.i18n.t('Clear the search after a launch') }
-    get lblClearOnLaunchDesc (): string { return this.i18n.t('Otherwise the results stay, to open several connections in a row.') }
-    get lblFuzzy (): string { return this.i18n.t('Approximate search') }
-    get lblFuzzyHint (): string { return this.i18n.t('Off, the search looks for the exact text, whatever the case.') }
-    get lblFuzzyDesc (): string { return this.i18n.t('Also finds the letters in order, even far apart.') }
-    get lblSnippetsHint (): string { return this.i18n.t('A library of commands attached to profiles and folders.') }
-    get lblSnippetsDesc (): string { return this.i18n.t('The "Snippets" entry of the right click and its dedicated tab.') }
-    get lblNotes (): string { return this.i18n.t('Notes') }
-    get lblNotesHint (): string { return this.i18n.t('A free-form memo per profile or folder.') }
-    get lblNotesDesc (): string { return this.i18n.t('The "note" entry of the right click and its badge.') }
-    get lblTags (): string { return this.i18n.t('Tags') }
-    get lblTagsHint (): string { return this.i18n.t('Short labels per profile, colored from their text. Off, they are kept for later.') }
-    get lblTagsDesc (): string { return this.i18n.t('The "tags" entry of the right click, the pills after the name and the search in tags.') }
-    get lblRecentProfiles (): string { return this.i18n.t('Recent profiles') }
-    get lblRecentProfilesHint (): string { return this.i18n.t('The 5 most recently launched profiles, all types together.') }
-    get lblRecentProfilesDesc (): string { return this.i18n.t('A list shown under the active sessions.') }
-    get lblActiveSessions (): string { return this.i18n.t('Active sessions') }
-    get lblActiveSessionsHint (): string { return this.i18n.t('One row per pane, not per tab.') }
-    get lblActiveSessionsDesc (): string { return this.i18n.t('Open SSH connections, at the top or bottom of the sidebar.') }
-    get lblPing (): string { return this.i18n.t('Latency probe, in seconds') }
-    get lblPingHint (): string { return this.i18n.t('A round trip over the SSH connection, not an ICMP ping.') }
-    get lblPingDesc (): string { return this.i18n.t('Colors the dot of each session. 0 disables.') }
-    get lblTransfers (): string { return this.i18n.t('Transfer manager') }
-    get lblTransfersHint (): string { return this.i18n.t('Mirrors the transfers of the SFTP panel of SSH tabs.') }
-    get lblTransfersDesc (): string { return this.i18n.t('Panel shown at the bottom of the sidebar.') }
-    get lblSnippetsIntro (): string { return this.i18n.t('A command written once, usable everywhere it is attached.') }
-    get lblNoSnippets (): string { return this.i18n.t('No snippets yet.') }
-    get lblUnusedSummary (): string { return this.i18n.t('{count} snippet(s) attached to nothing.', { count: this.unusedCount }) }
-    get lblUnusedDetail (): string { return this.i18n.t('Detached from the sidebar, they stay here until deleted.') }
-    get lblAttachedNowhere (): string { return this.i18n.t('attached nowhere') }
-    get lblEdit (): string { return this.i18n.t('Modify') }
-    get lblDelete (): string { return this.i18n.t('Delete') }
-    get lblNewSnippet (): string { return this.i18n.t('New snippet') }
-    get lblName (): string { return this.i18n.t('Name') }
-    get lblNameDesc (): string { return this.i18n.t('What the context menu shows.') }
-    get lblNamePlaceholder (): string { return this.i18n.t('Restart nginx') }
-    get lblCommand (): string { return this.i18n.t('Command') }
-    get lblCommandUse (): string { return this.i18n.t('Use') }
-    get lblCommandRequired (): string { return this.i18n.t('for a required value, or') }
-    get lblCommandDefault (): string { return this.i18n.t('for a default value.') }
-    get lblSave (): string { return this.i18n.t('Save') }
-    get lblCancel (): string { return this.i18n.t('Cancel') }
+    // fine on this cold page, unlike the tree's rows.
+    get lblPageTitle (): string { return this.translate.instant('Sidebar') }
+    get lblPageSubtitle (): string { return this.translate.instant('Every block below can be switched off; the sidebar itself can too.') }
+    get lblGeneral (): string { return this.translate.instant('General') }
+    get lblSearch (): string { return this.translate.instant('Search') }
+    get lblAppearance (): string { return this.translate.instant('Appearance') }
+    get lblFolders (): string { return this.translate.instant('Folders') }
+    get lblProfileTools (): string { return this.translate.instant('Profile tools') }
+    get lblPanels (): string { return this.translate.instant('Panels') }
+    get lblHideBuiltin (): string { return this.translate.instant('Hide the Built-in folder') }
+    get lblHideBuiltinHint (): string { return this.translate.instant('Its profiles stay in the New profile menu, the recent profiles and the active sessions.') }
+    get lblHideBuiltinDesc (): string { return this.translate.instant('The shells and profiles Tabby provides itself, in the tree and the search.') }
+    get lblShowSidebar (): string { return this.translate.instant('Show the sidebar') }
+    get lblShowSidebarHint (): string { return this.translate.instant('Removes the sidebar without uninstalling anything.') }
+    get lblShowSidebarDesc (): string { return this.translate.instant('Untick to hide it; this page stays reachable.') }
+    get lblHideTransfersMenu (): string { return this.translate.instant('Hide the Tabby transfers menu') }
+    get lblHideTransfersMenuHint (): string { return this.translate.instant('Otherwise the native Tabby menu opens on every transfer.') }
+    get lblHideTransfersMenuDesc (): string { return this.translate.instant('The sidebar panel already shows the same transfers.') }
+    get lblHideImportedSsh (): string { return this.translate.instant('Hide the .ssh/config folder') }
+    get lblHideImportedSshHint (): string { return this.translate.instant('Those servers stay in the recent profiles, the active sessions and Pinned.') }
+    get lblHideImportedSshDesc (): string { return this.translate.instant('The folder Tabby imports from ~/.ssh/config, in the tree and the search.') }
+    get lblWrapNames (): string { return this.translate.instant('Wrap long names') }
+    get lblWrapNamesHint (): string { return this.translate.instant('With two lines at most, the full name stays in the tooltip.') }
+    get lblWrapOff (): string { return this.translate.instant('No, one line') }
+    get lblWrapTwo (): string { return this.translate.instant('Up to two lines') }
+    get lblWrapAll (): string { return this.translate.instant('No line limit') }
+    get lblWrapNamesDesc (): string { return this.translate.instant('Profiles, folders, recents, sessions and tunnels.') }
+    get lblCompactRows (): string { return this.translate.instant('Compact rows') }
+    get lblCompactRowsHint (): string { return this.translate.instant('Icons and the wrapping of long names are kept.') }
+    get lblCompactRowsDesc (): string { return this.translate.instant('Shorter profile and folder rows, with a narrower indent.') }
+    get lblGroupProfiles (): string { return this.translate.instant('Profile list') }
+    get lblTunnels (): string { return this.translate.instant('Active tunnels') }
+    get lblTunnelsHint (): string { return this.translate.instant('Mirrors the state of Tabby port forwarding.') }
+    get lblTunnelsDesc (): string { return this.translate.instant('Port forwarding panel and badges on the profiles.') }
+    get lblUnavailable (): string { return this.translate.instant('Unavailable on this version of Tabby. Your setting is kept.') }
+    get lblWorkspaces (): string { return this.translate.instant('Workspaces') }
+    get lblWorkspacesHint (): string { return this.translate.instant('"All" excludes nothing; the filter bar searches everywhere.') }
+    get lblWorkspacesDesc (): string { return this.translate.instant('Workspace bar, above the list.') }
+    get lblPresentation (): string { return this.translate.instant('Presentation') }
+    get lblPresentationHint (): string { return this.translate.instant('Tabs or a compact list, as you prefer.') }
+    get lblPresentationDesc (): string { return this.translate.instant('Changes how the workspace bar is displayed.') }
+    get lblModeTabs (): string { return this.translate.instant('Tabs (wrap onto new lines)') }
+    get lblModeDropdown (): string { return this.translate.instant('Dropdown list') }
+    get lblActiveToggle (): string { return this.translate.instant('"Active" tab') }
+    get lblActiveToggleHint (): string { return this.translate.instant('A disconnected tab still counts as open.') }
+    get lblActiveToggleDesc (): string { return this.translate.instant('Narrows the selected workspace to the profiles with an open tab, workspaces on or off.') }
+    get lblFilterBar (): string { return this.translate.instant('Filter bar') }
+    get lblFilterBarHint (): string { return this.translate.instant('Searches the name, description, host and username.') }
+    get lblFilterBarDesc (): string { return this.translate.instant('Search field and shortcut') }
+    get lblSplitSide (): string { return this.translate.instant('Shift+Enter opens a split') }
+    get lblSplitSideHint (): string { return this.translate.instant('Enter opens the highlighted result in a new tab; the arrows move the highlight.') }
+    get lblSplitSideDesc (): string { return this.translate.instant('Side of the active tab where the new pane opens.') }
+    get lblSideRight (): string { return this.translate.instant('To the right') }
+    get lblSideBelow (): string { return this.translate.instant('Below') }
+    get lblSideLeft (): string { return this.translate.instant('To the left') }
+    get lblSideAbove (): string { return this.translate.instant('Above') }
+    get lblClearOnLaunch (): string { return this.translate.instant('Clear the search after a launch') }
+    get lblClearOnLaunchDesc (): string { return this.translate.instant('Otherwise the results stay, to open several connections in a row.') }
+    get lblFuzzy (): string { return this.translate.instant('Approximate search') }
+    get lblFuzzyHint (): string { return this.translate.instant('Off, the search looks for the exact text, whatever the case.') }
+    get lblFuzzyDesc (): string { return this.translate.instant('Also finds the letters in order, even far apart.') }
+    get lblSnippetsHint (): string { return this.translate.instant('A library of commands attached to profiles and folders.') }
+    get lblSnippetsDesc (): string { return this.translate.instant('The "Snippets" entry of the right click and its dedicated tab.') }
+    get lblNotes (): string { return this.translate.instant('Notes') }
+    get lblNotesHint (): string { return this.translate.instant('A free-form memo per profile or folder.') }
+    get lblNotesDesc (): string { return this.translate.instant('The "note" entry of the right click and its badge.') }
+    get lblTags (): string { return this.translate.instant('Tags') }
+    get lblTagsHint (): string { return this.translate.instant('Short labels per profile, colored from their text. Off, they are kept for later.') }
+    get lblTagsDesc (): string { return this.translate.instant('The "tags" entry of the right click, the pills after the name and the search in tags.') }
+    get lblRecentProfiles (): string { return this.translate.instant('Recent profiles') }
+    get lblRecentProfilesHint (): string { return this.translate.instant('The 5 most recently launched profiles, all types together.') }
+    get lblRecentProfilesDesc (): string { return this.translate.instant('A list shown under the active sessions.') }
+    get lblActiveSessions (): string { return this.translate.instant('Active sessions') }
+    get lblActiveSessionsHint (): string { return this.translate.instant('One row per pane, not per tab.') }
+    get lblActiveSessionsDesc (): string { return this.translate.instant('Open SSH connections, at the top or bottom of the sidebar.') }
+    get lblPing (): string { return this.translate.instant('Latency probe, in seconds') }
+    get lblPingHint (): string { return this.translate.instant('A round trip over the SSH connection, not an ICMP ping.') }
+    get lblPingDesc (): string { return this.translate.instant('Colors the dot of each session. 0 disables.') }
+    get lblTransfers (): string { return this.translate.instant('Transfer manager') }
+    get lblTransfersHint (): string { return this.translate.instant('Mirrors the transfers of the SFTP panel of SSH tabs.') }
+    get lblTransfersDesc (): string { return this.translate.instant('Panel shown at the bottom of the sidebar.') }
+    get lblSnippetsIntro (): string { return this.translate.instant('A command written once, usable everywhere it is attached.') }
+    get lblNoSnippets (): string { return this.translate.instant('No snippets yet.') }
+    get lblUnusedSummary (): string { return this.translate.instant('{count} snippet(s) attached to nothing.', { count: this.unusedCount }) }
+    get lblUnusedDetail (): string { return this.translate.instant('Detached from the sidebar, they stay here until deleted.') }
+    get lblAttachedNowhere (): string { return this.translate.instant('attached nowhere') }
+    get lblEdit (): string { return this.translate.instant('Modify') }
+    get lblDelete (): string { return this.translate.instant('Delete') }
+    get lblNewSnippet (): string { return this.translate.instant('New snippet') }
+    get lblName (): string { return this.translate.instant('Name') }
+    get lblNameDesc (): string { return this.translate.instant('What the context menu shows.') }
+    get lblNamePlaceholder (): string { return this.translate.instant('Restart nginx') }
+    get lblCommand (): string { return this.translate.instant('Command') }
+    get lblCommandUse (): string { return this.translate.instant('Use') }
+    get lblCommandRequired (): string { return this.translate.instant('for a required value, or') }
+    get lblCommandDefault (): string { return this.translate.instant('for a default value.') }
+    get lblSave (): string { return this.translate.instant('Save') }
+    get lblCancel (): string { return this.translate.instant('Cancel') }
     get lblDraftWarning (): string {
-        return this.i18n.t('Changes the command on the {count} existing attachment(s).', { count: this.draft ? this.attachmentCount(this.draft) : 0 })
+        return this.translate.instant('Changes the command on the {count} existing attachment(s).', { count: this.draft ? this.attachmentCount(this.draft) : 0 })
     }
 
-    /** The per-row "rattaché à N élément(s)" caption — a method because it needs the row's snippet. */
+    /** The per-row "attached to N item(s)" caption; a method because it needs the row's snippet */
     attachedToLabel (snippet: SidebarSnippet): string {
-        return this.i18n.t('attached to {count} item(s)', { count: this.attachmentCount(snippet) })
+        return this.translate.instant('attached to {count} item(s)', { count: this.attachmentCount(snippet) })
     }
 
 
@@ -247,16 +246,16 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      *
      * Confirmed and not undoable: the count of what it would take away is the
      * whole point of asking, and it is knowable *before* rather than after.
-     * The plugin's own modal rather than a system dialog (piège #42), with the
-     * cautious button focused — a reflex Entrée must not delete.
+     * The plugin's own modal rather than a system dialog, with the
+     * cautious button focused — a reflex Enter must not delete.
      */
     async deleteSnippet (snippet: SidebarSnippet): Promise<void> {
         const count = this.attachmentCount(snippet)
         const modal = this.modals.open(ConfirmModal, {
             message: count
-                ? this.i18n.t('Delete the snippet "{name}"? It is attached to {count} item(s), which will lose it.', { name: snippet.name, count })
-                : this.i18n.t('Delete the snippet "{name}"?', { name: snippet.name }),
-            confirmLabel: this.i18n.t('Delete'),
+                ? this.translate.instant('Delete the snippet "{name}"? It is attached to {count} item(s), which will lose it.', { name: snippet.name, count })
+                : this.translate.instant('Delete the snippet "{name}"?', { name: snippet.name }),
+            confirmLabel: this.translate.instant('Delete'),
         })
         if (!await modal.result.catch(() => false)) {
             return
@@ -661,6 +660,8 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
  */
 export function SidebarPlusSettingsTab (): JSX.Element {
     const c = useInjector().instantiate(SidebarPlusSettingsTabComponent)
+    // The labels are `instant()` getters: re-read them when the language changes
+    useSubscription(useService(TranslateService).onLangChange, () => c.$changed())
 
     return <div class='sidebar-plus-settings-page sidebar-plus-wide-page content-box'>
         <div class='sidebar-plus-settings'>

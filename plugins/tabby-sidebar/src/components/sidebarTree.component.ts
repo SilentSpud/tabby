@@ -1,5 +1,5 @@
 import FuzzySearch from 'fuzzy-search'
-import { map, merge, Subscription, timer } from 'rxjs'
+import { Subscription } from 'rxjs'
 import {
     Inject,
     Optional,
@@ -10,7 +10,6 @@ import {
     SETTINGS_TAB,
     transferArrayItem,
     AppService,
-    BaseTabComponent,
     ConfigService,
     deepEqual,
     HostAppService,
@@ -18,20 +17,18 @@ import {
     HotkeysService,
     NotificationsService,
     PartialProfile,
-    Platform,
     PlatformService,
     PartialProfileGroup,
     Profile,
     ProfileGroup,
     ProfileProvider,
     ProfilesService,
-    SplitDirection,
     SplitTabComponent,
     TAB_COLORS,
     TabsService,
+    TranslateService,
 } from 'tabby-core'
-import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabComponent, SSHTunnelSessionsService } from '../host'
-import type { SSHSession } from '../host'
+import { BaseTerminalTabComponent, ForwardedPortConfig, SSHTabComponent } from '../host'
 import { settingsTabRequest } from './settingsTab.component.tsx'
 import { SIDEBAR_SETTINGS_TAB_ID } from '../settings'
 import { SnippetsModal, SnippetsModalResult } from './snippetsModal.component.tsx'
@@ -50,131 +47,33 @@ import { CdkDragDrop } from './dragDrop'
  * exported by the vendored typings' index — borrowed through the one member
  * that publicly exposes it.
  */
-type LiveForward = NonNullable<SSHTabComponent['sshSession']>['forwardedPorts'][number]
 import { SidebarSnippet, SidebarWorkspace } from '../configProvider'
-import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { COLLAPSE_SIDEBAR_HOTKEY, FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from '../hotkeys'
 import { SidebarPlusVisibilityService } from '../visibility.service'
-import { PingState, SidebarPlusPingService } from '../ping.service'
-import { focusTab, getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../tabs'
-import { hostSupports } from '../hostCompat'
+import { SidebarPlusPingService } from '../ping.service'
+import { focusTab, getAllOpenTabs } from '../tabs'
 import { readProfileGroups } from '../profileGroups'
 import { buildPayload, countPayload, describePurge, isEmptyReport, parsePayload, PurgeLevel, PurgeReport, SharedGroup } from '../groupShare'
 import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniqueWorkspaceName } from '../workspaceShare'
-import { formatTunnel, tunnelKey } from '../tunnels'
-import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTags'
+import { parseTagsInput } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
-import { formatSpeed, sessionKeyOf, SidebarPlusTransfersService } from '../transfersRegistry.service'
-
-interface CollapsableProfileGroup extends ProfileGroup {
-    collapsed: boolean
-    children: PartialProfileGroup<CollapsableProfileGroup>[]
-}
-
-type ProfileConnectionStatus = 'connected' | 'error'
-
-/** Duck-typed shape of tabs that carry a launching profile and a live session (e.g. BaseTerminalTabComponent). */
-interface ProfileBackedTab {
-    profile?: { id?: string, name?: string, icon?: string, color?: string }
-    session?: unknown
-}
-
-/** One row of the "Tunnels actifs" section — a single live port forward, tied back to the session carrying it. */
-interface ActiveTunnel {
-    /** Null for a tunnels-only connection, which has no tab: its row leads to the profile's tunnels instead */
-    tab: SSHTabComponent|null
-    /** The tunnels-only connection's profile, when `tab` is null */
-    profileId: string|null
-    /** Owning session's display name, so a tunnel can be read without cross-referencing the sessions list. */
-    sessionName: string
-    /** What the row shows: the user's own description when there is one, since that is what they named it for. */
-    label: string
-    /** Technical form (`L 127.0.0.1:8181 → localhost:8181`), revealed on click rather than shown by default. */
-    detail: string
-    /** Browsable address, for a Local forward only — Remote listens on the far end, Dynamic is a SOCKS proxy with no page to open. */
-    url: string|null
-    /**
-     * `live` is a mounted forward. `waiting` is remembered from a session that
-     * just died — the row stays, dimmed, while the session gets a chance to
-     * come back (see TUNNEL_LOSS_GRACE_MS). `lost` is the aftermath of a
-     * reconnection: a forward the revived session did *not* remount, which is
-     * exactly what happens to a tunnel added on the fly — Tabby only remounts
-     * what the profile carries (verified in `ssh.ts:493`, nothing else is
-     * replayed). Shown for a while so the loss is seen instead of silent.
-     */
-    state: 'live'|'waiting'|'lost'
-    /** The row's whole hover text, composed once — the detail, plus what the state means when it is not `live`. */
-    tooltip: string
-    /** `tunnelKey()` of the forward — never displayed, carried so memory can match rows across a reconnection. */
-    key: string
-}
-
-/** What `tunnelMemory` keeps per forward — enough to rebuild a row without the (dead) session. */
-interface RememberedTunnel {
-    key: string
-    sessionName: string
-    label: string
-    detail: string
-}
-
-/** What `tunnelMemory` keeps per SSH tab, across the death and revival of its session. */
-interface TunnelMemoryEntry {
-    rows: RememberedTunnel[]
-    /** When the session was first seen dead, null while it lives. */
-    lostAt: number|null
-    /** Rows for forwards a revived session did not bring back, each with its display deadline. */
-    ghosts: { row: ActiveTunnel, until: number }[]
-}
-
-/**
- * How long a dead session's tunnels stay visible as waiting to come back:
- * long enough for an automatic reconnection or an unhurried "Reconnect", and
- * bounded, since a session nobody revives was closed with its tunnels.
- */
-const TUNNEL_LOSS_GRACE_MS = 60_000
-
-/** How long a « non remonté » row lingers after a reconnection before the loss is considered acknowledged. */
-const TUNNEL_NOT_RESTORED_MS = 30_000
-
-/** One row of the "Sessions actives" section — a live SSH tab, flattened out of its split if it is in one. */
-interface ActiveSession {
-    tab: SSHTabComponent
-    /** The tab's manual rename if it has one, else the launching profile's name, else the tab's own title (quick connect, opened outside any saved profile). */
-    name: string
-    icon: string
-    color: string|null
-    /** The tab's live title (usually `user@host: cwd`), shown as a tooltip since it moves around too much to be the label. */
-    title: string
-    focused: boolean
-    /**
-     * Number of the registry's `active` entries whose `sessionLabel` matches
-     * this session's own `name` — see refreshSessionTransfers(). Zero means
-     * nothing is moving on this session right now.
-     */
-    transferCount: number
-    /** Combined speed of those entries, already formatted (shared formatSpeed()) — blank while count is 0 or no tick has produced a figure yet. */
-    transferSpeedLabel: string
-    /**
-     * The row's whole compact segment ("3 ⇅ 2,4 Mo/s"), precomposed here
-     * rather than concatenated in the template (piège #54) — blank when
-     * transferCount is 0, in which case the row falls back to the uptime.
-     */
-    transferLabel: string
-}
-
-/** A tunnels-only SSH connection (`proxyOnly` profile) in "Sessions actives": it has no tab to focus */
-interface TunnelSessionRow {
-    profileId: string
-    name: string
-    icon: string
-    color: string|null
-    connected: boolean
-    forwardCount: number
-    tooltip: string
-}
+import { SidebarPlusTransfersService } from '../transfersRegistry.service'
+import { SidebarSettings } from './tree/settings'
+import { ActiveSessionsModel } from './tree/activeSessions'
+import { RecentProfilesModel } from './tree/recentProfiles'
+import { SelectionModel } from './tree/selection'
+import { SidebarLayout } from './tree/layout'
+import { DragHoverModel } from './tree/dragState'
+import { Annotations } from './tree/annotations'
+import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
+import {
+    computeWorkspaceFilterState, dropImportedSshConfig, groupIdFromContainerId, intoCollapsable, isBuiltinFolderProfile, isImportedSshConfigProfile,
+    isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId, readCollapsedTable, sortGroupIdsByDepthDesc,
+} from './tree/treeShape'
+import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
  * The sidebar's logic: what the Angular component was, minus Angular. The
@@ -182,47 +81,24 @@ interface TunnelSessionRow {
  * directly (see ReactiveController for how that stays reactive), hands it
  * its DOM elements, and calls `ngOnInit()`/`ngOnDestroy()` at the matching moments.
  */
-/** A recent launch: a profile id, or a quick connect's own profile */
-type RecentEntry = string | PartialProfile<Profile>
-
-function recentEntryKey (entry: RecentEntry): string {
-    return typeof entry === 'string' ? entry : `quick:${entry.type}:${JSON.stringify(entry.options ?? {})}`
-}
-
-function sameMap<K, V> (a: Map<K, V>, b: Map<K, V>, same: (x: V, y: V) => boolean = Object.is): boolean {
-    if (a.size !== b.size) {
-        return false
-    }
-    for (const [key, value] of a) {
-        if (!b.has(key) || !same(value, b.get(key)!)) {
-            return false
-        }
-    }
-    return true
-}
-
-const sameSet = <T>(a: Set<T>, b: Set<T>): boolean => a.size === b.size && [...a].every(x => b.has(x))
-
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
-    /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Actifs" tab is on — see setRootGroups(). */
+    /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Active" tab is on — see setRootGroups(). */
     rootGroups: PartialProfileGroup<ProfileGroup>[] = []
-    /** The tree as built, before the "Actifs" narrowing. Never rendered as such while that tab is on. */
+    /** The tree as built, before the "Active" narrowing. Never rendered as such while that tab is on. */
     private baseRootGroups: PartialProfileGroup<ProfileGroup>[] = []
 
     /**
-     * The "Actifs" tab (#8), on or off. A toggle laid over the selected
+     * The "Active" tab (#8), on or off. A toggle laid over the selected
      * workspace rather than a workspace of its own: it narrows whatever is
-     * showing to the profiles with an open tab, so on "Tous" — or with the
+     * showing to the profiles with an open tab, so on "All" — or with the
      * workspaces switched off — it shows every open session.
      *
      * Per machine, like the active workspace: what is open is a fact about
      * this window, not something to sync.
      */
     activeOnly = window.localStorage.sidebarPlusActiveOnly === '1'
-    /** The set of open profile ids the current narrowing was computed from — see refreshProfileStatuses(). */
-    private openProfileKey = ''
 
     filter = ''
 
@@ -235,7 +111,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** The profile tree's scrolling box, read and restored around a reload (#17). */
     treeScroll?: { nativeElement: HTMLElement }
     private hotkeySubscription: Subscription|null = null
-    private visibilitySubscription: Subscription|null = null
 
     ////// WORKSPACES //////
     workspaces: SidebarWorkspace[] = []
@@ -249,27 +124,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     showHiddenPanel = false
 
     /**
-     * 'tabs' (the original `.workspace-bar` strip, wraps onto more rows as
-     * workspaces pile up) or 'dropdown' (a single-line "active workspace +
-     * chevron" trigger opening the full list as a popup) — an explicit
-     * per-user setting (workspaceSelectorMode in configProvider.ts's
-     * defaults, exposed in the settings tab next to showWorkspaces), not an
-     * auto-detected one. An earlier pass here drove this off a
-     * ResizeObserver instead and was rejected in testing (2026-08-07): it
-     * picked the layout out from under the user mid-session, and its
-     * right-click handling inside the dropdown popup — opening a *second*
-     * `.group-context-menu`-classed popup as a side effect of the very click
-     * that removed the first one, both matched by the same
-     * `document.querySelector()` in clampContextMenuPosition() — turned out
-     * unreliable (the same class of ambiguity as piège #30, just never
-     * exercised by any earlier feature the way this one does). List mode
-     * manages a workspace through its menu's Manage submenu instead.
-     */
-    get workspaceSelectorMode (): 'tabs'|'dropdown' {
-        return this.config.store.sidebarPlus?.workspaceSelectorMode ?? 'tabs'
-    }
-
-    /**
      * Groups (isTemplate/blacklist already filtered, like profileGroups) but
      * *not* filtered by the active workspace's visibility — kept around so
      * the "show hidden" panel can still render a name/icon for something the
@@ -280,12 +134,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * Ids taken out of the tree by `hideImportedSsh`, profiles and the folder
      * left empty by them. Computed once per loadTreeItems() so the template
-     * getters that read it stay a set lookup (piège #54).
+     * getters that read it stay a set lookup.
      */
     private hiddenImportedSshIds = new Set<string>()
     /**
      * The ~/.ssh/config servers `hideImportedSsh` took out, kept aside for
-     * "Épinglés" only. Pinning one is an explicit choice, and the setting
+     * "Pinned" only. Pinning one is an explicit choice, and the setting
      * hides the folder, not what the user pinned.
      */
     private hiddenImportedSshProfiles: PartialProfile<Profile>[] = []
@@ -294,130 +148,24 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** What of the config the tree was last built from, see treeConfigKey() */
     private builtFromConfig = ''
 
-    panelMinWidth = 200
-    panelMaxWidth = 600
-    panelInternalWidth = parseInt(window.localStorage.sidebarPlusTreeWidth ?? '300')
-    panelStartWidth = this.panelInternalWidth
-    panelIsResizing = false
-    panelStartX = 0
-
-    ////// ACTIVE SESSIONS //////
-    /**
-     * The live SSH sessions listed at the top of the sidebar, rebuilt by the
-     * same pass that refreshes the connection dots. Deliberately *not*
-     * filtered by the active workspace: unlike visibility, favorites and
-     * order, an open session is a fact about the app, not about the workspace
-     * you happen to be looking at — hiding one you have open would be a way to
-     * lose track of it.
-     */
-    activeSessions: ActiveSession[] = []
-    tunnelSessionRows: TunnelSessionRow[] = []
-    /** tab → when it was first seen live, the only record of a session's age there is (see sessionUptime()). */
-    private sessionOpenedAt = new Map<SSHTabComponent, number>()
-    /** The row under the pointer and the tooltip text held still for it — see sessionTooltip(). */
-    private hoveredSessionTab: SSHTabComponent|null = null
-    private hoveredSessionTooltip = ''
-    /** Per-machine UI state (localStorage) rather than a `sidebarPlus.*` config key — nothing worth syncing across machines, and it sidesteps piège #16 entirely. */
-    activeSessionsCollapsed = window.localStorage.sidebarPlusActiveSessionsCollapsed === 'true'
-
-    ////// TRANSFER ACTIVITY ARROWS //////
-    /**
-     * profileId → whether it currently carries an `active` upload/download,
-     * precomputed rather than read from a template getter (piège #54): the
-     * `.transfer-activity` badge is on every profile row, and a getter there
-     * would rescan the whole registry on every change detection pass.
-     *
-     * Rebuilt by refreshTransferActivity(), never mutated in place.
-     */
-    profileActivity = new Map<string, { up: boolean, down: boolean }>()
-    /**
-     * Session display name → the profile that launched it, built by
-     * refreshActiveSessions() from the same live SSH tabs it already walks.
-     *
-     * The registry's entries carry a `sessionLabel`, composed by whoever
-     * starts the transfer, but no profile id. This is the join back to a
-     * profile row, by the label a starter is expected to compute the same way:
-     * `tab.customTitle || tab.topmostParent?.customTitle || profile.name ||
-     * tab.title`. A tab renamed after a transfer started is the accepted gap.
-     */
-    private sessionLabelToProfileId = new Map<string, string>()
-    private transfersActivitySubscription: Subscription|null = null
     private quickConnectSubscription: Subscription|null = null
 
     ////// RECENT PROFILES //////
-    /**
-     * Ids of the last profiles launched through launchProfile() — the single
-     * point every launch path in this component funnels through — most
-     * recent first, deduplicated, capped at MAX_RECENT_PROFILES.
-     *
-     * Persisted to `localStorage.sidebarPlusRecentProfiles`, deliberately
-     * *not* `config.store.sidebarPlus`: this is per-machine usage, not
-     * something a synced config.yaml should carry between machines — the
-     * exact reasoning documented for `sidebarPlusActiveWorkspace` (switching
-     * what you're looking at, here what you last launched, must not follow
-     * you to another machine). See ROADMAP #historique-profils.
-     *
-     * Also deliberately not filtered by workspace, neither on write nor on
-     * read: a launch is a fact of the app, the same reasoning already applied
-     * to `activeSessions` above.
-     *
-     * A quick connect has no id to point at: its entry is the profile itself,
-     * as it connected, so a click reopens the same host with the same settings.
-     */
-    private recentProfileIds: RecentEntry[] = SidebarPlusTreeComponent.loadRecentProfileIds()
-    /** Per-machine UI state, same pattern as activeSessionsCollapsed. */
-    recentProfilesCollapsed = window.localStorage.sidebarPlusRecentProfilesCollapsed === 'true'
-    private static readonly MAX_RECENT_PROFILES = 5
+    readonly recent: RecentProfilesModel
 
-    private static loadRecentProfileIds (): RecentEntry[] {
-        try {
-            const raw = window.localStorage.sidebarPlusRecentProfiles
-            if (!raw) {
-                return []
-            }
-            const parsed = JSON.parse(raw)
-            return Array.isArray(parsed)
-                ? parsed.filter((entry): entry is RecentEntry => typeof entry === 'string' || typeof entry?.type === 'string' && typeof entry?.name === 'string')
-                : []
-        } catch {
-            // Malformed localStorage (hand-edited, older format…) — worth
-            // starting empty rather than throwing the sidebar's constructor.
-            return []
+    /** The "Recently launched" block, resolved against the unfiltered tree */
+    get recentProfiles (): PartialProfile<Profile>[] {
+        return this.recent.resolve(this.rawGroupsSnapshot)
+    }
+
+    private recordRecentProfile (profile: PartialProfile<Profile>): void {
+        // Quick connects (and a template asking for its host) come through quickConnected$
+        if (profile.id && !this.profilesService.isQuickConnectProfile(profile)) {
+            this.recent.record(profile.id)
         }
     }
 
-    ////// SSH TUNNELS //////
-    /**
-     * Live port forwards, flattened across every open SSH session, and the
-     * per-profile count backing the badge in the tree. Both are rebuilt by the
-     * same pass that refreshes the active sessions — Tabby emits nothing when a
-     * forward is added or removed, so this rides the existing 2s poll rather
-     * than introducing a second one.
-     */
-    activeTunnels: ActiveTunnel[] = []
-    tunnelCounts = new Map<string, number>()
-    /**
-     * profileId → signatures of the forwards actually mounted on its live
-     * session. Lets the config popup tell a tunnel Tabby is really running from
-     * one merely written down — only the former resists deletion.
-     */
-    private liveTunnelKeys = new Map<string, Set<string>>()
-    activeTunnelsCollapsed = window.localStorage.sidebarPlusActiveTunnelsCollapsed === 'true'
-
-    profileStatuses = new Map<string, ProfileConnectionStatus>()
-    /**
-     * profileId → its tag pills, text and hue. Rebuilt by refreshTagPills()
-     * on every config change, so a row only does a Map lookup and nothing is
-     * split, cleaned or hashed per row per change detection (piège #54).
-     * Empty while tags are switched off.
-     */
-    tagPills = new Map<string, TagPill[]>()
-    private statusSubscription: Subscription|null = null
     private configSubscription: Subscription|null = null
-    /** Focus moves *between panes* of the active split emit nothing on AppService — see watchSplitFocus(). */
-    private splitFocusSubscription: Subscription|null = null
-    /** Last key handed to `transfers.setCurrentSession()`, whose every call re-renders the transfers list */
-    private transfersSessionKey: number|null = null
 
     contextMenuGroup: PartialProfileGroup<CollapsableProfileGroup>|null = null
     contextMenuProfile: PartialProfile<Profile>|null = null
@@ -500,10 +248,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         private notifications: NotificationsService,
         private modals: ModalService,
         private platform: PlatformService,
-        private hostApp: HostAppService,
-        private hostWindow: HostWindowService,
+        hostApp: HostAppService,
+        hostWindow: HostWindowService,
         private hotkeys: HotkeysService,
-        private ping: SidebarPlusPingService,
+        ping: SidebarPlusPingService,
         private visibility: SidebarPlusVisibilityService,
         private snippets: SidebarPlusSnippetsService,
         // Not `notifications` for anything the user has to read: Tabby's
@@ -511,24 +259,48 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // is seen. See notices.service.ts.
         private notices: SidebarPlusNoticesService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
-        private injector: Injector,
-        private transfers: SidebarPlusTransfersService,
-        private i18n: SidebarPlusI18nService,
+        injector: Injector,
+        transfers: SidebarPlusTransfersService,
+        private translate: TranslateService,
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: any,
     ) {
         super()
+        this.settings = new SidebarSettings(config, hostApp, hostWindow)
+        this.annotations = new Annotations(config, this.settings)
+        this.ids = new TreeIds(config, snippets, this.annotations, () => this.rawGroupsSnapshot)
+        this.layout = new SidebarLayout(visibility)
+        this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
+        this.sessions = new ActiveSessionsModel(app, platform, injector, ping, transfers, visibility, notices, translate, this.settings, {
+            openTunnels: profile => {
+                this.contextMenuProfile = profile
+                void this.openProfileTunnels()
+            },
+            openProfilesChanged: () => {
+                if (this.narrowedToOpen) {
+                    this.setRootGroups(this.baseRootGroups)
+                }
+            },
+            // What the controller reads off the open tabs, the context menu's entries
+            tabsChanged: () => this.$changed(),
+        })
     }
+
+    readonly settings: SidebarSettings
+    readonly annotations: Annotations
+    private readonly ids: TreeIds
+    readonly layout: SidebarLayout
+    /** What is open: connection dots, active sessions and tunnels */
+    readonly sessions: ActiveSessionsModel
 
     private zone = changeZone(() => this.$changed())
 
     /**
      * Translates a `{ message, params }` handed back by a module with no
      * injector access of its own — `profileModal.ts`, `groupShare.ts`,
-     * `workspaceShare.ts`, `svgSanitizer.ts` — at the one place that holds
-     * `this.i18n`.
+     * `workspaceShare.ts`, `svgSanitizer.ts` —, where it is shown.
      */
     private tMsg (msg: TranslatableMessage): string {
-        return this.i18n.t(msg.message, msg.params)
+        return this.translate.instant(msg.message, msg.params)
     }
 
     /**
@@ -541,7 +313,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     async ngOnInit (): Promise<void> {
-        this.refreshTagPills()
+        this.annotations.refreshTagPills()
         this.builtFromConfig = this.treeConfigKey()
         await this.loadTreeItems()
         // Kept so ngOnDestroy can drop it. The component *is* destroyed —
@@ -555,7 +327,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // what loadTreeItems() is supposed to build.
             this.reconcileHiddenBlocks()
             // Before the rows are rebuilt, so they come back with their pills.
-            this.refreshTagPills()
+            this.annotations.refreshTagPills()
             // refreshTree(), not loadTreeItems() alone: a save during a search
             // (a host key accepted on the first connection, a favorite) used
             // to swap the results for the whole tree, filter text still in the
@@ -567,14 +339,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.builtFromConfig = key
                 void this.refreshKeepingView()
             }
-            // showTransfers can have just flipped — refreshTransferActivity()
-            // reads it directly and clears the map rather than waiting for the
-            // next registry event, which may never come if nothing is running.
-            this.refreshTransferActivity()
-            // Same reasoning for the sessions list's own compact segment: the
-            // switch has to fall back to the uptime immediately, not on the
-            // next 2s poll or registry event.
-            this.refreshSessionTransfers()
         })
 
         // hotkey$, not unfilteredHotkey$: the filtered stream stays quiet while
@@ -584,98 +348,25 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (id === FOCUS_FILTER_HOTKEY) {
                 this.focusFilter()
             } else if (id === TOGGLE_SIDEBAR_HOTKEY) {
-                this.zone.run(() => this.visibility.toggle())
+                this.visibility.toggle()
             } else if (id === COLLAPSE_SIDEBAR_HOTKEY) {
-                this.zone.run(() => this.visibility.toggleCollapsed())
+                this.visibility.toggleCollapsed()
             }
         })
 
-        // Every change re-renders: the command palette switches the mode without
-        // going through the controller. Back on screen, catch up at once since
-        // the poll below has been skipping its work the whole time.
-        this.visibilitySubscription = this.visibility.changed.subscribe(hidden => {
-            if (!hidden) {
-                this.refreshProfileStatuses()
-                this.refreshActiveSessions()
-                this.watchSplitFocus()
-            }
-            this.$changed()
-        })
-
-        this.refreshProfileStatuses()
-        this.refreshActiveSessions()
-        this.watchSplitFocus()
-        // Recomputes on every meaningful registry change (an entry starting or
-        // leaving `active`) rather than polling it — see `changed` on the
-        // registry. `enabled`/`showTransfers` gates both this subscription's
-        // effect and the source itself (piège: "un interrupteur de bloc coupe
-        // la source, pas seulement la vue") — refreshTransferActivity() below
-        // clears the map instead of computing anything while the block is off.
+        this.sessions.start()
         this.quickConnectSubscription = this.profilesService.quickConnected$.subscribe(profile => {
-            this.zone.run(() => this.recordQuickConnect(profile))
-        })
-        this.transfersActivitySubscription = this.transfers.changed.subscribe(() => {
-            this.zone.run(() => {
-                this.refreshTransferActivity()
-                // Same event, same reasoning as the arrows above: a transfer
-                // starting or leaving `active` should show up on the session
-                // row right away rather than waiting for the next 2s poll.
-                this.refreshSessionTransfers()
-            })
-        })
-        const tabEvents$ = merge(
-            this.app.tabsChanged$,
-            this.app.tabOpened$,
-            this.app.tabClosed$,
-            this.app.tabRemoved$,
-            // Drives the "focused" highlight of the active sessions list. The
-            // periodic timer below would eventually catch up, but a highlight
-            // trailing the user's own tab switch by up to two seconds reads as
-            // a bug.
-            this.app.activeTabChange$,
-            ...this.tunnelSessions ? [this.tunnelSessions.changed$] : [],
-        )
-        this.statusSubscription = merge(
-            tabEvents$.pipe(map(() => false)),
-            // Nothing emits when a session merely *dies* (server-side drop,
-            // network loss): the tab lives on showing "Reconnecter" while
-            // `sshSession.open` has already flipped. Hence the poll — it is
-            // what keeps a dead session from staying listed as live.
-            timer(2000, 2000).pipe(map(() => true)),
-        ).subscribe(tick => {
-            // Paused while hidden: nothing here is visible, and the latency
-            // probe riding on refreshActiveSessions() sends real traffic.
-            if (this.visibility.hidden) {
-                return
-            }
-            // Quiet, then a render only if the tick found something new: a
-            // call through the proxy would re-render the whole sidebar every 2s.
-            const changed = this.$quiet(() => {
-                const before = this.liveSnapshot()
-                this.refreshProfileStatuses()
-                this.refreshActiveSessions()
-                this.watchSplitFocus()
-                const after = this.liveSnapshot()
-                return !tick || before.length !== after.length || before.some((x, i) => !Object.is(x, after[i]))
-            })
-            if (changed) {
-                this.$changed()
-            }
+            this.recent.recordQuickConnect(profile)
         })
     }
 
     ngOnDestroy (): void {
-        this.flushWidthSave()
-        this.statusSubscription?.unsubscribe()
+        this.layout.dispose()
+        this.sessions.dispose()
         this.configSubscription?.unsubscribe()
         this.hotkeySubscription?.unsubscribe()
-        this.visibilitySubscription?.unsubscribe()
-        this.splitFocusSubscription?.unsubscribe()
-        this.transfersActivitySubscription?.unsubscribe()
         this.quickConnectSubscription?.unsubscribe()
-        if (this.selectionNoticeTimer) {
-            clearTimeout(this.selectionNoticeTimer)
-        }
+        this.selection.dispose()
     }
 
     /**
@@ -706,7 +397,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Cloned by readProfileGroups(), which is the only place this plugin
         // calls getProfileGroups() — buildGroupTree() below writes a computed
         // `.children` onto whatever it is handed, and that must never be a live
-        // config.store object (piège #12).
+        // config.store object.
         let groups = await readProfileGroups(this.profilesService, this.config)
 
         for (const group of groups) {
@@ -727,19 +418,19 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // After the snapshot, not before: the snapshot also resolves the
         // recent profiles and walks the snippet inheritance, and the servers
         // of ~/.ssh/config must stay reachable from there.
-        const hiddenImportedSshIds = this.hideImportedSsh
-            ? SidebarPlusTreeComponent.dropImportedSshConfig(groups)
+        const hiddenImportedSshIds = this.settings.hideImportedSsh
+            ? dropImportedSshConfig(groups)
             : new Set<string>()
         if (hiddenImportedSshIds.size) {
             groups = groups.filter(g => !hiddenImportedSshIds.has(g.id))
         }
         // Cloned again: the tree must not share objects with the snapshot
-        // the recent profiles read (piège #12).
+        // the recent profiles read.
         const hiddenImportedSshProfiles = hiddenImportedSshIds.size
             ? structuredClone(rawGroupsSnapshot.flatMap(g => g.profiles ?? []).filter(p => !!p.id && hiddenImportedSshIds.has(p.id)))
             : []
 
-        const { hiddenGroupIds, hiddenProfileIds } = SidebarPlusTreeComponent.computeWorkspaceFilterState(groups, workspace)
+        const { hiddenGroupIds, hiddenProfileIds } = computeWorkspaceFilterState(groups, workspace)
 
         if (hiddenGroupIds.size) {
             groups = groups.filter(g => !hiddenGroupIds.has(g.id))
@@ -748,7 +439,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Sibling order (both groups and profiles) is independent per
         // workspace: a workspace's own groupOrder/profileOrder takes
         // priority when it has an entry for that parent/group, otherwise
-        // falls back to the "Tous" order (top-level groupOrder / native
+        // falls back to the "All" order (top-level groupOrder / native
         // weight) — so a freshly created workspace starts out matching the
         // current visual order until the user reorders within it.
         for (const group of groups) {
@@ -760,7 +451,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 if (workspaceProfileOrder?.length) {
                     // Same per-item fallback as groupOrderIndex() below: a
                     // profile the user never reordered in this workspace keeps
-                    // its "Tous" position (native weight) instead of being
+                    // its "All" position (native weight) instead of being
                     // dumped at the end of the list.
                     const profileOrderIndex = (p: PartialProfile<Profile>): number =>
                         (p.id ? workspaceProfileOrder.indexOf(p.id) : -1)
@@ -778,7 +469,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
         }
 
-        if (!this.showBuiltinFolder) {
+        if (!this.settings.showBuiltinFolder) {
             groups = groups.filter(g => g.id !== 'built-in')
         }
         groups = groups.filter(g => g.id !== 'ungrouped' || (g.profiles?.length ?? 0) > 0)
@@ -786,10 +477,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const topGroupOrder: Record<string, string[]> = this.config.store.sidebarPlus?.groupOrder ?? {}
         // Fallback resolved PER ITEM, not per parent key. The roadmap's rule
         // is "a folder not yet reordered in this workspace falls back to the
-        // Tous order", and gating on the whole list (`workspaceOrder?.length
+        // All order", and gating on the whole list (`workspaceOrder?.length
         // ? ... : ...`) did not implement it: as soon as a workspace had any
         // entry for that parent, every folder missing from it — including one
-        // the user had never touched there — skipped the "Tous" order entirely
+        // the user had never touched there — skipped the "All" order entirely
         // and went to MAX_SAFE_INTEGER, i.e. straight to alphabetical.
         // A list holding only dead ids (which the reparent bug above produced)
         // is the extreme case: non-empty, so it suppressed the fallback
@@ -814,7 +505,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         // Before buildGroupTree(), which rewrites the `children` of the folders reused here
         const reuse = this.rowReuser()
-        const profileGroups = reuse(groups.map(g => SidebarPlusTreeComponent.intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
+        const profileGroups = reuse(groups.map(g => intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
         const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
         if (rootGroups[0]?.id === 'favorites') {
             rootGroups[0] = reuse([rootGroups[0]])[0]
@@ -823,12 +514,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.workspaces = workspaces
         this.activeWorkspaceId = activeWorkspaceId
         // Persisted only while the workspaces block is on. With it off, the
-        // active workspace is forced to "Tous" for display, and writing that
+        // active workspace is forced to "All" for display, and writing that
         // here would erase the user's real selection — a switch must never
         // overwrite a choice it merely stops showing. The one case that still
         // has to be written is a workspace that no longer exists, handled above
         // by the same fallback and legitimately persistent.
-        if (this.showWorkspaces) {
+        if (this.settings.showWorkspaces) {
             window.localStorage.sidebarPlusActiveWorkspace = activeWorkspaceId
         }
         this.rawGroupsSnapshot = rawGroupsSnapshot
@@ -887,187 +578,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         })
     }
 
-    /** Tabby's own switch, then the sidebar's: either one takes the folder away. */
-    private get showBuiltinFolder (): boolean {
-        return !!this.config.store.terminal.showBuiltinProfiles && !(this.config.store.sidebarPlus?.hideBuiltinFolder ?? false)
-    }
-
-    /** A profile the "Built-in" folder holds: Tabby's own, with no group of its provider's. */
-    static isBuiltinFolderProfile (profile: PartialProfile<Profile>): boolean {
-        return !!profile.isBuiltin && !profile.isTemplate && !profile.group
-    }
-
-    /** The `hideImportedSsh` setting, off by default. */
-    private get hideImportedSsh (): boolean {
-        return this.config.store.sidebarPlus?.hideImportedSsh ?? false
-    }
-
-    /**
-     * A profile Tabby generates from ~/.ssh/config. Recognised by what Tabby
-     * itself sets (the `openssh-config:` id prefix of its OpenSSH importer and
-     * the builtin flag), never by the folder name, which is a display string.
-     */
-    static isImportedSshConfigProfile (profile: PartialProfile<Profile>): boolean {
-        return !!profile.isBuiltin && !!profile.id?.startsWith('openssh-config:')
-    }
-
-    /**
-     * Takes the ~/.ssh/config profiles out of `groups` in place, and returns
-     * their ids plus those of the read-only folders they leave empty. A user
-     * folder is never dropped, even empty: only Tabby's generated folder goes
-     * with its profiles. `groups` must be a clone (piège #12), which is what
-     * loadTreeItems() hands it.
-     */
-    private static dropImportedSshConfig (groups: PartialProfileGroup<ProfileGroup>[]): Set<string> {
-        const dropped = new Set<string>()
-        for (const group of groups) {
-            if (!group.profiles?.length) {
-                continue
-            }
-            const kept = group.profiles.filter(p => {
-                if (SidebarPlusTreeComponent.isImportedSshConfigProfile(p)) {
-                    dropped.add(p.id!)
-                    return false
-                }
-                return true
-            })
-            if (kept.length === group.profiles.length) {
-                continue
-            }
-            group.profiles = kept
-            if (!kept.length && !group.editable) {
-                dropped.add(group.id)
-            }
-        }
-        return dropped
-    }
-
-    /**
-     * Computes, from the *unfiltered* raw group list, the cascaded set of
-     * hidden group ids (a hidden parent hides its descendants too, for
-     * rendering — buildGroupTree() would otherwise silently drop orphaned
-     * children rather than promoting them) and the hidden profile ids. Pure
-     * function of its arguments so loadTreeItems() can call it safely
-     * regardless of what this.activeWorkspace might have changed to by the
-     * time an overlapping call resumes.
-     */
-    private static computeWorkspaceFilterState (
-        rawGroups: PartialProfileGroup<ProfileGroup>[],
-        workspace: SidebarWorkspace|null,
-    ): { hiddenGroupIds: Set<string>, hiddenProfileIds: Set<string> } {
-        if (!workspace) {
-            return { hiddenGroupIds: new Set(), hiddenProfileIds: new Set() }
-        }
-
-        const byId = new Map(rawGroups.map(g => [g.id, g]))
-        const directHidden = new Set(workspace.hiddenGroupIds)
-        const cache = new Map<string, boolean>()
-        const isHiddenById = (id: string): boolean => {
-            if (cache.has(id)) {
-                return cache.get(id)!
-            }
-            let result: boolean
-            if (directHidden.has(id)) {
-                result = true
-            } else {
-                const parentId = byId.get(id)?.parentGroupId
-                result = parentId ? isHiddenById(parentId) : false
-            }
-            cache.set(id, result)
-            return result
-        }
-
-        return {
-            hiddenGroupIds: new Set(rawGroups.filter(g => isHiddenById(g.id)).map(g => g.id)),
-            hiddenProfileIds: new Set(workspace.hiddenProfileIds),
-        }
-    }
-
     async launchProfile<P extends Profile> (profile: PartialProfile<P>): Promise<any> {
         this.noticeUnansweredVariables(profile)
         this.recordRecentProfile(profile)
         return this.profilesService.launchProfile(this.withWorkspaceColor(profile))
     }
 
-    /**
-     * Pushes a launch onto the MRU trail — gated on showRecentProfiles so
-     * that switching the block off stops the recording, not just the
-     * display (the project's "un interrupteur de bloc coupe la source" rule).
-     * Silently does nothing for a profile with no id (a template preview,
-     * never actually reachable through launchProfile(), but nothing here
-     * should assume it).
-     */
-    private recordRecentProfile (profile: PartialProfile<Profile>): void {
-        // Quick connects (and a template asking for its host) come through quickConnected$
-        if (!profile.id || this.profilesService.isQuickConnectProfile(profile)) {
-            return
-        }
-        this.pushRecentEntry(profile.id)
-    }
-
-    private recordQuickConnect (profile: PartialProfile<Profile>): void {
-        const entry: PartialProfile<Profile> = structuredClone(profile)
-        delete entry.id
-        // localStorage is plain text: a password stays in the keychain or vault
-        delete (entry.options as Record<string, unknown>|undefined)?.password
-        this.pushRecentEntry(entry)
-    }
-
-    private pushRecentEntry (entry: RecentEntry): void {
-        if (!this.showRecentProfiles) {
-            return
-        }
-        const key = recentEntryKey(entry)
-        this.recentProfileIds = [entry, ...this.recentProfileIds.filter(existing => recentEntryKey(existing) !== key)]
-            .slice(0, SidebarPlusTreeComponent.MAX_RECENT_PROFILES)
-        window.localStorage.sidebarPlusRecentProfiles = JSON.stringify(this.recentProfileIds)
-    }
-
-    /**
-     * Resolves the MRU ids against the same in-memory profile list the tree
-     * itself is built from — `rawGroupsSnapshot`, the workspace-*unfiltered*
-     * snapshot `loadTreeItems()` refreshes on every reload — rather than
-     * `config.store.profiles`, which omits provider-supplied profiles
-     * entirely (piège #74: testing existence there would silently drop a
-     * still-live entry, not just fail to show a dead one).
-     *
-     * An id that fails to resolve is skipped here, never removed from
-     * `recentProfileIds`: unlike a deleted profile (which forgetDeletedId()
-     * actively forgets from every workspace's state), a provider-supplied
-     * profile can be resolvable again the next time its provider lists it,
-     * so dropping it from the trail on one miss would be premature.
-     *
-     * Not filtered by the active workspace, on purpose — same "fact of the
-     * app" reasoning as `activeSessions`, see ROADMAP #historique-profils.
-     */
-    get recentProfiles (): PartialProfile<Profile>[] {
-        if (!this.showRecentProfiles || !this.recentProfileIds.length) {
-            return []
-        }
-        const byId = new Map<string, PartialProfile<Profile>>()
-        for (const group of this.rawGroupsSnapshot) {
-            for (const profile of group.profiles ?? []) {
-                if (profile.id) {
-                    byId.set(profile.id, profile)
-                }
-            }
-        }
-        const resolved: PartialProfile<Profile>[] = []
-        for (const entry of this.recentProfileIds) {
-            const profile = typeof entry === 'string' ? byId.get(entry) : entry
-            if (profile) {
-                resolved.push(profile)
-            }
-        }
-        return resolved
-    }
-
-    toggleRecentProfiles (): void {
-        this.recentProfilesCollapsed = !this.recentProfilesCollapsed
-        window.localStorage.sidebarPlusRecentProfilesCollapsed = this.recentProfilesCollapsed
-    }
-
-    /** The row's whole click target — a relaunch, nothing else (no context menu, no favorite, no status: a pure re-engagement shortcut, per ROADMAP #historique-profils). */
+    /** The row's whole click target — a relaunch, nothing else (no context menu, no favorite, no status: a pure re-engagement shortcut). */
     launchRecentProfile (profile: PartialProfile<Profile>, event: MouseEvent): void {
         event.preventDefault()
         void this.launchProfile(profile)
@@ -1075,7 +592,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /**
      * Tints a launch with the active workspace's color — on a *clone*, never
-     * the live profile (piège #12: a mutation of the profile the tree still
+     * the live profile (a mutation of the profile the tree still
      * renders is exactly what corrupted the user's config.yaml once).
      *
      * No new coloring mechanism: `ProfilesService.newTabParametersForProfile()`
@@ -1088,7 +605,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * colored by hand from a tab's own native menu. This only decides which
      * value reaches that existing field.
      *
-     * "Tous" never colors anything — `activeWorkspace` is already null there
+     * "All" never colors anything — `activeWorkspace` is already null there
      * — and a profile's own explicit color always wins: the workspace only
      * fills in what the profile left blank, it never overrides a choice
      * already made on the profile itself.
@@ -1121,7 +638,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private noticeUnansweredVariables (profile: PartialProfile<Profile>): void {
         // Switched off means gone, not merely hidden: no menu entry, and no
         // work done on every launch for a feature nobody is using.
-        if (!this.showSnippets) {
+        if (!this.settings.showSnippets) {
             return
         }
         const missing = this.snippets.unansweredFor(profile)
@@ -1140,8 +657,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         this.variableNoticesShown.add(key)
         this.notices.notice(
-            this.i18n.t('Variables to fill in on "{name}"', { name: profile.name }),
-            this.i18n.t('{detail}: right-click the profile, "Snippets", then the snippet settings button.', { detail }),
+            this.translate.instant('Variables to fill in on "{name}"', { name: profile.name }),
+            this.translate.instant('{detail}: right-click the profile, "Snippets", then the snippet settings button.', { detail }),
         )
     }
 
@@ -1155,7 +672,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /** "Open selected" shows only on a selected row's menu: right-clicking outside the selection clears it. */
     get canLaunchSelection (): boolean {
-        return this.selectedProfileIds.size > 1 && !!this.contextMenuProfile && this.isProfileSelected(this.contextMenuProfile)
+        return this.selection.ids().size > 1 && !!this.contextMenuProfile && this.selection.isSelected(this.contextMenuProfile)
     }
 
     /** Launches every selected profile in tree order, each in its own tab — the multi-select twin of launchGroupSessions(). */
@@ -1165,19 +682,19 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const profiles: PartialProfile<Profile>[] = []
         for (const group of this.profileGroups) {
             for (const profile of group.profiles ?? []) {
-                if (profile.id && this.selectedProfileIds.has(profile.id) && !seen.has(profile.id)) {
+                if (profile.id && this.selection.ids().has(profile.id) && !seen.has(profile.id)) {
                     seen.add(profile.id)
                     profiles.push(profile)
                 }
             }
         }
-        this.clearSelection()
+        this.selection.clear()
         await Promise.all(profiles.map(profile => this.launchProfile(profile)))
     }
 
     /** The context menu profile's live tab, for "Go to open tab". */
     get contextMenuOpenTab (): SSHTabComponent|null {
-        return this.contextMenuProfile ? this.connectedTabForProfile(this.contextMenuProfile) : null
+        return this.contextMenuProfile ? this.sessions.liveTabFor(this.contextMenuProfile) : null
     }
 
     goToOpenTab (): void {
@@ -1205,7 +722,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
         const profiles = group.profiles ?? []
         if (!profiles.length) {
-            this.notifications.notice(this.i18n.t('This folder contains no profile to launch'))
+            this.notifications.notice(this.translate.instant('This folder contains no profile to launch'))
             return
         }
         await Promise.all(profiles.map(profile => this.launchProfile(profile)))
@@ -1218,7 +735,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * detection pass that follows.
      */
     focusFilter (): void {
-        if (!this.showFilter) {
+        if (!this.settings.showFilter) {
             return
         }
         this.zone.run(() => {
@@ -1239,12 +756,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      *
      * Drag and drop is switched off while it does, and that is a fix, not a
      * restriction: the results are a flat rearrangement of the real tree, so
-     * dropping inside them writes an order nobody asked for. On "Tous" it goes
+     * dropping inside them writes an order nobody asked for. On "All" it goes
      * straight to the profiles' native `weight` — the search order becoming the
      * real order — and inside a workspace it files a `profileOrder` under the
      * fake `search` group id, which nothing ever reads again.
      *
-     * The "Actifs" tab counts as one: its tree is a narrowed copy too, with
+     * The "Active" tab counts as one: its tree is a narrowed copy too, with
      * folders forced open, and a drop into it would file the same kind of
      * order computed from a partial list.
      */
@@ -1260,15 +777,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     keyboardGroupId: string|null = null
     keyboardProfileId: string|null = null
-
-    get searchSplitSide (): SplitDirection {
-        const side = this.config.store.sidebarPlus?.searchSplitSide
-        return side === 'l' || side === 't' || side === 'b' ? side : 'r'
-    }
-
-    get clearSearchOnLaunch (): boolean {
-        return this.config.store.sidebarPlus?.searchClearOnLaunch ?? false
-    }
 
     /**
      * Arrows and Enter in the filter field, while it holds a search: the
@@ -1363,7 +871,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         } else {
             await this.launchProfile(row.profile)
         }
-        if (this.clearSearchOnLaunch) {
+        if (this.settings.clearSearchOnLaunch) {
             this.clearFilter()
         } else {
             setTimeout(() => this.filterInput?.nativeElement.focus())
@@ -1392,10 +900,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         const tab = this.tabsService.create(params)
-        await active.addTab(tab, active.getFocusedTab(), this.searchSplitSide)
+        await active.addTab(tab, active.getFocusedTab(), this.settings.searchSplitSide)
     }
 
-    /** `Échap` in the field: drop the filter and hand the focus back, rather than leave a filter nobody can see the cause of. */
+    /** Escape in the field: drop the filter and hand the focus back, rather than leave a filter nobody can see the cause of. */
     clearFilter (): void {
         this.filter = ''
         this.filterInput?.nativeElement.blur()
@@ -1408,11 +916,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * land after the newer result and replace it.
      */
     private filterRequestId = 0
-
-    /** Approximate matching (letters in order, even far apart), off by default since #19. */
-    get fuzzySearch (): boolean {
-        return this.config.store.sidebarPlus?.searchFuzzy ?? false
-    }
 
     /**
      * Picks the profiles matching `q` among `searchable`, those whose NAME
@@ -1427,7 +930,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const keys = ['name', 'description', 'options.host', 'options.user']
         let found: PartialProfile<Profile>[]
         let byName: Set<PartialProfile<Profile>>
-        if (this.fuzzySearch) {
+        if (this.settings.fuzzySearch) {
             found = new FuzzySearch(searchable, keys, { sort: false }).search(q)
             byName = new Set(new FuzzySearch(found, ['name'], { sort: false }).search(q))
         } else {
@@ -1467,26 +970,26 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // `hideImportedSsh` is the exception. Unlike a workspace it is a
         // global choice to stop seeing those servers in the list, so the
         // search leaves them out too.
-        const hideImportedSsh = this.hideImportedSsh
-        const hideBuiltin = !this.showBuiltinFolder
+        const hideImportedSsh = this.settings.hideImportedSsh
+        const hideBuiltin = !this.settings.showBuiltinFolder
         const searchable = profiles.filter(p => !p.isTemplate
-            && !(hideBuiltin && SidebarPlusTreeComponent.isBuiltinFolderProfile(p))
-            && !(hideImportedSsh && SidebarPlusTreeComponent.isImportedSshConfigProfile(p)))
+            && !(hideBuiltin && isBuiltinFolderProfile(p))
+            && !(hideImportedSsh && isImportedSshConfigProfile(p)))
         const matches = this.searchProfiles(searchable, q)
 
         // Notes are searched in a second pass rather than as one more key of
         // the fuzzy search, which would have meant grafting the text onto each
         // profile: those very objects are what the tree renders and what
         // launch/duplicate are handed, so a computed field riding along into
-        // `config.store` is piège #12's exact shape.
+        // `config.store` is how a live config entry gets corrupted.
         //
         // A plain substring match, not fuzzy: what one looks for in a memo is a
         // ticket number or a hostname, where an approximate hit is noise.
-        if (this.showNotes) {
+        if (this.settings.showNotes) {
             const needle = q.toLowerCase()
             const alreadyFound = new Set(matches.map(p => p.id))
             matches.push(...searchable.filter(p =>
-                !alreadyFound.has(p.id) && this.noteFor(p.id).toLowerCase().includes(needle)))
+                !alreadyFound.has(p.id) && this.annotations.noteFor(p.id).toLowerCase().includes(needle)))
         }
 
         // Tags in a third pass, for the same reasons as the notes. No field is
@@ -1494,10 +997,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // whatever searchFuzzy says, since a tag is a short exact word. Read
         // from the config rather than from tagPills, which only holds what is
         // shown.
-        if (this.showTags) {
+        if (this.settings.showTags) {
             const alreadyFound = new Set(matches.map(p => p.id))
             matches.push(...searchable.filter(p =>
-                !alreadyFound.has(p.id) && this.tagsFor(p.id).some(tag => tag.toLowerCase().includes(q))))
+                !alreadyFound.has(p.id) && this.annotations.tagsFor(p.id).some(tag => tag.toLowerCase().includes(q))))
         }
 
         this.setRootGroups([
@@ -1505,7 +1008,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             {
                 id: 'search',
                 editable: false,
-                name: this.i18n.t('Filter results'),
+                name: this.translate.instant('Filter results'),
                 icon: 'nf nf-fa-magnifying_glass',
                 profiles: matches,
             },
@@ -1527,7 +1030,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const candidates = this.hiddenImportedSshIds.size
             ? this.rawGroupsSnapshot.filter(g => !this.hiddenImportedSshIds.has(g.id))
             : this.rawGroupsSnapshot
-        const matches = this.fuzzySearch
+        const matches = this.settings.fuzzySearch
             ? new FuzzySearch(candidates, ['name'], { sort: false }).search(q)
             : candidates.filter(g => (g.name ?? '').toLowerCase().includes(q))
         if (!matches.length) {
@@ -1537,7 +1040,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // nodes out of the result: run over the matches alone, it would drop
         // the children of a matching folder whose parent did not match.
         const tree = this.profilesService.buildGroupTree(
-            structuredClone(this.rawGroupsSnapshot).map(g => SidebarPlusTreeComponent.intoCollapsable(g, false)),
+            structuredClone(this.rawGroupsSnapshot).map(g => intoCollapsable(g, false)),
         )
         const matchedIds = new Set(matches.map(g => g.id))
         const found: PartialProfileGroup<ProfileGroup>[] = []
@@ -1589,6 +1092,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return profile.id ?? index
     }
 
+    /** The language's table loads after the config save that switched it: the "Pinned" folder's name waits for it */
+    onLanguageChanged (): void {
+        void this.refreshKeepingView()
+    }
+
     /**
      * `refreshTree()` for a config save, with the tree's scroll position put
      * back once the new rows are rendered (#17). The tracked rows already keep
@@ -1619,7 +1127,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     /**
-     * Opens the Renommer/Icône/Couleur/Copier/Supprimer menu for one
+     * Opens the Rename/Icon/Color/Copy/Delete menu for one
      * workspace, anchored at `event.clientX/Y`. One call site in the .pug: a
      * tab's own `(contextmenu)` in tabs mode, where at-the-cursor is the OS
      * convention. List mode offers the same actions in the switcher menu's
@@ -1715,12 +1223,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     async importWorkspaceFromClipboard (): Promise<void> {
         const { payload, error } = parseWorkspacePayload(await this.platform.readClipboard())
         if (!payload) {
-            this.notices.error(error ? this.tMsg(error) : this.i18n.t('The clipboard does not hold an exported workspace.'))
+            this.notices.error(error ? this.tMsg(error) : this.translate.instant('The clipboard does not hold an exported workspace.'))
             return
         }
         this.config.store.sidebarPlus ??= {}
         const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const name = uniqueWorkspaceName(payload.workspace.name?.trim() || this.i18n.t('Imported workspace'), workspaces.map(w => w.name))
+        const name = uniqueWorkspaceName(payload.workspace.name?.trim() || this.translate.instant('Imported workspace'), workspaces.map(w => w.name))
         const created: SidebarWorkspace = {
             id: generateWorkspaceId(),
             name,
@@ -1742,7 +1250,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await this.config.save()
         this.closeContextMenu()
         await this.refreshTree()
-        this.notices.notice(this.i18n.t('Workspace "{name}" imported.', { name }))
+        this.notices.notice(this.translate.instant('Workspace "{name}" imported.', { name }))
     }
 
     openRenameWorkspacePrompt (): void {
@@ -1803,11 +1311,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         const payload = buildWorkspacePayload(workspace)
         this.platform.setClipboard({ text: JSON.stringify(payload, null, 2) })
-        this.notices.notice(this.i18n.t('Workspace "{name}" copied.', { name: workspace.name }))
+        this.notices.notice(this.translate.instant('Workspace "{name}" copied.', { name: workspace.name }))
     }
 
     ////// WORKSPACE VISIBILITY (hide from the profile/group context menu, restore from the hidden-items panel) //////
-    /** Single-click hide, no picker — always targets the active workspace. Meaningless (and hidden in the template) on "Tous", which never hides anything. */
+    /** Single-click hide, no picker — always targets the active workspace. Meaningless (and hidden in the template) on "All", which never hides anything. */
     async hideInActiveWorkspace (): Promise<void> {
         const workspace = this.activeWorkspace
         if (!workspace) {
@@ -1885,65 +1393,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// PER-BLOCK SWITCHES //////
-    /**
-     * Whether each block of the sidebar is on.
-     *
-     * Two independent reasons a block can be off, deliberately combined here
-     * rather than at each call site: the user unticked it, or the host no
-     * longer carries it (`hostSupports`, see hostCompat.ts). Callers only ever
-     * want the conjunction, and splitting it would guarantee that one of the
-     * twenty-odd usages eventually forgets the second half.
-     *
-     * These are getters, not fields: `config.store` is the single source of
-     * truth and `config.changed$` already rebuilds the view, so caching them
-     * would only add a way for the two to disagree. They are read from the
-     * template on every change detection pass, which is fine — each is a
-     * property lookup, not the method call of piège #54.
-     */
-    get showActiveSessions (): boolean {
-        return (this.config.store.sidebarPlus?.showActiveSessions ?? true) && hostSupports('ssh-tab')
-    }
-
-    /**
-     * No `hostSupports(...)` gate, unlike its neighbours: a relaunch is a
-     * generic profile action (SSH, local, whatever a provider offers), not
-     * tied to the SSH tab the other blocks depend on.
-     */
-    get showRecentProfiles (): boolean {
-        return this.config.store.sidebarPlus?.showRecentProfiles ?? true
-    }
-
-    get showTunnels (): boolean {
-        return (this.config.store.sidebarPlus?.showTunnels ?? true) && hostSupports('ssh-tab')
-    }
-
-    /**
-     * The registry also mirrors transfers this plugin did not start (Tabby's own
-     * SFTP panel's), which is where they all come from now.
-     */
-    get showTransfers (): boolean {
-        return this.config.store.sidebarPlus?.showTransfers ?? true
-    }
-
-    get showWorkspaces (): boolean {
-        return this.config.store.sidebarPlus?.showWorkspaces ?? true
-    }
-
-    get showFilter (): boolean {
-        return this.config.store.sidebarPlus?.showFilter ?? true
-    }
-
-    get showSnippets (): boolean {
-        return this.config.store.sidebarPlus?.showSnippets ?? true
-    }
-
-    get showNotes (): boolean {
-        return this.config.store.sidebarPlus?.showNotes ?? true
-    }
-
-    get showTags (): boolean {
-        return this.config.store.sidebarPlus?.showTags ?? false
-    }
 
     /**
      * Puts the sidebar back into a coherent state after a block is switched
@@ -1955,7 +1404,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * rows with no field showing why.
      */
     private reconcileHiddenBlocks (): void {
-        if (this.showWorkspaces) {
+        if (this.settings.showWorkspaces) {
             // Coming back on: restore the selection the user last made, which
             // the branch below deliberately left in localStorage.
             const remembered = window.localStorage.sidebarPlusActiveWorkspace ?? 'all'
@@ -1963,7 +1412,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.activeWorkspaceId = remembered
             }
         } else {
-            // Falling back to "Tous" — the zero-exclusion case, so this reveals
+            // Falling back to "All" — the zero-exclusion case, so this reveals
             // everything rather than hiding more.
             //
             // Assigned directly and *not* through selectWorkspace(), which
@@ -1979,248 +1428,24 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.showHiddenPanel = false
             }
         }
-        if (!this.showFilter && this.filter) {
+        if (!this.settings.showFilter && this.filter) {
             this.filter = ''
             void this.onFilterChange()
         }
     }
 
-    ////// RESIZING //////
-    startResize (event: MouseEvent): void {
-        this.panelIsResizing = true
-        this.panelStartX = event.clientX
-        this.panelStartWidth = this.panelWidth
-        event.preventDefault()
-    }
-
-    ////// DRAG DIRECTION RESCUE //////
-    // CDK caches every connected list's clientRect when the drag starts and
-    // never refreshes it, but its own reorder preview shifts the intervening
-    // rows by `transform` — so when a folder is dragged *downwards*, each
-    // candidate target's cached rect and its on-screen rect end up 29px apart
-    // (one row) and never overlap. `_canReceive` needs the pointer inside
-    // both at once, so there is literally no position that lets CDK see the
-    // drop: every downward nest silently degrades into a root-level reorder.
-    // Dragging upwards works because the pointer meets the target's drop zone
-    // before crossing the row centre that triggers the shift.
-    //
-    // Rather than fight the cache, track the folder actually under the
-    // pointer ourselves, measured live (so transforms are included — it is
-    // what the user sees), and let onGroupDrop() use it to rescue a drop CDK
-    // resolved to the root. Verified 2026-07-28: downward drops onto a
-    // neighbour one *and* three rows below both failed before this.
-    private draggedGroupId: string|null = null
-    /** Folder whose row the pointer is over, or null — only meaningful while draggedGroupId is set. */
-    private hoveredGroupId: string|null = null
-    /** Same pair for profile rows, driving multi-selection reorder placement — see updateHoveredProfile(). */
-    private draggedProfileId: string|null = null
-    private hoveredProfileId: string|null = null
-    /**
-     * Folder whose own profile list the dragged profile is currently over —
-     * feeds isNestTarget() below, kept apart from hoveredProfileId (which
-     * drives *where in the list* it lands, not *which folder*). Set from
-     * CDK's own (cdkDropListEntered)/(cdkDropListExited) on that list rather
-     * than a live hit-test: unlike the folder-on-folder case there is no
-     * upper/lower-half ambiguity to rescue here, CDK already resolves this
-     * container correctly.
-     */
-    private hoveredProfileTargetGroupId: string|null = null
-    /** The folder the dragged profile started in, captured once at drag start — tells a genuine cross into another folder apart from re-entering its own list. */
-    private draggedProfileSourceGroupId: string|null = null
-
-    onGroupDragStarted (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.draggedGroupId = group.id
-        this.hoveredGroupId = null
-    }
-
-    /**
-     * Only stops the tracking — `hoveredGroupId` is deliberately left set.
-     * CDK emits `cdkDragEnded` *before* `cdkDropListDropped`, so clearing it
-     * here would wipe the value a fraction of a millisecond before
-     * onGroupDrop() reads it, and the rescue would never once fire.
-     * onGroupDragStarted() resets it instead.
-     */
-    onGroupDragEnded (): void {
-        this.draggedGroupId = null
-    }
-
-    /**
-     * The folder row under the pointer, from one hit test.
-     *
-     * Not `document.elementFromPoint`, which answers with the topmost element
-     * only. The drop-zone overlays defined in the CSS cover the lower half of
-     * a row and would answer instead of the row itself. `rowUnderPointer()`
-     * walks the whole stack under the point, so the row beneath an overlay is
-     * still found. Measuring every rendered row on each mousemove, as before,
-     * forced one layout read per folder per pointer event.
-     */
-    private updateHoveredGroup (x: number, y: number): void {
-        const row = this.rowUnderPointer(x, y, 'data-group-id', this.draggedGroupId)
-        // Lower half only: the upper half keeps meaning "reorder next to
-        // this folder", matching the resting drop-zone geometry so the
-        // gesture is the same whichever way CDK happens to resolve it. One
-        // rect read, for the row actually under the pointer.
-        const rect = row?.getBoundingClientRect()
-        this.hoveredGroupId = row && rect && y >= rect.top + rect.height / 2
-            ? row.dataset.groupId ?? null
-            : null
-    }
-
-    /**
-     * The tree row under the pointer whose `data-*` id is not `skipId`.
-     *
-     * `elementsFromPoint` returns every element under the point, topmost
-     * first, so an overlay or a row's own children come before the row and
-     * are passed through by `closest()`. The dragged item is skipped by id,
-     * because the question is what lies beneath it. Elements that cannot be hit
-     * (`pointer-events: none`, `visibility: hidden`, content clipped by the
-     * zero height placeholder) are not in the stack at all.
-     */
-    private rowUnderPointer (x: number, y: number, attribute: 'data-group-id'|'data-profile-id', skipId: string|null): HTMLElement|null {
-        for (const element of document.elementsFromPoint(x, y)) {
-            const row = element.closest<HTMLElement>(`.sidebar-plus-tree a.tree-item[${attribute}]`)
-            if (!row) {
-                continue
-            }
-            const id = attribute === 'data-group-id' ? row.dataset.groupId : row.dataset.profileId
-            if (id && id !== skipId) {
-                return row
-            }
-        }
-        return null
-    }
-
     /** Whether document mouse moves matter right now (a drag or a resize); the view only forwards them then. */
     get tracksPointer (): boolean {
-        return !!this.draggedGroupId || !!this.draggedProfileId || this.panelIsResizing
+        return this.drag.tracking || this.layout.resizing.peek()
     }
 
     onMouseMove (event: MouseEvent): void {
-        if (this.draggedGroupId) {
-            this.updateHoveredGroup(event.clientX, event.clientY)
-        }
-        if (this.draggedProfileId) {
-            this.updateHoveredProfile(event.clientX, event.clientY)
-        }
-        if (!this.panelIsResizing) { return }
-        const delta = event.clientX - this.panelStartX
-        this.panelWidth = Math.min(Math.max(this.panelMinWidth, this.panelStartWidth + delta), this.panelMaxWidth)
-        // A `localStorage` write is synchronous disk I/O. One per pointer move,
-        // tens per second while the divider is dragged, made the resize jerky.
-        this.scheduleWidthSave()
+        this.drag.pointerMoved(event.clientX, event.clientY)
+        this.layout.resizeTo(event.clientX)
     }
 
-    stopResize (): boolean {
-        this.panelIsResizing = false
-        this.flushWidthSave()
-        return true
-    }
-
-    private widthSaveTimer: ReturnType<typeof setTimeout>|null = null
-
-    private scheduleWidthSave (): void {
-        if (this.widthSaveTimer) {
-            clearTimeout(this.widthSaveTimer)
-        }
-        this.widthSaveTimer = setTimeout(() => {
-            this.widthSaveTimer = null
-            window.localStorage.sidebarPlusTreeWidth = this.panelWidth.toString()
-        }, 250)
-    }
-
-    /** Also run on mouseup and on destroy, so the last width is never lost to a save still pending. */
-    private flushWidthSave (): void {
-        if (!this.widthSaveTimer) {
-            return
-        }
-        clearTimeout(this.widthSaveTimer)
-        this.widthSaveTimer = null
-        window.localStorage.sidebarPlusTreeWidth = this.panelWidth.toString()
-    }
-
-    /**
-     * Hidden by the toggle hotkey — taken off the screen, not unmounted. The
-     * attribute alone would lose to the tag's own `display: flex`, hence the
-     * matching `[hidden]` rule in the stylesheet.
-     */
-    collapseSidebar (): void {
-        this.zone.run(() => this.visibility.setMode('collapsed'))
-    }
-
-    expandSidebar (): void {
-        this.zone.run(() => this.visibility.setMode('shown'))
-    }
-
-    hideSidebar (): void {
-        this.zone.run(() => this.visibility.setMode('hidden'))
-    }
-
-    /** Collapsed to the strip: the strip shows, unlike when hidden */
-    get collapsed (): boolean {
-        return this.visibility.mode === 'collapsed'
-    }
-
-    get hiddenAttr (): ''|null {
-        return this.visibility.hidden ? '' : null
-    }
-
-    /**
-     * Compact profile and folder rows: shorter rows and a narrower indent.
-     * A class on the host like wrapNames below, so the rows keep one template
-     * and the names keep wrapping when wrapNames asks for it.
-     */
-    get compactRows (): boolean {
-        return this.config.store.sidebarPlus?.compactRows ?? false
-    }
-
-    /**
-     * Indent of one tree level, in px. Equal to the width of a folder's
-     * chevron column, which is what lines a profile's icon up with its sibling
-     * subfolders' icons (#14). The compact value must match
-     * $compact-indent-step in the stylesheet.
-     */
-    get indentStep (): number {
-        return this.compactRows ? 14 : 20
-    }
-
-    /**
-     * Long names wrap onto a second line instead of ending in an ellipsis
-     * (#10). A class on the host rather than `.no-wrap` taken off each row:
-     * the stylesheet decides which names wrap (`.item-name`), and the rows
-     * keep one template whichever way the setting points.
-     */
-    get wrapNames (): boolean {
-        return this.config.store.sidebarPlus?.wrapNames ?? false
-    }
-
-    /** No line limit on the wrapped names (#18), only with wrapNames on. */
-    get wrapNamesUnlimited (): boolean {
-        return this.wrapNames && (this.config.store.sidebarPlus?.wrapNamesUnlimited ?? false)
-    }
-
-    /**
-     * Room for the macOS traffic lights (#13). With the "thin" frame the
-     * window has no title bar, and the three window buttons are drawn over its
-     * top left corner, which is where this sidebar sits: they covered its
-     * first row of buttons.
-     *
-     * The same condition Tabby uses to give its own profile tree the
-     * `mac-inset` strip (appRoot.component.pug, checked on 1.0.238), so the
-     * two agree on when the lights are there. Fullscreen hides them, and the
-     * other frames draw a real title bar above the whole window.
-     */
-    get macInset (): boolean {
-        return this.hostApp.platform === Platform.macOS
-            && !this.hostWindow.isFullscreen
-            && this.config.store.appearance?.frame === 'thin'
-    }
-
-    get panelWidth (): number {
-        return this.panelInternalWidth
-    }
-
-    set panelWidth (value: number) {
-        this.panelInternalWidth = value
+    stopResize (): void {
+        this.layout.stopResize()
     }
 
     ////// GROUP COLLAPSING //////
@@ -2231,18 +1456,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(profileGroupCollapsed)
     }
 
-    /** `localStorage.sidebarPlusGroupCollapsed`: group id → folded. Per machine and global, not per workspace. */
-    private static readCollapsedTable (): Record<string, boolean> {
-        return JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-    }
-
     /**
      * Whether the "collapse all" button collapses (true) or expands (false).
      *
      * The root level is enough to answer "is any folder still open on
      * screen?": an open folder is only visible when every ancestor is open,
      * root included. Read on every change detection pass, hence no deeper walk
-     * (piège #54). Folders only — the three blocks above follow along but do
+     *. Folders only — the three blocks above follow along but do
      * not decide.
      */
     get anyGroupExpanded (): boolean {
@@ -2266,7 +1486,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         const collapse = this.anyGroupExpanded
-        const table = SidebarPlusTreeComponent.readCollapsedTable()
+        const table = readCollapsedTable()
         const walk = (groups: PartialProfileGroup<CollapsableProfileGroup>[]): void => {
             for (const group of groups) {
                 group.collapsed = collapse
@@ -2285,46 +1505,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         table.favorites = collapse
         window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(table)
 
-        this.activeSessionsCollapsed = collapse
-        window.localStorage.sidebarPlusActiveSessionsCollapsed = collapse
-        this.recentProfilesCollapsed = collapse
-        window.localStorage.sidebarPlusRecentProfilesCollapsed = collapse
-        this.activeTunnelsCollapsed = collapse
-        window.localStorage.sidebarPlusActiveTunnelsCollapsed = collapse
+        this.sessions.setSessionsCollapsed(collapse)
+        this.recent.setCollapsed(collapse)
+        this.sessions.setTunnelsCollapsed(collapse)
     }
 
     toggleCollapseAllFromMenu (): void {
         this.toggleCollapseAll()
         this.closeContextMenu()
-    }
-
-    private static intoCollapsable (group: PartialProfileGroup<ProfileGroup>, collapsed: boolean): PartialProfileGroup<CollapsableProfileGroup> {
-        return { ...group, collapsed } as PartialProfileGroup<CollapsableProfileGroup>
-    }
-
-    private static groupIdFromContainerId (containerId: string): string {
-        return containerId.replace(/^profiles-/, '')
-    }
-
-    /**
-     * Group ids that name a view, not a folder.
-     *
-     * Their rows live in real folders elsewhere — "Épinglés" gathers pinned
-     * profiles from anywhere, the search group flattens the whole tree — so
-     * their displayed order describes nothing that can be written back.
-     * `ungrouped` is deliberately absent: it really is where profiles with no
-     * group live, and its order is theirs.
-     */
-    private static readonly SYNTHETIC_GROUP_IDS = ['favorites', 'search']
-
-    private static isSyntheticGroupId (groupId: string): boolean {
-        return SidebarPlusTreeComponent.SYNTHETIC_GROUP_IDS.includes(groupId)
-    }
-
-    /** `groups-<id>` → that group's id, `groups-root` → null (the shape persistGroupOrder() expects for the root level). */
-    private static parentGroupIdFromGroupContainerId (containerId: string): string|null {
-        const id = containerId.replace(/^groups-/, '')
-        return id === 'root' ? null : id
     }
 
     ////// FAVORITES //////
@@ -2339,7 +1527,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         this.config.store.sidebarPlus ??= {}
-        // "Tous" reuses the pre-existing top-level favorites/favoriteGroups
+        // "All" reuses the pre-existing top-level favorites/favoriteGroups
         // keys (already live in every user's config.yaml, zero migration);
         // every other workspace gets its own list on the workspace object.
         const favorites: string[] = this.activeWorkspace
@@ -2420,7 +1608,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
 
         // Plus the servers `hideImportedSsh` took out of the tree: a pinned
-        // one stays in "Épinglés".
+        // one stays in "Pinned".
         const allProfiles = [...sourceProfileGroups.flatMap(g => g.profiles ?? []), ...pinnableHiddenProfiles]
         const favoriteProfiles = favoriteIds
             .map(id => allProfiles.find(p => p.id === id))
@@ -2432,81 +1620,26 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         // Its fold is read back like any folder's: toggleGroupCollapse() has
         // always written it under this id, but a hard-coded `false` here meant
-        // "Épinglés" reopened on every reload.
-        const favoritesGroup = SidebarPlusTreeComponent.intoCollapsable(
+        // "Pinned" reopened on every reload.
+        const favoritesGroup = intoCollapsable(
             {
                 id: 'favorites',
-                name: this.i18n.t('Pinned'),
+                name: this.translate.instant('Pinned'),
                 icon: 'nf nf-fa-star',
                 editable: false,
                 profiles: favoriteProfiles,
             } as PartialProfileGroup<ProfileGroup>,
-            SidebarPlusTreeComponent.readCollapsedTable().favorites ?? false,
+            readCollapsedTable().favorites ?? false,
         )
 
         return [favoritesGroup, ...groups]
     }
 
-    ////// LIVE CONNECTION STATUS //////
-    getProfileStatus (profile: PartialProfile<Profile>): ProfileConnectionStatus|null {
-        return (profile.id && this.profileStatuses.get(profile.id)) || null
-    }
-
-    /** What the poll can change on screen, compared by identity before and after a tick */
-    private liveSnapshot (): unknown[] {
-        return [
-            this.profileStatuses, this.rootGroups, this.activeSessions, this.tunnelSessionRows, this.activeTunnels,
-            this.tunnelCounts, this.liveTunnelKeys, this.profileActivity,
-            // Mutated in place, and the uptime moves with the clock
-            ...this.activeSessions.flatMap(session => [session.transferLabel, this.sessionUptime(session)]),
-        ]
-    }
-
-    private refreshProfileStatuses (): void {
-        const statuses = new Map<string, ProfileConnectionStatus>()
-        for (const tab of getAllOpenTabs(this.app) as unknown as ProfileBackedTab[]) {
-            const profileId = tab.profile?.id
-            if (!profileId) {
-                continue
-            }
-            if (tab.session) {
-                statuses.set(profileId, 'connected')
-            } else if (!statuses.has(profileId)) {
-                statuses.set(profileId, 'error')
-            }
-        }
-        for (const session of this.tunnelSessions?.sessions ?? []) {
-            if (session.profile.id && session.state === 'connected') {
-                statuses.set(session.profile.id, 'connected')
-            }
-        }
-        // Swapped in only when it differs. This runs every 2s and on every tab
-        // event, and a fresh Map with the same pairs is a change for nothing.
-        if (!sameMap(this.profileStatuses, statuses)) {
-            this.profileStatuses = statuses
-        }
-
-        // Narrowed again only when the *set* of open profiles moves — a tab
-        // opened or closed — never on the 2s tick itself, and never on a
-        // session merely dropping: a disconnected tab is still open and stays
-        // in the "Actifs" view, dot turned red.
-        const key = [...statuses.keys()].sort().join('\n')
-        if (key !== this.openProfileKey) {
-            this.openProfileKey = key
-            if (this.narrowedToOpen) {
-                this.setRootGroups(this.baseRootGroups)
-            }
-        }
-    }
-
-    ////// "ACTIFS" TAB //////
-    get showActiveToggle (): boolean {
-        return this.config.store.sidebarPlus?.showActiveToggle ?? true
-    }
+    ////// "ACTIVE" TAB //////
 
     /** Whether the tree is narrowed to the open profiles right now. The block switch suspends the tab without forgetting it was on. */
     get narrowedToOpen (): boolean {
-        return this.activeOnly && this.showActiveToggle
+        return this.activeOnly && this.settings.showActiveToggle
     }
 
     toggleActiveOnly (): void {
@@ -2522,7 +1655,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * The one place `rootGroups` is written. Every path that builds a tree —
      * the full load, the search, the search being cleared, a favorite toggled
-     * — hands its result here, so the "Actifs" narrowing cannot be skipped by
+     * — hands its result here, so the "Active" narrowing cannot be skipped by
      * one of them and later re-applied by another.
      */
     private setRootGroups (groups: PartialProfileGroup<ProfileGroup>[]): void {
@@ -2544,7 +1677,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const kept: PartialProfileGroup<ProfileGroup>[] = []
         for (const group of groups as PartialProfileGroup<CollapsableProfileGroup>[]) {
             const children = this.narrowToOpen(group.children ?? []) as PartialProfileGroup<CollapsableProfileGroup>[]
-            const profiles = (group.profiles ?? []).filter(p => p.id && this.profileStatuses.has(p.id))
+            const profiles = (group.profiles ?? []).filter(p => p.id && this.sessions.isOpen(p.id))
             if (children.length || profiles.length) {
                 kept.push({ ...group, children, profiles, collapsed: false } as PartialProfileGroup<CollapsableProfileGroup>)
             }
@@ -2552,855 +1685,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return kept
     }
 
-    ////// ACTIVE SESSIONS //////
-    /**
-     * Rebuilds the list of live SSH sessions, one row per *pane* — a split
-     * holding three sessions is three rows, since focusing "the tab" would be
-     * ambiguous otherwise.
-     *
-     * Only SSH tabs are listed, per the roadmap. Widening this to local/serial
-     * tabs later is a matter of relaxing the `instanceof` and reading liveness
-     * off `session` instead of `sshSession`.
-     */
-    private refreshActiveSessions (): void {
-        const wantSessions = this.showActiveSessions
-        const wantTunnels = this.showTunnels
-
-        // Kept outside the early return below: it is a plain per-tab pass, not
-        // the per-split forward scan that return exists to skip, and the
-        // transfer arrows are a property of the profile row itself — they do
-        // not depend on the "Sessions actives"/"Tunnels" blocks being shown.
-        const sessionLabelToProfileId = new Map<string, string>()
-        for (const tab of getAllOpenTabs(this.app)) {
-            if (!isSSHTab(tab) || !isLiveSSHTab(tab)) {
-                continue
-            }
-            const profile = (tab as unknown as ProfileBackedTab).profile
-            if (!profile?.id) {
-                continue
-            }
-            // The precedence a transfer's `sessionLabel` is expected to follow, see sessionLabelToProfileId
-            const renamedTitle = tab.customTitle || tab.topmostParent?.customTitle
-            const sessionName = renamedTitle || profile.name || tab.title || 'Session SSH'
-            sessionLabelToProfileId.set(sessionName, profile.id)
-        }
-        this.sessionLabelToProfileId = sessionLabelToProfileId
-        this.refreshTransferActivity()
-        // The transfer list marks the rows of any other session. Kept before
-        // the early return too, since it does not depend on the blocks below.
-        const sessionKey = sessionKeyOf(this.resolveFocusedTab())
-        if (sessionKey !== this.transfersSessionKey) {
-            this.transfersSessionKey = sessionKey
-            this.transfers.setCurrentSession(sessionKey)
-        }
-
-        if (!wantSessions && !wantTunnels) {
-            // Neither block is on: this whole scan — every tab of every split,
-            // twice a second — produces nothing anybody can see. Drop what was
-            // already collected so switching a block back on starts from a
-            // clean slate rather than from a stale snapshot.
-            if (this.activeSessions.length) {
-                this.activeSessions = []
-            }
-            if (this.tunnelSessionRows.length) {
-                this.tunnelSessionRows = []
-            }
-            if (this.activeTunnels.length) {
-                this.activeTunnels = []
-            }
-            if (this.tunnelCounts.size) {
-                this.tunnelCounts = new Map()
-            }
-            if (this.liveTunnelKeys.size) {
-                this.liveTunnelKeys = new Map()
-            }
-            // A stale memory would resurrect "waiting" rows the moment the
-            // block comes back on, for sessions that may be long gone.
-            this.tunnelMemory.clear()
-            return
-        }
-
-        const focused = this.resolveFocusedTab()
-        const sessions: ActiveSession[] = []
-        const tunnels: ActiveTunnel[] = []
-        const tunnelCounts = new Map<string, number>()
-        const liveTunnelKeys = new Map<string, Set<string>>()
-        const nowMs = Date.now()
-        const openSSHTabs = new Set<SSHTabComponent>()
-        // A multiplexed session is one object shared by several tabs, so its
-        // forwards would otherwise be listed once per tab: same object, same
-        // tunnel, N lines for one listener.
-        const seenForwards = new Set<LiveForward>()
-        // First mounted wins for a local listener — see the dedup note below.
-        const localOwners = new Map<string, string>()
-        // Tunnels-only connections first: their forwards are their whole purpose, so they keep a
-        // local port a tab mounts as well
-        const tunnelSessionRows: TunnelSessionRow[] = []
-        for (const session of this.tunnelSessions?.sessions ?? []) {
-            const profile = session.profile
-            if (!profile.id) {
-                continue
-            }
-            const forwards = (session.ssh?.forwardedPorts ?? []) as LiveForward[]
-            let mounted = 0
-            for (const forward of forwards) {
-                if (seenForwards.has(forward)) {
-                    continue
-                }
-                seenForwards.add(forward)
-                const key = tunnelKey(forward)
-                if (forward.type !== PortForwardType.Remote) {
-                    const owner = localOwners.get(key)
-                    if (owner !== undefined) {
-                        this.dismountDuplicate(session.ssh, forward, owner, profile.name)
-                        continue
-                    }
-                    localOwners.set(key, profile.name)
-                }
-                mounted++
-                const keys = liveTunnelKeys.get(profile.id) ?? new Set<string>()
-                keys.add(key)
-                liveTunnelKeys.set(profile.id, keys)
-                if (wantTunnels) {
-                    const detail = formatTunnel(forward)
-                    const label = forward.description?.trim() || detail
-                    tunnels.push({
-                        tab: null,
-                        profileId: profile.id,
-                        sessionName: profile.name,
-                        label,
-                        detail,
-                        url: SidebarPlusTreeComponent.tunnelUrl(forward),
-                        state: 'live',
-                        tooltip: SidebarPlusTreeComponent.tunnelTooltip(label, detail, detail),
-                        key,
-                    })
-                }
-            }
-            tunnelCounts.set(profile.id, (tunnelCounts.get(profile.id) ?? 0) + mounted)
-            tunnelSessionRows.push({
-                profileId: profile.id,
-                name: profile.name,
-                icon: profile.icon || 'nf nf-fa-network_wired',
-                color: profile.color ?? null,
-                connected: session.state === 'connected',
-                forwardCount: mounted,
-                tooltip: [
-                    profile.name,
-                    session.state === 'connected' ? this.i18n.t('Tunnels only, no terminal') : this.i18n.t('Connecting...'),
-                    ...forwards.map(forward => formatTunnel(forward)),
-                ].join('\n'),
-            })
-        }
-        // Same identity guard as the sessions list below
-        const nextTunnelSessionRows = wantSessions ? tunnelSessionRows : []
-        if (JSON.stringify(nextTunnelSessionRows) !== JSON.stringify(this.tunnelSessionRows)) {
-            this.tunnelSessionRows = nextTunnelSessionRows
-        }
-        for (const tab of getAllOpenTabs(this.app)) {
-            if (!isSSHTab(tab)) {
-                continue
-            }
-            openSSHTabs.add(tab)
-            // Both halves of the test matter, see isLiveSSHTab()
-            if (!isLiveSSHTab(tab)) {
-                // The tab still exists but its transport is gone: this is the
-                // very window a reconnection happens in. Its tunnels are shown
-                // from memory, dimmed, rather than silently dropped — a section
-                // that vanishes during a micro-cut is indistinguishable from
-                // one that never had tunnels.
-                if (wantTunnels) {
-                    this.pushWaitingTunnels(tab, tunnels, nowMs)
-                }
-                continue
-            }
-            const profile = (tab as unknown as ProfileBackedTab).profile
-            // A manually renamed tab wins over the profile name: with several
-            // sessions open on the same machine the profile name repeats on
-            // every row, and the rename is the user's own way of telling them
-            // apart. Same precedence as Tabby's own tab header, which renders
-            // `customTitle || title`.
-            //
-            // Two places can hold that title for a pane inside a split. Since
-            // Tabby 1.0.237, the pane's own context menu offers "Rename pane",
-            // which sets `customTitle` on the pane itself; the tab header's
-            // dblclick and its context menu still rename the *top-level* tab,
-            // which puts the title on the SplitTabComponent. Hence the pane's
-            // own title first, then the `topmostParent` fallback. Consequence
-            // to keep in mind: two SSH panes of a renamed split, neither
-            // renamed on its own, show the same label, which is exactly what
-            // their tab header shows.
-            const renamedTitle = tab.customTitle || tab.topmostParent?.customTitle
-            const sessionName = renamedTitle || profile?.name || tab.title || 'Session SSH'
-            // Computed above regardless because the tunnel rows label
-            // themselves with it, but only collected when the sessions block is
-            // on: `sessions` is also what the latency probe is handed below, so
-            // filling it for a hidden block would keep sending real requests to
-            // real servers for a list nobody can see.
-            if (wantSessions) {
-                sessions.push({
-                    tab,
-                    name: sessionName,
-                    icon: profile?.icon || tab.icon || 'nf nf-fa-terminal',
-                    color: profile?.color ?? tab.color ?? null,
-                    title: tab.title,
-                    focused: tab === focused,
-                    // Filled in by refreshSessionTransfers() below, whichever
-                    // array (this fresh one or the kept-in-place previous one)
-                    // ends up as this.activeSessions — placeholder only.
-                    transferCount: 0,
-                    transferSpeedLabel: '',
-                    transferLabel: '',
-                })
-            }
-
-            if (!wantTunnels) {
-                continue
-            }
-            // Read straight off the live transport. Tabby owns the forwarding
-            // engine entirely — this plugin only mirrors its state, per the
-            // roadmap's "surcouche visuelle" framing.
-            const tabRows: ActiveTunnel[] = []
-            for (const forward of tab.sshSession?.forwardedPorts ?? []) {
-                if (seenForwards.has(forward)) {
-                    continue
-                }
-                seenForwards.add(forward)
-                const key = tunnelKey(forward)
-                // Real duplicate: two *distinct* sessions each mounted the same
-                // forward — several tabs on one profile do exactly that, since
-                // every session start replays the profile's list, and Windows
-                // lets a second listener bind a port Unix would refuse. Only
-                // one of them usefully serves; the first mounted is kept and
-                // the copy is dismounted, with a notice. Remote forwards are
-                // exempt: they listen on *their* server's side, so the same
-                // key on two sessions to two hosts is two different tunnels —
-                // and on the same host the server already refused the second.
-                if (forward.type !== PortForwardType.Remote) {
-                    const owner = localOwners.get(key)
-                    if (owner !== undefined) {
-                        this.dismountDuplicate(tab.sshSession, forward, owner, sessionName)
-                        continue
-                    }
-                    localOwners.set(key, sessionName)
-                }
-                const detail = formatTunnel(forward)
-                const label = forward.description?.trim() || detail
-                tabRows.push({
-                    tab,
-                    profileId: null,
-                    sessionName,
-                    label,
-                    detail,
-                    url: SidebarPlusTreeComponent.tunnelUrl(forward),
-                    state: 'live',
-                    tooltip: SidebarPlusTreeComponent.tunnelTooltip(label, detail, detail),
-                    key,
-                })
-                if (profile?.id) {
-                    tunnelCounts.set(profile.id, (tunnelCounts.get(profile.id) ?? 0) + 1)
-                    const keys = liveTunnelKeys.get(profile.id) ?? new Set<string>()
-                    keys.add(key)
-                    liveTunnelKeys.set(profile.id, keys)
-                }
-            }
-            tunnels.push(...tabRows)
-            this.rememberTunnels(tab, tabRows, tunnels, nowMs)
-        }
-        // Tabs that no longer exist take their memory with them: a closed tab
-        // is a closed session, not a cut waiting to heal.
-        for (const tab of [...this.tunnelMemory.keys()]) {
-            if (!openSSHTabs.has(tab)) {
-                this.tunnelMemory.delete(tab)
-            }
-        }
-        // Same guard as the sessions list above, and for the same reason: this
-        // runs every 2s and *ngFor tracks by object identity, so reassigning
-        // unconditionally would rebuild every row twice a second and drop the
-        // :hover state the open-in-browser button lives in — it would blink out
-        // from under the cursor and swallow the click.
-        if (!SidebarPlusTreeComponent.sameTunnels(this.activeTunnels, tunnels)) {
-            this.activeTunnels = tunnels
-        }
-        if (!sameMap(this.tunnelCounts, tunnelCounts)) {
-            this.tunnelCounts = tunnelCounts
-        }
-        if (!sameMap(this.liveTunnelKeys, liveTunnelKeys, sameSet)) {
-            this.liveTunnelKeys = liveTunnelKeys
-        }
-        // Only swap the array in when something actually changed. This runs on
-        // a 2s timer, and `*ngFor` tracks rows by object identity: reassigning
-        // unconditionally would rebuild every row's DOM twice a second, which
-        // drops the `:hover` state the `.actions` overlay depends on — its
-        // buttons would blink out from under the cursor and swallow the click.
-        if (!SidebarPlusTreeComponent.sameSessions(this.activeSessions, sessions)) {
-            this.activeSessions = sessions
-        }
-
-        // Uptime is stamped here, on first sighting, and forgotten as soon as
-        // the tab leaves the list — see sessionUptime() for what that implies.
-        // Kept out of the ActiveSession rows for the same reason as the
-        // latency: a value that changes every tick would fail sameSessions().
-        const now = Date.now()
-        const live = new Set(sessions.map(session => session.tab))
-        for (const tab of this.sessionOpenedAt.keys()) {
-            if (!live.has(tab)) {
-                this.sessionOpenedAt.delete(tab)
-            }
-        }
-        for (const tab of live) {
-            if (!this.sessionOpenedAt.has(tab)) {
-                this.sessionOpenedAt.set(tab, now)
-            }
-        }
-
-        // Rides this same 2s pass rather than bringing its own timer; the
-        // service decides which sessions are actually due a probe, and does
-        // nothing at all while the interval is 0. Deliberately *not* part of
-        // the ActiveSession rows above: a latency that changes every few
-        // seconds would fail `sameSessions()` and rebuild every row's DOM,
-        // dropping the `:hover` the action buttons live in. The template reads
-        // it through pingState()/pingLabel() instead.
-        // Quiet: the service re-renders itself when a probe answers
-        this.ping.$quiet(() => this.ping.poll(sessions.map(session => session.tab)))
-
-        // Refreshes the compact transfer segment on whichever array is now
-        // current — see refreshSessionTransfers() for why this mutates the
-        // existing ActiveSession objects rather than relying on the block
-        // above to have swapped in fresh ones.
-        this.refreshSessionTransfers()
-    }
-
-    /**
-     * Recomputes each active session's transfer aggregate: how many of the
-     * registry's `active` entries carry this session's own name as their
-     * `sessionLabel`, and their combined speed — G5's plain-string join
-     * (`entry.sessionLabel === session.name`), no profile id involved.
-     *
-     * Mutates the existing `ActiveSession` objects **in place** rather than
-     * going through `this.activeSessions = …`: that reassignment is gated by
-     * `sameSessions()` precisely to keep the array's identity stable across
-     * the 2s poll, so that `*ngFor` does not tear down and rebuild every row
-     * — which would drop the `:hover` state `.actions` lives in (see the
-     * comment above `sameSessions()`). A transfer's speed moves on the
-     * registry's own 500 ms tick, far more often than that guard would
-     * tolerate if these fields were part of what it compares; mutating the
-     * fields on the objects that are already there sidesteps the question
-     * entirely, the same way the registry itself mutates `TransferEntry`
-     * fields in place instead of replacing `entries`.
-     *
-     * Called from refreshActiveSessions() (2s cadence — plenty for ambient
-     * reading, deliberately not the registry's own 500 ms tick) and from the
-     * registry's `changed` event, so a transfer starting or ending shows up
-     * without waiting up to 2s. The speed shown here can therefore trail the
-     * transfers panel's own figure by up to 2s — accepted, and worth saying
-     * here rather than leaving it to look like a bug: this is a row glanced
-     * at in passing, not the panel itself.
-     */
-    private refreshSessionTransfers (): void {
-        if (!this.showTransfers) {
-            for (const session of this.activeSessions) {
-                if (session.transferCount !== 0) {
-                    session.transferCount = 0
-                    session.transferSpeedLabel = ''
-                    session.transferLabel = ''
-                }
-            }
-            return
-        }
-        const bySessionName = new Map<string, { count: number, speed: number }>()
-        for (const entry of this.transfers.entries) {
-            if (entry.state !== 'active' || !entry.sessionLabel) {
-                continue
-            }
-            const agg = bySessionName.get(entry.sessionLabel) ?? { count: 0, speed: 0 }
-            agg.count++
-            agg.speed += entry.speed
-            bySessionName.set(entry.sessionLabel, agg)
-        }
-        for (const session of this.activeSessions) {
-            const agg = bySessionName.get(session.name)
-            session.transferCount = agg?.count ?? 0
-            session.transferSpeedLabel = agg ? formatSpeed(agg.speed) : ''
-            session.transferLabel = session.transferCount > 0
-                ? `${session.transferCount} ⇅${session.transferSpeedLabel ? ` ${session.transferSpeedLabel}` : ''}`
-                : ''
-        }
-    }
-
-    /**
-     * The colour of the row's one dot.
-     *
-     * There is no second dot for latency, on purpose: every row in this section
-     * is a live session by construction, so a dot that was always green said
-     * nothing at all. With the probe off it stays green — the state it has
-     * always shown — and with it on, it says how fast the session answers.
-     */
-    sessionDotClass (session: ActiveSession): string {
-        if (this.ping.intervalMs <= 0) {
-            return 'status-dot-connected'
-        }
-        const state: PingState = this.ping.state(session.tab)
-        if (state === 'good') {
-            return 'status-dot-connected'
-        }
-        if (state === 'fair') {
-            return 'status-dot-fair'
-        }
-        if (state === 'poor') {
-            return 'status-dot-poor'
-        }
-        // 'unknown' (not measured yet, or no answer) falls through to the
-        // dimmed base style, the honest rendering of "no figure to show".
-        return ''
-    }
-
-    /**
-     * The row's tooltip, carried by the whole row rather than by the dot: a 6px
-     * dot is not something one aims at to read a figure (user request,
-     * 2026-08-03).
-     *
-     * Form settled by the user the same day: `app.exemple.fr | 13 ms | 1m 47s`,
-     * three fields and no prose. The tab's live title (`user@host: cwd`), which
-     * this tooltip used to carry, is dropped with it — the row already shows
-     * the name, and a title that moves with the working directory was the
-     * verbose part. The latency field disappears entirely when there is no
-     * figure, rather than showing a placeholder.
-     */
-    sessionTooltip (session: ActiveSession): string {
-        // Frozen for as long as the pointer stays on the row. A native tooltip
-        // is torn down and rebuilt whenever its `title` attribute is rewritten,
-        // and this one would be rewritten on every 2s pass as the seconds move
-        // — which read as a flicker while trying to read it. Off the row the
-        // value keeps updating: nothing is on screen to flicker.
-        if (this.hoveredSessionTab === session.tab) {
-            return this.hoveredSessionTooltip
-        }
-        return this.buildSessionTooltip(session)
-    }
-
-    /**
-     * Takes the snapshot the tooltip will show, and drops it on the way out.
-     *
-     * Consequence to accept: hover a row for two minutes and the figures are
-     * those of the moment the pointer arrived. Leaving and coming back is what
-     * refreshes them — and that is the gesture anyone makes to re-read a
-     * tooltip anyway.
-     */
-    onSessionHover (session: ActiveSession, hovering: boolean): void {
-        if (hovering) {
-            this.hoveredSessionTab = session.tab
-            this.hoveredSessionTooltip = this.buildSessionTooltip(session)
-        } else if (this.hoveredSessionTab === session.tab) {
-            this.hoveredSessionTab = null
-        }
-    }
-
-    private buildSessionTooltip (session: ActiveSession): string {
-        const latency = this.ping.latencyMs(session.tab)
-        const line = [
-            session.name,
-            latency === null ? null : `${latency} ms`,
-            this.formatUptimePrecise(this.uptimeMs(session)),
-        ].filter(Boolean).join(' | ')
-        // A second line, only when there is something to say — the native
-        // `title` attribute renders `\n` as an actual line break (same as
-        // TransferEntry.tooltip in transfersRegistry.service.ts), so this
-        // does not have to fight the ' | '-joined line above for room.
-        if (session.transferCount <= 0) {
-            return line
-        }
-        const transfersLine = session.transferSpeedLabel
-            ? this.i18n.t('Transfers: {count} running, total speed {speed}', { count: session.transferCount, speed: session.transferSpeedLabel })
-            : this.i18n.t('Transfers: {count} running', { count: session.transferCount })
-        return `${line}\n${transfersLine}`
-    }
-
-    /**
-     * How long the session has been up, stamped by this component the first
-     * time the tab shows up in the list.
-     *
-     * Nothing in Tabby or `tabby-ssh` records when a session opened — checked
-     * on the installed source — so it has to be observed. Two consequences,
-     * both benign: a session that was already open when this component mounted
-     * is dated from the mount (only reachable by disabling and re-enabling the
-     * plugin, the sidebar being mounted at startup), and a session that drops
-     * and reconnects restarts from zero, since it leaves the list in between.
-     * The second one is arguably the right answer anyway.
-     */
-    sessionUptime (session: ActiveSession): string {
-        const elapsed = this.uptimeMs(session)
-        return elapsed === null ? '' : this.formatUptime(elapsed)
-    }
-
-    /** Milliseconds since the tab was first seen live, or null while it has not been stamped yet. */
-    private uptimeMs (session: ActiveSession): number|null {
-        const startedAt = this.sessionOpenedAt.get(session.tab)
-        return startedAt === undefined ? null : Date.now() - startedAt
-    }
-
-    /**
-     * `1m 47s`, `3h 05m`, `2j 04h` — the tooltip's own form, precise to the
-     * second under a minute.
-     *
-     * Deliberately not the same rendering as the row's: this one is only read
-     * while hovering, whereas the row is permanently in view, and seconds
-     * ticking on every open session would keep the sidebar moving in the
-     * corner of the eye for no gain.
-     */
-    private formatUptimePrecise (ms: number|null): string {
-        if (ms === null) {
-            return ''
-        }
-        const seconds = Math.max(0, Math.floor(ms / 1000))
-        if (seconds < 60) {
-            return `${seconds}s`
-        }
-        const minutes = Math.floor(seconds / 60)
-        if (minutes < 60) {
-            return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`
-        }
-        const hours = Math.floor(minutes / 60)
-        if (hours < 24) {
-            return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`
-        }
-        // Only the day unit varies with the language ("2j" in French, "2d" in
-        // English) — the s/m/h forms above are cross-language.
-        return this.i18n.t('{d}d {h}h', { d: Math.floor(hours / 24), h: String(hours % 24).padStart(2, '0') })
-    }
-
-    /** `42 s`, `12 min`, `3 h 05`, `2 j 4 h` — coarser as it gets longer, since a session's age is read at a glance. */
-    private formatUptime (ms: number): string {
-        const seconds = Math.max(0, Math.floor(ms / 1000))
-        if (seconds < 60) {
-            return `${seconds} s`
-        }
-        const minutes = Math.floor(seconds / 60)
-        if (minutes < 60) {
-            return `${minutes} min`
-        }
-        const hours = Math.floor(minutes / 60)
-        if (hours < 24) {
-            return `${hours} h ${String(minutes % 60).padStart(2, '0')}`
-        }
-        // Same reasoning as formatUptimePrecise(): only the day unit is
-        // language-bound.
-        return this.i18n.t('{d} d {h} h', { d: Math.floor(hours / 24), h: hours % 24 })
-    }
-
-    private static sameSessions (a: ActiveSession[], b: ActiveSession[]): boolean {
-        return a.length === b.length && a.every((session, i) =>
-            session.tab === b[i].tab &&
-            session.focused === b[i].focused &&
-            session.name === b[i].name &&
-            session.icon === b[i].icon &&
-            session.color === b[i].color &&
-            session.title === b[i].title)
-    }
-
-    /** The pane the user is actually looking at: `app.activeTab` is the split, not the session inside it. */
-    private resolveFocusedTab (): BaseTabComponent|null {
-        const active = this.app.activeTab
-        return active instanceof SplitTabComponent ? active.getFocusedTab() : active
-    }
-
-    /**
-     * Keeps the focused-row highlight in step with focus moves *inside* the
-     * active split, which AppService knows nothing about. Re-subscribed on
-     * every refresh: dropping the old subscription unconditionally is what
-     * makes switching from one split to another actually follow the new one.
-     */
-    private watchSplitFocus (): void {
-        this.splitFocusSubscription?.unsubscribe()
-        this.splitFocusSubscription = null
-        const active = this.app.activeTab
-        if (active instanceof SplitTabComponent) {
-            this.splitFocusSubscription = active.focusChanged$.subscribe(() => this.refreshActiveSessions())
-        }
-    }
-
-    ////// SSH TUNNELS //////
-    /** Whether this configured tunnel is one Tabby currently has mounted — the only kind whose deletion is withheld. */
-    isTunnelLive (forward: ForwardedPortConfig, profileId: string|undefined): boolean {
-        if (!profileId) {
-            return false
-        }
-        return this.liveTunnelKeys.get(profileId)?.has(tunnelKey(forward)) ?? false
-    }
-
-    /**
-     * A tunnel row's tooltip, headed by its full label when that label is the
-     * user's description: `.no-wrap` may cut it short on the row, and the rest
-     * of the tooltip only gives the technical form. A row without description
-     * already shows that form as its label, so nothing is repeated. Derived
-     * from `label`/`detail`/`state` alone, which is why sameTunnels() can
-     * leave it out.
-     */
-    private static tunnelTooltip (label: string, detail: string, body: string): string {
-        return label === detail ? body : `${label}\n${body}`
-    }
-
-    private static sameTunnels (a: ActiveTunnel[], b: ActiveTunnel[]): boolean {
-        return a.length === b.length && a.every((tunnel, i) =>
-            tunnel.tab === b[i].tab &&
-            tunnel.profileId === b[i].profileId &&
-            tunnel.label === b[i].label &&
-            tunnel.detail === b[i].detail &&
-            tunnel.url === b[i].url &&
-            tunnel.sessionName === b[i].sessionName &&
-            tunnel.state === b[i].state)
-    }
-
-    /**
-     * What each SSH tab's tunnels looked like when last seen alive, kept across
-     * the death of the session so a micro-cut shows as a state instead of a
-     * disappearance. Pruned when the tab itself goes away.
-     */
-    private tunnelMemory = new Map<SSHTabComponent, TunnelMemoryEntry>()
-
-    /** Forwards already dismounted as duplicates — the poll must not notice (or dismount) them twice while the removal is in flight. */
-    private dismountedForwards = new WeakSet<LiveForward>()
-
-    /** Emits the remembered tunnels of a dead-but-present tab, dimmed, while the reconnection window lasts. */
-    private pushWaitingTunnels (tab: SSHTabComponent, into: ActiveTunnel[], now: number): void {
-        const entry = this.tunnelMemory.get(tab)
-        if (!entry?.rows.length) {
-            return
-        }
-        entry.lostAt ??= now
-        if (now - entry.lostAt > TUNNEL_LOSS_GRACE_MS) {
-            // Nobody revived it in time: from here on the cut is treated as a
-            // closure, and the rows go the way they always did before this
-            // feature — away.
-            this.tunnelMemory.delete(tab)
-            return
-        }
-        for (const row of entry.rows) {
-            into.push({
-                tab,
-                profileId: null,
-                sessionName: row.sessionName,
-                label: row.label,
-                detail: row.detail,
-                // No browser button on a dead listener: the page could not load.
-                url: null,
-                state: 'waiting',
-                tooltip: SidebarPlusTreeComponent.tunnelTooltip(row.label, row.detail,
-                    this.i18n.t('{detail}: session cut, tunnel waiting to resume', { detail: row.detail })),
-                key: row.key,
-            })
-        }
-    }
-
-    /**
-     * Updates the memory of a live tab, and surfaces what a revival did *not*
-     * bring back.
-     *
-     * Tabby only remounts the forwards written on the profile — a tunnel added
-     * on the fly through the modal is silently gone after a reconnection
-     * (verified in the installed app's `ssh.ts`: `start()` replays
-     * `profile.options.forwardedPorts`, nothing else). Those are shown as
-     * `lost` for a while, so the silence has a witness.
-     */
-    private rememberTunnels (tab: SSHTabComponent, live: ActiveTunnel[], into: ActiveTunnel[], now: number): void {
-        const previous = this.tunnelMemory.get(tab)
-        let ghosts = previous?.ghosts ?? []
-        if (previous && previous.lostAt !== null) {
-            const liveKeys = new Set(live.map(row => row.key))
-            ghosts = previous.rows.filter(row => !liveKeys.has(row.key)).map(row => ({
-                row: {
-                    tab,
-                    profileId: null,
-                    sessionName: row.sessionName,
-                    label: row.label,
-                    detail: row.detail,
-                    url: null,
-                    state: 'lost' as const,
-                    tooltip: SidebarPlusTreeComponent.tunnelTooltip(row.label, row.detail, this.i18n.t(
-                        '{detail}: not restored after the reconnection. Only the tunnels saved in the profile are remounted; a tunnel added on the fly disappears with its session.',
-                        { detail: row.detail },
-                    )),
-                    key: row.key,
-                },
-                until: now + TUNNEL_NOT_RESTORED_MS,
-            }))
-        }
-        // The same row objects are re-pushed every pass on purpose: their
-        // fields are what sameTunnels() compares, and stable rows are what
-        // keeps the DOM from being rebuilt twice a second.
-        ghosts = ghosts.filter(ghost => ghost.until > now)
-        into.push(...ghosts.map(ghost => ghost.row))
-        this.tunnelMemory.set(tab, {
-            rows: live.map(row => ({ key: row.key, sessionName: row.sessionName, label: row.label, detail: row.detail })),
-            lostAt: null,
-            ghosts,
-        })
-    }
-
-    /**
-     * Dismounts one duplicate forward and says so.
-     *
-     * Fire-and-forget on purpose: this runs inside the 2 s poll, and the poll
-     * must not await network round trips. The WeakSet is what keeps the next
-     * pass from dismounting (or announcing) the same object again while the
-     * removal is still in flight.
-     */
-    private dismountDuplicate (ssh: SSHSession|null, forward: LiveForward, ownerName: string, sessionName: string): void {
-        if (this.dismountedForwards.has(forward)) {
-            return
-        }
-        this.dismountedForwards.add(forward)
-        const detail = formatTunnel(forward)
-        ssh?.removePortForward(forward).catch(() => {
-            // The listener may already be gone with its session; either way the
-            // next poll re-reads reality rather than trusting this call.
-        })
-        this.notices.notice(
-            this.i18n.t('Tunnel {detail} already mounted by {owner}: duplicate dismounted ({session})', { detail, owner: ownerName, session: sessionName }),
-        )
-    }
-
-    /**
-     * The address a Local forward can be opened at, or null.
-     *
-     * Only Local is browsable: Remote listens on the far end of the connection,
-     * and Dynamic is a SOCKS proxy with no page behind it. `0.0.0.0` means
-     * "every interface", which is not an address a browser can be pointed at —
-     * loopback is the one that reaches it. https is inferred from the usual
-     * ports only; guessing further would produce links that fail to load.
-     */
-    private static tunnelUrl (forward: ForwardedPortConfig): string|null {
-        if (forward.type !== PortForwardType.Local) {
-            return null
-        }
-        const host = !forward.host || forward.host === '0.0.0.0' ? '127.0.0.1' : forward.host
-        const scheme = forward.port === 443 || forward.targetPort === 443 ? 'https' : 'http'
-        return `${scheme}://${host}:${forward.port}`
-    }
-
-    openTunnelUrl (tunnel: ActiveTunnel, event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        if (tunnel.url) {
-            this.platform.openExternal(tunnel.url)
-        }
-    }
-
-    /** Which tunnel row has its technical details unfolded, by index — clicking a row toggles it. */
-    expandedTunnelIndex: number|null = null
-
-    setTunnelDetailsOpen (index: number, open: boolean): void {
-        this.expandedTunnelIndex = open ? index : this.expandedTunnelIndex === index ? null : this.expandedTunnelIndex
-    }
-
-    /** Backs the chain badge in the tree — number of live forwards across every open session of this profile. */
-    tunnelCount (profile: PartialProfile<Profile>): number {
-        return (profile.id && this.tunnelCounts.get(profile.id)) || 0
-    }
-
-    /**
-     * Tunnels written on the profile, mounted or not. Drives a dimmed badge so
-     * a profile carrying forwards is recognisable before it is launched —
-     * otherwise they only ever appear once connected, which is precisely when
-     * a surprise is least welcome.
-     */
-    configuredTunnelCount (profile: PartialProfile<Profile>): number {
-        return (profile.options as { forwardedPorts?: ForwardedPortConfig[] }|undefined)?.forwardedPorts?.length ?? 0
-    }
-
-    ////// TRANSFER ACTIVITY ARROWS //////
-    /** Backs the ↑/↓ badge in the tree — read from the precomputed map, never scanning the registry here (piège #54). */
-    transferActivity (profile: PartialProfile<Profile>): { up: boolean, down: boolean }|null {
-        return (profile.id && this.profileActivity.get(profile.id)) || null
-    }
-
-    /**
-     * Recomputes profileId → {up, down} from the registry's entries and the
-     * sessionLabel → profileId map refreshActiveSessions() just rebuilt.
-     *
-     * Called on every `changed` event from the registry (an entry starting or
-     * leaving `active`) and every `refreshActiveSessions()` pass (a session's
-     * label may now resolve, or no longer). Not a getter: the row for every
-     * profile in the tree would otherwise rescan the whole registry on every
-     * change detection pass.
-     */
-    private refreshTransferActivity (): void {
-        // `showTransfers` is this component's own mirror of the registry's
-        // `enabled` (it additionally gates on `hostSupports`) — the switch
-        // that is supposed to cut the source, not just the view. The registry
-        // itself already declines to track *new* entries while off; this is
-        // what keeps an arrow from lingering, drawn from an entry that was
-        // already active when the switch flipped.
-        if (!this.showTransfers) {
-            if (this.profileActivity.size) {
-                this.profileActivity = new Map()
-            }
-            return
-        }
-        const activity = new Map<string, { up: boolean, down: boolean }>()
-        for (const entry of this.transfers.entries) {
-            if (entry.state !== 'active' || !entry.sessionLabel) {
-                continue
-            }
-            const profileId = this.sessionLabelToProfileId.get(entry.sessionLabel)
-            if (!profileId) {
-                continue
-            }
-            const row = activity.get(profileId) ?? { up: false, down: false }
-            if (entry.direction === 'up') {
-                row.up = true
-            } else {
-                row.down = true
-            }
-            activity.set(profileId, row)
-        }
-        if (!sameMap(this.profileActivity, activity, (x, y) => x.up === y.up && x.down === y.down)) {
-            this.profileActivity = activity
-        }
-    }
-
-    toggleActiveTunnels (): void {
-        this.activeTunnelsCollapsed = !this.activeTunnelsCollapsed
-        window.localStorage.sidebarPlusActiveTunnelsCollapsed = this.activeTunnelsCollapsed
-    }
-
-    /** stopPropagation, not just preventDefault: the row itself is a click target now (it folds the details open), and without this the button did both. */
-    focusTunnelSession (tunnel: ActiveTunnel, event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        if (tunnel.tab) {
-            focusTab(this.app, tunnel.tab)
-        } else if (tunnel.profileId) {
-            this.openTunnelsOfConnection(tunnel.profileId)
-        }
-    }
-
-    /**
-     * The live SSH tab of a profile, if one is connected — decides which of the
-     * two tunnel entries the profile menu offers.
-     */
-    private connectedTabForProfile (profile: PartialProfile<Profile>): SSHTabComponent|null {
-        if (!profile.id) {
-            return null
-        }
-        for (const tab of getAllOpenTabs(this.app)) {
-            if (!isSSHTab(tab)) {
-                continue
-            }
-            const backing = tab as unknown as ProfileBackedTab
-            if (backing.profile?.id === profile.id && tab.sshSession?.open && backing.session) {
-                return tab
-            }
-        }
-        return null
-    }
-
     ////// PROFILE TUNNEL CONFIGURATION (modal) //////
     /**
      * The plugin's own tunnel editor, and — by the user's explicit choice —
      * the only one. An entry handing over to Tabby's native
      * `showPortForwarding()` modal was built and validated alongside it, then
-     * dropped: "je veux uniquement ma solution maison".
+     * dropped in favour of this one.
      *
      * What that settles, so it is not rediscovered as a bug: nothing here can
      * touch a session that is already running. Everything written goes to the
@@ -3408,7 +1698,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Acting on a live session would mean calling
      * `SSHSession.addPortForward()`, which calls `fw.startLocalListener()` and
      * therefore needs a genuine `ForwardedPort` — a class tabby-ssh does not
-     * export at runtime (checked against the installed bundle, piège #13).
+     * export at runtime (checked against the installed bundle).
      * Rebuilding one from an existing forward's prototype would only work once
      * the user already had a tunnel, which is circular.
      *
@@ -3417,7 +1707,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * editors) rather than in the anchored popup it used to be. What stays
      * here is what the modal cannot know on its own: whether a given forward
      * is one Tabby currently has mounted (`isTunnelLive`, fed by the same
-     * poll that drives the tree's own "Tunnels actifs" section) and whether
+     * poll that drives the tree's own "Active tunnels" section) and whether
      * the profile has a live session at all — both handed to the modal as
      * callbacks bound to `profile` below, rather than as a one-time snapshot,
      * so they stay accurate even if a session opens or closes while the modal
@@ -3436,37 +1726,15 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         const modal = this.modals.open(TunnelsModal, {
             profile,
-            isLive: (forward: ForwardedPortConfig) => this.isTunnelLive(forward, profile.id),
-            hasLiveSession: () => !!this.connectedTabForProfile(profile) || !!this.tunnelSessions?.forProfile(profile.id),
+            isLive: (forward: ForwardedPortConfig) => this.sessions.isTunnelLive(forward, profile.id),
+            hasLiveSession: () => !!this.sessions.liveTabFor(profile) || this.sessions.hasTunnelSession(profile.id),
         }, { size: 'lg' })
         await modal.result.catch(() => null)
     }
 
-    toggleActiveSessions (): void {
-        this.activeSessionsCollapsed = !this.activeSessionsCollapsed
-        window.localStorage.sidebarPlusActiveSessionsCollapsed = this.activeSessionsCollapsed
-    }
-
-    /**
-     * tabby-ssh's tunnels-only connections; null on a host without them (or in tests mocking `../host`),
-     * where the sidebar simply has none to show
-     */
-    private get tunnelSessions (): SSHTunnelSessionsService|null {
-        if (this.tunnelSessionsCache === undefined) {
-            try {
-                const service = SSHTunnelSessionsService ? this.injector.get(SSHTunnelSessionsService) : null
-                this.tunnelSessionsCache = service?.changed$ ? service : null
-            } catch {
-                this.tunnelSessionsCache = null
-            }
-        }
-        return this.tunnelSessionsCache
-    }
-    private tunnelSessionsCache: SSHTunnelSessionsService|null|undefined
-
     /** The context menu profile's tunnels-only connection, for "Disconnect" */
     get contextMenuTunnelSession (): boolean {
-        return !!this.contextMenuProfile && !!this.tunnelSessions?.forProfile(this.contextMenuProfile.id)
+        return !!this.contextMenuProfile && this.sessions.hasTunnelSession(this.contextMenuProfile.id)
     }
 
     async disconnectTunnelSession (profileId: string|undefined, event?: MouseEvent): Promise<void> {
@@ -3474,178 +1742,22 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         event?.stopPropagation()
         this.closeContextMenu()
         if (profileId) {
-            await this.tunnelSessions?.stop(profileId)
+            await this.sessions.stopTunnelSession(profileId)
         }
-    }
-
-    /** A tunnels-only row has no tab: clicking it opens the profile's tunnels instead */
-    openTunnelSessionTunnels (row: TunnelSessionRow, event: MouseEvent): void {
-        event.preventDefault()
-        this.openTunnelsOfConnection(row.profileId)
-    }
-
-    private openTunnelsOfConnection (profileId: string): void {
-        const profile = this.tunnelSessions?.forProfile(profileId)?.profile
-        if (profile) {
-            this.contextMenuProfile = profile
-            void this.openProfileTunnels()
-        }
-    }
-
-    focusSession (session: ActiveSession, event?: MouseEvent): void {
-        event?.preventDefault()
-        focusTab(this.app, session.tab)
     }
 
     ////// MULTI-SELECTION (profiles only, never groups) //////
-    /**
-     * Ephemeral and never persisted — and deliberately a set of *ids* rather
-     * than of profile objects. Every config.save() fires config.changed$ →
-     * loadTreeItems(), which structuredClone()s the whole tree and hands back
-     * brand-new profile objects; a set of references would therefore empty
-     * itself silently the first time the user pinned a favorite mid-selection.
-     */
-    selectedProfileIds = new Set<string>()
-    /** Where a Shift+click extends *from*. Carries its group id because extending only ever happens within one container — see extendSelectionTo(). */
-    private selectionAnchor: { groupId: string, profileId: string }|null = null
+    readonly selection = new SelectionModel()
+    readonly drag = new DragHoverModel(this.selection, (candidate, ancestor) => this.isSelfOrDescendant(candidate, ancestor))
 
-    /**
-     * Transient confirmation shown in the selection bar *after* the selection
-     * itself is gone. Without it the bar vanishes the instant a move lands,
-     * which reads as "did that do anything?" — the tree has already
-     * re-rendered elsewhere, so nothing on screen acknowledges the action.
-     */
-    selectionNotice: string|null = null
-    private selectionNoticeTimer: ReturnType<typeof setTimeout>|null = null
-
-    get selectionActive (): boolean {
-        return this.selectedProfileIds.size > 0
+    private isSelfOrDescendant (candidateId: string, ancestorId: string): boolean {
+        return isSelfOrDescendant(this.rawGroupsSnapshot, candidateId, ancestorId)
     }
 
-    /**
-     * Wrapped in zone.run() because every caller reaches this *after*
-     * `await config.save()`, and that continuation does not resume inside
-     * Angular's zone — the field was being set correctly and the view simply
-     * never repainted, so the confirmation was invisible from the first
-     * version (reported in manual testing: "pas de notification"). Tabby's own
-     * `notifications.notice()` was unaffected, which is what made the failure
-     * look selective.
-     *
-     * Running inside the zone also means the setTimeout below is Zone-patched,
-     * so its expiry triggers a change detection pass of its own and the
-     * confirmation disappears on time without further help.
-     */
-    private showSelectionNotice (text: string): void {
-        this.zone.run(() => {
-            this.selectionNotice = text
-            if (this.selectionNoticeTimer) {
-                clearTimeout(this.selectionNoticeTimer)
-            }
-            this.selectionNoticeTimer = setTimeout(() => {
-                this.selectionNotice = null
-                this.selectionNoticeTimer = null
-            }, 3000)
-        })
-    }
 
-    isProfileSelected (profile: PartialProfile<Profile>): boolean {
-        return !!profile.id && this.selectedProfileIds.has(profile.id)
-    }
-
-    clearSelection (): void {
-        if (!this.selectedProfileIds.size) {
-            return
-        }
-        this.selectedProfileIds = new Set()
-        this.selectionAnchor = null
-    }
-
-    /**
-     * Left-click on a profile row, with the modifier semantics of any OS file
-     * manager: a plain click selects that row alone, Ctrl/Cmd toggles one row
-     * in or out, Shift extends from the anchor. Double-click still launches the
-     * profile, so selecting costs nothing.
-     *
-     * The tick boxes this replaced were dropped at the user's request after
-     * manual testing — the row highlight plus the selection bar carry the state
-     * on their own, and the row contents no longer pay a permanent indent for a
-     * control that was only visible on hover.
-     *
-     * preventDefault() because the row is an `<a href="#">` — without it every
-     * click pushes a history entry.
-     */
-    onProfileClick (profile: PartialProfile<Profile>, group: PartialProfileGroup<ProfileGroup>, event: MouseEvent): void {
-        event.preventDefault()
-        if (!profile.id) {
-            return
-        }
-        if (event.shiftKey) {
-            this.extendSelectionTo(profile, group)
-        } else if (event.ctrlKey || event.metaKey) {
-            this.toggleProfileSelection(profile, group)
-        } else if (this.selectedProfileIds.size === 1 && this.selectedProfileIds.has(profile.id)) {
-            // Clicking the only selected row again clears it, so a selection
-            // can always be undone with the same gesture that made it.
-            this.clearSelection()
-        } else {
-            this.selectedProfileIds = new Set([profile.id])
-            this.selectionAnchor = { groupId: group.id, profileId: profile.id }
-        }
-    }
-
-    toggleProfileSelection (profile: PartialProfile<Profile>, group: PartialProfileGroup<ProfileGroup>): void {
-        if (!profile.id) {
-            return
-        }
-        // Reassigned rather than mutated in place: cheap here, and it keeps the
-        // field honest for any future OnPush-style change detection.
-        const selected = new Set(this.selectedProfileIds)
-        if (selected.has(profile.id)) {
-            selected.delete(profile.id)
-        } else {
-            selected.add(profile.id)
-        }
-        this.selectedProfileIds = selected
-        this.selectionAnchor = { groupId: group.id, profileId: profile.id }
-    }
-
-    /**
-     * Extends the selection **within the anchor's own container only**.
-     * "Everything between A and B in display order" has no honest answer
-     * across containers here: applyFavorites() prepends a synthetic "Épinglés"
-     * group rendering the very same profile ids a second time, a collapsed
-     * folder renders none of its rows at all, and the filter mode replaces the
-     * whole tree with one synthetic 'search' group. Anchored in a different
-     * group, this degrades to a plain toggle instead of guessing.
-     */
-    private extendSelectionTo (profile: PartialProfile<Profile>, group: PartialProfileGroup<ProfileGroup>): void {
-        const anchor = this.selectionAnchor
-        if (!anchor || anchor.groupId !== group.id) {
-            this.toggleProfileSelection(profile, group)
-            return
-        }
-        const profiles = group.profiles ?? []
-        const from = profiles.findIndex(p => p.id === anchor.profileId)
-        const to = profiles.findIndex(p => p.id === profile.id)
-        if (from === -1 || to === -1) {
-            this.toggleProfileSelection(profile, group)
-            return
-        }
-        const selected = new Set(this.selectedProfileIds)
-        for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
-            const id = profiles[i].id
-            if (id) {
-                selected.add(id)
-            }
-        }
-        this.selectedProfileIds = selected
-        // Anchor left untouched on purpose: a second Shift+click should
-        // re-extend from the same origin, not from the previous endpoint.
-    }
-
-    /** Whether "Déplacer la sélection ici" should show on this folder's menu — same target rule as onProfileDrop(). */
+    /** Whether "Move the selection here" should show on this folder's menu — same target rule as onProfileDrop(). */
     canMoveSelectionTo (group: PartialProfileGroup<ProfileGroup>): boolean {
-        return this.selectionActive && (!!group.editable || group.id === 'ungrouped')
+        return this.selection.active && (!!group.editable || group.id === 'ungrouped')
     }
 
     /**
@@ -3680,13 +1792,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 continue
             }
             for (const profile of group.profiles ?? []) {
-                if (profile.id && this.selectedProfileIds.has(profile.id)) {
+                if (profile.id && this.selection.ids().has(profile.id)) {
                     moves.push({ profile, sourceGroupId: group.id })
                 }
             }
         }
         if (!moves.length) {
-            this.clearSelection()
+            this.selection.clear()
             return
         }
 
@@ -3724,146 +1836,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await this.persistProfileOrder(targetGroup.id, ordered)
 
         await this.config.save()
-        const where = targetGroup.name || this.i18n.t('No group')
-        this.clearSelection()
-        this.showSelectionNotice(
+        const where = targetGroup.name || this.translate.instant('No group')
+        this.selection.clear()
+        this.selection.showNotice(
             moves.length > 1
-                ? this.i18n.t('{count} profiles moved to "{where}"', { count: moves.length, where })
-                : this.i18n.t('Profile moved to "{where}"', { where }),
+                ? this.translate.instant('{count} profiles moved to "{where}"', { count: moves.length, where })
+                : this.translate.instant('Profile moved to "{where}"', { where }),
         )
-    }
-
-    /**
-     * Starting a drag on a profile that is *not* part of the current selection
-     * drops that selection, exactly as right-clicking outside it does. Without
-     * this the user drags one row while three others stay ticked somewhere
-     * above, with nothing on screen saying which of the two the drop will act
-     * on — reported as confusing in manual testing.
-     */
-    onProfileDragStarted (profile: PartialProfile<Profile>): void {
-        if (!this.isProfileSelected(profile)) {
-            this.clearSelection()
-        }
-        this.draggedProfileId = profile.id ?? null
-        this.hoveredProfileId = null
-        this.draggedProfileSourceGroupId = profile.group ?? 'ungrouped'
-        this.hoveredProfileTargetGroupId = null
-    }
-
-    /**
-     * Releases the tracking only — `hoveredProfileId` is deliberately kept, for
-     * the same reason as onGroupDragEnded(): CDK emits `cdkDragEnded` *before*
-     * `cdkDropListDropped` (piège #29), so clearing it here would wipe the value
-     * a moment before the drop handler reads it.
-     *
-     * `hoveredProfileTargetGroupId` has no such reader downstream — it only
-     * drives the nest highlight — so it is safe to clear right away.
-     */
-    onProfileDragEnded (): void {
-        this.draggedProfileId = null
-        this.hoveredProfileTargetGroupId = null
-    }
-
-    /**
-     * CDK fires this on a folder's own profile list when the dragged profile's
-     * pointer crosses into it — not for the list the drag started in, only for
-     * a genuine move into a different container — which is exactly "this
-     * folder is about to receive it". `zone.run()` guards against CDK's
-     * pointer tracking running outside the Angular zone (piège #41): its own
-     * `dropped`/`started`/`ended` outputs already re-enter the zone and are
-     * relied upon elsewhere in this file, but this pair is new here.
-     */
-    onProfileListEntered (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.zone.run(() => {
-            this.hoveredProfileTargetGroupId = group.id
-        })
-    }
-
-    onProfileListExited (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.zone.run(() => {
-            if (this.hoveredProfileTargetGroupId === group.id) {
-                this.hoveredProfileTargetGroupId = null
-            }
-        })
-    }
-
-    /**
-     * True for the selected rows that are *not* the one under the cursor, while
-     * a multi-selection drag is running: they are collapsed out of the list so
-     * the whole batch visibly leaves together, instead of one row vanishing and
-     * the rest sitting there as if they were staying put.
-     *
-     * Restoration is guaranteed by `cdkDragEnded`, which CDK emits even when a
-     * drag is abandoned outside any drop list — so a cancelled drag puts every
-     * row back rather than leaving them hidden.
-     */
-    isHiddenWhileDragging (profile: PartialProfile<Profile>): boolean {
-        return !!this.draggedProfileId &&
-            this.selectedProfileIds.size > 1 &&
-            profile.id !== this.draggedProfileId &&
-            this.isProfileSelected(profile)
-    }
-
-    /**
-     * The profile row physically under the pointer, measured live.
-     *
-     * CDK's `currentIndex` turned out not to mean what the first version
-     * assumed — a block reordered from it landed above the targeted row every
-     * time, whichever direction the drag came from. Rather than reverse-engineer
-     * its convention, the drop point is resolved the same way the folder rescue
-     * already does it: by hit-testing the rendered rows. The drag placeholder is
-     * height: 0 here (piège #28), so the rows do not shift during a drag and
-     * what is measured is exactly what the user is pointing at.
-     */
-    private updateHoveredProfile (x: number, y: number): void {
-        // Same hit test as updateHoveredGroup(), so no row is measured on the
-        // common path.
-        const row = this.rowUnderPointer(x, y, 'data-profile-id', this.draggedProfileId)
-        if (row) {
-            this.hoveredProfileId = row.dataset.profileId ?? null
-            return
-        }
-        // The other rows of a multi-selection are `visibility: hidden` while
-        // they travel (isHiddenWhileDragging()), so the hit test sees through
-        // them. moveSelectionWithinArray() still needs to know the pointer is
-        // over one of them, to anchor the block on the row above it. Only
-        // those few rows are measured, and only when no visible row answered.
-        this.hoveredProfileId = null
-        const hidden = document.querySelectorAll<HTMLElement>('.sidebar-plus-tree a.tree-item.drag-hidden[data-profile-id]')
-        for (const candidate of Array.from(hidden)) {
-            const rect = candidate.getBoundingClientRect()
-            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-                this.hoveredProfileId = candidate.dataset.profileId ?? null
-                return
-            }
-        }
-    }
-
-    /**
-     * Whether `group`'s row should carry the "drop inside" highlight right
-     * now, as opposed to CDK's own reorder feedback. Purely a read of state
-     * already tracked for other purposes — `hoveredGroupId`/`draggedGroupId`
-     * drive the folder-on-folder rescue below, `hoveredProfileTargetGroupId`
-     * tracks a profile crossing into a foreign folder — so this adds no new
-     * hit-testing, and the class it feeds (`.sidebar-plus-nest-target`) is
-     * background/outline only: no geometry (piège #25/#28).
-     *
-     * `isSelfOrDescendant` is declared further down the file; order does not
-     * matter for class members.
-     */
-    isNestTarget (group: PartialProfileGroup<CollapsableProfileGroup>): boolean {
-        if (this.draggedGroupId) {
-            return this.hoveredGroupId === group.id &&
-                group.id !== this.draggedGroupId &&
-                !!group.editable &&
-                !this.isSelfOrDescendant(group.id, this.draggedGroupId)
-        }
-        if (this.draggedProfileId) {
-            return this.hoveredProfileTargetGroupId === group.id &&
-                group.id !== this.draggedProfileSourceGroupId &&
-                (!!group.editable || group.id === 'ungrouped')
-        }
-        return false
     }
 
     ////// DRAG & DROP //////
@@ -3899,14 +1878,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const draggedProfile = event.previousContainer.data[event.previousIndex]
         if (
             event.previousContainer !== event.container &&
-            this.selectedProfileIds.size > 1 &&
-            this.isProfileSelected(draggedProfile)
+            this.selection.ids().size > 1 &&
+            this.selection.isSelected(draggedProfile)
         ) {
-            await this.moveSelectionToGroup(targetGroup, this.hoveredProfileId)
+            await this.moveSelectionToGroup(targetGroup, this.drag.hoveredProfileId.peek())
             return
         }
 
-        const sourceGroupId = SidebarPlusTreeComponent.groupIdFromContainerId(event.previousContainer.id)
+        const sourceGroupId = groupIdFromContainerId(event.previousContainer.id)
 
         if (event.previousContainer === event.container) {
             // Reordering inside one folder goes through the same placement
@@ -3915,14 +1894,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // row used to take CDK's own moveItemInArray() path instead, which
             // dropped it *above* the row aimed at — the same mismatch already
             // fixed for multi-selections.
-            const movingIds = this.selectedProfileIds.size > 1 && this.isProfileSelected(draggedProfile)
-                ? this.selectedProfileIds
+            const movingIds = this.selection.ids().size > 1 && this.selection.isSelected(draggedProfile)
+                ? this.selection.ids()
                 : new Set(draggedProfile.id ? [draggedProfile.id] : [])
-            SidebarPlusTreeComponent.moveSelectionWithinArray(
+            moveSelectionWithinArray(
                 event.container.data,
                 movingIds,
                 event.currentIndex,
-                this.hoveredProfileId,
+                this.drag.hoveredProfileId.peek(),
             )
         } else {
             const profile = event.previousContainer.data[event.previousIndex]
@@ -3931,12 +1910,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             await this.profilesService.writeProfile(profile)
             // Only when the source is a real folder. CDK resolves a drop target
             // among the lists connected to the *source*, so a profile can be
-            // dragged out of "Épinglés" even though nothing can be dropped into
-            // it — and persisting that list's order on the "Tous" workspace
+            // dragged out of "Pinned" even though nothing can be dropped into
+            // it — and persisting that list's order on the "All" workspace
             // rewrote `weight` on every profile still pinned, ranking them by
             // their position among the favorites instead of within their own
             // folders.
-            if (!SidebarPlusTreeComponent.isSyntheticGroupId(sourceGroupId)) {
+            if (!isSyntheticGroupId(sourceGroupId)) {
                 await this.persistProfileOrder(sourceGroupId, event.previousContainer.data)
             }
         }
@@ -3945,74 +1924,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     /**
-     * Reorders a whole multi-selection within one folder: every selected row
-     * is pulled out and re-inserted as a single contiguous block at the drop
-     * point.
-     *
-     * Placement is driven by `hoveredProfileId` — the row genuinely under the
-     * pointer — and the block goes *below* it, which the user found the natural
-     * reading of dropping onto a row.
-     *
-     * `targetIndex` (CDK's `currentIndex`) is only a fallback for when the
-     * pointer is over no row at all, or over one of the dragged rows
-     * themselves. Deriving the position from it was the first approach and it
-     * was wrong in both directions: the block landed above the targeted row
-     * whichever way the drag came from, because `currentIndex` is expressed
-     * against the array minus the single row CDK tracked, not minus the whole
-     * selection.
-     */
-    private static moveSelectionWithinArray (
-        data: PartialProfile<Profile>[],
-        selectedIds: Set<string>,
-        targetIndex: number,
-        hoveredProfileId: string|null,
-    ): void {
-        const isSelected = (p: PartialProfile<Profile>): boolean => !!p.id && selectedIds.has(p.id)
-        const block = data.filter(isSelected)
-        const rest = data.filter(p => !isSelected(p))
-
-        let insertAt = -1
-        if (hoveredProfileId) {
-            const hoveredIndex = data.findIndex(p => p.id === hoveredProfileId)
-            if (hoveredIndex !== -1) {
-                // The hovered row may itself be part of the block — easy to hit
-                // when dragging upwards, since the selected rows travel under
-                // the cursor. Anchor on the nearest *unselected* row at or
-                // above it instead of giving up: that row is what the block
-                // should land beneath. None above at all means the block
-                // belongs at the very top.
-                let anchorIndex = -1
-                for (let i = hoveredIndex; i >= 0; i--) {
-                    if (!isSelected(data[i])) {
-                        anchorIndex = i
-                        break
-                    }
-                }
-                if (anchorIndex === -1) {
-                    insertAt = 0
-                } else {
-                    insertAt = rest.findIndex(p => p.id === data[anchorIndex].id) + 1
-                }
-            }
-        }
-        if (insertAt === -1) {
-            insertAt = 0
-            for (let i = 0; i < Math.min(targetIndex, data.length); i++) {
-                if (!isSelected(data[i])) {
-                    insertAt++
-                }
-            }
-        }
-        rest.splice(insertAt, 0, ...block)
-        // Spliced in place rather than reassigned: `data` is the very array the
-        // template renders and CDK holds a reference to.
-        data.splice(0, data.length, ...rest)
-    }
-
-    /**
      * Sibling order is per-workspace (see configProvider.ts SidebarWorkspace)
-     * — outside "Tous", reordering never touches the profile's own native
-     * `weight` (which stays whatever "Tous" last set it to) and instead
+     * — outside "All", reordering never touches the profile's own native
+     * `weight` (which stays whatever "All" last set it to) and instead
      * writes the displayed order into the active workspace's own
      * `profileOrder[groupId]`. This is safe against hidden items: a
      * workspace's order list only needs to describe the profiles actually
@@ -4022,7 +1936,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private async persistProfileOrder (groupId: string, profiles: PartialProfile<Profile>[]): Promise<void> {
         // Before the write, never after: pruning replaces the order maps with
         // fresh objects, so pruning last would discard the entry just made.
-        this.pruneDeadOrderIds()
+        this.ids.pruneOrders()
         if (this.activeWorkspace) {
             this.activeWorkspace.profileOrder ??= {}
             this.activeWorkspace.profileOrder[groupId] = profiles.map(p => p.id).filter((id): id is string => !!id)
@@ -4057,22 +1971,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * shadows a descendant one it happens to contain.
      */
     get groupListIds (): string[] {
-        return [...SidebarPlusTreeComponent.sortGroupIdsByDepthDesc(this.profileGroups), 'groups-root']
-    }
-
-    private static sortGroupIdsByDepthDesc (groups: PartialProfileGroup<ProfileGroup>[]): string[] {
-        const byId = new Map(groups.map(g => [g.id, g]))
-        const depthCache = new Map<string, number>()
-        const depthOf = (id: string): number => {
-            if (depthCache.has(id)) {
-                return depthCache.get(id)!
-            }
-            const parentId = (byId.get(id) as any)?.parentGroupId
-            const depth = parentId && byId.has(parentId) ? depthOf(parentId) + 1 : 0
-            depthCache.set(id, depth)
-            return depth
-        }
-        return [...groups].sort((a, b) => depthOf(b.id) - depthOf(a.id)).map(g => `groups-${g.id}`)
+        return [...sortGroupIdsByDepthDesc(this.profileGroups), 'groups-root']
     }
 
     async onGroupDrop (
@@ -4120,7 +2019,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // config on 2026-07-29: the same id listed both under `root` and under
         // the folder it had been nested into).
         this.persistGroupOrder(
-            SidebarPlusTreeComponent.parentGroupIdFromGroupContainerId(event.previousContainer.id),
+            parentGroupIdFromGroupContainerId(event.previousContainer.id),
             event.previousContainer.data,
         )
         await this.reparentDraggedGroup(dragged, targetParentGroupId, targetParentGroupId, event.container.data)
@@ -4133,7 +2032,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * be trusted to have noticed it on a downward drag.
      */
     private rescueTargetGroupId (draggedId: string): string|null {
-        const hovered = this.hoveredGroupId
+        const hovered = this.drag.hoveredGroupId.peek()
         if (!hovered || hovered === draggedId) {
             return null
         }
@@ -4163,7 +2062,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // rendered tree node and still carries the old one — and it is a
             // member of siblingsToPersist. Without this, persistGroupOrder()
             // below writes the OLD id into the new parent's order list, right
-            // after migrateWorkspaceGroupId() has carefully rewritten every
+            // after TreeIds.migrateGroup() has carefully rewritten every
             // other reference to the new one: the entry then points at a group
             // that no longer exists, the folder has no recorded position in
             // its new parent, and it silently falls back to being sorted last.
@@ -4172,7 +2071,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             //
             // Safe to mutate: this node comes from the structuredClone() taken
             // in loadTreeItems(), never from a live config.store object
-            // (piège #12).
+            //.
             dragged.id = newId
         } catch (err) {
             // Deliberately not rethrown: this runs as an async Angular event
@@ -4180,159 +2079,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // noise on top of the toast the user already gets, and it would
             // skip the config.save() below that persists whatever partial
             // migration did land. console.error keeps it diagnosable.
-            console.error('[sidebarPlus] reparentGroup a échoué', err)
-            this.notifications.error(this.i18n.t('Moving the folder failed'), String(err))
+            console.error('[sidebarPlus] reparentGroup failed', err)
+            this.notifications.error(this.translate.instant('Moving the folder failed'), String(err))
         }
         this.persistGroupOrder(orderKeyParentGroupId, siblingsToPersist)
         await this.config.save()
-    }
-
-    /**
-     * Drops ids that match no existing group/profile from every order map —
-     * top-level and per workspace, keys as well as values.
-     *
-     * Order lists accumulate dead ids on their own: re-parenting a folder
-     * retires its id (piège #12 forces a recreate), deleting a group or
-     * profile retires it outright, and neither path can rewrite every list
-     * that happened to mention it. Left alone they are mostly inert, but they
-     * make the maps unreadable when diagnosing an ordering problem, and one
-     * of them masked a real bug once (piège #31: a list holding nothing but
-     * dead ids still counted as "non-empty").
-     *
-     * Runs on every order write rather than on load: self-repairing without
-     * ever rewriting config.yaml behind a user who is only reading the tree.
-     */
-    private pruneDeadOrderIds (): void {
-        const groups = this.config.store.groups
-        const profiles = this.config.store.profiles
-        // Guard against wiping every order map if the store is momentarily
-        // empty (mid-load, or a config that failed to parse): no groups means
-        // no evidence, not "nothing exists".
-        if (!groups?.length) {
-            return
-        }
-        const liveGroupIds = new Set<string>(groups.map((g: PartialProfileGroup<ProfileGroup>) => g.id))
-        const liveProfileIds = new Set<string>((profiles ?? []).map((p: PartialProfile<Profile>) => p.id).filter(Boolean))
-
-        // config.store holds the *user's* entries only. The tree also shows
-        // profiles contributed by providers (getProfileGroups() is called with
-        // includeNonUserGroup, which passes includeBuiltin down to
-        // getProfiles()) and the synthetic groups they are filed under —
-        // 'built-in' plus one per provider-declared group name. None of those
-        // exist in config.store, so judging liveness on it alone would call a
-        // builtin profile's position dead and reset it without a word.
-        // rawGroupsSnapshot is the same unfiltered snapshot deleteGroup() and
-        // rescueTargetGroupId() already consult.
-        for (const group of this.rawGroupsSnapshot) {
-            liveGroupIds.add(group.id)
-            for (const profile of group.profiles ?? []) {
-                if (profile.id) {
-                    liveProfileIds.add(profile.id)
-                }
-            }
-        }
-
-        // 'root' is the top level itself and 'ungrouped' is Tabby's synthetic
-        // catch-all — neither is a real group, both are legitimate keys.
-        const keptKey = (key: string): boolean => key === 'root' || key === 'ungrouped' || liveGroupIds.has(key)
-
-        // Returns a fresh object rather than mutating in place: the result is
-        // assigned back explicitly below, which is what actually makes the
-        // change persist (piège #23).
-        const prune = (order: Record<string, string[]>|undefined, liveValues: Set<string>): Record<string, string[]> => {
-            const pruned: Record<string, string[]> = {}
-            for (const [key, ids] of Object.entries(order ?? {})) {
-                if (keptKey(key)) {
-                    pruned[key] = ids.filter(id => liveValues.has(id))
-                }
-            }
-            return pruned
-        }
-
-        const sidebarPlus = this.config.store.sidebarPlus
-        if (!sidebarPlus) {
-            return
-        }
-        sidebarPlus.groupOrder = prune(sidebarPlus.groupOrder, liveGroupIds)
-        const workspaces: SidebarWorkspace[] = sidebarPlus.workspaces ?? []
-        for (const ws of workspaces) {
-            ws.groupOrder = prune(ws.groupOrder, liveGroupIds)
-            ws.profileOrder = prune(ws.profileOrder, liveProfileIds)
-        }
-        sidebarPlus.workspaces = workspaces
-    }
-
-    /**
-     * Drops every trace of an id that has just been deleted — the mirror image
-     * of migrateWorkspaceGroupId(), which carries those same traces over when
-     * an id *changes*. Same list, same consequence if one is forgotten, one
-     * difference: a leftover here costs nothing visible, it just accumulates.
-     *
-     * Done at the point of deletion rather than by sweeping the config against
-     * the live entries, which is what pruneDeadOrderIds() does for the order
-     * maps and what this deliberately does not copy. A sweep has to answer
-     * "does this id still exist?", and the honest answer needs the *unfiltered*
-     * snapshot — builtin profiles and their synthetic groups included, see the
-     * note in pruneDeadOrderIds(). Here the deleted id is known outright, so
-     * nothing has to be inferred and a favourite can never be dropped by
-     * mistake.
-     *
-     * Every workspace is visited, not only the active one: hiding and pinning
-     * are per-workspace, and the entry the user is not looking at is precisely
-     * the one nobody would clean up by hand.
-     */
-    private forgetDeletedId (kind: 'profile'|'group', id: string): void {
-        this.config.store.sidebarPlus ??= {}
-        const sidebarPlus = this.config.store.sidebarPlus
-        const without = (list: string[]|undefined): string[] => (list ?? []).filter(x => x !== id)
-
-        // Explicit reassignment on every write, here as everywhere else in this
-        // file: a nested in-place mutation is never picked up as a change to
-        // persist (piège #23).
-        if (kind === 'profile') {
-            sidebarPlus.favorites = without(sidebarPlus.favorites)
-        } else {
-            sidebarPlus.favoriteGroups = without(sidebarPlus.favoriteGroups)
-        }
-
-        const workspaces: SidebarWorkspace[] = sidebarPlus.workspaces ?? []
-        for (const ws of workspaces) {
-            if (kind === 'profile') {
-                ws.favorites = without(ws.favorites)
-                ws.hiddenProfileIds = without(ws.hiddenProfileIds)
-            } else {
-                ws.favoriteGroups = without(ws.favoriteGroups)
-                ws.hiddenGroupIds = without(ws.hiddenGroupIds)
-            }
-        }
-        sidebarPlus.workspaces = workspaces
-
-        // Attachments, variables and behaviour of that id — the library itself
-        // is deliberately untouched, see the service.
-        this.snippets.forget(id)
-        this.moveNote(id, null)
-        if (kind === 'profile') {
-            this.setTagsFor(id, [])
-        }
-
-        if (kind === 'group') {
-            // Collapsed state lives in localStorage, not in config.yaml — same
-            // reasoning as in migrateWorkspaceGroupId(), and unreadable storage
-            // is not worth failing a deletion over.
-            try {
-                const collapsed = JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-                if (id in collapsed) {
-                    delete collapsed[id]
-                    window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(collapsed)
-                }
-            } catch {
-                // Nothing to clean if it cannot be read.
-            }
-        }
-
-        // Called *after* the entry is gone from config.store, so the id it has
-        // to collect actually reads as dead.
-        this.pruneDeadOrderIds()
     }
 
     /** Sibling order is per-workspace — see persistProfileOrder() above for the same reasoning applied to groups. */
@@ -4340,7 +2091,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const key = parentGroupId ?? 'root'
         const orderedIds = groups.filter(g => g.editable).map(g => g.id)
         this.config.store.sidebarPlus ??= {}
-        this.pruneDeadOrderIds()
+        this.ids.pruneOrders()
         if (this.activeWorkspace) {
             this.activeWorkspace.groupOrder ??= {}
             this.activeWorkspace.groupOrder[key] = orderedIds
@@ -4354,7 +2105,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // in this file (favorites/recentIcons/workspaces), which all end
         // with an explicit `this.config.store.sidebarPlus.X = value`. Real
         // bug found 2026-07-28: root-level (and nested) group reordering on
-        // "Tous" silently never persisted, snapping back on every reload.
+        // "All" silently never persisted, snapping back on every reload.
         const groupOrder = this.config.store.sidebarPlus.groupOrder ?? {}
         groupOrder[key] = orderedIds
         this.config.store.sidebarPlus.groupOrder = groupOrder
@@ -4363,8 +2114,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * profilesService.writeProfileGroup() only updates an existing flat
      * top-level config.store.groups entry — it cannot relocate a group
-     * between parents (see roadmap piège #12: a naive parentGroupId
-     * reassignment corrupted real user data). Instead, recreate an
+     * between parents (a naive parentGroupId reassignment corrupted
+     * real user data). Instead, recreate an
      * equivalent group under the new parent, migrate its profiles and child
      * groups into it one at a time (writeProfile/newProfileGroup/
      * deleteProfileGroup are all already proven safe), then delete the
@@ -4423,116 +2174,15 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // state that referenced the old one must follow, or the move
         // silently drops it out of whatever hide/order state it had
         // everywhere (not just in the workspace the move was made from).
-        this.migrateWorkspaceGroupId(groupId, replacement.id)
+        this.ids.migrateGroup(groupId, replacement.id)
 
-        // No forgetDeletedId() after this one, unlike deleteGroup(): the
+        // No TreeIds.forget() after this one, unlike deleteGroup(): the
         // migration just above renamed every trace of the old id, so there is
         // nothing left of it to collect. Order matters — migrate, then delete.
         await this.profilesService.deleteProfileGroup((fullGroup ?? { id: groupId }) as PartialProfileGroup<ProfileGroup>)
         // Returned so the caller can persist the sibling order under the NEW
         // id — see reparentDraggedGroup().
         return replacement.id
-    }
-
-    /**
-     * Carries every trace of a group's id over to the one it was just given.
-     *
-     * Everything keyed by group id has to be listed here — a state left behind
-     * does not fail, it silently reverts to its default the next time the tree
-     * loads. `favoriteGroups` was the one missing: re-parenting a pinned folder
-     * dropped its star and left a dead id nobody ever collects, since
-     * `pruneDeadOrderIds()` only walks the order maps.
-     */
-    private migrateWorkspaceGroupId (oldId: string, newId: string): void {
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        for (const ws of workspaces) {
-            const hiddenIndex = ws.hiddenGroupIds.indexOf(oldId)
-            if (hiddenIndex !== -1) {
-                ws.hiddenGroupIds[hiddenIndex] = newId
-            }
-            const favoriteIndex = ws.favoriteGroups?.indexOf(oldId) ?? -1
-            if (favoriteIndex !== -1) {
-                ws.favoriteGroups[favoriteIndex] = newId
-            }
-            SidebarPlusTreeComponent.renameOrderKey(ws.groupOrder, oldId, newId)
-            // Profile ordering is also keyed by the owning folder id. Keep
-            // that key when a move recreates the folder under a new id.
-            if (ws.profileOrder?.[oldId]) {
-                ws.profileOrder[newId] = ws.profileOrder[oldId]
-                delete ws.profileOrder[oldId]
-            }
-        }
-        this.config.store.sidebarPlus.workspaces = workspaces
-
-        // The "Tous" workspace's own favorites, which live at the top level
-        // rather than in an entry of `workspaces`.
-        const favorites: string[] = this.config.store.sidebarPlus.favoriteGroups ?? []
-        const topLevelIndex = favorites.indexOf(oldId)
-        if (topLevelIndex !== -1) {
-            favorites[topLevelIndex] = newId
-            this.config.store.sidebarPlus.favoriteGroups = favorites
-        }
-
-        this.config.store.sidebarPlus.groupOrder ??= {}
-        SidebarPlusTreeComponent.renameOrderKey(this.config.store.sidebarPlus.groupOrder, oldId, newId)
-
-        // Snippet attachments, variables and behaviour, keyed by the folder's
-        // id. Forgotten here, dragging a folder into another would silently
-        // strip it of its snippets — and of every snippet its profiles
-        // inherited from it.
-        this.snippets.migrate(oldId, newId)
-        this.moveNote(oldId, newId)
-
-        // Collapsed state lives in localStorage, not in config.yaml — same
-        // reasoning, same consequence if forgotten: the folder came back
-        // expanded after every re-parenting.
-        try {
-            const collapsed = JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-            if (oldId in collapsed) {
-                collapsed[newId] = collapsed[oldId]
-                delete collapsed[oldId]
-                window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(collapsed)
-            }
-        } catch {
-            // Unreadable storage is not worth failing a move over.
-        }
-    }
-
-    /** Renames `oldId` to `newId` both as a value wherever it appears in a sibling order list, and as the map's own parent key (siblings ordered *under* that group). */
-    private static renameOrderKey (order: Record<string, string[]>|undefined, oldId: string, newId: string): void {
-        if (!order) {
-            return
-        }
-        for (const key of Object.keys(order)) {
-            const index = order[key].indexOf(oldId)
-            if (index !== -1) {
-                order[key][index] = newId
-            }
-        }
-        if (order[oldId]) {
-            order[newId] = order[oldId]
-            delete order[oldId]
-        }
-    }
-
-    /**
-     * True if `candidateId` is `ancestorId` itself or nested somewhere under
-     * it (used to block re-parenting a group into its own subtree). Walks
-     * `rawGroupsSnapshot` (workspace-*unfiltered*) rather than
-     * `profileGroups` — an ancestor chain that happens to pass through a
-     * group hidden in the active workspace would otherwise break the walk
-     * early and under-detect a genuine self/descendant cycle.
-     */
-    private isSelfOrDescendant (candidateId: string, ancestorId: string): boolean {
-        let current = this.rawGroupsSnapshot.find(g => g.id === candidateId)
-        while (current) {
-            if (current.id === ancestorId) {
-                return true
-            }
-            current = current.parentGroupId ? this.rawGroupsSnapshot.find(g => g.id === current!.parentGroupId) : undefined
-        }
-        return false
     }
 
 
@@ -4546,7 +2196,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const seen = new Set<string>()
         let current: PartialProfileGroup<ProfileGroup>|undefined = group
         while (current && !seen.has(current.id)) {
-            parts.push(current.name || this.i18n.t('Folder'))
+            parts.push(current.name || this.translate.instant('Folder'))
             seen.add(current.id)
             current = current.parentGroupId ? byId.get(current.parentGroupId) : undefined
         }
@@ -4583,12 +2233,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const all = await readProfileGroups(this.profilesService, this.config)
         const source = all.find(group => group.id === selected.id)
         if (!source?.editable) {
-            this.notices.error(this.i18n.t('The folder is no longer available.'))
+            this.notices.error(this.translate.instant('The folder is no longer available.'))
             return
         }
 
         const candidates: FolderTransferDestination[] = [
-            { id: null, value: 'root', label: this.i18n.t('Top level (no folder)') },
+            { id: null, value: 'root', label: this.translate.instant('Top level (no folder)') },
             ...all.filter(group =>
                 group.editable && !this.insideFolder(group.id, source.id, all),
             ).map(group => ({
@@ -4599,13 +2249,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         ].filter(destination => action === 'copy' || destination.id !== (source.parentGroupId ?? null))
 
         if (!candidates.length) {
-            this.notices.notice(this.i18n.t('No other destination is available.'))
+            this.notices.notice(this.translate.instant('No other destination is available.'))
             return
         }
 
         // Opened inside the zone: this runs after an await on a Tabby API, so
         // outside of it the dialog stayed blank until the next mouse move
-        // (piège #41).
+        //.
         //
         // A move preselects nothing, so a reflex Enter cannot send the folder
         // somewhere. A copy keeps its current parent preselected: the worst a
@@ -4633,7 +2283,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             || !candidates.some(candidate => candidate.id === destinationId)
             || this.insideFolder(destinationId ?? '', current?.id ?? '', fresh)
             || (action === 'move' && destinationId === (current.parentGroupId ?? null))) {
-            this.notices.error(this.i18n.t('The selected folder or destination is no longer available.'))
+            this.notices.error(this.translate.instant('The selected folder or destination is no longer available.'))
             return
         }
 
@@ -4657,11 +2307,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             await this.config.save()
             this.notices.notice(
                 action === 'move'
-                    ? this.i18n.t('Folder "{name}" moved to "{destination}".', {
-                        name: current.name, destination: destination?.name ?? this.i18n.t('Top level (no folder)'),
+                    ? this.translate.instant('Folder "{name}" moved to "{destination}".', {
+                        name: current.name, destination: destination?.name ?? this.translate.instant('Top level (no folder)'),
                     })
-                    : this.i18n.t('Folder "{name}" copied to "{destination}".', {
-                        name: current.name, destination: destination?.name ?? this.i18n.t('Top level (no folder)'),
+                    : this.translate.instant('Folder "{name}" copied to "{destination}".', {
+                        name: current.name, destination: destination?.name ?? this.translate.instant('Top level (no folder)'),
                     }),
             )
         } catch (error) {
@@ -4675,9 +2325,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             console.error('[sidebarPlus] folder transfer failed', error)
             this.notices.error(
                 action === 'move'
-                    ? this.i18n.t('Could not move folder "{name}".', { name: current.name })
-                    : this.i18n.t('Could not copy folder "{name}".', { name: current.name }),
-                this.i18n.t('Some changes may already be saved; check the destination.') + ' ' + String(error),
+                    ? this.translate.instant('Could not move folder "{name}".', { name: current.name })
+                    : this.translate.instant('Could not copy folder "{name}".', { name: current.name }),
+                this.translate.instant('Some changes may already be saved; check the destination.') + ' ' + String(error),
             )
         }
     }
@@ -4685,7 +2335,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** Choose a unique sibling name even when the destination is hidden in this workspace. */
     private groupCopyName (name: string, parentId: string|null, groups: PartialProfileGroup<ProfileGroup>[]): string {
         const taken = new Set(groups.filter(group => (group.parentGroupId ?? null) === parentId).map(group => group.name))
-        const base = this.i18n.t('{name} - Copy', { name })
+        const base = this.translate.instant('{name} - Copy', { name })
         let candidate = base
         for (let n = 2; taken.has(candidate); n++) {
             candidate = `${base} ${n}`
@@ -4720,7 +2370,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             throw new Error('Copying the folder did not generate a new id')
         }
         groupIds.set(original.id, copy.id)
-        this.copyNote(original.id, copy.id)
+        this.annotations.copyNote(original.id, copy.id)
         this.snippets.copy(original.id, copy.id)
 
         for (const profile of original.profiles ?? []) {
@@ -4737,9 +2387,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (!duplicated.id || duplicated.id === profile.id) {
                 throw new Error('Copying a profile did not generate a new id')
             }
-            this.copyNote(profile.id, duplicated.id)
+            this.annotations.copyNote(profile.id, duplicated.id)
             // Tags follow a copy, as they do a duplicated profile.
-            this.setTagsFor(duplicated.id, this.tagsFor(profile.id))
+            this.annotations.setTags(duplicated.id, this.annotations.tagsFor(profile.id))
             if (profile.id) {
                 profileIds.set(profile.id, duplicated.id)
                 this.snippets.copy(profile.id, duplicated.id)
@@ -4787,7 +2437,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /**
      * Move the new id to the top of its target sibling list across workspaces.
-     * Reparenting changes ids; migrateWorkspaceGroupId() has already mapped
+     * Reparenting changes ids; TreeIds.migrateGroup() has already mapped
      * references to the new id, but they still point to the *old* parent.
      * Filtering all order values avoids stale/duplicate placements.
      */
@@ -4873,12 +2523,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // letting this run there would clear the selection on the very click
         // meant to extend it. Tested by attribute rather than by trusting a
         // descendant's stopPropagation(), which does not suppress this
-        // HostListener at all (piège #15).
+        // HostListener at all.
         // .selection-bar is excluded too: it is the readout of the selection,
         // so clicking it must not be what destroys it. Its own ✕ clears
         // explicitly.
         if (!target.closest('[data-profile-row], .selection-bar')) {
-            this.clearSelection()
+            this.selection.clear()
         }
     }
 
@@ -4900,7 +2550,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // Minimal {id, name} object only — see IconPickerModalComponent's
             // applyIcon() for why (never pass contextMenuGroup itself, it
             // carries plugin-computed fields that writeProfileGroup() would
-            // Object.assign() straight into config.yaml, roadmap piège #12).
+            // Object.assign() straight into config.yaml).
             await this.profilesService.writeProfileGroup({ id: this.contextMenuGroup.id, name } as PartialProfileGroup<ProfileGroup>)
         } else {
             return
@@ -4936,7 +2586,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.profileTemplates = perProvider.flatMap(({ provider, builtins }) =>
             builtins.filter(p => p.isTemplate).map(template => ({ provider, template })))
         this.builtinProfileTemplates = perProvider.flatMap(({ provider, builtins }) =>
-            builtins.filter(p => SidebarPlusTreeComponent.isBuiltinFolderProfile(p)).map(template => ({ provider, template })))
+            builtins.filter(p => isBuiltinFolderProfile(p)).map(template => ({ provider, template })))
     }
 
     async pickProfileTemplate (entry: { provider: ProfileProvider<Profile>, template: PartialProfile<Profile> }): Promise<void> {
@@ -4952,7 +2602,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         const modal = openProfileModal(this.modals, base, entry.provider)
         if (!modal) {
-            this.notifications.error(this.i18n.t(PROFILE_MODAL_UNAVAILABLE))
+            this.notifications.error(this.translate.instant(PROFILE_MODAL_UNAVAILABLE))
             return
         }
 
@@ -4976,8 +2626,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // OS-standard, and spelled out in the roadmap: right-clicking *outside*
         // the current selection drops it and opens the plain single-profile
         // menu. Right-clicking inside it leaves the selection alone.
-        if (!this.isProfileSelected(profile)) {
-            this.clearSelection()
+        if (!this.selection.isSelected(profile)) {
+            this.selection.clear()
         }
         this.contextMenuGroup = null
         this.contextMenuProfile = profile
@@ -5010,31 +2660,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// WORKSPACE COLOR (context menu) //////
-    /**
-     * Standard Tabby palette (TAB_COLORS, plugins/tabby-core/utils.ts) minus its own
-     * "No color" entry — that one is offered separately below, as the
-     * "Retirer la couleur" link mirroring clearWorkspaceIcon(), not folded
-     * into the swatch grid. Re-labelled in French: TAB_COLORS' own `name`
-     * fields are wrapped in `_()` for Tabby's own translation extraction and
-     * come through unresolved ("Blue", "Green"...) since this plugin never
-     * calls into that pipeline.
-     */
-    private static readonly WORKSPACE_COLOR_NAMES: Record<string, string> = {
-        '#0275d8': 'Bleu',
-        '#5cb85c': 'Vert',
-        '#f0ad4e': 'Orange',
-        '#613d7c': 'Violet',
-        '#d9534f': 'Rouge',
-        '#ffd500': 'Jaune',
-    }
 
+    /** Tabby's tab palette, its "No color" offered apart as a clear link */
     get workspaceColors (): { name: string, value: string }[] {
         return TAB_COLORS
             .filter(c => c.value !== null)
-            .map(c => ({
-                name: SidebarPlusTreeComponent.WORKSPACE_COLOR_NAMES[c.value as string] ?? c.name,
-                value: c.value as string,
-            }))
+            .map(c => ({ name: this.translate.instant(c.name), value: c.value as string }))
     }
 
     openWorkspaceColorPicker (): void {
@@ -5047,7 +2678,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Same shape as confirmRenameWorkspace()/applyIcon(): find the live
         // entry in the stored array, mutate in place, then reassign the array
-        // itself (piège #23 — a nested in-place mutation alone never persists).
+        // itself (— a nested in-place mutation alone never persists).
         this.config.store.sidebarPlus ??= {}
         const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
         const target = workspaces.find(w => w.id === this.contextMenuWorkspace!.id)
@@ -5088,7 +2719,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * it claimed no public API existed, while `pickProfileTemplate()` opened
      * the very same modal a few hundred lines above. `EditProfileModalComponent`
      * is `@hidden`, which proves nothing about what is exported at runtime
-     * (piège #13), and `src/tabby-settings-augment.d.ts` already declared it.
+     *, and `src/tabby-settings-augment.d.ts` already declared it.
      *
      * That left two callers naming the modal's inputs by hand, which is what
      * `openProfileModal()` (`src/profileModal.ts`) now holds — one place to
@@ -5108,19 +2739,18 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!provider) {
             // tabby-settings throws here. Sending the user somewhere they can
             // finish the job by hand beats a stack trace they never see.
-            this.notifications.error(this.i18n.t('No provider handles "{name}": opening the settings', { name: profile.name }))
+            this.notifications.error(this.translate.instant('No provider handles "{name}": opening the settings', { name: profile.name }))
             this.openProfilesSettingsTab()
             return
         }
 
         // Never the live object: the modal mutates what it is handed, so a
         // cancelled edit would otherwise keep its changes — in the displayed
-        // tree, and in `config.store` for anything reachable from it (piège
-        // #12). tabby-settings and tabby-core's own tree both clone here too,
+        // tree, and in `config.store` for anything reachable from it. tabby-settings and tabby-core's own tree both clone here too,
         // for the same reason.
         const modal = openProfileModal(this.modals, structuredClone(profile), provider)
         if (!modal) {
-            this.notifications.error(this.i18n.t(PROFILE_MODAL_UNAVAILABLE))
+            this.notifications.error(this.translate.instant(PROFILE_MODAL_UNAVAILABLE))
             return
         }
 
@@ -5135,7 +2765,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// PROFILE DUPLICATION (context menu) //////
     /**
-     * "Dupliquer" — a copy of the profile, in the same folder, named
+     * "Duplicate" — a copy of the profile, in the same folder, named
      * "<name> - Copie".
      *
      * `structuredClone()` first, always: `newProfile()` pushes the very object
@@ -5143,7 +2773,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * both entries sharing one `options` object — editing either would silently
      * edit the other. `contextMenuProfile` happens to be detached already
      * (`readProfileGroups()` clones the whole tree), and relying on that is
-     * exactly the kind of assumption piège #12 is made of.
+     * exactly the kind of assumption that once corrupted a config.
      *
      * `isBuiltin`/`isTemplate` are dropped like `pickProfileTemplate()` does: a
      * copy of a provider-contributed profile belongs to the user, and keeping
@@ -5171,11 +2801,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // note is keyed by profile id, and `newProfile()` has just minted a new
         // one — yet duplicating a server to make a variant of it and losing
         // what one had written about it is the wrong default.
-        this.copyNote(profile.id, copy.id)
+        this.annotations.copyNote(profile.id, copy.id)
         // Tags too, for the same reason, and whether or not they are shown,
         // so the copy has them the day they are switched on.
         if (copy.id) {
-            this.setTagsFor(copy.id, this.tagsFor(profile.id))
+            this.annotations.setTags(copy.id, this.annotations.tagsFor(profile.id))
         }
         await this.config.save()
     }
@@ -5196,14 +2826,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      *
      * Read off `rawGroupsSnapshot` rather than `config.store.profiles`: the
      * latter does not hold provider-contributed profiles, and this only has to
-     * be right about what the folder *displays* (piège #74).
+     * be right about what the folder *displays*.
      */
     private copyNameFor (profile: PartialProfile<Profile>): string {
         const siblings = new Set(
             (this.rawGroupsSnapshot.find(g => g.id === (profile.group ?? 'ungrouped'))?.profiles ?? [])
                 .map(p => p.name),
         )
-        const base = this.i18n.t('{name} - Copy', { name: profile.name ?? '' })
+        const base = this.translate.instant('{name} - Copy', { name: profile.name ?? '' })
         if (!siblings.has(base)) {
             return base
         }
@@ -5214,28 +2844,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return `${base} ${n}`
     }
 
-    ////// NOTES //////
-    /**
-     * The memo of a profile or folder, empty when there is none.
-     *
-     * Not inherited, unlike the snippet maps that sit beside it in the config:
-     * a folder's note repeated on each of its profiles would be noise, so a
-     * folder's note belongs to the folder and shows on its own row.
-     */
-    noteFor (id: string|undefined): string {
-        return id ? (this.config.store.sidebarPlus?.profileNotes?.[id] ?? '') : ''
-    }
-
-    /**
-     * Whether a badge is due on this row.
-     *
-     * Gated on the block rather than on the text alone: switching notes off has
-     * to take the badges with it, and the note itself survives untouched for
-     * when it comes back on.
-     */
-    hasNote (id: string|undefined): boolean {
-        return this.showNotes && !!this.noteFor(id)
-    }
+    ////// NOTES AND TAGS //////
 
     async openNoteModal (): Promise<void> {
         const id = this.contextMenuProfile?.id ?? this.contextMenuGroup?.id
@@ -5244,103 +2853,15 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!id) {
             return
         }
-        const modal = this.modals.open(NoteModal, { targetName: name, text: this.noteFor(id) }, { size: 'lg' })
+        const modal = this.modals.open(NoteModal, { targetName: name, text: this.annotations.noteFor(id) }, { size: 'lg' })
         const text = await modal.result.catch(() => null) as string|null
         if (text === null) {
             return
         }
-        this.config.store.sidebarPlus ??= {}
-        // Rebuilt and reassigned rather than mutated in place (piège #23), and
-        // an emptied note leaves no key behind rather than an empty string
-        // nobody can tell from "never written".
-        const all: Record<string, string> = { ...(this.config.store.sidebarPlus.profileNotes ?? {}) }
-        if (text.trim()) {
-            all[id] = text
-        } else {
-            delete all[id]
-        }
-        this.config.store.sidebarPlus.profileNotes = all
+        this.annotations.setNote(id, text)
         await this.config.save()
     }
 
-    /** Puts the same note on a second id, leaving the first alone — used when a profile is duplicated. */
-    private copyNote (fromId: string|undefined, toId: string|undefined): void {
-        const text = this.noteFor(fromId)
-        if (!text || !toId) {
-            return
-        }
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.profileNotes = {
-            ...(this.config.store.sidebarPlus.profileNotes ?? {}),
-            [toId]: text,
-        }
-    }
-
-    /** Files a pasted note under the id a pasted profile has just received. Does not save, the caller does. */
-    private fileNote (id: string, text: string): void {
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.profileNotes = {
-            ...(this.config.store.sidebarPlus.profileNotes ?? {}),
-            [id]: text,
-        }
-    }
-
-    /** Carries a note over when a folder is given a new id, or drops it when an entry is deleted. */
-    private moveNote (oldId: string, newId: string|null): void {
-        this.config.store.sidebarPlus ??= {}
-        const all: Record<string, string> = { ...(this.config.store.sidebarPlus.profileNotes ?? {}) }
-        if (!(oldId in all)) {
-            return
-        }
-        if (newId) {
-            all[newId] = all[oldId]
-        }
-        delete all[oldId]
-        this.config.store.sidebarPlus.profileNotes = all
-    }
-
-    ////// TAGS //////
-    /**
-     * The tags stored for a profile, shown or not.
-     *
-     * For the search, the menu and the modal, never for the rows, which read
-     * `tagPills` (piège #54).
-     */
-    tagsFor (id: string|undefined): string[] {
-        return id ? cleanTags(this.config.store.sidebarPlus?.profileTags?.[id]) : []
-    }
-
-    /** Whether the menu says "edit" rather than "add". Read from the menu only, not per row. */
-    hasTags (id: string|undefined): boolean {
-        return this.tagsFor(id).length > 0
-    }
-
-    /** Recomputes the pills of every row, from the config. Cheap enough to run on each config change. */
-    private refreshTagPills (): void {
-        this.tagPills = buildTagPills(this.config.store.sidebarPlus?.profileTags, this.showTags)
-    }
-
-    /**
-     * Replaces the tags of one id, and drops its key when the list is empty,
-     * so an emptied profile leaves nothing behind. Does not save, the caller
-     * does, like copyNote() and moveNote().
-     */
-    private setTagsFor (id: string, tags: string[]): void {
-        this.config.store.sidebarPlus ??= {}
-        const current = this.config.store.sidebarPlus.profileTags ?? {}
-        const clean = cleanTags(tags)
-        if (!clean.length && !(id in current)) {
-            return
-        }
-        // Rebuilt and reassigned rather than mutated in place (piège #23).
-        const all: Record<string, string[]> = { ...current }
-        if (clean.length) {
-            all[id] = clean
-        } else {
-            delete all[id]
-        }
-        this.config.store.sidebarPlus.profileTags = all
-    }
 
     async openTagsModal (): Promise<void> {
         const profile = this.contextMenuProfile
@@ -5348,19 +2869,19 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!profile?.id) {
             return
         }
-        const modal = this.modals.open(TagsModal, { targetName: profile.name ?? '', text: this.tagsFor(profile.id).join(', ') })
+        const modal = this.modals.open(TagsModal, { targetName: profile.name ?? '', text: this.annotations.tagsFor(profile.id).join(', ') })
         const text = await modal.result.catch(() => null) as string|null
         if (text === null) {
             return
         }
-        this.setTagsFor(profile.id, parseTagsInput(text))
+        this.annotations.setTags(profile.id, parseTagsInput(text))
         // config.changed$ then rebuilds the pills and the view, search included.
         await this.config.save()
     }
 
     ////// GROUP SHARING (context menu) //////
     /**
-     * "Copier la structure (JSON)" and "Copier sans les identifiants".
+     * "Copy the structure (JSON)" and "Copy without credentials".
      *
      * Two entries rather than one setting: the level belongs to the gesture,
      * not to a preference — the same folder goes to one's other machine whole
@@ -5380,23 +2901,23 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Tags and notes leave only while they are shown, because what the
         // user cannot see in the sidebar should not end up in a colleague's.
         const payload = buildPayload(group, this.rawGroupsSnapshot, level,
-            this.showTags ? this.config.store.sidebarPlus?.profileTags ?? {} : {},
-            this.showNotes ? this.config.store.sidebarPlus?.profileNotes ?? {} : {})
+            this.settings.showTags ? this.config.store.sidebarPlus?.profileTags ?? {} : {},
+            this.settings.showNotes ? this.config.store.sidebarPlus?.profileNotes ?? {} : {})
         this.platform.setClipboard({ text: JSON.stringify(payload, null, 2) })
 
         const { folders, profiles } = countPayload(payload.group)
         const purged = this.describePurgeText(payload.removed)
         this.notices.notice(
-            this.i18n.t(
+            this.translate.instant(
                 'Folder "{name}" copied: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.',
                 { name: group.name ?? '', folders, profiles },
             ),
-            purged ? this.i18n.t('Removed: {purged}.', { purged }) : undefined,
+            purged ? this.translate.instant('Removed: {purged}.', { purged }) : undefined,
         )
     }
 
     /**
-     * "Coller le groupe", from the right-click on empty sidebar space.
+     * "Paste the folder", from the right-click on empty sidebar space.
      *
      * At the root only, which is where the roadmap put it. Pasting *into* a
      * folder is the same code with a different parent, but the folder menu
@@ -5411,18 +2932,18 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
         const { payload, error } = parsePayload(await this.platform.readClipboard())
         if (!payload) {
-            this.notices.error(error ? this.tMsg(error) : this.i18n.t('The clipboard does not hold a shared folder.'))
+            this.notices.error(error ? this.tMsg(error) : this.translate.instant('The clipboard does not hold a shared folder.'))
             return
         }
 
-        const name = payload.group.name?.trim() || this.i18n.t('Pasted folder')
+        const name = payload.group.name?.trim() || this.translate.instant('Pasted folder')
         const { folders, profiles } = countPayload(payload.group)
         const purged = this.describePurgeText(payload.removed)
 
         // Against the root folders as *displayed*, from the unfiltered
         // snapshot: a folder hidden in the active workspace still occupies its
         // name, and colliding with something invisible is worse than colliding
-        // with something one can see (piège #74).
+        // with something one can see.
         const collision = this.rawGroupsSnapshot.find(g => !g.parentGroupId && g.name === name)
         let target: string|null = null
         let finalName = name
@@ -5455,13 +2976,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // on a double-click much later.
         const unknown = created.types.filter(t => !this.profileProviders.some(p => p.id === t))
         this.notices.notice(
-            this.i18n.t(
+            this.translate.instant(
                 'Folder "{name}" pasted: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.',
                 { name: finalName, folders: created.folders, profiles: created.profiles },
             ),
             [
-                purged ? this.i18n.t('Removed at export: {purged}. To be re-entered.', { purged }) : '',
-                unknown.length ? this.i18n.t(
+                purged ? this.translate.instant('Removed at export: {purged}. To be re-entered.', { purged }) : '',
+                unknown.length ? this.translate.instant(
                     '{count, plural, one {Profile type not installed} other {Profile types not installed}}: {list}.',
                     { count: unknown.length, list: [...new Set(unknown)].join(', ') },
                 ) : '',
@@ -5475,8 +2996,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // what it claimed.
         if (!isEmptyReport(payload.strippedOnImport)) {
             this.notices.error(
-                this.i18n.t('This JSON still carried secrets its own header declared removed.'),
-                this.i18n.t('Removed at paste: {purged}.', { purged: this.describePurgeText(payload.strippedOnImport!) }),
+                this.translate.instant('This JSON still carried secrets its own header declared removed.'),
+                this.translate.instant('Removed at paste: {purged}.', { purged: this.describePurgeText(payload.strippedOnImport!) }),
             )
         }
     }
@@ -5521,7 +3042,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // `config.store.profiles` is the plugin's own object, never one
             // parsed off the clipboard. `newProfile()` mints the id.
             const profile = {
-                name: shape.name || 'Profil',
+                name: shape.name || this.translate.instant('Profile'),
                 type: shape.type,
                 icon: shape.icon,
                 color: shape.color,
@@ -5533,10 +3054,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // Filed under the id newProfile() has just minted. Stored even
             // with tags switched off, like any tag, and simply not shown.
             if (shape.tags?.length && profile.id) {
-                this.setTagsFor(profile.id, shape.tags)
+                this.annotations.setTags(profile.id, shape.tags)
             }
             if (shape.note && profile.id) {
-                this.fileNote(profile.id, shape.note)
+                this.annotations.setNote(profile.id, shape.note)
             }
             profiles++
             if (shape.type) {
@@ -5545,7 +3066,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
 
         for (const child of shared.children) {
-            const sub = await this.applySharedGroup(child, child.name?.trim() || this.i18n.t('Folder'), null, groupId)
+            const sub = await this.applySharedGroup(child, child.name?.trim() || this.translate.instant('Folder'), null, groupId)
             folders += sub.folders
             profiles += sub.profiles
             types.push(...sub.types)
@@ -5563,7 +3084,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     private rootGroupCopyName (name: string): string {
         const taken = new Set(this.rawGroupsSnapshot.filter(g => !g.parentGroupId).map(g => g.name))
-        const base = this.i18n.t('{name} - Copy', { name })
+        const base = this.translate.instant('{name} - Copy', { name })
         if (!taken.has(base)) {
             return base
         }
@@ -5623,8 +3144,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const { text, missing } = this.snippets.expand(snippet, chain, profile)
         if (missing.length) {
             this.notices.error(
-                this.i18n.t('"{name}" expects a value', { name: snippet.name }),
-                this.i18n.t('{list}: to fill in under "Snippets".', { list: missing.map(name => `{{${name}}}`).join(', ') }),
+                this.translate.instant('"{name}" expects a value', { name: snippet.name }),
+                this.translate.instant('{list}: to fill in under "Snippets".', { list: missing.map(name => `{{${name}}}`).join(', ') }),
             )
             return
         }
@@ -5632,13 +3153,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         let tab = this.terminalTabForProfile(profile)
         if (!tab) {
             if (!autoLaunch) {
-                this.notices.notice(this.i18n.t('"{name}" has no open session', { name: profile.name }))
+                this.notices.notice(this.translate.instant('"{name}" has no open session', { name: profile.name }))
                 return
             }
             await this.launchProfile(profile)
             tab = await this.waitForTerminalTab(profile)
             if (!tab) {
-                this.notices.error(this.i18n.t('The session of "{name}" did not open', { name: profile.name }))
+                this.notices.error(this.translate.instant('The session of "{name}" did not open', { name: profile.name }))
                 return
             }
             // Only on a session this click just opened: an already-open one has
@@ -5651,7 +3172,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Brought to the front before anything is written: in the default
         // "type it, don't run it" mode the command sits at the prompt waiting
-        // for the user's Entrée, and a prompt they cannot see is worse than no
+        // for the user's Enter, and a prompt they cannot see is worse than no
         // snippet at all.
         focusTab(this.app, tab)
         tab.sendInput(execute ? `${text}\n` : text)
@@ -5660,14 +3181,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * Any terminal tab currently backed by this profile — SSH or not.
      *
-     * Deliberately wider than `connectedTabForProfile()`, which answers the
+     * Deliberately wider than `ActiveSessionsModel.liveTabFor()`, which answers the
      * same question for tunnels and has to stay SSH-only. What a snippet needs
      * is something that can be typed into, i.e. a `BaseTerminalTabComponent`,
      * so a local profile gets snippets too.
      *
      * `instanceof` is safe on this class where it is not on `SSHTabComponent`:
      * Tabby's plugin loader caches `tabby-terminal`, so only one copy of it is
-     * ever loaded (piège #34 is about `tabby-ssh`, which it does not cache).
+     * ever loaded (is about `tabby-ssh`, which it does not cache).
      * `hotkeys.ts` already leans on the same test.
      */
     private terminalTabForProfile (profile: PartialProfile<Profile>): BaseTerminalTabComponent<any>|null {
@@ -5748,21 +3269,21 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (childCount || profileCount) {
             const reasons: string[] = []
             if (childCount) {
-                reasons.push(this.i18n.t('{count, plural, one {# subfolder} other {# subfolders}}', { count: childCount }))
+                reasons.push(this.translate.instant('{count, plural, one {# subfolder} other {# subfolders}}', { count: childCount }))
             }
             if (profileCount) {
-                reasons.push(this.i18n.t('{count, plural, one {# profile} other {# profiles}}', { count: profileCount }))
+                reasons.push(this.translate.instant('{count, plural, one {# profile} other {# profiles}}', { count: profileCount }))
             }
             // Said explicitly when the folder looks empty on screen: otherwise
             // the refusal reads as a bug rather than as a warning.
             const visible = (group.children?.length ?? 0) + (group.profiles?.length ?? 0)
             const hint = visible === 0
-                ? ' ' + this.i18n.t('This content is hidden in the workspace "{name}".', { name: this.activeWorkspace?.name ?? this.i18n.t('current') })
+                ? ' ' + this.translate.instant('This content is hidden in the workspace "{name}".', { name: this.activeWorkspace?.name ?? this.translate.instant('current') })
                 : ''
             this.notifications.error(
-                this.i18n.t('Cannot delete "{name}"', { name: group.name }),
-                this.i18n.t('This folder still contains {reasons}.{hint} Empty it first.', {
-                    reasons: reasons.length === 2 ? this.i18n.t('{a} and {b}', { a: reasons[0], b: reasons[1] }) : reasons[0],
+                this.translate.instant('Cannot delete "{name}"', { name: group.name }),
+                this.translate.instant('This folder still contains {reasons}.{hint} Empty it first.', {
+                    reasons: reasons.length === 2 ? this.translate.instant('{a} and {b}', { a: reasons[0], b: reasons[1] }) : reasons[0],
                     hint,
                 }),
             )
@@ -5770,7 +3291,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         await this.profilesService.deleteProfileGroup(group)
-        this.forgetDeletedId('group', group.id)
+        this.ids.forget('group', group.id)
         this.config.save()
         this.closeContextMenu()
     }
@@ -5783,7 +3304,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     async deleteProfile (profile: PartialProfile<Profile>): Promise<void> {
         await this.profilesService.deleteProfile(profile)
         if (profile.id) {
-            this.forgetDeletedId('profile', profile.id)
+            this.ids.forget('profile', profile.id)
         }
         await this.config.save()
         this.closeContextMenu()

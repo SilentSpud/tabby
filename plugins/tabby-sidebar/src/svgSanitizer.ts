@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { _ } from 'tabby-core'
 import { TranslatableMessage } from './i18nMessage'
 
 const ALLOWED_TAGS = ['svg', 'g', 'path', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'rect']
@@ -29,8 +30,7 @@ export interface SvgSanitizeResult {
  * `FastHtmlBindDirective`, which does a raw `element.innerHTML = value` in
  * TypeScript — this bypasses Angular's DomSanitizer entirely (that only ever
  * runs on template `[innerHTML]` bindings, not on an imperative DOM
- * assignment), and nothing sanitizes upstream (see roadmap item 2 / piège
- * #13). So this plugin never stores or displays a user-supplied SVG string
+ * assignment), and nothing sanitizes upstream . So this plugin never stores or displays a user-supplied SVG string
  * as-is. Uses DOMPurify (Cure53, MIT/Apache-2.0, widely audited) rather than
  * a hand-rolled parser — writing our own XSS sanitizer is exactly the kind
  * of security-critical code better delegated to a maintained, reviewed
@@ -42,17 +42,17 @@ export interface SvgSanitizeResult {
 export function sanitizeSvgIcon (raw: string): SvgSanitizeResult {
     const text = raw.trim()
     if (!text) {
-        return { ok: false, error: { message: 'The SVG is empty.' } }
+        return { ok: false, error: { message: _('The SVG is empty.') } }
     }
     if (text.length > MAX_LENGTH) {
-        return { ok: false, error: { message: 'SVG too large (limit: {limit} characters).', params: { limit: MAX_LENGTH } } }
+        return { ok: false, error: { message: _('SVG too large (limit: {limit} characters).'), params: { limit: MAX_LENGTH } } }
     }
 
     const clean = DOMPurify.sanitize(text, { USE_PROFILES: { svg: true }, ALLOWED_TAGS, ALLOWED_ATTR }).trim()
     const removedCount = DOMPurify.removed.length
 
     if (!clean) {
-        return { ok: false, error: { message: 'Invalid SVG, or entirely rejected by sanitisation.' } }
+        return { ok: false, error: { message: _('Invalid SVG, or entirely rejected by sanitisation.') } }
     }
 
     // DOMPurify.sanitize() returns a serialized fragment, not a validated
@@ -61,12 +61,12 @@ export function sanitizeSvgIcon (raw: string): SvgSanitizeResult {
     // sibling roots, e.g. an injected second <svg>, fails XML parsing here).
     const doc = new DOMParser().parseFromString(clean, 'image/svg+xml')
     if (doc.querySelector('parsererror') || doc.documentElement?.tagName.toLowerCase() !== 'svg') {
-        return { ok: false, error: { message: 'The root must be a single <svg> tag.' } }
+        return { ok: false, error: { message: _('The root must be a single <svg> tag.') } }
     }
 
     return {
         ok: true,
         svg: clean,
-        warning: removedCount > 0 ? { message: '{count} disallowed element(s) or attribute(s) removed.', params: { count: removedCount } } : undefined,
+        warning: removedCount > 0 ? { message: _('{count} disallowed element(s) or attribute(s) removed.'), params: { count: removedCount } } : undefined,
     }
 }

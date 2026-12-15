@@ -9,7 +9,7 @@ import { noteIdentityMismatch } from './hostCompat'
  * `tabby-ssh` in the plugin's `node_modules` gives homonym classes that are not
  * the same objects, so this test goes false for tabs that plainly are SSH tabs
  * — silently, forever, taking the active sessions list, the SFTP view and the
- * tunnels with it (piège #34). The class name still matches in that state, and
+ * tunnels with it. The class name still matches in that state, and
  * that disagreement is the only thing that can be observed from here.
  *
  * `constructor.name` survives Tabby's production build: its bundle is minified
@@ -23,9 +23,9 @@ export function isSSHTab (tab: BaseTabComponent): tab is SSHTabComponent {
     }
     if (tab?.constructor?.name === 'SSHTabComponent' && noteIdentityMismatch('SSHTabComponent')) {
         console.warn(
-            '[tabby-sidebar] Un onglet SSHTabComponent ne passe pas son `instanceof` : ' +
-            'deux copies de tabby-ssh sont chargées (voir AI-CONTEXT, piège #34). ' +
-            'Sessions actives, SFTP et tunnels resteront vides.',
+            '[tabby-sidebar] An SSHTabComponent tab fails its `instanceof`: ' +
+            'two copies of tabby-ssh are loaded. ' +
+            'Active sessions and tunnels will stay empty.',
         )
     }
     return false
@@ -47,7 +47,7 @@ export function getAllOpenTabs (app: AppService): BaseTabComponent[] {
 /**
  * Whether an SSH tab still holds a session that can serve anything.
  *
- * Both halves are needed, and piège #37 is why.
+ * Both halves are needed.
  *
  * `sshSession` is the SSH *transport*: reference-counted for multiplexing, it
  * carries the SFTP channel and deliberately outlives the shell. Worse, its

@@ -3,10 +3,11 @@ import type { JSX } from '@solidjs/web'
 import {
     AppChromeService, Badge, Button, Collapsible, CollapsibleChevron, CollapsibleContent, CollapsibleTrigger, ConfirmDialog,
     ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent,
-    ContextMenuSubTrigger, Dropdown, Input, PointContextMenu, PointPopover, Resizable, ResizableHandle, ResizablePanel, createResizableController, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, cn, dragState, draggable, dropList, useInjector, useTranslate,
+    ContextMenuSubTrigger, Dropdown, Input, PointContextMenu, PointPopover, Resizable, ResizableHandle, ResizablePanel, createResizableController, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, cn, dragState, draggable, dropList, useInjector, useSubscription, useTranslate, TranslateService,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
+import { configuredTunnelCount } from './tree/activeSessions'
 import { ProfileIcon } from './profileIcon'
 import { dragPreview, toCdkDragDrop } from './dragDrop'
 import { SidebarPlusTransfers, setTransfersCollapsed, transfersCollapsed } from './transfers.component.tsx'
@@ -43,6 +44,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const ctrl = injector.instantiate(SidebarPlusTreeComponent)
     const t = useTranslate()
     props.api?.(ctrl)
+    // The controller translates with `instant()`: re-read it when the language changes
+    useSubscription(injector.get(TranslateService).onLangChange, () => ctrl.onLanguageChanged())
 
     /** A plain array reached through the controller, re-read on every change (in-place mutations included). */
     const list = <T,>(arr: T[]|null|undefined): T[] => {
@@ -59,7 +62,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     // traffic lights itself, the tab bar drops its own inset (was a
     // `body:has(...)` CSS rule).
     const chrome = injector.get(AppChromeService)
-    createEffect(() => ctrl.macInset && ctrl.hiddenAttr === null, owns => {
+    createEffect(() => ctrl.settings.macInset && !ctrl.layout.hidden, owns => {
         chrome.claimCorner('top-left', 'sidebar-plus-tree', owns)
     })
     onCleanup(() => chrome.claimCorner('top-left', 'sidebar-plus-tree', false))
@@ -115,8 +118,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         disabled: () => !ctrl.w(group).editable || ctrl.filtering,
         previewClass: 'sidebar-plus-drag-preview',
         preview: () => dragPreview('group-drag-preview', icon(group), group.color, groupName(group)),
-        onDragStart: () => ctrl.onGroupDragStarted(group as any),
-        onDragEnd: () => ctrl.onGroupDragEnded(),
+        onDragStart: () => ctrl.drag.groupDragStarted(group as any),
+        onDragEnd: () => ctrl.drag.groupDragEnded(),
     })
 
     const groupList = (data: () => Group[], parent: () => string|null) => dropList({
@@ -172,12 +175,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     function ProfileRow (rowProps: { profile: PartialProfile<Profile>, group: Group, depth: number }): JSX.Element {
         const profile = rowProps.profile
         const group = rowProps.group
-        const status = () => ctrl.getProfileStatus(profile)
+        const status = () => ctrl.sessions.statusOf(profile)
         return <TreeItem value={profileValue(group, profile)} label={profile.name ?? ''}><TreeItemLabel
             class={cn('tree-item', {
-                selected: ctrl.isProfileSelected(profile),
+                selected: ctrl.selection.isSelected(profile),
                 'keyboard-active': profile.id === ctrl.keyboardProfileId && group.id === ctrl.keyboardGroupId,
-                'drag-hidden': ctrl.isHiddenWhileDragging(profile),
+                'drag-hidden': ctrl.drag.isHiddenWhileDragging(profile),
             })}
             ref={draggable({
                 data: profile,
@@ -185,17 +188,17 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 previewClass: 'sidebar-plus-drag-preview',
                 preview: () => dragPreview(
                     'profile-drag-preview', profile.icon, profile.color, profile.name ?? '',
-                    ctrl.selectedProfileIds.size > 1 && ctrl.isProfileSelected(profile) ? ctrl.selectedProfileIds.size - 1 : undefined,
+                    ctrl.selection.size > 1 && ctrl.selection.isSelected(profile) ? ctrl.selection.size - 1 : undefined,
                 ),
-                onDragStart: () => ctrl.onProfileDragStarted(profile),
-                onDragEnd: () => ctrl.onProfileDragEnded(),
+                onDragStart: () => ctrl.drag.profileDragStarted(profile),
+                onDragEnd: () => ctrl.drag.profileDragEnded(),
             })}
             data-profile-row='1'
             data-profile-id={profile.id}
-            onClick={e => ctrl.onProfileClick(profile, group, e)}
+            onClick={e => ctrl.selection.click(profile, group, e)}
             onDblClick={() => void ctrl.launchProfile(profile)}
             onContextMenu={e => ctrl.onProfileContextMenu(e, profile)}
-            style={{ 'padding-left': px((rowProps.depth + 2) * ctrl.indentStep) }}
+            style={{ 'padding-left': px((rowProps.depth + 2) * ctrl.settings.indentStep) }}
         >
             <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={ctrl.w(profile).icon} color={profile.color} /></div>
             <span
@@ -203,7 +206,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 title={status() === 'connected' ? t('Connected') : status() === 'error' ? t('Disconnected') : t('No session')}
             />
             <span class='tw:ms-2 no-wrap item-name' title={ctrl.w(profile).name}>{profile.name}</span>
-            <Show when={ctrl.tagPills.get(profile.id ?? '')}>{pills =>
+            <Show when={ctrl.annotations.tagPills().get(profile.id ?? '')}>{pills =>
                 <div class='profile-tags tw:ms-1'>
                     <For each={pills()}>{pill =>
                         <Badge variant='outline' class='profile-tag' title={pill.text} style={{ '--sidebar-plus-tag-hue': String(pill.hue) }}>{pill.text}</Badge>
@@ -211,24 +214,18 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             }</Show>
             <Show when={ctrl.isFavorite(profile)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
-            <Show when={ctrl.hasNote(profile.id)}>
-                <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.noteFor(profile.id)} />
+            <Show when={ctrl.annotations.hasNote(profile.id)}>
+                <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.annotations.noteFor(profile.id)} />
             </Show>
-            <Show when={ctrl.tunnelCount(profile)}>
-                <Badge variant='outline' class='tunnel-badge tw:ms-1' title={t('{count} tunnel(s) mounted on this session', { count: ctrl.tunnelCount(profile) })}>
+            <Show when={ctrl.sessions.tunnelCount(profile)}>
+                <Badge variant='outline' class='tunnel-badge tw:ms-1' title={t('{count} tunnel(s) mounted on this session', { count: ctrl.sessions.tunnelCount(profile) })}>
                     <span class='nf nf-fa-link' />
                 </Badge>
             </Show>
-            <Show when={!ctrl.tunnelCount(profile) && ctrl.configuredTunnelCount(profile)}>
-                <Badge variant='outline' class='tunnel-badge tunnel-badge-idle tw:ms-1' title={t('{count} tunnel(s) configured: mounted when the session launches', { count: ctrl.configuredTunnelCount(profile) })}>
+            <Show when={!ctrl.sessions.tunnelCount(profile) && configuredTunnelCount(profile)}>
+                <Badge variant='outline' class='tunnel-badge tunnel-badge-idle tw:ms-1' title={t('{count} tunnel(s) configured: mounted when the session launches', { count: configuredTunnelCount(profile) })}>
                     <span class='nf nf-fa-link' />
                 </Badge>
-            </Show>
-            <Show when={ctrl.transferActivity(profile)?.up}>
-                <div class='transfer-activity tw:ms-1' title={t('Upload in progress')}><div class='nf nf-fw nf-fa-arrow_up' /></div>
-            </Show>
-            <Show when={ctrl.transferActivity(profile)?.down}>
-                <div class='transfer-activity tw:ms-1' title={t('Download in progress')}><div class='nf nf-fw nf-fa-arrow_down' /></div>
             </Show>
             {/* Out of the tab order: the tree's arrow keys own focus, Enter launches */}
             <div class='actions'>
@@ -249,17 +246,17 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         const depth = nodeProps.depth
         return <TreeItem value={groupValue(group)} label={groupName(ctrl.w(group))}>
             <TreeItemLabel
-                class={cn('tree-item', { 'sidebar-plus-nest-target': ctrl.isNestTarget(group as any) })}
+                class={cn('tree-item', { 'sidebar-plus-nest-target': ctrl.drag.isNestTarget(group as any) })}
                 data-group-id={group.id}
                 onContextMenu={e => ctrl.onGroupContextMenu(e, group as any)}
-                style={{ 'padding-left': px(depth * ctrl.indentStep) }}
+                style={{ 'padding-left': px(depth * ctrl.settings.indentStep) }}
             >
                 <TreeItemIndicator class='fw-20' />
                 <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={icon(ctrl.w(group))} color={group.color} /></div>
                 <span class='tw:ms-2 tw:me-auto item-name' title={ctrl.w(group).name}>{groupName(ctrl.w(group))}</span>
                 <Show when={ctrl.isFavoriteGroup(group)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
-                <Show when={ctrl.hasNote(group.id)}>
-                    <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.noteFor(group.id)} />
+                <Show when={ctrl.annotations.hasNote(group.id)}>
+                    <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.annotations.noteFor(group.id)} />
                 </Show>
             </TreeItemLabel>
             {/* Kept mounted (hidden) while collapsed, so a collapsed folder is still a drop target */}
@@ -271,8 +268,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     group: PROFILES_DND,
                     data: () => group.profiles ?? [],
                     onDrop: e => void ctrl.onProfileDrop(toCdkDragDrop(e) as any, group),
-                    onEnter: () => ctrl.onProfileListEntered(group as any),
-                    onExit: () => ctrl.onProfileListExited(group as any),
+                    onEnter: () => ctrl.drag.listEntered(group as any),
+                    onExit: () => ctrl.drag.listExited(group as any),
                     overClass: 'cdk-drop-list-dragging-over',
                 })}
             >
@@ -315,7 +312,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const MoveSelectionHere = (p: { group: Group }): JSX.Element =>
         <ContextMenuItem onSelect={() => void ctrl.moveSelectionToGroup(p.group)}>
             <MenuIcon class='nf-fa-arrow_right_to_bracket' />
-            {t('Move the selection here ({count})', { count: ctrl.selectedProfileIds.size })}
+            {t('Move the selection here ({count})', { count: ctrl.selection.size })}
         </ContextMenuItem>
 
     const TemplateItem = (p: { entry: SidebarPlusTreeComponent['profileTemplates'][number] }): JSX.Element =>
@@ -348,7 +345,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const MoreTrigger = (): JSX.Element =>
         <ContextMenuSubTrigger><MenuIcon class='nf-fa-ellipsis' />{t('More')}</ContextMenuSubTrigger>
 
-    const SnippetsEntry = (): JSX.Element => <Show when={ctrl.showSnippets}>
+    const SnippetsEntry = (): JSX.Element => <Show when={ctrl.settings.showSnippets}>
         <ContextMenuItem onSelect={() => void ctrl.openSnippetsModal()}>
             <MenuIcon class='nf-fa-terminal' />Snippets...
         </ContextMenuItem>
@@ -447,22 +444,22 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const transfers = injector.get(SidebarPlusTransfersService)
     const blocks: Record<BlockId, { shown: () => boolean, collapsed: () => boolean, toggle: () => void }> = {
         sessions: {
-            shown: () => !!(ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)),
-            collapsed: () => ctrl.activeSessionsCollapsed,
-            toggle: () => ctrl.toggleActiveSessions(),
+            shown: () => !!(ctrl.settings.showActiveSessions && (ctrl.sessions.activeSessions().length || ctrl.sessions.tunnelSessionRows().length)),
+            collapsed: () => ctrl.sessions.sessionsCollapsed(),
+            toggle: () => ctrl.sessions.toggleSessions(),
         },
         tunnels: {
-            shown: () => !!(ctrl.showTunnels && ctrl.activeTunnels.length),
-            collapsed: () => ctrl.activeTunnelsCollapsed,
-            toggle: () => ctrl.toggleActiveTunnels(),
+            shown: () => !!(ctrl.settings.showTunnels && ctrl.sessions.activeTunnels().length),
+            collapsed: () => ctrl.sessions.tunnelsCollapsed(),
+            toggle: () => ctrl.sessions.toggleTunnels(),
         },
         recent: {
-            shown: () => !!(ctrl.showRecentProfiles && ctrl.recentProfiles.length),
-            collapsed: () => ctrl.recentProfilesCollapsed,
-            toggle: () => ctrl.toggleRecentProfiles(),
+            shown: () => !!(ctrl.settings.showRecentProfiles && ctrl.recentProfiles.length),
+            collapsed: () => ctrl.recent.collapsed(),
+            toggle: () => ctrl.recent.toggle(),
         },
         transfers: {
-            shown: () => !!(ctrl.showTransfers && transfers.entries.length),
+            shown: () => !!(ctrl.settings.showTransfers && transfers.entries.length),
             collapsed: transfersCollapsed,
             toggle: () => setTransfersCollapsed(!transfersCollapsed()),
         },
@@ -547,42 +544,42 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         }
     }
 
-    const collapseButton = () => <Button variant='ghost' size='sm' class='filter-bar-toggle sidebar-plus-collapse' onClick={() => ctrl.collapseSidebar()} title={t('Collapse the sidebar')} aria-label={t('Collapse the sidebar')}>
+    const collapseButton = () => <Button variant='ghost' size='sm' class='filter-bar-toggle sidebar-plus-collapse' onClick={() => ctrl.layout.setMode('collapsed')} title={t('Collapse the sidebar')} aria-label={t('Collapse the sidebar')}>
         <div class='nf nf-fw nf-fa-angles_left' />
     </Button>
 
     return <>
-    <Show when={ctrl.collapsed}>
-        <div class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.macInset }]}>
-            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-expand' onClick={() => ctrl.expandSidebar()} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
+    <Show when={ctrl.layout.collapsed}>
+        <div class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.settings.macInset }]}>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-expand' onClick={() => ctrl.layout.setMode('shown')} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
                 <div class='nf nf-fw nf-fa-angles_right' />
             </button>
-            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-hide' onClick={() => ctrl.hideSidebar()} title={t('Hide the sidebar')} aria-label={t('Hide the sidebar')}>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-hide' onClick={() => ctrl.layout.setMode('hidden')} title={t('Hide the sidebar')} aria-label={t('Hide the sidebar')}>
                 <div class='nf nf-fw nf-fa-eye_slash' />
             </button>
         </div>
     </Show>
     <div
         class={['sidebar-plus-tree-host', {
-            'sidebar-plus-compact-rows': ctrl.compactRows,
-            'sidebar-plus-wrap-names': ctrl.wrapNames,
-            'sidebar-plus-wrap-unlimited': ctrl.wrapNamesUnlimited,
-            'sidebar-plus-mac-inset': ctrl.macInset,
+            'sidebar-plus-compact-rows': ctrl.settings.compactRows,
+            'sidebar-plus-wrap-names': ctrl.settings.wrapNames,
+            'sidebar-plus-wrap-unlimited': ctrl.settings.wrapNamesUnlimited,
+            'sidebar-plus-mac-inset': ctrl.settings.macInset,
         }]}
-        hidden={ctrl.hiddenAttr === null ? undefined : true}
-        style={{ width: px(ctrl.panelWidth) }}
+        hidden={ctrl.layout.hidden ? true : undefined}
+        style={{ width: px(ctrl.layout.width()) }}
     >
         <div class='tw:p-2 sidebar-plus-content tw:flex tw:flex-col'>
 
-            <Show when={ctrl.showActiveToggle || (ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'tabs')}>
+            <Show when={ctrl.settings.showActiveToggle || (ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'tabs')}>
                 <div class='workspace-bar tw:flex tw:items-center tw:flex-wrap'>
-                    <Show when={ctrl.showActiveToggle}>
+                    <Show when={ctrl.settings.showActiveToggle}>
                         <button type='button' class={['sidebar-plus-plain workspace-tab workspace-tab-active-only', { active: ctrl.activeOnly }]} aria-pressed={ctrl.activeOnly ? 'true' : 'false'} onClick={() => ctrl.toggleActiveOnly()} title={t('Only the profiles with an open tab')}>
                             <div class='nf nf-fw nf-fa-plug tw:me-1' />
                             <span>{t('Active')}</span>
                         </button>
                     </Show>
-                    <Show when={ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'tabs'}>
+                    <Show when={ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'tabs'}>
                         <button type='button' class={['sidebar-plus-plain workspace-tab', { active: ctrl.activeWorkspaceId === 'all' }]} aria-pressed={ctrl.activeWorkspaceId === 'all' ? 'true' : 'false'} onClick={() => ctrl.selectWorkspace('all')}>{t('All')}</button>
                         <For each={list(ctrl.workspaces)}>{ws =>
                             <button
@@ -605,7 +602,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
-            <Show when={ctrl.showWorkspaces && ctrl.workspaceSelectorMode === 'dropdown'}>
+            <Show when={ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'dropdown'}>
                 <Dropdown open={ctrl.workspaceSwitcherOpen} onOpenChange={open => { ctrl.workspaceSwitcherOpen = open }}>
                     <Dropdown.Toggle
                         class='sidebar-plus-plain workspace-bar-compact tw:flex tw:items-center'
@@ -654,7 +651,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </Dropdown>
             </Show>
 
-            <Show when={ctrl.showFilter}>
+            <Show when={ctrl.settings.showFilter}>
                 <div class='tw:flex tw:items-center tw:gap-1 tw:mb-1'>
                     <Input
                         ref={el => ctrl.$quiet(() => { ctrl.filterInput = { nativeElement: el } })}
@@ -683,16 +680,16 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     {collapseButton()}
                 </div>
             </Show>
-            <Show when={!ctrl.showFilter}>
+            <Show when={!ctrl.settings.showFilter}>
                 <div class='tw:flex tw:justify-end tw:mb-1'>{collapseButton()}</div>
             </Show>
 
-            <Show when={(ctrl.selectionActive || ctrl.selectionNotice)}>
+            <Show when={(ctrl.selection.active || ctrl.selection.notice())}>
                 <div class='selection-bar'>
-                    <Show when={ctrl.selectionNotice} fallback={<>
+                    <Show when={ctrl.selection.notice()} fallback={<>
                         <div class='tw:flex tw:items-center'>
-                            <span class='tw:me-auto'>{t('{count, plural, one {# profile selected} other {# profiles selected}}', { count: ctrl.selectedProfileIds.size })}</span>
-                            <Button variant='ghost' size='icon-sm' class='selection-clear' onClick={() => ctrl.clearSelection()} title={t('Clear the selection')} aria-label={t('Clear the selection')}>
+                            <span class='tw:me-auto'>{t('{count, plural, one {# profile selected} other {# profiles selected}}', { count: ctrl.selection.size })}</span>
+                            <Button variant='ghost' size='icon-sm' class='selection-clear' onClick={() => ctrl.selection.clear()} title={t('Clear the selection')} aria-label={t('Clear the selection')}>
                                 <div class='nf nf-fw nf-fa-xmark' />
                             </Button>
                         </div>
@@ -700,7 +697,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </>}>
                         <div class='tw:flex tw:items-center'>
                             <div class='nf nf-fw nf-fa-check tw:me-2' />
-                            <span class='tw:me-auto'>{ctrl.selectionNotice}</span>
+                            <span class='tw:me-auto'>{ctrl.selection.notice()}</span>
                         </div>
                     </Show>
                 </div>
@@ -780,12 +777,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             {/* Under the tree: what is open or was just opened, rather than what can be opened */}
                 <BlockPanel id='sessions'>
                     <div class='active-sessions'>
-                        <BlockHeader id='sessions' title={t('Active sessions')} count={ctrl.activeSessions.length + ctrl.tunnelSessionRows.length} />
-                        <Show when={!ctrl.activeSessionsCollapsed}>
+                        <BlockHeader id='sessions' title={t('Active sessions')} count={ctrl.sessions.activeSessions().length + ctrl.sessions.tunnelSessionRows().length} />
+                        <Show when={!ctrl.sessions.sessionsCollapsed()}>
                             <div class='active-sessions-list live-block-list'>
-                                <For each={list(ctrl.tunnelSessionRows)}>{row =>
+                                <For each={ctrl.sessions.tunnelSessionRows()}>{row =>
                                     <div class='active-session tunnels-only-session' title={row.tooltip}>
-                                        <button type='button' class='sidebar-plus-plain row-main' onClick={e => ctrl.openTunnelSessionTunnels(row, e)}>
+                                        <button type='button' class='sidebar-plus-plain row-main' onClick={e => ctrl.sessions.openTunnelSessionTunnels(row, e)}>
                                             <span class={['status-dot tw:ms-1', { 'status-dot-connected': row.connected }]} />
                                             <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={row.icon} color={row.color} /></div>
                                             <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{row.name}</span>
@@ -798,24 +795,19 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                         </div>
                                     </div>
                                 }</For>
-                                <For each={list(ctrl.activeSessions)}>{session =>
+                                <For each={ctrl.sessions.activeSessions()}>{session =>
                                     <button
                                         type='button'
-                                        class={['sidebar-plus-plain active-session', { focused: ctrl.w(session).focused }]}
-                                        onClick={e => ctrl.focusSession(session, e)}
-                                        onMouseEnter={() => ctrl.onSessionHover(session, true)}
-                                        onMouseLeave={() => ctrl.onSessionHover(session, false)}
-                                        title={ctrl.sessionTooltip(session)}
+                                        class={['sidebar-plus-plain active-session', { focused: session.focused }]}
+                                        onClick={e => ctrl.sessions.focusSession(session, e)}
+                                        onMouseEnter={() => ctrl.sessions.onSessionHover(session, true)}
+                                        onMouseLeave={() => ctrl.sessions.onSessionHover(session, false)}
+                                        title={ctrl.sessions.sessionTooltip(session)}
                                     >
-                                        <span class={['status-dot tw:ms-1', ctrl.sessionDotClass(session)]} />
-                                        <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={ctrl.w(session).icon} color={session.color} /></div>
-                                        <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{ctrl.w(session).name}</span>
-                                        <Show when={!ctrl.w(session).transferCount}>
-                                            <span class='session-uptime no-wrap'>{ctrl.sessionUptime(session)}</span>
-                                        </Show>
-                                        <Show when={ctrl.w(session).transferCount}>
-                                            <span class='session-transfer no-wrap'>{ctrl.w(session).transferLabel}</span>
-                                        </Show>
+                                        <span class={['status-dot tw:ms-1', ctrl.sessions.sessionDotClass(session)]} />
+                                        <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={session.icon} color={session.color} /></div>
+                                        <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{session.name}</span>
+                                        <span class='session-uptime no-wrap'>{ctrl.sessions.sessionUptime(session)}</span>
                                     </button>
                                 }</For>
                             </div>
@@ -824,11 +816,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </BlockPanel>
                 <BlockPanel id='tunnels'>
                     <div class='active-tunnels'>
-                        <BlockHeader id='tunnels' title={t('Active tunnels')} count={ctrl.activeTunnels.length} />
-                        <Show when={!ctrl.activeTunnelsCollapsed}>
+                        <BlockHeader id='tunnels' title={t('Active tunnels')} count={ctrl.sessions.activeTunnels().length} />
+                        <Show when={!ctrl.sessions.tunnelsCollapsed()}>
                             <div class='live-block-list'>
-                                <For each={list(ctrl.activeTunnels)}>{(tunnel, i) =>
-                                    <Collapsible open={ctrl.expandedTunnelIndex === i()} onOpenChange={open => ctrl.setTunnelDetailsOpen(i(), open)}>
+                                <For each={ctrl.sessions.activeTunnels()}>{(tunnel, i) =>
+                                    <Collapsible open={ctrl.sessions.expandedTunnelIndex() === i()} onOpenChange={open => ctrl.sessions.setTunnelDetailsOpen(i(), open)}>
                                         <div
                                             class={['active-tunnel', { 'tunnel-waiting': tunnel.state === 'waiting', 'tunnel-lost': tunnel.state === 'lost' }]}
                                             title={tunnel.tooltip}
@@ -846,12 +838,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                             </CollapsibleTrigger>
                                             <div class='actions'>
                                                 <Show when={tunnel.url}>
-                                                    <RowAction icon='nf-fa-arrow_up_right_from_square' label={t('Open {url} in the browser', { url: tunnel.url })} onClick={e => ctrl.openTunnelUrl(tunnel, e)} />
+                                                    <RowAction icon='nf-fa-arrow_up_right_from_square' label={t('Open {url} in the browser', { url: tunnel.url })} onClick={e => ctrl.sessions.openTunnelUrl(tunnel, e)} />
                                                 </Show>
                                                 <Show when={tunnel.tab} fallback={
-                                                    <RowAction icon='nf-fa-pen' label={t('Edit the profile tunnels')} onClick={e => ctrl.focusTunnelSession(tunnel, e)} />
+                                                    <RowAction icon='nf-fa-pen' label={t('Edit the profile tunnels')} onClick={e => ctrl.sessions.focusTunnelSession(tunnel, e)} />
                                                 }>
-                                                    <RowAction icon='nf-fa-terminal' label={t('Go to the session')} onClick={e => ctrl.focusTunnelSession(tunnel, e)} />
+                                                    <RowAction icon='nf-fa-terminal' label={t('Go to the session')} onClick={e => ctrl.sessions.focusTunnelSession(tunnel, e)} />
                                                 </Show>
                                             </div>
                                         </div>
@@ -865,7 +857,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <BlockPanel id='recent'>
                     <div class='recent-profiles'>
                         <BlockHeader id='recent' title={t('Recently launched')} count={ctrl.recentProfiles.length} />
-                        <Show when={!ctrl.recentProfilesCollapsed}>
+                        <Show when={!ctrl.recent.collapsed()}>
                             <div class='live-block-list'>
                                 <For each={ctrl.recentProfiles}>{profile =>
                                     <button type='button' class='sidebar-plus-plain recent-profile' onClick={e => ctrl.launchRecentProfile(profile, e)} title={profile.name}>
@@ -883,7 +875,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             </Resizable>
         </div>
 
-        <div class={['grabber', { resizing: ctrl.panelIsResizing }]} onMouseDown={e => ctrl.startResize(e)} />
+        <div class={['grabber', { resizing: ctrl.layout.resizing() }]} onMouseDown={e => ctrl.layout.startResize(e)} />
 
         <Show keyed when={ctrl.isMenuMode ? ctrl.contextMenuGroup : null}>{group =>
             <PointContextMenu x={ctrl.contextMenuX} y={ctrl.contextMenuY} onClose={onMenuClose}>
@@ -908,10 +900,10 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             <ContextMenuItem onSelect={() => void ctrl.openFolderTransfer('copy')}>
                                 <MenuIcon class='nf-fa-copy' />{t('Copy folder...')}
                             </ContextMenuItem>
-                            <Show when={ctrl.showNotes}>
+                            <Show when={ctrl.settings.showNotes}>
                                 <ContextMenuItem onSelect={() => void ctrl.openNoteModal()}>
                                     <MenuIcon class='nf-fa-note_sticky' />
-                                    {ctrl.hasNote(group.id) ? t('Edit the note...') : t('Add a note...')}
+                                    {ctrl.annotations.hasNote(group.id) ? t('Edit the note...') : t('Add a note...')}
                                 </ContextMenuItem>
                             </Show>
                             <ContextMenuItem onSelect={() => ctrl.toggleFavoriteGroupFromMenu(group)}>
@@ -963,7 +955,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <Show when={ctrl.canLaunchSelection}>
                     <ContextMenuItem onSelect={() => void ctrl.launchSelectedProfiles()}>
                         <MenuIcon class='nf-fa-play' />
-                        {t('Open selected ({count})', { count: ctrl.selectedProfileIds.size })}
+                        {t('Open selected ({count})', { count: ctrl.selection.size })}
                     </ContextMenuItem>
                 </Show>
                 <ContextMenuItem onSelect={() => void ctrl.launchProfileFromMenu(profile)}>
@@ -990,16 +982,16 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     <ManageTrigger />
                     <ContextMenuSubContent>
                         <RenameAndIcon />
-                        <Show when={ctrl.showNotes}>
+                        <Show when={ctrl.settings.showNotes}>
                             <ContextMenuItem onSelect={() => void ctrl.openNoteModal()}>
                                 <MenuIcon class='nf-fa-note_sticky' />
-                                {ctrl.hasNote(profile.id) ? t('Edit the note...') : t('Add a note...')}
+                                {ctrl.annotations.hasNote(profile.id) ? t('Edit the note...') : t('Add a note...')}
                             </ContextMenuItem>
                         </Show>
-                        <Show when={ctrl.showTags}>
+                        <Show when={ctrl.settings.showTags}>
                             <ContextMenuItem onSelect={() => void ctrl.openTagsModal()}>
                                 <MenuIcon class='nf-fa-tags' />
-                                {ctrl.hasTags(profile.id) ? t('Edit the tags...') : t('Add tags...')}
+                                {ctrl.annotations.hasTags(profile.id) ? t('Edit the tags...') : t('Add tags...')}
                             </ContextMenuItem>
                         </Show>
                         <ContextMenuItem onSelect={() => ctrl.toggleFavoriteFromMenu(profile)}>

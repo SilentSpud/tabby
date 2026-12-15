@@ -1,10 +1,10 @@
 /* Scoped to the custom tag rather than :host — the SCSS of this plugin is
-   injected as plain global CSS, where :host is silently ignored (piège #14).
+   injected as plain global CSS, where :host is silently ignored.
 
    The header used to borrow the tree's .active-sessions-header, on the
    assumption that an identical class means an identical look. It does not: that
    rule lives under `sidebar-plus-tree .active-sessions`, and this component is a
-   sibling of that block, so none of it ever applied (piège #56). The metrics
+   sibling of that block, so none of it ever applied. The metrics
    below are deliberately the same as the tree's, so the three section headers
    still read as one family — but they are stated here, where they apply. */
 sidebar-plus-transfers {

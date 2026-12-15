@@ -1,4 +1,4 @@
-import { Injectable, AppService, BaseTabComponent, HotkeyDescription, HotkeyProvider, HotkeysService, SplitTabComponent } from 'tabby-core'
+import { _, Injectable, AppService, BaseTabComponent, HotkeyDescription, HotkeyProvider, HotkeysService, SplitTabComponent } from 'tabby-core'
 import { BaseTerminalTabComponent } from './host'
 
 /** Id of the hotkey, shared between the provider, the defaults and the handler. */
@@ -25,21 +25,16 @@ export const TOGGLE_SIDEBAR_HOTKEY = 'sidebar-plus-toggle-sidebar'
 /** Collapses the sidebar to a strip or expands it, handled like the toggle above */
 export const COLLAPSE_SIDEBAR_HOTKEY = 'sidebar-plus-collapse-sidebar'
 
-/**
- * Hotkey captions. Tabby's settings page runs `hotkey.name | translate`
- * itself, so these stay English keys and the tables translate them — the
- * lint script reads them through EXTRA_SOURCES, since `name:` is not one of
- * the literal shapes it extracts.
- */
-export const INSERT_NEWLINE_HOTKEY_NAME = 'Insert a line break'
-export const FOCUS_FILTER_HOTKEY_NAME = 'Filter the sidebar profiles'
-export const TOGGLE_SIDEBAR_HOTKEY_NAME = 'Show or hide the sidebar'
-export const COLLAPSE_SIDEBAR_HOTKEY_NAME = 'Collapse or expand the sidebar'
+/** Hotkey captions: English keys, since Tabby's settings page translates `hotkey.name` itself */
+export const INSERT_NEWLINE_HOTKEY_NAME = _('Insert a line break')
+export const FOCUS_FILTER_HOTKEY_NAME = _('Filter the sidebar profiles')
+export const TOGGLE_SIDEBAR_HOTKEY_NAME = _('Show or hide the sidebar')
+export const COLLAPSE_SIDEBAR_HOTKEY_NAME = _('Collapse or expand the sidebar')
 
 /**
  * A hotkey that inserts a line break in the focused terminal.
  *
- * Why this exists at all: `Ctrl`+`Entrée` and `Entrée` are *indistinguishable*
+ * Why this exists at all: `Ctrl`+`Enter` and `Enter` are *indistinguishable*
  * once they reach the pty — xterm writes a bare CR (`^M`) for both, as
  * `Ctrl-V` in a shell shows. An application on the far end therefore cannot
  * tell them apart, whatever it does; only `Ctrl`+`J` (LF) gets through, which

@@ -1,6 +1,5 @@
-import { Command, CommandProvider, ConfigService, Injectable } from 'tabby-core'
+import { Command, CommandProvider, ConfigService, Injectable, TranslateService } from 'tabby-core'
 import { COLLAPSE_SIDEBAR_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from './hotkeys'
-import { SidebarPlusI18nService } from './i18n'
 import { SidebarPlusVisibilityService } from './visibility.service'
 
 /** The command palette's way back to a hidden sidebar, for when its hotkey is unset or forgotten */
@@ -9,7 +8,7 @@ export class SidebarPlusCommandProvider extends CommandProvider {
     constructor (
         private visibility: SidebarPlusVisibilityService,
         private config: ConfigService,
-        private i18n: SidebarPlusI18nService,
+        private translate: TranslateService,
     ) { super() }
 
     async provide (): Promise<Command[]> {
@@ -17,17 +16,17 @@ export class SidebarPlusCommandProvider extends CommandProvider {
             return []
         }
         const mode = this.visibility.mode
-        const category = this.i18n.t('Sidebar')
+        const category = this.translate.instant('Sidebar')
         return [{
             id: 'sidebar-plus:toggle',
-            label: this.i18n.t(mode === 'hidden' ? 'Show the sidebar' : 'Hide the sidebar'),
+            label: mode === 'hidden' ? this.translate.instant('Show the sidebar') : this.translate.instant('Hide the sidebar'),
             hotkey: TOGGLE_SIDEBAR_HOTKEY,
             locations: [],
             category,
             run: async () => this.visibility.setMode(mode === 'hidden' ? 'shown' : 'hidden'),
         }, {
             id: 'sidebar-plus:collapse',
-            label: this.i18n.t(mode === 'collapsed' ? 'Expand the sidebar' : 'Collapse the sidebar'),
+            label: mode === 'collapsed' ? this.translate.instant('Expand the sidebar') : this.translate.instant('Collapse the sidebar'),
             hotkey: COLLAPSE_SIDEBAR_HOTKEY,
             locations: [],
             category,

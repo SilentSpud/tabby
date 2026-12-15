@@ -240,7 +240,7 @@ describe('sidebar tree view', () => {
         row.click()
         await ready()
         expect(profiles.launchProfile).not.toHaveBeenCalled()
-        expect(ctrl().selectedProfileIds.has('p-db')).toBe(true)
+        expect(ctrl().selection.ids().has('p-db')).toBe(true)
         expect(profileRow('p-db')!.classList.contains('selected')).toBe(true)
 
         profileRow('p-db')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
@@ -310,7 +310,7 @@ describe('collapsing', () => {
         const { ctrl } = setup()
         await ready()
         const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
-        ctrl().collapseSidebar()
+        ctrl().layout.setMode('collapsed')
         await ready()
         document.querySelector<HTMLButtonElement>('.sidebar-plus-rail-hide')!.click()
         await ready()
@@ -332,7 +332,7 @@ describe('collapsing', () => {
         const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
         const rail = () => document.querySelector('.sidebar-plus-rail')
         const visibility = mounted!.injector.get(SidebarPlusVisibilityService)
-        const palette = new SidebarPlusCommandProvider(visibility, config as any, { t: (s: string) => s } as any)
+        const palette = new SidebarPlusCommandProvider(visibility, config as any, { instant: (s: string) => s } as any)
         const run = async (id: string) => {
             const command = (await palette.provide()).find(c => c.id === id)!
             await command.run!()
@@ -480,8 +480,8 @@ describe('tunnels-only connections', () => {
         const session = document.querySelector<HTMLElement>('.tunnels-only-session')!
         expect(session.querySelector('.item-name')?.textContent).toBe('web-1')
         expect(session.querySelector('.session-uptime')?.textContent).toBe('2')
-        expect(ctrl().getProfileStatus({ id: 'p-web' } as any)).toBe('connected')
-        expect(ctrl().tunnelCount({ id: 'p-web' } as any)).toBe(2)
+        expect(ctrl().sessions.statusOf({ id: 'p-web' } as any)).toBe('connected')
+        expect(ctrl().sessions.tunnelCount({ id: 'p-web' } as any)).toBe(2)
 
         const tunnels = [...document.querySelectorAll<HTMLElement>('.active-tunnel')]
         expect(tunnels.map(x => x.querySelector('.item-name')?.textContent)).toEqual(['L 127.0.0.1:8080 → localhost:80', 'Proxy'])

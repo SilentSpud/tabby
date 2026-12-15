@@ -1,4 +1,4 @@
-import { PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
+import { _, PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
 import { TranslatableMessage } from './i18nMessage'
 import { sanitiseIcon } from './iconSanitize'
 import { cleanTags } from './profileTags'
@@ -90,7 +90,7 @@ export interface SharedGroup {
     name?: string
     icon?: string
     color?: string
-    /** Merged by Tabby into *every profile of the folder* — purged like any options block (piège #62). */
+    /** Merged by Tabby into *every profile of the folder* — purged like any options block. */
     defaults?: Record<string, unknown>
     profiles: SharedProfile[]
     children: SharedGroup[]
@@ -348,7 +348,7 @@ function purgeOptions (options: Record<string, unknown>, level: PurgeLevel, repo
  * than `purgeOptions()` looks for them, and handing the outer object over
  * straight lets `defaults.ssh.scripts` through untouched — the heuristic net
  * does not catch that name, and a folder-wide login script is merged into every
- * profile of the folder (piège #62). Each provider block is therefore purged as
+ * profile of the folder. Each provider block is therefore purged as
  * the top-level options block it is.
  *
  * Found by the bench rather than by reading: the export looked right, and only
@@ -445,8 +445,8 @@ function shareProfile (
  * A folder and everything under it.
  *
  * `defaults` travels — Tabby merges it into every profile of the folder, so
- * leaving it behind strips the pasted profiles of what they inherited (that is
- * piège #62, met once already) — but it is an options block like any other and
+ * leaving it behind strips the pasted profiles of what they inherited (met once
+ * already) — but it is an options block like any other and
  * gets the same purge. A folder-wide `defaults.ssh.password` is a real thing.
  *
  * Reads the tree it is handed rather than fetching one: the caller holds an
@@ -530,32 +530,32 @@ export interface ParseResult {
  */
 export function parsePayload (text: string): ParseResult {
     if (!text || !text.trim()) {
-        return { error: { message: 'The clipboard is empty.' } }
+        return { error: { message: _('The clipboard is empty.') } }
     }
     if (text.length > MAX_PAYLOAD_BYTES) {
-        return { error: { message: 'The clipboard content is too large to be a shared folder.' } }
+        return { error: { message: _('The clipboard content is too large to be a shared folder.') } }
     }
     let raw: unknown
     try {
         raw = JSON.parse(text)
     } catch {
-        return { error: { message: 'The clipboard does not contain JSON — copy a folder from the sidebar first.' } }
+        return { error: { message: _('The clipboard does not contain JSON — copy a folder from the sidebar first.') } }
     }
     if (!raw || typeof raw !== 'object') {
-        return { error: { message: 'The clipboard does not contain a shared folder.' } }
+        return { error: { message: _('The clipboard does not contain a shared folder.') } }
     }
     // Typed as a bag of unknowns rather than as a `Partial<SharePayload>`: it
     // is not one until every field below has been checked, and calling it one
     // first is how a cast ends up standing in for a validation.
     const candidate = raw as Record<string, unknown>
     if (candidate.format !== SHARE_FORMAT) {
-        return { error: { message: 'This JSON was not produced by "Copy the structure" from this sidebar.' } }
+        return { error: { message: _('This JSON was not produced by "Copy the structure" from this sidebar.') } }
     }
     if (typeof candidate.version !== 'number' || candidate.version > SHARE_VERSION) {
-        return { error: { message: 'This folder was exported by a newer version of the plugin (format {version}).', params: { version: String(candidate.version) } } }
+        return { error: { message: _('This folder was exported by a newer version of the plugin (format {version}).'), params: { version: String(candidate.version) } } }
     }
     if (!candidate.group || typeof candidate.group !== 'object') {
-        return { error: { message: 'This shared folder is incomplete: it contains no group.' } }
+        return { error: { message: _('This shared folder is incomplete: it contains no group.') } }
     }
     const level: PurgeLevel = candidate.purge === 'credentials' ? 'credentials' : 'secrets'
     // Two reports, and the distinction matters. `removed` is what the export
@@ -701,7 +701,7 @@ export function countPayload (group: SharedGroup): { folders: number, profiles: 
  * The purge, as a list of clauses ready to be translated and joined —
  * "in one sentence" used to be this function's own job, but it has no
  * injector access, so it hands back the parts instead and the join happens
- * where `this.i18n` is reachable (`sidebarTree.component.ts`).
+ * where a translator is reachable (`sidebarTree.component.ts`).
  *
  * Written for the person on the other end: what is missing and has to be
  * re-entered, not what the algorithm did. Empty when nothing was taken out.
@@ -709,31 +709,31 @@ export function countPayload (group: SharedGroup): { folders: number, profiles: 
 export function describePurge (report: PurgeReport): TranslatableMessage[] {
     const parts: TranslatableMessage[] = []
     if (report.passwords) {
-        parts.push({ message: '{count, plural, one {# password} other {# passwords}}', params: { count: report.passwords } })
+        parts.push({ message: _('{count, plural, one {# password} other {# passwords}}'), params: { count: report.passwords } })
     }
     if (report.scripts) {
-        parts.push({ message: '{count, plural, one {# login script} other {# login scripts}}', params: { count: report.scripts } })
+        parts.push({ message: _('{count, plural, one {# login script} other {# login scripts}}'), params: { count: report.scripts } })
     }
     if (report.vaultKeys) {
-        parts.push({ message: '{count, plural, one {# vault key} other {# vault keys}}', params: { count: report.vaultKeys } })
+        parts.push({ message: _('{count, plural, one {# vault key} other {# vault keys}}'), params: { count: report.vaultKeys } })
     }
     if (report.privateKeys) {
-        parts.push({ message: '{count, plural, one {# key path} other {# key paths}}', params: { count: report.privateKeys } })
+        parts.push({ message: _('{count, plural, one {# key path} other {# key paths}}'), params: { count: report.privateKeys } })
     }
     if (report.credentials) {
-        parts.push({ message: '{count, plural, one {# credential} other {# credentials and routes}}', params: { count: report.credentials } })
+        parts.push({ message: _('{count, plural, one {# credential} other {# credentials and routes}}'), params: { count: report.credentials } })
     }
     if (report.suspicious) {
-        parts.push({ message: '{count, plural, one {# sensitive field} other {# sensitive fields}}', params: { count: report.suspicious } })
+        parts.push({ message: _('{count, plural, one {# sensitive field} other {# sensitive fields}}'), params: { count: report.suspicious } })
     }
     if (report.commands) {
-        parts.push({ message: '{count, plural, one {# proxy command} other {# proxy commands}}', params: { count: report.commands } })
+        parts.push({ message: _('{count, plural, one {# proxy command} other {# proxy commands}}'), params: { count: report.commands } })
     }
     if (report.unknownOptions) {
-        parts.push({ message: '{count, plural, one {# unrecognised option} other {# unrecognised options}}', params: { count: report.unknownOptions } })
+        parts.push({ message: _('{count, plural, one {# unrecognised option} other {# unrecognised options}}'), params: { count: report.unknownOptions } })
     }
     if (report.rejectedTypes) {
-        parts.push({ message: '{count, plural, one {# profile of an unsupported type} other {# profiles of an unsupported type}}', params: { count: report.rejectedTypes } })
+        parts.push({ message: _('{count, plural, one {# profile of an unsupported type} other {# profiles of an unsupported type}}'), params: { count: report.rejectedTypes } })
     }
     return parts
 }

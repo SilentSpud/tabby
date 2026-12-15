@@ -1,6 +1,5 @@
-import { Injectable, ConfigService, PartialProfile, PartialProfileGroup, Profile, ProfileGroup } from 'tabby-core'
+import { Injectable, ConfigService, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, TranslateService } from 'tabby-core'
 import { SidebarSnippet, SidebarSnippetSettings } from './configProvider'
-import { SidebarPlusI18nService } from './i18n'
 
 /** One row of the variables form — a placeholder the snippets in scope actually read. */
 export interface SnippetVariableRow {
@@ -60,7 +59,7 @@ export class SidebarPlusSnippetsService {
      */
     private groups: PartialProfileGroup<ProfileGroup>[] = []
 
-    constructor (private config: ConfigService, private i18n: SidebarPlusI18nService) { }
+    constructor (private config: ConfigService, private translate: TranslateService) { }
 
     useGroups (groups: PartialProfileGroup<ProfileGroup>[]): void {
         this.groups = groups
@@ -195,7 +194,7 @@ export class SidebarPlusSnippetsService {
     private async writeAttachments (ownerId: string, ids: string[]): Promise<void> {
         this.config.store.sidebarPlus ??= {}
         // Rebuilt and reassigned rather than mutated in place — a nested write
-        // is never picked up as a change to persist (piège #23).
+        // is never picked up as a change to persist.
         const all: Record<string, string[]> = { ...(this.config.store.sidebarPlus.snippetAttachments ?? {}) }
         if (ids.length) {
             all[ownerId] = ids
@@ -558,17 +557,17 @@ export class SidebarPlusSnippetsService {
         snippetId: string,
     ): string {
         if (own[name] !== undefined) {
-            return this.i18n.t('here')
+            return this.translate.instant('here')
         }
         for (const id of chain.slice(1)) {
             if (this.variablesOf(id, snippetId)[name] !== undefined) {
-                return this.groupName(id) || this.i18n.t('folder')
+                return this.groupName(id) || this.translate.instant('folder')
             }
         }
         if (this.implicitVariables(profile)[name] !== undefined) {
-            return this.i18n.t('profile')
+            return this.translate.instant('profile')
         }
-        return this.i18n.t('snippet default')
+        return this.translate.instant('snippet default')
     }
 
     /**
@@ -656,7 +655,7 @@ export class SidebarPlusSnippetsService {
      * Carries those same maps over when a folder is given a new id.
      *
      * Forgotten, dragging a folder into another would silently strip it of its
-     * snippets — and of every snippet its profiles inherited from it (piège #62).
+     * snippets — and of every snippet its profiles inherited from it.
      */
     migrate (oldId: string, newId: string): void {
         this.config.store.sidebarPlus ??= {}

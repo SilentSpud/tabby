@@ -1,9 +1,8 @@
 import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { AppChromeService, AppService, ConfigService, Injectable, NotificationsService, useService, type AppRootSlot } from 'tabby-core'
+import { AppChromeService, AppService, ConfigService, Injectable, NotificationsService, TranslateService, useService, type AppRootSlot } from 'tabby-core'
 import { SidebarTreeView } from './components/sidebarTree.view'
 import { checkHost } from './hostCompat'
-import { SidebarPlusI18nService } from './i18n'
 import { ReactiveController } from './reactive'
 import { SidebarPlusVisibilityService } from './visibility.service'
 
@@ -35,7 +34,7 @@ export class SidebarPlusMountService extends ReactiveController {
         private config: ConfigService,
         private notifications: NotificationsService,
         private chrome: AppChromeService,
-        private i18n: SidebarPlusI18nService,
+        private translate: TranslateService,
         private visibility: SidebarPlusVisibilityService,
     ) {
         super()
@@ -57,15 +56,15 @@ export class SidebarPlusMountService extends ReactiveController {
         if (!report.failed.length) {
             return
         }
-        const lost = report.failed.map(p => this.i18n.t(p.feature.message, p.feature.params)).join(', ')
+        const lost = report.failed.map(p => this.translate.instant(p.feature.message, p.feature.params)).join(', ')
         console.error(
             '[tabby-sidebar] Host compatibility check failed:',
             report.failed.map(p => p.id).join(', '),
         )
         this.notifications.error(
             report.fatal
-                ? this.i18n.t('tabby-sidebar cannot start on this version of Tabby — see the console for details')
-                : this.i18n.t('tabby-sidebar: {lost} — unavailable on this version of Tabby', { lost }),
+                ? this.translate.instant('tabby-sidebar cannot start on this version of Tabby — see the console for details')
+                : this.translate.instant('tabby-sidebar: {lost} — unavailable on this version of Tabby', { lost }),
         )
     }
 

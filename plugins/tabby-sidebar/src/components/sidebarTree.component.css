@@ -214,16 +214,6 @@
             opacity: .5;
         }
 
-        /* Same box as .session-uptime, which it replaces on the row while a
-           transfer is running — a touch more opaque since it is live activity
-           rather than ambient elapsed time. */
-        .session-transfer {
-            flex: 0 0 auto;
-            margin-left: .4rem;
-            font-size: .65rem;
-            opacity: .75;
-        }
-
         .fw-20 {
             width: 20px;
         }
@@ -624,7 +614,7 @@
            boxes are gone, so it has to read at a glance against the plain hover
            state. The accent bar is an inset box-shadow rather than a border on
            purpose: it paints inside the existing box and changes no geometry,
-           which a drop target must never do mid-drag (piège #25). */
+           which a drop target must never do mid-drag. */
         &.selected {
             background-color: var(--theme-secondary);
             box-shadow: inset 2px 0 0 var(--theme-primary);
@@ -647,7 +637,7 @@
            holding the row it grabbed — ended up *below* every remaining row, so
            updateHoveredProfile() found nothing, the placement fell back to
            CDK's index and the drop silently became a no-op. It also invalidates
-           the container rects CDK caches at drag start (piège #25). Keeping the
+           the container rects CDK caches at drag start. Keeping the
            space costs a transient gap where the rows were, and keeps every
            measurement — mine and CDK's — valid. */
         &.drag-hidden {
@@ -693,7 +683,7 @@
 
            Background + inset box-shadow only, same reasoning as `.selected`
            above: neither affects layout, so CDK's cached drop-list rects stay
-           valid while this toggles mid-drag (piège #25/#28) — no border, no
+           valid while this toggles mid-drag — no border, no
            min-height/margin change, ever. */
         &.sidebar-plus-nest-target {
             background-color: color-mix(in srgb, var(--theme-primary) 22%, transparent);
@@ -1038,16 +1028,6 @@
         opacity: .35;
         color: inherit;
     }
-}
-
-/* Discreet on purpose, same size/opacity register as .tunnel-badge next to
-   it: an ↑/↓ is only ever shown for an `active` transfer (see
-   transferActivity() in the component), so unlike the tunnel badge it never
-   needs a dimmed "configured but idle" twin. */
-.transfer-activity {
-    font-size: .6rem;
-    opacity: .75;
-    color: var(--theme-primary);
 }
 
 /* In the column under the tree, above the live blocks (`order: 1`): floating,

@@ -17,9 +17,6 @@
     "THIRD-PARTY-NOTICES.md",
     "CHANGELOG.md"
   ],
-  "scripts": {
-    "lint:i18n": "node scripts/lint-i18n.js"
-  },
   "dependencies": {
     "dompurify": "^3.4.12",
     "filesize": "^11.0.22",
