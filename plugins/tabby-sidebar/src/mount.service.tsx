@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { AppChromeService, AppService, ConfigService, Injectable, NotificationsService, TranslateService, useService, type AppRootSlot } from 'tabby-core'
 import { SidebarTreeView } from './components/sidebarTree.view'
 import { checkHost } from './hostCompat'
-import { ReactiveController } from './reactive'
+import { field } from './components/tree/state'
 import { SidebarPlusVisibilityService } from './visibility.service'
 
 /**
@@ -16,12 +16,19 @@ import { SidebarPlusVisibilityService } from './visibility.service'
  * the transfers itself.
  */
 @Injectable({ providedIn: 'root' })
-export class SidebarPlusMountService extends ReactiveController {
+export class SidebarPlusMountService {
+    private readonly on = field(false)
+    private readonly dock = field(false)
+
     /** Whether the sidebar is rendered (plugin enabled, host usable). */
-    treeOn = false
+    get treeOn (): boolean {
+        return this.on()
+    }
 
     /** A docked (quake-style) window is a terminal drawer: no sidebar in it */
-    docked = false
+    get docked (): boolean {
+        return this.dock()
+    }
 
     /** Whether the host failed a precondition that leaves nothing to mount. */
     private hostFatal = false
@@ -37,7 +44,6 @@ export class SidebarPlusMountService extends ReactiveController {
         private translate: TranslateService,
         private visibility: SidebarPlusVisibilityService,
     ) {
-        super()
         this.app.ready$.subscribe(() => {
             this.verifyHost()
             this.sync()
@@ -71,7 +77,7 @@ export class SidebarPlusMountService extends ReactiveController {
     /** Public for tests; runs on `ready$` and on every config change. */
     sync (): void {
         const enabled = !this.hostFatal && (this.config.store.sidebarPlus?.enabled ?? true)
-        if (enabled && !this.treeOn) {
+        if (enabled && !this.on.peek()) {
             // Switching the plugin back on in the settings is someone looking
             // for their sidebar: a hidden state left by the toggle hotkey would
             // make that switch look broken. Not on the first mount, which has
@@ -81,8 +87,8 @@ export class SidebarPlusMountService extends ReactiveController {
             }
             this.mountedBefore = true
         }
-        this.treeOn = enabled
-        this.docked = (this.config.store.appearance?.dock ?? 'off') !== 'off'
+        this.on.set(enabled)
+        this.dock.set((this.config.store.appearance?.dock ?? 'off') !== 'off')
 
         const sp = this.config.store.sidebarPlus
         // Hiding Tabby's own transfers menu is only defensible while we show
