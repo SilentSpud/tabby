@@ -6,6 +6,7 @@ import {
 } from 'tabby-core'
 import { ConfigSyncPartProvider } from '../api'
 import { type Config, ConfigSyncApi, ConfigSyncHTTPError } from './configSyncApi'
+import { SyncBaseStore } from './configSyncBase'
 import { type Change, type DiffOptions, applyChanges, deepEqual, diffSettings, isPlainObject, mergeRemote } from '../syncDiff'
 
 export { type Config, ConfigSyncHTTPError, isAllowedSyncHost, syncTokenAccount } from './configSyncApi'
@@ -13,25 +14,11 @@ export { type Config, ConfigSyncHTTPError, isAllowedSyncHost, syncTokenAccount }
 /** Key of the parts' data in an encrypted config's synced document, encrypted like the vault */
 const ENCRYPTED_PARTS_KEY = 'encryptedSyncParts'
 
-/** The synced document as of the last sync, in the config directory, for three-way merges across restarts */
-const SYNC_BASE_FILE = 'config.sync-base.yaml'
-
-interface SyncBase {
-    host: string
-    configID: number
-    document: any
-}
-
 /** An encrypted synced document, decrypted for a three-way merge */
 interface OpenedDocument {
     config: any
     secrets: (VaultSecret & { id: string })[]
     parts: Record<string, unknown>
-}
-
-function joinPath (dir: string, name: string): string {
-    const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/'
-    return dir.endsWith(sep) ? dir + name : dir + sep + name
 }
 
 /** A synced document as the server holds it, without the local `configSync` */
@@ -60,8 +47,7 @@ export class ConfigSyncService {
     private lastRemoteChange = new Date(0)
     /** `modified_at` of the remote revision the local config was last synced with */
     private revision: { id: number, at: string }|null = null
-    /** The base in use; with a config directory, read again whenever other windows changed its file */
-    private base: SyncBase|null = null
+    private bases: SyncBaseStore
     /** Hosts without per-setting sync (older or upstream servers), this session */
     private wholeDocumentHosts = new Set<string>()
     /** Syncs run one at a time: each one's base is the one the previous left */
@@ -75,8 +61,6 @@ export class ConfigSyncService {
     private autoUploadQueued = false
     /** Set while sync writes the config or a part, whose change events are no local edit to upload */
     private applyingRemote = false
-    /** The base file as last read or written, while its mtime and size stay the same */
-    private baseFile: { mtime: number, size: number, base: SyncBase|null }|null = null
     /** The local document as of the last config change; callers get copies */
     private localDocument: any|null = null
 
@@ -100,6 +84,7 @@ export class ConfigSyncService {
             configDir: () => this.getConfigDir(),
             keychainUnavailable: () => this.notifications.error(this.translate.instant('The system keychain is unavailable, so the sync token is kept in the config file')),
         })
+        this.bases = new SyncBaseStore(backend, () => this.getConfigDir(), this.logger)
         lastValueFrom(config.ready$).then(() => {
             this.enqueue(async () => {
                 // Owner taken after it: taking the token out of the config is no change to sync
@@ -222,7 +207,7 @@ export class ConfigSyncService {
         this.lastRemoteChange = new Date(config.modified_at)
         this.revision = { id: config.id, at: config.modified_at }
         // Picking a config means overwriting one side: the next sync is a whole document
-        this.base = null
+        this.bases.forget()
         this.enqueue(() => this.saveBase(null))
     }
 
@@ -543,72 +528,15 @@ export class ConfigSyncService {
         }
     }
 
-    private async basePath (): Promise<string|null> {
-        // Without a config directory (the browser build) the base lives for the session
-        const dir = await this.getConfigDir()
-        return dir ? joinPath(dir, SYNC_BASE_FILE) : null
-    }
-
     /** The base for the current host and config, if there is one */
     private async loadBase (): Promise<any|null> {
-        const path = await this.basePath()
-        if (path) {
-            this.base = await this.readBaseFile(path)
-        }
         const { host, configID } = this.config.store.configSync
-        const base = this.base
-        return base && base.host === host && base.configID === configID ? base.document : null
-    }
-
-    /** Parsed again only when its mtime or size changes: other windows write it too */
-    private async readBaseFile (path: string): Promise<SyncBase|null> {
-        let stat: { mtime: number, size: number }
-        try {
-            stat = await this.backend.fs.stat(path)
-        } catch {
-            this.baseFile = null
-            return null
-        }
-        if (this.baseFile?.mtime === stat.mtime && this.baseFile.size === stat.size) {
-            return this.baseFile.base
-        }
-        let base: SyncBase|null = null
-        try {
-            const stored = yaml.load(await this.backend.fs.readTextFile(path)) as SyncBase|null
-            if (stored && isPlainObject(stored.document)) {
-                base = stored
-            }
-        } catch {
-            // Not the error: a YAML error quotes the file, which holds the config
-            this.logger.warn('Could not read the sync base, the next sync takes a whole document')
-        }
-        this.baseFile = { mtime: stat.mtime, size: stat.size, base }
-        return base
+        return this.bases.load(host, configID)
     }
 
     private async saveBase (document: any|null): Promise<void> {
         const { host, configID } = this.config.store.configSync
-        this.base = document ? { host, configID, document } : null
-        const path = await this.basePath()
-        if (!path) {
-            return
-        }
-        try {
-            if (this.base) {
-                // As private as config.yaml: it holds the same settings. Windows ignores the mode; the profile folder's ACL applies
-                await this.backend.fs.writeFile(path, serializeConfig(this.base), { mode: 0o600 })
-                const { mtime, size } = await this.backend.fs.stat(path)
-                this.baseFile = { mtime, size, base: this.base }
-            } else {
-                this.baseFile = null
-                if (await this.backend.fs.exists(path)) {
-                    await this.backend.fs.remove(path)
-                }
-            }
-        } catch (error) {
-            this.baseFile = null
-            this.logger.warn('Could not save the sync base:', error)
-        }
+        await this.bases.save(host, configID, document)
     }
 
     private currentBaseOwner (): string {

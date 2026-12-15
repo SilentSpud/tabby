@@ -754,7 +754,7 @@ describe('config sync', () => {
         expect(server.settingPatches()).toHaveLength(1)
 
         // After a restart the base comes back from its file
-        ;(sync as any).base = undefined
+        ;(sync as any).bases.base = undefined
         await editLocal(injector, doc => { doc.terminal.fontSize = 16 })
         expect(await sync.upload()).toBe(true)
         expect(server.settingPatches()[1]).toEqual([{ path: ['terminal', 'fontSize'], value: 16 }])
