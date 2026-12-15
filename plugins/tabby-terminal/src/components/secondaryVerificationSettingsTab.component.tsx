@@ -1,9 +1,9 @@
-import { For, Show, createSignal, untrack } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, Checkbox, ConfigService, Dropdown, Input, Label, ModalService, NativeSelect, NotificationsService, NumberInput, PartialProfile, PlatformService,
-    Profile, ProfilesService, PromptModal, PromptModalProps, PromptResult, Toggle, TranslateService, VaultService, VAULT_SECRET_TYPE_FILE,
-    VAULT_SECRET_TYPE_GENERIC, VAULT_SECRET_TYPE_TOTP, _, buttonVariants, cn, describeVaultSecret, useService, useSubscription, useTranslate,
+    Button, Checkbox, ConfigService, Dropdown, Input, Label, ModalService, NativeSelect, NotificationsService, NumberInput,
+    PromptModal, PromptModalProps, PromptResult, TranslateService, VaultService, VAULT_SECRET_TYPE_FILE,
+    VAULT_SECRET_TYPE_GENERIC, VAULT_SECRET_TYPE_TOTP, _, buttonVariants, cn, describeVaultSecret, moveItemInArray, useService, useSubscription, useTranslate,
     type VaultSecret,
 } from 'tabby-core'
 import {
@@ -12,6 +12,8 @@ import {
 } from '../features/secondaryVerification/rules'
 import { formatOtpSecret, parseOtpSecret } from '../features/secondaryVerification/otp'
 import { SecondaryVerificationService } from '../features/secondaryVerification/service'
+import { RuleList } from './ruleList.component'
+import { ProfileMultiSelect } from './profileMultiSelect.component'
 
 const CHANNEL_LABELS: Record<VerificationChannel, string> = {
     'keyboard-interactive': _('SSH login prompts (keyboard-interactive)'),
@@ -43,10 +45,8 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
     const config = useService(ConfigService)
     const vault = useService(VaultService)
     const modals = useService(ModalService)
-    const platform = useService(PlatformService)
     const translate = useService(TranslateService)
     const notifications = useService(NotificationsService)
-    const profilesService = useService(ProfilesService)
     const service = useService(SecondaryVerificationService)
 
     const [revision, setRevision] = createSignal(0)
@@ -71,32 +71,12 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
     const restoreBuiltin = () => {
         setRules([...rules(), JSON.parse(JSON.stringify(BUILTIN_OTP_RULE))])
     }
-    const deleteRule = async (index: number) => {
-        const rule = rules()[index]
-        if ((await platform.showMessageBox({
-            type: 'warning',
-            message: translate.instant('Delete this rule?'),
-            detail: service.displayName(rule),
-            buttons: [translate.instant('Delete'), translate.instant('Keep')],
-            defaultId: 0,
-            cancelId: 1,
-        })).response === 0) {
-            setRules(rules().filter((_r, i) => i !== index))
-        }
-    }
-    const moveRule = (index: number, delta: number) => {
+    const deleteRule = (index: number) => setRules(rules().filter((_r, i) => i !== index))
+    const moveRule = (from: number, to: number) => {
         const list = rules()
-        if (index + delta < 0 || index + delta >= list.length) {
-            return
-        }
-        const [rule] = list.splice(index, 1)
-        list.splice(index + delta, 0, rule)
+        moveItemInArray(list, from, to)
         setRules(list)
     }
-
-    const [profiles, setProfiles] = createSignal<PartialProfile<Profile>[]>([])
-    untrack(() => profilesService.getProfiles().then(list => setProfiles(list.filter(p => !p.isTemplate))))
-    const profileLabel = (p: PartialProfile<Profile>) => p.group ? `${profilesService.resolveProfileGroupName(p.group)} / ${p.name}` : p.name
 
     // Listing the vault needs it unlocked: only done when it is open already, or on request
     const [secrets, setSecrets] = createSignal<VerificationAnswerSource[]|null>(null)
@@ -283,28 +263,7 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
 
             <Label>{t('Profiles')}</Label>
             <div>
-                <Dropdown placement='bottom-start'>
-                    <Dropdown.Toggle class={buttonVariants({ variant: 'secondary' })}>
-                        <i class='nf nf-fa-filter' />
-                        <span>{rule().profiles?.length ? t('{count, plural, one {# profile} other {# profiles}}', { count: rule().profiles.length }) : t('All profiles')}</span>
-                    </Dropdown.Toggle>
-                    <Dropdown.Menu>
-                        <Dropdown.Item active={!rule().profiles?.length} onSelect={() => updateRule(index, r => { r.profiles = [] })}>
-                            <i class={['nf', 'nf-fw', { 'nf-fa-check': !rule().profiles?.length }]} />
-                            <span>{t('All profiles')}</span>
-                        </Dropdown.Item>
-                        <For each={profiles()}>{profile =>
-                            <Dropdown.Item
-                                active={!!rule().profiles?.includes(profile.id!)}
-                                keepOpen
-                                onSelect={() => updateRule(index, r => { r.profiles = toggleIn(r.profiles, profile.id!, !r.profiles?.includes(profile.id!)) })}
-                            >
-                                <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().profiles?.includes(profile.id!) }]} />
-                                <span>{profileLabel(profile)}</span>
-                            </Dropdown.Item>
-                        }</For>
-                    </Dropdown.Menu>
-                </Dropdown>
+                <ProfileMultiSelect selected={rule().profiles ?? []} onChange={ids => updateRule(index, r => { r.profiles = ids })} />
             </div>
 
             <Label>{t('Host')}</Label>
@@ -367,42 +326,28 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
             <div class='tw:text-warning tw:mb-2' role='alert'>{t('The vault is off, so no rule can answer. Enable it in the Vault settings.')}</div>
         </Show>
 
-        <For each={rules()} keyed={false}>{(rule, index) =>
-            <div class='tw:mb-2 tw:rounded-md tw:border tw:border-solid tw:border-border'>
-                <div class='tw:flex tw:items-center tw:gap-3 tw:p-2'>
-                    <Toggle aria-label={t('Enabled')} checked={rule().enabled} onChange={v => updateRule(index, r => { r.enabled = v })} />
-                    <button
-                        type='button'
-                        class='tw:flex-1 tw:min-w-0 tw:text-start tw:bg-transparent tw:border-0 tw:p-0 tw:cursor-pointer tw:text-inherit'
-                        aria-expanded={expanded() === rule().id ? 'true' : 'false'}
-                        onClick={() => setExpanded(expanded() === rule().id ? null : rule().id)}
-                    >
-                        <div class='tw:truncate'>{service.displayName(rule())}</div>
-                        <div class='tw:truncate tw:text-sm tw:text-muted-foreground'>
-                            {service.describeAnswer(rule())} · {t('{count, plural, one {# second} other {# seconds}}', { count: rule().windowSeconds })}
-                        </div>
-                    </button>
-                    <Show when={rule().id === BUILTIN_OTP_RULE_ID}>
-                        <span class='tw:text-sm tw:text-muted-foreground'>{t('Built in')}</span>
-                    </Show>
-                    <Button variant='ghost' size='icon-sm' title={t('Edit')} aria-label={t('Edit')} onClick={() => setExpanded(expanded() === rule().id ? null : rule().id)}>
-                        <i class={cn('nf nf-fw', expanded() === rule().id ? 'nf-fa-chevron_up' : 'nf-fa-chevron_down')} />
-                    </Button>
-                    <Button variant='ghost' size='icon-sm' title={t('Move up')} aria-label={t('Move up')} disabled={index === 0} onClick={() => moveRule(index, -1)}>
-                        <i class='nf nf-fw nf-fa-arrow_up' />
-                    </Button>
-                    <Button variant='ghost' size='icon-sm' title={t('Move down')} aria-label={t('Move down')} disabled={index === rules().length - 1} onClick={() => moveRule(index, 1)}>
-                        <i class='nf nf-fw nf-fa-arrow_down' />
-                    </Button>
-                    <Button variant='ghost' size='icon-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => deleteRule(index)}>
-                        <i class='nf nf-fw nf-fa-trash_can' />
-                    </Button>
+        <RuleList
+            variant='card'
+            rules={rules()}
+            describe={rule => service.displayName(rule)}
+            expandKey={rule => rule.id}
+            expanded={expanded()}
+            onExpandedChange={setExpanded}
+            onEnabledChange={(index, v) => updateRule(index, r => { r.enabled = v })}
+            onMove={moveRule}
+            onDelete={deleteRule}
+            title={rule => <>
+                <div class='tw:truncate'>{service.displayName(rule())}</div>
+                <div class='tw:truncate tw:text-sm tw:text-muted-foreground'>
+                    {service.describeAnswer(rule())} · {t('{count, plural, one {# second} other {# seconds}}', { count: rule().windowSeconds })}
                 </div>
-                <Show when={expanded() === rule().id}>
-                    {editor(rule, index)}
-                </Show>
-            </div>
-        }</For>
+            </>}
+            actions={rule => <Show when={rule().id === BUILTIN_OTP_RULE_ID}>
+                <span class='tw:text-sm tw:text-muted-foreground'>{t('Built in')}</span>
+            </Show>}
+        >
+            {editor}
+        </RuleList>
 
         <div class='tw:flex tw:gap-2 tw:mt-2'>
             <Button variant='secondary' onClick={addRule}>
