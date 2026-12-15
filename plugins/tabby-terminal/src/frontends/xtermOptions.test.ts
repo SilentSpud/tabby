@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { Platform, type TerminalColorScheme } from 'tabby-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { lastValueFrom } from 'rxjs'
+import { Terminal } from '@xterm/xterm'
+import { ConfigService, Platform, WIN_BUILD_CONPTY_REFLOW_SUPPORTED, bootstrapPlugins, type TerminalColorScheme } from 'tabby-core'
+import { BOOTSTRAP_DATA } from '../../../../frontend/src/boot/boot'
+import { builtinPlugins } from '../../../../frontend/src/builtins'
+import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../../../frontend/src/platform/browser'
+import { hostInfo, setHostInfo } from '../../../tabby-core/src/hostInfo'
 import {
     XtermTerminalConfig, initialXtermOptions, unicodeWidthVersion, windowsPtyOptions, xtermConfigOptions,
     xtermFontSizeOptions, xtermTheme,
@@ -38,9 +44,64 @@ describe('initialXtermOptions', () => {
 
 describe('windowsPtyOptions', () => {
     it('reports the reflow build only for the bundled ConPTY', () => {
-        expect(windowsPtyOptions(true, true, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 21376 })
-        expect(windowsPtyOptions(true, false, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 19041 })
-        expect(windowsPtyOptions(false, true, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 19041 })
+        expect(windowsPtyOptions('bundled', true, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 21376 })
+        expect(windowsPtyOptions('bundled', false, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 21376 })
+    })
+
+    it('trusts the ConPTY the session got over the setting', () => {
+        // Elevated, not downloaded yet, or the DLL failed to load
+        expect(windowsPtyOptions('system', true, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 19041 })
+        expect(windowsPtyOptions('system', false, 19045, 21376)).toEqual({ backend: 'conpty', buildNumber: 19045 })
+    })
+
+    it('falls back to the setting until the session reports', () => {
+        expect(windowsPtyOptions(undefined, true, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 21376 })
+        expect(windowsPtyOptions(undefined, false, 19041, 21376)).toEqual({ backend: 'conpty', buildNumber: 19041 })
+    })
+})
+
+describe('XTermFrontend windowsPty', () => {
+    const savedHostInfo = { ...hostInfo }
+    afterEach(() => {
+        setHostInfo(savedHostInfo)
+        vi.restoreAllMocks()
+        document.body.innerHTML = ''
+    })
+
+    it('follows the ConPTY the session got, also after an unload', async () => {
+        setHostInfo({ platform: 'win32', release: '10.0.19045' })
+        localStorage.setItem(CONFIG_STORAGE_KEY, 'enableWelcomeTab: false\nterminal:\n  useConPTY: true\n  sixel: false\n')
+        const { injector } = await bootstrapPlugins(builtinPlugins(browserPlatformPlugin), {
+            providers: [{ provide: BOOTSTRAP_DATA, useValue: { config: {}, executable: '', isMainWindow: true, windowID: 1, installedPlugins: [], userPluginsPath: '' } }],
+        })
+        await lastValueFrom(injector.get(ConfigService).ready$)
+        // xterm can't open in jsdom (no 2D canvas)
+        vi.spyOn(Terminal.prototype, 'open').mockImplementation(() => undefined)
+        window.ResizeObserver ??= class { observe () { } unobserve () { } disconnect () { } }
+        const { XTermFrontend } = await import('./xtermFrontend')
+        const frontend = new XTermFrontend(injector)
+
+        // Until the session reports, the setting decides
+        expect(frontend.xterm.options.windowsPty).toEqual({ backend: 'conpty', buildNumber: WIN_BUILD_CONPTY_REFLOW_SUPPORTED })
+        frontend.setConpty('system')
+        expect(frontend.xterm.options.windowsPty).toEqual({ backend: 'conpty', buildNumber: 19045 })
+
+        frontend.xterm.resize(60, 12)
+        const host = document.createElement('div')
+        document.body.append(host)
+        await frontend.attach(host, { terminalColorScheme: null } as any)
+        await frontend.write('line\r\n$ ')
+        const old = frontend.xterm
+        expect(await frontend.unload()).toBe(true)
+        frontend.reactivate()
+        await vi.waitFor(() => expect(frontend.isUnloaded).toBe(false))
+        expect(frontend.xterm).not.toBe(old)
+        expect(frontend.xterm.options.windowsPty).toEqual({ backend: 'conpty', buildNumber: 19045 })
+
+        frontend.setConpty('bundled')
+        expect(frontend.xterm.options.windowsPty).toEqual({ backend: 'conpty', buildNumber: WIN_BUILD_CONPTY_REFLOW_SUPPORTED })
+        frontend.destroy()
+        injector.destroy()
     })
 })
 

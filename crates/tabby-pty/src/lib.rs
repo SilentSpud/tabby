@@ -3,7 +3,7 @@
 //! Local terminals: `portable-pty` sessions (ConPTY on Windows) registered as
 //! [`tabby_stream`] streams, plus working-directory and child-process detection.
 //!
-//! Commands: `pty_spawn` (returns `{ id, pid }`; output and events arrive on the channels as for
+//! Commands: `pty_spawn` (returns `{ id, pid, conpty? }`; output and events arrive on the channels as for
 //! every stream), `pty_get_pid`, `pty_get_cwd`, `pty_has_children`, `pty_get_children`,
 //! `pty_graceful_kill`, and `conpty_status`, `conpty_install`, `conpty_remove` for the downloaded
 //! ConPTY. Writing, resizing, acking and killing go through the generic `stream_*` commands.

@@ -1,7 +1,7 @@
 //! `pty_*` commands (CONTRACTS 2.2). Writing, resizing, acking and killing use the generic
 //! `stream_*` commands from tabby-stream.
 
-use crate::conpty::{self, Choice};
+use crate::conpty;
 use crate::process::ProcessInfo;
 use crate::pty::{spawn, PtyStream, SpawnOptions, Spawned};
 use std::collections::HashMap;
@@ -16,11 +16,13 @@ fn pty(registry: &StreamRegistry, id: u32) -> Result<Arc<PtyStream>> {
     registry.get_as::<PtyStream>(id)
 }
 
-/// `pty_spawn({command, args, cwd, env, cols, rows, useConptyDll, elevated, onData, onEvent}) -> {id, pid}`.
+/// `pty_spawn({command, args, cwd, env, cols, rows, useConptyDll, elevated, onData, onEvent}) -> {id, pid, conpty?}`.
 ///
 /// `env` is the complete environment of the new process; omit it to inherit the app's.
 /// `useConptyDll` (Windows) uses the downloaded ConPTY when it is installed, else the system's.
-/// `elevated` (Windows) runs it as administrator, after the UAC prompt, always on the system's.
+/// `elevated` (Windows) runs it as administrator, after the UAC prompt, always on the system's,
+/// as does every terminal of an elevated Tabby. `conpty` (Windows) is the one used: `"bundled"`
+/// or `"system"`.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn pty_spawn<R: Runtime>(
@@ -54,13 +56,15 @@ pub async fn pty_spawn<R: Runtime>(
     let sink = ChannelSink::new(on_data, on_event).boxed();
     // Spawning can block (fork/exec, ConPTY setup, hashing the DLL); keep it off the async workers.
     tabby_stream::blocking(move || {
-        if let Choice::Bundled(dir) = conpty::choose_for_spawn(wants_dll, base.as_deref()) {
-            options.conpty_dll = Some(dir);
-        }
+        // Held until the DLL is loaded and OpenConsole.exe has started.
+        let locked = conpty::choose_for_spawn(wants_dll, base.as_deref());
+        options.conpty_dll = locked.as_ref().map(|l| l.dir.clone());
         let (id, stream) = spawn(&registry, sink, options)?;
+        drop(locked);
         Ok(Spawned {
             id,
             pid: stream.pid(),
+            conpty: stream.conpty(),
         })
     })
     .await

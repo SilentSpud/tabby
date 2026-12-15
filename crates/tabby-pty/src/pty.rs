@@ -51,6 +51,9 @@ pub struct SpawnOptions {
 pub struct Spawned {
     pub id: u32,
     pub pid: u32,
+    /// Windows: the ConPTY it runs on, which may differ from the one asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conpty: Option<crate::conpty::Kind>,
 }
 
 #[derive(Default)]
@@ -71,6 +74,7 @@ pub struct PtyStream {
     true_pid: OnceLock<u32>,
     /// Started on the host through `flatpak-spawn`, whose pid namespace the sandbox can't see.
     on_host: bool,
+    conpty: Option<crate::conpty::Kind>,
 }
 
 impl PtyStream {
@@ -93,6 +97,11 @@ impl PtyStream {
     /// Determine the true pid now instead of after [`TRUE_PID_DELAY`].
     pub fn resolve_true_pid(&self) -> u32 {
         *self.true_pid.get_or_init(|| process::true_pid(self.pid))
+    }
+
+    /// Windows: the ConPTY the terminal runs on.
+    pub fn conpty(&self) -> Option<crate::conpty::Kind> {
+        self.conpty
     }
 
     pub fn has_exited(&self) -> bool {
@@ -325,7 +334,8 @@ pub fn spawn(
     }
     let cmd = command_builder(&options)?;
     let on_host = runs_on_host(&options);
-    let pair = crate::conpty::pty_system(options.conpty_dll.as_deref())
+    let (system, conpty) = crate::conpty::pty_system(options.conpty_dll.as_deref());
+    let pair = system
         .openpty(initial_size(&options))
         .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
 
@@ -359,6 +369,7 @@ pub fn spawn(
             killer: Some(killer),
             control: None,
             on_host,
+            conpty,
             reader,
             writer,
             wait: Box::new(move || match child.wait() {
@@ -379,6 +390,7 @@ pub(crate) struct StreamParts {
     pub killer: Option<Box<dyn ChildKiller + Send + Sync>>,
     pub control: Option<Control>,
     pub on_host: bool,
+    pub conpty: Option<crate::conpty::Kind>,
     pub reader: Box<dyn Read + Send>,
     pub writer: Box<dyn Write + Send>,
     /// Blocks until the process exits and returns its exit event.
@@ -397,6 +409,7 @@ pub(crate) fn open_stream(
         killer,
         control,
         on_host,
+        conpty,
         mut reader,
         mut writer,
         wait,
@@ -414,6 +427,7 @@ pub(crate) fn open_stream(
             exited: AtomicBool::new(false),
             true_pid: OnceLock::new(),
             on_host,
+            conpty,
         });
         let weak = Arc::downgrade(&stream);
         std::thread::Builder::new()

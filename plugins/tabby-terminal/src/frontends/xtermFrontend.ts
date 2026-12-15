@@ -6,7 +6,7 @@ import {
     binaryStringToBytes, stringToBytes, hostInfo, TranslateService,
 } from 'tabby-core'
 import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
-import { Terminal, ITheme } from '@xterm/xterm'
+import { Terminal, ITheme, IWindowsPty } from '@xterm/xterm'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { installKeyboardHandling } from './xtermKeyboard'
@@ -181,14 +181,31 @@ export class XTermFrontend extends Frontend {
 
     }
 
-    /** Creates `xterm` with its addons and handlers, at the start and when an unloaded tab loads again */
-    private createTerminal (cols?: number, rows?: number): void {
-        this.xterm = new Terminal(initialXtermOptions(cols, rows, hostInfo.platform === 'win32' ? windowsPtyOptions(
-            this.configService.store.terminal.useConPTY,
-            isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED),
+    /** Windows: the ConPTY the session was spawned on, see [[setConpty]] */
+    private conpty?: 'bundled'|'system'
+
+    private windowsPty (): IWindowsPty|undefined {
+        return hostInfo.platform === 'win32' ? windowsPtyOptions(
+            this.conpty,
+            this.configService.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED),
             getWindows10Build(),
             WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
-        ) : undefined))
+        ) : undefined
+    }
+
+    /** The ConPTY the session actually runs on (`PtyStream.conpty`): xterm reflows only on the bundled one */
+    setConpty (conpty: 'bundled'|'system'|undefined): void {
+        this.conpty = conpty
+        const windowsPty = this.windowsPty()
+        // An unloaded tab's xterm is disposed; the next one is created with it
+        if (windowsPty && this.unloaded?.phase !== 'unloaded') {
+            this.xterm.options.windowsPty = windowsPty
+        }
+    }
+
+    /** Creates `xterm` with its addons and handlers, at the start and when an unloaded tab loads again */
+    private createTerminal (cols?: number, rows?: number): void {
+        this.xterm = new Terminal(initialXtermOptions(cols, rows, this.windowsPty()))
         this.xtermCore = this.xterm['_core']
 
         installKeyboardHandling(this.xterm, this.xtermCore, {

@@ -33,16 +33,19 @@ starts the `OpenConsole.exe` next to it. Nothing is written under Program Files.
 
 ## How a terminal uses it
 
-`pty_spawn` with `useConptyDll` checks the install against the pinned hashes (once per run), loads `conpty.dll` by
-its full path with `LoadLibraryExW` (its own imports from its folder and System32 only) and creates the
-pseudoconsole with that DLL's `CreatePseudoConsole`. portable-pty 0.9 can only sideload a `conpty.dll` found by bare
-name in the exe folder or on the DLL search path, once per process, so Tabby implements portable-pty's `PtySystem`
-for it (`crates/tabby-pty/src/conpty_sys.rs`); portable-pty itself is not patched.
+`pty_spawn` with `useConptyDll` opens both files without write or delete sharing, checks them against the pinned
+hashes through those handles and keeps them open until the terminal has started, so they can't be swapped between the
+check and their use. It loads `conpty.dll` by its full path with `LoadLibraryExW` (its own imports from its folder
+and System32 only) and creates the pseudoconsole with that DLL's `CreatePseudoConsole`. portable-pty 0.9 can only
+sideload a `conpty.dll` found by bare name in the exe folder or on the DLL search path, once per process, so Tabby
+implements portable-pty's `PtySystem` for it (`crates/tabby-pty/src/conpty_sys.rs`); portable-pty itself is not patched.
 
 If the files are missing or don't verify, or the DLL fails to load, the terminal uses the system ConPTY and the
-first fallback is logged. If creating the terminal fails on the downloaded ConPTY, the local shell and mosh retry
-with the system one. Terminals run as administrator always use the system ConPTY: the elevated process must not
-load a DLL from a folder the unelevated user can write to.
+first fallback is logged. `pty_spawn` returns the one it used (`conpty: "bundled"` or `"system"`), which sets xterm's
+`windowsPty`: xterm reflows wrapped lines only on the bundled one. If creating the terminal fails on the downloaded ConPTY, the local shell and mosh retry
+with the system one. Terminals run as administrator always use the system ConPTY, and so does every terminal when
+Tabby itself runs as administrator: an elevated process must not load a DLL from a folder the unelevated user can write
+to.
 
 ## Updates
 

@@ -133,6 +133,26 @@ describe('BundledConptyService', () => {
         expect(error).toHaveBeenCalledWith('Could not download the newer ConPTY', expect.stringContaining('pinned SHA-256'))
     })
 
+    it('stays off when turned off while the download runs', async () => {
+        const root = await boot()
+        const config = root.get(ConfigService)
+        const fake = fakeConpty()
+        const ask = vi.spyOn(root.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        const service = windowsInjector(root, fake.api).get(BundledConptyService)
+
+        const enabled = service.enable()
+        await vi.waitFor(() => expect(fake.api.install).toHaveBeenCalled())
+        await service.disable()
+        fake.finish()
+        expect(await enabled).toBe(false)
+        expect(config.store.terminal.useConPTY).toBe(false)
+        expect(ask).toHaveBeenCalledTimes(1)
+
+        // A later enable is not affected by the earlier cancel.
+        expect(await service.enable()).toBe(true)
+        expect(config.store.terminal.useConPTY).toBe(true)
+    })
+
     it('turning it off offers to delete the files', async () => {
         const root = await boot()
         const config = root.get(ConfigService)
@@ -205,10 +225,17 @@ describe('TerminalSettingsTab', () => {
         toggle().click()
         await settle(10)
         expect(document.querySelector('[role=status]')?.textContent).toBe('Downloading ConPTY: 50%')
+        // Can't be turned off mid-download
+        expect(toggle().checked).toBe(true)
+        expect(toggle().disabled).toBe(true)
+        toggle().click()
+        await settle(10)
+        expect(fake.api.remove).not.toHaveBeenCalled()
         fake.finish()
         await settle(10)
         expect(document.querySelector('[role=status]')).toBeNull()
         expect(config.store.terminal.useConPTY).toBe(true)
+        expect(toggle().disabled).toBe(false)
 
         toggle().click()
         await settle(10)
@@ -221,6 +248,27 @@ describe('TerminalSettingsTab', () => {
         expect(config.store.terminal.useConPTY).toBe(false)
         expect(toggle().checked).toBe(false)
     })
+    it('shows the toggle off and disabled, with the reason, before build 19041', async () => {
+        setHostInfo({ platform: 'win32', release: '10.0.18363' })
+        const root = await boot()
+        const config = root.get(ConfigService)
+        config.store.terminal.useConPTY = true
+        const fake = fakeConpty()
+        const ask = vi.spyOn(root.get(PlatformService), 'showMessageBox')
+        mounted = mount(() => <TerminalSettingsTab />, [], windowsInjector(root, fake.api))
+        await settle(10)
+
+        const input = [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+            .find(i => i.closest('.form-line')?.textContent?.includes('Use bundled ConPTY'))!
+        expect(input.closest('.form-line')?.textContent).toContain('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')
+        expect(input.checked).toBe(false)
+        expect(input.disabled).toBe(true)
+        input.click()
+        await settle(10)
+        expect(ask).not.toHaveBeenCalled()
+        expect(fake.api.install).not.toHaveBeenCalled()
+    })
+
     it('greys out the download when the pinned version is already downloaded', async () => {
         const root = await boot()
         const fake = fakeConpty()

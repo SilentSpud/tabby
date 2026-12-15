@@ -237,6 +237,7 @@ type ChildProcessesReply = boolean|ChildProcessInfo[]|{ command?: string, pid?: 
 
 class TauriPtyStream extends TauriStream implements PtyStream {
     pid = 0
+    conpty?: PtyStream['conpty']
 
     get restoreToken (): string {
         return String(this.id)
@@ -358,7 +359,7 @@ class TauriStreamsAPI implements StreamsAPI {
 
     async openPty (options: PtySpawnOptions): Promise<PtyStream> {
         const stream = new TauriPtyStream(this.ipc)
-        const result = await openStream(stream, () => call<{ id: number, pid: number }>(this.ipc, 'pty_spawn', {
+        const result = await openStream(stream, () => call<{ id: number, pid: number, conpty?: PtyStream['conpty'] }>(this.ipc, 'pty_spawn', {
             command: options.command,
             args: options.args,
             cwd: options.cwd ?? null,
@@ -371,6 +372,7 @@ class TauriStreamsAPI implements StreamsAPI {
             onEvent: stream.eventChannel,
         }))
         stream.pid = result.pid
+        stream.conpty = result.conpty
         return stream
     }
 

@@ -10,7 +10,6 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
 use tabby_stream::{Error, Result};
 
 /// A file taken from the package.
@@ -408,58 +407,129 @@ pub fn remove(base: &Path) -> Result<Removed> {
     Ok(Removed { pending_restart: true })
 }
 
-/// Which ConPTY a terminal gets.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Choice {
-    System,
-    /// The verified install directory.
-    Bundled(PathBuf),
+/// A verified install whose files stay open without write or delete sharing, so they can't be
+/// swapped between the hash check and loading conpty.dll or starting OpenConsole.exe.
+#[derive(Debug)]
+pub struct LockedInstall {
+    pub dir: PathBuf,
+    _files: Vec<fs::File>,
 }
 
-/// The bundled ConPTY only when asked for and a verified copy is installed.
-pub fn choose(requested: bool, dir: Option<PathBuf>, verify: impl FnOnce(&Path) -> bool) -> Choice {
-    match dir {
-        Some(dir) if requested && verify(&dir) => Choice::Bundled(dir),
-        _ => Choice::System,
+#[cfg(windows)]
+fn open_locked(path: &Path) -> io::Result<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(path)
+}
+
+#[cfg(not(windows))]
+fn open_locked(path: &Path) -> io::Result<fs::File> {
+    fs::File::open(path)
+}
+
+/// Opens `files` in `dir` locked and checks them through those handles.
+pub fn lock_install(dir: &Path, files: &[PackedFile]) -> Option<LockedInstall> {
+    let mut open = Vec::with_capacity(files.len());
+    for f in files {
+        let mut file = open_locked(&dir.join(f.name)).ok()?;
+        let mut hasher = Sha256::new();
+        io::copy(&mut file, &mut hasher).ok()?;
+        if hex(&hasher.finalize()) != f.sha256 {
+            return None;
+        }
+        open.push(file);
     }
+    Some(LockedInstall { dir: dir.to_path_buf(), _files: open })
 }
 
-/// [`choose`] for `pty_spawn`, with the install verified once per process and per directory.
-pub fn choose_for_spawn(requested: bool, base: Option<&Path>) -> Choice {
-    static VERIFIED: OnceLock<parking_lot::Mutex<Vec<PathBuf>>> = OnceLock::new();
-    let arch = current_arch().filter(|_| cfg!(windows));
-    let dir = base.zip(arch).map(|(b, a)| PINNED.install_dir(b, a));
-    let choice = choose(requested, dir, |dir| {
-        let verified = VERIFIED.get_or_init(Default::default);
-        if verified.lock().iter().any(|d| d == dir) {
+/// Whether this process runs elevated. Unknown counts as elevated.
+#[cfg(windows)]
+pub fn process_is_elevated() -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use std::sync::OnceLock;
+    static ELEVATED: OnceLock<bool> = OnceLock::new();
+    *ELEVATED.get_or_init(|| unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
             return true;
         }
-        let ok = arch
-            .and_then(|a| PINNED.files_for(a))
-            .is_some_and(|files| verify_dir(dir, &files[..]));
-        if ok {
-            verified.lock().push(dir.to_path_buf());
-        }
-        ok
+        let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+        let mut len = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&mut elevation as *mut TOKEN_ELEVATION).cast(),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        );
+        CloseHandle(token);
+        ok == 0 || elevation.TokenIsElevated != 0
+    })
+}
+
+#[cfg(not(windows))]
+pub fn process_is_elevated() -> bool {
+    false
+}
+
+/// The bundled ConPTY only when asked for, never in an elevated process (the files are
+/// user-writable: a UAC bypass), and only once `open` verifies it.
+pub fn choose<T>(
+    requested: bool,
+    elevated: bool,
+    dir: Option<PathBuf>,
+    open: impl FnOnce(&Path) -> Option<T>,
+) -> Option<T> {
+    if !requested || elevated {
+        return None;
+    }
+    open(&dir?)
+}
+
+/// [`choose`] for `pty_spawn`: hold the result until the terminal has started.
+pub fn choose_for_spawn(requested: bool, base: Option<&Path>) -> Option<LockedInstall> {
+    let arch = current_arch().filter(|_| cfg!(windows));
+    let dir = base.zip(arch).map(|(b, a)| PINNED.install_dir(b, a));
+    let elevated = requested && process_is_elevated();
+    let choice = choose(requested, elevated, dir, |dir| {
+        lock_install(dir, &arch.and_then(|a| PINNED.files_for(a))?[..])
     });
-    if requested && choice == Choice::System {
+    if elevated {
+        fall_back_once("Tabby runs as administrator");
+    } else if requested && choice.is_none() {
         fall_back_once("it is not installed or did not verify");
     }
     choice
 }
 
+/// The ConPTY a terminal runs on, as `pty_spawn` reports it: xterm only reflows on the bundled one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    System,
+    Bundled,
+}
+
 /// The pty system for a terminal: the DLL in `dir` from [`choose_for_spawn`], else the system's.
-pub fn pty_system(dir: Option<&Path>) -> Box<dyn portable_pty::PtySystem + Send> {
+/// The kind is `None` off Windows.
+pub fn pty_system(dir: Option<&Path>) -> (Box<dyn portable_pty::PtySystem + Send>, Option<Kind>) {
     #[cfg(windows)]
-    if let Some(dir) = dir {
-        match crate::conpty_sys::DllPtySystem::load(&dir.join(DLL)) {
-            Ok(system) => return Box::new(system),
-            Err(e) => fall_back_once(&format!("loading it failed: {e}")),
+    {
+        if let Some(dir) = dir {
+            match crate::conpty_sys::DllPtySystem::load(&dir.join(DLL)) {
+                Ok(system) => return (Box::new(system), Some(Kind::Bundled)),
+                Err(e) => fall_back_once(&format!("loading it failed: {e}")),
+            }
         }
+        (portable_pty::native_pty_system(), Some(Kind::System))
     }
     #[cfg(not(windows))]
-    let _ = dir;
-    portable_pty::native_pty_system()
+    {
+        let _ = dir;
+        (portable_pty::native_pty_system(), None)
+    }
 }
 
 /// Logs the first fallback to the system ConPTY only: every terminal would repeat it.
@@ -671,14 +741,89 @@ mod tests {
     #[test]
     fn falls_back_unless_requested_and_verified() {
         let dir = PathBuf::from("conpty/1/x64");
-        assert_eq!(choose(false, Some(dir.clone()), |_| true), Choice::System);
-        assert_eq!(choose(true, None, |_| true), Choice::System);
-        assert_eq!(choose(true, Some(dir.clone()), |_| false), Choice::System);
-        assert_eq!(choose(true, Some(dir.clone()), |_| true), Choice::Bundled(dir));
+        let found = |d: &Path| Some(d.to_path_buf());
+        assert_eq!(choose(false, false, Some(dir.clone()), found), None);
+        assert_eq!(choose(true, false, None, found), None);
+        assert_eq!(choose(true, false, Some(dir.clone()), |_| None::<PathBuf>), None);
+        assert_eq!(choose(true, false, Some(dir.clone()), found), Some(dir.clone()));
         // Not installed: nothing to load.
         let tmp = tempfile::tempdir().unwrap();
-        assert_eq!(choose_for_spawn(true, Some(tmp.path())), Choice::System);
-        assert_eq!(choose_for_spawn(false, Some(tmp.path())), Choice::System);
+        assert!(choose_for_spawn(true, Some(tmp.path())).is_none());
+        assert!(choose_for_spawn(false, Some(tmp.path())).is_none());
+    }
+
+    #[test]
+    fn reports_the_conpty_it_loaded() {
+        let expected = cfg!(windows).then_some(Kind::System);
+        assert_eq!(pty_system(None).1, expected);
+        // A DLL that doesn't load falls back to the system ConPTY, and says so.
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(DLL), b"not a dll").unwrap();
+        assert_eq!(pty_system(Some(tmp.path())).1, expected);
+        assert_eq!(serde_json::to_value(Kind::Bundled).unwrap(), "bundled");
+        assert_eq!(serde_json::to_value(Kind::System).unwrap(), "system");
+    }
+
+    #[test]
+    fn an_elevated_process_never_opens_the_download() {
+        let dir = PathBuf::from("conpty/1/x64");
+        let opened = std::cell::Cell::new(false);
+        let open = |d: &Path| {
+            opened.set(true);
+            Some(d.to_path_buf())
+        };
+        assert_eq!(choose(true, true, Some(dir), open), None);
+        assert!(!opened.get());
+    }
+
+    #[test]
+    fn locks_the_files_it_verified() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (data, package) = fake_package(&[]);
+        let nupkg = tmp.path().join("p.nupkg");
+        fs::write(&nupkg, data).unwrap();
+        let dir = package.install_dir(tmp.path(), "x64");
+        let files = package.files_for("x64").unwrap();
+        extract(&nupkg, &dir, files).unwrap();
+
+        let locked = lock_install(&dir, files).unwrap();
+        assert_eq!(locked.dir, dir);
+        if cfg!(windows) {
+            for f in files {
+                assert!(fs::write(dir.join(f.name), b"swapped").is_err(), "{}", f.name);
+                assert!(fs::rename(dir.join(f.name), dir.join("moved")).is_err(), "{}", f.name);
+                assert!(fs::read(dir.join(f.name)).is_ok(), "{}", f.name);
+            }
+        }
+        drop(locked);
+        fs::write(dir.join(HOST), b"swapped").unwrap();
+        assert!(lock_install(&dir, files).is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn locked_files_still_load_and_start() {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::FreeLibrary;
+        use windows_sys::Win32::System::LibraryLoader::{LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+        let system32 = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+        let tmp = tempfile::tempdir().unwrap();
+        let (dll, exe) = (tmp.path().join(DLL), tmp.path().join(HOST));
+        fs::copy(system32.join("version.dll"), &dll).unwrap();
+        fs::copy(system32.join("cmd.exe"), &exe).unwrap();
+        let files = [&dll, &exe].map(|p| PackedFile {
+            entry: "",
+            name: leak(p.file_name().unwrap().to_string_lossy().into_owned()),
+            sha256: leak(sha256_file(p).unwrap()),
+        });
+        let _locked = lock_install(tmp.path(), &files).unwrap();
+
+        let wide: Vec<u16> = dll.as_os_str().encode_wide().chain(Some(0)).collect();
+        let module = unsafe { LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        assert!(!module.is_null(), "{}", io::Error::last_os_error());
+        unsafe { FreeLibrary(module) };
+        let status = std::process::Command::new(&exe).args(["/d", "/c", "exit 4"]).status().unwrap();
+        assert_eq!(status.code(), Some(4));
     }
 
     #[test]
@@ -716,7 +861,7 @@ mod tests {
         assert!(status(&base, &PINNED).installed);
         assert_eq!(names(&dir), ["OpenConsole.exe", "conpty.dll"]);
 
-        let Choice::Bundled(chosen) = choose_for_spawn(true, Some(&base)) else { panic!("not chosen") };
+        let chosen = choose_for_spawn(true, Some(&base)).expect("not chosen");
         let registry = StreamRegistry::new();
         let sink = MemorySink::new();
         let options = crate::SpawnOptions {
@@ -724,7 +869,7 @@ mod tests {
             args: ["-NoLogo", "-NoProfile", "-Command", "Write-Output ('e2e-' + 'ok'); Start-Sleep 3; exit 5"]
                 .map(String::from)
                 .into(),
-            conpty_dll: Some(chosen),
+            conpty_dll: Some(chosen.dir.clone()),
             ..Default::default()
         };
         let (id, stream) = crate::spawn(&registry, Arc::new(sink.clone()), options).unwrap();

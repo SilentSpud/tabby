@@ -36,11 +36,15 @@ export function initialXtermOptions (cols: number|undefined, rows: number|undefi
     }
 }
 
-/** Every local terminal runs on a ConPTY; only the downloaded one reflows */
-export function windowsPtyOptions (bundledConPTY: boolean, bundledSupported: boolean, windowsBuild: number|undefined, reflowBuild: number): IWindowsPty {
+/**
+ * Every local terminal runs on a ConPTY; only the downloaded one reflows. `conpty` is the one the
+ * session was spawned on; until known (or for a restored terminal) the setting decides.
+ */
+export function windowsPtyOptions (conpty: 'bundled'|'system'|undefined, bundledConfigured: boolean, windowsBuild: number|undefined, reflowBuild: number): IWindowsPty {
+    const bundled = conpty ? conpty === 'bundled' : bundledConfigured
     return {
         backend: 'conpty',
-        buildNumber: bundledConPTY && bundledSupported ? reflowBuild : windowsBuild,
+        buildNumber: bundled ? reflowBuild : windowsBuild,
     }
 }
 

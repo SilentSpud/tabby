@@ -62,6 +62,7 @@ describe('TauriBackend streams', () => {
         const pty = await backend.streams.openPty({ command: '/bin/sh', args: ['-l'], cwd: '/tmp', env: { A: 'b' }, cols: 80, rows: 24 })
         assert.equal(pty.id, 7)
         assert.equal(pty.pid, 1234)
+        assert.equal(pty.conpty, undefined)
         const [spawn] = ipc.callsTo('pty_spawn')
         assert.deepEqual(
             { ...spawn.args, onData: undefined, onEvent: undefined },
@@ -69,6 +70,12 @@ describe('TauriBackend streams', () => {
         )
         assert.equal(spawn.args.onData, ipc.channels[0])
         assert.equal(spawn.args.onEvent, ipc.channels[1])
+    })
+
+    it('reports the ConPTY the PTY was spawned on', async () => {
+        ipc.handlers.pty_spawn = () => ({ id: 9, pid: 5, conpty: 'system' })
+        const pty = await backend.streams.openPty({ command: 'cmd.exe', args: [], env: {}, cols: 80, rows: 24, useConptyDll: true })
+        assert.equal(pty.conpty, 'system')
     })
 
     it('asks for an elevated PTY when told to', async () => {

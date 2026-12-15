@@ -106,6 +106,12 @@ export interface ChildProcessInfo {
 export interface PtyStream extends BackendStream {
     readonly pid: number
 
+    /**
+     * Windows: the ConPTY it was spawned on, which can be the system one despite `useConptyDll`.
+     * Unknown for a restored terminal or an older backend.
+     */
+    readonly conpty?: 'bundled'|'system'
+
     /** Pass to `StreamsAPI.restorePty` to re-attach after a window reload */
     readonly restoreToken: string
 
@@ -229,7 +235,7 @@ export interface SerialOpenOptions {
 }
 
 export interface StreamsAPI {
-    /** `pty_spawn({command,args,cwd,env,cols,rows,onData,onEvent}) -> {id,pid}` */
+    /** `pty_spawn({command,args,cwd,env,cols,rows,useConptyDll,elevated,onData,onEvent}) -> {id,pid,conpty?}` */
     openPty (options: PtySpawnOptions): Promise<PtyStream>
 
     /**
