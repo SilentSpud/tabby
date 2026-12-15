@@ -835,6 +835,27 @@ describe('config sync', () => {
         expect(yaml.load(server.remote.content)).toMatchObject(both)
     })
 
+    it('says the remote changed again when a merged upload is refused', async () => {
+        const { injector, server, sync } = await startSyncing()
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        // Another machine writes before each of this one's whole uploads
+        const backend = injector.get(Backend)
+        const request = backend.http.request
+        backend.http = {
+            request: async options => {
+                if (options.method === 'PATCH') {
+                    editRemote(server.remote, [{ path: ['appearance', 'theme'], value: `t${otherClientTick}` }])
+                }
+                return request(options)
+            },
+        }
+        const ask = vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 2 })
+        expect(await sync.upload()).toBe(false)
+        expect(ask).toHaveBeenCalledTimes(1)
+        expect(ask.mock.calls[0][0].detail).toMatch(/^It changed again since the last sync/)
+    })
+
     const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
     const open = (stored: any) => JSON.parse(stored.sealed)
 

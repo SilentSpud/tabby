@@ -448,7 +448,7 @@ export class ConfigSyncService {
             this.logger.info('Remote config changed since the last sync, merged')
             return this.uploadWhole(id, true)
         }
-        return this.askOnConflict(remote)
+        return this.askOnConflict(remote, merged)
     }
 
     /**
@@ -513,13 +513,18 @@ export class ConfigSyncService {
         return !deepEqual(merged, remote)
     }
 
-    /** Both sides changed and there's nothing to merge them with: the local config stays unless the user picks the remote one */
-    private async askOnConflict (config: Config): Promise<boolean> {
+    /**
+     * Both sides changed and there's nothing to merge them with, or it changed again after a merge (`merged`): the
+     * local config stays unless the user picks the remote one
+     */
+    private async askOnConflict (config: Config, merged = false): Promise<boolean> {
         const t = (key: string) => this.translate.instant(key)
         const { response } = await this.platform.showMessageBox({
             type: 'warning',
             message: t('The synced config was changed elsewhere'),
-            detail: t('There is no earlier sync to merge the changes with. Keep this config and overwrite the synced one, or replace this one with it?'),
+            detail: merged
+                ? t('It changed again since the last sync. Keep this config and overwrite the synced one, or replace this one with it?')
+                : t('There is no earlier sync to merge the changes with. Keep this config and overwrite the synced one, or replace this one with it?'),
             buttons: [t('Keep this config'), t('Use the synced config'), t('Cancel')],
             defaultId: 0,
             cancelId: 2,

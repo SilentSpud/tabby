@@ -617,6 +617,7 @@
   "Invalid baud rate: {input}": "Invalid baud rate: {input}",
   "Invalid public key": "Invalid public key",
   "Invalid syntax": "Invalid syntax",
+  "It changed again since the last sync. Keep this config and overwrite the synced one, or replace this one with it?": "It changed again since the last sync. Keep this config and overwrite the synced one, or replace this one with it?",
   "It was removed or is no longer a text file. Overwrite it with your version?": "It was removed or is no longer a text file. Overwrite it with your version?",
   "It will be mounted at the next launch of this session.": "It will be mounted at the next launch of this session.",
   "Its profiles stay in the New profile menu, the recent profiles and the active sessions.": "Its profiles stay in the New profile menu, the recent profiles and the active sessions.",
