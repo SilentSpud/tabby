@@ -151,10 +151,6 @@
                 margin-top: 2px; /* for window resizing */
             }
 
-            &.drag {
-                -webkit-app-region: drag;
-            }
-
             &.persistent {
                 /* A drag handle of 2 x 36px squares. It was 138px to leave room for the
                    Windows Controls Overlay; Tauri has none and the window buttons are real
@@ -167,7 +163,6 @@
             width: calc(70px + 15px * var(--spaciness));
             height: var(--tabs-height);
             flex: none;
-            -webkit-app-region: drag;
         }
 
         window-controls {

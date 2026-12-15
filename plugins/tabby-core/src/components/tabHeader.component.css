@@ -143,10 +143,6 @@ tab-header {
         pointer-events: auto;
     }
 
-    &.drag-region {
-        -webkit-app-region: drag;
-    }
-
     &.fully-draggable {
         cursor: -webkit-grab;
     }

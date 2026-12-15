@@ -9,7 +9,6 @@ title-bar {
         flex: auto;
         padding-left: 15px;
         line-height: var(--titlebar-height);
-        -webkit-app-region: drag;
         color: var(--theme-fg);
     }
 
