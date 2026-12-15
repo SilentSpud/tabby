@@ -37,6 +37,15 @@ export class Command {
     group?: string
 
     /**
+     * Shown beside the command in the command palette, e.g. "Settings" or the plugin's name.
+     * Every command with a `run` is in the palette, whatever its `locations`.
+     */
+    category?: string
+
+    /** Extra terms the command palette's search matches, not shown */
+    keywords?: string[]
+
+    /**
      * Set (true or false) to render as a checkbox, leave undefined for a plain item
      */
     checked?: boolean

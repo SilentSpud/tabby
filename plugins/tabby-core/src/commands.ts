@@ -1,7 +1,8 @@
-import { Injectable } from './di'
+import { Injectable, Injector } from './di'
 import plusIcon from './icons/plus.svg?raw'
 import profilesIcon from './icons/profiles.svg?raw'
 import historyIcon from './icons/history.svg?raw'
+import commandPaletteIcon from './icons/command-palette.svg?raw'
 import { TranslateService } from './ui/i18n'
 
 import { HostAppService, Platform } from './api/hostApp'
@@ -9,6 +10,7 @@ import { HostWindowService } from './api/hostWindow'
 import { ProfilesService } from './services/profiles.service'
 import { AppService } from './services/app.service'
 import { TabTransferService } from './services/tabTransfer.service'
+import { COMMAND_PALETTE_COMMAND_ID, CommandPaletteService } from './services/commandPalette.service'
 import { CommandProvider, Command, CommandLocation, CommandContext } from './api/commands'
 import { SplitDirection, SplitTabComponent } from './components/splitTab.component'
 import { BaseTabComponent } from './components/baseTab.component'
@@ -32,6 +34,7 @@ export class CoreCommandProvider extends CommandProvider {
         private tabsService: TabsService,
         private hostWindow: HostWindowService,
         private tabTransfer: TabTransferService,
+        private injector: Injector,
     ) {
         super()
     }
@@ -114,6 +117,16 @@ export class CoreCommandProvider extends CommandProvider {
                     : profilesIcon,
                 run: async () => this.showProfileSelector(),
                 hotkey: 'profile-selector',
+            },
+            {
+                id: COMMAND_PALETTE_COMMAND_ID,
+                locations: [CommandLocation.RightToolbar],
+                label: this.translate.instant('Command palette'),
+                weight: 98,
+                icon: commandPaletteIcon,
+                hotkey: 'command-selector',
+                // Late: the palette lists this provider's commands
+                run: async () => void this.injector.get(CommandPaletteService).toggle(),
             },
             {
                 id: 'core:reopen-tab',

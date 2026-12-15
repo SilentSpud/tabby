@@ -9,7 +9,7 @@ export class AppHotkeyProvider extends HotkeyProvider {
     hotkeys: HotkeyDescription[] = [
         {
             id: 'command-selector',
-            name: this.translate.instant('Show command selector'),
+            name: this.translate.instant('Show command palette'),
         },
         {
             id: 'profile-selector',

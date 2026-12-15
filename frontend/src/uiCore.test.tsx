@@ -7,7 +7,7 @@ import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import {
-    APP_ROOT_SLOT, AppChromeService, AppService, AppShell, BaseTabComponent, Command, CommandLocation, CommandProvider,
+    APP_ROOT_SLOT, AppChromeService, AppService, AppShell, BaseTabComponent, Command, CommandLocation, CommandPaletteService, CommandProvider, CommandService,
     ConfigService, HostAppService, HostWindowService, Injectable, Injector, ModalService, Platform, PlatformService, SelectorService,
     SplitTabComponent, TabsService, bootstrapPlugins, definePlugin, type PluginDefinition, type TabViewProps,
 } from 'tabby-core'
@@ -563,5 +563,83 @@ describe('SelectorModal', () => {
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
         await expect(result.catch(() => 'dismissed')).resolves.toBe('dismissed')
         expect(document.querySelector('.selector-modal')).toBeNull()
+    })
+})
+
+describe('Command palette', () => {
+    const runPane = vi.fn()
+    // Only answers for the focused pane, which the palette asks about too
+    const paneProvider = {
+        provide: CommandProvider, multi: true, useValue: {
+            provide: async ({ tab }: { tab?: BaseTabComponent }) => tab instanceof TestTab
+                ? [{ id: 'test:pane', label: 'Pane command', category: 'Test', locations: [], run: async () => runPane(tab.title) }]
+                : [],
+        },
+    }
+    const labels = () => [...document.querySelectorAll('.command-palette .command-palette-label')].map(x => x.textContent)
+    const input = () => document.querySelector<HTMLInputElement>('.command-palette [data-slot=command-input]')!
+
+    it('lists every provider\'s commands for the tab and its focused pane, the tabs and the settings pages', async () => {
+        const { injector, app } = await boot(undefined, [paneProvider])
+        app.openNewTab({ type: TestTab, inputs: { title: 'left' } as any })
+        await settle()
+        const shown = injector.get(CommandPaletteService).show()
+        await settle(20)
+        expect(labels()).toEqual(expect.arrayContaining(['Toolbar test', 'Pane command', 'Close tab', 'Hotkeys', 'Config file', 'left']))
+        // Not itself
+        expect(labels()).not.toContain('Command palette')
+        expect([...document.querySelectorAll('.command-palette-group')].map(x => x.textContent)).toEqual(['Commands', 'Profiles', 'Open tabs'])
+        const hotkeys = [...document.querySelectorAll('.command-palette-item')].find(x => x.querySelector('.command-palette-label')!.textContent === 'Hotkeys')!
+        expect(hotkeys.querySelector('.command-palette-category')!.textContent).toBe('Settings')
+
+        input().value = '>pane'
+        input().dispatchEvent(new Event('input', { bubbles: true }))
+        await settle()
+        expect(labels()[0]).toBe('Pane command')
+        input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+        await shown
+        expect(runPane).toHaveBeenCalledWith('left')
+        expect(injector.get(CommandPaletteService).getRecentIds()).toEqual(['command:test:pane'])
+    })
+
+    it('puts recently used items on top, and opens once', async () => {
+        localStorage.setItem('commandPaletteRecent', JSON.stringify(['command:test:toolbar']))
+        const { injector } = await boot()
+        const palette = injector.get(CommandPaletteService)
+        // A second request while the first is collecting commands opens nothing more
+        void palette.show()
+        await palette.show()
+        await settle(20)
+        expect(document.querySelectorAll('.command-palette')).toHaveLength(1)
+        expect(document.querySelector('.command-palette-group')!.textContent).toBe('Recently used')
+        expect(labels()[0]).toBe('Toolbar test')
+        await palette.toggle()
+        await settle(10)
+        expect(document.querySelector('.command-palette')).toBeNull()
+    })
+
+    it('opens from its tab bar button and from the hotkey, also while a terminal has focus, and toggles', async () => {
+        const { injector, root } = await boot(undefined, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const button = root.querySelector<HTMLElement>('[data-command-id="core:command-palette"]')!
+        expect(button).not.toBeNull()
+        button.click()
+        await settle(20)
+        expect(document.querySelector('.command-palette')).not.toBeNull()
+        input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await settle(10)
+        expect(document.querySelector('.command-palette')).toBeNull()
+
+        // As xterm.js would: its textarea has focus and the hotkey reaches HotkeysService
+        const textarea = document.createElement('textarea')
+        textarea.className = 'xterm-helper-textarea'
+        root.append(textarea)
+        textarea.focus()
+        await injector.get(CommandService).runHotkey('command-selector')
+        await settle(20)
+        expect(document.querySelector('.command-palette')).not.toBeNull()
+        await injector.get(CommandService).runHotkey('command-selector')
+        await settle(10)
+        expect(document.querySelector('.command-palette')).toBeNull()
+        expect(document.activeElement).toBe(textarea)
     })
 })

@@ -17,17 +17,20 @@ export class SidebarPlusCommandProvider extends CommandProvider {
             return []
         }
         const mode = this.visibility.mode
+        const category = this.i18n.t('Sidebar')
         return [{
             id: 'sidebar-plus:toggle',
             label: this.i18n.t(mode === 'hidden' ? 'Show the sidebar' : 'Hide the sidebar'),
             hotkey: TOGGLE_SIDEBAR_HOTKEY,
             locations: [],
+            category,
             run: async () => this.visibility.toggle(),
         }, {
             id: 'sidebar-plus:collapse',
             label: this.i18n.t(mode === 'collapsed' ? 'Expand the sidebar' : 'Collapse the sidebar'),
             hotkey: COLLAPSE_SIDEBAR_HOTKEY,
             locations: [],
+            category,
             run: async () => this.visibility.toggleCollapsed(),
         }]
     }

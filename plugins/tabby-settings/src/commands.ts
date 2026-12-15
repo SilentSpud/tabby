@@ -1,6 +1,7 @@
-import { Injectable, CommandProvider, AppService, HostAppService, TranslateService, Command, CommandLocation } from 'tabby-core'
+import { Injectable, Inject, Optional, CommandProvider, AppService, ConfigService, HostAppService, TranslateService, Command, CommandLocation } from 'tabby-core'
 
 import { SettingsTabComponent } from './components/settingsTab.component'
+import { SettingsTabProvider } from './api'
 import cogIcon from './icons/cog.svg?raw'
 
 /** @hidden */
@@ -10,12 +11,24 @@ export class SettingsCommandProvider extends CommandProvider {
         hostApp: HostAppService,
         private app: AppService,
         private translate: TranslateService,
+        private config: ConfigService,
+        @Optional() @Inject(SettingsTabProvider) private settingsProviders: SettingsTabProvider[]|null,
     ) {
         super()
         hostApp.settingsUIRequest$.subscribe(() => this.open())
     }
 
     async provide (): Promise<Command[]> {
+        const category = this.translate.instant('Settings')
+        const keywords = [category, 'preferences', 'options']
+        // Each page, for the command palette; the same list the settings tab shows
+        const pages: [string, string, string][] = [
+            ['application', 'nf nf-fa-window_maximize', this.translate.instant('Application')],
+            ...this.config.enabledServices(this.settingsProviders ?? [])
+                .filter(x => !!x.getComponentType())
+                .map((x): [string, string, string] => [x.id, x.icon, x.title]),
+            ['config-file', 'nf nf-fa-code', this.translate.instant('Config file')],
+        ]
         return [{
             id: 'settings:open',
             icon: cogIcon,
@@ -23,8 +36,18 @@ export class SettingsCommandProvider extends CommandProvider {
             weight: 99,
             locations: [CommandLocation.RightToolbar, CommandLocation.StartPage],
             hotkey: 'settings',
+            category,
             run: async () => this.open(),
-        }]
+        }, ...pages.map(([page, icon, title]): Command => ({
+            id: `settings:page:${page}`,
+            icon,
+            label: title,
+            category,
+            keywords,
+            weight: 99,
+            locations: [],
+            run: async () => this.open(page),
+        }))]
     }
 
     /** Focuses the settings tab, opening one if needed, optionally on a given page */

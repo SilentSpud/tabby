@@ -142,7 +142,8 @@ function bootstrapCore (injector: Injector): void {
     const config = injector.get(ConfigService)
     const platform = injector.get(PlatformService)
     const hotkeys = injector.get(HotkeysService)
-    const commands = injector.get(CommandService)
+    // Eager: it runs the commands bound to hotkeys
+    injector.get(CommandService)
     const profilesService = injector.get(ProfilesService)
     const hostWindow = injector.get(HostWindowService)
     const logger = injector.get(LogService).create('main')
@@ -188,8 +189,6 @@ function bootstrapCore (injector: Injector): void {
             if (group) {
                 showGroupSelector(injector, group).catch(() => null)
             }
-        } else if (hotkey === 'command-selector') {
-            commands.showSelector().catch(() => null)
         } else if (hotkey.startsWith('tab-')) {
             const index = parseInt(hotkey.split('-')[1])
             if (index <= app.tabs.length) {
