@@ -49,6 +49,7 @@ class SFTPFileHandle {
 
 /** What `SFTPSession` needs of an SFTP client: `russh.SFTP`, or `ShellFileSystem` without SFTP */
 export type SFTPBackend = Pick<russh.SFTP, 'closed$'|'readDirectory'|'readlink'|'stat'|'open'|'removeDirectory'|'createDirectory'|'rename'|'removeFile'|'chmod'>
+    & Partial<Pick<russh.SFTP, 'realpath'>>
 
 export class SFTPSession {
     /** `scp`: a server without SFTP, browsed with shell commands (`SCPFallbackSession`) */
@@ -79,6 +80,12 @@ export class SFTPSession {
     readlink (p: string): Promise<string> {
         this.logger.debug('readlink', p)
         return this.sftp.readlink(p)
+    }
+
+    /** The canonical path, symlinks resolved; `p` itself when the backend can't tell */
+    async realpath (p: string): Promise<string> {
+        this.logger.debug('realpath', p)
+        return this.sftp.realpath ? this.sftp.realpath(p) : p
     }
 
     async stat (p: string): Promise<SFTPFile> {
@@ -124,6 +131,24 @@ export class SFTPSession {
         await this.sftp.chmod(p, mode)
     }
 
+    /**
+     * Writes `data` into the file at `path` in place: its inode, owner and links stay. Unlike
+     * `upload`, a failure midway leaves the file cut short.
+     */
+    async writeFile (path: string, data: Uint8Array): Promise<void> {
+        this.logger.info('Writing', path)
+        const handle = await this.open(path, russh.OPEN_WRITE | russh.OPEN_CREATE | russh.OPEN_TRUNCATE)
+        try {
+            await handle.write(data)
+        } finally {
+            await handle.close()
+        }
+    }
+
+    /**
+     * Writes beside `path` and renames over it, so that an interrupted transfer never leaves a
+     * partial file. That replaces a symlink at `path` and breaks hard links: see `writeFile`.
+     */
     async upload (path: string, transfer: FileUpload): Promise<void> {
         // Uploads to the same path run one after another, so that the last one started wins
         const key = posixPath.normalize(path)

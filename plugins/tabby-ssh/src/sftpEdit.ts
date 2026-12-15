@@ -81,7 +81,7 @@ export function decodeText (name: string, bytes: Uint8Array): string {
     }
 }
 
-type EditSession = Pick<SFTPSession, 'download'|'upload'>
+type EditSession = Pick<SFTPSession, 'transport'|'download'|'upload'|'realpath'|'writeFile'>
 
 export async function readRemoteText (sftp: EditSession, path: string, size: number): Promise<string> {
     const name = posixPath.basename(path)
@@ -93,7 +93,17 @@ export async function readRemoteText (sftp: EditSession, path: string, size: num
     return decodeText(name, download.bytes())
 }
 
-/** Goes through `upload()`: written beside the file, then swapped in, keeping its permissions */
+/**
+ * Writes into the file itself, at its resolved path: a rename over it would turn a symlink into a
+ * copy, break hard links, take the file's owner and need a writable directory.
+ */
 export async function writeRemoteText (sftp: EditSession, path: string, text: string): Promise<void> {
-    await sftp.upload(path, new MemoryUpload(posixPath.basename(path), new TextEncoder().encode(text)))
+    const data = new TextEncoder().encode(text)
+    if (sftp.transport === 'scp') {
+        // `scp -t` writes in place and follows symlinks already; there is no `open` without SFTP
+        await sftp.upload(path, new MemoryUpload(posixPath.basename(path), data))
+        return
+    }
+    // Opening the path follows a symlink too, so a link realpath can't resolve is still written through
+    await sftp.writeFile(await sftp.realpath(path).catch(() => path), data)
 }

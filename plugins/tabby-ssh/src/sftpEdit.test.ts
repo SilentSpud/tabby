@@ -7,11 +7,13 @@ import { MAX_EDIT_SIZE, SFTPEditError, decodeText, readRemoteText, writeRemoteTe
 import { SFTPFileEditorTabComponent } from './components/sftpFileEditorTab.component'
 import { SFTPEditorService } from './services/sftpEditor.service'
 
-/** An SFTP server keeping files in memory */
-function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>) {
+/** An SFTP server keeping files in memory; `links` maps a symlink to its target */
+function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>, links: Record<string, string> = {}) {
     const files = new Map(Object.entries(initial))
+    const symlinks = new Map(Object.entries(links))
+    const resolve = (path: string) => symlinks.get(path) ?? path
     const stat = async (path: string) => {
-        const file = files.get(path)
+        const file = files.get(resolve(path))
         if (!file) {
             throw new Error('No such file')
         }
@@ -20,9 +22,20 @@ function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>
     const backend = {
         closed$: new Subject<void>().asObservable(),
         stat,
-        open: async (path: string, flags: number, permissions?: number) => {
-            if (flags & russh.OPEN_CREATE) {
+        realpath: async (path: string) => {
+            await stat(path)
+            return resolve(path)
+        },
+        open: async (linkPath: string, flags: number, permissions?: number) => {
+            const path = resolve(linkPath)
+            if (flags & russh.OPEN_CREATE && (flags & russh.OPEN_EXCLUSIVE || !files.has(path))) {
                 files.set(path, { data: new Uint8Array(0), mode: permissions ?? 0o644 })
+            }
+            if (!files.has(path)) {
+                throw new Error('No such file')
+            }
+            if (flags & russh.OPEN_TRUNCATE) {
+                files.get(path)!.data = new Uint8Array(0)
             }
             let position = 0
             return {
@@ -41,9 +54,9 @@ function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>
                 shutdown: async () => undefined,
             }
         },
-        chmod: async (path: string, mode: number) => { files.get(path)!.mode = mode & 0o7777 },
+        chmod: async (path: string, mode: number) => { files.get(resolve(path))!.mode = mode & 0o7777 },
         rename: async (from: string, to: string) => {
-            if (files.has(to)) {
+            if (files.has(to) || symlinks.has(to)) {
                 throw new Error('Failure')
             }
             files.set(to, files.get(from)!)
@@ -57,7 +70,7 @@ function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>
     }
     const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() }
     const injector = { get: (token: unknown) => token === LogService ? { create: () => logger } : null }
-    return { session: new SFTPSession(backend as any, injector as any), files }
+    return { session: new SFTPSession(backend as any, injector as any), files, symlinks }
 }
 
 const text = (s: string) => new TextEncoder().encode(s)
@@ -70,6 +83,21 @@ describe('SFTP text editing helpers', () => {
         expect(new TextDecoder().decode(files.get('/etc/app.conf')!.data)).toBe('a=2\nb=3\n')
         expect(files.get('/etc/app.conf')!.mode).toBe(0o600)
         expect([...files.keys()]).toEqual(['/etc/app.conf'])
+    })
+
+    it('writes through a symlink into its target', async () => {
+        const { session, files, symlinks } = memorySftp(
+            { '/etc/nginx/sites-available/default': { data: text('old\n'), mode: 0o640 } },
+            { '/etc/nginx/sites-enabled/default': '/etc/nginx/sites-available/default' },
+        )
+        const writes = vi.spyOn(session, 'writeFile')
+        expect(await readRemoteText(session, '/etc/nginx/sites-enabled/default', 4)).toBe('old\n')
+        await writeRemoteText(session, '/etc/nginx/sites-enabled/default', 'new\n')
+        expect(writes).toHaveBeenCalledWith('/etc/nginx/sites-available/default', expect.anything())
+        expect(new TextDecoder().decode(files.get('/etc/nginx/sites-available/default')!.data)).toBe('new\n')
+        expect(files.get('/etc/nginx/sites-available/default')!.mode).toBe(0o640)
+        expect(symlinks.get('/etc/nginx/sites-enabled/default')).toBe('/etc/nginx/sites-available/default')
+        expect([...files.keys()]).toEqual(['/etc/nginx/sites-available/default'])
     })
 
     it('keeps a byte order mark', async () => {
