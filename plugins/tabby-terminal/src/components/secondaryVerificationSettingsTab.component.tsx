@@ -8,7 +8,7 @@ import {
 } from 'tabby-core'
 import {
     BUILTIN_OTP_RULE, BUILTIN_OTP_RULE_ID, SecondaryVerificationRule, VERIFICATION_CONNECTION_TYPES, VerificationAnswerSource, VerificationChannel, compilePrompt,
-    newRule, rulesMatchingPrompt,
+    newRule, ruleIsScoped, rulesMatchingPrompt,
 } from '../features/secondaryVerification/rules'
 import { formatOtpSecret, parseOtpSecret } from '../features/secondaryVerification/otp'
 import { SecondaryVerificationService } from '../features/secondaryVerification/service'
@@ -251,6 +251,12 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
                 />
                 <span class='tw:text-muted-foreground tw:text-sm'>{t('After the session starts or the login begins; later prompts are left to you')}</span>
             </div>
+
+            <Show when={!ruleIsScoped(rule())}>
+                <div class='alert alert-warning tw:col-span-full'>
+                    {t('This rule answers nothing until it names a host or picks profiles: any server or program can print the prompt and would be given the secret')}
+                </div>
+            </Show>
 
             <Label>{t('Where')}</Label>
             <div class='tw:flex tw:flex-wrap tw:gap-4'>

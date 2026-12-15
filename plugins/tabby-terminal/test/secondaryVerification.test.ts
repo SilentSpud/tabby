@@ -11,7 +11,14 @@ const encode = (s: string) => new TextEncoder().encode(s)
 const decode = (b: Uint8Array) => new TextDecoder().decode(b)
 
 function rule (fields: Partial<SecondaryVerificationRule> = {}): SecondaryVerificationRule {
-    return { ...newRule(fields.id ?? 'r1'), prompt: 'Passcode', answer: { kind: 'vault', type: 'secret', key: { id: 'x' } }, ...fields }
+    return {
+        ...newRule(fields.id ?? 'r1'),
+        prompt: 'Passcode',
+        host: '*.example.com',
+        channels: ['keyboard-interactive', 'terminal'],
+        answer: { kind: 'vault', type: 'secret', key: { id: 'x' } },
+        ...fields,
+    }
 }
 
 const sshTarget: VerificationTarget = { type: 'ssh', profileId: 'p1', host: 'bastion.example.com', port: 22, user: 'alice' }
@@ -46,7 +53,12 @@ test('targets: profile, type, host, port and user', () => {
     // a rule that names a host never matches a target without one
     assert.ok(!ruleMatchesTarget(rule({ host: '*' }), { type: 'local' }))
     // the default port counts when the profile has none
-    assert.ok(ruleMatchesTarget(rule({ port: 23 }), { type: 'telnet', host: 'h' }))
+    assert.ok(ruleMatchesTarget(rule({ host: 'h', port: 23 }), { type: 'telnet', host: 'h' }))
+    // a vault secret is only given to connections the rule names
+    assert.ok(!ruleMatchesTarget(rule({ host: '' }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ host: '*' }), sshTarget))
+    assert.ok(ruleMatchesTarget(rule({ host: '', profiles: ['p1'] }), sshTarget))
+    assert.ok(!newRule('n').channels.includes('terminal'))
     // the built-in rule needs a connection's own secret
     assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, { type: 'ssh', host: 'h' }))
     assert.ok(ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'ssh', options: { host: 'h', user: 'u' } })))

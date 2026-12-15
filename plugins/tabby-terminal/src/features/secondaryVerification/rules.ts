@@ -97,7 +97,8 @@ export function newRule (id: string): SecondaryVerificationRule {
         regex: false,
         caseSensitive: false,
         windowSeconds: DEFAULT_WINDOW_SECONDS,
-        channels: ['keyboard-interactive', 'terminal'],
+        // Terminal output is anyone's to write; that channel is opted into per rule
+        channels: ['keyboard-interactive'],
         profiles: [],
         types: [],
         host: '',
@@ -143,7 +144,20 @@ export function globMatches (glob: string, value: string): boolean {
     return new RegExp(`^${pattern}$`, 'i').test(value)
 }
 
+/**
+ * Whether a rule names the connections it trusts. The remote side writes the prompt, so a vault
+ * secret is only typed for a profile or host the user picked; a connection's own authenticator
+ * secret is already tied to that connection.
+ */
+export function ruleIsScoped (rule: SecondaryVerificationRule): boolean {
+    // A host of only wildcards names nothing
+    return rule.answer?.kind === 'connection-otp' || !!rule.profiles?.length || /[^\s*?]/.test(rule.host ?? '')
+}
+
 export function ruleMatchesTarget (rule: SecondaryVerificationRule, target: VerificationTarget): boolean {
+    if (!ruleIsScoped(rule)) {
+        return false
+    }
     if (rule.profiles?.length && !rule.profiles.includes(target.profileId ?? '')) {
         return false
     }

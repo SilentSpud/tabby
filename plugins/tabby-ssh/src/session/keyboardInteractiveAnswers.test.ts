@@ -136,8 +136,8 @@ describe('automatic secondary verification at SSH login', () => {
 
     it('prefills only what does not show in clear, and refreshes a code left as it was', async () => {
         const rules: SecondaryVerificationRule[] = [
-            { ...structuredClone(BUILTIN_OTP_RULE), id: 'code', answer: { kind: 'vault', type: 'totp', key: { id: 't' } } },
-            { ...structuredClone(BUILTIN_OTP_RULE), id: 'pin', prompt: 'PIN', answer: { kind: 'vault', type: 'secret', key: { id: 's' } } },
+            { ...structuredClone(BUILTIN_OTP_RULE), id: 'code', host: 'h', answer: { kind: 'vault', type: 'totp', key: { id: 't' } } },
+            { ...structuredClone(BUILTIN_OTP_RULE), id: 'pin', host: 'h', prompt: 'PIN', answer: { kind: 'vault', type: 'secret', key: { id: 's' } } },
         ]
         const vault = fakeVault([
             { type: 'totp', key: { id: 't' }, value: `otpauth://totp/?secret=${SEED}` },
