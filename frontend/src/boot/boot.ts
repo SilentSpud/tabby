@@ -140,8 +140,8 @@ function builtinInfo (plugin: PluginDefinition): PluginInfo {
         packageName: plugin.id,
         isBuiltin: true,
         isLegacy: false,
-        version: plugin.version ?? '',
+        version: __TABBY_VERSION__,
         description: '',
-        author: 'Eugene Pankov',
+        author: __TABBY_AUTHOR__,
     }
 }
