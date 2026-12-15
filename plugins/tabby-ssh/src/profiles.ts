@@ -1,7 +1,8 @@
 import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, ConfigService, _ } from 'tabby-core'
 import { SSHProfileSettings } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
-import { PasswordStorageService } from './services/passwordStorage.service'
+import { VerificationTarget, VerificationTargetProvider, baseVerificationTarget, registerVerificationTargetProvider } from 'tabby-terminal'
+import { PasswordStorageService, sshOtpVaultKey } from './services/passwordStorage.service'
 import { SSHTunnelSessionsService } from './services/sshTunnelSessions.service'
 import { SSHAlgorithmType, SSHProfile } from './api'
 import { SSHProfileImporter } from './api/importer'
@@ -9,7 +10,7 @@ import { defaultAlgorithms } from './algorithms'
 import { migrateStoredAlgorithmLists } from './algorithmPreferences'
 
 @Injectable({ providedIn: 'root' })
-export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> {
+export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> implements VerificationTargetProvider {
     id = 'ssh'
     name = 'SSH'
     newProfileTitle = _('New SSH Connection')
@@ -69,6 +70,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         config: ConfigService,
     ) {
         super()
+        registerVerificationTargetProvider(this.id, this)
         for (const k of Object.values(SSHAlgorithmType)) {
             // In preference order: russh negotiates in the order of these lists
             this.configDefaults.options.algorithms[k] = [...defaultAlgorithms[k]]
@@ -164,6 +166,11 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             lines.push(this.translate.instant(_('Through the HTTP proxy {host}:{port}'), { host: o.httpProxyHost, port: o.httpProxyPort ?? '' }))
         }
         return lines
+    }
+
+    getVerificationTarget (profile: SSHProfile, user?: string|null): VerificationTarget {
+        const target = baseVerificationTarget(profile, user)
+        return { ...target, connectionKey: target.host ? sshOtpVaultKey(profile, user) : null }
     }
 
     deleteProfile (profile: SSHProfile): void {

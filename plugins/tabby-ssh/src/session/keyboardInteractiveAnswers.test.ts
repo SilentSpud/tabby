@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { of } from 'rxjs'
 import { VaultService, type VaultSecret } from 'tabby-core'
 import {
-    BUILTIN_OTP_RULE, SecondaryVerificationRule, SecondaryVerificationService, VerificationSession, parseOtpSecret, targetForProfile, totp,
+    BUILTIN_OTP_RULE, SecondaryVerificationRule, SecondaryVerificationService, VerificationSession, parseOtpSecret, registerVerificationTargetProvider,
+    targetForProfile, totp,
 } from 'tabby-terminal'
 import { TerminalConfigProvider } from '../../../tabby-terminal/src/config'
+import { SSHProfilesService } from '../profiles'
 import { PasswordStorageService } from '../services/passwordStorage.service'
 import { KeyboardInteractivePromptInfo, planKeyboardInteractiveAnswers, refreshPrefilledCodes } from './keyboardInteractiveAnswers'
 
 const SEED = 'JBSWY3DPEHPK3PXP'
+
+// what the provider's constructor does in the app
+registerVerificationTargetProvider('ssh', { getVerificationTarget: SSHProfilesService.prototype.getVerificationTarget })
 
 /** A vault with the real lookup (VaultService.getSecret) over a plain list */
 function fakeVault (secrets: VaultSecret[] = [], enabled = true) {

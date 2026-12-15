@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import {
-    BUILTIN_OTP_RULE, SecondaryVerificationRule, VerificationSession, VerificationTarget, globMatches, hostPatternIsSpecific, newRule, promptMatches,
-    ruleMatchesTarget, ruleScopeProblem, rulesMatchingPrompt, targetForProfile,
+    BUILTIN_OTP_RULE, SecondaryVerificationRule, VerificationSession, VerificationTarget, baseVerificationTarget, globMatches, hostPatternIsSpecific,
+    newRule, promptMatches, registerVerificationTargetProvider, ruleMatchesTarget, ruleScopeProblem, rulesMatchingPrompt, targetForProfile,
 } from '../src/features/secondaryVerification/rules.ts'
 import { CursorLine, altScreenSwitch } from '../src/promptLine.ts'
 import { PROMPT_QUIET_DELAY, SecondaryVerificationMiddleware } from '../src/features/secondaryVerification/middleware.ts'
@@ -61,7 +61,7 @@ test('targets: profile, type, host, port and user', () => {
     assert.ok(!newRule('n').channels.includes('terminal'))
     // the built-in rule needs a connection's own secret
     assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, { type: 'ssh', host: 'h' }))
-    assert.ok(ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'ssh', options: { host: 'h', user: 'u' } })))
+    assert.ok(ruleMatchesTarget(BUILTIN_OTP_RULE, { type: 'ssh', host: 'h', connectionKey: { host: 'h' } }))
     assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'local', options: {} })))
 })
 
@@ -81,12 +81,19 @@ test('a host pattern with wildcards needs two literal labels to name connections
     assert.ok(!ruleMatchesTarget(rule({ host: '*.*' }), sshTarget))
 })
 
-test('targetForProfile keeps the key ssh:otp secrets were saved under', () => {
-    const target = targetForProfile({ type: 'ssh', id: 'p', options: { host: 'h', user: 'u' } })
-    assert.deepEqual(target.connectionKey, { user: 'u', host: 'h', port: undefined })
-    assert.equal(target.port, 22)
-    assert.equal(targetForProfile({ type: 'ssh', options: { host: 'h', user: 'u', port: 2222 } }, 'root').user, 'root')
-    assert.equal(targetForProfile({ type: 'serial', options: { port: '/dev/ttyUSB0' } }).host, '/dev/ttyUSB0')
+test('targetForProfile asks the provider registered for the profile type', () => {
+    const base = targetForProfile({ type: 'telnet', id: 'p', options: { host: 'h', user: 'u' } })
+    assert.deepEqual(base, { type: 'telnet', profileId: 'p', host: 'h', port: 23, user: 'u', connectionKey: null })
+    assert.equal(targetForProfile({ type: 'telnet', options: { host: 'h', user: 'u', port: 2323 } }, 'root').user, 'root')
+    // no provider: no type knows its own key
+    assert.equal(targetForProfile({ type: 'fake', options: { host: 'h' } }).connectionKey, null)
+
+    registerVerificationTargetProvider('fake', {
+        getVerificationTarget: (profile, user) => ({ ...baseVerificationTarget(profile, user), connectionKey: { id: profile.id } }),
+    })
+    const target = targetForProfile({ type: 'fake', id: 'p', options: { host: 'h' } }, 'me')
+    assert.deepEqual(target, { type: 'fake', profileId: 'p', host: 'h', port: null, user: 'me', connectionKey: { id: 'p' } })
+    assert.ok(ruleMatchesTarget({ ...BUILTIN_OTP_RULE, types: ['fake'] }, target))
 })
 
 test('a session fires each rule once, within its window, on a matching prompt and target', () => {

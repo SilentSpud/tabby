@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { of } from 'rxjs'
+import { VaultService, type VaultSecret } from 'tabby-core'
+import { parseOtpSecret } from 'tabby-terminal'
+import { SSHProfilesService } from '../profiles'
+import { PasswordStorageService, sshOtpVaultKey } from './passwordStorage.service'
+
+function fakeVault (secrets: VaultSecret[] = []) {
+    const store = { secrets }
+    return {
+        ready$: of(true),
+        isEnabled: () => true,
+        load: async () => store,
+        addSecret: VaultService.prototype.addSecret,
+        removeSecret: VaultService.prototype.removeSecret,
+        getSecret: VaultService.prototype.getSecret,
+        keyMatches: (VaultService.prototype as any).keyMatches,
+        save: async () => undefined,
+        get secrets () { return store.secrets },
+    }
+}
+
+const profile = (options: Record<string, unknown>) => ({ type: 'ssh', id: 'p', name: 'p', options }) as any
+
+describe('the ssh:otp vault key', () => {
+    it('keeps the shape existing vaults hold', () => {
+        // the vault is saved as JSON: these strings are what users' vaults contain
+        expect(JSON.stringify(sshOtpVaultKey(profile({ host: 'h.example.com', user: 'alice', port: 2222 }))))
+            .toBe('{"user":"alice","host":"h.example.com","port":2222}')
+        expect(JSON.stringify(sshOtpVaultKey(profile({ host: 'h.example.com', user: 'alice' }))))
+            .toBe('{"user":"alice","host":"h.example.com"}')
+        expect(JSON.stringify(sshOtpVaultKey(profile({ host: 'h', user: 'alice', port: 22 }), 'bob')))
+            .toBe('{"user":"bob","host":"h","port":22}')
+    })
+
+    it('is the key PasswordStorageService saves under and the SSH provider looks up', async () => {
+        const vault = fakeVault()
+        const storage = new PasswordStorageService(vault as any, {} as any)
+        const p = profile({ host: 'h', user: 'alice', port: 2222 })
+        await storage.saveOtpSecret(p, parseOtpSecret('JBSWY3DPEHPK3PXP'))
+        expect(vault.secrets.map(s => [s.type, JSON.stringify(s.key)])).toEqual([['ssh:otp', '{"user":"alice","host":"h","port":2222}']])
+
+        const target = SSHProfilesService.prototype.getVerificationTarget(p, 'alice')
+        expect(target.connectionKey).toEqual(vault.secrets[0].key)
+        expect(await storage.hasOtpSecret(p)).toBe(true)
+        await storage.deleteOtpSecret(p)
+        expect(vault.secrets).toEqual([])
+    })
+
+    it('gives no key to a profile without a host', () => {
+        const target = SSHProfilesService.prototype.getVerificationTarget(profile({ host: '', user: 'alice' }))
+        expect(target.connectionKey).toBeNull()
+        expect(target.port).toBe(22)
+    })
+})

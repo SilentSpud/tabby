@@ -17,7 +17,7 @@ export const VERIFICATION_CONNECTION_TYPES = ['ssh', 'local', 'telnet', 'serial'
 
 /** What answers the prompt */
 export type VerificationAnswerSource =
-    /** The authenticator secret stored for this SSH connection (`ssh:otp`, keyed by user, host and port) */
+    /** The authenticator secret stored for this SSH connection (`ssh:otp`), under the key its provider gives */
     | { kind: 'connection-otp' }
     /** A vault secret; an authenticator secret answers with its current code */
     | { kind: 'vault', type: string, key: Record<string, unknown> }
@@ -53,7 +53,7 @@ export interface VerificationTarget {
     host?: string|null
     port?: number|null
     user?: string|null
-    /** The vault key of this connection's own secrets (as `ssh:otp` stores them) */
+    /** The vault key of this connection's own authenticator secret, from its provider */
     connectionKey?: Record<string, unknown>|null
 }
 
@@ -206,26 +206,45 @@ export function rulesMatchingPrompt (rules: SecondaryVerificationRule[], text: s
     return rules.filter(r => r.enabled && (!channel || r.channels?.includes(channel)) && promptMatches(r, text))
 }
 
-/** The fields of a profile a rule matches against */
-export function targetForProfile (
-    profile: { type: string, id?: string, options?: Record<string, any> },
-    user?: string|null,
-): VerificationTarget {
+/** A profile as target builders see it */
+export interface VerificationProfile {
+    type: string
+    id?: string
+    options?: Record<string, any>
+}
+
+/**
+ * Implemented by a connection's profile provider, which registers it for its profile type: where
+ * its prompts come from and the vault key of its own authenticator secret
+ */
+export interface VerificationTargetProvider {
+    /** `user`: the one the login went with, which can differ from the profile's */
+    getVerificationTarget (profile: VerificationProfile, user?: string|null): VerificationTarget
+}
+
+const targetProviders = new Map<string, VerificationTargetProvider>()
+
+export function registerVerificationTargetProvider (type: string, provider: VerificationTargetProvider): void {
+    targetProviders.set(type, provider)
+}
+
+/** The fields any profile has; a `VerificationTargetProvider` adds its type's own */
+export function baseVerificationTarget (profile: VerificationProfile, user?: string|null): VerificationTarget {
     const options = profile.options ?? {}
-    const host = typeof options.host === 'string' ? options.host
-        // a serial profile's `port` is the device
-        : profile.type === 'serial' && typeof options.port === 'string' ? options.port : null
     const port = typeof options.port === 'number' ? options.port : null
-    user ??= typeof options.user === 'string' ? options.user : null
     return {
         type: profile.type,
         profileId: profile.id ?? null,
-        host,
+        host: typeof options.host === 'string' ? options.host : null,
         port: port ?? DEFAULT_PORTS[profile.type] ?? null,
-        user,
-        // the key PasswordStorageService saves `ssh:otp` under: the profile's port as it is, unset included
-        connectionKey: profile.type === 'ssh' && host ? { user, host, port: options.port } : null,
+        user: user ?? (typeof options.user === 'string' ? options.user : null),
+        connectionKey: null,
     }
+}
+
+/** The fields of a profile a rule matches against, from its type's provider when it registered one */
+export function targetForProfile (profile: VerificationProfile, user?: string|null): VerificationTarget {
+    return targetProviders.get(profile.type)?.getVerificationTarget(profile, user) ?? baseVerificationTarget(profile, user)
 }
 
 /**

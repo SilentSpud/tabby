@@ -1,6 +1,7 @@
 import { _, Injectable, NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, NotificationsService } from 'tabby-core'
 import slugify from 'slugify'
 import deepClone from 'clone-deep'
+import { VerificationTarget, VerificationTargetProvider, baseVerificationTarget, registerVerificationTargetProvider } from 'tabby-terminal'
 import { SerialProfileSettings } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
@@ -8,7 +9,7 @@ import { SerialProfile } from './api'
 import { selectBaudRate } from './baudRate'
 
 @Injectable({ providedIn: 'root' })
-export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
+export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> implements VerificationTargetProvider {
     id = 'serial'
     name = _('Serial')
     newProfileTitle = _('New Serial Connection')
@@ -43,6 +44,13 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         private notifications: NotificationsService,
     ) {
         super()
+        registerVerificationTargetProvider(this.id, this)
+    }
+
+    getVerificationTarget (profile: SerialProfile, user?: string|null): VerificationTarget {
+        const device = profile.options?.port
+        // the device stands in for a host; serial has no port number
+        return { ...baseVerificationTarget(profile, user), host: typeof device === 'string' ? device : null, port: null }
     }
 
     async getBuiltinProfiles (): Promise<SerialProfile[]> {
