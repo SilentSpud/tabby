@@ -20,19 +20,33 @@ export function encodeFrame (kind: number, payload: Uint8Array): Uint8Array {
 
 /** Splits a byte stream into frames; chunks may cut a frame anywhere */
 export class FrameDecoder {
-    private buffer: Uint8Array = new Uint8Array(0)
+    private chunks: Uint8Array[] = []
+    private buffered = 0
+    /** Bytes the next frame needs; chunks are joined only once they're all here */
+    private needed = 5
 
     push (chunk: Uint8Array): { kind: number, payload: Uint8Array }[] {
-        this.buffer = this.buffer.length ? concatBytes([this.buffer, chunk]) : chunk
+        if (chunk.length) {
+            this.chunks.push(chunk)
+            this.buffered += chunk.length
+        }
+        if (this.buffered < this.needed) {
+            return []
+        }
+        let buffer = this.chunks.length === 1 ? this.chunks[0] : concatBytes(this.chunks)
         const frames: { kind: number, payload: Uint8Array }[] = []
-        while (this.buffer.length >= 5) {
-            const length = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength).getUint32(1)
-            if (this.buffer.length < 5 + length) {
+        this.needed = 5
+        while (buffer.length >= 5) {
+            const length = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength).getUint32(1)
+            if (buffer.length < 5 + length) {
+                this.needed = 5 + length
                 break
             }
-            frames.push({ kind: this.buffer[0], payload: this.buffer.slice(5, 5 + length) })
-            this.buffer = this.buffer.subarray(5 + length)
+            frames.push({ kind: buffer[0], payload: buffer.subarray(5, 5 + length) })
+            buffer = buffer.subarray(5 + length)
         }
+        this.chunks = buffer.length ? [buffer] : []
+        this.buffered = buffer.length
         return frames
     }
 }

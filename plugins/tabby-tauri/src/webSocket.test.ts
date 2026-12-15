@@ -20,6 +20,16 @@ class FakeStream {
 
 const bytes = (s: string) => new TextEncoder().encode(s)
 
+function concatFrames (...frames: Uint8Array[]): Uint8Array {
+    const out = new Uint8Array(frames.reduce((n, f) => n + f.length, 0))
+    let offset = 0
+    for (const f of frames) {
+        out.set(f, offset)
+        offset += f.length
+    }
+    return out
+}
+
 describe('ws_connect framing', () => {
     it('reassembles frames split anywhere', () => {
         const decoder = new FrameDecoder()
@@ -29,6 +39,20 @@ describe('ws_connect framing', () => {
         expect(push(stream.subarray(0, 3))).toEqual([])
         expect(push(stream.subarray(3, 8))).toEqual([{ kind: FRAME_TEXT, payload: [...bytes('hi')] }])
         expect(push(stream.subarray(8))).toEqual([{ kind: FRAME_BINARY, payload: [9] }])
+    })
+
+    it('reassembles a large frame from many chunks', () => {
+        const decoder = new FrameDecoder()
+        const payload = new Uint8Array(16 * 1024 * 1024).map((_, i) => i * 7)
+        const frames = concatFrames(encodeFrame(FRAME_BINARY, payload), encodeFrame(FRAME_TEXT, bytes('x')))
+        const out: { kind: number, payload: Uint8Array }[] = []
+        // The header split across chunks too
+        out.push(...decoder.push(frames.subarray(0, 3)))
+        for (let i = 3; i < frames.length; i += 64 * 1024) {
+            out.push(...decoder.push(frames.subarray(i, Math.min(i + 64 * 1024, frames.length))))
+        }
+        expect(out.map(f => [f.kind, f.payload.length])).toEqual([[FRAME_BINARY, payload.length], [FRAME_TEXT, 1]])
+        expect(out[0].payload.every((b, i) => b === payload[i])).toBe(true)
     })
 
     it('delivers messages, acks and reports the close frame', async () => {

@@ -217,11 +217,10 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(
     payload: &[u8],
 ) -> std::io::Result<()> {
     let len = u32::try_from(payload.len()).map_err(|_| std::io::Error::other("frame too large"))?;
-    let mut buf = Vec::with_capacity(5 + payload.len());
-    buf.push(kind);
-    buf.extend_from_slice(&len.to_be_bytes());
-    buf.extend_from_slice(payload);
-    out.write_all(&buf).await
+    let mut header = [kind, 0, 0, 0, 0];
+    header[1..].copy_from_slice(&len.to_be_bytes());
+    out.write_all(&header).await?;
+    out.write_all(payload).await
 }
 
 /// `Ok(None)` at a clean end of input.
