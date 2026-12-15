@@ -9,7 +9,7 @@ import { SSHKnownHostsService } from '../services/sshKnownHosts.service'
 import { SFTPSession } from './sftp'
 import { SCPSession } from './scp'
 import { SCPFallbackSession, ShellFileSystem } from './shellFs'
-import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, PortForwardType, ForwardedPortConfig } from '../api'
+import { SSHAlgorithmType, SSHProfile, AutoPrivateKeyLocator, ForwardedPortConfig } from '../api'
 import { ForwardedPort } from './forwards'
 import { SSHForwarding } from './sshForwarding'
 import { supportedAlgorithms } from '../algorithms'
@@ -43,7 +43,6 @@ export class SSHSession {
     sftp?: russh.SFTP
     /** Set once SFTP failed to start and the server can be browsed without it */
     private shellFs?: ShellFileSystem
-    forwardedPorts: ForwardedPort[] = []
     jumpChannel: russh.NewChannel|null = null
     savedPassword?: string
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
@@ -51,8 +50,6 @@ export class SSHSession {
     get willDestroy$ (): Observable<void> { return this.willDestroy }
 
     activePrivateKey: russh.KeyPair|null = null
-    /** A shell channel of this connection requested X11 forwarding (see `handleX11ChannelOpen`) */
-    private x11Requested = false
     authUsername: string|null = null
 
     open = false
@@ -79,6 +76,13 @@ export class SSHSession {
     private destroyed = false
     private _forwarding?: SSHForwarding
 
+    get forwardedPorts (): ForwardedPort[] { return this.forwarding.forwardedPorts }
+    set forwardedPorts (value: ForwardedPort[]) { this.forwarding.forwardedPorts = value }
+
+    /** A shell channel of this connection requested X11 forwarding (see `handleX11ChannelOpen`) */
+    private get x11Requested (): boolean { return this.forwarding.x11Requested }
+    private set x11Requested (value: boolean) { this.forwarding.x11Requested = value }
+
     get isReusable (): boolean {
         return this.open && !this.destroyed && !this.previouslyDisconnected && this.ssh instanceof russh.AuthenticatedSSHClient
     }
@@ -101,11 +105,7 @@ export class SSHSession {
         this.knownHosts = injector.get(SSHKnownHostsService)
         this.privateKeyImporters = injector.getAll(AutoPrivateKeyLocator)
 
-        this.willDestroy$.subscribe(() => {
-            for (const port of this.forwardedPorts) {
-                port.stopLocalListener()
-            }
-        })
+        this.willDestroy$.subscribe(() => this.forwarding.stopLocalListeners())
     }
 
     /** In tabby-web: the SSH client runs in the page (WebAssembly), with no local machine to reach */
@@ -399,14 +399,7 @@ export class SSHSession {
             clientId: this.ssh.clientId,
             authUsername: this.authUsername,
             x11Requested: this.x11Requested,
-            forwardedPorts: this.forwardedPorts.map(fw => ({
-                type: fw.type,
-                host: fw.host,
-                port: fw.port,
-                targetAddress: fw.targetAddress,
-                targetPort: fw.targetPort,
-                description: fw.description,
-            })),
+            forwardedPorts: this.forwarding.getTransferState(),
         }
     }
 
@@ -424,11 +417,7 @@ export class SSHSession {
             throw new Error('Not connected')
         }
         await this.ssh.hold()
-        for (const fw of this.forwardedPorts) {
-            if (fw.type !== PortForwardType.Remote) {
-                fw.stopLocalListener()
-            }
-        }
+        this.forwarding.holdLocalForwards()
     }
 
     /** Takes the connection back after a failed move */
@@ -437,7 +426,7 @@ export class SSHSession {
             return
         }
         await this.ssh.resume()
-        await this.forwarding.rebindLocalForwards(this.forwardedPorts.filter(fw => fw.type !== PortForwardType.Remote))
+        await this.forwarding.resumeLocalForwards()
     }
 
     /** The connection lives on in another window: forget it here without disconnecting */
@@ -468,13 +457,10 @@ export class SSHSession {
         this.watchDisconnect(ssh)
         this.open = true
         this.forwarding.handleServerChannels(ssh)
-        const forwards = state.forwardedPorts.map(config => Object.assign(new ForwardedPort(), config))
-        // Remote forwards stay bound on the server; their connections now arrive here
-        this.forwardedPorts.push(...forwards.filter(fw => fw.type === PortForwardType.Remote))
-        await this.forwarding.rebindLocalForwards(forwards.filter(fw => fw.type !== PortForwardType.Remote))
+        await this.forwarding.adoptForwards(state.forwardedPorts)
     }
 
-    /** Created on first use, reading this session's state live */
+    /** Created on first use: some tests build sessions without the constructor */
     private get forwarding (): SSHForwarding {
         if (!this._forwarding) {
             // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -482,11 +468,8 @@ export class SSHSession {
             this._forwarding = new SSHForwarding({
                 get ssh () { return session.ssh },
                 get open () { return session.open },
-                get forwardedPorts () { return session.forwardedPorts },
-                set forwardedPorts (value) { session.forwardedPorts = value },
-                get profile () { return session.profile },
+                get agentForward () { return session.profile.options.agentForward },
                 get willDestroy$ () { return session.willDestroy$ },
-                get x11Requested () { return session.x11Requested },
                 get isWeb () { return session.isWeb },
                 get logger () { return session.logger },
                 get config () { return session.config },

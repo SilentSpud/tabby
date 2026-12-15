@@ -2,21 +2,18 @@ import colors from 'ansi-colors'
 import { Observable } from 'rxjs'
 import { _, Backend, ConfigService, Logger, NotificationsService, TranslateService, hostInfo } from 'tabby-core'
 import { Socket } from '../net'
-import { SSHProfile, PortForwardType } from '../api'
+import { SSHProfile, PortForwardType, ForwardedPortConfig } from '../api'
 import * as russh from '../russh'
 import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
 import { bridgeSocketToChannel } from './socketChannel'
 
-/** The parts of an [[SSHSession]] its forwards and server-opened channels read, live */
+/** What the forwards and server-opened channels read from their [[SSHSession]], live */
 export interface SSHForwardingHost {
     readonly ssh: russh.SSHClient|russh.AuthenticatedSSHClient
     readonly open: boolean
-    forwardedPorts: ForwardedPort[]
-    readonly profile: SSHProfile
+    readonly agentForward: boolean
     readonly willDestroy$: Observable<void>
-    /** A shell channel of this connection requested X11 forwarding */
-    readonly x11Requested: boolean
     readonly isWeb: boolean
     readonly logger: Logger
     readonly config: ConfigService
@@ -29,6 +26,9 @@ export interface SSHForwardingHost {
 
 /** Port forwards, and the forwarded, X11 and agent channels the server opens */
 export class SSHForwarding {
+    forwardedPorts: ForwardedPort[] = []
+    /** A shell channel of this connection requested X11 forwarding (see `handleX11ChannelOpen`) */
+    x11Requested = false
     private pendingProfileForwards = new Map<string, Promise<void>>()
 
     constructor (private host: SSHForwardingHost) { }
@@ -41,7 +41,7 @@ export class SSHForwarding {
             const channel = await ssh.activateChannel(event.channel)
 
             // Only remote forwards: a server claiming a local forward's address would reach its target here
-            const forward = this.host.forwardedPorts.find(x => x.type === PortForwardType.Remote && x.port === event.targetPort && x.host === event.targetAddress)
+            const forward = this.forwardedPorts.find(x => x.type === PortForwardType.Remote && x.port === event.targetPort && x.host === event.targetAddress)
             if (!forward) {
                 this.host.emitServiceMessage(colors.bgRed.black(' X ') + ` Rejected incoming forwarded connection for unrecognized port ${event.targetAddress}:${event.targetPort}`)
                 channel.close()
@@ -69,7 +69,7 @@ export class SSHForwarding {
         ssh.agentChannelOpen$.subscribe(async newChannel => {
             const channel = await ssh.activateChannel(newChannel)
 
-            if (!this.host.profile.options.agentForward) {
+            if (!this.host.agentForward) {
                 this.host.logger.warn('Rejecting unsolicited agent channel: agent forwarding is disabled')
                 await channel.close()
                 return
@@ -102,7 +102,7 @@ export class SSHForwarding {
 
         const channel = await this.host.ssh.activateChannel(event.channel)
 
-        if (!this.host.x11Requested) {
+        if (!this.x11Requested) {
             this.host.logger.warn('Rejecting unsolicited X11 channel: X11 forwarding was not requested')
             this.host.emitServiceMessage(colors.bgRed.black(' X ') + ' Rejected an X11 connection: X11 forwarding is not enabled for this connection')
             await channel.close()
@@ -129,8 +129,49 @@ export class SSHForwarding {
         }
     }
 
-    async rebindLocalForwards (forwards: ForwardedPort[]): Promise<void> {
-        this.host.forwardedPorts = this.host.forwardedPorts.filter(fw => !forwards.includes(fw))
+    /** Every listener closes with the session */
+    stopLocalListeners (): void {
+        for (const port of this.forwardedPorts) {
+            port.stopLocalListener()
+        }
+    }
+
+    /** Closes the local listeners so another window can bind their ports; the forwards stay listed */
+    holdLocalForwards (): void {
+        for (const fw of this.forwardedPorts) {
+            if (fw.type !== PortForwardType.Remote) {
+                fw.stopLocalListener()
+            }
+        }
+    }
+
+    /** Binds the held local forwards again after a failed move */
+    resumeLocalForwards (): Promise<void> {
+        return this.rebindLocalForwards(this.forwardedPorts.filter(fw => fw.type !== PortForwardType.Remote))
+    }
+
+    /** The forwards as another window takes them over ([[adoptForwards]]) */
+    getTransferState (): ForwardedPortConfig[] {
+        return this.forwardedPorts.map(fw => ({
+            type: fw.type,
+            host: fw.host,
+            port: fw.port,
+            targetAddress: fw.targetAddress,
+            targetPort: fw.targetPort,
+            description: fw.description,
+        }))
+    }
+
+    /** Takes over the forwards of a connection moved from another window */
+    adoptForwards (configs: ForwardedPortConfig[]): Promise<void> {
+        const forwards = configs.map(config => Object.assign(new ForwardedPort(), config))
+        // Remote forwards stay bound on the server; their connections now arrive here
+        this.forwardedPorts.push(...forwards.filter(fw => fw.type === PortForwardType.Remote))
+        return this.rebindLocalForwards(forwards.filter(fw => fw.type !== PortForwardType.Remote))
+    }
+
+    private async rebindLocalForwards (forwards: ForwardedPort[]): Promise<void> {
+        this.forwardedPorts = this.forwardedPorts.filter(fw => !forwards.includes(fw))
         await Promise.all(forwards.map(fw => this.addPortForward(fw).catch(e => {
             this.host.notifications.error(
                 this.host.translate.instant(_('Failed to forward port {fw}'), { fw: fw.toString() }),
@@ -152,7 +193,7 @@ export class SSHForwarding {
         await Promise.all(profile.options.forwardedPorts.map(async fwConfig => {
             const fw = Object.assign(new ForwardedPort(), fwConfig)
             const key = keyFor(fw)
-            if (this.host.forwardedPorts.some(port => keyFor(port) === key)) {
+            if (this.forwardedPorts.some(port => keyFor(port) === key)) {
                 return
             }
             const pending = this.pendingProfileForwards.get(key)
@@ -199,7 +240,7 @@ export class SSHForwarding {
                     throw new Error('Connection closed before the port forward was ready')
                 }
                 this.host.logger.info(`Forwarded ${fw}`)
-                this.host.forwardedPorts.push(fw)
+                this.forwardedPorts.push(fw)
             }).catch(e => {
                 this.host.logger.error(`Failed to forward port ${fw}: ${e}`)
                 throw e
@@ -219,7 +260,7 @@ export class SSHForwarding {
                 throw new Error('Connection closed before the port forward was ready')
             }
             this.host.logger.info(`Forwarded ${fw}`)
-            this.host.forwardedPorts.push(fw)
+            this.forwardedPorts.push(fw)
         }
     }
 
@@ -250,7 +291,7 @@ export class SSHForwarding {
             return
         }
         const ssh = this.host.ssh
-        const cancels = this.host.forwardedPorts.filter(fw => fw.type === PortForwardType.Remote).map(fw =>
+        const cancels = this.forwardedPorts.filter(fw => fw.type === PortForwardType.Remote).map(fw =>
             ssh.stopForwardingTCPPort(fw.host, fw.port).catch(err => {
                 this.host.logger.warn(`Failed to cancel remote forward ${fw}: ${err}`)
             }))
@@ -273,14 +314,14 @@ export class SSHForwarding {
     async removePortForward (fw: ForwardedPort): Promise<void> {
         if (fw.type === PortForwardType.Local || fw.type === PortForwardType.Dynamic) {
             fw.stopLocalListener()
-            this.host.forwardedPorts = this.host.forwardedPorts.filter(x => x !== fw)
+            this.forwardedPorts = this.forwardedPorts.filter(x => x !== fw)
         }
         if (fw.type === PortForwardType.Remote) {
             if (!(this.host.ssh instanceof russh.AuthenticatedSSHClient)) {
                 throw new Error('Cannot remove remote port forward before auth')
             }
             await this.host.ssh.stopForwardingTCPPort(fw.host, fw.port)
-            this.host.forwardedPorts = this.host.forwardedPorts.filter(x => x !== fw)
+            this.forwardedPorts = this.forwardedPorts.filter(x => x !== fw)
         }
         this.host.logger.info(`Stopped forwarding ${fw}`)
     }
