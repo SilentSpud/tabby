@@ -2,7 +2,7 @@
    stylesheet is injected as plain global CSS like every other one in this
    plugin (side-effect import), so a bare body rule would reach every
    modal Tabby opens. Same reason `:host` is absent — it does nothing here
-   (piège #14). */
+  . */
 .paste-group-modal {
     .paste-group-count {
         font-size: 0.85em;

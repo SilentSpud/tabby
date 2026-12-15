@@ -83,7 +83,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     // literal in the pug: a straight apostrophe (or em dash) inside an inline
     // `| translate` expression breaks the JIT compiler at runtime, invisibly
     // to the webpack build — the lot-2 incident of 2026-08-08. Getters are
-    // fine on this cold page (unlike sidebarTree, piège #54).
+    // fine on this cold page, unlike the tree's rows.
     get lblPageTitle (): string { return this.translate.instant('Sidebar') }
     get lblPageSubtitle (): string { return this.translate.instant('Every block below can be switched off; the sidebar itself can too.') }
     get lblGeneral (): string { return this.translate.instant('General') }
@@ -246,7 +246,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      *
      * Confirmed and not undoable: the count of what it would take away is the
      * whole point of asking, and it is knowable *before* rather than after.
-     * The plugin's own modal rather than a system dialog (piège #42), with the
+     * The plugin's own modal rather than a system dialog, with the
      * cautious button focused — a reflex Enter must not delete.
      */
     async deleteSnippet (snippet: SidebarSnippet): Promise<void> {

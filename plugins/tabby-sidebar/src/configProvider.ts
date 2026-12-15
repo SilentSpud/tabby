@@ -14,7 +14,7 @@ export interface SidebarWorkspace {
     // openWorkspaceColorPicker()). Absent until chosen, exactly like `icon`
     // above. Consumed two ways: launchProfile() injects it into a *clone* of
     // any profile launched while this workspace is active and the profile
-    // carries no color of its own (never the live profile — piège #12), and
+    // carries no color of its own (never the live profile), and
     // the workspace tab itself renders a small dot next to its name when set.
     color?: string
     // Exclusion lists, not inclusion lists: a profile/group created after a
@@ -162,15 +162,14 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             //
             // Flat keys rather than a `blocks: {...}` object on purpose:
             // mutating a nested property of sidebarPlus without reassigning it
-            // never persists (piège #23), and every key must be declared here
-            // to survive a restart at all (piège #16).
+            // never persists, and every key must be declared here
+            // to survive a restart at all.
             showActiveSessions: true,
             // The MRU trail itself lives in localStorage
-            // (sidebarPlusRecentProfiles — see SidebarPlusTreeComponent), not
+            // (sidebarPlusRecentProfiles, see tree/recentProfiles.ts), not
             // here: it is per-machine usage, the same reasoning as
-            // sidebarPlusActiveWorkspace (ROADMAP #historique-profils —
-            // switching machines should not carry "what I last opened" along
-            // with it). This key only gates the block, like its siblings —
+            // sidebarPlusActiveWorkspace (switching machines should not carry
+            // "what I last opened" along with it). This key only gates the block, like its siblings —
             // off means the launch trail stops being recorded too, not just
             // hidden.
             //
@@ -246,7 +245,7 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // attached: migrateWorkspaceGroupId() carries these over when a
             // folder is re-parented and forgetDeletedId() drops them on
             // deletion, or a folder loses its snippets the next time it is
-            // dragged (piège #62). Only the *attachments* are at stake — the
+            // dragged. Only the *attachments* are at stake — the
             // commands themselves survive in the library either way, which is
             // precisely the point of keeping them apart.
             snippetAttachments: {} as Record<string, string[]>,

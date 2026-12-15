@@ -1,4 +1,4 @@
-/* The settings page's tab strip, a top-level class on purpose (piège #56).
+/* The settings page's tab strip, a top-level class on purpose.
 
    Boxed tabs rather than `Nav.List`'s underlined capitals, matching the
    cards below. Colours in the same rgba-of-white/black idiom as the settings

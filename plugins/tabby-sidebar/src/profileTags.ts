@@ -8,7 +8,7 @@
  *
  * Taken from the miller806 fork (commits b1bc527, e19cbd9 and 9b9681e), then
  * adapted. The fork recomputed the list and the colour of every pill from the template,
- * on every change detection pass, which is piège #54. Here `buildTagPills()`
+ * on every change detection pass. Here `buildTagPills()`
  * runs once per config change and the template only reads a Map. The fork's
  * fixed pastel colour also vanished on light themes, so the hue alone comes
  * from here and the stylesheet mixes it with the row's own text colour.

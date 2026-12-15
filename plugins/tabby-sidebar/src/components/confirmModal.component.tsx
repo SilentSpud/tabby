@@ -14,7 +14,7 @@ export interface ConfirmModalProps {
 /**
  * Small yes/no modal, HTML rather than a native OS dialog —
  * `platform.showMessageBox()` is a system confirm box, which is exactly what
- * every confirmation in this plugin is meant to avoid (piège #42).
+ * every confirmation in this plugin is meant to avoid.
  * Closes with `true` (confirm) or `false` (cancel); Escape dismisses.
  */
 export function ConfirmModal (props: ConfirmModalProps): JSX.Element {

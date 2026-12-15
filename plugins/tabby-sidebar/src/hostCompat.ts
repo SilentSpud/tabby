@@ -113,7 +113,7 @@ export function hostSupports (id: string): boolean {
 }
 
 /**
- * The failure mode no static check can see: piège #34.
+ * The failure mode no static check can see.
  *
  * When a second copy of `tabby-ssh` is loaded, its classes are homonyms of the
  * real ones but not the same objects — so `instanceof SSHTabComponent` is false

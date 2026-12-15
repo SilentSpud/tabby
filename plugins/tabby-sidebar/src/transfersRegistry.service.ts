@@ -55,7 +55,7 @@ export function sessionKeyOf (tab: object|null|undefined): number {
  *
  * Every displayed value is a plain field, refreshed on a tick — never a call
  * into the transfer from the template. A getter there would be re-evaluated on
- * every change detection pass, and Tabby runs a great many of them (piège #54).
+ * every change detection pass, and Tabby runs a great many of them.
  */
 export interface TransferEntry {
     id: number
@@ -88,7 +88,7 @@ export interface TransferEntry {
     /**
      * True when the row belongs to a known session other than the one on
      * screen, which makes the row show its session label. A field rather than
-     * a template call, refreshed by `setCurrentSession()` (piège #54).
+     * a template call, refreshed by `setCurrentSession()`.
      */
     otherSession: boolean
     /** The row's whole tooltip, composed once — name, remote path and session on their own lines. */
@@ -175,7 +175,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * percent/speed refresh, which nothing outside this service needs to react
      * to. Consumed by the sidebar tree's per-profile activity arrows, so they
      * can recompute their own precomputed map without polling the registry
-     * from a template getter (piège #54).
+     * from a template getter.
      *
      * Emitted from inside code that already runs in the Angular zone — `track()`
      * wraps its body in `zone.run()`, `finish()` only ever runs from `tick()`
@@ -183,7 +183,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * `markFailed()`/`markUnsound()` (their own `zone.run()`), and `remove()`/
      * `clear()` are only ever called from a template click binding. A subscriber
      * outside this service should still not assume that and re-enter the zone
-     * itself if it mutates state a template reads (piège #41).
+     * itself if it mutates state a template reads.
      */
     readonly changed = new EventEmitter<void>()
 

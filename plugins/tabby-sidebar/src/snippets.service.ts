@@ -194,7 +194,7 @@ export class SidebarPlusSnippetsService {
     private async writeAttachments (ownerId: string, ids: string[]): Promise<void> {
         this.config.store.sidebarPlus ??= {}
         // Rebuilt and reassigned rather than mutated in place — a nested write
-        // is never picked up as a change to persist (piège #23).
+        // is never picked up as a change to persist.
         const all: Record<string, string[]> = { ...(this.config.store.sidebarPlus.snippetAttachments ?? {}) }
         if (ids.length) {
             all[ownerId] = ids
@@ -655,7 +655,7 @@ export class SidebarPlusSnippetsService {
      * Carries those same maps over when a folder is given a new id.
      *
      * Forgotten, dragging a folder into another would silently strip it of its
-     * snippets — and of every snippet its profiles inherited from it (piège #62).
+     * snippets — and of every snippet its profiles inherited from it.
      */
     migrate (oldId: string, newId: string): void {
         this.config.store.sidebarPlus ??= {}

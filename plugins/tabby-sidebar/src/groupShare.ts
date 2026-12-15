@@ -90,7 +90,7 @@ export interface SharedGroup {
     name?: string
     icon?: string
     color?: string
-    /** Merged by Tabby into *every profile of the folder* — purged like any options block (piège #62). */
+    /** Merged by Tabby into *every profile of the folder* — purged like any options block. */
     defaults?: Record<string, unknown>
     profiles: SharedProfile[]
     children: SharedGroup[]
@@ -342,7 +342,7 @@ function purgeOptions (options: Record<string, unknown>, level: PurgeLevel, repo
  * than `purgeOptions()` looks for them, and handing the outer object over
  * straight lets `defaults.ssh.scripts` through untouched — the heuristic net
  * does not catch that name, and a folder-wide login script is merged into every
- * profile of the folder (piège #62). Each provider block is therefore purged as
+ * profile of the folder. Each provider block is therefore purged as
  * the top-level options block it is.
  *
  * Found by the bench rather than by reading: the export looked right, and only
@@ -439,8 +439,8 @@ function shareProfile (
  * A folder and everything under it.
  *
  * `defaults` travels — Tabby merges it into every profile of the folder, so
- * leaving it behind strips the pasted profiles of what they inherited (that is
- * piège #62, met once already) — but it is an options block like any other and
+ * leaving it behind strips the pasted profiles of what they inherited (met once
+ * already) — but it is an options block like any other and
  * gets the same purge. A folder-wide `defaults.ssh.password` is a real thing.
  *
  * Reads the tree it is handed rather than fetching one: the caller holds an

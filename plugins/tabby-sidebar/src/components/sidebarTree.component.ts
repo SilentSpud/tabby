@@ -80,15 +80,15 @@ import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
-    /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Actifs" tab is on — see setRootGroups(). */
+    /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Active" tab is on — see setRootGroups(). */
     rootGroups: PartialProfileGroup<ProfileGroup>[] = []
-    /** The tree as built, before the "Actifs" narrowing. Never rendered as such while that tab is on. */
+    /** The tree as built, before the "Active" narrowing. Never rendered as such while that tab is on. */
     private baseRootGroups: PartialProfileGroup<ProfileGroup>[] = []
 
     /**
-     * The "Actifs" tab (#8), on or off. A toggle laid over the selected
+     * The "Active" tab (#8), on or off. A toggle laid over the selected
      * workspace rather than a workspace of its own: it narrows whatever is
-     * showing to the profiles with an open tab, so on "Tous" — or with the
+     * showing to the profiles with an open tab, so on "All" — or with the
      * workspaces switched off — it shows every open session.
      *
      * Per machine, like the active workspace: what is open is a fact about
@@ -130,12 +130,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * Ids taken out of the tree by `hideImportedSsh`, profiles and the folder
      * left empty by them. Computed once per loadTreeItems() so the template
-     * getters that read it stay a set lookup (piège #54).
+     * getters that read it stay a set lookup.
      */
     private hiddenImportedSshIds = new Set<string>()
     /**
      * The ~/.ssh/config servers `hideImportedSsh` took out, kept aside for
-     * "Épinglés" only. Pinning one is an explicit choice, and the setting
+     * "Pinned" only. Pinning one is an explicit choice, and the setting
      * hides the folder, not what the user pinned.
      */
     private hiddenImportedSshProfiles: PartialProfile<Profile>[] = []
@@ -393,7 +393,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Cloned by readProfileGroups(), which is the only place this plugin
         // calls getProfileGroups() — buildGroupTree() below writes a computed
         // `.children` onto whatever it is handed, and that must never be a live
-        // config.store object (piège #12).
+        // config.store object.
         let groups = await readProfileGroups(this.profilesService, this.config)
 
         for (const group of groups) {
@@ -421,7 +421,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             groups = groups.filter(g => !hiddenImportedSshIds.has(g.id))
         }
         // Cloned again: the tree must not share objects with the snapshot
-        // the recent profiles read (piège #12).
+        // the recent profiles read.
         const hiddenImportedSshProfiles = hiddenImportedSshIds.size
             ? structuredClone(rawGroupsSnapshot.flatMap(g => g.profiles ?? []).filter(p => !!p.id && hiddenImportedSshIds.has(p.id)))
             : []
@@ -435,7 +435,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Sibling order (both groups and profiles) is independent per
         // workspace: a workspace's own groupOrder/profileOrder takes
         // priority when it has an entry for that parent/group, otherwise
-        // falls back to the "Tous" order (top-level groupOrder / native
+        // falls back to the "All" order (top-level groupOrder / native
         // weight) — so a freshly created workspace starts out matching the
         // current visual order until the user reorders within it.
         for (const group of groups) {
@@ -447,7 +447,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 if (workspaceProfileOrder?.length) {
                     // Same per-item fallback as groupOrderIndex() below: a
                     // profile the user never reordered in this workspace keeps
-                    // its "Tous" position (native weight) instead of being
+                    // its "All" position (native weight) instead of being
                     // dumped at the end of the list.
                     const profileOrderIndex = (p: PartialProfile<Profile>): number =>
                         (p.id ? workspaceProfileOrder.indexOf(p.id) : -1)
@@ -473,10 +473,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const topGroupOrder: Record<string, string[]> = this.config.store.sidebarPlus?.groupOrder ?? {}
         // Fallback resolved PER ITEM, not per parent key. The roadmap's rule
         // is "a folder not yet reordered in this workspace falls back to the
-        // Tous order", and gating on the whole list (`workspaceOrder?.length
+        // All order", and gating on the whole list (`workspaceOrder?.length
         // ? ... : ...`) did not implement it: as soon as a workspace had any
         // entry for that parent, every folder missing from it — including one
-        // the user had never touched there — skipped the "Tous" order entirely
+        // the user had never touched there — skipped the "All" order entirely
         // and went to MAX_SAFE_INTEGER, i.e. straight to alphabetical.
         // A list holding only dead ids (which the reparent bug above produced)
         // is the extreme case: non-empty, so it suppressed the fallback
@@ -510,7 +510,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.workspaces = workspaces
         this.activeWorkspaceId = activeWorkspaceId
         // Persisted only while the workspaces block is on. With it off, the
-        // active workspace is forced to "Tous" for display, and writing that
+        // active workspace is forced to "All" for display, and writing that
         // here would erase the user's real selection — a switch must never
         // overwrite a choice it merely stops showing. The one case that still
         // has to be written is a workspace that no longer exists, handled above
@@ -592,7 +592,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Takes the ~/.ssh/config profiles out of `groups` in place, and returns
      * their ids plus those of the read-only folders they leave empty. A user
      * folder is never dropped, even empty: only Tabby's generated folder goes
-     * with its profiles. `groups` must be a clone (piège #12), which is what
+     * with its profiles. `groups` must be a clone, which is what
      * loadTreeItems() hands it.
      */
     private static dropImportedSshConfig (groups: PartialProfileGroup<ProfileGroup>[]): Set<string> {
@@ -666,7 +666,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return this.profilesService.launchProfile(this.withWorkspaceColor(profile))
     }
 
-    /** The row's whole click target — a relaunch, nothing else (no context menu, no favorite, no status: a pure re-engagement shortcut, per ROADMAP #historique-profils). */
+    /** The row's whole click target — a relaunch, nothing else (no context menu, no favorite, no status: a pure re-engagement shortcut). */
     launchRecentProfile (profile: PartialProfile<Profile>, event: MouseEvent): void {
         event.preventDefault()
         void this.launchProfile(profile)
@@ -674,7 +674,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /**
      * Tints a launch with the active workspace's color — on a *clone*, never
-     * the live profile (piège #12: a mutation of the profile the tree still
+     * the live profile (a mutation of the profile the tree still
      * renders is exactly what corrupted the user's config.yaml once).
      *
      * No new coloring mechanism: `ProfilesService.newTabParametersForProfile()`
@@ -687,7 +687,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * colored by hand from a tab's own native menu. This only decides which
      * value reaches that existing field.
      *
-     * "Tous" never colors anything — `activeWorkspace` is already null there
+     * "All" never colors anything — `activeWorkspace` is already null there
      * — and a profile's own explicit color always wins: the workspace only
      * fills in what the profile left blank, it never overrides a choice
      * already made on the profile itself.
@@ -838,12 +838,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      *
      * Drag and drop is switched off while it does, and that is a fix, not a
      * restriction: the results are a flat rearrangement of the real tree, so
-     * dropping inside them writes an order nobody asked for. On "Tous" it goes
+     * dropping inside them writes an order nobody asked for. On "All" it goes
      * straight to the profiles' native `weight` — the search order becoming the
      * real order — and inside a workspace it files a `profileOrder` under the
      * fake `search` group id, which nothing ever reads again.
      *
-     * The "Actifs" tab counts as one: its tree is a narrowed copy too, with
+     * The "Active" tab counts as one: its tree is a narrowed copy too, with
      * folders forced open, and a drop into it would file the same kind of
      * order computed from a partial list.
      */
@@ -1063,7 +1063,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // the fuzzy search, which would have meant grafting the text onto each
         // profile: those very objects are what the tree renders and what
         // launch/duplicate are handed, so a computed field riding along into
-        // `config.store` is piège #12's exact shape.
+        // `config.store` is how a live config entry gets corrupted.
         //
         // A plain substring match, not fuzzy: what one looks for in a memo is a
         // ticket number or a hostname, where an approximate hit is noise.
@@ -1204,7 +1204,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     /**
-     * Opens the Renommer/Icône/Couleur/Copier/Supprimer menu for one
+     * Opens the Rename/Icon/Color/Copy/Delete menu for one
      * workspace, anchored at `event.clientX/Y`. One call site in the .pug: a
      * tab's own `(contextmenu)` in tabs mode, where at-the-cursor is the OS
      * convention. List mode offers the same actions in the switcher menu's
@@ -1392,7 +1392,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// WORKSPACE VISIBILITY (hide from the profile/group context menu, restore from the hidden-items panel) //////
-    /** Single-click hide, no picker — always targets the active workspace. Meaningless (and hidden in the template) on "Tous", which never hides anything. */
+    /** Single-click hide, no picker — always targets the active workspace. Meaningless (and hidden in the template) on "All", which never hides anything. */
     async hideInActiveWorkspace (): Promise<void> {
         const workspace = this.activeWorkspace
         if (!workspace) {
@@ -1489,7 +1489,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.activeWorkspaceId = remembered
             }
         } else {
-            // Falling back to "Tous" — the zero-exclusion case, so this reveals
+            // Falling back to "All" — the zero-exclusion case, so this reveals
             // everything rather than hiding more.
             //
             // Assigned directly and *not* through selectWorkspace(), which
@@ -1544,7 +1544,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * The root level is enough to answer "is any folder still open on
      * screen?": an open folder is only visible when every ancestor is open,
      * root included. Read on every change detection pass, hence no deeper walk
-     * (piège #54). Folders only — the three blocks above follow along but do
+     *. Folders only — the three blocks above follow along but do
      * not decide.
      */
     get anyGroupExpanded (): boolean {
@@ -1608,7 +1608,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * Group ids that name a view, not a folder.
      *
-     * Their rows live in real folders elsewhere — "Épinglés" gathers pinned
+     * Their rows live in real folders elsewhere — "Pinned" gathers pinned
      * profiles from anywhere, the search group flattens the whole tree — so
      * their displayed order describes nothing that can be written back.
      * `ungrouped` is deliberately absent: it really is where profiles with no
@@ -1638,7 +1638,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         this.config.store.sidebarPlus ??= {}
-        // "Tous" reuses the pre-existing top-level favorites/favoriteGroups
+        // "All" reuses the pre-existing top-level favorites/favoriteGroups
         // keys (already live in every user's config.yaml, zero migration);
         // every other workspace gets its own list on the workspace object.
         const favorites: string[] = this.activeWorkspace
@@ -1719,7 +1719,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
 
         // Plus the servers `hideImportedSsh` took out of the tree: a pinned
-        // one stays in "Épinglés".
+        // one stays in "Pinned".
         const allProfiles = [...sourceProfileGroups.flatMap(g => g.profiles ?? []), ...pinnableHiddenProfiles]
         const favoriteProfiles = favoriteIds
             .map(id => allProfiles.find(p => p.id === id))
@@ -1731,7 +1731,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         // Its fold is read back like any folder's: toggleGroupCollapse() has
         // always written it under this id, but a hard-coded `false` here meant
-        // "Épinglés" reopened on every reload.
+        // "Pinned" reopened on every reload.
         const favoritesGroup = SidebarPlusTreeComponent.intoCollapsable(
             {
                 id: 'favorites',
@@ -1801,7 +1801,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * The plugin's own tunnel editor, and — by the user's explicit choice —
      * the only one. An entry handing over to Tabby's native
      * `showPortForwarding()` modal was built and validated alongside it, then
-     * dropped: "je veux uniquement ma solution maison".
+     * dropped in favour of this one.
      *
      * What that settles, so it is not rediscovered as a bug: nothing here can
      * touch a session that is already running. Everything written goes to the
@@ -1809,7 +1809,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Acting on a live session would mean calling
      * `SSHSession.addPortForward()`, which calls `fw.startLocalListener()` and
      * therefore needs a genuine `ForwardedPort` — a class tabby-ssh does not
-     * export at runtime (checked against the installed bundle, piège #13).
+     * export at runtime (checked against the installed bundle).
      * Rebuilding one from an existing forward's prototype would only work once
      * the user already had a tunnel, which is circular.
      *
@@ -1818,7 +1818,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * editors) rather than in the anchored popup it used to be. What stays
      * here is what the modal cannot know on its own: whether a given forward
      * is one Tabby currently has mounted (`isTunnelLive`, fed by the same
-     * poll that drives the tree's own "Tunnels actifs" section) and whether
+     * poll that drives the tree's own "Active tunnels" section) and whether
      * the profile has a live session at all — both handed to the modal as
      * callbacks bound to `profile` below, rather than as a one-time snapshot,
      * so they stay accurate even if a session opens or closes while the modal
@@ -2021,8 +2021,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             await this.profilesService.writeProfile(profile)
             // Only when the source is a real folder. CDK resolves a drop target
             // among the lists connected to the *source*, so a profile can be
-            // dragged out of "Épinglés" even though nothing can be dropped into
-            // it — and persisting that list's order on the "Tous" workspace
+            // dragged out of "Pinned" even though nothing can be dropped into
+            // it — and persisting that list's order on the "All" workspace
             // rewrote `weight` on every profile still pinned, ranking them by
             // their position among the favorites instead of within their own
             // folders.
@@ -2101,8 +2101,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /**
      * Sibling order is per-workspace (see configProvider.ts SidebarWorkspace)
-     * — outside "Tous", reordering never touches the profile's own native
-     * `weight` (which stays whatever "Tous" last set it to) and instead
+     * — outside "All", reordering never touches the profile's own native
+     * `weight` (which stays whatever "All" last set it to) and instead
      * writes the displayed order into the active workspace's own
      * `profileOrder[groupId]`. This is safe against hidden items: a
      * workspace's order list only needs to describe the profiles actually
@@ -2262,7 +2262,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             //
             // Safe to mutate: this node comes from the structuredClone() taken
             // in loadTreeItems(), never from a live config.store object
-            // (piège #12).
+            //.
             dragged.id = newId
         } catch (err) {
             // Deliberately not rethrown: this runs as an async Angular event
@@ -2270,7 +2270,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // noise on top of the toast the user already gets, and it would
             // skip the config.save() below that persists whatever partial
             // migration did land. console.error keeps it diagnosable.
-            console.error('[sidebarPlus] reparentGroup a échoué', err)
+            console.error('[sidebarPlus] reparentGroup failed', err)
             this.notifications.error(this.translate.instant('Moving the folder failed'), String(err))
         }
         this.persistGroupOrder(orderKeyParentGroupId, siblingsToPersist)
@@ -2296,7 +2296,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // in this file (favorites/recentIcons/workspaces), which all end
         // with an explicit `this.config.store.sidebarPlus.X = value`. Real
         // bug found 2026-07-28: root-level (and nested) group reordering on
-        // "Tous" silently never persisted, snapping back on every reload.
+        // "All" silently never persisted, snapping back on every reload.
         const groupOrder = this.config.store.sidebarPlus.groupOrder ?? {}
         groupOrder[key] = orderedIds
         this.config.store.sidebarPlus.groupOrder = groupOrder
@@ -2305,8 +2305,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * profilesService.writeProfileGroup() only updates an existing flat
      * top-level config.store.groups entry — it cannot relocate a group
-     * between parents (see roadmap piège #12: a naive parentGroupId
-     * reassignment corrupted real user data). Instead, recreate an
+     * between parents (a naive parentGroupId reassignment corrupted
+     * real user data). Instead, recreate an
      * equivalent group under the new parent, migrate its profiles and child
      * groups into it one at a time (writeProfile/newProfileGroup/
      * deleteProfileGroup are all already proven safe), then delete the
@@ -2446,7 +2446,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         // Opened inside the zone: this runs after an await on a Tabby API, so
         // outside of it the dialog stayed blank until the next mouse move
-        // (piège #41).
+        //.
         //
         // A move preselects nothing, so a reflex Enter cannot send the folder
         // somewhere. A copy keeps its current parent preselected: the worst a
@@ -2714,7 +2714,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // letting this run there would clear the selection on the very click
         // meant to extend it. Tested by attribute rather than by trusting a
         // descendant's stopPropagation(), which does not suppress this
-        // HostListener at all (piège #15).
+        // HostListener at all.
         // .selection-bar is excluded too: it is the readout of the selection,
         // so clicking it must not be what destroys it. Its own ✕ clears
         // explicitly.
@@ -2741,7 +2741,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // Minimal {id, name} object only — see IconPickerModalComponent's
             // applyIcon() for why (never pass contextMenuGroup itself, it
             // carries plugin-computed fields that writeProfileGroup() would
-            // Object.assign() straight into config.yaml, roadmap piège #12).
+            // Object.assign() straight into config.yaml).
             await this.profilesService.writeProfileGroup({ id: this.contextMenuGroup.id, name } as PartialProfileGroup<ProfileGroup>)
         } else {
             return
@@ -2851,31 +2851,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// WORKSPACE COLOR (context menu) //////
-    /**
-     * Standard Tabby palette (TAB_COLORS, plugins/tabby-core/utils.ts) minus its own
-     * "No color" entry — that one is offered separately below, as the
-     * "Retirer la couleur" link mirroring clearWorkspaceIcon(), not folded
-     * into the swatch grid. Re-labelled in French: TAB_COLORS' own `name`
-     * fields are wrapped in `_()` for Tabby's own translation extraction and
-     * come through unresolved ("Blue", "Green"...) since this plugin never
-     * calls into that pipeline.
-     */
-    private static readonly WORKSPACE_COLOR_NAMES: Record<string, string> = {
-        '#0275d8': 'Bleu',
-        '#5cb85c': 'Vert',
-        '#f0ad4e': 'Orange',
-        '#613d7c': 'Violet',
-        '#d9534f': 'Rouge',
-        '#ffd500': 'Jaune',
-    }
 
+    /** Tabby's tab palette, its "No color" offered apart as a clear link */
     get workspaceColors (): { name: string, value: string }[] {
         return TAB_COLORS
             .filter(c => c.value !== null)
-            .map(c => ({
-                name: SidebarPlusTreeComponent.WORKSPACE_COLOR_NAMES[c.value as string] ?? c.name,
-                value: c.value as string,
-            }))
+            .map(c => ({ name: this.translate.instant(c.name), value: c.value as string }))
     }
 
     openWorkspaceColorPicker (): void {
@@ -2888,7 +2869,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Same shape as confirmRenameWorkspace()/applyIcon(): find the live
         // entry in the stored array, mutate in place, then reassign the array
-        // itself (piège #23 — a nested in-place mutation alone never persists).
+        // itself (— a nested in-place mutation alone never persists).
         this.config.store.sidebarPlus ??= {}
         const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
         const target = workspaces.find(w => w.id === this.contextMenuWorkspace!.id)
@@ -2929,7 +2910,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * it claimed no public API existed, while `pickProfileTemplate()` opened
      * the very same modal a few hundred lines above. `EditProfileModalComponent`
      * is `@hidden`, which proves nothing about what is exported at runtime
-     * (piège #13), and `src/tabby-settings-augment.d.ts` already declared it.
+     *, and `src/tabby-settings-augment.d.ts` already declared it.
      *
      * That left two callers naming the modal's inputs by hand, which is what
      * `openProfileModal()` (`src/profileModal.ts`) now holds — one place to
@@ -2956,8 +2937,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         // Never the live object: the modal mutates what it is handed, so a
         // cancelled edit would otherwise keep its changes — in the displayed
-        // tree, and in `config.store` for anything reachable from it (piège
-        // #12). tabby-settings and tabby-core's own tree both clone here too,
+        // tree, and in `config.store` for anything reachable from it. tabby-settings and tabby-core's own tree both clone here too,
         // for the same reason.
         const modal = openProfileModal(this.modals, structuredClone(profile), provider)
         if (!modal) {
@@ -2976,7 +2956,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// PROFILE DUPLICATION (context menu) //////
     /**
-     * "Dupliquer" — a copy of the profile, in the same folder, named
+     * "Duplicate" — a copy of the profile, in the same folder, named
      * "<name> - Copie".
      *
      * `structuredClone()` first, always: `newProfile()` pushes the very object
@@ -2984,7 +2964,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * both entries sharing one `options` object — editing either would silently
      * edit the other. `contextMenuProfile` happens to be detached already
      * (`readProfileGroups()` clones the whole tree), and relying on that is
-     * exactly the kind of assumption piège #12 is made of.
+     * exactly the kind of assumption that once corrupted a config.
      *
      * `isBuiltin`/`isTemplate` are dropped like `pickProfileTemplate()` does: a
      * copy of a provider-contributed profile belongs to the user, and keeping
@@ -3037,7 +3017,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      *
      * Read off `rawGroupsSnapshot` rather than `config.store.profiles`: the
      * latter does not hold provider-contributed profiles, and this only has to
-     * be right about what the folder *displays* (piège #74).
+     * be right about what the folder *displays*.
      */
     private copyNameFor (profile: PartialProfile<Profile>): string {
         const siblings = new Set(
@@ -3092,7 +3072,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// GROUP SHARING (context menu) //////
     /**
-     * "Copier la structure (JSON)" and "Copier sans les identifiants".
+     * "Copy the structure (JSON)" and "Copy without credentials".
      *
      * Two entries rather than one setting: the level belongs to the gesture,
      * not to a preference — the same folder goes to one's other machine whole
@@ -3128,7 +3108,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     /**
-     * "Coller le groupe", from the right-click on empty sidebar space.
+     * "Paste the folder", from the right-click on empty sidebar space.
      *
      * At the root only, which is where the roadmap put it. Pasting *into* a
      * folder is the same code with a different parent, but the folder menu
@@ -3154,7 +3134,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Against the root folders as *displayed*, from the unfiltered
         // snapshot: a folder hidden in the active workspace still occupies its
         // name, and colliding with something invisible is worse than colliding
-        // with something one can see (piège #74).
+        // with something one can see.
         const collision = this.rawGroupsSnapshot.find(g => !g.parentGroupId && g.name === name)
         let target: string|null = null
         let finalName = name
@@ -3253,7 +3233,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // `config.store.profiles` is the plugin's own object, never one
             // parsed off the clipboard. `newProfile()` mints the id.
             const profile = {
-                name: shape.name || 'Profil',
+                name: shape.name || this.translate.instant('Profile'),
                 type: shape.type,
                 icon: shape.icon,
                 color: shape.color,
@@ -3383,7 +3363,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Brought to the front before anything is written: in the default
         // "type it, don't run it" mode the command sits at the prompt waiting
-        // for the user's Entrée, and a prompt they cannot see is worse than no
+        // for the user's Enter, and a prompt they cannot see is worse than no
         // snippet at all.
         focusTab(this.app, tab)
         tab.sendInput(execute ? `${text}\n` : text)
@@ -3399,7 +3379,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      *
      * `instanceof` is safe on this class where it is not on `SSHTabComponent`:
      * Tabby's plugin loader caches `tabby-terminal`, so only one copy of it is
-     * ever loaded (piège #34 is about `tabby-ssh`, which it does not cache).
+     * ever loaded (is about `tabby-ssh`, which it does not cache).
      * `hotkeys.ts` already leans on the same test.
      */
     private terminalTabForProfile (profile: PartialProfile<Profile>): BaseTerminalTabComponent<any>|null {

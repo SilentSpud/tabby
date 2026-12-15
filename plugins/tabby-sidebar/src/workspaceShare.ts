@@ -121,7 +121,7 @@ function asOrderMap (value: unknown): Record<string, string[]> {
  * are kept as-is, whatever they are — never checked against
  * `config.store.profiles`/`.groups`.** Those two lists do not contain
  * provider-contributed profiles or the synthetic groups that hold them
- * (piège #74): asking "does this id still exist?" there answers *no* for
+ *: asking "does this id still exist?" there answers *no* for
  * entries that are very much alive, and purging on that answer would drop a
  * live exclusion or ordering entry, not a stale one. And by design these
  * lists are exclusions and order maps, not references — an id that names
@@ -189,7 +189,7 @@ export function parseWorkspacePayload (text: string): ParseWorkspaceResult {
 /**
  * A fresh workspace id, same shape `createWorkspace()` mints in
  * sidebarTree.component.ts — kept here too so the import path never has a
- * reason to reuse the id a payload carries (piège-shaped: an id copied from
+ * reason to reuse the id a payload carries (an id copied from
  * another machine could collide with one already in use locally).
  */
 export function generateWorkspaceId (): string {

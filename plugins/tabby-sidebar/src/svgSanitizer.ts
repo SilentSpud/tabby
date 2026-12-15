@@ -30,8 +30,7 @@ export interface SvgSanitizeResult {
  * `FastHtmlBindDirective`, which does a raw `element.innerHTML = value` in
  * TypeScript — this bypasses Angular's DomSanitizer entirely (that only ever
  * runs on template `[innerHTML]` bindings, not on an imperative DOM
- * assignment), and nothing sanitizes upstream (see roadmap item 2 / piège
- * #13). So this plugin never stores or displays a user-supplied SVG string
+ * assignment), and nothing sanitizes upstream . So this plugin never stores or displays a user-supplied SVG string
  * as-is. Uses DOMPurify (Cure53, MIT/Apache-2.0, widely audited) rather than
  * a hand-rolled parser — writing our own XSS sanitizer is exactly the kind
  * of security-critical code better delegated to a maintained, reviewed

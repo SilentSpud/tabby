@@ -614,7 +614,7 @@
            boxes are gone, so it has to read at a glance against the plain hover
            state. The accent bar is an inset box-shadow rather than a border on
            purpose: it paints inside the existing box and changes no geometry,
-           which a drop target must never do mid-drag (piège #25). */
+           which a drop target must never do mid-drag. */
         &.selected {
             background-color: var(--theme-secondary);
             box-shadow: inset 2px 0 0 var(--theme-primary);
@@ -637,7 +637,7 @@
            holding the row it grabbed — ended up *below* every remaining row, so
            updateHoveredProfile() found nothing, the placement fell back to
            CDK's index and the drop silently became a no-op. It also invalidates
-           the container rects CDK caches at drag start (piège #25). Keeping the
+           the container rects CDK caches at drag start. Keeping the
            space costs a transient gap where the rows were, and keeps every
            measurement — mine and CDK's — valid. */
         &.drag-hidden {
@@ -683,7 +683,7 @@
 
            Background + inset box-shadow only, same reasoning as `.selected`
            above: neither affects layout, so CDK's cached drop-list rects stay
-           valid while this toggles mid-drag (piège #25/#28) — no border, no
+           valid while this toggles mid-drag — no border, no
            min-height/margin change, ever. */
         &.sidebar-plus-nest-target {
             background-color: color-mix(in srgb, var(--theme-primary) 22%, transparent);

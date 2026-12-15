@@ -3,7 +3,7 @@ import { ForwardedPortConfig, PortForwardType } from './host'
 /**
  * Formatted here rather than through `ForwardedPort.toString()`: inheriting a
  * display helper from Tabby also inherits whatever it gets wrong, and a wrong
- * rendering raises no error (piège #35). The shapes follow ssh(1)'s own
+ * rendering raises no error. The shapes follow ssh(1)'s own
  * -L/-R/-D notation, which is what anyone reading a tunnel list expects.
  *
  * Shared between the tree's own "Active tunnels" section

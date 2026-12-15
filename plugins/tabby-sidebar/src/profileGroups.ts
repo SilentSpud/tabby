@@ -7,8 +7,8 @@ import { ConfigService, PartialProfileGroup, ProfileGroup, ProfilesService } fro
  * `group.children = []` straight onto the objects it is handed; if those are
  * live references into `config.store.groups`, that computed array is serialized
  * into `config.yaml` at the next `config.save()` — any save, a favourite is
- * enough — and the file comes back with duplicated and orphaned groups. That is
- * piège #12, and it corrupted the user's real configuration once.
+ * enough — and the file comes back with duplicated and orphaned groups. It
+ * corrupted the user's real configuration once.
  *
  * Two callers used to spell the same three lines, the second one right after
  * the `await`, with a comment each explaining the danger. Nothing enforced it:
