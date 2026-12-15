@@ -78,6 +78,17 @@ describe('automatic secondary verification at SSH login', () => {
         expect(result.responses).toEqual([await totp(parseOtpSecret(SEED))])
     })
 
+    it('looks the secret up under the user the profile saved it with, not one resolved at login', async () => {
+        const profile = { type: 'ssh', id: 'p', name: 'p', options: { host: 'h', user: '$USER' } }
+        const vault = fakeVault()
+        await new PasswordStorageService(vault as any, {} as any).saveOtpSecret(profile as any, parseOtpSecret(SEED))
+        const { service } = setup([structuredClone(BUILTIN_OTP_RULE)], vault)
+        const target = targetForProfile(profile, 'alice')
+        expect(target.user).toBe('alice')
+        const answer = await service.answer(BUILTIN_OTP_RULE, target)
+        expect(answer?.value).toBe(await totp(parseOtpSecret(SEED)))
+    })
+
     it('still finds a secret saved without a host', async () => {
         const vault = fakeVault([{ type: 'ssh:otp', key: { user: 'alice', host: '', port: undefined }, value: `otpauth://totp/?secret=${SEED}` }])
         const { service } = setup([structuredClone(BUILTIN_OTP_RULE)], vault)

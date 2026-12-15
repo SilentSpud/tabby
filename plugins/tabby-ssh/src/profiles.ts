@@ -170,7 +170,8 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
 
     getVerificationTarget (profile: SSHProfile, user?: string|null): VerificationTarget {
         const target = baseVerificationTarget(profile, user)
-        return { ...target, connectionKey: target.host ? sshOtpVaultKey(profile, user) : null }
+        // the profile's own user, as its settings save the secret: the login's may be a resolved `$VAR`
+        return { ...target, connectionKey: target.host ? sshOtpVaultKey(profile) : null }
     }
 
     deleteProfile (profile: SSHProfile): void {
