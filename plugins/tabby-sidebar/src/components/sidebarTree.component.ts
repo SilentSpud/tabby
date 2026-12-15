@@ -21,7 +21,6 @@ import {
     ProfileGroup,
     ProfileProvider,
     ProfilesService,
-    TAB_COLORS,
     TabsService,
     TranslateService,
 } from 'tabby-core'
@@ -53,11 +52,11 @@ import { SidebarPlusPingService } from '../ping.service'
 import { focusTab, getAllOpenTabs } from '../tabs'
 import { readProfileGroups } from '../profileGroups'
 import { buildPayload, countPayload, describePurge, isEmptyReport, parsePayload, PurgeLevel, PurgeReport, SharedGroup } from '../groupShare'
-import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniqueWorkspaceName } from '../workspaceShare'
 import { parseTagsInput } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
 import { TreeModel } from './tree/treeModel'
+import { WorkspacesModel } from './tree/workspaces'
 import { Launcher } from './tree/launcher'
 import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
@@ -68,8 +67,7 @@ import { DragHoverModel } from './tree/dragState'
 import { Annotations } from './tree/annotations'
 import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
 import {
-    groupIdFromContainerId, intoCollapsable, isBuiltinFolderProfile, isSyntheticGroupId, moveSelectionWithinArray,
-    parentGroupIdFromGroupContainerId, readCollapsedTable,
+    groupIdFromContainerId, isBuiltinFolderProfile, isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId,
 } from './tree/treeShape'
 import { CollapsableProfileGroup, ProfileBackedTab, TreeGroup } from './tree/types'
 
@@ -86,30 +84,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return this.tree.rootGroups()
     }
 
-    /**
-     * The "Active" tab (#8), on or off. A toggle laid over the selected
-     * workspace rather than a workspace of its own: it narrows whatever is
-     * showing to the profiles with an open tab, so on "All" — or with the
-     * workspaces switched off — it shows every open session.
-     *
-     * Per machine, like the active workspace: what is open is a fact about
-     * this window, not something to sync.
-     */
-    activeOnly = window.localStorage.sidebarPlusActiveOnly === '1'
-
     private hotkeySubscription: Subscription|null = null
 
-    ////// WORKSPACES //////
-    workspaces: SidebarWorkspace[] = []
-    // Per-machine UI state, not synced config: switching workspaces is not
-    // something that should dirty config.yaml on every click.
-    activeWorkspaceId = window.localStorage.sidebarPlusActiveWorkspace ?? 'all'
     contextMenuWorkspace: SidebarWorkspace|null = null
     newWorkspaceName = ''
     renameWorkspaceValue = ''
-    /** Toggles the sidebar between the normal tree and the "hidden items of this workspace" panel — see hiddenGroupsInWorkspace/hiddenProfilesInWorkspace. */
-    showHiddenPanel = false
-
     private quickConnectSubscription: Subscription|null = null
 
     ////// RECENT PROFILES //////
@@ -226,23 +205,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // What the controller reads off the open tabs, the context menu's entries
             tabsChanged: () => this.$changed(),
         })
-        this.launcher = new Launcher(app, profilesService, tabsService, notifications, notices, translate, snippets, this.settings, this.recent, () => this.activeWorkspace)
-        this.tree = new TreeModel(config, profilesService, translate, snippets, this.settings, this.annotations, {
-            selectedId: () => this.activeWorkspaceId,
-            loaded: (workspaces, activeId) => {
-                this.workspaces = workspaces
-                this.activeWorkspaceId = activeId
-                // Not while the block is off: it shows "All" without the choice being the user's
-                if (this.settings.showWorkspaces) {
-                    window.localStorage.sidebarPlusActiveWorkspace = activeId
-                }
-            },
-            withFavorites: (groups, workspace, source, pinnable) => this.applyFavorites(groups, workspace, source, pinnable),
-            active: () => this.activeWorkspace,
-            narrowedToOpen: () => this.narrowedToOpen,
-        }, id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.launcher.launch(profile))
+        this.workspaces = new WorkspacesModel(config, platform, notices, translate, this.settings, () => this.tree.snapshot())
+        this.launcher = new Launcher(app, profilesService, tabsService, notifications, notices, translate, snippets, this.settings, this.recent, () => this.workspaces.active())
+        this.tree = new TreeModel(config, profilesService, translate, snippets, this.settings, this.annotations, this.workspaces,
+            id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.launcher.launch(profile))
     }
 
+    readonly workspaces: WorkspacesModel
     readonly tree: TreeModel
     readonly launcher: Launcher
 
@@ -409,16 +378,27 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// WORKSPACES //////
     get activeWorkspace (): SidebarWorkspace|null {
-        if (this.activeWorkspaceId === 'all') {
-            return null
-        }
-        return this.workspaces.find(w => w.id === this.activeWorkspaceId) ?? null
+        return this.workspaces.active()
+    }
+
+    get activeWorkspaceId (): string {
+        return this.workspaces.activeId()
+    }
+
+    get activeOnly (): boolean {
+        return this.workspaces.activeOnly()
+    }
+
+    get showHiddenPanel (): boolean {
+        return this.workspaces.hiddenPanel()
+    }
+
+    set showHiddenPanel (on: boolean) {
+        this.workspaces.hiddenPanel.set(on)
     }
 
     selectWorkspace (id: string): void {
-        this.activeWorkspaceId = id
-        window.localStorage.sidebarPlusActiveWorkspace = id
-        this.showHiddenPanel = false
+        this.workspaces.select(id)
         this.closeContextMenu()
         this.workspaceSwitcherOpen = false
         void this.tree.refresh()
@@ -480,80 +460,18 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     async createWorkspace (): Promise<void> {
-        const name = this.newWorkspaceName.trim()
-        if (!name) {
-            return
+        const id = await this.workspaces.create(this.newWorkspaceName)
+        if (id) {
+            this.closeContextMenu()
+            this.selectWorkspace(id)
         }
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const id = `ws-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-        workspaces.push({
-            id,
-            name,
-            hiddenProfileIds: [],
-            hiddenGroupIds: [],
-            favorites: [],
-            favoriteGroups: [],
-            groupOrder: {},
-            profileOrder: {},
-        })
-        this.config.store.sidebarPlus.workspaces = workspaces
-        await this.config.save()
-        this.closeContextMenu()
-        this.selectWorkspace(id)
     }
 
-    /**
-     * "Importer du presse-papiers", from the workspace creation popup.
-     *
-     * Nothing here trusts the payload — same discipline as `pasteGroup()`:
-     * the JSON is clipboard text, hand-editable, and only checked on the way
-     * in (`parseWorkspacePayload()`). The id is always minted fresh
-     * (`generateWorkspaceId()`), never the one the payload carries, even when
-     * it looks clean — reusing an id copied from another machine risks
-     * colliding with one already in use locally.
-     *
-     * A name collision is silently suffixed rather than asked about, unlike a
-     * folder paste: a workspace has no contents for "merge" to mean anything
-     * against, it is a name plus a handful of exclusion/order lists, so there
-     * is nothing to choose between beyond the name itself.
-     *
-     * Deliberately does not select the imported workspace — it lands in the
-     * tab bar (via `refreshTree()`, which re-reads `this.workspaces` from
-     * config without touching `activeWorkspaceId`) and waits to be clicked,
-     * same as any workspace created by hand.
-     */
     async importWorkspaceFromClipboard (): Promise<void> {
-        const { payload, error } = parseWorkspacePayload(await this.platform.readClipboard())
-        if (!payload) {
-            this.notices.error(error ? this.tMsg(error) : this.translate.instant('The clipboard does not hold an exported workspace.'))
-            return
+        if (await this.workspaces.importFromClipboard()) {
+            this.closeContextMenu()
+            await this.tree.refresh()
         }
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const name = uniqueWorkspaceName(payload.workspace.name?.trim() || this.translate.instant('Imported workspace'), workspaces.map(w => w.name))
-        const created: SidebarWorkspace = {
-            id: generateWorkspaceId(),
-            name,
-            hiddenProfileIds: payload.workspace.hiddenProfileIds,
-            hiddenGroupIds: payload.workspace.hiddenGroupIds,
-            favorites: payload.workspace.favorites,
-            favoriteGroups: payload.workspace.favoriteGroups,
-            groupOrder: payload.workspace.groupOrder,
-            profileOrder: payload.workspace.profileOrder,
-        }
-        if (payload.workspace.icon !== undefined) {
-            created.icon = payload.workspace.icon
-        }
-        if (payload.workspace.color !== undefined) {
-            created.color = payload.workspace.color
-        }
-        workspaces.push(created)
-        this.config.store.sidebarPlus.workspaces = workspaces
-        await this.config.save()
-        this.closeContextMenu()
-        await this.tree.refresh()
-        this.notices.notice(this.translate.instant('Workspace "{name}" imported.', { name }))
     }
 
     openRenameWorkspacePrompt (): void {
@@ -562,19 +480,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     async confirmRenameWorkspace (): Promise<void> {
-        const name = this.renameWorkspaceValue.trim()
-        if (!name || !this.contextMenuWorkspace) {
-            return
+        if (this.contextMenuWorkspace && await this.workspaces.rename(this.contextMenuWorkspace.id, this.renameWorkspaceValue)) {
+            this.closeContextMenu()
         }
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const target = workspaces.find(w => w.id === this.contextMenuWorkspace!.id)
-        if (target) {
-            target.name = name
-        }
-        this.config.store.sidebarPlus.workspaces = workspaces
-        await this.config.save()
-        this.closeContextMenu()
     }
 
     confirmDeleteWorkspacePrompt (): void {
@@ -586,114 +494,42 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         const id = this.contextMenuWorkspace.id
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = (this.config.store.sidebarPlus.workspaces ?? []).filter(w => w.id !== id)
-        this.config.store.sidebarPlus.workspaces = workspaces
-        await this.config.save()
+        await this.workspaces.remove(id)
         this.closeContextMenu()
-        if (this.activeWorkspaceId === id) {
+        if (this.workspaces.activeId.peek() === id) {
             this.selectWorkspace('all')
         }
     }
 
-    /**
-     * "Copier (JSON)", from a workspace tab's context menu.
-     *
-     * Exports everything the workspace carries except its id — an id is
-     * always minted fresh on import (`generateWorkspaceId()`), exactly like a
-     * pasted folder's own id. No purge level to choose between, unlike
-     * `copyGroupStructure()`: a workspace holds only ids (an exclusion list
-     * and a couple of order maps), never a profile's `options`, so there is
-     * nothing secret in it to begin with.
-     */
-    async copyWorkspace (): Promise<void> {
+    copyWorkspace (): void {
         const workspace = this.contextMenuWorkspace
         this.closeContextMenu()
-        if (!workspace) {
-            return
+        if (workspace) {
+            this.workspaces.copy(workspace)
         }
-        const payload = buildWorkspacePayload(workspace)
-        this.platform.setClipboard({ text: JSON.stringify(payload, null, 2) })
-        this.notices.notice(this.translate.instant('Workspace "{name}" copied.', { name: workspace.name }))
     }
 
-    ////// WORKSPACE VISIBILITY (hide from the profile/group context menu, restore from the hidden-items panel) //////
-    /** Single-click hide, no picker — always targets the active workspace. Meaningless (and hidden in the template) on "All", which never hides anything. */
+    /** Always the active workspace; the entry is not offered on "All" */
     async hideInActiveWorkspace (): Promise<void> {
-        const workspace = this.activeWorkspace
-        if (!workspace) {
-            return
+        if (await this.workspaces.hide({ profile: this.contextMenuProfile, group: this.contextMenuGroup })) {
+            this.closeContextMenu()
         }
-        if (this.contextMenuProfile?.id) {
-            if (!workspace.hiddenProfileIds.includes(this.contextMenuProfile.id)) {
-                workspace.hiddenProfileIds.push(this.contextMenuProfile.id)
-            }
-        } else if (this.contextMenuGroup) {
-            if (!workspace.hiddenGroupIds.includes(this.contextMenuGroup.id)) {
-                workspace.hiddenGroupIds.push(this.contextMenuGroup.id)
-            }
-        } else {
-            return
-        }
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.workspaces = this.workspaces
-        await this.config.save()
-        this.closeContextMenu()
     }
 
-    /**
-     * Groups/profiles *directly* hidden in the active workspace (not
-     * cascade-hidden descendants of a hidden parent) — backs the "show
-     * hidden" panel next to the filter bar. Reads rawGroupsSnapshot (not
-     * profileGroups) since these items are, by definition, excluded from
-     * the normal filtered tree.
-     */
     get hiddenGroupsInWorkspace (): PartialProfileGroup<ProfileGroup>[] {
-        const workspace = this.activeWorkspace
-        if (!workspace?.hiddenGroupIds.length) {
-            return []
-        }
-        // Not what `hideImportedSsh` took out: "show again" would bring back
-        // nothing, the setting hiding it anyway.
-        const { raw, hiddenImportedSshIds } = this.tree.snapshot()
-        return raw.filter(g => workspace.hiddenGroupIds.includes(g.id) && !hiddenImportedSshIds.has(g.id))
+        return this.workspaces.hiddenGroups()
     }
 
     get hiddenProfilesInWorkspace (): PartialProfile<Profile>[] {
-        const workspace = this.activeWorkspace
-        if (!workspace?.hiddenProfileIds.length) {
-            return []
-        }
-        const { raw, hiddenImportedSshIds } = this.tree.snapshot()
-        return raw.flatMap(g => g.profiles ?? []).filter(p => p.id && workspace.hiddenProfileIds.includes(p.id) && !hiddenImportedSshIds.has(p.id))
+        return this.workspaces.hiddenProfiles()
     }
 
-    async restoreGroupInWorkspace (group: PartialProfileGroup<ProfileGroup>): Promise<void> {
-        const workspace = this.activeWorkspace
-        if (!workspace) {
-            return
-        }
-        const index = workspace.hiddenGroupIds.indexOf(group.id)
-        if (index !== -1) {
-            workspace.hiddenGroupIds.splice(index, 1)
-        }
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.workspaces = this.workspaces
-        await this.config.save()
+    restoreGroupInWorkspace (group: PartialProfileGroup<ProfileGroup>): Promise<void> {
+        return this.workspaces.restoreGroup(group)
     }
 
-    async restoreProfileInWorkspace (profile: PartialProfile<Profile>): Promise<void> {
-        const workspace = this.activeWorkspace
-        if (!workspace || !profile.id) {
-            return
-        }
-        const index = workspace.hiddenProfileIds.indexOf(profile.id)
-        if (index !== -1) {
-            workspace.hiddenProfileIds.splice(index, 1)
-        }
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.workspaces = this.workspaces
-        await this.config.save()
+    restoreProfileInWorkspace (profile: PartialProfile<Profile>): Promise<void> {
+        return this.workspaces.restoreProfile(profile)
     }
 
     ////// PER-BLOCK SWITCHES //////
@@ -708,30 +544,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * rows with no field showing why.
      */
     private reconcileHiddenBlocks (): void {
-        if (this.settings.showWorkspaces) {
-            // Coming back on: restore the selection the user last made, which
-            // the branch below deliberately left in localStorage.
-            const remembered = window.localStorage.sidebarPlusActiveWorkspace ?? 'all'
-            if (this.activeWorkspaceId !== remembered) {
-                this.activeWorkspaceId = remembered
-            }
-        } else {
-            // Falling back to "All" — the zero-exclusion case, so this reveals
-            // everything rather than hiding more.
-            //
-            // Assigned directly and *not* through selectWorkspace(), which
-            // would write 'all' to localStorage: switching a block off must
-            // never overwrite a choice the user made. The stored workspaces are
-            // untouched either way, but their selection is a choice too, and
-            // losing it on a round trip through the switch would be exactly the
-            // silent overwrite this must not do.
-            if (this.activeWorkspaceId !== 'all') {
-                this.activeWorkspaceId = 'all'
-            }
-            if (this.showHiddenPanel) {
-                this.showHiddenPanel = false
-            }
-        }
+        this.workspaces.reconcile()
         if (!this.settings.showFilter && this.tree.filter.peek()) {
             void this.tree.setFilter('')
         }
@@ -779,35 +592,16 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// FAVORITES //////
     isFavorite (profile: PartialProfile<Profile>): boolean {
-        return !!profile.id && this.favoriteIds.includes(profile.id)
+        return this.workspaces.isFavorite(profile)
     }
 
     toggleFavorite (profile: PartialProfile<Profile>, event?: Event): void {
         event?.preventDefault()
         event?.stopPropagation()
-        if (!profile.id) {
-            return
+        if (profile.id) {
+            this.workspaces.toggleFavorite(profile)
+            this.tree.favoritesChanged()
         }
-        this.config.store.sidebarPlus ??= {}
-        // "All" reuses the pre-existing top-level favorites/favoriteGroups
-        // keys (already live in every user's config.yaml, zero migration);
-        // every other workspace gets its own list on the workspace object.
-        const favorites: string[] = this.activeWorkspace
-            ? (this.activeWorkspace.favorites ??= [])
-            : (this.config.store.sidebarPlus.favorites ??= [])
-        const index = favorites.indexOf(profile.id)
-        if (index === -1) {
-            favorites.push(profile.id)
-        } else {
-            favorites.splice(index, 1)
-        }
-        if (this.activeWorkspace) {
-            this.config.store.sidebarPlus.workspaces = this.workspaces
-        } else {
-            this.config.store.sidebarPlus.favorites = favorites
-        }
-        this.config.save()
-        this.tree.favoritesChanged()
     }
 
     toggleFavoriteFromMenu (profile: PartialProfile<Profile>): void {
@@ -815,102 +609,22 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
     }
 
-    private get favoriteIds (): string[] {
-        return this.activeWorkspace ? (this.activeWorkspace.favorites ?? []) : (this.config.store.sidebarPlus?.favorites ?? [])
-    }
-
-    ////// GROUP FAVORITES //////
-    // Separate config key from profile favorites: profile IDs and group IDs
-    // don't share a documented namespace guarantee, so a combined list would
-    // risk a collision that's unlikely but avoidable at zero cost.
     isFavoriteGroup (group: PartialProfileGroup<ProfileGroup>): boolean {
-        return this.favoriteGroupIds.includes(group.id)
+        return this.workspaces.isFavoriteGroup(group)
     }
 
     toggleFavoriteGroupFromMenu (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.config.store.sidebarPlus ??= {}
-        const favoriteGroups: string[] = this.activeWorkspace
-            ? (this.activeWorkspace.favoriteGroups ??= [])
-            : (this.config.store.sidebarPlus.favoriteGroups ??= [])
-        const index = favoriteGroups.indexOf(group.id)
-        if (index === -1) {
-            favoriteGroups.push(group.id)
-        } else {
-            favoriteGroups.splice(index, 1)
-        }
-        if (this.activeWorkspace) {
-            this.config.store.sidebarPlus.workspaces = this.workspaces
-        } else {
-            this.config.store.sidebarPlus.favoriteGroups = favoriteGroups
-        }
-        this.config.save()
+        this.workspaces.toggleFavoriteGroup(group)
         this.closeContextMenu()
     }
 
-    private get favoriteGroupIds (): string[] {
-        return this.activeWorkspace ? (this.activeWorkspace.favoriteGroups ?? []) : (this.config.store.sidebarPlus?.favoriteGroups ?? [])
-    }
-
-    /**
-     * `workspace`/`sourceProfileGroups` default to live instance state for
-     * the synchronous, non-racy call sites (toggleFavorite*, onFilterChange).
-     * loadTreeItems() passes them explicitly instead — it computes against a
-     * local snapshot taken before its own await, per the requestId-guard
-     * discipline described there, and must not fall back to `this.*` here.
-     */
-    private applyFavorites (
-        groups: PartialProfileGroup<CollapsableProfileGroup>[],
-        workspace: SidebarWorkspace|null,
-        sourceProfileGroups: PartialProfileGroup<ProfileGroup>[],
-        pinnableHiddenProfiles: PartialProfile<Profile>[],
-    ): PartialProfileGroup<CollapsableProfileGroup>[] {
-        const favoriteIds = workspace ? (workspace.favorites ?? []) : (this.config.store.sidebarPlus?.favorites ?? [])
-        if (!favoriteIds.length) {
-            return groups
-        }
-
-        // Plus the servers `hideImportedSsh` took out of the tree: a pinned
-        // one stays in "Pinned".
-        const allProfiles = [...sourceProfileGroups.flatMap(g => g.profiles ?? []), ...pinnableHiddenProfiles]
-        const favoriteProfiles = favoriteIds
-            .map(id => allProfiles.find(p => p.id === id))
-            .filter((p): p is PartialProfile<Profile> => !!p)
-
-        if (!favoriteProfiles.length) {
-            return groups
-        }
-
-        // Its fold is read back like any folder's: toggleGroupCollapse() has
-        // always written it under this id, but a hard-coded `false` here meant
-        // "Pinned" reopened on every reload.
-        const favoritesGroup = intoCollapsable(
-            {
-                id: 'favorites',
-                name: this.translate.instant('Pinned'),
-                icon: 'nf nf-fa-star',
-                editable: false,
-                profiles: favoriteProfiles,
-            } as PartialProfileGroup<ProfileGroup>,
-            readCollapsedTable().favorites ?? false,
-        )
-
-        return [favoritesGroup, ...groups]
-    }
-
     ////// "ACTIVE" TAB //////
-
-    /** Whether the tree is narrowed to the open profiles right now. The block switch suspends the tab without forgetting it was on. */
     get narrowedToOpen (): boolean {
-        return this.activeOnly && this.settings.showActiveToggle
+        return this.workspaces.narrowedToOpen()
     }
 
     toggleActiveOnly (): void {
-        this.activeOnly = !this.activeOnly
-        window.localStorage.sidebarPlusActiveOnly = this.activeOnly ? '1' : '0'
-        // The hidden-items panel lists what the workspace hides, which has
-        // nothing to do with what is open: clicking the tab means "show me the
-        // tree", same as switching workspace does.
-        this.showHiddenPanel = false
+        this.workspaces.toggleActiveOnly()
         this.tree.narrowingChanged()
     }
 
@@ -1166,7 +880,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.activeWorkspace.profileOrder ??= {}
             this.activeWorkspace.profileOrder[groupId] = profiles.map(p => p.id).filter((id): id is string => !!id)
             this.config.store.sidebarPlus ??= {}
-            this.config.store.sidebarPlus.workspaces = this.workspaces
+            this.config.store.sidebarPlus.workspaces = this.workspaces.list.peek()
             return
         }
         await this.persistProfileWeights(profiles)
@@ -1303,7 +1017,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (this.activeWorkspace) {
             this.activeWorkspace.groupOrder ??= {}
             this.activeWorkspace.groupOrder[key] = orderedIds
-            this.config.store.sidebarPlus.workspaces = this.workspaces
+            this.config.store.sidebarPlus.workspaces = this.workspaces.list.peek()
             return
         }
         // this.config.store.sidebarPlus is Tabby's reactive config store —
@@ -1868,50 +1582,24 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// WORKSPACE COLOR (context menu) //////
-
-    /** Tabby's tab palette, its "No color" offered apart as a clear link */
     get workspaceColors (): { name: string, value: string }[] {
-        return TAB_COLORS
-            .filter(c => c.value !== null)
-            .map(c => ({ name: this.translate.instant(c.name), value: c.value as string }))
+        return this.workspaces.colors()
     }
 
     openWorkspaceColorPicker (): void {
         this.contextMenuMode = 'workspaceColor'
     }
 
-    async applyWorkspaceColor (color: string): Promise<void> {
+    async applyWorkspaceColor (color: string|null): Promise<void> {
         if (!this.contextMenuWorkspace) {
             return
         }
-        // Same shape as confirmRenameWorkspace()/applyIcon(): find the live
-        // entry in the stored array, mutate in place, then reassign the array
-        // itself (— a nested in-place mutation alone never persists).
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const target = workspaces.find(w => w.id === this.contextMenuWorkspace!.id)
-        if (target) {
-            target.color = color
-        }
-        this.config.store.sidebarPlus.workspaces = workspaces
-        await this.config.save()
+        await this.workspaces.setColor(this.contextMenuWorkspace.id, color)
         this.closeContextMenu()
     }
 
-    /** Mirrors IconPickerModalComponent.clearWorkspaceIcon() — deletes the field rather than storing an empty string, so every truthiness check on it (withWorkspaceColor()'s injection guard, the tab's color dot) stays a single `if (workspace.color)`. */
-    async clearWorkspaceColor (): Promise<void> {
-        if (!this.contextMenuWorkspace) {
-            return
-        }
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const target = workspaces.find(w => w.id === this.contextMenuWorkspace!.id)
-        if (target) {
-            delete target.color
-        }
-        this.config.store.sidebarPlus.workspaces = workspaces
-        await this.config.save()
-        this.closeContextMenu()
+    clearWorkspaceColor (): Promise<void> {
+        return this.applyWorkspaceColor(null)
     }
 
     /**

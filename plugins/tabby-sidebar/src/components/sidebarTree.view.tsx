@@ -8,6 +8,7 @@ import {
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { configuredTunnelCount } from './tree/activeSessions'
+import { workspaceKey } from './tree/workspaces'
 import { ProfileIcon } from './profileIcon'
 import { dragPreview, toCdkDragDrop } from './dragDrop'
 import { SidebarPlusTransfers, setTransfersCollapsed, transfersCollapsed } from './transfers.component.tsx'
@@ -273,7 +274,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     overClass: 'cdk-drop-list-dragging-over',
                 })}
             >
-                <For each={list(group.profiles)}>{profile =>
+                <For each={ctrl.tree.profilesOf(group)}>{profile =>
                     <ProfileRow profile={profile} group={group} depth={depth} />
                 }</For>
             </div>
@@ -282,7 +283,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 class={dndClasses(GROUPS_DND)}
                 ref={groupList(() => group.children ?? [], () => group.id)}
             >
-                <For each={list(group.children)}>{child =>
+                <For each={ctrl.tree.childrenOf(group)}>{child =>
                     <div ref={groupDraggable(child)}>
                         <GroupNode group={child} depth={depth + 1} />
                     </div>
@@ -581,18 +582,18 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </Show>
                     <Show when={ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'tabs'}>
                         <button type='button' class={['sidebar-plus-plain workspace-tab', { active: ctrl.activeWorkspaceId === 'all' }]} aria-pressed={ctrl.activeWorkspaceId === 'all' ? 'true' : 'false'} onClick={() => ctrl.selectWorkspace('all')}>{t('All')}</button>
-                        <For each={list(ctrl.workspaces)}>{ws =>
+                        <For each={ctrl.workspaces.rows()} keyed={workspaceKey}>{ws =>
                             <button
                                 type='button'
-                                class={['sidebar-plus-plain workspace-tab', { active: ctrl.activeWorkspaceId === ws.id }]}
-                                aria-pressed={ctrl.activeWorkspaceId === ws.id ? 'true' : 'false'}
-                                onClick={() => ctrl.selectWorkspace(ws.id)}
-                                onContextMenu={e => ctrl.onWorkspaceTabContextMenu(e, ws)}
-                                title={ctrl.w(ws).name}
+                                class={['sidebar-plus-plain workspace-tab', { active: ctrl.activeWorkspaceId === ws().id }]}
+                                aria-pressed={ctrl.activeWorkspaceId === ws().id ? 'true' : 'false'}
+                                onClick={() => ctrl.selectWorkspace(ws().id)}
+                                onContextMenu={e => ctrl.onWorkspaceTabContextMenu(e, ws())}
+                                title={ws().name}
                             >
-                                <Show when={ctrl.w(ws).icon}><ProfileIcon class='tw:me-1' icon={ws.icon} /></Show>
-                                <span>{ctrl.w(ws).name}</span>
-                                <Show when={ctrl.w(ws).color}><div class='workspace-color-dot' style={{ 'background-color': ws.color }} /></Show>
+                                <Show when={ws().icon}><ProfileIcon class='tw:me-1' icon={ws().icon} /></Show>
+                                <span>{ws().name}</span>
+                                <Show when={ws().color}><div class='workspace-color-dot' style={{ 'background-color': ws().color }} /></Show>
                             </button>
                         }</For>
                         <button type='button' class='sidebar-plus-plain workspace-tab workspace-tab-add' onClick={e => ctrl.openCreateWorkspacePrompt(e)} title={t('New workspace')} aria-label={t('New workspace')}>
@@ -618,29 +619,29 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </Dropdown.Toggle>
                     <Dropdown.Menu class='workspace-switcher-menu' {...keepFocusForPopup}>
                         <Dropdown.Item active={ctrl.activeWorkspaceId === 'all'} onSelect={() => ctrl.selectWorkspace('all')}>{t('All')}</Dropdown.Item>
-                        <For each={list(ctrl.workspaces)}>{ws =>
-                            <Dropdown.Item active={ctrl.activeWorkspaceId === ws.id} onSelect={() => ctrl.selectWorkspace(ws.id)} title={ctrl.w(ws).name} textValue={ws.name}>
-                                <Show when={ctrl.w(ws).icon}><ProfileIcon icon={ws.icon} /></Show>
-                                <span class='tw:me-auto no-wrap'>{ctrl.w(ws).name}</span>
-                                <Show when={ctrl.w(ws).color}><div class='workspace-color-dot' style={{ 'background-color': ws.color }} /></Show>
+                        <For each={ctrl.workspaces.rows()} keyed={workspaceKey}>{ws =>
+                            <Dropdown.Item active={ctrl.activeWorkspaceId === ws().id} onSelect={() => ctrl.selectWorkspace(ws().id)} title={ws().name} textValue={ws().name}>
+                                <Show when={ws().icon}><ProfileIcon icon={ws().icon} /></Show>
+                                <span class='tw:me-auto no-wrap'>{ws().name}</span>
+                                <Show when={ws().color}><div class='workspace-color-dot' style={{ 'background-color': ws().color }} /></Show>
                             </Dropdown.Item>
                         }</For>
                         <Dropdown.Divider />
                         <Dropdown.Item onSelect={() => ctrl.openCreateWorkspaceFromSwitcher(switcherAnchor())}>
                             <MenuIcon class='nf-fa-plus' />{t('New workspace...')}
                         </Dropdown.Item>
-                        <Show when={ctrl.workspaces.length}>
+                        <Show when={ctrl.workspaces.rows().length}>
                             <ContextMenuSub overlap gutter={4}>
                                 <ManageTrigger />
                                 <ContextMenuSubContent>
-                                    <For each={list(ctrl.workspaces)}>{ws =>
+                                    <For each={ctrl.workspaces.rows()} keyed={workspaceKey}>{ws =>
                                         <ContextMenuSub overlap gutter={4}>
-                                            <ContextMenuSubTrigger textValue={ws.name}>
-                                                <Show when={ctrl.w(ws).icon} fallback={<MenuIcon class='nf-fa-layer_group' />}><ProfileIcon icon={ws.icon} /></Show>
-                                                <span class='tw:truncate'>{ctrl.w(ws).name}</span>
+                                            <ContextMenuSubTrigger textValue={ws().name}>
+                                                <Show when={ws().icon} fallback={<MenuIcon class='nf-fa-layer_group' />}><ProfileIcon icon={ws().icon} /></Show>
+                                                <span class='tw:truncate'>{ws().name}</span>
                                             </ContextMenuSubTrigger>
                                             <ContextMenuSubContent>
-                                                <WorkspaceActions target={() => ctrl.targetWorkspaceFromSwitcher(ws, switcherAnchor())} />
+                                                <WorkspaceActions target={() => ctrl.targetWorkspaceFromSwitcher(ws(), switcherAnchor())} />
                                             </ContextMenuSubContent>
                                         </ContextMenuSub>
                                     }</For>
