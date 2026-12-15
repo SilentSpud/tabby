@@ -552,10 +552,13 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     </Button>
 
     return <>
-    <Show when={ctrl.hiddenAttr !== null}>
+    <Show when={ctrl.collapsed}>
         <div class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.macInset }]}>
-            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-expand' onClick={() => ctrl.expandSidebar()} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-expand' onClick={() => ctrl.expandSidebar()} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
                 <div class='nf nf-fw nf-fa-angles_right' />
+            </button>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-hide' onClick={() => ctrl.hideSidebar()} title={t('Hide the sidebar')} aria-label={t('Hide the sidebar')}>
+                <div class='nf nf-fw nf-fa-eye_slash' />
             </button>
         </div>
     </Show>

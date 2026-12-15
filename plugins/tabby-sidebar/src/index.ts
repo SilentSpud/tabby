@@ -1,4 +1,5 @@
-import corePlugin, { APP_ROOT_SLOT, ConfigProvider, definePlugin, HotkeyProvider } from 'tabby-core'
+import corePlugin, { APP_ROOT_SLOT, CommandProvider, ConfigProvider, definePlugin, HotkeyProvider } from 'tabby-core'
+import { SidebarPlusCommandProvider } from './commands'
 
 import { SidebarPlusConfigProvider } from './configProvider'
 import { SidebarPlusSettingsTabProvider } from './settings'
@@ -19,6 +20,7 @@ export default definePlugin({
         { provide: ConfigProvider, useClass: SidebarPlusConfigProvider, multi: true },
         { provide: SettingsTabProvider, useClass: SidebarPlusSettingsTabProvider, multi: true },
         { provide: HotkeyProvider, useClass: SidebarPlusHotkeyProvider, multi: true },
+        { provide: CommandProvider, useClass: SidebarPlusCommandProvider, multi: true },
         { provide: APP_ROOT_SLOT, useValue: SIDEBAR_SLOT, multi: true },
     ],
     bootstrap (injector) {

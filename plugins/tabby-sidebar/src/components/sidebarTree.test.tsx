@@ -275,11 +275,31 @@ describe('collapsing', () => {
         await ready()
         expect(host().hidden).toBe(true)
         expect(rail()).toBeTruthy()
-        expect(window.localStorage.sidebarPlusHidden).toBe('1')
-        rail()!.querySelector('button')!.click()
+        expect(window.localStorage.sidebarPlusMode).toBe('collapsed')
+        document.querySelector<HTMLButtonElement>('.sidebar-plus-rail-expand')!.click()
         await ready()
         expect(host().hidden).toBe(false)
         expect(rail()).toBeNull()
+    })
+
+    it('hides entirely from the strip, and the hotkey brings it back', async () => {
+        const { ctrl } = setup()
+        await ready()
+        const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
+        ctrl().collapseSidebar()
+        await ready()
+        document.querySelector<HTMLButtonElement>('.sidebar-plus-rail-hide')!.click()
+        await ready()
+        expect(host().hidden).toBe(true)
+        expect(document.querySelector('.sidebar-plus-rail')).toBeNull()
+        expect(window.localStorage.sidebarPlusMode).toBe('hidden')
+        const hotkeys = mounted!.injector.get(HotkeysService) as any
+        hotkeys.hotkey$.next('sidebar-plus-toggle-sidebar')
+        await ready()
+        expect(host().hidden).toBe(false)
+        hotkeys.hotkey$.next('sidebar-plus-collapse-sidebar')
+        await ready()
+        expect(document.querySelector('.sidebar-plus-rail')).toBeTruthy()
     })
 })
 

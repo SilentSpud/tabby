@@ -1,10 +1,15 @@
 import { Injectable } from 'tabby-core'
 import { Subject } from 'rxjs'
 
+/** `shown`; `collapsed` to a strip that expands it; `hidden` entirely, back through the hotkey or the command */
+export type SidebarMode = 'shown'|'collapsed'|'hidden'
+
+const MODES: readonly SidebarMode[] = ['shown', 'collapsed', 'hidden']
+
 /**
- * Whether the sidebar is shown or tucked away by the toggle hotkey (#12).
+ * Whether the sidebar is shown, collapsed or hidden (#12).
  *
- * Hiding is *not* switching the plugin off. `sidebarPlus.enabled` unmounts the
+ * Neither is switching the plugin off. `sidebarPlus.enabled` unmounts the
  * component: the filter and the selection are lost, and every press would be
  * a synced `config.save()`. Here the component stays mounted and is only taken
  * off the screen, so bringing it back finds everything where it was.
@@ -14,25 +19,49 @@ import { Subject } from 'rxjs'
  */
 @Injectable({ providedIn: 'root' })
 export class SidebarPlusVisibilityService {
-    /** Emits the new `hidden` value on every change. */
+    /** Emits whether the tree is off the screen on every change. */
     readonly changed = new Subject<boolean>()
 
-    private _hidden = window.localStorage.sidebarPlusHidden === '1'
+    private _mode: SidebarMode = readMode()
 
-    get hidden (): boolean {
-        return this._hidden
+    get mode (): SidebarMode {
+        return this._mode
     }
 
+    /** The tree is off the screen, collapsed or hidden. */
+    get hidden (): boolean {
+        return this._mode !== 'shown'
+    }
+
+    /** Show or hide entirely; a collapsed sidebar is shown. */
     toggle (): void {
-        this.setHidden(!this._hidden)
+        this.setMode(this._mode === 'shown' ? 'hidden' : 'shown')
+    }
+
+    toggleCollapsed (): void {
+        this.setMode(this._mode === 'shown' ? 'collapsed' : 'shown')
     }
 
     setHidden (hidden: boolean): void {
-        if (hidden === this._hidden) {
+        this.setMode(hidden ? 'hidden' : 'shown')
+    }
+
+    setMode (mode: SidebarMode): void {
+        if (mode === this._mode) {
             return
         }
-        this._hidden = hidden
-        window.localStorage.sidebarPlusHidden = hidden ? '1' : '0'
-        this.changed.next(hidden)
+        this._mode = mode
+        window.localStorage.sidebarPlusMode = mode
+        delete window.localStorage.sidebarPlusHidden
+        this.changed.next(this.hidden)
     }
+}
+
+function readMode (): SidebarMode {
+    const stored = window.localStorage.sidebarPlusMode
+    if (MODES.includes(stored)) {
+        return stored
+    }
+    // Before collapsing existed, the toggle hotkey's state
+    return window.localStorage.sidebarPlusHidden === '1' ? 'hidden' : 'shown'
 }

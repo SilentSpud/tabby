@@ -39,11 +39,12 @@
     flex-direction: column;
     align-items: center;
     width: 1.75rem;
+    gap: 0.25rem;
     padding-top: 0.5rem;
     border-inline-end: 1px solid var(--theme-bg-more, rgba(127, 127, 127, 0.2));
 }
 
-.sidebar-plus-rail-expand {
+.sidebar-plus-rail-button {
     width: 1.5rem;
     height: 1.5rem;
     border-radius: 0.25rem;

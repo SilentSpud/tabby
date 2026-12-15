@@ -54,7 +54,7 @@ import { SidebarSnippet, SidebarWorkspace } from '../configProvider'
 import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusNoticesService } from '../notices.service'
-import { FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from '../hotkeys'
+import { COLLAPSE_SIDEBAR_HOTKEY, FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from '../hotkeys'
 import { SidebarPlusVisibilityService } from '../visibility.service'
 import { PingState, SidebarPlusPingService } from '../ping.service'
 import { focusTab, getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../tabs'
@@ -569,6 +569,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.focusFilter()
             } else if (id === TOGGLE_SIDEBAR_HOTKEY) {
                 this.zone.run(() => this.visibility.toggle())
+            } else if (id === COLLAPSE_SIDEBAR_HOTKEY) {
+                this.zone.run(() => this.visibility.toggleCollapsed())
             }
         })
 
@@ -2062,11 +2064,20 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * matching `[hidden]` rule in the stylesheet.
      */
     collapseSidebar (): void {
-        this.zone.run(() => this.visibility.setHidden(true))
+        this.zone.run(() => this.visibility.setMode('collapsed'))
     }
 
     expandSidebar (): void {
-        this.zone.run(() => this.visibility.setHidden(false))
+        this.zone.run(() => this.visibility.setMode('shown'))
+    }
+
+    hideSidebar (): void {
+        this.zone.run(() => this.visibility.setMode('hidden'))
+    }
+
+    /** Collapsed to the strip: the strip shows, unlike when hidden */
+    get collapsed (): boolean {
+        return this.visibility.mode === 'collapsed'
     }
 
     get hiddenAttr (): ''|null {

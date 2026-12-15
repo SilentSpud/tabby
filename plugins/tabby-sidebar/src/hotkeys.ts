@@ -22,6 +22,9 @@ export const FOCUS_FILTER_HOTKEY = 'sidebar-plus-focus-filter'
  */
 export const TOGGLE_SIDEBAR_HOTKEY = 'sidebar-plus-toggle-sidebar'
 
+/** Collapses the sidebar to a strip or expands it, handled like the toggle above */
+export const COLLAPSE_SIDEBAR_HOTKEY = 'sidebar-plus-collapse-sidebar'
+
 /**
  * Hotkey captions. Tabby's settings page runs `hotkey.name | translate`
  * itself, so these stay English keys and the tables translate them — the
@@ -31,6 +34,7 @@ export const TOGGLE_SIDEBAR_HOTKEY = 'sidebar-plus-toggle-sidebar'
 export const INSERT_NEWLINE_HOTKEY_NAME = 'Insert a line break'
 export const FOCUS_FILTER_HOTKEY_NAME = 'Filter the sidebar profiles'
 export const TOGGLE_SIDEBAR_HOTKEY_NAME = 'Show or hide the sidebar'
+export const COLLAPSE_SIDEBAR_HOTKEY_NAME = 'Collapse or expand the sidebar'
 
 /**
  * A hotkey that inserts a line break in the focused terminal.
@@ -94,6 +98,9 @@ export class SidebarPlusHotkeyProvider extends HotkeyProvider {
         }, {
             id: TOGGLE_SIDEBAR_HOTKEY,
             name: TOGGLE_SIDEBAR_HOTKEY_NAME,
+        }, {
+            id: COLLAPSE_SIDEBAR_HOTKEY,
+            name: COLLAPSE_SIDEBAR_HOTKEY_NAME,
         }]
     }
 }
