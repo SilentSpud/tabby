@@ -75,7 +75,9 @@ async function startServer (onMessage: Handler, onOpen?: (peer: Peer) => void): 
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })))
 }
 
-const logger = { debug () {}, info () {}, warn () {}, error () {}, log () {} }
+const logged: string[] = []
+const log = (...args: unknown[]) => { logged.push(args.map(String).join(' ')) }
+const logger = { debug: log, info: log, warn: log, error: log, log }
 const translate = {
     instant: (key: string, params?: Record<string, unknown>) => key.replace(/\{(\w+)\}/g, (_, name) => String((params?.[name] as string|number|undefined) ?? '')),
 }
@@ -157,6 +159,26 @@ describe('WebSocket sessions over a real socket', () => {
         session.resize(120, 40)
         await until(() => received.length === 3)
         expect(received.slice(1)).toEqual(['0x', '1{"columns":120,"rows":40}'])
+        session.destroy()
+    })
+
+    it('never shows or logs a credential the server echoes as its subprotocol', async () => {
+        const { server, port } = await startServer(() => { })
+        servers.push(server)
+        const { session, messages } = makeSession({ url: `ws://127.0.0.1:${port}`, auth: 'subprotocol' }, 's3cret')
+        logged.length = 0
+        await session.start()
+        expect(messages).toContain('Connected')
+        expect([...messages, ...logged].some(m => m.includes('s3cret'))).toBe(false)
+        session.destroy()
+    })
+
+    it('shows a configured subprotocol the server chose', async () => {
+        const { server, port } = await startServer(() => { })
+        servers.push(server)
+        const { session, messages } = makeSession({ url: `ws://127.0.0.1:${port}`, subprotocol: 'attach', auth: 'subprotocol' }, 's3cret')
+        await session.start()
+        expect(messages).toContain('Connected (attach)')
         session.destroy()
     })
 
