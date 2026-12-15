@@ -175,3 +175,10 @@ input[type=range] {
         forced-color-adjust: none;
     }
 }
+
+/* Whatever still prints (a browser's own Print in Tabby Web) gets a blank page, not the UI */
+@media print {
+    body {
+        display: none;
+    }
+}

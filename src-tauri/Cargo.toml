@@ -65,6 +65,8 @@ sentry = { version = "0.49", optional = true, default-features = false, features
 gtk = "0.19"
 # Probes for libappindicator before building a tray icon; the version libappindicator-sys uses
 libloading = "0.9"
+# Declines WebKitGTK's print requests (`windows.rs`)
+webkit2gtk = "3.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
@@ -73,6 +75,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 muda = { version = "0.22", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
+# Turns off WebView2's default context menu, which has Print (`windows.rs`)
+webview2-com = "0.39"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Console", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]

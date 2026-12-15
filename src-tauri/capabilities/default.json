@@ -36,6 +36,7 @@
     "core:window:allow-set-cursor-icon",
     "core:webview:allow-set-webview-zoom",
     "core:webview:allow-internal-toggle-devtools",
+    "core:webview:deny-print",
     "core:app:allow-set-app-theme",
     "core:tray:default",
     "updater:default",
