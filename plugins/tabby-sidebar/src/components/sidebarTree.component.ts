@@ -1092,6 +1092,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return profile.id ?? index
     }
 
+    /** The language's table loads after the config save that switched it: the "Pinned" folder's name waits for it */
+    onLanguageChanged (): void {
+        void this.refreshKeepingView()
+    }
+
     /**
      * `refreshTree()` for a config save, with the tree's scroll position put
      * back once the new rows are rendered (#17). The tracked rows already keep

@@ -45,7 +45,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const t = useTranslate()
     props.api?.(ctrl)
     // The controller translates with `instant()`: re-read it when the language changes
-    useSubscription(injector.get(TranslateService).onLangChange, () => ctrl.$changed())
+    useSubscription(injector.get(TranslateService).onLangChange, () => ctrl.onLanguageChanged())
 
     /** A plain array reached through the controller, re-read on every change (in-place mutations included). */
     const list = <T,>(arr: T[]|null|undefined): T[] => {
