@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, patch};
 use axum::{Json, Router};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use tabby_core::configs::{self, ConfigInput, NAME_MAX, VERSION_MAX};
 use tabby_core::entities::config;
+use tabby_core::setting_changes;
 use tabby_core::util::drf_datetime;
 
 use crate::AppState;
@@ -243,6 +244,35 @@ async fn update(
     Ok(Json(configs::update(&state.db, user.id, id, input, expected).await?.into()))
 }
 
+/// `{"changes": [{"path": [...], "value": ...} | {"path": [...], "delete": true}], "last_used_with_version"?}`,
+/// applied to the stored document on the server so concurrent edits of different settings merge.
+async fn update_settings(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> ApiResult<Json<ConfigOut>> {
+    let id = parse_id(&id)?;
+    configs::get(&state.db, user.id, id).await?;
+    let data = parse_body(&headers, &body)?;
+    let mut f = Fields::new(&data);
+    let last_used_with_version = f.char("last_used_with_version", VERSION_MAX, true, false);
+    let changes = match data.get("changes").map(setting_changes::parse_changes) {
+        None => {
+            f.fail("changes", "This field is required.");
+            Vec::new()
+        }
+        Some(Err(e)) => {
+            f.fail("changes", e.to_string());
+            Vec::new()
+        }
+        Some(Ok(changes)) => changes,
+    };
+    f.finish()?;
+    Ok(Json(configs::apply_changes(&state.db, user.id, id, &changes, last_used_with_version).await?.into()))
+}
+
 async fn destroy(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
@@ -266,6 +296,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/1/configs", get(list).post(create).options(options))
         .route("/api/1/configs/{id}", get(retrieve).put(update).patch(update).delete(destroy).options(options))
+        .route("/api/1/configs/{id}/settings", patch(update_settings).options(options))
 }
 
 #[cfg(test)]

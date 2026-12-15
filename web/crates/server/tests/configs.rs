@@ -187,3 +187,147 @@ async fn preflight_allows_the_revision_header() {
     let django = recorded["response"]["headers"]["access-control-allow-headers"].as_str().unwrap();
     assert_eq!(allowed, format!("{django}, x-tabby-expected-revision"));
 }
+
+async fn change(app: &Router, token: &str, id: i64, body: Value) -> (StatusCode, Value) {
+    let (status, _, res) = call(app, "PATCH", &format!("/api/1/configs/{id}/settings"), Some(token), Some(body)).await;
+    (status, if res.is_empty() { Value::Null } else { json(&res) })
+}
+
+fn document(config: &Value) -> Value {
+    Value::Object(tabby_core::setting_changes::parse_document(config["content"].as_str().unwrap()).unwrap())
+}
+
+#[tokio::test]
+async fn setting_changes_edit_the_stored_document() {
+    let env = env().await;
+    patch(&env.app, ALICE, 1, json!({"content": "theme: dark\nterminal:\n  font: Mono\nprofiles:\n  - id: a\n    name: A\n  - id: b\n    name: B\n"}), None).await;
+    let before = current(&env.app, 1).await;
+    let body = json!({
+        "changes": [
+            {"path": ["terminal", "fontSize"], "value": 13},
+            {"path": ["theme"], "delete": true},
+            {"path": ["profiles", {"id": "b"}], "value": {"id": "b", "name": "B2"}},
+            {"path": ["profiles", {"id": "c"}], "value": {"id": "c"}},
+            {"path": ["profiles", {"id": "a"}], "delete": true},
+        ],
+        "last_used_with_version": "1.0.300",
+    });
+    let (status, res) = change(&env.app, ALICE, 1, body).await;
+    assert_eq!(status, 200, "{res}");
+    assert_eq!(
+        document(&res),
+        json!({"terminal": {"font": "Mono", "fontSize": 13}, "profiles": [{"id": "b", "name": "B2"}, {"id": "c"}]})
+    );
+    assert_eq!(res["last_used_with_version"], "1.0.300");
+    assert_ne!(res["modified_at"], before["modified_at"]);
+    // Answered exactly as GET answers
+    assert_eq!(res, current(&env.app, 1).await);
+
+    // Nothing to change, or a change to what is already there: the stored text and revision stay
+    let (status, same) = change(&env.app, ALICE, 1, json!({"changes": []})).await;
+    assert_eq!((status, &same), (StatusCode::OK, &res));
+    let (_, same) =
+        change(&env.app, ALICE, 1, json!({"changes": [{"path": ["terminal", "fontSize"], "value": 13}]})).await;
+    assert_eq!(same, res);
+}
+
+#[tokio::test]
+async fn setting_changes_only_touch_own_configs() {
+    let env = env().await;
+    let body = json!({"changes": [{"path": ["secret"], "value": "alice"}]});
+    assert_eq!(change(&env.app, ALICE, 3, body.clone()).await.0, 404);
+    assert_eq!(change(&env.app, ALICE, 99, body.clone()).await.0, 404);
+    assert_eq!(change(&env.app, ALICE, 3, json!("not even an object")).await.0, 404);
+    let (status, _, _) = call(&env.app, "PATCH", "/api/1/configs/1/settings", None, Some(body)).await;
+    assert_eq!(status, 403);
+    let (_, _, bob) = call(&env.app, "GET", "/api/1/configs/3", Some(BOB), None).await;
+    assert_eq!(json(&bob)["content"], "{}");
+}
+
+#[tokio::test]
+async fn setting_changes_refuse_bad_requests() {
+    let env = env().await;
+    patch(&env.app, ALICE, 1, json!({"content": "a: text\no: {}\n"}), None).await;
+    let before = current(&env.app, 1).await;
+
+    let cases = [
+        (json!({}), "This field is required."),
+        (json!({"changes": {}}), "Change 0: expected a list of changes"),
+        (json!({"changes": [{"path": ["b"], "value": 1}, {"path": []}]}), "Change 1: path must not be empty"),
+        (
+            json!({"changes": [{"path": ["b"], "value": 1}, {"path": ["a", "x"], "value": 1}]}),
+            "Change 1: path segment 1 is not inside an object",
+        ),
+        (
+            json!({"changes": [{"path": ["o", {"id": "x"}], "delete": true}]}),
+            "Change 0: path segment 1 is not inside a list",
+        ),
+    ];
+    for (body, message) in cases {
+        let (status, res) = change(&env.app, ALICE, 1, body.clone()).await;
+        assert_eq!((status, res), (StatusCode::BAD_REQUEST, json!({"changes": [message]})), "{body}");
+    }
+    let (status, res) =
+        change(&env.app, ALICE, 1, json!({"changes": [], "last_used_with_version": "x".repeat(33)})).await;
+    assert_eq!(status, 400, "{res}");
+    // A failed batch leaves nothing behind, not even its valid changes
+    assert_eq!(current(&env.app, 1).await, before);
+}
+
+#[tokio::test]
+async fn setting_changes_refuse_encrypted_configs() {
+    let env = env().await;
+    patch(&env.app, ALICE, 1, json!({"content": "encrypted: true\nvault:\n  contents: abc\n"}), None).await;
+    let before = current(&env.app, 1).await;
+    let (status, res) = change(&env.app, ALICE, 1, json!({"changes": [{"path": ["x"], "value": 1}]})).await;
+    assert_eq!((status, res), (StatusCode::CONFLICT, json!({"code": "encrypted"})));
+    assert_eq!(current(&env.app, 1).await, before);
+
+    patch(&env.app, ALICE, 1, json!({"content": "- not a mapping\n"}), None).await;
+    let (status, res) = change(&env.app, ALICE, 1, json!({"changes": [{"path": ["x"], "value": 1}]})).await;
+    assert_eq!((status, res), (StatusCode::CONFLICT, json!({"code": "unreadable"})));
+}
+
+#[tokio::test]
+async fn setting_changes_from_two_clients_merge() {
+    let env = env().await;
+    patch(&env.app, ALICE, 1, json!({"content": "terminal:\n  font: Mono\nhotkeys: {}\n"}), None).await;
+    // Both started from the same document; neither knows of the other's change
+    let (status, _) =
+        change(&env.app, ALICE, 1, json!({"changes": [{"path": ["terminal", "font"], "value": "Fira"}]})).await;
+    assert_eq!(status, 200);
+    let (status, res) =
+        change(&env.app, ALICE, 1, json!({"changes": [{"path": ["hotkeys", "copy"], "value": ["Ctrl-C"]}]})).await;
+    assert_eq!(status, 200);
+    assert_eq!(document(&res), json!({"terminal": {"font": "Fira"}, "hotkeys": {"copy": ["Ctrl-C"]}}));
+
+    // At once, each on its own key: every change lands
+    let writes = (0..8).map(|n| {
+        let app = env.app.clone();
+        tokio::spawn(async move {
+            change(&app, ALICE, 1, json!({"changes": [{"path": ["racers", format!("r{n}")], "value": n}]})).await.0
+        })
+    });
+    let statuses: Vec<StatusCode> = futures::future::join_all(writes).await.into_iter().map(Result::unwrap).collect();
+    assert!(statuses.iter().all(|s| *s == StatusCode::OK), "{statuses:?}");
+    let racers = document(&current(&env.app, 1).await)["racers"].clone();
+    assert_eq!(racers.as_object().unwrap().len(), 8, "{racers}");
+}
+
+#[tokio::test]
+async fn preflight_allows_setting_changes() {
+    let env = env_with(&[("FRONTEND_URL", "http://frontend.test"), ("BACKEND_URL", "http://tabby-split-http")]).await;
+    let req = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/1/configs/1/settings")
+        .header(header::HOST, "tabby-split-http")
+        .header(header::ORIGIN, "http://frontend.test")
+        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "PATCH")
+        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type")
+        .body(Body::empty())
+        .unwrap();
+    let res = env.app.clone().oneshot(req).await.unwrap();
+    assert!(res.status().is_success(), "{}", res.status());
+    assert!(res.headers()[header::ACCESS_CONTROL_ALLOW_METHODS].to_str().unwrap().contains("PATCH"));
+    assert_eq!(res.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "http://frontend.test");
+}

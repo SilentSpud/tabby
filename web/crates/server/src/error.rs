@@ -44,6 +44,7 @@ impl From<CoreError> for ApiError {
             CoreError::RevisionChanged => {
                 ApiError::Body(StatusCode::PRECONDITION_FAILED, json!({ "code": "revision_changed" }))
             }
+            CoreError::Conflict(code) => ApiError::Body(StatusCode::CONFLICT, json!({ "code": code })),
             other => ApiError::Internal(other.into()),
         }
     }

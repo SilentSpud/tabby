@@ -9,6 +9,7 @@ use sea_orm::{
 };
 
 use crate::entities::{config, user};
+use crate::setting_changes::{self, Change, DocumentError};
 use crate::{CoreError, CoreResult, util};
 
 pub const NAME_MAX: usize = 255;
@@ -110,6 +111,55 @@ pub async fn update(
         return Err(CoreError::RevisionChanged);
     }
     get(db, user_id, id).await
+}
+
+/// How often [`apply_changes`] starts over when another write lands between its read and its write.
+const CHANGE_ATTEMPTS: usize = 8;
+
+/// Applies per-setting changes to a config's document. Each attempt reads the row and writes it back with one
+/// `UPDATE` conditional on the revision it read, so a concurrent write is never lost: the changes are re-applied
+/// on top of it instead. Without changes the config is returned as it is.
+pub async fn apply_changes(
+    db: &impl ConnectionTrait,
+    user_id: i64,
+    id: i64,
+    changes: &[Change],
+    last_used_with_version: Option<Option<String>>,
+) -> CoreResult<config::Model> {
+    let input = ConfigInput { last_used_with_version, ..Default::default() };
+    input.validate()?;
+    for _ in 0..CHANGE_ATTEMPTS {
+        let existing = get(db, user_id, id).await?;
+        if changes.is_empty() {
+            return Ok(existing);
+        }
+        let before = setting_changes::parse_document(&existing.content).map_err(|e| match e {
+            DocumentError::Encrypted => CoreError::Conflict("encrypted"),
+            DocumentError::Unreadable(_) => CoreError::Conflict("unreadable"),
+        })?;
+        let mut after = before.clone();
+        setting_changes::apply_changes(&mut after, changes).map_err(|e| CoreError::field("changes", e.to_string()))?;
+        let version = input.last_used_with_version.clone().unwrap_or_else(|| existing.last_used_with_version.clone());
+        // Equal documents keep the stored text and its formatting, and are no new revision (B17)
+        let changed = after != before;
+        if !changed && version == existing.last_used_with_version {
+            return Ok(existing);
+        }
+        let mut query = config::Entity::update_many()
+            .col_expr(config::Column::LastUsedWithVersion, Expr::value(version))
+            .filter(config::Column::Id.eq(id))
+            .filter(config::Column::UserId.eq(user_id))
+            .filter(at_revision(db.get_database_backend(), existing.modified_at));
+        if changed {
+            query = query
+                .col_expr(config::Column::Content, Expr::value(setting_changes::serialize_document(&after)))
+                .col_expr(config::Column::ModifiedAt, Expr::value(util::now()));
+        }
+        if query.exec(db).await?.rows_affected > 0 {
+            return get(db, user_id, id).await;
+        }
+    }
+    Err(CoreError::RevisionChanged)
 }
 
 /// `modified_at = at`. SQLite stores text, and rows Django wrote use its own format (`2026-01-02 03:04:05.678901`).

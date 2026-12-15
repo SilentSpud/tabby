@@ -1,0 +1,146 @@
+[
+  {
+    "name": "no changes",
+    "doc": {"a": 1},
+    "changes": [],
+    "result": {"a": 1}
+  },
+  {
+    "name": "set a new top-level key",
+    "doc": {"a": 1},
+    "changes": [{"path": ["b"], "value": {"c": [1, 2]}}],
+    "result": {"a": 1, "b": {"c": [1, 2]}}
+  },
+  {
+    "name": "set replaces a value of another type",
+    "doc": {"a": {"x": 1}},
+    "changes": [{"path": ["a"], "value": "text"}],
+    "result": {"a": "text"}
+  },
+  {
+    "name": "set null",
+    "doc": {"a": 1},
+    "changes": [{"path": ["a"], "value": null}],
+    "result": {"a": null}
+  },
+  {
+    "name": "set creates missing and null intermediates",
+    "doc": {"terminal": null},
+    "changes": [
+      {"path": ["terminal", "font", "size"], "value": 14},
+      {"path": ["appearance", "dock"], "value": "off"}
+    ],
+    "result": {"terminal": {"font": {"size": 14}}, "appearance": {"dock": "off"}}
+  },
+  {
+    "name": "set keeps sibling keys",
+    "doc": {"terminal": {"font": "Mono", "fontSize": 12}},
+    "changes": [{"path": ["terminal", "fontSize"], "value": 13}],
+    "result": {"terminal": {"font": "Mono", "fontSize": 13}}
+  },
+  {
+    "name": "delete a key",
+    "doc": {"a": 1, "b": {"c": 2, "d": 3}},
+    "changes": [{"path": ["b", "c"], "delete": true}],
+    "result": {"a": 1, "b": {"d": 3}}
+  },
+  {
+    "name": "delete of something absent does nothing",
+    "doc": {"a": 1, "n": null},
+    "changes": [
+      {"path": ["b"], "delete": true},
+      {"path": ["x", "y", "z"], "delete": true},
+      {"path": ["n", "y"], "delete": true},
+      {"path": ["l", {"id": "p"}], "delete": true}
+    ],
+    "result": {"a": 1, "n": null}
+  },
+  {
+    "name": "set through an id selector replaces the element in place",
+    "doc": {"profiles": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c"}]},
+    "changes": [{"path": ["profiles", {"id": "b"}], "value": {"id": "b", "name": "B2"}}],
+    "result": {"profiles": [{"id": "a", "name": "A"}, {"id": "b", "name": "B2"}, {"id": "c"}]}
+  },
+  {
+    "name": "set through an id selector appends a missing element",
+    "doc": {"profiles": [{"id": "a"}]},
+    "changes": [{"path": ["profiles", {"id": "z"}], "value": {"id": "z", "name": "Z"}}],
+    "result": {"profiles": [{"id": "a"}, {"id": "z", "name": "Z"}]}
+  },
+  {
+    "name": "an id selector creates a missing list",
+    "doc": {},
+    "changes": [{"path": ["profiles", {"id": "z"}], "value": {"id": "z"}}],
+    "result": {"profiles": [{"id": "z"}]}
+  },
+  {
+    "name": "delete through an id selector",
+    "doc": {"profiles": [{"id": "a"}, {"id": "b"}, {"id": "c"}]},
+    "changes": [{"path": ["profiles", {"id": "b"}], "delete": true}, {"path": ["profiles", {"id": "q"}], "delete": true}],
+    "result": {"profiles": [{"id": "a"}, {"id": "c"}]}
+  },
+  {
+    "name": "an id selector skips elements that aren't objects with that id",
+    "doc": {"l": ["b", 1, null, {"id": 5}, {"name": "b"}, {"id": "b", "v": 1}]},
+    "changes": [{"path": ["l", {"id": "b"}, "v"], "value": 2}],
+    "result": {"l": ["b", 1, null, {"id": 5}, {"name": "b"}, {"id": "b", "v": 2}]}
+  },
+  {
+    "name": "set through a missing id selector creates the element",
+    "doc": {"l": []},
+    "changes": [{"path": ["l", {"id": "n"}, "options", "host"], "value": "h"}],
+    "result": {"l": [{"id": "n", "options": {"host": "h"}}]}
+  },
+  {
+    "name": "changes apply in order",
+    "doc": {"a": 1},
+    "changes": [
+      {"path": ["b"], "value": 2},
+      {"path": ["a"], "delete": true},
+      {"path": ["b"], "value": 3}
+    ],
+    "result": {"b": 3}
+  },
+  {
+    "name": "keys that look like other things are plain keys",
+    "doc": {},
+    "changes": [{"path": ["id"], "value": {"id": "x"}}, {"path": ["0"], "value": 0}, {"path": [""], "value": "empty"}],
+    "result": {"id": {"id": "x"}, "0": 0, "": "empty"}
+  },
+  {
+    "name": "set through a scalar fails at that change",
+    "doc": {"a": "text"},
+    "changes": [{"path": ["b"], "value": 1}, {"path": ["a", "x"], "value": 1}],
+    "error": 1
+  },
+  {
+    "name": "a key on a list fails",
+    "doc": {"l": [1]},
+    "changes": [{"path": ["l", "x"], "value": 1}],
+    "error": 0
+  },
+  {
+    "name": "an id selector on an object fails",
+    "doc": {"o": {"id": "x"}},
+    "changes": [{"path": ["o", {"id": "x"}], "value": 1}],
+    "error": 0
+  },
+  {
+    "name": "an id selector on an object fails for a delete too",
+    "doc": {"o": {}},
+    "changes": [{"path": ["a"], "value": 1}, {"path": ["o", {"id": "x"}], "delete": true}],
+    "error": 1
+  },
+  {
+    "name": "a delete through a scalar fails",
+    "doc": {"a": 1},
+    "changes": [{"path": ["a", "b"], "delete": true}],
+    "error": 0
+  },
+  {
+    "name": "a key inside a scalar list element fails",
+    "doc": {"l": [{"id": "a", "v": 1}]},
+    "changes": [{"path": ["l", {"id": "a"}, "v", "w"], "value": 1}],
+    "error": 0
+  }
+]
