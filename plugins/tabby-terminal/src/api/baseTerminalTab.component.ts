@@ -303,8 +303,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                     break
                 default:
                     if (isInputHotkey(hotkey)) {
-                        // The word motions have no Tabby Web sequence: that undefined goes on as before
-                        this.sendUserInput(hotkeyInput(hotkey, this.hostApp.platform)!)
+                        const input = hotkeyInput(hotkey, this.hostApp.platform, this.hostApp.configPlatform)
+                        if (input !== undefined) {
+                            this.sendUserInput(input)
+                        }
                     }
             }
         })

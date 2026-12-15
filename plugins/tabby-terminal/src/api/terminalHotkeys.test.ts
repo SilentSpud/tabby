@@ -10,6 +10,19 @@ describe('hotkeyInput', () => {
         expect(hotkeyInput('delete-next-word', Platform.Windows)).toBe('\x1bd\x1b[3;5~')
     })
 
+    it('types the word motions of the OS Tabby Web runs on', () => {
+        expect(hotkeyInput('previous-word', Platform.Web, Platform.Windows)).toBe('\x1b[1;5D')
+        expect(hotkeyInput('next-word', Platform.Web, Platform.macOS)).toBe('\x1bf')
+        expect(hotkeyInput('delete-next-word', Platform.Web, Platform.Linux)).toBe('\x1bd')
+        // The desktop app keeps its own platform's
+        expect(hotkeyInput('previous-word', Platform.Linux, Platform.Windows)).toBe('\x1bb')
+    })
+
+    it('types nothing where no sequence is known', () => {
+        expect(hotkeyInput('previous-word', Platform.Web)).toBeUndefined()
+        expect(hotkeyInput('next-word', Platform.Web, Platform.Web)).toBeUndefined()
+    })
+
     it('types the same everywhere for the rest', () => {
         for (const platform of [Platform.Windows, Platform.macOS, Platform.Linux, Platform.Web]) {
             expect(hotkeyInput('delete-line', platform)).toBe('\x1bw')
