@@ -2,99 +2,21 @@ import * as yaml from 'js-yaml'
 import { lastValueFrom, merge } from 'rxjs'
 import {
     Backend, Inject, Injectable, ConfigService, HostAppService, Logger, LogService, NotificationsService, Optional, Platform, PlatformService,
-    StoredVault, TranslateService, VaultSecret, VaultService, serializeConfig,
+    StoredVault, TranslateService, VaultService, serializeConfig,
 } from 'tabby-core'
 import { ConfigSyncPartProvider } from '../api'
-import { type Change, type DiffOptions, applyChanges, deepEqual, diffSettings, isPlainObject, mergeRemote } from '../syncDiff'
+import { type Config, ConfigSyncApi, type ConfigSyncHTTPError } from './configSyncApi'
+import { SyncBaseStore } from './configSyncBase'
+import {
+    ENCRYPTED_PARTS_KEY, type OpenedDocument, canMergeWhole, changedElsewhere, hasLocalChanges, isRevisionConflict, keepUnsyncedParts,
+    localChanges, mergeDocuments, mergeOpened, openEncrypted, parseDocument, perSettingBase, perSettingRefusal,
+} from './configSyncStrategy'
+import { type Change, deepEqual, isPlainObject } from '../syncDiff'
 
-/** Key of the parts' data in an encrypted config's synced document, encrypted like the vault */
-const ENCRYPTED_PARTS_KEY = 'encryptedSyncParts'
-
-/** The synced document as of the last sync, in the config directory, for three-way merges across restarts */
-const SYNC_BASE_FILE = 'config.sync-base.yaml'
-
-interface SyncBase {
-    host: string
-    configID: number
-    document: any
-}
-
-/** An encrypted synced document, decrypted for a three-way merge */
-interface OpenedDocument {
-    config: any
-    secrets: (VaultSecret & { id: string })[]
-    parts: Record<string, unknown>
-}
-
-function joinPath (dir: string, name: string): string {
-    const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/'
-    return dir.endsWith(sep) ? dir + name : dir + sep + name
-}
-
-/** A synced document as the server holds it, without the local `configSync` */
-function parseDocument (content: string): any {
-    const data = yaml.load(content)
-    if (!isPlainObject(data)) {
-        return {}
-    }
-    delete data.configSync
-    return data
-}
-
-export interface Config {
-    id: number
-    name: string
-    content: string
-    last_used_with_version: string|null
-    created_at: string
-    /** Also the revision for `X-Tabby-Expected-Revision`, so kept as the server wrote it */
-    modified_at: string
-}
-
-/** A non-2xx answer from the sync API */
-export class ConfigSyncHTTPError extends Error {
-    constructor (message: string, readonly status: number) {
-        super(message)
-    }
-}
-
-/** Where the system keychain keeps the sync token, under `syncTokenAccount()` */
-const KEYCHAIN_SERVICE = 'tabby-config-sync'
-/** The entry every copy shared before: a portable copy syncing elsewhere overwrote the installed one's token */
-const LEGACY_KEYCHAIN_ACCOUNT = 'token'
-
-function normalizeHost (host: string|null|undefined): string {
-    return (host ?? '').replace(/\/+$/, '')
-}
-
-/** The keychain account of the token for `host` used from the config folder `configDir` */
-export async function syncTokenAccount (host: string, configDir: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([normalizeHost(host), configDir])))
-    return 'token-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
-}
-
-const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
+export { type Config, ConfigSyncHTTPError, isAllowedSyncHost, syncTokenAccount } from './configSyncApi'
 
 /** Saves within this of each other go up as one */
 const UPLOAD_DEBOUNCE_MS = 1000
-/** A keychain read is an IPC, and on Linux a D-Bus connection that may raise an unlock prompt */
-const TOKEN_REFRESH_MS = 30000
-
-/** The vault's salt, IV and ciphertext only work together, so it never merges field by field */
-const DIFF_OPTIONS: DiffOptions = { atomic: ['vault'] }
-
-/** HTTPS anywhere; plain HTTP only to this machine (`localhost`, `127.0.0.0/8`, `[::1]`) */
-export function isAllowedSyncHost (host: string): boolean {
-    if (/^https:\/\//i.test(host)) {
-        return true
-    }
-    const match = /^http:\/\/(\[[^\]]+\]|[^/:]+)(:\d+)?$/i.exec(host)
-    if (!match) {
-        return false
-    }
-    const hostname = match[1].toLowerCase()
-    return hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
-}
 
 @Injectable({ providedIn: 'root' })
 export class ConfigSyncService {
@@ -104,26 +26,20 @@ export class ConfigSyncService {
     private lastRemoteChange = new Date(0)
     /** `modified_at` of the remote revision the local config was last synced with */
     private revision: { id: number, at: string }|null = null
-    /** The base in use; with a config directory, read again whenever other windows changed its file */
-    private base: SyncBase|null = null
+    private bases: SyncBaseStore
     /** Hosts without per-setting sync (older or upstream servers), this session */
     private wholeDocumentHosts = new Set<string>()
     /** Syncs run one at a time: each one's base is the one the previous left */
     private queue: Promise<unknown> = Promise.resolve()
     /** The sync settings the base was made under: it holds the synced settings in plaintext, so it goes when they change */
     private baseOwner = ''
-    /** The sync token as the system keychain holds it for `keychainTokenHost`; `configSync.token` only where the keychain can't */
-    private keychainToken: string|null = null
-    private keychainTokenHost = ''
-    private keychainTokenReadAt = 0
+    private api: ConfigSyncApi
     private configDir: Promise<string>|null = null
     private autoUploadTimer: ReturnType<typeof setTimeout>|null = null
     /** An auto upload waits in the queue, and will see every change made until it starts */
     private autoUploadQueued = false
     /** Set while sync writes the config or a part, whose change events are no local edit to upload */
     private applyingRemote = false
-    /** The base file as last read or written, while its mtime and size stay the same */
-    private baseFile: { mtime: number, size: number, base: SyncBase|null }|null = null
     /** The local document as of the last config change; callers get copies */
     private localDocument: any|null = null
 
@@ -140,10 +56,18 @@ export class ConfigSyncService {
     ) {
         this.parts = parts ?? []
         this.logger = log.create('configSync')
+        this.api = new ConfigSyncApi({
+            config, backend, platform,
+            logger: this.logger,
+            available: () => this.isAvailable(),
+            configDir: () => this.getConfigDir(),
+            keychainUnavailable: () => this.notifications.error(this.translate.instant('The system keychain is unavailable, so the sync token is kept in the config file')),
+        })
+        this.bases = new SyncBaseStore(backend, () => this.getConfigDir(), this.logger)
         lastValueFrom(config.ready$).then(() => {
             this.enqueue(async () => {
                 // Owner taken after it: taking the token out of the config is no change to sync
-                await this.migrateToken().catch(error => this.logger.warn('Could not move the sync token to the system keychain:', error))
+                await this.api.migrateToken().catch(error => this.logger.warn('Could not move the sync token to the system keychain:', error))
                 this.baseOwner = this.currentBaseOwner()
                 await this.dropUnusableBase()
                 this.autoSync()
@@ -183,7 +107,7 @@ export class ConfigSyncService {
                 const { host, configID } = this.config.store.configSync
                 if (host && configID) {
                     // Another window may have set or cleared it
-                    await this.refreshToken()
+                    await this.api.refreshToken()
                     this.checkBaseOwner()
                 }
                 if (this.isEnabled() && this.config.store.configSync.auto) {
@@ -205,68 +129,17 @@ export class ConfigSyncService {
     }
 
     getToken (): string|null {
-        // Never another host's token, before the keychain is read again for this one
-        const keychainToken = this.keychainTokenHost === normalizeHost(this.config.store.configSync.host) ? this.keychainToken : null
-        return this.config.store.configSync.token || keychainToken || null
+        return this.api.getToken()
     }
 
     /** Stores the token in the system keychain, or in the config where the keychain fails; empty clears it */
     async setToken (token: string|null): Promise<void> {
-        token ||= null
-        if (this.isAvailable() && normalizeHost(this.config.store.configSync.host)) {
-            try {
-                await this.storeToken(token)
-                this.config.store.configSync.token = null
-                await this.config.save()
-                return
-            } catch (error) {
-                this.logger.error('Could not store the sync token in the system keychain:', error)
-                this.notifications.error(this.translate.instant('The system keychain is unavailable, so the sync token is kept in the config file'))
-            }
-        }
-        if (!token) {
-            // Cleared even if the keychain kept a copy: it comes back only after a restart
-            this.keychainToken = null
-            this.keychainTokenHost = normalizeHost(this.config.store.configSync.host)
-        }
-        this.config.store.configSync.token = token
-        await this.config.save()
+        return this.api.setToken(token)
     }
 
-    /** A token from the config, where older versions kept it, goes to the keychain; it stays if the keychain fails */
-    private async migrateToken (): Promise<void> {
-        if (!this.isAvailable()) {
-            return
-        }
-        await this.refreshToken(true)
-        await this.migrateLegacyToken().catch(error => this.logger.warn('Could not move the shared sync token:', error))
-        const token = this.config.store.configSync.token
-        if (!token || !normalizeHost(this.config.store.configSync.host)) {
-            return
-        }
-        await this.storeToken(token)
-        this.config.store.configSync.token = null
-        await this.config.save()
-        this.logger.info('Moved the sync token to the system keychain')
-    }
-
-    /**
-     * The token in the entry all copies shared goes to the first copy that starts with a sync host and has no
-     * token of its own. That entry names no host, and checking it would mean sending it, so it is deleted
-     * once taken: a second copy syncing elsewhere asks for its own token instead of sending this one.
-     */
-    private async migrateLegacyToken (): Promise<void> {
-        const host = normalizeHost(this.config.store.configSync.host)
-        if (!host || this.getToken()) {
-            return
-        }
-        const token = await this.backend.keychain.get(KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_ACCOUNT)
-        if (!token) {
-            return
-        }
-        await this.storeToken(token)
-        await this.backend.keychain.delete(KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_ACCOUNT)
-        this.logger.info('Moved the shared sync token to this copy\'s own keychain entry')
+    /** Reads the token for the host now set, as after the host changes */
+    async reloadToken (): Promise<string|null> {
+        return this.api.reloadToken()
     }
 
     /** Empty without one */
@@ -275,96 +148,34 @@ export class ConfigSyncService {
         return this.configDir
     }
 
-    /** The keychain account for the current host, or null without one */
-    private async keychainAccount (): Promise<{ host: string, account: string }|null> {
-        const host = normalizeHost(this.config.store.configSync.host)
-        if (!host) {
-            return null
-        }
-        return { host, account: await syncTokenAccount(host, await this.getConfigDir()) }
-    }
-
-    /** At most every `TOKEN_REFRESH_MS` for the same host, unless `force` */
-    private async refreshToken (force = false): Promise<void> {
-        if (!this.isAvailable()) {
-            return
-        }
-        const sameHost = this.keychainTokenHost === normalizeHost(this.config.store.configSync.host)
-        if (!force && sameHost && Date.now() - this.keychainTokenReadAt < TOKEN_REFRESH_MS) {
-            return
-        }
-        try {
-            const key = await this.keychainAccount()
-            this.keychainToken = key ? await this.backend.keychain.get(KEYCHAIN_SERVICE, key.account) : null
-            this.keychainTokenHost = key?.host ?? ''
-            this.keychainTokenReadAt = Date.now()
-        } catch (error) {
-            this.logger.warn('Could not read the sync token from the system keychain:', error)
-        }
-    }
-
-    private async storeToken (token: string|null): Promise<void> {
-        const key = await this.keychainAccount()
-        if (!key) {
-            throw new Error('No sync host to keep the token for')
-        }
-        if (token) {
-            await this.backend.keychain.set(KEYCHAIN_SERVICE, key.account, token)
-            // Some backends accept a write and keep nothing (no Secret Service, the browser build)
-            if (await this.backend.keychain.get(KEYCHAIN_SERVICE, key.account) !== token) {
-                throw new Error('The keychain did not keep the token')
-            }
-        } else {
-            await this.backend.keychain.delete(KEYCHAIN_SERVICE, key.account)
-        }
-        this.keychainToken = token
-        this.keychainTokenHost = key.host
-        this.keychainTokenReadAt = Date.now()
-    }
-
-    /** Reads the token for the host now set, as after the host changes */
-    async reloadToken (): Promise<string|null> {
-        await this.refreshToken(true)
-        return this.getToken()
-    }
-
     async getConfigs (): Promise<Config[]> {
-        return this.request('GET', '/api/1/configs')
+        return this.api.getConfigs()
     }
 
     async getConfig (id: number): Promise<Config> {
-        return this.request('GET', `/api/1/configs/${id}`)
+        return this.api.getConfig(id)
     }
 
     /** With `expectedRevision`, a server that supports it refuses the write with 412 if the config changed since */
     async updateConfig (id: number, data: Partial<Config>, expectedRevision?: string): Promise<Config> {
-        return this.request('PATCH', `/api/1/configs/${id}`, {
-            data,
-            headers: expectedRevision ? { 'X-Tabby-Expected-Revision': expectedRevision } : {},
-        })
+        return this.api.updateConfig(id, data, expectedRevision)
     }
 
     /** Per-setting changes, merged by the server into whatever the config holds now */
     async updateSettings (id: number, changes: Change[]): Promise<Config> {
-        return this.request('PATCH', `/api/1/configs/${id}/settings`, {
-            data: { changes, last_used_with_version: this.platform.getAppVersion() },
-        })
+        return this.api.updateSettings(id, changes)
     }
 
     async getUser (): Promise<any> {
-        return this.request('GET', '/api/1/user')
+        return this.api.getUser()
     }
 
     async createNewConfig (name: string): Promise<Config> {
-        return this.request('POST', '/api/1/configs', {
-            data: {
-                name,
-            },
-        })
+        return this.api.createNewConfig(name)
     }
 
     async deleteConfig (id: number): Promise<any> {
-        return this.request('DELETE', `/api/1/configs/${id}`)
+        return this.api.deleteConfig(id)
     }
 
     setConfig (config: Config): void {
@@ -375,7 +186,7 @@ export class ConfigSyncService {
         this.lastRemoteChange = new Date(config.modified_at)
         this.revision = { id: config.id, at: config.modified_at }
         // Picking a config means overwriting one side: the next sync is a whole document
-        this.base = null
+        this.bases.forget()
         this.enqueue(() => this.saveBase(null))
     }
 
@@ -432,9 +243,7 @@ export class ConfigSyncService {
                 return
             }
             await this.mergeIntoLocal(base, local, remote)
-            this.revision = { id, at: config.modified_at }
-            this.lastRemoteChange = new Date(config.modified_at)
-            await this.saveBase(remote)
+            await this.commit(id, config.modified_at, remote)
             this.logger.debug('Config merged')
             // Local changes the remote copy didn't have yet
             if (!await this.uploadChanges(id, remote, await this.readLocalDocument(remote))) {
@@ -451,9 +260,7 @@ export class ConfigSyncService {
         if (this.wholeDocumentHosts.has(this.config.store.configSync.host)) {
             return null
         }
-        const base = await this.loadBase()
-        // The server can't merge ciphertext
-        return base && !base.encrypted ? base : null
+        return perSettingBase(await this.loadBase())
     }
 
     /**
@@ -461,7 +268,7 @@ export class ConfigSyncService {
      * server, an encrypted remote copy); the remote changes that arrive with the answer are merged in.
      */
     private async uploadChanges (id: number, base: any, data: any): Promise<boolean> {
-        const changes = diffSettings(base, data, DIFF_OPTIONS)
+        const changes = localChanges(base, data)
         if (!changes.length) {
             return true
         }
@@ -469,27 +276,25 @@ export class ConfigSyncService {
         try {
             result = await this.updateSettings(id, changes)
         } catch (error) {
-            if (!(error instanceof ConfigSyncHTTPError) || ![404, 405, 409].includes(error.status)) {
+            const refusal = perSettingRefusal(error)
+            if (!refusal) {
                 this.logger.error('Upload failed:', error)
                 throw error
             }
-            if (error.status !== 409) {
+            if (refusal === 'endpoint') {
                 // A missing config is a 404 too, and that one is no reason to switch
                 await this.getConfig(id)
                 this.wholeDocumentHosts.add(this.config.store.configSync.host)
             }
-            this.logger.info(`Per-setting sync refused (${error.status}), uploading the whole config`)
+            this.logger.info(`Per-setting sync refused (${(error as ConfigSyncHTTPError).status}), uploading the whole config`)
             return false
         }
         const remote = parseDocument(result.content)
-        const expected = applyChanges(base, changes)
-        if (!deepEqual(expected, remote)) {
-            // Other clients' changes landed since the base
+        const expected = changedElsewhere(base, changes, remote)
+        if (expected) {
             await this.mergeIntoLocal(expected, await this.readLocalDocument(expected), remote)
         }
-        this.revision = { id, at: result.modified_at }
-        this.lastRemoteChange = new Date(result.modified_at)
-        await this.saveBase(remote)
+        await this.commit(id, result.modified_at, remote)
         this.logger.debug(`Uploaded ${changes.length} setting change(s)`)
         return true
     }
@@ -497,29 +302,21 @@ export class ConfigSyncService {
     /** The local document as it would be uploaded, with the parts that don't sync here as in `remoteData` */
     private async readLocalDocument (remoteData: any): Promise<any> {
         const data = await this.readConfigDataForSync()
-        for (const part of OPTIONAL_CONFIG_PARTS) {
-            if (!this.config.store.configSync.parts[part]) {
-                data[part] = remoteData[part]
-            }
-        }
+        keepUnsyncedParts(data, remoteData, this.config.store.configSync.parts)
         await this.addPartsForUpload(data, remoteData)
         return data
     }
 
     /** Merges what `remote` changed since `base` into the local config and the parts */
     private async mergeIntoLocal (base: any, local: any, remote: any): Promise<void> {
-        const { merged } = mergeRemote(base, local, remote, DIFF_OPTIONS)
-        if (deepEqual(merged, local)) {
+        const merged = mergeDocuments(base, local, remote)
+        if (!merged) {
             return
         }
         const parts = await this.takePartsFromDownload(merged)
         const localData = yaml.load(this.config.readRaw()) as any
         merged.configSync = localData.configSync
-        for (const part of OPTIONAL_CONFIG_PARTS) {
-            if (!this.config.store.configSync.parts[part]) {
-                merged[part] = localData[part]
-            }
-        }
+        keepUnsyncedParts(merged, localData, this.config.store.configSync.parts)
         await this.writeConfigDataFromSync(merged)
         for (const [part, value] of parts) {
             if (!deepEqual(value, local[part.key])) {
@@ -534,11 +331,7 @@ export class ConfigSyncService {
             const data = await this.readConfigDataForSync()
             const remote = await this.getConfig(id)
             const remoteData = yaml.load(remote.content) as any
-            for (const part of OPTIONAL_CONFIG_PARTS) {
-                if (!this.config.store.configSync.parts[part]) {
-                    data[part] = remoteData[part]
-                }
-            }
+            keepUnsyncedParts(data, remoteData, this.config.store.configSync.parts)
             await this.addPartsForUpload(data, remoteData)
             const content = serializeConfig(data)
             // Unknown after a restart: the revision just read still guards against a write in between
@@ -547,13 +340,11 @@ export class ConfigSyncService {
                 content,
                 last_used_with_version: this.platform.getAppVersion(),
             }, expected)
-            this.lastRemoteChange = new Date(result.modified_at)
-            this.revision = { id, at: result.modified_at }
-            await this.saveBase(parseDocument(result.content))
+            await this.commit(id, result.modified_at, parseDocument(result.content))
             this.logger.debug('Config uploaded')
             return true
         } catch (error) {
-            if (!(error instanceof ConfigSyncHTTPError) || error.status !== 412) {
+            if (!isRevisionConflict(error)) {
                 this.logger.error('Upload failed:', error)
                 throw error
             }
@@ -576,7 +367,7 @@ export class ConfigSyncService {
         const remote = parseDocument(config.content)
         const base = await this.loadBase()
         const local = await this.readConfigDataForSync()
-        if (!base || !!base.encrypted !== !!remote.encrypted || !!local.encrypted !== !!remote.encrypted) {
+        if (!canMergeWhole(base, local, remote)) {
             return null
         }
         let pending: boolean
@@ -584,7 +375,8 @@ export class ConfigSyncService {
             await this.addPartsForUpload(local, remote)
             let opened: OpenedDocument[]
             try {
-                opened = [await this.openEncrypted(base), await this.openEncrypted(local), await this.openEncrypted(remote)]
+                const decrypt = (stored: StoredVault) => this.vault.decrypt(stored)
+                opened = [await openEncrypted(base, decrypt), await openEncrypted(local, decrypt), await openEncrypted(remote, decrypt)]
             } catch (error) {
                 // Encrypted with another passphrase
                 this.logger.warn('Could not decrypt the synced config to merge it:', error)
@@ -593,31 +385,17 @@ export class ConfigSyncService {
             pending = await this.mergeEncrypted(opened[0], opened[1], opened[2])
         } else {
             await this.mergeIntoLocal(base, await this.readLocalDocument(base), remote)
-            pending = diffSettings(remote, await this.readLocalDocument(remote), DIFF_OPTIONS).length > 0
+            pending = hasLocalChanges(remote, await this.readLocalDocument(remote))
         }
-        this.revision = { id: config.id, at: config.modified_at }
-        this.lastRemoteChange = new Date(config.modified_at)
-        await this.saveBase(remote)
+        await this.commit(config.id, config.modified_at, remote)
         return pending
-    }
-
-    /** An encrypted document's settings, secrets and parts; a secret's type and key are its id, so secrets merge one by one */
-    private async openEncrypted (doc: any): Promise<OpenedDocument> {
-        const vault = await this.vault.decrypt(doc.vault)
-        const parts = doc[ENCRYPTED_PARTS_KEY] ? await this.vault.decrypt(doc[ENCRYPTED_PARTS_KEY]) : null
-        return {
-            config: vault.config ?? {},
-            secrets: (vault.secrets ?? []).map(secret => ({ ...secret, id: JSON.stringify([secret.type, secret.key]) })),
-            parts: parts?.config ?? {},
-        }
     }
 
     /** Writes what `remote` changed since `base` into the local config, vault and parts; resolves whether `remote` lacks something */
     private async mergeEncrypted (base: OpenedDocument, local: OpenedDocument, remote: OpenedDocument): Promise<boolean> {
-        const { merged } = mergeRemote(base, local, remote)
-        if (!deepEqual(merged, local)) {
-            const secrets = merged.secrets.map(({ id: _id, ...secret }) => secret)
-            const stored = await this.vault.encrypt({ config: merged.config, secrets })
+        const { merged, vault, pending } = mergeOpened(base, local, remote)
+        if (vault) {
+            const stored = await this.vault.encrypt(vault)
             const localData = yaml.load(this.config.readRaw()) as any
             await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
             for (const part of this.parts) {
@@ -626,7 +404,7 @@ export class ConfigSyncService {
                 }
             }
         }
-        return !deepEqual(merged, remote)
+        return pending
     }
 
     /**
@@ -670,11 +448,7 @@ export class ConfigSyncService {
             data.configSync = localData.configSync
 
             if (!data.encrypted) {
-                for (const part of OPTIONAL_CONFIG_PARTS) {
-                    if (!this.config.store.configSync.parts[part]) {
-                        data[part] = localData[part]
-                    }
-                }
+                keepUnsyncedParts(data, localData, this.config.store.configSync.parts)
             }
 
             // Before writing: an upload queued meanwhile must expect this revision
@@ -696,72 +470,22 @@ export class ConfigSyncService {
         }
     }
 
-    private async basePath (): Promise<string|null> {
-        // Without a config directory (the browser build) the base lives for the session
-        const dir = await this.getConfigDir()
-        return dir ? joinPath(dir, SYNC_BASE_FILE) : null
+    /** Both sides now hold revision `modifiedAt` of config `id`; `document` is what the next sync diffs against */
+    private async commit (id: number, modifiedAt: string, document: any): Promise<void> {
+        this.revision = { id, at: modifiedAt }
+        this.lastRemoteChange = new Date(modifiedAt)
+        await this.saveBase(document)
     }
 
     /** The base for the current host and config, if there is one */
     private async loadBase (): Promise<any|null> {
-        const path = await this.basePath()
-        if (path) {
-            this.base = await this.readBaseFile(path)
-        }
         const { host, configID } = this.config.store.configSync
-        const base = this.base
-        return base && base.host === host && base.configID === configID ? base.document : null
-    }
-
-    /** Parsed again only when its mtime or size changes: other windows write it too */
-    private async readBaseFile (path: string): Promise<SyncBase|null> {
-        let stat: { mtime: number, size: number }
-        try {
-            stat = await this.backend.fs.stat(path)
-        } catch {
-            this.baseFile = null
-            return null
-        }
-        if (this.baseFile?.mtime === stat.mtime && this.baseFile.size === stat.size) {
-            return this.baseFile.base
-        }
-        let base: SyncBase|null = null
-        try {
-            const stored = yaml.load(await this.backend.fs.readTextFile(path)) as SyncBase|null
-            if (stored && isPlainObject(stored.document)) {
-                base = stored
-            }
-        } catch {
-            // Not the error: a YAML error quotes the file, which holds the config
-            this.logger.warn('Could not read the sync base, the next sync takes a whole document')
-        }
-        this.baseFile = { mtime: stat.mtime, size: stat.size, base }
-        return base
+        return this.bases.load(host, configID)
     }
 
     private async saveBase (document: any|null): Promise<void> {
         const { host, configID } = this.config.store.configSync
-        this.base = document ? { host, configID, document } : null
-        const path = await this.basePath()
-        if (!path) {
-            return
-        }
-        try {
-            if (this.base) {
-                // As private as config.yaml: it holds the same settings. Windows ignores the mode; the profile folder's ACL applies
-                await this.backend.fs.writeFile(path, serializeConfig(this.base), { mode: 0o600 })
-                const { mtime, size } = await this.backend.fs.stat(path)
-                this.baseFile = { mtime, size, base: this.base }
-            } else {
-                this.baseFile = null
-                if (await this.backend.fs.exists(path)) {
-                    await this.backend.fs.remove(path)
-                }
-            }
-        } catch (error) {
-            this.baseFile = null
-            this.logger.warn('Could not save the sync base:', error)
-        }
+        await this.bases.save(host, configID, document)
     }
 
     private currentBaseOwner (): string {
@@ -892,60 +616,13 @@ export class ConfigSyncService {
         }
     }
 
-    private async request (
-        method: 'GET'|'POST'|'PATCH'|'DELETE',
-        url: string,
-        { data, headers }: { data?: any, headers?: Record<string, string> } = {},
-    ) {
-        if (this.config.store.configSync.host.endsWith('/')) {
-            this.config.store.configSync.host = this.config.store.configSync.host.slice(0, -1)
-        }
-        const host: string = this.config.store.configSync.host
-        // Refuse to sync configuration over a plaintext channel. The remote
-        // payload is parsed as YAML and merged into the local config (including
-        // profiles whose `command`/`env` are later executed by the terminal),
-        // so a network attacker able to MITM cleartext HTTP could achieve
-        // arbitrary command execution on the next sync. Require HTTPS, except
-        // for a server on this machine (loopback never leaves the host).
-        if (!isAllowedSyncHost(host)) {
-            const message = `Config sync host must use HTTPS (got: ${host})`
-            this.logger.error(message)
-            throw new Error(message)
-        }
-        url = host + url
-        // Not the payload: it is the whole config (the log file is plain text on disk)
-        this.logger.debug(`${method} ${url}`)
-        try {
-            // Through the backend: from Rust under Tauri, so the sync API needs no CORS headers
-            const response = await this.backend.http.request({
-                method,
-                url,
-                headers: {
-                    Authorization: `Bearer ${this.getToken()}`,
-                    ...data !== undefined ? { 'Content-Type': 'application/json' } : {},
-                    ...headers,
-                },
-                body: data !== undefined ? JSON.stringify(data) : undefined,
-            })
-            if (response.status < 200 || response.status >= 300) {
-                throw new ConfigSyncHTTPError(`${method} ${url} failed: ${response.status} ${response.statusText}`, response.status)
-            }
-            this.logger.debug(response.status, response.statusText)
-            // DELETE returns an empty 204, parse only if there's a body
-            return response.body ? JSON.parse(response.body) : undefined
-        } catch (error) {
-            this.logger.error(error)
-            throw error
-        }
-    }
-
     private async autoSync () {
         while (true) {
             try {
                 const { host, configID } = this.config.store.configSync
                 if (host && configID) {
                     // Picks up a token another window set or cleared
-                    await this.refreshToken()
+                    await this.api.refreshToken()
                 }
                 if (this.isEnabled() && this.config.store.configSync.auto) {
                     const cfg = await this.getConfig(this.config.store.configSync.configID)

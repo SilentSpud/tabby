@@ -442,7 +442,7 @@ describe('config sync', () => {
         await sync.createNewConfig('x')
         expect(calls[1]).toMatchObject({ method: 'POST', body: '{"name":"x"}', headers: { 'Content-Type': 'application/json' } })
         expect(await sync.deleteConfig(1)).toBeUndefined()
-        await expect((sync as any).request('GET', '/missing')).rejects.toThrow('404')
+        await expect((sync as any).api.request('GET', '/missing')).rejects.toThrow('404')
     })
 
     /**
@@ -754,7 +754,7 @@ describe('config sync', () => {
         expect(server.settingPatches()).toHaveLength(1)
 
         // After a restart the base comes back from its file
-        ;(sync as any).base = undefined
+        ;(sync as any).bases.base = undefined
         await editLocal(injector, doc => { doc.terminal.fontSize = 16 })
         expect(await sync.upload()).toBe(true)
         expect(server.settingPatches()[1]).toEqual([{ path: ['terminal', 'fontSize'], value: 16 }])
@@ -1113,7 +1113,7 @@ describe('config sync', () => {
         for (const level of ['debug', 'info', 'warn', 'error', 'log']) {
             (sync as any).logger[level] = (...args: any[]) => logged.push(...args)
         }
-        await (sync as any).migrateToken()
+        await (sync as any).api.migrateToken()
         const account = await syncTokenAccount('https://sync.example', '')
         expect([...items.keys()]).toEqual([`tabby-config-sync/${account}`])
         expect(items.get(`tabby-config-sync/${account}`)).toBe('t0k')
@@ -1142,7 +1142,7 @@ describe('config sync', () => {
         const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }])
         fakeKeychain(injector, false, items)
         const sync = injector.get(ConfigSyncService)
-        await (sync as any).migrateToken()
+        await (sync as any).api.migrateToken()
         return { injector, sync }
     }
 
@@ -1189,7 +1189,7 @@ describe('config sync', () => {
         const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
         fakeKeychain(injector, true)
         const sync = injector.get(ConfigSyncService)
-        await expect((sync as any).migrateToken()).rejects.toThrow('locked')
+        await expect((sync as any).api.migrateToken()).rejects.toThrow('locked')
         expect(storedConfig().configSync.token).toBe('t0k')
         expect(sync.getToken()).toBe('t0k')
 
@@ -1211,7 +1211,7 @@ describe('config sync', () => {
         for (const level of ['debug', 'info', 'warn', 'error', 'log']) {
             logger[level] = (...args: any[]) => logged.push(...args)
         }
-        await (sync as any).request('PATCH', '/api/1/configs/1', { data: { content: 'password: hunter2' } })
+        await (sync as any).api.request('PATCH', '/api/1/configs/1', { data: { content: 'password: hunter2' } })
         expect(JSON.stringify(logged)).not.toContain('hunter2')
     })
 })
