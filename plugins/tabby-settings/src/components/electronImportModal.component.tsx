@@ -3,10 +3,10 @@ import { createSignal, For, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Alert, Backend, Badge, Button, Checkbox, ConfigService, Injector, ModalBody, ModalFooter, ModalHeader, ModalService, ModalTitle,
-    NotificationsService, TranslateService, VaultService, _, serializeConfig, useActiveModal, useTranslate,
+    NotificationsService, TranslateService, VaultService, _, fontAwesomeToNerdFont, loadNerdFontGlyphs, serializeConfig, useActiveModal, useTranslate,
 } from 'tabby-core'
 import {
-    GENERAL_SECTION, applyElectronImport, describeElectronConfig, parseElectronConfig, type ElectronConfig, type ImportSelection,
+    GENERAL_SECTION, applyElectronImport, convertElectronIcons, describeElectronConfig, parseElectronConfig, type ElectronConfig, type ImportSelection,
 } from '../electronImport'
 
 const SECTION_LABELS: Record<string, string> = {
@@ -162,6 +162,8 @@ export async function importElectronConfig (injector: Injector, startup = false)
             store = { ...vault.config, vault: store.vault }
         }
         config.migrateForeign(store)
+        const glyphs = new Set((await loadNerdFontGlyphs()).map(g => g.name))
+        convertElectronIcons(store, icon => fontAwesomeToNerdFont(icon, glyphs))
     } catch (e) {
         notifications.error(t('Could not read the config of the Electron version of Tabby'), String(e))
         return

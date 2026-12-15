@@ -33,6 +33,17 @@ export function parseElectronConfig (text: string): Record<string, any> {
     return store && typeof store === 'object' && !Array.isArray(store) ? store as Record<string, any> : {}
 }
 
+/** Rewrites the Font Awesome icons of the source's profiles and groups that the bundled Nerd Font has */
+export function convertElectronIcons (store: Record<string, any>, convert: (icon: string) => string): void {
+    for (const key of ['profiles', 'groups']) {
+        for (const item of Array.isArray(store[key]) ? store[key] : []) {
+            if (typeof item?.icon === 'string') {
+                item.icon = convert(item.icon)
+            }
+        }
+    }
+}
+
 export function describeElectronConfig (store: Record<string, any>): ElectronConfig {
     const groups = new Map<string, string>()
     for (const g of Array.isArray(store.groups) ? store.groups : []) {
