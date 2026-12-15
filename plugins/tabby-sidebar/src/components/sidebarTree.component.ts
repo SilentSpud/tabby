@@ -57,7 +57,7 @@ import { focusTab, getAllOpenTabs } from '../tabs'
 import { readProfileGroups } from '../profileGroups'
 import { buildPayload, countPayload, describePurge, isEmptyReport, parsePayload, PurgeLevel, PurgeReport, SharedGroup } from '../groupShare'
 import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniqueWorkspaceName } from '../workspaceShare'
-import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTags'
+import { parseTagsInput } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
 import { SidebarPlusTransfersService } from '../transfersRegistry.service'
@@ -67,6 +67,7 @@ import { RecentProfilesModel } from './tree/recentProfiles'
 import { SelectionModel } from './tree/selection'
 import { SidebarLayout } from './tree/layout'
 import { DragHoverModel } from './tree/dragState'
+import { Annotations } from './tree/annotations'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -159,13 +160,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
     }
 
-    /**
-     * profileId → its tag pills, text and hue. Rebuilt by refreshTagPills()
-     * on every config change, so a row only does a Map lookup and nothing is
-     * split, cleaned or hashed per row per change detection (piège #54).
-     * Empty while tags are switched off.
-     */
-    tagPills = new Map<string, TagPill[]>()
     private configSubscription: Subscription|null = null
 
     contextMenuGroup: PartialProfileGroup<CollapsableProfileGroup>|null = null
@@ -267,6 +261,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     ) {
         super()
         this.settings = new SidebarSettings(config, hostApp, hostWindow)
+        this.annotations = new Annotations(config, this.settings)
         this.layout = new SidebarLayout(visibility)
         this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
         this.sessions = new ActiveSessionsModel(app, platform, injector, ping, transfers, visibility, notices, translate, this.settings, {
@@ -285,6 +280,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     readonly settings: SidebarSettings
+    readonly annotations: Annotations
     readonly layout: SidebarLayout
     /** What is open: connection dots, active sessions and tunnels */
     readonly sessions: ActiveSessionsModel
@@ -310,7 +306,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     async ngOnInit (): Promise<void> {
-        this.refreshTagPills()
+        this.annotations.refreshTagPills()
         this.builtFromConfig = this.treeConfigKey()
         await this.loadTreeItems()
         // Kept so ngOnDestroy can drop it. The component *is* destroyed —
@@ -324,7 +320,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // what loadTreeItems() is supposed to build.
             this.reconcileHiddenBlocks()
             // Before the rows are rebuilt, so they come back with their pills.
-            this.refreshTagPills()
+            this.annotations.refreshTagPills()
             // refreshTree(), not loadTreeItems() alone: a save during a search
             // (a host key accepted on the first connection, a favorite) used
             // to swap the results for the whole tree, filter text still in the
@@ -1072,7 +1068,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             const needle = q.toLowerCase()
             const alreadyFound = new Set(matches.map(p => p.id))
             matches.push(...searchable.filter(p =>
-                !alreadyFound.has(p.id) && this.noteFor(p.id).toLowerCase().includes(needle)))
+                !alreadyFound.has(p.id) && this.annotations.noteFor(p.id).toLowerCase().includes(needle)))
         }
 
         // Tags in a third pass, for the same reasons as the notes. No field is
@@ -1083,7 +1079,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (this.settings.showTags) {
             const alreadyFound = new Set(matches.map(p => p.id))
             matches.push(...searchable.filter(p =>
-                !alreadyFound.has(p.id) && this.tagsFor(p.id).some(tag => tag.toLowerCase().includes(q))))
+                !alreadyFound.has(p.id) && this.annotations.tagsFor(p.id).some(tag => tag.toLowerCase().includes(q))))
         }
 
         this.setRootGroups([
@@ -2397,9 +2393,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Attachments, variables and behaviour of that id — the library itself
         // is deliberately untouched, see the service.
         this.snippets.forget(id)
-        this.moveNote(id, null)
+        this.annotations.moveNote(id, null)
         if (kind === 'profile') {
-            this.setTagsFor(id, [])
+            this.annotations.setTags(id, [])
         }
 
         if (kind === 'group') {
@@ -2569,7 +2565,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // strip it of its snippets — and of every snippet its profiles
         // inherited from it.
         this.snippets.migrate(oldId, newId)
-        this.moveNote(oldId, newId)
+        this.annotations.moveNote(oldId, newId)
 
         // Collapsed state lives in localStorage, not in config.yaml — same
         // reasoning, same consequence if forgotten: the folder came back
@@ -2807,7 +2803,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             throw new Error('Copying the folder did not generate a new id')
         }
         groupIds.set(original.id, copy.id)
-        this.copyNote(original.id, copy.id)
+        this.annotations.copyNote(original.id, copy.id)
         this.snippets.copy(original.id, copy.id)
 
         for (const profile of original.profiles ?? []) {
@@ -2824,9 +2820,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (!duplicated.id || duplicated.id === profile.id) {
                 throw new Error('Copying a profile did not generate a new id')
             }
-            this.copyNote(profile.id, duplicated.id)
+            this.annotations.copyNote(profile.id, duplicated.id)
             // Tags follow a copy, as they do a duplicated profile.
-            this.setTagsFor(duplicated.id, this.tagsFor(profile.id))
+            this.annotations.setTags(duplicated.id, this.annotations.tagsFor(profile.id))
             if (profile.id) {
                 profileIds.set(profile.id, duplicated.id)
                 this.snippets.copy(profile.id, duplicated.id)
@@ -3258,11 +3254,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // note is keyed by profile id, and `newProfile()` has just minted a new
         // one — yet duplicating a server to make a variant of it and losing
         // what one had written about it is the wrong default.
-        this.copyNote(profile.id, copy.id)
+        this.annotations.copyNote(profile.id, copy.id)
         // Tags too, for the same reason, and whether or not they are shown,
         // so the copy has them the day they are switched on.
         if (copy.id) {
-            this.setTagsFor(copy.id, this.tagsFor(profile.id))
+            this.annotations.setTags(copy.id, this.annotations.tagsFor(profile.id))
         }
         await this.config.save()
     }
@@ -3301,28 +3297,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return `${base} ${n}`
     }
 
-    ////// NOTES //////
-    /**
-     * The memo of a profile or folder, empty when there is none.
-     *
-     * Not inherited, unlike the snippet maps that sit beside it in the config:
-     * a folder's note repeated on each of its profiles would be noise, so a
-     * folder's note belongs to the folder and shows on its own row.
-     */
-    noteFor (id: string|undefined): string {
-        return id ? (this.config.store.sidebarPlus?.profileNotes?.[id] ?? '') : ''
-    }
-
-    /**
-     * Whether a badge is due on this row.
-     *
-     * Gated on the block rather than on the text alone: switching notes off has
-     * to take the badges with it, and the note itself survives untouched for
-     * when it comes back on.
-     */
-    hasNote (id: string|undefined): boolean {
-        return this.settings.showNotes && !!this.noteFor(id)
-    }
+    ////// NOTES AND TAGS //////
 
     async openNoteModal (): Promise<void> {
         const id = this.contextMenuProfile?.id ?? this.contextMenuGroup?.id
@@ -3331,103 +3306,15 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!id) {
             return
         }
-        const modal = this.modals.open(NoteModal, { targetName: name, text: this.noteFor(id) }, { size: 'lg' })
+        const modal = this.modals.open(NoteModal, { targetName: name, text: this.annotations.noteFor(id) }, { size: 'lg' })
         const text = await modal.result.catch(() => null) as string|null
         if (text === null) {
             return
         }
-        this.config.store.sidebarPlus ??= {}
-        // Rebuilt and reassigned rather than mutated in place (piège #23), and
-        // an emptied note leaves no key behind rather than an empty string
-        // nobody can tell from "never written".
-        const all: Record<string, string> = { ...(this.config.store.sidebarPlus.profileNotes ?? {}) }
-        if (text.trim()) {
-            all[id] = text
-        } else {
-            delete all[id]
-        }
-        this.config.store.sidebarPlus.profileNotes = all
+        this.annotations.setNote(id, text)
         await this.config.save()
     }
 
-    /** Puts the same note on a second id, leaving the first alone — used when a profile is duplicated. */
-    private copyNote (fromId: string|undefined, toId: string|undefined): void {
-        const text = this.noteFor(fromId)
-        if (!text || !toId) {
-            return
-        }
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.profileNotes = {
-            ...(this.config.store.sidebarPlus.profileNotes ?? {}),
-            [toId]: text,
-        }
-    }
-
-    /** Files a pasted note under the id a pasted profile has just received. Does not save, the caller does. */
-    private fileNote (id: string, text: string): void {
-        this.config.store.sidebarPlus ??= {}
-        this.config.store.sidebarPlus.profileNotes = {
-            ...(this.config.store.sidebarPlus.profileNotes ?? {}),
-            [id]: text,
-        }
-    }
-
-    /** Carries a note over when a folder is given a new id, or drops it when an entry is deleted. */
-    private moveNote (oldId: string, newId: string|null): void {
-        this.config.store.sidebarPlus ??= {}
-        const all: Record<string, string> = { ...(this.config.store.sidebarPlus.profileNotes ?? {}) }
-        if (!(oldId in all)) {
-            return
-        }
-        if (newId) {
-            all[newId] = all[oldId]
-        }
-        delete all[oldId]
-        this.config.store.sidebarPlus.profileNotes = all
-    }
-
-    ////// TAGS //////
-    /**
-     * The tags stored for a profile, shown or not.
-     *
-     * For the search, the menu and the modal, never for the rows, which read
-     * `tagPills` (piège #54).
-     */
-    tagsFor (id: string|undefined): string[] {
-        return id ? cleanTags(this.config.store.sidebarPlus?.profileTags?.[id]) : []
-    }
-
-    /** Whether the menu says "edit" rather than "add". Read from the menu only, not per row. */
-    hasTags (id: string|undefined): boolean {
-        return this.tagsFor(id).length > 0
-    }
-
-    /** Recomputes the pills of every row, from the config. Cheap enough to run on each config change. */
-    private refreshTagPills (): void {
-        this.tagPills = buildTagPills(this.config.store.sidebarPlus?.profileTags, this.settings.showTags)
-    }
-
-    /**
-     * Replaces the tags of one id, and drops its key when the list is empty,
-     * so an emptied profile leaves nothing behind. Does not save, the caller
-     * does, like copyNote() and moveNote().
-     */
-    private setTagsFor (id: string, tags: string[]): void {
-        this.config.store.sidebarPlus ??= {}
-        const current = this.config.store.sidebarPlus.profileTags ?? {}
-        const clean = cleanTags(tags)
-        if (!clean.length && !(id in current)) {
-            return
-        }
-        // Rebuilt and reassigned rather than mutated in place (piège #23).
-        const all: Record<string, string[]> = { ...current }
-        if (clean.length) {
-            all[id] = clean
-        } else {
-            delete all[id]
-        }
-        this.config.store.sidebarPlus.profileTags = all
-    }
 
     async openTagsModal (): Promise<void> {
         const profile = this.contextMenuProfile
@@ -3435,12 +3322,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!profile?.id) {
             return
         }
-        const modal = this.modals.open(TagsModal, { targetName: profile.name ?? '', text: this.tagsFor(profile.id).join(', ') })
+        const modal = this.modals.open(TagsModal, { targetName: profile.name ?? '', text: this.annotations.tagsFor(profile.id).join(', ') })
         const text = await modal.result.catch(() => null) as string|null
         if (text === null) {
             return
         }
-        this.setTagsFor(profile.id, parseTagsInput(text))
+        this.annotations.setTags(profile.id, parseTagsInput(text))
         // config.changed$ then rebuilds the pills and the view, search included.
         await this.config.save()
     }
@@ -3620,10 +3507,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // Filed under the id newProfile() has just minted. Stored even
             // with tags switched off, like any tag, and simply not shown.
             if (shape.tags?.length && profile.id) {
-                this.setTagsFor(profile.id, shape.tags)
+                this.annotations.setTags(profile.id, shape.tags)
             }
             if (shape.note && profile.id) {
-                this.fileNote(profile.id, shape.note)
+                this.annotations.setNote(profile.id, shape.note)
             }
             profiles++
             if (shape.type) {

@@ -206,7 +206,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 title={status() === 'connected' ? t('Connected') : status() === 'error' ? t('Disconnected') : t('No session')}
             />
             <span class='tw:ms-2 no-wrap item-name' title={ctrl.w(profile).name}>{profile.name}</span>
-            <Show when={ctrl.tagPills.get(profile.id ?? '')}>{pills =>
+            <Show when={ctrl.annotations.tagPills().get(profile.id ?? '')}>{pills =>
                 <div class='profile-tags tw:ms-1'>
                     <For each={pills()}>{pill =>
                         <Badge variant='outline' class='profile-tag' title={pill.text} style={{ '--sidebar-plus-tag-hue': String(pill.hue) }}>{pill.text}</Badge>
@@ -214,8 +214,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             }</Show>
             <Show when={ctrl.isFavorite(profile)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
-            <Show when={ctrl.hasNote(profile.id)}>
-                <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.noteFor(profile.id)} />
+            <Show when={ctrl.annotations.hasNote(profile.id)}>
+                <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.annotations.noteFor(profile.id)} />
             </Show>
             <Show when={ctrl.sessions.tunnelCount(profile)}>
                 <Badge variant='outline' class='tunnel-badge tw:ms-1' title={t('{count} tunnel(s) mounted on this session', { count: ctrl.sessions.tunnelCount(profile) })}>
@@ -255,8 +255,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={icon(ctrl.w(group))} color={group.color} /></div>
                 <span class='tw:ms-2 tw:me-auto item-name' title={ctrl.w(group).name}>{groupName(ctrl.w(group))}</span>
                 <Show when={ctrl.isFavoriteGroup(group)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
-                <Show when={ctrl.hasNote(group.id)}>
-                    <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.noteFor(group.id)} />
+                <Show when={ctrl.annotations.hasNote(group.id)}>
+                    <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.annotations.noteFor(group.id)} />
                 </Show>
             </TreeItemLabel>
             {/* Kept mounted (hidden) while collapsed, so a collapsed folder is still a drop target */}
@@ -903,7 +903,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             <Show when={ctrl.settings.showNotes}>
                                 <ContextMenuItem onSelect={() => void ctrl.openNoteModal()}>
                                     <MenuIcon class='nf-fa-note_sticky' />
-                                    {ctrl.hasNote(group.id) ? t('Edit the note...') : t('Add a note...')}
+                                    {ctrl.annotations.hasNote(group.id) ? t('Edit the note...') : t('Add a note...')}
                                 </ContextMenuItem>
                             </Show>
                             <ContextMenuItem onSelect={() => ctrl.toggleFavoriteGroupFromMenu(group)}>
@@ -985,13 +985,13 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                         <Show when={ctrl.settings.showNotes}>
                             <ContextMenuItem onSelect={() => void ctrl.openNoteModal()}>
                                 <MenuIcon class='nf-fa-note_sticky' />
-                                {ctrl.hasNote(profile.id) ? t('Edit the note...') : t('Add a note...')}
+                                {ctrl.annotations.hasNote(profile.id) ? t('Edit the note...') : t('Add a note...')}
                             </ContextMenuItem>
                         </Show>
                         <Show when={ctrl.settings.showTags}>
                             <ContextMenuItem onSelect={() => void ctrl.openTagsModal()}>
                                 <MenuIcon class='nf-fa-tags' />
-                                {ctrl.hasTags(profile.id) ? t('Edit the tags...') : t('Add tags...')}
+                                {ctrl.annotations.hasTags(profile.id) ? t('Edit the tags...') : t('Add tags...')}
                             </ContextMenuItem>
                         </Show>
                         <ContextMenuItem onSelect={() => ctrl.toggleFavoriteFromMenu(profile)}>
