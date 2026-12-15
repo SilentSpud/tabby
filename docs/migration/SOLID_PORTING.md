@@ -461,6 +461,8 @@ Escape and backdrop clicks **dismiss** (the result promise rejects with `ModalDi
 `BackdropClick`), as with ng-bootstrap. Always `.catch()` when the caller doesn't care. Focus moves into the modal,
 is trapped, and returns to the opener on close. Only the topmost modal reacts to Escape.
 `modals.dismissAll()`, `modals.hasOpenModals()` exist. `<ModalHost />` is rendered once by the app shell.
+A modal that should ask first (unsaved edits) registers `useActiveModal().guardDismiss(fn)`, which Escape and
+backdrop clicks run after `beforeDismiss`; a `ConfirmDialog` it shows needs `inline`.
 
 ### 6.2 Dropdown (`ngbDropdown`)
 
