@@ -16,7 +16,7 @@
 //!   `stream_close`, `stream_kill` (plus `stream_exists`, `stream_attach`, `stream_hold`);
 //! * [`io`]: any `AsyncRead` + `AsyncWrite` pair as a stream (sockets, serial ports).
 //!
-//! Every backend crate (pty, ssh, net, serial, plugins, dragout) registers its commands as
+//! Every backend crate (pty, ssh, net, serial, plugins) registers its commands as
 //! unprefixed app commands through [`CommandRouter`]; none is a Tauri plugin.
 //!
 //! ## Implementing a stream

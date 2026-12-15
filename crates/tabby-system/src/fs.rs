@@ -1,4 +1,4 @@
-//! File system helpers behind the `fs_*` commands (SFTP transfers, linkifier, drag-out, editor
+//! File system helpers behind the `fs_*` commands (SFTP transfers, linkifier, editor
 //! launcher).
 
 use serde::Serialize;
