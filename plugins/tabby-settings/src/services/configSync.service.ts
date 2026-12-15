@@ -58,9 +58,20 @@ export class ConfigSyncHTTPError extends Error {
     }
 }
 
-/** Where the system keychain keeps the sync token */
+/** Where the system keychain keeps the sync token, under `syncTokenAccount()` */
 const KEYCHAIN_SERVICE = 'tabby-config-sync'
-const KEYCHAIN_ACCOUNT = 'token'
+/** The entry every copy shared before: a portable copy syncing elsewhere overwrote the installed one's token */
+const LEGACY_KEYCHAIN_ACCOUNT = 'token'
+
+function normalizeHost (host: string|null|undefined): string {
+    return (host ?? '').replace(/\/+$/, '')
+}
+
+/** The keychain account of the token for `host` used from the config folder `configDir` */
+export async function syncTokenAccount (host: string, configDir: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([normalizeHost(host), configDir])))
+    return 'token-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+}
 
 const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
 
@@ -96,8 +107,10 @@ export class ConfigSyncService {
     private queue: Promise<unknown> = Promise.resolve()
     /** The sync settings the base was made under: it holds the synced settings in plaintext, so it goes when they change */
     private baseOwner = ''
-    /** The sync token as the system keychain holds it; `configSync.token` only where the keychain can't */
+    /** The sync token as the system keychain holds it for `keychainTokenHost`; `configSync.token` only where the keychain can't */
     private keychainToken: string|null = null
+    private keychainTokenHost = ''
+    private configDir: Promise<string>|null = null
 
     constructor (
         log: LogService,
@@ -112,12 +125,14 @@ export class ConfigSyncService {
     ) {
         this.parts = parts ?? []
         this.logger = log.create('configSync')
-        lastValueFrom(config.ready$).then(async () => {
-            // Before the subscription below: taking the token out of the config is no change to sync
-            await this.migrateToken().catch(error => this.logger.warn('Could not move the sync token to the system keychain:', error))
-            this.baseOwner = this.currentBaseOwner()
-            this.enqueue(() => this.dropUnusableBase())
-            this.autoSync()
+        lastValueFrom(config.ready$).then(() => {
+            this.enqueue(async () => {
+                // Owner taken after it: taking the token out of the config is no change to sync
+                await this.migrateToken().catch(error => this.logger.warn('Could not move the sync token to the system keychain:', error))
+                this.baseOwner = this.currentBaseOwner()
+                await this.dropUnusableBase()
+                this.autoSync()
+            })
             merge(config.changed$, ...this.parts.map(p => p.changed$)).subscribe(() => {
                 this.enqueue(async () => {
                     // Another window may have set or cleared it
@@ -147,13 +162,15 @@ export class ConfigSyncService {
     }
 
     getToken (): string|null {
-        return this.config.store.configSync.token || this.keychainToken || null
+        // Never another host's token, before the keychain is read again for this one
+        const keychainToken = this.keychainTokenHost === normalizeHost(this.config.store.configSync.host) ? this.keychainToken : null
+        return this.config.store.configSync.token || keychainToken || null
     }
 
     /** Stores the token in the system keychain, or in the config where the keychain fails; empty clears it */
     async setToken (token: string|null): Promise<void> {
         token ||= null
-        if (this.isAvailable()) {
+        if (this.isAvailable() && normalizeHost(this.config.store.configSync.host)) {
             try {
                 await this.storeToken(token)
                 this.config.store.configSync.token = null
@@ -167,6 +184,7 @@ export class ConfigSyncService {
         if (!token) {
             // Cleared even if the keychain kept a copy: it comes back only after a restart
             this.keychainToken = null
+            this.keychainTokenHost = normalizeHost(this.config.store.configSync.host)
         }
         this.config.store.configSync.token = token
         await this.config.save()
@@ -178,8 +196,9 @@ export class ConfigSyncService {
             return
         }
         await this.refreshToken()
+        await this.migrateLegacyToken().catch(error => this.logger.warn('Could not move the shared sync token:', error))
         const token = this.config.store.configSync.token
-        if (!token) {
+        if (!token || !normalizeHost(this.config.store.configSync.host)) {
             return
         }
         await this.storeToken(token)
@@ -188,28 +207,70 @@ export class ConfigSyncService {
         this.logger.info('Moved the sync token to the system keychain')
     }
 
+    /**
+     * The token in the entry all copies shared goes to the first copy that starts with a sync host and has no
+     * token of its own. That entry names no host, and checking it would mean sending it, so it is deleted
+     * once taken: a second copy syncing elsewhere asks for its own token instead of sending this one.
+     */
+    private async migrateLegacyToken (): Promise<void> {
+        const host = normalizeHost(this.config.store.configSync.host)
+        if (!host || this.getToken()) {
+            return
+        }
+        const token = await this.backend.keychain.get(KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_ACCOUNT)
+        if (!token) {
+            return
+        }
+        await this.storeToken(token)
+        await this.backend.keychain.delete(KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_ACCOUNT)
+        this.logger.info('Moved the shared sync token to this copy\'s own keychain entry')
+    }
+
+    /** The keychain account for the current host, or null without one */
+    private async keychainAccount (): Promise<{ host: string, account: string }|null> {
+        const host = normalizeHost(this.config.store.configSync.host)
+        if (!host) {
+            return null
+        }
+        this.configDir ??= this.backend.config.dir().catch(() => '')
+        return { host, account: await syncTokenAccount(host, await this.configDir) }
+    }
+
     private async refreshToken (): Promise<void> {
         if (!this.isAvailable()) {
             return
         }
         try {
-            this.keychainToken = await this.backend.keychain.get(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+            const key = await this.keychainAccount()
+            this.keychainToken = key ? await this.backend.keychain.get(KEYCHAIN_SERVICE, key.account) : null
+            this.keychainTokenHost = key?.host ?? ''
         } catch (error) {
             this.logger.warn('Could not read the sync token from the system keychain:', error)
         }
     }
 
     private async storeToken (token: string|null): Promise<void> {
+        const key = await this.keychainAccount()
+        if (!key) {
+            throw new Error('No sync host to keep the token for')
+        }
         if (token) {
-            await this.backend.keychain.set(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, token)
+            await this.backend.keychain.set(KEYCHAIN_SERVICE, key.account, token)
             // Some backends accept a write and keep nothing (no Secret Service, the browser build)
-            if (await this.backend.keychain.get(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT) !== token) {
+            if (await this.backend.keychain.get(KEYCHAIN_SERVICE, key.account) !== token) {
                 throw new Error('The keychain did not keep the token')
             }
         } else {
-            await this.backend.keychain.delete(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+            await this.backend.keychain.delete(KEYCHAIN_SERVICE, key.account)
         }
         this.keychainToken = token
+        this.keychainTokenHost = key.host
+    }
+
+    /** Reads the token for the host now set, as after the host changes */
+    async reloadToken (): Promise<string|null> {
+        await this.refreshToken()
+        return this.getToken()
     }
 
     async getConfigs (): Promise<Config[]> {

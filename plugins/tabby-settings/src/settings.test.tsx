@@ -9,14 +9,14 @@ import {
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
 import { builtinPlugins } from '../../../frontend/src/builtins'
-import { BrowserHostAppService, CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../../frontend/src/platform/browser'
+import { BrowserHostAppService, CONFIG_STORAGE_KEY, browserBackend, browserPlatformPlugin } from '../../../frontend/src/platform/browser'
 import { SettingsTabComponent } from './components/settingsTab.component'
 import { EditProfileModal } from './components/editProfileModal.component'
 import { getValidParents } from './components/editProfileGroupModal.component'
 import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.component'
 import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
-import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
+import { ConfigSyncService, isAllowedSyncHost, syncTokenAccount } from './services/configSync.service'
 import { ConfigSyncPartProvider } from './api'
 import { applyChanges, type Change } from './syncDiff'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
@@ -402,6 +402,14 @@ describe('helpers', () => {
 })
 
 describe('config sync', () => {
+    // Every boot shares one browser backend: the token's keychain entry depends on these two
+    const { keychain } = browserBackend
+    const configApi = { ...browserBackend.config }
+    afterEach(() => {
+        browserBackend.keychain = keychain
+        browserBackend.config = { ...configApi }
+    })
+
     it('allows HTTPS, and plain HTTP only on loopback', () => {
         expect(isAllowedSyncHost('https://sync.example.com')).toBe(true)
         expect(isAllowedSyncHost('http://127.0.0.1:8080')).toBe(true)
@@ -676,7 +684,7 @@ describe('config sync', () => {
     /** A config folder in memory, for the sync base file */
     function fakeConfigDir (injector: Injector, files = new Map<string, string>()): Map<string, string> {
         const backend = injector.get(Backend)
-        backend.config.dir = async () => '/cfg'
+        backend.config = { ...backend.config, dir: async () => '/cfg' }
         backend.fs = {
             ...backend.fs,
             exists: async (path: string) => files.has(path),
@@ -702,6 +710,8 @@ describe('config sync', () => {
 
     /** Synced once as a whole, so later syncs have a base */
     async function startSyncing (providers: any[] = [], configYaml = syncedConfig) {
+        // From the start, as a desktop build has it
+        browserBackend.config = { ...configApi, dir: async () => '/cfg' }
         const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }, ...providers])
         const files = fakeConfigDir(injector)
         const server = mockSyncServer(injector, true, true)
@@ -961,8 +971,7 @@ describe('config sync', () => {
     })
 
     /** A keychain in memory; `broken` makes writes fail, as a locked or missing keychain does */
-    function fakeKeychain (injector: Injector, broken = false): Map<string, string> {
-        const items = new Map<string, string>()
+    function fakeKeychain (injector: Injector, broken = false, items = new Map<string, string>()): Map<string, string> {
         injector.get(Backend).keychain = {
             get: async (service, account) => items.get(`${service}/${account}`) ?? null,
             set: async (service, account, password) => {
@@ -986,7 +995,9 @@ describe('config sync', () => {
             (sync as any).logger[level] = (...args: any[]) => logged.push(...args)
         }
         await (sync as any).migrateToken()
-        expect(items.get('tabby-config-sync/token')).toBe('t0k')
+        const account = await syncTokenAccount('https://sync.example', '')
+        expect([...items.keys()]).toEqual([`tabby-config-sync/${account}`])
+        expect(items.get(`tabby-config-sync/${account}`)).toBe('t0k')
         expect(storedConfig().configSync.token).toBeUndefined()
         expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('t0k')
         expect(sync.isEnabled()).toBe(true)
@@ -997,13 +1008,62 @@ describe('config sync', () => {
 
         // Replaced and cleared from the settings
         await sync.setToken('n3w')
-        expect(items.get('tabby-config-sync/token')).toBe('n3w')
+        expect(items.get(`tabby-config-sync/${account}`)).toBe('n3w')
         expect(sync.getToken()).toBe('n3w')
         await sync.setToken('')
         expect(items.size).toBe(0)
         expect(sync.getToken()).toBeNull()
         expect(sync.isEnabled()).toBe(false)
         expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('n3w')
+    })
+
+    /** A copy of Tabby with its own config folder, sharing the system keychain */
+    async function copyWithConfigDir (dir: string, items: Map<string, string>, configYaml: string) {
+        browserBackend.config = { ...configApi, dir: async () => dir }
+        const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector, false, items)
+        const sync = injector.get(ConfigSyncService)
+        await (sync as any).migrateToken()
+        return { injector, sync }
+    }
+
+    const hostOnly = (host: string) => `enableWelcomeTab: false\nconfigSync:\n  host: ${host}\n  configID: 7\n  auto: false\n`
+
+    it('keeps a sync token per host and config folder', async () => {
+        const items = new Map<string, string>()
+        const installed = await copyWithConfigDir('/home/u/.config/tabby', items, hostOnly('https://a.example'))
+        await installed.sync.setToken('tokenA')
+        const portable = await copyWithConfigDir('/media/usb/tabby/data', items, hostOnly('https://b.example'))
+        expect(portable.sync.getToken()).toBeNull()
+        await portable.sync.setToken('tokenB')
+        expect(items.size).toBe(2)
+        expect(await installed.sync.reloadToken()).toBe('tokenA')
+        expect(await portable.sync.reloadToken()).toBe('tokenB')
+
+        // Pointed at another host, a copy has no token until one is set for it
+        const config = installed.injector.get(ConfigService)
+        config.store.configSync.host = 'https://b.example'
+        expect(installed.sync.getToken()).toBeNull()
+        expect(await installed.sync.reloadToken()).toBeNull()
+        config.store.configSync.host = 'https://a.example/'
+        expect(await installed.sync.reloadToken()).toBe('tokenA')
+    })
+
+    it('moves the token all copies shared to the first copy with a sync host, once', async () => {
+        const items = new Map([['tabby-config-sync/token', 'shared']])
+        // Not set up for sync: leaves it alone
+        const unused = await copyWithConfigDir('/other', items, 'enableWelcomeTab: false\n')
+        expect(unused.sync.getToken()).toBeNull()
+        expect(items.get('tabby-config-sync/token')).toBe('shared')
+
+        const first = await copyWithConfigDir('/home/u/.config/tabby', items, hostOnly('https://a.example'))
+        expect(first.sync.getToken()).toBe('shared')
+        expect(items.get('tabby-config-sync/token')).toBeUndefined()
+        expect(items.get(`tabby-config-sync/${await syncTokenAccount('https://a.example', '/home/u/.config/tabby')}`)).toBe('shared')
+
+        const second = await copyWithConfigDir('/media/usb/tabby/data', items, hostOnly('https://b.example'))
+        expect(second.sync.getToken()).toBeNull()
+        expect(second.sync.isEnabled()).toBe(false)
     })
 
     it('keeps the sync token in the config when the keychain fails', async () => {
