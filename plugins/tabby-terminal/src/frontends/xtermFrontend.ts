@@ -204,6 +204,8 @@ export class XTermFrontend extends Frontend {
     private writesInFlight = new Set<Promise<void>>()
     private unloaded?: Unloaded
     private reUnloadTimeout?: ReturnType<typeof setTimeout>
+    /** unload() was refused for a live program status: retried once the status clears */
+    private unloadHeldByStatus = false
     /** Pending output is being replayed: its bells and titles were reported when it arrived */
     private replaying = false
     private profile?: BaseTerminalProfile
@@ -401,7 +403,11 @@ export class XTermFrontend extends Frontend {
                 done: this.translate.instant('Done'),
             })[state] ?? state
             this.programStatusAddon.onChange(records => {
-                this.programStatus.next(summarizeProgramStatus(records, describe))
+                const status = summarizeProgramStatus(records, describe)
+                this.programStatus.next(status)
+                if (!status && this.unloadHeldByStatus) {
+                    this.scheduleReUnload()
+                }
             })
         }
 
@@ -1197,6 +1203,11 @@ export class XTermFrontend extends Frontend {
         if (this.unloaded || !this.isAttachActive() || !this.attachReady || this.imageAddon?.storageUsage || !canSnapshot(this.xterm)) {
             return false
         }
+        // The records live in the addon, which goes with xterm: keep a shown status up to date
+        if (this.programStatus.value) {
+            this.unloadHeldByStatus = true
+            return false
+        }
         const unloaded: Unloaded = {
             phase: 'draining',
             pending: [],
@@ -1372,16 +1383,26 @@ export class XTermFrontend extends Frontend {
         this.scan(unloaded, item)
         if (unloaded.phase === 'unloaded' && unloaded.pendingSize > MAX_PENDING_OUTPUT) {
             // Parse it rather than hold on to more; unload again if the tab stays hidden
-            this.load().then(() => {
-                if (!this.disposed && !this.unloaded) {
-                    this.cancelReUnload()
-                    this.reUnloadTimeout = setTimeout(() => this.unload(), RE_UNLOAD_DELAY)
-                }
-            })
+            this.loadAndReUnload()
         }
     }
 
+    /** Loads a hidden terminal to parse its output, and unloads it again if the tab stays hidden */
+    private loadAndReUnload (): void {
+        this.load().then(() => {
+            if (!this.disposed && !this.unloaded) {
+                this.scheduleReUnload()
+            }
+        })
+    }
+
+    private scheduleReUnload (): void {
+        this.cancelReUnload()
+        this.reUnloadTimeout = setTimeout(() => this.unload(), RE_UNLOAD_DELAY)
+    }
+
     private cancelReUnload (): void {
+        this.unloadHeldByStatus = false
         if (this.reUnloadTimeout !== undefined) {
             clearTimeout(this.reUnloadTimeout)
             this.reUnloadTimeout = undefined
@@ -1395,7 +1416,7 @@ export class XTermFrontend extends Frontend {
             return
         }
         const wasAlternate = scanner.modes.alternateScreen
-        const { bells, title } = scanner.feed(data)
+        const { bells, title, programStatus } = scanner.feed(data)
         if (bells) {
             this.bell.next()
         }
@@ -1404,6 +1425,10 @@ export class XTermFrontend extends Frontend {
         }
         if (scanner.modes.alternateScreen !== wasAlternate) {
             this.alternateScreenActive.next(scanner.modes.alternateScreen)
+        }
+        if (programStatus && this.configService.store.terminal.programStatus !== false && unloaded.phase === 'unloaded') {
+            // Only the addon parses reports and answers the query: let it, while the tab is hidden
+            this.loadAndReUnload()
         }
     }
 
@@ -1545,11 +1570,22 @@ export class XTermFrontend extends Frontend {
     }
 
     override programExited (): void {
+        if (this.disposed) {
+            return
+        }
         // After the last output is parsed, so its final report still counts
+        if (this.unloaded && this.unloaded.phase !== 'draining') {
+            this.queue(this.unloaded, () => this.programStatusAddon?.processExited())
+            return
+        }
         this.xterm.write('', () => this.programStatusAddon?.processExited())
     }
 
     override programStatusSeen (): void {
+        if (!this.isXtermLoaded()) {
+            // Never unloaded with a status shown; a reload reports its records afresh
+            return
+        }
         const addon = this.programStatusAddon
         for (const record of addon?.records ?? []) {
             if (record.state === 'done') {

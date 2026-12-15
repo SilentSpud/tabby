@@ -28,6 +28,14 @@ describe('OutputScanner', () => {
         expect(s.modes.bracketedPaste).toBe(false)
     })
 
+    it('notes program status reports, split or not', () => {
+        const s = scanner()
+        expect(s.feed(`${ESC}]7501;state=working\x07`).programStatus).toBe(true)
+        expect(s.feed(`${ESC}]750`).programStatus).toBeUndefined()
+        expect(s.feed(`1;?${ESC}\\`).programStatus).toBe(true)
+        expect(s.feed(`${ESC}]75010;x\x07`).programStatus).toBeUndefined()
+    })
+
     it('treats C1 controls like their escape forms', () => {
         const s = scanner()
         expect(s.feed('\x9d2;c1\x9c\x9b?2004h')).toEqual({ bells: 0, title: 'c1' })
