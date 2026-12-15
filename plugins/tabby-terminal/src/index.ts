@@ -98,7 +98,7 @@ export * from './session'
 export { MultifocusService } from './services/multifocus.service'
 export { HighlightRulesService } from './services/highlightRules.service'
 export { DefaultColorSchemes }
-export type { HighlightRule, HighlightConfig } from './features/highlight/rules'
+export type { HighlightRule, HighlightConfig, AnyHighlightRule, TableHighlightRule, TableCondition, TableConditionOp } from './features/highlight/rules'
 export type { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
 
 // Views and components (Solid). The `...Component` aliases keep the names the

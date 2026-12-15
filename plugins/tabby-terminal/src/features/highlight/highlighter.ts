@@ -1,6 +1,7 @@
 import type { IDecoration, IDisposable, IMarker, Terminal } from '@xterm/xterm'
-import { CompiledRule } from './rules'
+import { CompiledRule, CompiledTableRule, matchTableRow } from './rules'
 import { RowSpan, matchLine, readLogicalLine, spansToRows } from './scanner'
+import { TableLine, TableParser, tableKey } from './table'
 
 /** Scanning work per animation frame; the rest waits for the next one */
 export const FRAME_BUDGET_MS = 6
@@ -8,10 +9,13 @@ export const FRAME_BUDGET_MS = 6
 export const RULE_BUDGET_MS = 20
 /** How long output must stop scrolling a screenful per frame before it is highlighted */
 export const SETTLE_MS = 100
+/** How far above the scanned rows to look for the header of a table they are in */
+export const TABLE_LOOKBACK = 256
 
 interface Entry {
     /** Marks the logical line's first row; follows it as the buffer scrolls */
     start: IMarker
+    /** The line's text, and its table's header where it is in one */
     text: string
     cols: number
     markers: IMarker[]
@@ -26,6 +30,7 @@ interface Entry {
  */
 export class Highlighter {
     private rules: CompiledRule[] = []
+    private tableRules: CompiledTableRule[] = []
     private alternateScreen = true
     private entries = new Set<Entry>()
     private dirty = new Set<number>()
@@ -43,11 +48,13 @@ export class Highlighter {
         private schedule: (fn: () => void) => void = fn => requestAnimationFrame(fn),
     ) { }
 
-    setRules (rules: CompiledRule[], alternateScreen: boolean): void {
+    setRules (rules: CompiledRule[], alternateScreen: boolean, tableRules: CompiledTableRule[] = []): void {
         this.rules = rules
+        this.tableRules = tableRules
         this.alternateScreen = alternateScreen
         this.clear()
-        if (rules.length && !this.subscriptions.length) {
+        const active = rules.length || tableRules.length
+        if (active && !this.subscriptions.length) {
             this.subscriptions = [
                 this.xterm.onRender(({ start, end }) => this.markRows(start, end)),
                 this.xterm.onScroll(() => this.scrolled++),
@@ -57,7 +64,7 @@ export class Highlighter {
                     this.markRows(0, this.xterm.rows - 1)
                 }),
             ]
-        } else if (!rules.length) {
+        } else if (!active) {
             this.unsubscribe()
         }
         this.markRows(0, this.xterm.rows - 1)
@@ -96,7 +103,7 @@ export class Highlighter {
     }
 
     private markRows (start: number, end: number) {
-        if (!this.rules.length || this.disposed) {
+        if (!this.rules.length && !this.tableRules.length || this.disposed) {
             return
         }
         const top = this.xterm.buffer.active.viewportY
@@ -148,6 +155,7 @@ export class Highlighter {
         }
 
         const deadline = performance.now() + budgetMs
+        const tables = this.tableRules.length && rows.length ? this.scanTables(rows[0], rows[rows.length - 1]) : null
         const seen = new Set<number>()
         for (let i = 0; i < rows.length; i++) {
             if (performance.now() > deadline) {
@@ -163,8 +171,10 @@ export class Highlighter {
             }
             seen.add(line.startRow)
 
+            const table = tables?.get(line.startRow)
+            const key = table ? `${line.text}\n${tableKey(table.table)}` : line.text
             const existing = byLine.get(line.startRow)
-            if (existing && existing.text === line.text && existing.cols === this.xterm.cols) {
+            if (existing && existing.text === key && existing.cols === this.xterm.cols) {
                 continue
             }
             // Includes entries of rows that a reflow has since joined into this line
@@ -181,17 +191,52 @@ export class Highlighter {
                 this.rules = this.rules.filter(r => !slow.includes(r))
                 slow.forEach(r => this.onSlowRule(r))
             }
+            if (table) {
+                spans.push(...matchTableRow(this.tableRules, table))
+            }
             if (!spans.length) {
                 continue
             }
 
             const entry = this.decorate(line.startRow, spansToRows(line, spans, buffer))
             if (entry) {
-                entry.text = line.text
+                entry.text = key
                 byLine.set(line.startRow, entry)
             }
         }
         this.prune()
+    }
+
+    /**
+     * Runs the table parser from the last blank line above `first` (tables have none inside, so
+     * nothing before it matters) down to `last`, and returns the table lines by their first row.
+     */
+    private scanTables (first: number, last: number): Map<number, TableLine> {
+        const buffer = this.xterm.buffer.active
+        const result = new Map<number, TableLine>()
+        let start = readLogicalLine(buffer, first)?.startRow ?? first
+        for (let n = 0; n < TABLE_LOOKBACK && start > 0; n++) {
+            const prev = readLogicalLine(buffer, start - 1)
+            if (!prev?.text.trim()) {
+                break
+            }
+            start = prev.startRow
+        }
+        const parser = new TableParser({
+            isHeader: headers => this.tableRules.some(rule => headers.some(h => rule.column.test(h))),
+        })
+        for (let row = start; row <= last;) {
+            const line = readLogicalLine(buffer, row)
+            if (!line) {
+                break
+            }
+            const parsed = parser.push(line.text)
+            if (parsed) {
+                result.set(line.startRow, parsed)
+            }
+            row = line.endRow + 1
+        }
+        return result
     }
 
     private decorate (startRow: number, spans: RowSpan[]): Entry|null {

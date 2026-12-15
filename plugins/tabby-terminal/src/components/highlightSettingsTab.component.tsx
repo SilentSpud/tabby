@@ -2,16 +2,28 @@ import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PartialProfile, PlatformService, Profile, ProfilesService, Toggle,
-    TranslateService, buttonVariants, cn, moveItemInArray, useService, useTranslate,
+    NativeSelect, TranslateService, _, buttonVariants, cn, moveItemInArray, useService, useTranslate,
 } from 'tabby-core'
 import { ToggleLine } from './settingsForm'
 import './highlightSettingsTab.component.css'
-import { HighlightRule, compileRule } from '../features/highlight/rules'
+import {
+    AnyHighlightRule, HighlightRule, TABLE_CONDITION_OPS, TableCondition, TableConditionOp, TableHighlightRule, compileRule, compileTableColumn,
+    compileTableCondition, isTableRule,
+} from '../features/highlight/rules'
 import { HighlightRulesService } from '../services/highlightRules.service'
-import { HIGHLIGHT_RULES_FILE, RulesDocumentError, mergeRules, parseRulesDocument, serializeRules } from '../features/highlight/storage'
+import { HIGHLIGHT_RULES_FILE, RulesDocumentError, mergeRules, parseRulesDocument, serializeRules, translateProblem } from '../features/highlight/storage'
 
 /** Larger files are not rule lists someone meant to import */
 const MAX_IMPORT_SIZE = 1024 * 1024
+
+const OP_LABELS: Record<TableConditionOp, string> = {
+    regex: _('matches'),
+    '>': '>',
+    '>=': '≥',
+    '<': '<',
+    '<=': '≤',
+    between: _('between'),
+}
 
 /** Log levels, offered while the list is empty */
 export const EXAMPLE_RULES: HighlightRule[] = [
@@ -111,12 +123,12 @@ export function HighlightSettingsTab (): JSX.Element {
     const rulesService = useService(HighlightRulesService)
 
     const settings = () => config.store.terminal.highlight
-    const stored = (): HighlightRule[] => rulesService.rules
+    const stored = (): AnyHighlightRule[] => rulesService.rules
     // The stored rules are plain objects, so the list renders copies taken on each edit
     const [revision, setRevision] = createSignal(0)
-    const rules = (): HighlightRule[] => {
+    const rules = (): AnyHighlightRule[] => {
         revision()
-        return stored().map(r => ({ ...r }))
+        return stored().map(r => JSON.parse(JSON.stringify(r)))
     }
     const save = () => {
         setRevision(n => n + 1)
@@ -126,19 +138,22 @@ export function HighlightSettingsTab (): JSX.Element {
         setRevision(n => n + 1)
         config.save()
     }
-    const updateRule = (index: number, fn: (rule: HighlightRule) => void) => {
-        fn(stored()[index])
+    const updateRule = <T extends AnyHighlightRule = HighlightRule> (index: number, fn: (rule: T) => void) => {
+        fn(stored()[index] as T)
         save()
     }
+    const updateCondition = (index: number, c: number, fn: (condition: TableCondition) => void) =>
+        updateRule<TableHighlightRule>(index, rule => fn(rule.conditions[c]))
 
     const [profiles, setProfiles] = createSignal<PartialProfile<Profile>[]>([])
     untrack(() => profilesService.getProfiles().then(list => setProfiles(list.filter(p => !p.isTemplate))))
     const profileLabel = (p: PartialProfile<Profile>) => p.group ? `${profilesService.resolveProfileGroupName(p.group)} / ${p.name}` : p.name
 
-    const addRule = (rule?: HighlightRule) => {
+    const addRule = (rule?: AnyHighlightRule) => {
         stored().push(rule ?? { pattern: '', regex: false, caseSensitive: false, foreground: null, background: '#c62828' })
         save()
     }
+    const addTableRule = () => addRule({ type: 'table', column: '', conditions: [{ op: '>', value: 80, foreground: null, background: '#c62828' }] })
     const addExamples = () => {
         stored().push(...EXAMPLE_RULES.map(r => ({ ...r })))
         save()
@@ -149,7 +164,7 @@ export function HighlightSettingsTab (): JSX.Element {
             save()
         }
     }
-    const [selected, setSelected] = createSignal<ReadonlySet<HighlightRule>>(new Set())
+    const [selected, setSelected] = createSignal<ReadonlySet<AnyHighlightRule>>(new Set())
     const isSelected = (index: number) => selected().has(stored()[index])
     const setRuleSelected = (index: number, value: boolean) => {
         const next = new Set([...selected()].filter(r => stored().includes(r)))
@@ -196,7 +211,7 @@ export function HighlightSettingsTab (): JSX.Element {
         }
         const problems = parsed.problems.map(p => translate.instant('Rule {index}: {problem}', {
             index: p.index,
-            problem: translate.instant(p.message, p.params),
+            problem: translateProblem(p, (k, params) => translate.instant(k, params)),
         })).join('\n')
         if (!parsed.rules.length) {
             fail(problems || translate.instant('The file has no rules'))
@@ -234,7 +249,7 @@ export function HighlightSettingsTab (): JSX.Element {
         if ((await platform.showMessageBox({
             type: 'warning',
             message: translate.instant('Delete this rule?'),
-            detail: stored()[index].pattern,
+            detail: describeRule(stored()[index]),
             buttons: [translate.instant('Delete'), translate.instant('Keep')],
             defaultId: 0,
             cancelId: 1,
@@ -243,7 +258,8 @@ export function HighlightSettingsTab (): JSX.Element {
             save()
         }
     }
-    const toggleProfile = (index: number, id: string) => updateRule(index, rule => {
+    const describeRule = (rule: AnyHighlightRule) => isTableRule(rule) ? translate.instant('Table column {column}', { column: rule.column }) : rule.pattern
+    const toggleProfile = (index: number, id: string) => updateRule<AnyHighlightRule>(index, rule => {
         const list = rule.profiles ?? []
         rule.profiles = list.includes(id) ? list.filter(x => x !== id) : [...list, id]
     })
@@ -255,6 +271,162 @@ export function HighlightSettingsTab (): JSX.Element {
         const result = compileRule(rule)
         return typeof result === 'string' ? result : null
     }
+    const columnProblem = (rule: TableHighlightRule) => {
+        if (!rule.column) {
+            return null
+        }
+        const result = compileTableColumn(rule)
+        return typeof result === 'string' ? result : null
+    }
+    const conditionProblem = (condition: TableCondition) => {
+        const result = compileTableCondition(condition)
+        return typeof result === 'string' && (condition.op !== 'regex' || condition.pattern) ? result : null
+    }
+    const numberValue = (e: { currentTarget: HTMLInputElement }) => {
+        const value = e.currentTarget.valueAsNumber
+        return Number.isFinite(value) ? value : undefined
+    }
+
+    const tableRuleRow = (rule: () => TableHighlightRule, index: number) => <>
+        <InputGroup class='highlight-row tw:min-h-8 tw:[&>*]:h-8'>
+            <InputGroupText class='tw:gap-3'>
+                <Checkbox
+                    aria-label={t('Select for export')}
+                    checked={isSelected(index)}
+                    onChange={v => setRuleSelected(index, v)}
+                />
+                <Toggle
+                    aria-label={t('Enabled')}
+                    checked={rule().enabled !== false}
+                    onChange={v => updateRule<TableHighlightRule>(index, r => { r.enabled = v })}
+                />
+            </InputGroupText>
+            <InputGroupText class='tw:px-2' title={t('Table column')}>
+                <i class='nf nf-fw nf-fa-table_columns' aria-hidden='true' />
+            </InputGroupText>
+            <Input
+                class={cn('highlight-pattern tw:font-mono', !!columnProblem(rule()) && 'tw:border-destructive')}
+                placeholder={t('Column header (regular expression)')}
+                aria-label={t('Column header')}
+                value={rule().column}
+                onInput={e => {
+                    const value = e.currentTarget.value
+                    updateRule<TableHighlightRule>(index, r => { r.column = value })
+                }}
+            />
+            <InputGroupText class='tw:gap-0 tw:px-0.5'>
+                <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    class={cn(!!rule().caseSensitive && 'tw:text-info')}
+                    title={t('Case sensitive')}
+                    aria-label={t('Case sensitive')}
+                    aria-pressed={rule().caseSensitive ? 'true' : 'false'}
+                    onClick={() => updateRule<TableHighlightRule>(index, r => { r.caseSensitive = !r.caseSensitive })}
+                >
+                    <span class='tw:font-mono tw:text-xs' aria-hidden='true'>Aa</span>
+                </Button>
+                <RuleActions
+                    profiles={profiles()}
+                    selected={rule().profiles ?? []}
+                    profileLabel={profileLabel}
+                    onAllProfiles={() => updateRule<TableHighlightRule>(index, r => { r.profiles = [] })}
+                    onToggleProfile={id => toggleProfile(index, id)}
+                    first={index === 0}
+                    last={index === rules().length - 1}
+                    onMove={delta => moveRule(index, delta)}
+                    onDelete={() => deleteRule(index)}
+                />
+            </InputGroupText>
+        </InputGroup>
+        <Show when={columnProblem(rule())}>
+            {message => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>}
+        </Show>
+        <div class='highlight-conditions tw:ms-8 tw:mt-1'>
+            <For each={rule().conditions} keyed={false}>{(condition, c) =>
+                <div class='highlight-condition tw:mb-1'>
+                    <InputGroup class='highlight-row tw:min-h-8 tw:[&>*]:h-8'>
+                        <NativeSelect
+                            class='highlight-op tw:w-28 tw:flex-none!'
+                            aria-label={t('Condition')}
+                            onChange={e => {
+                                const op = TABLE_CONDITION_OPS[e.currentTarget.selectedIndex]
+                                updateCondition(index, c, x => {
+                                    x.op = op
+                                    if (op === 'between' && x.max === undefined) {
+                                        x.max = (x.value ?? 0) + 10
+                                    }
+                                })
+                            }}
+                        >
+                            <For each={TABLE_CONDITION_OPS}>{op => <option selected={op === condition().op}>{t(OP_LABELS[op])}</option>}</For>
+                        </NativeSelect>
+                        <Show when={condition().op === 'regex'} fallback={<>
+                            <Input
+                                class={cn('highlight-pattern tw:font-mono', !!conditionProblem(condition()) && 'tw:border-destructive')}
+                                type='number'
+                                step='any'
+                                aria-label={condition().op === 'between' ? t('From') : t('Value')}
+                                value={condition().value ?? ''}
+                                onInput={e => {
+                                    const value = numberValue(e)
+                                    updateCondition(index, c, x => { x.value = value })
+                                }}
+                            />
+                            <Show when={condition().op === 'between'}>
+                                <InputGroupText>{t('and')}</InputGroupText>
+                                <Input
+                                    class={cn('highlight-pattern tw:font-mono', !!conditionProblem(condition()) && 'tw:border-destructive')}
+                                    type='number'
+                                    step='any'
+                                    aria-label={t('To')}
+                                    value={condition().max ?? ''}
+                                    onInput={e => {
+                                        const value = numberValue(e)
+                                        updateCondition(index, c, x => { x.max = value })
+                                    }}
+                                />
+                            </Show>
+                        </>}>
+                            <Input
+                                class={cn('highlight-pattern tw:font-mono', !!conditionProblem(condition()) && 'tw:border-destructive')}
+                                placeholder={t('Regular expression')}
+                                aria-label={t('Pattern')}
+                                value={condition().pattern ?? ''}
+                                onInput={e => {
+                                    const value = e.currentTarget.value
+                                    updateCondition(index, c, x => { x.pattern = value })
+                                }}
+                            />
+                        </Show>
+                        <StyleControls style={condition()} update={fn => updateCondition(index, c, fn)} />
+                        <InputGroupText class='tw:gap-0 tw:px-0.5'>
+                            <Button
+                                variant='ghost'
+                                size='icon-sm'
+                                title={t('Delete condition')}
+                                aria-label={t('Delete condition')}
+                                onClick={() => updateRule<TableHighlightRule>(index, r => { r.conditions.splice(c, 1) })}
+                            >
+                                <i class='nf nf-fw nf-fa-xmark' />
+                            </Button>
+                        </InputGroupText>
+                    </InputGroup>
+                    <Show when={conditionProblem(condition())}>
+                        {message => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>}
+                    </Show>
+                </div>
+            }</For>
+            <Button
+                variant='ghost'
+                size='sm'
+                onClick={() => updateRule<TableHighlightRule>(index, r => { r.conditions.push({ op: '>', value: 0, foreground: null, background: '#f9a825' }) })}
+            >
+                <i class='nf nf-fa-plus' />
+                <span>{t('Add condition')}</span>
+            </Button>
+        </div>
+    </>
 
     return <div class='highlight-settings-tab content-box'>
         <h3 class='tw:mb-4'>{t('Keyword highlighting')}</h3>
@@ -283,8 +455,12 @@ export function HighlightSettingsTab (): JSX.Element {
             </div>}
         </Show>
 
-        <For each={rules()} keyed={false}>{(rule, index) =>
-            <div class='highlight-rule tw:mb-2'>
+        <For each={rules()} keyed={false}>{(anyRule, index) =>
+            <div class={['highlight-rule tw:mb-2', { 'highlight-table-rule': isTableRule(anyRule()) }]}>
+                <Show when={!isTableRule(anyRule())} fallback={tableRuleRow(() => anyRule() as TableHighlightRule, index)}>
+                {(() => {
+                    const rule = () => anyRule() as HighlightRule
+                    return <>
                 <InputGroup class='highlight-row tw:min-h-8 tw:[&>*]:h-8'>
                     <InputGroupText class='tw:gap-3'>
                         <Checkbox
@@ -309,7 +485,7 @@ export function HighlightSettingsTab (): JSX.Element {
                             updateRule(index, r => { r.pattern = value })
                         }}
                     />
-                    <StyleControls style={rule()} update={fn => updateRule(index, fn)} />
+                    <StyleControls style={rule()} update={fn => updateRule<HighlightRule>(index, fn)} />
                     <InputGroupText class='tw:gap-0 tw:px-0.5'>
                         <Dropdown placement='bottom-end'>
                             <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })} title={t('Options')} aria-label={t('Options')}>
@@ -346,6 +522,9 @@ export function HighlightSettingsTab (): JSX.Element {
                 <Show when={problem(rule())}>
                     {message => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>}
                 </Show>
+                    </>
+                })()}
+                </Show>
             </div>
         }</For>
 
@@ -353,6 +532,10 @@ export function HighlightSettingsTab (): JSX.Element {
             <Button variant='secondary' onClick={() => addRule()}>
                 <i class='nf nf-fa-plus' />
                 <span>{t('New rule')}</span>
+            </Button>
+            <Button variant='secondary' onClick={addTableRule}>
+                <i class='nf nf-fa-table' />
+                <span>{t('New table rule')}</span>
             </Button>
             <Show when={!rules().length}>
                 <Button variant='secondary' onClick={addExamples}>

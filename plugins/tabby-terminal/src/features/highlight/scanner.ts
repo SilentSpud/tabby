@@ -1,12 +1,12 @@
 import type { IBuffer, IBufferCell } from '@xterm/xterm'
-import { CompiledRule, MatchSpan, matchRule } from './rules'
+import { CompiledRule, MatchSpan, RuleStyle, matchRule } from './rules'
 
 /** A run of matched cells on one buffer row */
 export interface RowSpan {
     row: number
     col: number
     width: number
-    rule: CompiledRule
+    rule: RuleStyle
 }
 
 /** A wrapped line, rows `startRow..endRow` joined into its text */
