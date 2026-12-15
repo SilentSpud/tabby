@@ -71,6 +71,8 @@ export interface ProfileSettingsProps<P extends Profile> {
      * (was `ProfileSettingsComponent.save()`). Returns an unregister function.
      */
     onSave: (hook: () => void) => () => void
+    /** Flags an edit kept outside `profile` until an `onSave` hook applies it, so dismissing asks first */
+    markChanged: () => void
 }
 
 /** @deprecated Angular-era instance shape; settings components are Solid components taking [[ProfileSettingsProps]] */

@@ -44,5 +44,5 @@ export function openProfileModal (
         profile: partialProfile,
         partialProfile,
         profileProvider: provider,
-    }, { size: 'lg' }) as ModalRef<PartialProfile<Profile>>
+    }, { size: 'xl' }) as ModalRef<PartialProfile<Profile>>
 }

@@ -188,7 +188,7 @@ const zh_CN: Record<string, string> = {
     'Takes effect at the next session launch.': '将在下次启动会话时生效。',
 
     // sidebarTree.component.pug — profile/workspace popups, footer
-    'New profile': '新配置',
+    'New Profile': '新配置',
     'Delete the profile': '删除配置',
     'Delete "{name}"? This action is irreversible.': '删除“{name}”？此操作不可撤销。',
     'Icon...': '图标…',

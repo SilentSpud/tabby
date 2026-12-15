@@ -265,6 +265,74 @@ describe('profile editor', () => {
         dispose()
         injector.destroy()
     })
+
+    const byText = (text: string, selector = 'button') => [...document.querySelectorAll<HTMLElement>(selector)].find(x => x.textContent?.trim() === text)
+    const escape = () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    const pressOutside = () => {
+        const backdrop = document.querySelector('.tabby-modal')!
+        backdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+    }
+    function click (el: Element) {
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+    }
+
+    async function openEditor (profile: PartialProfile<TestProfile>) {
+        const injector = await boot('enableWelcomeTab: false\n', [{ provide: ProfileProvider, useClass: TestProvider, multi: true }])
+        const { dispose } = mountApp(injector)
+        const provider = injector.get(ProfilesService).getProviders().find(x => x.id === 'test')!
+        const ref = injector.get(ModalService).open<any, PartialProfile<TestProfile>>(EditProfileModal, { profile, profileProvider: provider })
+        const slot = await until(() => document.querySelector('.profile-settings-slot .test-settings'), 'settings slot')
+        await new Promise(resolve => setTimeout(resolve, 20))
+        return { ref, slot, done: () => { dispose(); injector.destroy() } }
+    }
+
+    it('closes on Escape and outside presses at once when nothing changed', async () => {
+        const first = await openEditor({ type: 'test', name: 'Mine', options: { host: 'default-host', ports: [] } })
+        escape()
+        await expect(first.ref.result).rejects.toBeDefined()
+        expect(byText('Discard', 'button')).toBeUndefined()
+        first.done()
+
+        const second = await openEditor({ type: 'test', name: 'Mine', options: { ports: [] } })
+        pressOutside()
+        await expect(second.ref.result).rejects.toBeDefined()
+        second.done()
+    })
+
+    it('asks before Escape or an outside press throws away changes', async () => {
+        const { ref, slot, done } = await openEditor({ type: 'test', name: 'Mine', options: { ports: [] } })
+        slot.querySelector<HTMLButtonElement>('.add-port')!.click()
+        await until(() => slot.querySelector('.ports')?.textContent === '1', 'in-place update rendered')
+
+        escape()
+        const keep = await until(() => byText('Keep editing'), 'discard confirmation')
+        expect(byText('Discard the changes?', '*')).toBeInTheDocument()
+        click(keep)
+        await until(() => !byText('Keep editing'), 'confirmation closed')
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(ref.closed).toBe(false)
+
+        pressOutside()
+        click(await until(() => byText('Discard'), 'discard confirmation'))
+        await expect(ref.result).rejects.toBeDefined()
+        done()
+    })
+
+    it('counts a name set back to its first value as unchanged', async () => {
+        const { ref, done } = await openEditor({ type: 'test', name: 'Mine', options: { ports: [] } })
+        const name = document.querySelector<HTMLInputElement>('[data-testid="profile-name"]')!
+        for (const value of ['Other', 'Mine']) {
+            name.value = value
+            name.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        }
+        flush()
+        escape()
+        await expect(ref.result).rejects.toBeDefined()
+        done()
+    })
 })
 
 describe('helpers', () => {

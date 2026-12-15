@@ -206,7 +206,7 @@ const fr_FR: Record<string, string> = {
     'Takes effect at the next session launch.': 'Prend effet au prochain lancement de la session.',
 
     // sidebarTree.component.pug — profile/workspace popups, footer
-    'New profile': 'Nouveau profil',
+    'New Profile': 'Nouveau profil',
     'Delete the profile': 'Supprimer le profil',
     'Delete "{name}"? This action is irreversible.': 'Supprimer « {name} » ? Cette action est irréversible.',
     'Icon...': 'Icône...',
