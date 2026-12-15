@@ -46,7 +46,8 @@ impl Utf8Splitter {
     }
 
     /// Like [`write`](Self::write), but takes ownership so that the common case (nothing held
-    /// back from before) returns `data` itself instead of a copy.
+    /// back from before) returns `data` itself instead of a copy. Start a buffer with
+    /// [`prepend_pending`](Self::prepend_pending) to keep it that way.
     pub fn write_owned(&mut self, mut data: Vec<u8>) -> Vec<u8> {
         if !self.pending.is_empty() {
             return self.write(&data);
@@ -54,6 +55,18 @@ impl Utf8Splitter {
         let keep = Self::incomplete_tail_len(&data);
         self.pending = data.split_off(data.len() - keep);
         data
+    }
+
+    /// `data` behind the held-back bytes, which it takes over: a buffer started with this and
+    /// then extended goes through [`write_owned`](Self::write_owned) without a copy. Copies
+    /// only `data`, and only when something is held back.
+    pub fn prepend_pending(&mut self, data: Vec<u8>) -> Vec<u8> {
+        if self.pending.is_empty() {
+            return data;
+        }
+        let mut buf = std::mem::take(&mut self.pending);
+        buf.extend_from_slice(&data);
+        buf
     }
 
     /// Bytes currently held back.
@@ -110,6 +123,25 @@ mod tests {
             assert_eq!(out_a, text);
             assert_eq!(out_b, text);
         }
+    }
+
+    #[test]
+    fn prepend_pending_hands_the_tail_over() {
+        let text = "aé€😀 xyz ✓".as_bytes();
+        for split in 0..=text.len() {
+            let mut s = Utf8Splitter::new();
+            let mut out = s.write_owned(text[..split].to_vec());
+            let buf = s.prepend_pending(text[split..].to_vec());
+            assert!(s.pending().is_empty());
+            out.extend(s.write_owned(buf));
+            out.extend(s.flush());
+            assert_eq!(out, text);
+        }
+        let mut s = Utf8Splitter::new();
+        let data = b"abc".to_vec();
+        let ptr = data.as_ptr();
+        let buf = s.prepend_pending(data);
+        assert_eq!(buf.as_ptr(), ptr, "nothing held back: no copy");
     }
 
     #[test]

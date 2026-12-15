@@ -43,7 +43,8 @@ export abstract class BaseSession {
     private initialDataBufferLength = 0
     private initialDataBufferTruncated = false
     private initialDataBufferReleased = false
-    private holdingAcks = false
+    private middlewarePressure = false
+    private terminalPressure = false
     private heldAcks = new Map<AckableStream, number>()
 
     get output$ (): Observable<string> { return this.output }
@@ -78,11 +79,28 @@ export abstract class BaseSession {
         this.middleware.outputToSession$.subscribe(data => this.write(data))
 
         this.middleware.backpressure$.subscribe(on => {
-            this.holdingAcks = on
-            if (!on) {
-                this.releaseAcks()
-            }
+            this.middlewarePressure = on
+            this.updateAckHold()
         })
+    }
+
+    /**
+     * The terminal is behind on parsing this session's output: hold back credit, as a middleware
+     * asking for backpressure does, until it catches up
+     */
+    setTerminalBackpressure (on: boolean): void {
+        this.terminalPressure = on
+        this.updateAckHold()
+    }
+
+    private get holdingAcks (): boolean {
+        return this.middlewarePressure || this.terminalPressure
+    }
+
+    private updateAckHold (): void {
+        if (!this.holdingAcks) {
+            this.releaseAcks()
+        }
     }
 
     /**
@@ -202,6 +220,7 @@ export abstract class BaseSession {
             this.destroyed.next()
             await this.gracefullyKillProcess()
         }
+        this.setTerminalBackpressure(false)
         this.middleware.close()
         this.closed.complete()
         this.destroyed.complete()

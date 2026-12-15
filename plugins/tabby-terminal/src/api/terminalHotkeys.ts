@@ -26,8 +26,14 @@ export function isInputHotkey (hotkey: string): boolean {
     return Object.hasOwn(INPUT_HOTKEYS, hotkey)
 }
 
-/** The sequence an input hotkey types; undefined where a platform has none */
-export function hotkeyInput (hotkey: string, platform: Platform): string|undefined {
+/**
+ * The sequence an input hotkey types; undefined where a platform has none. Tabby Web takes
+ * the one of the OS it runs on (`configPlatform`), whose bindings its config uses
+ */
+export function hotkeyInput (hotkey: string, platform: Platform, configPlatform?: Platform): string|undefined {
     const input = INPUT_HOTKEYS[hotkey]
-    return typeof input === 'string' ? input : input?.[platform]
+    if (typeof input === 'string') {
+        return input
+    }
+    return input?.[platform === Platform.Web && configPlatform ? configPlatform : platform]
 }

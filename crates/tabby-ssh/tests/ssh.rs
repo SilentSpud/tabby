@@ -203,7 +203,10 @@ async fn shell_with_pty_env_and_resize() {
     let ch = m.open_session_channel(id).await.unwrap();
     let mut s = TestStream::activate(&m, ch);
     let c = m.channel(s.id).unwrap();
+    assert_eq!(c.output().max_chunk(), tabby_stream::MAX_CHUNK);
     c.request_pty("xterm-256color", 80, 24, 0, 0).await.unwrap();
+    // A terminal's bulk output goes in larger messages
+    assert_eq!(c.output().max_chunk(), tabby_stream::TERMINAL_MAX_CHUNK);
     assert!(c.request_env("TABBY_TEST_VAR", "hello-env").await.unwrap());
     assert!(!c.request_env("NOT_ACCEPTED", "x").await.unwrap());
     c.request_shell().await.unwrap();

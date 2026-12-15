@@ -205,6 +205,31 @@ async fn terminal_chunks_are_capped() {
 }
 
 #[tokio::test]
+async fn max_chunk_can_grow_once_open() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let (id, echo) = registry
+        .open(Arc::new(sink.clone()), StreamOptions::default(), |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    let big = vec![b'a'; MAX_CHUNK * 2];
+    registry.write(id, &big).unwrap();
+    sink.wait_for(T, |s| s.data().len() == big.len()).await;
+    assert_eq!(sink.chunks().len(), 2);
+
+    echo.out.set_max_chunk(TERMINAL_MAX_CHUNK);
+    assert_eq!(echo.out.max_chunk(), TERMINAL_MAX_CHUNK);
+    registry.write(id, &big).unwrap();
+    sink.wait_for(T, |s| s.data().len() == big.len() * 2).await;
+    let lens: Vec<usize> = sink.chunks().iter().map(|c| c.len()).collect();
+    assert_eq!(lens, vec![MAX_CHUNK, MAX_CHUNK, MAX_CHUNK * 2]);
+}
+
+#[tokio::test]
 async fn events_are_ordered_after_data() {
     let registry = StreamRegistry::new();
     let sink = MemorySink::new();
@@ -428,6 +453,44 @@ async fn hold_keeps_a_stream_that_ends_until_attached() {
         vec![StreamEvent::exit(Some(0), None), StreamEvent::closed()]
     );
     assert!(!registry.contains(id));
+}
+
+#[tokio::test]
+async fn held_output_keeps_no_spare_room() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let options = StreamOptions {
+        flush_interval: Duration::from_millis(500),
+        ..StreamOptions::terminal()
+    };
+    let id = open_echo(&registry, &first, options);
+    registry.hold(id).unwrap();
+    let output = registry.output(id).unwrap();
+    output.try_push(b"start".to_vec());
+    for _ in 0..200 {
+        if output.held_ends_with(b"start") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // One batch within the flush interval: a full message, then the rest in a buffer grown
+    // for another full one
+    let piece = 40 * 1024;
+    let pieces = TERMINAL_MAX_CHUNK / piece + 3;
+    let total = pieces * piece;
+    for _ in 0..pieces {
+        output.try_push(vec![b'x'; piece]);
+    }
+    output.try_push(b"end".to_vec());
+    for _ in 0..400 {
+        if output.held_ends_with(b"end") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let sizes = output.held_sizes();
+    assert_eq!(sizes.iter().map(|s| s.0).sum::<usize>(), 5 + total + 3);
+    assert!(sizes.iter().all(|&(len, cap)| cap <= len * 2), "{sizes:?}");
 }
 
 #[tokio::test]

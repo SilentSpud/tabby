@@ -16,7 +16,10 @@ use bytes::Bytes;
 use russh::client::Msg;
 use russh::{Channel, ChannelWriteHalf};
 use serde_json::{Value, json};
-use tabby_stream::{BoxFuture, FlowConfig, StreamBackend, StreamEvent, StreamOptions, StreamOutput};
+use tabby_stream::{
+    BoxFuture, FlowConfig, StreamBackend, StreamEvent, StreamOptions, StreamOutput,
+    TERMINAL_MAX_CHUNK,
+};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
@@ -24,7 +27,8 @@ use crate::channel_core::{self, ChannelOutput, ChannelRequests, Exit, Replies};
 use crate::error::Error;
 
 /// Stream options for SSH channels and agent connections: credit flow control off (see the
-/// module docs).
+/// module docs). A channel that gets a PTY switches to terminal-sized messages
+/// ([`SshChannel::request_pty`]); SFTP, forwards and the agent keep these.
 pub fn stream_options() -> StreamOptions {
     StreamOptions {
         flow: FlowConfig {
@@ -139,6 +143,23 @@ impl SshChannel {
 
     pub fn output(&self) -> &StreamOutput {
         &self.output
+    }
+
+    /// Shadows [`ChannelRequests::request_pty`]: a shell's bulk output (`cat` of a big file)
+    /// then goes in terminal-sized messages, like a local PTY's.
+    pub async fn request_pty(
+        &self,
+        term: &str,
+        cols: u32,
+        rows: u32,
+        pix_width: u32,
+        pix_height: u32,
+    ) -> crate::error::Result<()> {
+        self.requests
+            .request_pty(term, cols, rows, pix_width, pix_height)
+            .await?;
+        self.output.set_max_chunk(TERMINAL_MAX_CHUNK);
+        Ok(())
     }
 
     fn check_open(&self) -> tabby_stream::Result<()> {
