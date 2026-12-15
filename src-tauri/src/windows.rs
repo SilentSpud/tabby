@@ -18,6 +18,34 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindow, Web
 pub const MIN_WIDTH: f64 = 400.0;
 pub const MIN_HEIGHT: f64 = 300.0;
 
+/// Nothing in Tabby prints, and a print of the webview is a print of the app's UI.
+const NO_PRINT_SCRIPT: &str = "window.print = function () {};";
+
+/// The print routes a webview has besides `window.print()` and the keyboard.
+fn disable_native_printing<R: Runtime>(window: &WebviewWindow<R>) {
+    let result = window.with_webview(|webview| {
+        // WebView2's own menu has Print; Tabby shows its own menus, so this one never should.
+        #[cfg(windows)]
+        unsafe {
+            if let Ok(settings) = webview.controller().CoreWebView2().and_then(|core| core.Settings()) {
+                let _ = settings.SetAreDefaultContextMenusEnabled(false);
+            }
+        }
+        // WebKitGTK prints whatever asks it to, the init script aside; `true` declines the request.
+        #[cfg(target_os = "linux")]
+        {
+            use webkit2gtk::WebViewExt;
+            webview.inner().connect_print(|_, _| true);
+        }
+        // WKWebView prints only through a menu item, and the app menu (`menu.rs`) has none.
+        #[cfg(target_os = "macos")]
+        let _ = webview;
+    });
+    if let Err(e) = result {
+        log::warn!("could not disable printing in {}: {e}", window.label());
+    }
+}
+
 /// Parse argv (or a `tabby://` URL among it) for the frontend, as `passCliArguments` did.
 pub fn cli_event<R: Runtime>(app: &AppHandle<R>, argv: &[String], cwd: &str, second_instance: bool) -> CliEvent {
     let parsed = match cli::parse_args_or_url(argv, cwd, &app.package_info().version.to_string()) {
@@ -63,6 +91,11 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, hidden: bool, cli: Option<CliE
         .transparent(true)
         .accept_first_mouse(true)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        // WebView2's Ctrl+P, F5/Ctrl+R, Ctrl+F, F12 and Alt+Left are browser features that only print,
+        // lose every session or navigate away here; the keys still reach the page (Ctrl+P is a shell's).
+        .browser_accelerator_keys(false)
+        // In every frame, iframes included, before any page or plugin code runs.
+        .initialization_script_for_all_frames(NO_PRINT_SCRIPT)
         .on_page_load(|webview, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 on_loaded(&webview);
@@ -109,6 +142,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, hidden: bool, cli: Option<CliE
     }
 
     let window = builder.build()?;
+    disable_native_printing(&window);
 
     let first = {
         let mut inner = state.inner.lock();

@@ -22,6 +22,7 @@ import { boot, type BootstrapData } from './boot/boot'
 import { registerSharedModule } from './boot/importMap'
 import { builtinPlugins } from './builtins'
 import { DevShell } from './DevShell'
+import { disablePrinting } from './noPrint'
 
 // Singletons for third-party plugins (see boot/importMap.ts). Ported
 // built-in packages (tabby-terminal, tabby-settings, ...) are added here as
@@ -35,6 +36,8 @@ registerSharedModule('tabby-terminal', tabbyTerminal)
 registerSharedModule('tabby-local', tabbyLocal)
 registerSharedModule('tabby-settings', tabbySettings)
 registerSharedModule('tabby-ssh', tabbySsh)
+
+disablePrinting()
 
 let demoState: import('./demo').DemoState|null = null
 

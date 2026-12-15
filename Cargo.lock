@@ -6319,6 +6319,8 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
+ "webkit2gtk",
+ "webview2-com",
  "window-vibrancy",
  "windows",
 ]

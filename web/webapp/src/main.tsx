@@ -23,6 +23,7 @@ import { boot } from '@tabby/frontend/boot/boot'
 import { registerSharedModule } from '@tabby/frontend/boot/importMap'
 import { builtinPlugins } from '@tabby/frontend/builtins'
 import { DevShell } from '@tabby/frontend/DevShell'
+import { disablePrinting } from '@tabby/frontend/noPrint'
 import * as web from './platform'
 
 registerSharedModule('solid-js', solidJs)
@@ -35,6 +36,8 @@ registerSharedModule('tabby-local', tabbyLocal)
 registerSharedModule('tabby-settings', tabbySettings)
 registerSharedModule('tabby-ssh', tabbySsh)
 registerSharedModule('tabby-web', web)
+
+disablePrinting()
 
 /** Shown until ThemesService takes this `<style>` element over */
 function applyDefaultTheme () {
