@@ -68,6 +68,7 @@ import { SelectionModel } from './tree/selection'
 import { SidebarLayout } from './tree/layout'
 import { DragHoverModel } from './tree/dragState'
 import { Annotations } from './tree/annotations'
+import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -262,6 +263,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         super()
         this.settings = new SidebarSettings(config, hostApp, hostWindow)
         this.annotations = new Annotations(config, this.settings)
+        this.ids = new TreeIds(config, snippets, this.annotations, () => this.rawGroupsSnapshot)
         this.layout = new SidebarLayout(visibility)
         this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
         this.sessions = new ActiveSessionsModel(app, platform, injector, ping, transfers, visibility, notices, translate, this.settings, {
@@ -281,6 +283,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     readonly settings: SidebarSettings
     readonly annotations: Annotations
+    private readonly ids: TreeIds
     readonly layout: SidebarLayout
     /** What is open: connection dots, active sessions and tunnels */
     readonly sessions: ActiveSessionsModel
@@ -1858,6 +1861,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     readonly selection = new SelectionModel()
     readonly drag = new DragHoverModel(this.selection, (candidate, ancestor) => this.isSelfOrDescendant(candidate, ancestor))
 
+    private isSelfOrDescendant (candidateId: string, ancestorId: string): boolean {
+        return isSelfOrDescendant(this.rawGroupsSnapshot, candidateId, ancestorId)
+    }
+
 
     /** Whether "Move the selection here" should show on this folder's menu — same target rule as onProfileDrop(). */
     canMoveSelectionTo (group: PartialProfileGroup<ProfileGroup>): boolean {
@@ -2105,7 +2112,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private async persistProfileOrder (groupId: string, profiles: PartialProfile<Profile>[]): Promise<void> {
         // Before the write, never after: pruning replaces the order maps with
         // fresh objects, so pruning last would discard the entry just made.
-        this.pruneDeadOrderIds()
+        this.ids.pruneOrders()
         if (this.activeWorkspace) {
             this.activeWorkspace.profileOrder ??= {}
             this.activeWorkspace.profileOrder[groupId] = profiles.map(p => p.id).filter((id): id is string => !!id)
@@ -2246,7 +2253,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // rendered tree node and still carries the old one — and it is a
             // member of siblingsToPersist. Without this, persistGroupOrder()
             // below writes the OLD id into the new parent's order list, right
-            // after migrateWorkspaceGroupId() has carefully rewritten every
+            // after TreeIds.migrateGroup() has carefully rewritten every
             // other reference to the new one: the entry then points at a group
             // that no longer exists, the folder has no recorded position in
             // its new parent, and it silently falls back to being sorted last.
@@ -2270,160 +2277,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await this.config.save()
     }
 
-    /**
-     * Drops ids that match no existing group/profile from every order map —
-     * top-level and per workspace, keys as well as values.
-     *
-     * Order lists accumulate dead ids on their own: re-parenting a folder
-     * retires its id (piège #12 forces a recreate), deleting a group or
-     * profile retires it outright, and neither path can rewrite every list
-     * that happened to mention it. Left alone they are mostly inert, but they
-     * make the maps unreadable when diagnosing an ordering problem, and one
-     * of them masked a real bug once (piège #31: a list holding nothing but
-     * dead ids still counted as "non-empty").
-     *
-     * Runs on every order write rather than on load: self-repairing without
-     * ever rewriting config.yaml behind a user who is only reading the tree.
-     */
-    private pruneDeadOrderIds (): void {
-        const groups = this.config.store.groups
-        const profiles = this.config.store.profiles
-        // Guard against wiping every order map if the store is momentarily
-        // empty (mid-load, or a config that failed to parse): no groups means
-        // no evidence, not "nothing exists".
-        if (!groups?.length) {
-            return
-        }
-        const liveGroupIds = new Set<string>(groups.map((g: PartialProfileGroup<ProfileGroup>) => g.id))
-        const liveProfileIds = new Set<string>((profiles ?? []).map((p: PartialProfile<Profile>) => p.id).filter(Boolean))
-
-        // config.store holds the *user's* entries only. The tree also shows
-        // profiles contributed by providers (getProfileGroups() is called with
-        // includeNonUserGroup, which passes includeBuiltin down to
-        // getProfiles()) and the synthetic groups they are filed under —
-        // 'built-in' plus one per provider-declared group name. None of those
-        // exist in config.store, so judging liveness on it alone would call a
-        // builtin profile's position dead and reset it without a word.
-        // rawGroupsSnapshot is the same unfiltered snapshot deleteGroup() and
-        // rescueTargetGroupId() already consult.
-        for (const group of this.rawGroupsSnapshot) {
-            liveGroupIds.add(group.id)
-            for (const profile of group.profiles ?? []) {
-                if (profile.id) {
-                    liveProfileIds.add(profile.id)
-                }
-            }
-        }
-
-        // 'root' is the top level itself and 'ungrouped' is Tabby's synthetic
-        // catch-all — neither is a real group, both are legitimate keys.
-        const keptKey = (key: string): boolean => key === 'root' || key === 'ungrouped' || liveGroupIds.has(key)
-
-        // Returns a fresh object rather than mutating in place: the result is
-        // assigned back explicitly below, which is what actually makes the
-        // change persist (piège #23).
-        const prune = (order: Record<string, string[]>|undefined, liveValues: Set<string>): Record<string, string[]> => {
-            const pruned: Record<string, string[]> = {}
-            for (const [key, ids] of Object.entries(order ?? {})) {
-                if (keptKey(key)) {
-                    pruned[key] = ids.filter(id => liveValues.has(id))
-                }
-            }
-            return pruned
-        }
-
-        const sidebarPlus = this.config.store.sidebarPlus
-        if (!sidebarPlus) {
-            return
-        }
-        sidebarPlus.groupOrder = prune(sidebarPlus.groupOrder, liveGroupIds)
-        const workspaces: SidebarWorkspace[] = sidebarPlus.workspaces ?? []
-        for (const ws of workspaces) {
-            ws.groupOrder = prune(ws.groupOrder, liveGroupIds)
-            ws.profileOrder = prune(ws.profileOrder, liveProfileIds)
-        }
-        sidebarPlus.workspaces = workspaces
-    }
-
-    /**
-     * Drops every trace of an id that has just been deleted — the mirror image
-     * of migrateWorkspaceGroupId(), which carries those same traces over when
-     * an id *changes*. Same list, same consequence if one is forgotten, one
-     * difference: a leftover here costs nothing visible, it just accumulates.
-     *
-     * Done at the point of deletion rather than by sweeping the config against
-     * the live entries, which is what pruneDeadOrderIds() does for the order
-     * maps and what this deliberately does not copy. A sweep has to answer
-     * "does this id still exist?", and the honest answer needs the *unfiltered*
-     * snapshot — builtin profiles and their synthetic groups included, see the
-     * note in pruneDeadOrderIds(). Here the deleted id is known outright, so
-     * nothing has to be inferred and a favourite can never be dropped by
-     * mistake.
-     *
-     * Every workspace is visited, not only the active one: hiding and pinning
-     * are per-workspace, and the entry the user is not looking at is precisely
-     * the one nobody would clean up by hand.
-     */
-    private forgetDeletedId (kind: 'profile'|'group', id: string): void {
-        this.config.store.sidebarPlus ??= {}
-        const sidebarPlus = this.config.store.sidebarPlus
-        const without = (list: string[]|undefined): string[] => (list ?? []).filter(x => x !== id)
-
-        // Explicit reassignment on every write, here as everywhere else in this
-        // file: a nested in-place mutation is never picked up as a change to
-        // persist (piège #23).
-        if (kind === 'profile') {
-            sidebarPlus.favorites = without(sidebarPlus.favorites)
-        } else {
-            sidebarPlus.favoriteGroups = without(sidebarPlus.favoriteGroups)
-        }
-
-        const workspaces: SidebarWorkspace[] = sidebarPlus.workspaces ?? []
-        for (const ws of workspaces) {
-            if (kind === 'profile') {
-                ws.favorites = without(ws.favorites)
-                ws.hiddenProfileIds = without(ws.hiddenProfileIds)
-            } else {
-                ws.favoriteGroups = without(ws.favoriteGroups)
-                ws.hiddenGroupIds = without(ws.hiddenGroupIds)
-            }
-        }
-        sidebarPlus.workspaces = workspaces
-
-        // Attachments, variables and behaviour of that id — the library itself
-        // is deliberately untouched, see the service.
-        this.snippets.forget(id)
-        this.annotations.moveNote(id, null)
-        if (kind === 'profile') {
-            this.annotations.setTags(id, [])
-        }
-
-        if (kind === 'group') {
-            // Collapsed state lives in localStorage, not in config.yaml — same
-            // reasoning as in migrateWorkspaceGroupId(), and unreadable storage
-            // is not worth failing a deletion over.
-            try {
-                const collapsed = JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-                if (id in collapsed) {
-                    delete collapsed[id]
-                    window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(collapsed)
-                }
-            } catch {
-                // Nothing to clean if it cannot be read.
-            }
-        }
-
-        // Called *after* the entry is gone from config.store, so the id it has
-        // to collect actually reads as dead.
-        this.pruneDeadOrderIds()
-    }
-
     /** Sibling order is per-workspace — see persistProfileOrder() above for the same reasoning applied to groups. */
     private persistGroupOrder (parentGroupId: string|null, groups: PartialProfileGroup<CollapsableProfileGroup>[]): void {
         const key = parentGroupId ?? 'root'
         const orderedIds = groups.filter(g => g.editable).map(g => g.id)
         this.config.store.sidebarPlus ??= {}
-        this.pruneDeadOrderIds()
+        this.ids.pruneOrders()
         if (this.activeWorkspace) {
             this.activeWorkspace.groupOrder ??= {}
             this.activeWorkspace.groupOrder[key] = orderedIds
@@ -2506,116 +2365,15 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // state that referenced the old one must follow, or the move
         // silently drops it out of whatever hide/order state it had
         // everywhere (not just in the workspace the move was made from).
-        this.migrateWorkspaceGroupId(groupId, replacement.id)
+        this.ids.migrateGroup(groupId, replacement.id)
 
-        // No forgetDeletedId() after this one, unlike deleteGroup(): the
+        // No TreeIds.forget() after this one, unlike deleteGroup(): the
         // migration just above renamed every trace of the old id, so there is
         // nothing left of it to collect. Order matters — migrate, then delete.
         await this.profilesService.deleteProfileGroup((fullGroup ?? { id: groupId }) as PartialProfileGroup<ProfileGroup>)
         // Returned so the caller can persist the sibling order under the NEW
         // id — see reparentDraggedGroup().
         return replacement.id
-    }
-
-    /**
-     * Carries every trace of a group's id over to the one it was just given.
-     *
-     * Everything keyed by group id has to be listed here — a state left behind
-     * does not fail, it silently reverts to its default the next time the tree
-     * loads. `favoriteGroups` was the one missing: re-parenting a pinned folder
-     * dropped its star and left a dead id nobody ever collects, since
-     * `pruneDeadOrderIds()` only walks the order maps.
-     */
-    private migrateWorkspaceGroupId (oldId: string, newId: string): void {
-        this.config.store.sidebarPlus ??= {}
-        const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        for (const ws of workspaces) {
-            const hiddenIndex = ws.hiddenGroupIds.indexOf(oldId)
-            if (hiddenIndex !== -1) {
-                ws.hiddenGroupIds[hiddenIndex] = newId
-            }
-            const favoriteIndex = ws.favoriteGroups?.indexOf(oldId) ?? -1
-            if (favoriteIndex !== -1) {
-                ws.favoriteGroups[favoriteIndex] = newId
-            }
-            SidebarPlusTreeComponent.renameOrderKey(ws.groupOrder, oldId, newId)
-            // Profile ordering is also keyed by the owning folder id. Keep
-            // that key when a move recreates the folder under a new id.
-            if (ws.profileOrder?.[oldId]) {
-                ws.profileOrder[newId] = ws.profileOrder[oldId]
-                delete ws.profileOrder[oldId]
-            }
-        }
-        this.config.store.sidebarPlus.workspaces = workspaces
-
-        // The "Tous" workspace's own favorites, which live at the top level
-        // rather than in an entry of `workspaces`.
-        const favorites: string[] = this.config.store.sidebarPlus.favoriteGroups ?? []
-        const topLevelIndex = favorites.indexOf(oldId)
-        if (topLevelIndex !== -1) {
-            favorites[topLevelIndex] = newId
-            this.config.store.sidebarPlus.favoriteGroups = favorites
-        }
-
-        this.config.store.sidebarPlus.groupOrder ??= {}
-        SidebarPlusTreeComponent.renameOrderKey(this.config.store.sidebarPlus.groupOrder, oldId, newId)
-
-        // Snippet attachments, variables and behaviour, keyed by the folder's
-        // id. Forgotten here, dragging a folder into another would silently
-        // strip it of its snippets — and of every snippet its profiles
-        // inherited from it.
-        this.snippets.migrate(oldId, newId)
-        this.annotations.moveNote(oldId, newId)
-
-        // Collapsed state lives in localStorage, not in config.yaml — same
-        // reasoning, same consequence if forgotten: the folder came back
-        // expanded after every re-parenting.
-        try {
-            const collapsed = JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-            if (oldId in collapsed) {
-                collapsed[newId] = collapsed[oldId]
-                delete collapsed[oldId]
-                window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(collapsed)
-            }
-        } catch {
-            // Unreadable storage is not worth failing a move over.
-        }
-    }
-
-    /** Renames `oldId` to `newId` both as a value wherever it appears in a sibling order list, and as the map's own parent key (siblings ordered *under* that group). */
-    private static renameOrderKey (order: Record<string, string[]>|undefined, oldId: string, newId: string): void {
-        if (!order) {
-            return
-        }
-        for (const key of Object.keys(order)) {
-            const index = order[key].indexOf(oldId)
-            if (index !== -1) {
-                order[key][index] = newId
-            }
-        }
-        if (order[oldId]) {
-            order[newId] = order[oldId]
-            delete order[oldId]
-        }
-    }
-
-    /**
-     * True if `candidateId` is `ancestorId` itself or nested somewhere under
-     * it (used to block re-parenting a group into its own subtree). Walks
-     * `rawGroupsSnapshot` (workspace-*unfiltered*) rather than
-     * `profileGroups` — an ancestor chain that happens to pass through a
-     * group hidden in the active workspace would otherwise break the walk
-     * early and under-detect a genuine self/descendant cycle.
-     */
-    private isSelfOrDescendant (candidateId: string, ancestorId: string): boolean {
-        let current = this.rawGroupsSnapshot.find(g => g.id === candidateId)
-        while (current) {
-            if (current.id === ancestorId) {
-                return true
-            }
-            current = current.parentGroupId ? this.rawGroupsSnapshot.find(g => g.id === current!.parentGroupId) : undefined
-        }
-        return false
     }
 
 
@@ -2870,7 +2628,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /**
      * Move the new id to the top of its target sibling list across workspaces.
-     * Reparenting changes ids; migrateWorkspaceGroupId() has already mapped
+     * Reparenting changes ids; TreeIds.migrateGroup() has already mapped
      * references to the new id, but they still point to the *old* parent.
      * Filtering all order values avoids stale/duplicate placements.
      */
@@ -3744,7 +3502,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         await this.profilesService.deleteProfileGroup(group)
-        this.forgetDeletedId('group', group.id)
+        this.ids.forget('group', group.id)
         this.config.save()
         this.closeContextMenu()
     }
@@ -3757,7 +3515,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     async deleteProfile (profile: PartialProfile<Profile>): Promise<void> {
         await this.profilesService.deleteProfile(profile)
         if (profile.id) {
-            this.forgetDeletedId('profile', profile.id)
+            this.ids.forget('profile', profile.id)
         }
         await this.config.save()
         this.closeContextMenu()
