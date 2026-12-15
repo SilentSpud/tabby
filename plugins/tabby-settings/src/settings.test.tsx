@@ -838,6 +838,18 @@ describe('config sync', () => {
         expect((yaml.load(server.remote.content) as any).fakePart).toEqual(['local'])
     })
 
+    it('uploads the whole config over an empty synced copy with a part not synced', async () => {
+        const { injector, server, sync } = await startSyncing()
+        await editLocal(injector, doc => {
+            doc.terminal = { fontSize: 15 }
+            doc.configSync.parts = { ...doc.configSync.parts, hotkeys: false }
+        })
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        server.remote.content = ''
+        expect(await sync.upload()).toBe(true)
+        expect(yaml.load(server.remote.content)).toMatchObject({ terminal: { fontSize: 15 } })
+    })
+
     it('uploads the whole config when the server can\'t merge it', async () => {
         const { injector, server, sync } = await startSyncing()
         // Encrypted by another machine meanwhile, under the revision this one knows

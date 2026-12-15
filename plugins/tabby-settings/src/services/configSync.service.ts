@@ -330,7 +330,7 @@ export class ConfigSyncService {
         try {
             const data = await this.readConfigDataForSync()
             const remote = await this.getConfig(id)
-            const remoteData = yaml.load(remote.content) as any
+            const remoteData = parseDocument(remote.content)
             keepUnsyncedParts(data, remoteData, this.config.store.configSync.parts)
             await this.addPartsForUpload(data, remoteData)
             const content = serializeConfig(data)
