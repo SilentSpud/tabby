@@ -21,6 +21,8 @@ import { TerminalSpinner } from '../spinner'
 import { ClipboardWriteAnswer, ClipboardWriteGate, clipboardPreview } from '../clipboardWrite'
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
 import { StaleConfig } from './staleConfig'
+import { hotkeyInput, isInputHotkey } from './terminalHotkeys'
+import { TerminalMouse } from './terminalMouse'
 
 /** Progress reported via OSC 9;4 is removed if the program doesn't update it for this long */
 const REPORTED_PROGRESS_TIMEOUT = 15000
@@ -122,6 +124,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected recentInputs = ''
     private bellPlayer: HTMLAudioElement
     private staleConfig = new StaleConfig(() => this.configure(), () => this.visibility.value)
+    private mouse: TerminalMouse
     /** When the program last reported progress via OSC 9;4, which takes over from output-based detection */
     private progressReportedAt = 0
     /** Shown OSC 99 notifications by ID */
@@ -295,48 +298,31 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                         this.sendUserInput('\x03')
                     }
                     break
-                case 'previous-word':
-                    this.sendUserInput({
-                        [Platform.Windows]: '\x1b[1;5D',
-                        [Platform.macOS]: '\x1bb',
-                        [Platform.Linux]: '\x1bb',
-                    }[this.hostApp.platform])
-                    break
-                case 'next-word':
-                    this.sendUserInput({
-                        [Platform.Windows]: '\x1b[1;5C',
-                        [Platform.macOS]: '\x1bf',
-                        [Platform.Linux]: '\x1bf',
-                    }[this.hostApp.platform])
-                    break
-                case 'delete-line':
-                    this.sendUserInput('\x1bw')
-                    break
-                case 'delete-previous-word':
-                    this.sendUserInput('\u0017')
-                    break
-                case 'delete-next-word':
-                    this.sendUserInput({
-                        [Platform.Windows]: '\x1bd\x1b[3;5~',
-                        [Platform.macOS]: '\x1bd',
-                        [Platform.Linux]: '\x1bd',
-                    }[this.hostApp.platform])
-                    break
-                case 'insert-new-line':
-                    this.sendUserInput('\x1b\r')
-                    break
                 case 'scroll-up':
                     this.frontend?.scrollLines(-1)
                     break
                 case 'scroll-down':
                     this.frontend?.scrollLines(1)
                     break
+                default:
+                    if (isInputHotkey(hotkey)) {
+                        // The word motions have no Tabby Web sequence: that undefined goes on as before
+                        this.sendUserInput(hotkeyInput(hotkey, this.hostApp.platform)!)
+                    }
             }
         })
 
         this.bellPlayer = document.createElement('audio')
         this.bellPlayer.src = bellSound
         this.bellPlayer.preload = 'auto'
+        this.mouse = new TerminalMouse({
+            config: this.config,
+            cancelMultifocus: () => this.multifocus.cancel(),
+            paste: () => this.paste(),
+            rightMouseDown: event => this.handleRightMouseDown(event),
+            rightMouseUp: event => this.handleRightMouseUp(event),
+            sendInput: data => this.sendInput(data),
+        })
     }
 
     /**
@@ -784,7 +770,6 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     private rightMouseDownTime = 0
-    private rightClickLeftToApp = false
 
     protected async handleRightMouseDown (event: MouseEvent): Promise<void> {
         event.preventDefault()
@@ -850,62 +835,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.termContainerSubscriptions.subscribe(this.blurred$, () => this.frontend && (this.frontend.enableResizing = false))
 
         const frontend = this.frontend
-        this.termContainerSubscriptions.subscribe(frontend.mouseEvent$, event => {
-            if (event.type === 'mousedown') {
-                if (event.which === 1) {
-                    this.multifocus.cancel()
-                }
-                if (event.which === 2) {
-                    if (this.config.store.terminal.pasteOnMiddleClick) {
-                        this.paste()
-                    }
-                    event.preventDefault()
-                    event.stopPropagation()
-                    return
-                }
-                if (event.which === 3 || event.which === 1 && event.ctrlKey) {
-                    // Right-click is off and the app tracks the mouse: xterm has reported
-                    // the press and listens for the release on `document`, so leave both
-                    // events alone. Decided on the press, as the app may change modes in response.
-                    this.rightClickLeftToApp = this.config.store.terminal.rightClick === 'off' && frontend.isMouseTrackingActive()
-                    if (!this.rightClickLeftToApp) {
-                        this.handleRightMouseDown(event)
-                    }
-                    return
-                }
-            }
-            if (event.type === 'mouseup') {
-                if (event.which === 2) {
-                    // WebKitGTK pastes the primary selection on the release unless it's cancelled,
-                    // on top of the paste above. Left alone, that native paste is the OS behaviour.
-                    if (this.config.store.terminal.pasteOnMiddleClick) {
-                        event.preventDefault()
-                    }
-                    return
-                }
-                if (event.which === 3 || event.which === 1 && event.ctrlKey) {
-                    if (!this.rightClickLeftToApp) {
-                        this.handleRightMouseUp(event)
-                    }
-                    return
-                }
-            }
-            if (event.type === 'mousewheel') {
-                let wheelDeltaY = 0
-
-                if ('wheelDeltaY' in event) {
-                    wheelDeltaY = (event as unknown as WheelEvent)['wheelDeltaY']
-                } else {
-                    wheelDeltaY = (event as unknown as WheelEvent).deltaY
-                }
-
-                if (event.altKey) {
-                    event.preventDefault()
-                    const delta = Math.round(wheelDeltaY / 50)
-                    this.sendInput((delta > 0 ? '\u001bOA' : '\u001bOB').repeat(Math.abs(delta)))
-                }
-            }
-        })
+        this.termContainerSubscriptions.subscribe(frontend.mouseEvent$, event => this.mouse.handle(event, frontend))
 
         this.termContainerSubscriptions.subscribe(this.frontend.input$, data => {
             this.sendUserInput(data)
