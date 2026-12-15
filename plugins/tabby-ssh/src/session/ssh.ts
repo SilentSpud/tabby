@@ -1,6 +1,6 @@
 import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
-import { _, Injector, ModalService, Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, randomBytes, stringToBytes } from 'tabby-core'
+import { _, Injector, ModalService, Backend, ConfigService, FileProvidersService, NotificationsService, PromptModal, PromptModalProps, PromptResult, LogService, Logger, TranslateService, Platform, HostAppService, bytesToBase64, bytesToHex, bytesToString, randomBytes } from 'tabby-core'
 import { Subject, Observable } from 'rxjs'
 import { HostKeyPromptModal, HostKeyPromptModalProps } from '../components/hostKeyPromptModal.component'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -16,12 +16,11 @@ import { supportedAlgorithms } from '../algorithms'
 import { preferredAlgorithmList } from '../algorithmPreferences'
 import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from '../russh'
-import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 import { parseProxyCommand } from './proxyCommand'
-import { SecondaryVerificationService, isOtpPrompt, targetForProfile } from 'tabby-terminal'
-import { planKeyboardInteractiveAnswers, refreshPrefilledCodes } from './keyboardInteractiveAnswers'
+import { SecondaryVerificationService } from 'tabby-terminal'
 import { sanitizeServerText } from '../serverText'
 import { resolveAgentSpec } from './agentSpec'
+import { KeyboardInteractivePrompt, AuthMethod, SSHAuthContext, SSHLogin, addStoredPassword, loadPrivateKeyWithPassphrase, planAuthMethods } from './sshAuth'
 
 async function digest (algorithm: 'SHA-256'|'SHA-512', data: Uint8Array): Promise<Uint8Array> {
     return new Uint8Array(await crypto.subtle.digest(algorithm, data as BufferSource))
@@ -35,85 +34,8 @@ export interface SSHSessionTransferState {
     forwardedPorts: ForwardedPortConfig[]
 }
 
-export interface Prompt {
-    prompt: string
-    echo?: boolean
-}
-
-type AuthMethod = {
-    type: 'none'|'prompt-password'|'hostbased'
-} | {
-    type: 'keyboard-interactive',
-    /** Answers password prompts without showing them, once per login (like the `password` method would) */
-    savedPassword?: string
-    /** The password was typed for the `password` method moments ago, rather than saved */
-    typedPassword?: boolean
-} | {
-    type: 'saved-password',
-    password: string
-} | {
-    type: 'publickey'
-    name: string
-    contents: Uint8Array
-} | ({
-    type: 'agent',
-    publicKey?: russh.SshPublicKey
-} & ({
-    kind: 'unix-socket',
-    path: string
-} | {
-    kind: 'named-pipe',
-    path: string
-} | {
-    kind: 'pageant',
-}))
-
-function sshAuthTypeForMethod (m: AuthMethod): string {
-    switch (m.type) {
-        case 'none': return 'none'
-        case 'hostbased': return 'hostbased'
-        case 'prompt-password': return 'password'
-        case 'saved-password': return 'password'
-        case 'keyboard-interactive': return 'keyboard-interactive'
-        case 'publickey': return 'publickey'
-        case 'agent': return 'publickey'
-    }
-}
-
-export class KeyboardInteractivePrompt {
-    readonly responses: string[] = []
-
-    private _resolve: (value: string[]) => void
-    private _reject: (reason: any) => void
-    readonly promise = new Promise<string[]>((resolve, reject) => {
-        this._resolve = resolve
-        this._reject = reject
-    })
-
-    constructor (
-        public name: string,
-        public instruction: string,
-        public prompts: Prompt[],
-    ) {
-        this.responses = new Array(this.prompts.length).fill('')
-    }
-
-    isAPasswordPrompt (index: number): boolean {
-        return !this.isAnOtpPrompt(index) && this.prompts[index].prompt.toLowerCase().includes('password') && !this.prompts[index].echo
-    }
-
-    isAnOtpPrompt (index: number): boolean {
-        return isOtpPrompt(this.prompts[index].prompt)
-    }
-
-    respond (): void {
-        this._resolve(this.responses)
-    }
-
-    reject (): void {
-        this._reject(new Error('Keyboard-interactive auth rejected'))
-    }
-}
+export { KeyboardInteractivePrompt } from './sshAuth'
+export type { Prompt } from './sshAuth'
 
 export class SSHSession {
     shell?: russh.Channel
@@ -186,134 +108,20 @@ export class SSHSession {
         })
     }
 
-    private addPublicKeyAuthMethod (name: string, contents: Uint8Array) {
-        this.allAuthMethods.push({
-            type: 'publickey',
-            name,
-            contents,
-        })
-    }
-
     /** In tabby-web: the SSH client runs in the page (WebAssembly), with no local machine to reach */
     private get isWeb (): boolean {
         return this.hostApp.platform === Platform.Web
     }
 
     async init (): Promise<void> {
-        this.allAuthMethods = [{ type: 'none' }]
-        if (this.isWeb && this.profile.options.auth === 'agent') {
-            this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ' Agent authentication is not available in the browser')
-        }
-        if (!this.isWeb && (!this.profile.options.auth || this.profile.options.auth === 'agent')) {
-            const spec = await this.getAgentConnectionSpec()
-            if (!spec) {
-                // getAgentConnectionSpec() already emitted a detailed reason.
-            } else {
-                const selected = this.profile.options.auth === 'agent' ? this.profile.options.agentPublicKey : null
-                if (selected) {
-                    try {
-                        this.allAuthMethods.push({ type: 'agent', ...spec, publicKey: russh.parsePublicKey(selected) } as AuthMethod)
-                    } catch (error) {
-                        this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` The selected agent key is invalid: ${error}`)
-                    }
-                }
-                if (!selected || !this.profile.options.agentIdentitiesOnly) {
-                    // If user configured specific private keys, try to load their corresponding
-                    // .pub files and use them first for agent-identity authentication
-                    if (this.profile.options.privateKeys.length) {
-                        for (let pk of this.profile.options.privateKeys) {
-                            pk = pk.replace('%h', this.profile.options.host)
-                            pk = pk.replace('%r', this.profile.options.user)
-
-                            // Try to load as public key file
-                            let pubKeyPath = pk
-                            if (!pk.endsWith('.pub')) {
-                                pubKeyPath = pk + '.pub'
-                            }
-
-                            try {
-                                const pubKeyContent = await this.fileProviders.retrieveFile(pubKeyPath)
-                                const publicKey = russh.parsePublicKey(bytesToString(pubKeyContent))
-                                this.allAuthMethods.push({
-                                    type: 'agent',
-                                    ...spec,
-                                    publicKey,
-                                } as AuthMethod)
-                                this.emitServiceMessage(`Loaded public key for agent auth: ${pubKeyPath}`)
-                            } catch (error) {
-                                // Not a public key file or doesn't exist, skip
-                                this.emitServiceMessage(
-                                    `Could not load public key for agent auth from ${pubKeyPath}: ${error}. ` +
-                                    `Agent-identity authentication will not be attempted for this key.`,
-                                )
-                            }
-                        }
-                    }
-
-                    // Fallback agent auth that tries all keys
-                    this.allAuthMethods.push({
-                        type: 'agent',
-                        ...spec,
-                    })
-                }
-            }
-        }
-
-        if (!this.profile.options.auth || this.profile.options.auth === 'publicKey') {
-            if (this.profile.options.privateKeys.length) {
-                for (let pk of this.profile.options.privateKeys) {
-                    let contents: Uint8Array
-                    pk = pk.replace('%h', this.profile.options.host)
-                    pk = pk.replace('%r', this.profile.options.user)
-                    try {
-                        contents = await this.fileProviders.retrieveFile(pk)
-                    } catch (error) {
-                        this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Could not load private key ${pk}: ${error}`)
-                        continue
-                    }
-
-                    // If the file parses as a public key, it was likely a .pub file
-                    // mistakenly configured in the privateKeys list. In that case,
-                    // skip it here and warn the user instead of treating it as a
-                    // private key.
-                    try {
-                        russh.parsePublicKey(bytesToString(contents))
-                        this.emitServiceMessage(
-                            colors.bgYellow.yellow.black(' ! ') +
-                            ` Expected a private key, but ${pk} appears to be a public key. Skipping it for private key authentication.`,
-                        )
-                        continue
-                    } catch {
-                        // Not a valid public key; treat the file contents as a private key below.
-                    }
-
-                    this.addPublicKeyAuthMethod(pk, contents)
-                }
-            } else {
-                for (const importer of this.privateKeyImporters) {
-                    for (const [name, contents] of await importer.getKeys()) {
-                        this.addPublicKeyAuthMethod(name, contents)
-                    }
-                }
-            }
-        }
-        if (!this.profile.options.auth || this.profile.options.auth === 'password') {
-            if (typeof this.profile.options.password === 'string') {
-                this.allAuthMethods.push({ type: 'saved-password', password: this.profile.options.password })
-            }
-        }
-        // Password profiles get keyboard-interactive too: PAM servers ask for the password (and any
-        // one-time code) there, and the plain `password` method can't carry the second factor
-        if (!this.profile.options.auth || this.profile.options.auth === 'keyboardInteractive' || this.profile.options.auth === 'password') {
-            if (typeof this.profile.options.password === 'string') {
-                this.allAuthMethods.push({ type: 'keyboard-interactive', savedPassword: this.profile.options.password })
-            }
-            this.allAuthMethods.push({ type: 'keyboard-interactive' })
-        }
-        if (!this.profile.options.auth || this.profile.options.auth === 'password') {
-            this.allAuthMethods.push({ type: 'prompt-password' })
-        }
-        this.allAuthMethods.push({ type: 'hostbased' })
+        this.allAuthMethods = await planAuthMethods({
+            profile: this.profile,
+            isWeb: this.isWeb,
+            getAgentConnectionSpec: () => this.getAgentConnectionSpec(),
+            retrieveFile: path => this.fileProviders.retrieveFile(path),
+            privateKeyImporters: this.privateKeyImporters,
+            emitServiceMessage: msg => this.emitServiceMessage(msg),
+        })
     }
 
     private async populateStoredPasswordsForResolvedUsername (): Promise<void> {
@@ -325,27 +133,7 @@ export class SSHSession {
         if (storedPassword == null) {
             return
         }
-
-        if (!this.profile.options.auth || this.profile.options.auth === 'password') {
-            const hasSavedPassword = this.allAuthMethods.some(method => method.type === 'saved-password' && method.password === storedPassword)
-            if (!hasSavedPassword) {
-                const promptIndex = this.allAuthMethods.findIndex(method => method.type === 'prompt-password')
-                const insertIndex = promptIndex >= 0 ? promptIndex : this.allAuthMethods.length
-                this.allAuthMethods.splice(insertIndex, 0, { type: 'saved-password', password: storedPassword })
-            }
-        }
-
-        if (!this.profile.options.auth || this.profile.options.auth === 'keyboardInteractive' || this.profile.options.auth === 'password') {
-            const existingSaved = this.allAuthMethods.find(method => method.type === 'keyboard-interactive' && method.savedPassword === storedPassword)
-            if (!existingSaved) {
-                const updatable = this.allAuthMethods.find(method => method.type === 'keyboard-interactive' && method.savedPassword === undefined)
-                if (updatable && updatable.type === 'keyboard-interactive') {
-                    updatable.savedPassword = storedPassword
-                } else {
-                    this.allAuthMethods.push({ type: 'keyboard-interactive', savedPassword: storedPassword })
-                }
-            }
-        }
+        addStoredPassword(this.allAuthMethods, this.profile, storedPassword)
     }
 
     private environment: Promise<Record<string, string>>|null = null
@@ -803,202 +591,26 @@ export class SSHSession {
         if (noneResult instanceof russh.AuthenticatedSSHClient) {
             return noneResult
         }
+        return new SSHLogin(this.ssh, this.authContext(this.authUsername), noneResult).run()
+    }
 
-        let remainingMethods = [...this.allAuthMethods]
-        let methodsLeft = noneResult.remainingMethods
-        // The password last sent with the `password` method, offered again to keyboard-interactive
-        let lastPassword: string|null = null
-        let passwordFallbackAdded = false
-        // Each rule and the saved password answer automatically once per login, so a wrong one can't loop
-        const verification = this.secondaryVerification.createSession()
-        let passwordAnsweredAutomatically = false
-
-        const updateAuthPlan = (failure: russh.AuthFailure) => {
-            const plan = updateAuthPlanAfterFailure(
-                remainingMethods,
-                failure,
-                sshAuthTypeForMethod,
-                (authType, partialSuccess): AuthMethod|null => {
-                    if (authType !== 'keyboard-interactive') {
-                        return null
-                    }
-                    if (partialSuccess) {
-                        return { type: 'keyboard-interactive' }
-                    }
-                    // PAM servers reject a password that needs a one-time code too, then take both over k-i
-                    if (lastPassword != null && !passwordFallbackAdded) {
-                        passwordFallbackAdded = true
-                        this.emitServiceMessage(this.translate.instant(_('Password rejected, trying keyboard-interactive')))
-                        return { type: 'keyboard-interactive', savedPassword: lastPassword, typedPassword: true }
-                    }
-                    return null
-                },
-            )
-            remainingMethods = plan.remainingMethods
-            if (plan.allowedMethods.length) {
-                methodsLeft = plan.allowedMethods
-            }
+    private authContext (username: string): SSHAuthContext {
+        return {
+            profile: this.profile,
+            username,
+            methods: this.allAuthMethods,
+            passwordStorage: this.passwordStorage,
+            modals: this.modals,
+            translate: this.translate,
+            secondaryVerification: this.secondaryVerification,
+            willDestroy$: this.willDestroy$,
+            isDisconnected: () => this.previouslyDisconnected,
+            assertNotDestroyed: () => this.assertNotDestroyed(),
+            emitServiceMessage: msg => this.emitServiceMessage(msg),
+            emitKeyboardInteractivePrompt: prompt => this.emitKeyboardInteractivePrompt(prompt),
+            loadPrivateKey: (name, contents) => this.loadPrivateKey(name, contents),
+            rememberPassword: password => { this.savedPassword = password },
         }
-
-        while (true) {
-            let method = selectNextAuthMethod(remainingMethods, methodsLeft, sshAuthTypeForMethod)
-            // Like OpenSSH, keyboard-interactive goes before password when the server takes both: with
-            // PAM, a failed password attempt can make the server drop the connection after the code
-            if (method && sshAuthTypeForMethod(method) === 'password' && methodsLeft.includes('keyboard-interactive')) {
-                method = remainingMethods.find(m => m.type === 'keyboard-interactive') ?? method
-            }
-
-            // A server that hangs up has rejected the login, even though that destroys the session too
-            if (!this.previouslyDisconnected) {
-                this.assertNotDestroyed()
-            }
-            if (this.previouslyDisconnected || !method) {
-                return null
-            }
-
-            remainingMethods = remainingMethods.filter(x => x !== method)
-
-            if (method.type === 'saved-password') {
-                this.emitServiceMessage(this.translate.instant('Using saved password'))
-                lastPassword = method.password
-                const result = await this.ssh.authenticateWithPassword(this.authUsername, method.password)
-                if (result instanceof russh.AuthenticatedSSHClient) {
-                    return result
-                }
-                updateAuthPlan(result)
-            }
-            if (method.type === 'prompt-password') {
-                const prefilledPassword = await this.passwordStorage.loadPassword(this.profile, this.authUsername)
-                const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
-                    prompt: `Password for ${this.authUsername}@${this.profile.options.host}`,
-                    password: true,
-                    showRememberCheckbox: true,
-                    value: prefilledPassword ?? undefined,
-                })
-
-                try {
-                    const promptResult = await modal.result.catch(() => null)
-                    this.assertNotDestroyed()
-                    if (promptResult) {
-                        if (promptResult.remember) {
-                            this.savedPassword = promptResult.value
-                        }
-                        lastPassword = promptResult.value
-                        const result = await this.ssh.authenticateWithPassword(this.authUsername, promptResult.value)
-                        if (result instanceof russh.AuthenticatedSSHClient) {
-                            return result
-                        }
-                        updateAuthPlan(result)
-                    } else {
-                        continue
-                    }
-                } catch {
-                    continue
-                }
-            }
-            if (method.type === 'publickey') {
-                try {
-                    const key = await this.loadPrivateKey(method.name, method.contents)
-                    this.emitServiceMessage(`Trying private key: ${method.name}`)
-                    const result = await this.ssh.authenticateWithKeyPair(this.authUsername, key, null)
-                    if (result instanceof russh.AuthenticatedSSHClient) {
-                        return result
-                    }
-                    updateAuthPlan(result)
-                } catch (e) {
-                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Failed to load private key ${method.name}: ${e}`)
-                    continue
-                }
-            }
-            if (method.type === 'keyboard-interactive') {
-                let state: russh.AuthenticatedSSHClient|russh.KeyboardInteractiveAuthenticationState = await this.ssh.startKeyboardInteractiveAuthentication(this.authUsername)
-
-                while (true) {
-                    if (!this.previouslyDisconnected) {
-                        this.assertNotDestroyed()
-                    }
-                    if (state.state === 'failure') {
-                        updateAuthPlan(state)
-                        break
-                    }
-
-                    const prompts = state.prompts()
-
-                    let responses: string[] = []
-                    // OpenSSH can send a k-i request without prompts
-                    // just respond ok to it
-                    if (prompts.length > 0) {
-                        const prompt = new KeyboardInteractivePrompt(
-                            state.name,
-                            state.instructions,
-                            state.prompts(),
-                        )
-
-                        const target = targetForProfile(this.profile, this.authUsername)
-                        const plan = await planKeyboardInteractiveAnswers(
-                            prompt.prompts.map((p, i) => ({ prompt: p.prompt, echo: p.echo, isPassword: prompt.isAPasswordPrompt(i) })),
-                            {
-                                findRule: text => verification.find(text, 'keyboard-interactive', target),
-                                answer: rule => this.secondaryVerification.answer(rule, target),
-                                savedPassword: method.savedPassword ?? null,
-                                passwordAnswered: passwordAnsweredAutomatically,
-                            },
-                        )
-                        plan.responses.forEach((r, i) => { prompt.responses[i] = r })
-
-                        if (plan.automatic) {
-                            prompt.prompts.forEach((p, i) => {
-                                const source = plan.sources[i]!
-                                let how: string
-                                if (source.kind === 'rule') {
-                                    verification.markFired(source.rule)
-                                    how = this.translate.instant(_('(answered by the rule "{rule}")'), { rule: this.secondaryVerification.displayName(source.rule) })
-                                } else {
-                                    passwordAnsweredAutomatically = true
-                                    how = this.translate.instant(method.typedPassword ? _('(the password sent above)') : _('(saved password)'))
-                                }
-                                this.emitServiceMessage(`${sanitizeServerText(p.prompt.trim())} ${how}`)
-                            })
-                            responses = [...plan.responses]
-                        } else {
-                            this.emitKeyboardInteractivePrompt(prompt)
-
-                            // Nobody answers once the session is destroyed. `complete` also fires if it already is.
-                            const destroySubscription = this.willDestroy$.subscribe({ complete: () => prompt.reject() })
-                            try {
-                                responses = await prompt.promise
-                            } catch {
-                                break // this loop
-                            } finally {
-                                destroySubscription.unsubscribe()
-                            }
-                            // The panel may have sat open past a code's period
-                            responses = await refreshPrefilledCodes(plan, responses)
-                        }
-                    }
-
-                    state = await this.ssh.continueKeyboardInteractiveAuthentication(responses)
-
-                    if (state instanceof russh.AuthenticatedSSHClient) {
-                        return state
-                    }
-                }
-            }
-            if (method.type === 'agent') {
-                try {
-                    const result = method.publicKey ? await this.ssh.authenticateWithAgentIdentity(this.authUsername, method, method.publicKey) : await this.ssh.authenticateWithAgent(this.authUsername, method)
-                    if (result instanceof russh.AuthenticatedSSHClient) {
-                        return result
-                    }
-                    updateAuthPlan(result)
-                } catch (e) {
-                    const identitySuffix = method.publicKey ? ` with identity ${method.publicKey.fingerprint()}` : ''
-                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Failed to authenticate using agent${identitySuffix}: ${e}`)
-                    continue
-                }
-            }
-        }
-        return null
     }
 
     async destroy (): Promise<void> {
@@ -1072,49 +684,11 @@ export class SSHSession {
     }
 
     async loadPrivateKeyWithPassphraseMaybe (privateKey: string): Promise<russh.KeyPair> {
-        const keyHash = bytesToHex(await digest('SHA-512', stringToBytes(privateKey)))
-
-        privateKey = privateKey.replaceAll('EC PRIVATE KEY', 'PRIVATE KEY')
-
-        let triedSavedPassphrase = false
-        let passphrase: string|null = null
-        while (true) {
-            try {
-                return await russh.KeyPair.parse(privateKey, passphrase ?? undefined)
-            } catch (e) {
-                if (!triedSavedPassphrase) {
-                    passphrase = await this.passwordStorage.loadPrivateKeyPassword(keyHash)
-                    triedSavedPassphrase = true
-                    continue
-                }
-                if ([
-                    'Error: Keys(KeyIsEncrypted)',
-                    'Error: Keys(SshKey(Ppk(Encrypted)))',
-                    'Error: Keys(SshKey(Ppk(IncorrectMac)))',
-                    'Error: Keys(SshKey(Crypto))',
-                ].includes(e.toString())) {
-                    await this.passwordStorage.deletePrivateKeyPassword(keyHash)
-
-                    const modal = this.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
-                        prompt: 'Private key passphrase',
-                        password: true,
-                        showRememberCheckbox: true,
-                    })
-
-                    const result = await modal.result.catch(() => {
-                        throw new Error('Passphrase prompt cancelled')
-                    })
-
-                    passphrase = result?.value ?? null
-                    if (passphrase && result?.remember) {
-                        this.passwordStorage.savePrivateKeyPassword(keyHash, passphrase)
-                    }
-                } else {
-                    this.notifications.error('Could not read the private key', e.toString())
-                    throw e
-                }
-            }
-        }
+        return loadPrivateKeyWithPassphrase(privateKey, {
+            passwordStorage: this.passwordStorage,
+            modals: this.modals,
+            notifications: this.notifications,
+        })
     }
 
     ref (): void {
