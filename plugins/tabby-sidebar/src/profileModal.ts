@@ -1,4 +1,5 @@
 import type { ModalRef, ModalService, PartialProfile, Profile, ProfileProvider } from 'tabby-core'
+import { _ } from 'tabby-core'
 import { editProfileModalComponent } from './host'
 
 /**
@@ -18,9 +19,9 @@ export type ProfileModalVerdict = 'ok' | 'missing'
  *
  * This module has no injector access, so what is exported is the message
  * KEY — the English source string, doubling as the i18n table key — not a
- * translated string. The call sites run it through `i18n.t()`.
+ * translated string. The call sites run it through `translate.instant()`.
  */
-export const PROFILE_MODAL_UNAVAILABLE = 'The Tabby profile window has changed — profile creation and editing are unavailable in this version'
+export const PROFILE_MODAL_UNAVAILABLE = _('The Tabby profile window has changed — profile creation and editing are unavailable in this version')
 
 export function checkProfileModalInputs (): ProfileModalVerdict {
     return typeof editProfileModalComponent() === 'function' ? 'ok' : 'missing'

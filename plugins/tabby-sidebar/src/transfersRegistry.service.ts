@@ -1,8 +1,7 @@
 import { filesize } from 'filesize'
-import { EventEmitter, Injectable, ConfigService, FileDownload, FileTransfer, PlatformService } from 'tabby-core'
+import { EventEmitter, Injectable, ConfigService, FileDownload, FileTransfer, PlatformService, TranslateService } from 'tabby-core'
 import { ReactiveController } from './reactive'
 import { changeZone } from './zone'
-import { SidebarPlusI18nService } from './i18n'
 
 export type TransferDirection = 'up'|'down'
 /**
@@ -193,7 +192,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
     constructor (
         platform: PlatformService,
         private config: ConfigService,
-        private i18n: SidebarPlusI18nService,
+        private translate: TranslateService,
     ) {
         super()
         platform.fileTransferStarted$.subscribe(transfer => this.track(transfer))
@@ -318,7 +317,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
             parts.push(entry.remotePath)
         }
         if (entry.sessionLabel) {
-            parts.push(this.i18n.t('Session: {label}', { label: entry.sessionLabel }))
+            parts.push(this.translate.instant('Session: {label}', { label: entry.sessionLabel }))
         }
         return parts.join('\n')
     }
@@ -391,25 +390,25 @@ export class SidebarPlusTransfersService extends ReactiveController {
         // A failure outranks the plain total even when nothing is running: it is
         // the one state the user has to know about without opening the list.
         this.summary = active > 0
-            ? this.i18n.t('{count} running', { count: active })
+            ? this.translate.instant('{count} running', { count: active })
             : failed > 0
-                ? this.i18n.t('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed })
+                ? this.translate.instant('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed })
                 : String(this.entries.length)
         const parts: string[] = []
         if (active > 0) {
-            parts.push(this.i18n.t('{count} running', { count: active }))
+            parts.push(this.translate.instant('{count} running', { count: active }))
         }
         if (done > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# finished} other {# finished}}', { count: done }))
+            parts.push(this.translate.instant('{count, plural, one {# finished} other {# finished}}', { count: done }))
         }
         if (cancelled > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# cancelled} other {# cancelled}}', { count: cancelled }))
+            parts.push(this.translate.instant('{count, plural, one {# cancelled} other {# cancelled}}', { count: cancelled }))
         }
         if (failed - unsound > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed - unsound }))
+            parts.push(this.translate.instant('{count, plural, one {# interrupted} other {# interrupted}}', { count: failed - unsound }))
         }
         if (unsound > 0) {
-            parts.push(this.i18n.t('{count, plural, one {# incomplete at destination} other {# incomplete at destination}}', { count: unsound }))
+            parts.push(this.translate.instant('{count, plural, one {# incomplete at destination} other {# incomplete at destination}}', { count: unsound }))
         }
         this.summaryTitle = parts.join(', ')
     }

@@ -3,7 +3,6 @@ import { createSignal, For, Show, createStore, snapshot } from 'solid-js'
 import { Button, ConfigService, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, NotificationsService, NumberInput, Separator, PartialProfile, Profile, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { ForwardedPortConfig, PortForwardType } from '../host'
 import { formatTunnel } from '../tunnels'
-import { SidebarPlusI18nService } from '../i18n'
 
 /**
  * The tunnel form's working copy. Ports are nullable here where
@@ -54,7 +53,6 @@ export function TunnelsModal (props: TunnelsModalProps) {
     const profilesService = useService(ProfilesService)
     const config = useService(ConfigService)
     const notifications = useService(NotificationsService)
-    const i18n = useService(SidebarPlusI18nService)
     const t = useTranslate()
 
     const [draft, setDraft] = createStore<TunnelDraft>(emptyTunnel())
@@ -74,12 +72,12 @@ export function TunnelsModal (props: TunnelsModalProps) {
 
     const tunnelHint = () => {
         if (draft.type === PortForwardType.Remote) {
-            return i18n.t('Listens on the remote server. The destination is resolved from your PC.')
+            return t('Listens on the remote server. The destination is resolved from your PC.')
         }
         if (draft.type === PortForwardType.Dynamic) {
-            return i18n.t('Opens a SOCKS proxy on your PC, with no fixed destination.')
+            return t('Opens a SOCKS proxy on your PC, with no fixed destination.')
         }
-        return i18n.t('Listens on your PC. The destination is resolved from the server, so "localhost" there means the server.')
+        return t('Listens on your PC. The destination is resolved from the server, so "localhost" there means the server.')
     }
 
     const resetDraft = () => setDraft(d => { Object.assign(d, emptyTunnel()) })
@@ -118,11 +116,11 @@ export function TunnelsModal (props: TunnelsModalProps) {
         const d = snapshot(draft)
         const dynamic = d.type === PortForwardType.Dynamic
         if (!d.port) {
-            setError(i18n.t('Enter a listening port.'))
+            setError(t('Enter a listening port.'))
             return
         }
         if (!dynamic && (!d.targetAddress || !d.targetPort)) {
-            setError(i18n.t('Enter the destination host and port.'))
+            setError(t('Enter the destination host and port.'))
             return
         }
         setError(null)
@@ -149,10 +147,10 @@ export function TunnelsModal (props: TunnelsModalProps) {
         setEditing(null)
         if (props.hasLiveSession?.()) {
             notifications.info(
-                wasEditing ? i18n.t('Tunnel updated') : i18n.t('Tunnel saved'),
+                wasEditing ? t('Tunnel updated') : t('Tunnel saved'),
                 wasEditing
-                    ? i18n.t('The current session keeps the old one until it is relaunched.')
-                    : i18n.t('It will be mounted at the next launch of this session.'),
+                    ? t('The current session keeps the old one until it is relaunched.')
+                    : t('It will be mounted at the next launch of this session.'),
             )
         }
     }
@@ -160,7 +158,7 @@ export function TunnelsModal (props: TunnelsModalProps) {
     const removeProfileTunnel = async (index: number) => {
         const target = profileTunnels()[index]
         if (target && isLive(target)) {
-            setError(i18n.t('This tunnel is mounted on the current session. Close the session to be able to delete it.'))
+            setError(t('This tunnel is mounted on the current session. Close the session to be able to delete it.'))
             return
         }
         const options = (props.profile.options ??= {}) as { forwardedPorts?: ForwardedPortConfig[] }

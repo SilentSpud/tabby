@@ -29,6 +29,7 @@ import {
     SplitTabComponent,
     TAB_COLORS,
     TabsService,
+    TranslateService,
 } from 'tabby-core'
 import { BaseTerminalTabComponent, ForwardedPortConfig, PortForwardType, SSHTabComponent, SSHTunnelSessionsService } from '../host'
 import type { SSHSession } from '../host'
@@ -52,7 +53,6 @@ import { CdkDragDrop } from './dragDrop'
  */
 type LiveForward = NonNullable<SSHTabComponent['sshSession']>['forwardedPorts'][number]
 import { SidebarSnippet, SidebarWorkspace } from '../configProvider'
-import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { COLLAPSE_SIDEBAR_HOTKEY, FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } from '../hotkeys'
@@ -513,7 +513,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         private injector: Injector,
         private transfers: SidebarPlusTransfersService,
-        private i18n: SidebarPlusI18nService,
+        private translate: TranslateService,
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: any,
     ) {
         super()
@@ -524,11 +524,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /**
      * Translates a `{ message, params }` handed back by a module with no
      * injector access of its own — `profileModal.ts`, `groupShare.ts`,
-     * `workspaceShare.ts`, `svgSanitizer.ts` — at the one place that holds
-     * `this.i18n`.
+     * `workspaceShare.ts`, `svgSanitizer.ts` —, where it is shown.
      */
     private tMsg (msg: TranslatableMessage): string {
-        return this.i18n.t(msg.message, msg.params)
+        return this.translate.instant(msg.message, msg.params)
     }
 
     /**
@@ -1140,8 +1139,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         this.variableNoticesShown.add(key)
         this.notices.notice(
-            this.i18n.t('Variables to fill in on "{name}"', { name: profile.name }),
-            this.i18n.t('{detail}: right-click the profile, "Snippets", then the snippet settings button.', { detail }),
+            this.translate.instant('Variables to fill in on "{name}"', { name: profile.name }),
+            this.translate.instant('{detail}: right-click the profile, "Snippets", then the snippet settings button.', { detail }),
         )
     }
 
@@ -1205,7 +1204,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
         const profiles = group.profiles ?? []
         if (!profiles.length) {
-            this.notifications.notice(this.i18n.t('This folder contains no profile to launch'))
+            this.notifications.notice(this.translate.instant('This folder contains no profile to launch'))
             return
         }
         await Promise.all(profiles.map(profile => this.launchProfile(profile)))
@@ -1505,7 +1504,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             {
                 id: 'search',
                 editable: false,
-                name: this.i18n.t('Filter results'),
+                name: this.translate.instant('Filter results'),
                 icon: 'nf nf-fa-magnifying_glass',
                 profiles: matches,
             },
@@ -1715,12 +1714,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     async importWorkspaceFromClipboard (): Promise<void> {
         const { payload, error } = parseWorkspacePayload(await this.platform.readClipboard())
         if (!payload) {
-            this.notices.error(error ? this.tMsg(error) : this.i18n.t('The clipboard does not hold an exported workspace.'))
+            this.notices.error(error ? this.tMsg(error) : this.translate.instant('The clipboard does not hold an exported workspace.'))
             return
         }
         this.config.store.sidebarPlus ??= {}
         const workspaces: SidebarWorkspace[] = this.config.store.sidebarPlus.workspaces ?? []
-        const name = uniqueWorkspaceName(payload.workspace.name?.trim() || this.i18n.t('Imported workspace'), workspaces.map(w => w.name))
+        const name = uniqueWorkspaceName(payload.workspace.name?.trim() || this.translate.instant('Imported workspace'), workspaces.map(w => w.name))
         const created: SidebarWorkspace = {
             id: generateWorkspaceId(),
             name,
@@ -1742,7 +1741,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await this.config.save()
         this.closeContextMenu()
         await this.refreshTree()
-        this.notices.notice(this.i18n.t('Workspace "{name}" imported.', { name }))
+        this.notices.notice(this.translate.instant('Workspace "{name}" imported.', { name }))
     }
 
     openRenameWorkspacePrompt (): void {
@@ -1803,7 +1802,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         const payload = buildWorkspacePayload(workspace)
         this.platform.setClipboard({ text: JSON.stringify(payload, null, 2) })
-        this.notices.notice(this.i18n.t('Workspace "{name}" copied.', { name: workspace.name }))
+        this.notices.notice(this.translate.instant('Workspace "{name}" copied.', { name: workspace.name }))
     }
 
     ////// WORKSPACE VISIBILITY (hide from the profile/group context menu, restore from the hidden-items panel) //////
@@ -2436,7 +2435,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const favoritesGroup = SidebarPlusTreeComponent.intoCollapsable(
             {
                 id: 'favorites',
-                name: this.i18n.t('Pinned'),
+                name: this.translate.instant('Pinned'),
                 icon: 'nf nf-fa-star',
                 editable: false,
                 profiles: favoriteProfiles,
@@ -2687,7 +2686,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 forwardCount: mounted,
                 tooltip: [
                     profile.name,
-                    session.state === 'connected' ? this.i18n.t('Tunnels only, no terminal') : this.i18n.t('Connecting...'),
+                    session.state === 'connected' ? this.translate.instant('Tunnels only, no terminal') : this.translate.instant('Connecting...'),
                     ...forwards.map(forward => formatTunnel(forward)),
                 ].join('\n'),
             })
@@ -3011,8 +3010,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return line
         }
         const transfersLine = session.transferSpeedLabel
-            ? this.i18n.t('Transfers: {count} running, total speed {speed}', { count: session.transferCount, speed: session.transferSpeedLabel })
-            : this.i18n.t('Transfers: {count} running', { count: session.transferCount })
+            ? this.translate.instant('Transfers: {count} running, total speed {speed}', { count: session.transferCount, speed: session.transferSpeedLabel })
+            : this.translate.instant('Transfers: {count} running', { count: session.transferCount })
         return `${line}\n${transfersLine}`
     }
 
@@ -3066,7 +3065,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Only the day unit varies with the language ("2j" in French, "2d" in
         // English) — the s/m/h forms above are cross-language.
-        return this.i18n.t('{d}d {h}h', { d: Math.floor(hours / 24), h: String(hours % 24).padStart(2, '0') })
+        return this.translate.instant('{d}d {h}h', { d: Math.floor(hours / 24), h: String(hours % 24).padStart(2, '0') })
     }
 
     /** `42 s`, `12 min`, `3 h 05`, `2 j 4 h` — coarser as it gets longer, since a session's age is read at a glance. */
@@ -3085,7 +3084,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Same reasoning as formatUptimePrecise(): only the day unit is
         // language-bound.
-        return this.i18n.t('{d} d {h} h', { d: Math.floor(hours / 24), h: hours % 24 })
+        return this.translate.instant('{d} d {h} h', { d: Math.floor(hours / 24), h: hours % 24 })
     }
 
     private static sameSessions (a: ActiveSession[], b: ActiveSession[]): boolean {
@@ -3186,7 +3185,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 url: null,
                 state: 'waiting',
                 tooltip: SidebarPlusTreeComponent.tunnelTooltip(row.label, row.detail,
-                    this.i18n.t('{detail}: session cut, tunnel waiting to resume', { detail: row.detail })),
+                    this.translate.instant('{detail}: session cut, tunnel waiting to resume', { detail: row.detail })),
                 key: row.key,
             })
         }
@@ -3216,7 +3215,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                     detail: row.detail,
                     url: null,
                     state: 'lost' as const,
-                    tooltip: SidebarPlusTreeComponent.tunnelTooltip(row.label, row.detail, this.i18n.t(
+                    tooltip: SidebarPlusTreeComponent.tunnelTooltip(row.label, row.detail, this.translate.instant(
                         '{detail}: not restored after the reconnection. Only the tunnels saved in the profile are remounted; a tunnel added on the fly disappears with its session.',
                         { detail: row.detail },
                     )),
@@ -3256,7 +3255,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // next poll re-reads reality rather than trusting this call.
         })
         this.notices.notice(
-            this.i18n.t('Tunnel {detail} already mounted by {owner}: duplicate dismounted ({session})', { detail, owner: ownerName, session: sessionName }),
+            this.translate.instant('Tunnel {detail} already mounted by {owner}: duplicate dismounted ({session})', { detail, owner: ownerName, session: sessionName }),
         )
     }
 
@@ -3724,12 +3723,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await this.persistProfileOrder(targetGroup.id, ordered)
 
         await this.config.save()
-        const where = targetGroup.name || this.i18n.t('No group')
+        const where = targetGroup.name || this.translate.instant('No group')
         this.clearSelection()
         this.showSelectionNotice(
             moves.length > 1
-                ? this.i18n.t('{count} profiles moved to "{where}"', { count: moves.length, where })
-                : this.i18n.t('Profile moved to "{where}"', { where }),
+                ? this.translate.instant('{count} profiles moved to "{where}"', { count: moves.length, where })
+                : this.translate.instant('Profile moved to "{where}"', { where }),
         )
     }
 
@@ -4181,7 +4180,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // skip the config.save() below that persists whatever partial
             // migration did land. console.error keeps it diagnosable.
             console.error('[sidebarPlus] reparentGroup a échoué', err)
-            this.notifications.error(this.i18n.t('Moving the folder failed'), String(err))
+            this.notifications.error(this.translate.instant('Moving the folder failed'), String(err))
         }
         this.persistGroupOrder(orderKeyParentGroupId, siblingsToPersist)
         await this.config.save()
@@ -4546,7 +4545,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const seen = new Set<string>()
         let current: PartialProfileGroup<ProfileGroup>|undefined = group
         while (current && !seen.has(current.id)) {
-            parts.push(current.name || this.i18n.t('Folder'))
+            parts.push(current.name || this.translate.instant('Folder'))
             seen.add(current.id)
             current = current.parentGroupId ? byId.get(current.parentGroupId) : undefined
         }
@@ -4583,12 +4582,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const all = await readProfileGroups(this.profilesService, this.config)
         const source = all.find(group => group.id === selected.id)
         if (!source?.editable) {
-            this.notices.error(this.i18n.t('The folder is no longer available.'))
+            this.notices.error(this.translate.instant('The folder is no longer available.'))
             return
         }
 
         const candidates: FolderTransferDestination[] = [
-            { id: null, value: 'root', label: this.i18n.t('Top level (no folder)') },
+            { id: null, value: 'root', label: this.translate.instant('Top level (no folder)') },
             ...all.filter(group =>
                 group.editable && !this.insideFolder(group.id, source.id, all),
             ).map(group => ({
@@ -4599,7 +4598,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         ].filter(destination => action === 'copy' || destination.id !== (source.parentGroupId ?? null))
 
         if (!candidates.length) {
-            this.notices.notice(this.i18n.t('No other destination is available.'))
+            this.notices.notice(this.translate.instant('No other destination is available.'))
             return
         }
 
@@ -4633,7 +4632,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             || !candidates.some(candidate => candidate.id === destinationId)
             || this.insideFolder(destinationId ?? '', current?.id ?? '', fresh)
             || (action === 'move' && destinationId === (current.parentGroupId ?? null))) {
-            this.notices.error(this.i18n.t('The selected folder or destination is no longer available.'))
+            this.notices.error(this.translate.instant('The selected folder or destination is no longer available.'))
             return
         }
 
@@ -4657,11 +4656,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             await this.config.save()
             this.notices.notice(
                 action === 'move'
-                    ? this.i18n.t('Folder "{name}" moved to "{destination}".', {
-                        name: current.name, destination: destination?.name ?? this.i18n.t('Top level (no folder)'),
+                    ? this.translate.instant('Folder "{name}" moved to "{destination}".', {
+                        name: current.name, destination: destination?.name ?? this.translate.instant('Top level (no folder)'),
                     })
-                    : this.i18n.t('Folder "{name}" copied to "{destination}".', {
-                        name: current.name, destination: destination?.name ?? this.i18n.t('Top level (no folder)'),
+                    : this.translate.instant('Folder "{name}" copied to "{destination}".', {
+                        name: current.name, destination: destination?.name ?? this.translate.instant('Top level (no folder)'),
                     }),
             )
         } catch (error) {
@@ -4675,9 +4674,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             console.error('[sidebarPlus] folder transfer failed', error)
             this.notices.error(
                 action === 'move'
-                    ? this.i18n.t('Could not move folder "{name}".', { name: current.name })
-                    : this.i18n.t('Could not copy folder "{name}".', { name: current.name }),
-                this.i18n.t('Some changes may already be saved; check the destination.') + ' ' + String(error),
+                    ? this.translate.instant('Could not move folder "{name}".', { name: current.name })
+                    : this.translate.instant('Could not copy folder "{name}".', { name: current.name }),
+                this.translate.instant('Some changes may already be saved; check the destination.') + ' ' + String(error),
             )
         }
     }
@@ -4685,7 +4684,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** Choose a unique sibling name even when the destination is hidden in this workspace. */
     private groupCopyName (name: string, parentId: string|null, groups: PartialProfileGroup<ProfileGroup>[]): string {
         const taken = new Set(groups.filter(group => (group.parentGroupId ?? null) === parentId).map(group => group.name))
-        const base = this.i18n.t('{name} - Copy', { name })
+        const base = this.translate.instant('{name} - Copy', { name })
         let candidate = base
         for (let n = 2; taken.has(candidate); n++) {
             candidate = `${base} ${n}`
@@ -4952,7 +4951,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         const modal = openProfileModal(this.modals, base, entry.provider)
         if (!modal) {
-            this.notifications.error(this.i18n.t(PROFILE_MODAL_UNAVAILABLE))
+            this.notifications.error(this.translate.instant(PROFILE_MODAL_UNAVAILABLE))
             return
         }
 
@@ -5108,7 +5107,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!provider) {
             // tabby-settings throws here. Sending the user somewhere they can
             // finish the job by hand beats a stack trace they never see.
-            this.notifications.error(this.i18n.t('No provider handles "{name}": opening the settings', { name: profile.name }))
+            this.notifications.error(this.translate.instant('No provider handles "{name}": opening the settings', { name: profile.name }))
             this.openProfilesSettingsTab()
             return
         }
@@ -5120,7 +5119,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // for the same reason.
         const modal = openProfileModal(this.modals, structuredClone(profile), provider)
         if (!modal) {
-            this.notifications.error(this.i18n.t(PROFILE_MODAL_UNAVAILABLE))
+            this.notifications.error(this.translate.instant(PROFILE_MODAL_UNAVAILABLE))
             return
         }
 
@@ -5203,7 +5202,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             (this.rawGroupsSnapshot.find(g => g.id === (profile.group ?? 'ungrouped'))?.profiles ?? [])
                 .map(p => p.name),
         )
-        const base = this.i18n.t('{name} - Copy', { name: profile.name ?? '' })
+        const base = this.translate.instant('{name} - Copy', { name: profile.name ?? '' })
         if (!siblings.has(base)) {
             return base
         }
@@ -5387,11 +5386,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const { folders, profiles } = countPayload(payload.group)
         const purged = this.describePurgeText(payload.removed)
         this.notices.notice(
-            this.i18n.t(
+            this.translate.instant(
                 'Folder "{name}" copied: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.',
                 { name: group.name ?? '', folders, profiles },
             ),
-            purged ? this.i18n.t('Removed: {purged}.', { purged }) : undefined,
+            purged ? this.translate.instant('Removed: {purged}.', { purged }) : undefined,
         )
     }
 
@@ -5411,11 +5410,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
         const { payload, error } = parsePayload(await this.platform.readClipboard())
         if (!payload) {
-            this.notices.error(error ? this.tMsg(error) : this.i18n.t('The clipboard does not hold a shared folder.'))
+            this.notices.error(error ? this.tMsg(error) : this.translate.instant('The clipboard does not hold a shared folder.'))
             return
         }
 
-        const name = payload.group.name?.trim() || this.i18n.t('Pasted folder')
+        const name = payload.group.name?.trim() || this.translate.instant('Pasted folder')
         const { folders, profiles } = countPayload(payload.group)
         const purged = this.describePurgeText(payload.removed)
 
@@ -5455,13 +5454,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // on a double-click much later.
         const unknown = created.types.filter(t => !this.profileProviders.some(p => p.id === t))
         this.notices.notice(
-            this.i18n.t(
+            this.translate.instant(
                 'Folder "{name}" pasted: {folders, plural, one {# folder} other {# folders}}, {profiles, plural, one {# profile} other {# profiles}}.',
                 { name: finalName, folders: created.folders, profiles: created.profiles },
             ),
             [
-                purged ? this.i18n.t('Removed at export: {purged}. To be re-entered.', { purged }) : '',
-                unknown.length ? this.i18n.t(
+                purged ? this.translate.instant('Removed at export: {purged}. To be re-entered.', { purged }) : '',
+                unknown.length ? this.translate.instant(
                     '{count, plural, one {Profile type not installed} other {Profile types not installed}}: {list}.',
                     { count: unknown.length, list: [...new Set(unknown)].join(', ') },
                 ) : '',
@@ -5475,8 +5474,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // what it claimed.
         if (!isEmptyReport(payload.strippedOnImport)) {
             this.notices.error(
-                this.i18n.t('This JSON still carried secrets its own header declared removed.'),
-                this.i18n.t('Removed at paste: {purged}.', { purged: this.describePurgeText(payload.strippedOnImport!) }),
+                this.translate.instant('This JSON still carried secrets its own header declared removed.'),
+                this.translate.instant('Removed at paste: {purged}.', { purged: this.describePurgeText(payload.strippedOnImport!) }),
             )
         }
     }
@@ -5545,7 +5544,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
 
         for (const child of shared.children) {
-            const sub = await this.applySharedGroup(child, child.name?.trim() || this.i18n.t('Folder'), null, groupId)
+            const sub = await this.applySharedGroup(child, child.name?.trim() || this.translate.instant('Folder'), null, groupId)
             folders += sub.folders
             profiles += sub.profiles
             types.push(...sub.types)
@@ -5563,7 +5562,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     private rootGroupCopyName (name: string): string {
         const taken = new Set(this.rawGroupsSnapshot.filter(g => !g.parentGroupId).map(g => g.name))
-        const base = this.i18n.t('{name} - Copy', { name })
+        const base = this.translate.instant('{name} - Copy', { name })
         if (!taken.has(base)) {
             return base
         }
@@ -5623,8 +5622,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const { text, missing } = this.snippets.expand(snippet, chain, profile)
         if (missing.length) {
             this.notices.error(
-                this.i18n.t('"{name}" expects a value', { name: snippet.name }),
-                this.i18n.t('{list}: to fill in under "Snippets".', { list: missing.map(name => `{{${name}}}`).join(', ') }),
+                this.translate.instant('"{name}" expects a value', { name: snippet.name }),
+                this.translate.instant('{list}: to fill in under "Snippets".', { list: missing.map(name => `{{${name}}}`).join(', ') }),
             )
             return
         }
@@ -5632,13 +5631,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         let tab = this.terminalTabForProfile(profile)
         if (!tab) {
             if (!autoLaunch) {
-                this.notices.notice(this.i18n.t('"{name}" has no open session', { name: profile.name }))
+                this.notices.notice(this.translate.instant('"{name}" has no open session', { name: profile.name }))
                 return
             }
             await this.launchProfile(profile)
             tab = await this.waitForTerminalTab(profile)
             if (!tab) {
-                this.notices.error(this.i18n.t('The session of "{name}" did not open', { name: profile.name }))
+                this.notices.error(this.translate.instant('The session of "{name}" did not open', { name: profile.name }))
                 return
             }
             // Only on a session this click just opened: an already-open one has
@@ -5748,21 +5747,21 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (childCount || profileCount) {
             const reasons: string[] = []
             if (childCount) {
-                reasons.push(this.i18n.t('{count, plural, one {# subfolder} other {# subfolders}}', { count: childCount }))
+                reasons.push(this.translate.instant('{count, plural, one {# subfolder} other {# subfolders}}', { count: childCount }))
             }
             if (profileCount) {
-                reasons.push(this.i18n.t('{count, plural, one {# profile} other {# profiles}}', { count: profileCount }))
+                reasons.push(this.translate.instant('{count, plural, one {# profile} other {# profiles}}', { count: profileCount }))
             }
             // Said explicitly when the folder looks empty on screen: otherwise
             // the refusal reads as a bug rather than as a warning.
             const visible = (group.children?.length ?? 0) + (group.profiles?.length ?? 0)
             const hint = visible === 0
-                ? ' ' + this.i18n.t('This content is hidden in the workspace "{name}".', { name: this.activeWorkspace?.name ?? this.i18n.t('current') })
+                ? ' ' + this.translate.instant('This content is hidden in the workspace "{name}".', { name: this.activeWorkspace?.name ?? this.translate.instant('current') })
                 : ''
             this.notifications.error(
-                this.i18n.t('Cannot delete "{name}"', { name: group.name }),
-                this.i18n.t('This folder still contains {reasons}.{hint} Empty it first.', {
-                    reasons: reasons.length === 2 ? this.i18n.t('{a} and {b}', { a: reasons[0], b: reasons[1] }) : reasons[0],
+                this.translate.instant('Cannot delete "{name}"', { name: group.name }),
+                this.translate.instant('This folder still contains {reasons}.{hint} Empty it first.', {
+                    reasons: reasons.length === 2 ? this.translate.instant('{a} and {b}', { a: reasons[0], b: reasons[1] }) : reasons[0],
                     hint,
                 }),
             )

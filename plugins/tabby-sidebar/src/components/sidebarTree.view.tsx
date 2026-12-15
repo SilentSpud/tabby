@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import {
     AppChromeService, Badge, Button, Collapsible, CollapsibleChevron, CollapsibleContent, CollapsibleTrigger, ConfirmDialog,
     ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent,
-    ContextMenuSubTrigger, Dropdown, Input, PointContextMenu, PointPopover, Resizable, ResizableHandle, ResizablePanel, createResizableController, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, cn, dragState, draggable, dropList, useInjector, useTranslate,
+    ContextMenuSubTrigger, Dropdown, Input, PointContextMenu, PointPopover, Resizable, ResizableHandle, ResizablePanel, createResizableController, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, cn, dragState, draggable, dropList, useInjector, useSubscription, useTranslate, TranslateService,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
@@ -43,6 +43,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const ctrl = injector.instantiate(SidebarPlusTreeComponent)
     const t = useTranslate()
     props.api?.(ctrl)
+    // The controller translates with `instant()`: re-read it when the language changes
+    useSubscription(injector.get(TranslateService).onLangChange, () => ctrl.$changed())
 
     /** A plain array reached through the controller, re-read on every change (in-place mutations included). */
     const list = <T,>(arr: T[]|null|undefined): T[] => {

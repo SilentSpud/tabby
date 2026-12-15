@@ -1,3 +1,4 @@
+import { _ } from 'tabby-core'
 import { SidebarWorkspace } from './configProvider'
 import { TranslatableMessage } from './i18nMessage'
 import { sanitiseIcon } from './iconSanitize'
@@ -150,31 +151,31 @@ function sanitiseWorkspace (raw: Record<string, unknown>): SharedWorkspace {
  */
 export function parseWorkspacePayload (text: string): ParseWorkspaceResult {
     if (!text || !text.trim()) {
-        return { error: { message: 'The clipboard is empty.' } }
+        return { error: { message: _('The clipboard is empty.') } }
     }
     if (text.length > MAX_PAYLOAD_BYTES) {
-        return { error: { message: 'The clipboard content is too large to be an exported workspace.' } }
+        return { error: { message: _('The clipboard content is too large to be an exported workspace.') } }
     }
     let raw: unknown
     try {
         raw = JSON.parse(text)
     } catch {
-        return { error: { message: 'The clipboard does not contain JSON — copy an exported workspace first.' } }
+        return { error: { message: _('The clipboard does not contain JSON — copy an exported workspace first.') } }
     }
     if (!raw || typeof raw !== 'object') {
-        return { error: { message: 'The clipboard does not contain an exported workspace.' } }
+        return { error: { message: _('The clipboard does not contain an exported workspace.') } }
     }
     // Typed as a bag of unknowns rather than as a `Partial<WorkspaceSharePayload>`:
     // it is not one until every field below has been checked.
     const candidate = raw as Record<string, unknown>
     if (candidate.format !== SHARE_FORMAT) {
-        return { error: { message: 'The clipboard does not contain an exported workspace.' } }
+        return { error: { message: _('The clipboard does not contain an exported workspace.') } }
     }
     if (typeof candidate.version !== 'number' || candidate.version > SHARE_VERSION) {
-        return { error: { message: 'This workspace was exported by a newer version of the plugin (format {version}).', params: { version: String(candidate.version) } } }
+        return { error: { message: _('This workspace was exported by a newer version of the plugin (format {version}).'), params: { version: String(candidate.version) } } }
     }
     if (!candidate.workspace || typeof candidate.workspace !== 'object' || Array.isArray(candidate.workspace)) {
-        return { error: { message: 'This exported workspace is incomplete.' } }
+        return { error: { message: _('This exported workspace is incomplete.') } }
     }
     return {
         payload: {

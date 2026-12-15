@@ -1,4 +1,4 @@
-import { APP_ROOT_SLOT, AppChromeService } from 'tabby-core'
+import { _, APP_ROOT_SLOT, AppChromeService } from 'tabby-core'
 import { SSHTabComponent } from './host'
 import { TranslatableMessage } from './i18nMessage'
 import { checkProfileModalInputs } from './profileModal'
@@ -49,7 +49,7 @@ const isClass = (x: unknown): boolean => typeof x === 'function'
 const HOST_PRECONDITIONS: HostPrecondition[] = [
     {
         id: 'mount-container',
-        feature: { message: 'the sidebar itself' },
+        feature: { message: _('the sidebar itself') },
         // The app root's slots (APP_ROOT_SLOT) and chrome service, which
         // the sidebar is rendered through. Was a DOM
         // selector for the app root's `.window` row before the Solid port.
@@ -58,12 +58,12 @@ const HOST_PRECONDITIONS: HostPrecondition[] = [
     },
     {
         id: 'ssh-tab',
-        feature: { message: 'active sessions and tunnels' },
+        feature: { message: _('active sessions and tunnels') },
         check: () => isClass(SSHTabComponent),
     },
     {
         id: 'edit-profile-modal',
-        feature: { message: 'profile creation and editing' },
+        feature: { message: _('profile creation and editing') },
         check: () => checkProfileModalInputs() !== 'missing',
     },
 ]

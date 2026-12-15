@@ -1,7 +1,6 @@
 import { onSettled } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, ModalBody, useActiveModal, useService } from 'tabby-core'
-import { SidebarPlusI18nService } from '../i18n'
+import { Button, ModalBody, useActiveModal, useTranslate } from 'tabby-core'
 
 export interface ConfirmModalProps {
     message: string
@@ -20,7 +19,7 @@ export interface ConfirmModalProps {
  */
 export function ConfirmModal (props: ConfirmModalProps): JSX.Element {
     const modal = useActiveModal<boolean>()
-    const i18n = useService(SidebarPlusI18nService)
+    const t = useTranslate()
     let confirmButton!: HTMLButtonElement
     let cancelButton!: HTMLButtonElement
 
@@ -34,13 +33,13 @@ export function ConfirmModal (props: ConfirmModalProps): JSX.Element {
     return <ModalBody class='sidebar-plus-confirm-modal tw:py-4'>
         <p class='tw:mt-0 tw:mb-4'>{props.message}</p>
         <div class='tw:flex'>
-            <Button variant='secondary' class='tw:ms-auto' ref={cancelButton} onClick={() => modal.close(false)}>{i18n.t('Cancel')}</Button>
+            <Button variant='secondary' class='tw:ms-auto' ref={cancelButton} onClick={() => modal.close(false)}>{t('Cancel')}</Button>
             <Button
                 variant={(props.danger ?? true) ? 'destructive' : 'default'}
                 class='tw:ms-2'
                 ref={confirmButton}
                 onClick={() => modal.close(true)}
-            >{props.confirmLabel ?? i18n.t('Confirm')}</Button>
+            >{props.confirmLabel ?? t('Confirm')}</Button>
         </div>
     </ModalBody>
 }

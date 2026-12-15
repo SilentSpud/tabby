@@ -2,9 +2,8 @@ import './transfers.component.css'
 import '../jsxTags'
 import { createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Badge, Button, ModalService, useService } from 'tabby-core'
+import { Badge, Button, ModalService, useService, useTranslate } from 'tabby-core'
 import { SidebarPlusTransfersService, TransferEntry } from '../transfersRegistry.service'
-import { SidebarPlusI18nService } from '../i18n'
 import { ConfirmModal } from './confirmModal.component'
 
 /**
@@ -31,8 +30,7 @@ export function setTransfersCollapsed (next: boolean): void {
 export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JSX.Element {
     const transfers = useService(SidebarPlusTransfersService)
     const modals = useService(ModalService)
-    const i18n = useService(SidebarPlusI18nService)
-    const t = (key: string, params?: Record<string, any>) => i18n.t(key, params)
+    const t = useTranslate()
     const toggle = () => {
         if (props.onToggle) {
             props.onToggle()

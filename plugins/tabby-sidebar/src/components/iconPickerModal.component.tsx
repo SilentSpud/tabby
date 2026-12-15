@@ -5,7 +5,6 @@ import { IconSource, loadIconEntries, PickerIcon } from '../icons'
 import { sanitizeSvgIcon } from '../svgSanitizer'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarWorkspace } from '../configProvider'
-import { SidebarPlusI18nService } from '../i18n'
 import { ProfileIcon } from './profileIcon'
 
 const MAX_RECENT_ICONS = 20
@@ -31,7 +30,6 @@ export function IconPickerModal (props: IconPickerModalProps) {
     const modal = useActiveModal<void>()
     const config = useService(ConfigService)
     const profilesService = useService(ProfilesService)
-    const i18n = useService(SidebarPlusI18nService)
     const notices = useService(SidebarPlusNoticesService)
     const t = useTranslate()
 
@@ -135,12 +133,12 @@ export function IconPickerModal (props: IconPickerModalProps) {
     const applyCustomSvg = async () => {
         const result = sanitizeSvgIcon(customSvgText())
         if (!result.ok || !result.svg) {
-            setCustomSvgError(result.error ? i18n.t(result.error.message, result.error.params) : i18n.t('SVG rejected.'))
+            setCustomSvgError(result.error ? t(result.error.message, result.error.params) : t('SVG rejected.'))
             return
         }
         setCustomSvgError(null)
         if (result.warning) {
-            notices.notice(i18n.t(result.warning.message, result.warning.params))
+            notices.notice(t(result.warning.message, result.warning.params))
         }
         await applyIcon(result.svg)
     }

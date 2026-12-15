@@ -332,7 +332,7 @@ describe('collapsing', () => {
         const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
         const rail = () => document.querySelector('.sidebar-plus-rail')
         const visibility = mounted!.injector.get(SidebarPlusVisibilityService)
-        const palette = new SidebarPlusCommandProvider(visibility, config as any, { t: (s: string) => s } as any)
+        const palette = new SidebarPlusCommandProvider(visibility, config as any, { instant: (s: string) => s } as any)
         const run = async (id: string) => {
             const command = (await palette.provide()).find(c => c.id === id)!
             await command.run!()
