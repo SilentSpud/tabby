@@ -94,6 +94,3 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
         </Nav>
     </div>
 }
-
-/** @deprecated Angular-era name */
-export const TelnetProfileSettingsComponent = TelnetProfileSettings

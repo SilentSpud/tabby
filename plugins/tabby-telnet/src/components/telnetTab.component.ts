@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, Platform, TabCloseContext, TabCloseResult, TabView } from 'tabby-core'
+import { _, Injectable, Injector, TabCloseContext, TabCloseResult, TabView } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { TelnetProfile, TelnetSession } from '../session'
 import { TelnetTabView } from './telnetTab.view'
@@ -13,7 +13,6 @@ export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetPr
     static view: TabView = TelnetTabView as TabView
     static hostTag = 'telnet-tab'
 
-    Platform = Platform
     session: TelnetSession|null = null
 
     constructor (
@@ -21,10 +20,6 @@ export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetPr
     ) {
         super(injector)
         this.enableToolbar = true
-    }
-
-    onInit (): void {
-        super.onInit()
     }
 
     protected onSessionDestroyed (): void {
