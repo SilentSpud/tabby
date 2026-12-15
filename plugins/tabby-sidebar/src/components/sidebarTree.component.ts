@@ -69,6 +69,10 @@ import { SidebarLayout } from './tree/layout'
 import { DragHoverModel } from './tree/dragState'
 import { Annotations } from './tree/annotations'
 import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
+import {
+    computeWorkspaceFilterState, dropImportedSshConfig, groupIdFromContainerId, intoCollapsable, isBuiltinFolderProfile, isImportedSshConfigProfile,
+    isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId, readCollapsedTable, sortGroupIdsByDepthDesc,
+} from './tree/treeShape'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -415,7 +419,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // recent profiles and walks the snippet inheritance, and the servers
         // of ~/.ssh/config must stay reachable from there.
         const hiddenImportedSshIds = this.settings.hideImportedSsh
-            ? SidebarPlusTreeComponent.dropImportedSshConfig(groups)
+            ? dropImportedSshConfig(groups)
             : new Set<string>()
         if (hiddenImportedSshIds.size) {
             groups = groups.filter(g => !hiddenImportedSshIds.has(g.id))
@@ -426,7 +430,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             ? structuredClone(rawGroupsSnapshot.flatMap(g => g.profiles ?? []).filter(p => !!p.id && hiddenImportedSshIds.has(p.id)))
             : []
 
-        const { hiddenGroupIds, hiddenProfileIds } = SidebarPlusTreeComponent.computeWorkspaceFilterState(groups, workspace)
+        const { hiddenGroupIds, hiddenProfileIds } = computeWorkspaceFilterState(groups, workspace)
 
         if (hiddenGroupIds.size) {
             groups = groups.filter(g => !hiddenGroupIds.has(g.id))
@@ -501,7 +505,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         // Before buildGroupTree(), which rewrites the `children` of the folders reused here
         const reuse = this.rowReuser()
-        const profileGroups = reuse(groups.map(g => SidebarPlusTreeComponent.intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
+        const profileGroups = reuse(groups.map(g => intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
         const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
         if (rootGroups[0]?.id === 'favorites') {
             rootGroups[0] = reuse([rootGroups[0]])[0]
@@ -572,92 +576,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             kept.profiles = profiles
             return kept
         })
-    }
-
-    /** A profile the "Built-in" folder holds: Tabby's own, with no group of its provider's. */
-    static isBuiltinFolderProfile (profile: PartialProfile<Profile>): boolean {
-        return !!profile.isBuiltin && !profile.isTemplate && !profile.group
-    }
-
-    /**
-     * A profile Tabby generates from ~/.ssh/config. Recognised by what Tabby
-     * itself sets (the `openssh-config:` id prefix of its OpenSSH importer and
-     * the builtin flag), never by the folder name, which is a display string.
-     */
-    static isImportedSshConfigProfile (profile: PartialProfile<Profile>): boolean {
-        return !!profile.isBuiltin && !!profile.id?.startsWith('openssh-config:')
-    }
-
-    /**
-     * Takes the ~/.ssh/config profiles out of `groups` in place, and returns
-     * their ids plus those of the read-only folders they leave empty. A user
-     * folder is never dropped, even empty: only Tabby's generated folder goes
-     * with its profiles. `groups` must be a clone, which is what
-     * loadTreeItems() hands it.
-     */
-    private static dropImportedSshConfig (groups: PartialProfileGroup<ProfileGroup>[]): Set<string> {
-        const dropped = new Set<string>()
-        for (const group of groups) {
-            if (!group.profiles?.length) {
-                continue
-            }
-            const kept = group.profiles.filter(p => {
-                if (SidebarPlusTreeComponent.isImportedSshConfigProfile(p)) {
-                    dropped.add(p.id!)
-                    return false
-                }
-                return true
-            })
-            if (kept.length === group.profiles.length) {
-                continue
-            }
-            group.profiles = kept
-            if (!kept.length && !group.editable) {
-                dropped.add(group.id)
-            }
-        }
-        return dropped
-    }
-
-    /**
-     * Computes, from the *unfiltered* raw group list, the cascaded set of
-     * hidden group ids (a hidden parent hides its descendants too, for
-     * rendering — buildGroupTree() would otherwise silently drop orphaned
-     * children rather than promoting them) and the hidden profile ids. Pure
-     * function of its arguments so loadTreeItems() can call it safely
-     * regardless of what this.activeWorkspace might have changed to by the
-     * time an overlapping call resumes.
-     */
-    private static computeWorkspaceFilterState (
-        rawGroups: PartialProfileGroup<ProfileGroup>[],
-        workspace: SidebarWorkspace|null,
-    ): { hiddenGroupIds: Set<string>, hiddenProfileIds: Set<string> } {
-        if (!workspace) {
-            return { hiddenGroupIds: new Set(), hiddenProfileIds: new Set() }
-        }
-
-        const byId = new Map(rawGroups.map(g => [g.id, g]))
-        const directHidden = new Set(workspace.hiddenGroupIds)
-        const cache = new Map<string, boolean>()
-        const isHiddenById = (id: string): boolean => {
-            if (cache.has(id)) {
-                return cache.get(id)!
-            }
-            let result: boolean
-            if (directHidden.has(id)) {
-                result = true
-            } else {
-                const parentId = byId.get(id)?.parentGroupId
-                result = parentId ? isHiddenById(parentId) : false
-            }
-            cache.set(id, result)
-            return result
-        }
-
-        return {
-            hiddenGroupIds: new Set(rawGroups.filter(g => isHiddenById(g.id)).map(g => g.id)),
-            hiddenProfileIds: new Set(workspace.hiddenProfileIds),
-        }
     }
 
     async launchProfile<P extends Profile> (profile: PartialProfile<P>): Promise<any> {
@@ -1055,8 +973,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const hideImportedSsh = this.settings.hideImportedSsh
         const hideBuiltin = !this.settings.showBuiltinFolder
         const searchable = profiles.filter(p => !p.isTemplate
-            && !(hideBuiltin && SidebarPlusTreeComponent.isBuiltinFolderProfile(p))
-            && !(hideImportedSsh && SidebarPlusTreeComponent.isImportedSshConfigProfile(p)))
+            && !(hideBuiltin && isBuiltinFolderProfile(p))
+            && !(hideImportedSsh && isImportedSshConfigProfile(p)))
         const matches = this.searchProfiles(searchable, q)
 
         // Notes are searched in a second pass rather than as one more key of
@@ -1122,7 +1040,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // nodes out of the result: run over the matches alone, it would drop
         // the children of a matching folder whose parent did not match.
         const tree = this.profilesService.buildGroupTree(
-            structuredClone(this.rawGroupsSnapshot).map(g => SidebarPlusTreeComponent.intoCollapsable(g, false)),
+            structuredClone(this.rawGroupsSnapshot).map(g => intoCollapsable(g, false)),
         )
         const matchedIds = new Set(matches.map(g => g.id))
         const found: PartialProfileGroup<ProfileGroup>[] = []
@@ -1533,11 +1451,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(profileGroupCollapsed)
     }
 
-    /** `localStorage.sidebarPlusGroupCollapsed`: group id → folded. Per machine and global, not per workspace. */
-    private static readCollapsedTable (): Record<string, boolean> {
-        return JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-    }
-
     /**
      * Whether the "collapse all" button collapses (true) or expands (false).
      *
@@ -1568,7 +1481,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         const collapse = this.anyGroupExpanded
-        const table = SidebarPlusTreeComponent.readCollapsedTable()
+        const table = readCollapsedTable()
         const walk = (groups: PartialProfileGroup<CollapsableProfileGroup>[]): void => {
             for (const group of groups) {
                 group.collapsed = collapse
@@ -1595,35 +1508,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     toggleCollapseAllFromMenu (): void {
         this.toggleCollapseAll()
         this.closeContextMenu()
-    }
-
-    private static intoCollapsable (group: PartialProfileGroup<ProfileGroup>, collapsed: boolean): PartialProfileGroup<CollapsableProfileGroup> {
-        return { ...group, collapsed } as PartialProfileGroup<CollapsableProfileGroup>
-    }
-
-    private static groupIdFromContainerId (containerId: string): string {
-        return containerId.replace(/^profiles-/, '')
-    }
-
-    /**
-     * Group ids that name a view, not a folder.
-     *
-     * Their rows live in real folders elsewhere — "Pinned" gathers pinned
-     * profiles from anywhere, the search group flattens the whole tree — so
-     * their displayed order describes nothing that can be written back.
-     * `ungrouped` is deliberately absent: it really is where profiles with no
-     * group live, and its order is theirs.
-     */
-    private static readonly SYNTHETIC_GROUP_IDS = ['favorites', 'search']
-
-    private static isSyntheticGroupId (groupId: string): boolean {
-        return SidebarPlusTreeComponent.SYNTHETIC_GROUP_IDS.includes(groupId)
-    }
-
-    /** `groups-<id>` → that group's id, `groups-root` → null (the shape persistGroupOrder() expects for the root level). */
-    private static parentGroupIdFromGroupContainerId (containerId: string): string|null {
-        const id = containerId.replace(/^groups-/, '')
-        return id === 'root' ? null : id
     }
 
     ////// FAVORITES //////
@@ -1732,7 +1616,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Its fold is read back like any folder's: toggleGroupCollapse() has
         // always written it under this id, but a hard-coded `false` here meant
         // "Pinned" reopened on every reload.
-        const favoritesGroup = SidebarPlusTreeComponent.intoCollapsable(
+        const favoritesGroup = intoCollapsable(
             {
                 id: 'favorites',
                 name: this.translate.instant('Pinned'),
@@ -1740,7 +1624,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 editable: false,
                 profiles: favoriteProfiles,
             } as PartialProfileGroup<ProfileGroup>,
-            SidebarPlusTreeComponent.readCollapsedTable().favorites ?? false,
+            readCollapsedTable().favorites ?? false,
         )
 
         return [favoritesGroup, ...groups]
@@ -1996,7 +1880,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
 
-        const sourceGroupId = SidebarPlusTreeComponent.groupIdFromContainerId(event.previousContainer.id)
+        const sourceGroupId = groupIdFromContainerId(event.previousContainer.id)
 
         if (event.previousContainer === event.container) {
             // Reordering inside one folder goes through the same placement
@@ -2008,7 +1892,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             const movingIds = this.selection.ids().size > 1 && this.selection.isSelected(draggedProfile)
                 ? this.selection.ids()
                 : new Set(draggedProfile.id ? [draggedProfile.id] : [])
-            SidebarPlusTreeComponent.moveSelectionWithinArray(
+            moveSelectionWithinArray(
                 event.container.data,
                 movingIds,
                 event.currentIndex,
@@ -2026,77 +1910,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // rewrote `weight` on every profile still pinned, ranking them by
             // their position among the favorites instead of within their own
             // folders.
-            if (!SidebarPlusTreeComponent.isSyntheticGroupId(sourceGroupId)) {
+            if (!isSyntheticGroupId(sourceGroupId)) {
                 await this.persistProfileOrder(sourceGroupId, event.previousContainer.data)
             }
         }
         await this.persistProfileOrder(targetGroup.id, event.container.data)
         this.config.save()
-    }
-
-    /**
-     * Reorders a whole multi-selection within one folder: every selected row
-     * is pulled out and re-inserted as a single contiguous block at the drop
-     * point.
-     *
-     * Placement is driven by `hoveredProfileId` — the row genuinely under the
-     * pointer — and the block goes *below* it, which the user found the natural
-     * reading of dropping onto a row.
-     *
-     * `targetIndex` (CDK's `currentIndex`) is only a fallback for when the
-     * pointer is over no row at all, or over one of the dragged rows
-     * themselves. Deriving the position from it was the first approach and it
-     * was wrong in both directions: the block landed above the targeted row
-     * whichever way the drag came from, because `currentIndex` is expressed
-     * against the array minus the single row CDK tracked, not minus the whole
-     * selection.
-     */
-    private static moveSelectionWithinArray (
-        data: PartialProfile<Profile>[],
-        selectedIds: Set<string>,
-        targetIndex: number,
-        hoveredProfileId: string|null,
-    ): void {
-        const isSelected = (p: PartialProfile<Profile>): boolean => !!p.id && selectedIds.has(p.id)
-        const block = data.filter(isSelected)
-        const rest = data.filter(p => !isSelected(p))
-
-        let insertAt = -1
-        if (hoveredProfileId) {
-            const hoveredIndex = data.findIndex(p => p.id === hoveredProfileId)
-            if (hoveredIndex !== -1) {
-                // The hovered row may itself be part of the block — easy to hit
-                // when dragging upwards, since the selected rows travel under
-                // the cursor. Anchor on the nearest *unselected* row at or
-                // above it instead of giving up: that row is what the block
-                // should land beneath. None above at all means the block
-                // belongs at the very top.
-                let anchorIndex = -1
-                for (let i = hoveredIndex; i >= 0; i--) {
-                    if (!isSelected(data[i])) {
-                        anchorIndex = i
-                        break
-                    }
-                }
-                if (anchorIndex === -1) {
-                    insertAt = 0
-                } else {
-                    insertAt = rest.findIndex(p => p.id === data[anchorIndex].id) + 1
-                }
-            }
-        }
-        if (insertAt === -1) {
-            insertAt = 0
-            for (let i = 0; i < Math.min(targetIndex, data.length); i++) {
-                if (!isSelected(data[i])) {
-                    insertAt++
-                }
-            }
-        }
-        rest.splice(insertAt, 0, ...block)
-        // Spliced in place rather than reassigned: `data` is the very array the
-        // template renders and CDK holds a reference to.
-        data.splice(0, data.length, ...rest)
     }
 
     /**
@@ -2147,22 +1966,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * shadows a descendant one it happens to contain.
      */
     get groupListIds (): string[] {
-        return [...SidebarPlusTreeComponent.sortGroupIdsByDepthDesc(this.profileGroups), 'groups-root']
-    }
-
-    private static sortGroupIdsByDepthDesc (groups: PartialProfileGroup<ProfileGroup>[]): string[] {
-        const byId = new Map(groups.map(g => [g.id, g]))
-        const depthCache = new Map<string, number>()
-        const depthOf = (id: string): number => {
-            if (depthCache.has(id)) {
-                return depthCache.get(id)!
-            }
-            const parentId = (byId.get(id) as any)?.parentGroupId
-            const depth = parentId && byId.has(parentId) ? depthOf(parentId) + 1 : 0
-            depthCache.set(id, depth)
-            return depth
-        }
-        return [...groups].sort((a, b) => depthOf(b.id) - depthOf(a.id)).map(g => `groups-${g.id}`)
+        return [...sortGroupIdsByDepthDesc(this.profileGroups), 'groups-root']
     }
 
     async onGroupDrop (
@@ -2210,7 +2014,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // config on 2026-07-29: the same id listed both under `root` and under
         // the folder it had been nested into).
         this.persistGroupOrder(
-            SidebarPlusTreeComponent.parentGroupIdFromGroupContainerId(event.previousContainer.id),
+            parentGroupIdFromGroupContainerId(event.previousContainer.id),
             event.previousContainer.data,
         )
         await this.reparentDraggedGroup(dragged, targetParentGroupId, targetParentGroupId, event.container.data)
@@ -2777,7 +2581,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.profileTemplates = perProvider.flatMap(({ provider, builtins }) =>
             builtins.filter(p => p.isTemplate).map(template => ({ provider, template })))
         this.builtinProfileTemplates = perProvider.flatMap(({ provider, builtins }) =>
-            builtins.filter(p => SidebarPlusTreeComponent.isBuiltinFolderProfile(p)).map(template => ({ provider, template })))
+            builtins.filter(p => isBuiltinFolderProfile(p)).map(template => ({ provider, template })))
     }
 
     async pickProfileTemplate (entry: { provider: ProfileProvider<Profile>, template: PartialProfile<Profile> }): Promise<void> {
