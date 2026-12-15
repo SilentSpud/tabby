@@ -179,7 +179,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         return <TreeItem value={profileValue(group, profile)} label={profile.name ?? ''}><TreeItemLabel
             class={cn('tree-item', {
                 selected: ctrl.selection.isSelected(profile),
-                'keyboard-active': profile.id === ctrl.keyboardProfileId && group.id === ctrl.keyboardGroupId,
+                'keyboard-active': ctrl.tree.isHighlighted(group, profile),
                 'drag-hidden': ctrl.drag.isHiddenWhileDragging(profile),
             })}
             ref={draggable({
@@ -654,18 +654,15 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <Show when={ctrl.settings.showFilter}>
                 <div class='tw:flex tw:items-center tw:gap-1 tw:mb-1'>
                     <Input
-                        ref={el => ctrl.$quiet(() => { ctrl.filterInput = { nativeElement: el } })}
+                        ref={el => { ctrl.tree.filterInput = el }}
                         class={cn(SMALL_FIELD, 'sidebar-plus-filter')}
-                        value={ctrl.filter}
+                        value={ctrl.tree.filter()}
                         placeholder={t('Filter (Ctrl+F)')}
-                        onInput={e => {
-                            ctrl.filter = e.currentTarget.value
-                            void ctrl.onFilterChange()
-                        }}
+                        onInput={e => void ctrl.tree.setFilter(e.currentTarget.value)}
                         onKeyDown={e => {
-                            ctrl.onFilterKeydown(e)
+                            ctrl.tree.onFilterKeydown(e)
                             if (e.key === 'Escape') {
-                                ctrl.clearFilter()
+                                ctrl.tree.clearFilter()
                             }
                         }}
                     />
@@ -743,7 +740,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <Show when={!ctrl.showHiddenPanel}>
                 <div
                     class='sidebar-plus-tree tw:h-full'
-                    ref={el => ctrl.$quiet(() => { ctrl.treeScroll = { nativeElement: el } })}
+                    ref={el => { ctrl.tree.scroller = el }}
                     onContextMenu={e => ctrl.onSidebarContextMenu(e)}
                 >
                     <div

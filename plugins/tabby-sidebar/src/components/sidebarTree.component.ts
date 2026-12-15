@@ -1,4 +1,3 @@
-import FuzzySearch from 'fuzzy-search'
 import { Subscription } from 'rxjs'
 import {
     Inject,
@@ -11,7 +10,6 @@ import {
     transferArrayItem,
     AppService,
     ConfigService,
-    deepEqual,
     HostAppService,
     HostWindowService,
     HotkeysService,
@@ -23,7 +21,6 @@ import {
     ProfileGroup,
     ProfileProvider,
     ProfilesService,
-    SplitTabComponent,
     TAB_COLORS,
     TabsService,
     TranslateService,
@@ -60,6 +57,8 @@ import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniq
 import { parseTagsInput } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
+import { TreeModel } from './tree/treeModel'
+import { Launcher } from './tree/launcher'
 import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
 import { RecentProfilesModel } from './tree/recentProfiles'
@@ -69,10 +68,10 @@ import { DragHoverModel } from './tree/dragState'
 import { Annotations } from './tree/annotations'
 import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
 import {
-    computeWorkspaceFilterState, dropImportedSshConfig, groupIdFromContainerId, intoCollapsable, isBuiltinFolderProfile, isImportedSshConfigProfile,
-    isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId, readCollapsedTable,
+    groupIdFromContainerId, intoCollapsable, isBuiltinFolderProfile, isSyntheticGroupId, moveSelectionWithinArray,
+    parentGroupIdFromGroupContainerId, readCollapsedTable,
 } from './tree/treeShape'
-import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
+import { CollapsableProfileGroup, ProfileBackedTab, TreeGroup } from './tree/types'
 
 /**
  * The sidebar's logic: what the Angular component was, minus Angular. The
@@ -82,11 +81,10 @@ import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
  */
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
-    profileGroups: PartialProfileGroup<ProfileGroup>[] = []
-    /** What the template renders: `baseRootGroups`, narrowed to the open profiles while the "Active" tab is on — see setRootGroups(). */
-    rootGroups: PartialProfileGroup<ProfileGroup>[] = []
-    /** The tree as built, before the "Active" narrowing. Never rendered as such while that tab is on. */
-    private baseRootGroups: PartialProfileGroup<ProfileGroup>[] = []
+    /** What the view renders, see TreeModel */
+    get rootGroups (): PartialProfileGroup<ProfileGroup>[] {
+        return this.tree.rootGroups()
+    }
 
     /**
      * The "Active" tab (#8), on or off. A toggle laid over the selected
@@ -99,16 +97,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     activeOnly = window.localStorage.sidebarPlusActiveOnly === '1'
 
-    filter = ''
-
-    /**
-     * The filter field itself, so the hotkey can put the cursor in it.
-     *
-     * Optional: absent while `showFilter` is off.
-     */
-    filterInput?: { nativeElement: HTMLInputElement }
-    /** The profile tree's scrolling box, read and restored around a reload (#17). */
-    treeScroll?: { nativeElement: HTMLElement }
     private hotkeySubscription: Subscription|null = null
 
     ////// WORKSPACES //////
@@ -122,31 +110,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** Toggles the sidebar between the normal tree and the "hidden items of this workspace" panel — see hiddenGroupsInWorkspace/hiddenProfilesInWorkspace. */
     showHiddenPanel = false
 
-    /**
-     * Groups (isTemplate/blacklist already filtered, like profileGroups) but
-     * *not* filtered by the active workspace's visibility — kept around so
-     * the "show hidden" panel can still render a name/icon for something the
-     * main tree currently excludes. Refreshed by every successful
-     * loadTreeItems() call.
-     */
-    private rawGroupsSnapshot: PartialProfileGroup<ProfileGroup>[] = []
-    /**
-     * Ids taken out of the tree by `hideImportedSsh`, profiles and the folder
-     * left empty by them. Computed once per loadTreeItems() so the template
-     * getters that read it stay a set lookup.
-     */
-    private hiddenImportedSshIds = new Set<string>()
-    /**
-     * The ~/.ssh/config servers `hideImportedSsh` took out, kept aside for
-     * "Pinned" only. Pinning one is an explicit choice, and the setting
-     * hides the folder, not what the user pinned.
-     */
-    private hiddenImportedSshProfiles: PartialProfile<Profile>[] = []
-    /** Monotonic counter guarding against overlapping loadTreeItems() calls (e.g. a config.changed$ reload racing an explicit workspace switch) — only the most recently *started* call's results are ever committed, see loadTreeItems(). */
-    private loadTreeRequestId = 0
-    /** What of the config the tree was last built from, see treeConfigKey() */
-    private builtFromConfig = ''
-
     private quickConnectSubscription: Subscription|null = null
 
     ////// RECENT PROFILES //////
@@ -154,14 +117,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /** The "Recently launched" block, resolved against the unfiltered tree */
     get recentProfiles (): PartialProfile<Profile>[] {
-        return this.recent.resolve(this.rawGroupsSnapshot)
-    }
-
-    private recordRecentProfile (profile: PartialProfile<Profile>): void {
-        // Quick connects (and a template asking for its host) come through quickConnected$
-        if (profile.id && !this.profilesService.isQuickConnectProfile(profile)) {
-            this.recent.record(profile.id)
-        }
+        return this.recent.resolve(this.tree.snapshot().raw)
     }
 
     private configSubscription: Subscription|null = null
@@ -232,7 +188,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         private config: ConfigService,
         private profilesService: ProfilesService,
         private app: AppService,
-        private tabsService: TabsService,
+        tabsService: TabsService,
         private notifications: NotificationsService,
         private modals: ModalService,
         private platform: PlatformService,
@@ -254,7 +210,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         super()
         this.settings = new SidebarSettings(config, hostApp, hostWindow)
         this.annotations = new Annotations(config, this.settings)
-        this.ids = new TreeIds(config, snippets, this.annotations, () => this.rawGroupsSnapshot)
+        this.ids = new TreeIds(config, snippets, this.annotations, () => this.tree.snapshot.peek().raw)
         this.layout = new SidebarLayout(visibility)
         this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
         this.sessions = new ActiveSessionsModel(app, platform, injector, ping, visibility, notices, translate, this.settings, {
@@ -264,13 +220,31 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             },
             openProfilesChanged: () => {
                 if (this.narrowedToOpen) {
-                    this.setRootGroups(this.baseRootGroups)
+                    this.tree.narrowingChanged()
                 }
             },
             // What the controller reads off the open tabs, the context menu's entries
             tabsChanged: () => this.$changed(),
         })
+        this.launcher = new Launcher(app, profilesService, tabsService, notifications, notices, translate, snippets, this.settings, this.recent, () => this.activeWorkspace)
+        this.tree = new TreeModel(config, profilesService, translate, snippets, this.settings, this.annotations, {
+            selectedId: () => this.activeWorkspaceId,
+            loaded: (workspaces, activeId) => {
+                this.workspaces = workspaces
+                this.activeWorkspaceId = activeId
+                // Not while the block is off: it shows "All" without the choice being the user's
+                if (this.settings.showWorkspaces) {
+                    window.localStorage.sidebarPlusActiveWorkspace = activeId
+                }
+            },
+            withFavorites: (groups, workspace, source, pinnable) => this.applyFavorites(groups, workspace, source, pinnable),
+            active: () => this.activeWorkspace,
+            narrowedToOpen: () => this.narrowedToOpen,
+        }, id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.launcher.launch(profile))
     }
+
+    readonly tree: TreeModel
+    readonly launcher: Launcher
 
     readonly settings: SidebarSettings
     readonly annotations: Annotations
@@ -301,31 +275,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     async ngOnInit (): Promise<void> {
         this.annotations.refreshTagPills()
-        this.builtFromConfig = this.treeConfigKey()
-        await this.loadTreeItems()
-        // Kept so ngOnDestroy can drop it. The component *is* destroyed —
-        // SidebarPlusMountService unmounts it when `sidebarPlus.enabled` goes
-        // false — and an orphaned subscription here means a dead component
-        // still rebuilding the whole tree on every config.save() of the
-        // application, twice cloned, for as long as the window lives.
+        await this.tree.start()
+        // Dropped on destroy: the sidebar is unmounted when switched off
         this.configSubscription = this.config.changed$.subscribe(() => {
-            // Before the reload, not after: switching a block off can change
-            // the active workspace or drop the filter, both of which decide
-            // what loadTreeItems() is supposed to build.
+            // First: switching a block off can change what the build reads
             this.reconcileHiddenBlocks()
-            // Before the rows are rebuilt, so they come back with their pills.
+            // Before the rows are rebuilt, so they come back with their pills
             this.annotations.refreshTagPills()
-            // refreshTree(), not loadTreeItems() alone: a save during a search
-            // (a host key accepted on the first connection, a favorite) used
-            // to swap the results for the whole tree, filter text still in the
-            // field. #15 keeps the search open after a launch, which is exactly
-            // when such a save comes. Skipped for a save that touched nothing
-            // the tree is built from, since a rebuild clones and lists every profile.
-            const key = this.treeConfigKey()
-            if (key !== this.builtFromConfig) {
-                this.builtFromConfig = key
-                void this.refreshKeepingView()
-            }
+            void this.tree.configChanged()
         })
 
         // hotkey$, not unfilteredHotkey$: the filtered stream stays quiet while
@@ -356,301 +313,15 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.selection.dispose()
     }
 
-    /**
-     * Returns whether this call's results were actually applied to
-     * this.profileGroups/this.rootGroups. False means a newer loadTreeItems()
-     * call was started (by config.changed$ or an explicit workspace switch)
-     * before this one finished, and its results were discarded in favor of
-     * that newer call's — see the requestId guard at the end.
-     */
-    private async loadTreeItems (): Promise<boolean> {
-        const requestId = ++this.loadTreeRequestId
-        const profileGroupCollapsed = JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-
-        // Snapshot workspace state now, before the first await below.
-        // Re-reading this.activeWorkspaceId/this.workspaces *after* an await
-        // would risk this call picking up a mutation made by a different,
-        // concurrently-running call (e.g. switching workspaces twice in
-        // quick succession) partway through its own computation — exactly
-        // the class of bug the final requestId check guards against.
-        const workspaces = this.config.store.sidebarPlus?.workspaces ?? []
-        let activeWorkspaceId = this.activeWorkspaceId
-        if (activeWorkspaceId !== 'all' && !workspaces.some(w => w.id === activeWorkspaceId)) {
-            // Active workspace was deleted (e.g. from another machine's sync) — fall back rather than filtering on stale ids forever.
-            activeWorkspaceId = 'all'
-        }
-        const workspace = activeWorkspaceId === 'all' ? null : (workspaces.find(w => w.id === activeWorkspaceId) ?? null)
-
-        // Cloned by readProfileGroups(), which is the only place this plugin
-        // calls getProfileGroups() — buildGroupTree() below writes a computed
-        // `.children` onto whatever it is handed, and that must never be a live
-        // config.store object.
-        let groups = await readProfileGroups(this.profilesService, this.config)
-
-        for (const group of groups) {
-            if (group.profiles?.length) {
-                group.profiles = group.profiles.filter(x => !x.isTemplate)
-                group.profiles = group.profiles.filter(x => x.id && !this.config.store.profileBlacklist.includes(x.id))
-            }
-        }
-
-        // Independent copy, kept *not* filtered by workspace visibility —
-        // the "show hidden" panel (hiddenGroupsInWorkspace/
-        // hiddenProfilesInWorkspace) needs to render name/icon for groups
-        // and profiles the tree below is about to filter out. Must be a
-        // separate clone, not just a reference to `groups`: the profile
-        // sort/filter below mutates each group's `.profiles` in place.
-        const rawGroupsSnapshot = structuredClone(groups)
-
-        // After the snapshot, not before: the snapshot also resolves the
-        // recent profiles and walks the snippet inheritance, and the servers
-        // of ~/.ssh/config must stay reachable from there.
-        const hiddenImportedSshIds = this.settings.hideImportedSsh
-            ? dropImportedSshConfig(groups)
-            : new Set<string>()
-        if (hiddenImportedSshIds.size) {
-            groups = groups.filter(g => !hiddenImportedSshIds.has(g.id))
-        }
-        // Cloned again: the tree must not share objects with the snapshot
-        // the recent profiles read.
-        const hiddenImportedSshProfiles = hiddenImportedSshIds.size
-            ? structuredClone(rawGroupsSnapshot.flatMap(g => g.profiles ?? []).filter(p => !!p.id && hiddenImportedSshIds.has(p.id)))
-            : []
-
-        const { hiddenGroupIds, hiddenProfileIds } = computeWorkspaceFilterState(groups, workspace)
-
-        if (hiddenGroupIds.size) {
-            groups = groups.filter(g => !hiddenGroupIds.has(g.id))
-        }
-
-        // Sibling order (both groups and profiles) is independent per
-        // workspace: a workspace's own groupOrder/profileOrder takes
-        // priority when it has an entry for that parent/group, otherwise
-        // falls back to the "All" order (top-level groupOrder / native
-        // weight) — so a freshly created workspace starts out matching the
-        // current visual order until the user reorders within it.
-        for (const group of groups) {
-            if (group.profiles?.length) {
-                if (hiddenProfileIds.size) {
-                    group.profiles = group.profiles.filter(x => !hiddenProfileIds.has(x.id!))
-                }
-                const workspaceProfileOrder = workspace?.profileOrder?.[group.id]
-                if (workspaceProfileOrder?.length) {
-                    // Same per-item fallback as groupOrderIndex() below: a
-                    // profile the user never reordered in this workspace keeps
-                    // its "All" position (native weight) instead of being
-                    // dumped at the end of the list.
-                    const profileOrderIndex = (p: PartialProfile<Profile>): number =>
-                        (p.id ? workspaceProfileOrder.indexOf(p.id) : -1)
-                    group.profiles.sort((a, b) => {
-                        const ia = profileOrderIndex(a)
-                        const ib = profileOrderIndex(b)
-                        if (ia !== -1 && ib !== -1) {
-                            return ia - ib
-                        }
-                        return (a.weight ?? 0) - (b.weight ?? 0)
-                    })
-                } else {
-                    group.profiles.sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0))
-                }
-            }
-        }
-
-        if (!this.settings.showBuiltinFolder) {
-            groups = groups.filter(g => g.id !== 'built-in')
-        }
-        groups = groups.filter(g => g.id !== 'ungrouped' || (g.profiles?.length ?? 0) > 0)
-
-        const topGroupOrder: Record<string, string[]> = this.config.store.sidebarPlus?.groupOrder ?? {}
-        // Fallback resolved PER ITEM, not per parent key. The roadmap's rule
-        // is "a folder not yet reordered in this workspace falls back to the
-        // All order", and gating on the whole list (`workspaceOrder?.length
-        // ? ... : ...`) did not implement it: as soon as a workspace had any
-        // entry for that parent, every folder missing from it — including one
-        // the user had never touched there — skipped the "All" order entirely
-        // and went to MAX_SAFE_INTEGER, i.e. straight to alphabetical.
-        // A list holding only dead ids (which the reparent bug above produced)
-        // is the extreme case: non-empty, so it suppressed the fallback
-        // completely while ordering nothing at all.
-        const groupOrderIndex = (g: PartialProfileGroup<ProfileGroup>): number => {
-            const parentKey = (g as any).parentGroupId ?? 'root'
-            const workspaceIndex = workspace?.groupOrder?.[parentKey]?.indexOf(g.id) ?? -1
-            if (workspaceIndex !== -1) {
-                return workspaceIndex
-            }
-            const topIndex = topGroupOrder[parentKey]?.indexOf(g.id) ?? -1
-            return topIndex === -1 ? Number.MAX_SAFE_INTEGER : topIndex
-        }
-        groups.sort((a, b) => groupOrderIndex(a) - groupOrderIndex(b) || a.name.localeCompare(b.name))
-        groups.sort((a, b) => (a.id === 'built-in' || !a.editable ? 1 : 0) - (b.id === 'built-in' || !b.editable ? 1 : 0))
-        groups.sort((a, b) => (a.id === 'ungrouped' ? 0 : 1) - (b.id === 'ungrouped' ? 0 : 1))
-
-        if (requestId !== this.loadTreeRequestId) {
-            // Superseded by a newer call started while we were awaiting above — discard, the newer call owns the final state.
-            return false
-        }
-
-        // Before buildGroupTree(), which rewrites the `children` of the folders reused here
-        const reuse = this.rowReuser()
-        const profileGroups = reuse(groups.map(g => intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
-        const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
-        if (rootGroups[0]?.id === 'favorites') {
-            rootGroups[0] = reuse([rootGroups[0]])[0]
-        }
-
-        this.workspaces = workspaces
-        this.activeWorkspaceId = activeWorkspaceId
-        // Persisted only while the workspaces block is on. With it off, the
-        // active workspace is forced to "All" for display, and writing that
-        // here would erase the user's real selection — a switch must never
-        // overwrite a choice it merely stops showing. The one case that still
-        // has to be written is a workspace that no longer exists, handled above
-        // by the same fallback and legitimately persistent.
-        if (this.settings.showWorkspaces) {
-            window.localStorage.sidebarPlusActiveWorkspace = activeWorkspaceId
-        }
-        this.rawGroupsSnapshot = rawGroupsSnapshot
-        this.hiddenImportedSshIds = hiddenImportedSshIds
-        this.hiddenImportedSshProfiles = hiddenImportedSshProfiles
-        // The snippet service walks a profile up to the root and has no
-        // snapshot of its own — see `useGroups()` for why it is handed one
-        // rather than fetching it.
-        this.snippets.useGroups(rawGroupsSnapshot)
-        this.profileGroups = profileGroups
-        this.setRootGroups(rootGroups)
-        return true
+    launchProfile<P extends Profile> (profile: PartialProfile<P>): Promise<any> {
+        return this.launcher.launch(profile)
     }
 
-    /** The config loadTreeItems() reads, so a save that changes none of it can skip the rebuild */
-    private treeConfigKey (): string {
-        const store = this.config.store
-        return JSON.stringify([
-            store.profiles, store.groups, store.sidebarPlus, store.profileBlacklist, store.pluginBlacklist,
-            store.terminal?.showBuiltinProfiles, this.activeWorkspaceId,
-        ])
-    }
-
-    /**
-     * Swaps the folders and profiles of a fresh build for the ones already on
-     * screen wherever they are unchanged: `<For>` keys rows by identity, so a
-     * new object for every row on each save recreated the whole tree's DOM.
-     * A folder kept takes the new profiles list; its children are rebuilt.
-     */
-    private rowReuser (): (groups: PartialProfileGroup<CollapsableProfileGroup>[]) => PartialProfileGroup<CollapsableProfileGroup>[] {
-        const oldGroups = new Map<string, PartialProfileGroup<CollapsableProfileGroup>>()
-        const oldProfiles = new Map<string, PartialProfile<Profile>>()
-        const index = (groups: PartialProfileGroup<ProfileGroup>[]) => {
-            for (const group of groups as PartialProfileGroup<CollapsableProfileGroup>[]) {
-                oldGroups.set(group.id, group)
-                for (const profile of group.profiles ?? []) {
-                    if (profile.id) {
-                        oldProfiles.set(profile.id, profile)
-                    }
-                }
-                index(group.children ?? [])
-            }
-        }
-        index(this.profileGroups)
-        index(this.baseRootGroups)
-        const own = ({ profiles: _p, children: _c, ...rest }: PartialProfileGroup<CollapsableProfileGroup>) => rest
-        return groups => groups.map(group => {
-            const profiles = group.profiles?.map(profile => {
-                const old = profile.id ? oldProfiles.get(profile.id) : undefined
-                return old && deepEqual(old, profile) ? old : profile
-            })
-            const old = oldGroups.get(group.id)
-            const kept = old && deepEqual(own(old), own(group)) ? old : group
-            kept.profiles = profiles
-            return kept
-        })
-    }
-
-    async launchProfile<P extends Profile> (profile: PartialProfile<P>): Promise<any> {
-        this.noticeUnansweredVariables(profile)
-        this.recordRecentProfile(profile)
-        return this.profilesService.launchProfile(this.withWorkspaceColor(profile))
-    }
-
-    /** The row's whole click target — a relaunch, nothing else (no context menu, no favorite, no status: a pure re-engagement shortcut). */
+    /** The whole row: a relaunch, nothing else */
     launchRecentProfile (profile: PartialProfile<Profile>, event: MouseEvent): void {
         event.preventDefault()
         void this.launchProfile(profile)
     }
-
-    /**
-     * Tints a launch with the active workspace's color — on a *clone*, never
-     * the live profile (a mutation of the profile the tree still
-     * renders is exactly what corrupted the user's config.yaml once).
-     *
-     * No new coloring mechanism: `ProfilesService.newTabParametersForProfile()`
-     * (tabby-core, services/profiles.service.ts) already reads
-     * `fullProfile.color` and forwards it as the new tab's `color` input —
-     * the same field `profile-icon` colors its glyph with and
-     * `TabHeaderComponent` draws a `.colorbar` from. `TAB_COLORS`
-     * (plugins/tabby-core/utils.ts) is the very palette this plugin's workspace color
-     * picker offers, so a workspace-tinted session looks identical to one
-     * colored by hand from a tab's own native menu. This only decides which
-     * value reaches that existing field.
-     *
-     * "All" never colors anything — `activeWorkspace` is already null there
-     * — and a profile's own explicit color always wins: the workspace only
-     * fills in what the profile left blank, it never overrides a choice
-     * already made on the profile itself.
-     */
-    private withWorkspaceColor<P extends Profile> (profile: PartialProfile<P>): PartialProfile<P> {
-        const workspace = this.activeWorkspace
-        if (!workspace?.color || profile.color) {
-            return profile
-        }
-        const tinted = structuredClone(profile)
-        tinted.color = workspace.color
-        return tinted
-    }
-
-    /**
-     * Says, when a session opens, that snippets of this profile are waiting on
-     * a value.
-     *
-     * The one moment worth saying it: a snippet edited in the settings tab can
-     * introduce a placeholder that every profile already attached to it now
-     * needs, and nothing else would surface that until someone clicked the
-     * snippet and got a refusal. Here it arrives while the user is looking at
-     * the profile.
-     *
-     * Keyed on the *set of missing names*, not on the profile: the same profile
-     * has to speak up again when a snippet changes what it asks for, and stay
-     * quiet when nothing has changed. That is also what keeps a folder-wide
-     * launch from stacking one toast per session.
-     */
-    private noticeUnansweredVariables (profile: PartialProfile<Profile>): void {
-        // Switched off means gone, not merely hidden: no menu entry, and no
-        // work done on every launch for a feature nobody is using.
-        if (!this.settings.showSnippets) {
-            return
-        }
-        const missing = this.snippets.unansweredFor(profile)
-        if (!missing.length) {
-            return
-        }
-        // Named per snippet, never merged into one list: the same placeholder
-        // can be asked by two commands and mean two different things, so a bare
-        // "{{path}} manque" would point at the wrong field.
-        const detail = missing
-            .map(entry => `${entry.snippet} : ${entry.names.map(name => `{{${name}}}`).join(', ')}`)
-            .join(' · ')
-        const key = `${profile.id ?? ''}|${detail}`
-        if (this.variableNoticesShown.has(key)) {
-            return
-        }
-        this.variableNoticesShown.add(key)
-        this.notices.notice(
-            this.translate.instant('Variables to fill in on "{name}"', { name: profile.name }),
-            this.translate.instant('{detail}: right-click the profile, "Snippets", then the snippet settings button.', { detail }),
-        )
-    }
-
-    /** What noticeUnansweredVariables() has already said this session — see there for why the key is the missing set and not the profile. */
-    private readonly variableNoticesShown = new Set<string>()
 
     async launchProfileFromMenu (profile: PartialProfile<Profile>): Promise<void> {
         this.closeContextMenu()
@@ -667,7 +338,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.closeContextMenu()
         const seen = new Set<string>()
         const profiles: PartialProfile<Profile>[] = []
-        for (const group of this.profileGroups) {
+        for (const group of this.tree.profileGroups) {
             for (const profile of group.profiles ?? []) {
                 if (profile.id && this.selection.ids().has(profile.id) && !seen.has(profile.id)) {
                     seen.add(profile.id)
@@ -707,12 +378,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     async launchGroupSessions (group: PartialProfileGroup<CollapsableProfileGroup>): Promise<void> {
         this.closeContextMenu()
-        const profiles = group.profiles ?? []
-        if (!profiles.length) {
-            this.notifications.notice(this.translate.instant('This folder contains no profile to launch'))
-            return
-        }
-        await Promise.all(profiles.map(profile => this.launchProfile(profile)))
+        await this.launcher.launchAll(group.profiles ?? [], true)
     }
 
     /**
@@ -732,319 +398,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.showHiddenPanel = false
         })
         setTimeout(() => {
-            const input = this.filterInput?.nativeElement
-            input?.focus()
-            input?.select()
+            this.tree.filterInput?.focus()
+            this.tree.filterInput?.select()
         })
     }
 
-    /**
-     * Whether the tree currently shows search results rather than itself.
-     *
-     * Drag and drop is switched off while it does, and that is a fix, not a
-     * restriction: the results are a flat rearrangement of the real tree, so
-     * dropping inside them writes an order nobody asked for. On "All" it goes
-     * straight to the profiles' native `weight` — the search order becoming the
-     * real order — and inside a workspace it files a `profileOrder` under the
-     * fake `search` group id, which nothing ever reads again.
-     *
-     * The "Active" tab counts as one: its tree is a narrowed copy too, with
-     * folders forced open, and a drop into it would file the same kind of
-     * order computed from a partial list.
-     */
     get filtering (): boolean {
-        return this.filter.trim().length > 0 || this.narrowedToOpen
-    }
-
-    ////// KEYBOARD LAUNCH (#15) //////
-    /**
-     * The result row the arrows point at. Two ids rather than the profile
-     * alone: a profile can show up twice in the results, inside a folder whose
-     * name matched and in the flat list, and it is the row that is lit.
-     */
-    keyboardGroupId: string|null = null
-    keyboardProfileId: string|null = null
-
-    /**
-     * Arrows and Enter in the filter field, while it holds a search: the
-     * keyboard path of Tabby's own profile selector, which the field already
-     * stands in for. Escape keeps its own binding in the template.
-     *
-     * Ctrl/Alt/Meta+Enter are left alone, on purpose: Ctrl+Enter is a hotkey of
-     * this plugin, and the others mean nothing here yet.
-     */
-    onFilterKeydown (event: KeyboardEvent): void {
-        if (event.isComposing || !this.filter.trim()) {
-            return
-        }
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            // Otherwise the caret jumps to the start or the end of the text.
-            event.preventDefault()
-            this.moveKeyboardHighlight(event.key === 'ArrowDown' ? 1 : -1)
-        } else if (event.key === 'Enter' && !event.ctrlKey && !event.altKey && !event.metaKey) {
-            event.preventDefault()
-            void this.launchHighlighted(event.shiftKey)
-        }
-    }
-
-    /**
-     * The profile rows of the results, top to bottom as rendered: a folder's
-     * own profiles first, then its sub-folders, nothing inside a folder shown
-     * shut. Walked on demand, on a key press, rather than kept in step with
-     * every way the tree can change under a search.
-     */
-    private visibleResultRows (): { groupId: string, profile: PartialProfile<Profile> }[] {
-        const rows: { groupId: string, profile: PartialProfile<Profile> }[] = []
-        const walk = (groups: PartialProfileGroup<CollapsableProfileGroup>[]): void => {
-            for (const group of groups) {
-                if (group.collapsed) {
-                    continue
-                }
-                for (const profile of group.profiles ?? []) {
-                    rows.push({ groupId: group.id, profile })
-                }
-                walk(group.children ?? [])
-            }
-        }
-        walk(this.rootGroups as PartialProfileGroup<CollapsableProfileGroup>[])
-        return rows
-    }
-
-    private highlightedRowIndex (rows: { groupId: string, profile: PartialProfile<Profile> }[]): number {
-        return rows.findIndex(row => row.groupId === this.keyboardGroupId && row.profile.id === this.keyboardProfileId)
-    }
-
-    private setKeyboardHighlight (row: { groupId: string, profile: PartialProfile<Profile> }|null): void {
-        this.keyboardGroupId = row?.groupId ?? null
-        this.keyboardProfileId = row?.profile.id ?? null
-    }
-
-    /** First result lit by default, like the native selector; nothing lit without a search. */
-    private resetKeyboardHighlight (): void {
-        this.setKeyboardHighlight(this.filter.trim() ? this.visibleResultRows()[0] ?? null : null)
-    }
-
-    /** Stops at both ends rather than wrapping, as the native selector does. A row folded away meanwhile restarts from the top. */
-    private moveKeyboardHighlight (step: number): void {
-        const rows = this.visibleResultRows()
-        if (!rows.length) {
-            return
-        }
-        const current = this.highlightedRowIndex(rows)
-        const next = current === -1 ? 0 : Math.min(rows.length - 1, Math.max(0, current + step))
-        this.setKeyboardHighlight(rows[next])
-        // After the change detection pass that moves the class.
-        setTimeout(() => {
-            document.querySelector('.sidebar-plus-tree a.tree-item.keyboard-active')?.scrollIntoView({ block: 'nearest' })
-        })
-    }
-
-    /**
-     * Opens the lit result: in a new tab, or with Shift in a new pane of the
-     * active tab (side from `searchSplitSide`).
-     *
-     * The search stays by default, to open several connections in a row; the
-     * field takes the focus back from the new terminal for that. With
-     * `searchClearOnLaunch` the filter goes and the new session keeps it.
-     */
-    private async launchHighlighted (split: boolean): Promise<void> {
-        const rows = this.visibleResultRows()
-        const row = rows[this.highlightedRowIndex(rows)] ?? rows[0]
-        if (!row) {
-            return
-        }
-        if (split) {
-            await this.launchProfileInSplit(row.profile)
-        } else {
-            await this.launchProfile(row.profile)
-        }
-        if (this.settings.clearSearchOnLaunch) {
-            this.clearFilter()
-        } else {
-            setTimeout(() => this.filterInput?.nativeElement.focus())
-        }
-    }
-
-    /**
-     * The profile in a new pane of the active tab, next to its focused pane.
-     * What Tabby does itself for "split", with a profile in place of the
-     * duplicate: `tabsService.create()` on the profile's tab parameters, then
-     * `addTab()` on the split (splitTab.component.ts, checked on 1.0.238).
-     *
-     * No tab open, or a tab that is not a split (the settings), falls back to a
-     * plain new tab rather than doing nothing.
-     */
-    private async launchProfileInSplit (profile: PartialProfile<Profile>): Promise<void> {
-        const active = this.app.activeTab
-        if (!(active instanceof SplitTabComponent)) {
-            await this.launchProfile(profile)
-            return
-        }
-        this.noticeUnansweredVariables(profile)
-        this.recordRecentProfile(profile)
-        const params = await this.profilesService.newTabParametersForProfile(this.withWorkspaceColor(profile))
-        if (!params) {
-            return
-        }
-        const tab = this.tabsService.create(params)
-        await active.addTab(tab, active.getFocusedTab(), this.settings.searchSplitSide)
-    }
-
-    /** Escape in the field: drop the filter and hand the focus back, rather than leave a filter nobody can see the cause of. */
-    clearFilter (): void {
-        this.filter = ''
-        this.filterInput?.nativeElement.blur()
-        void this.onFilterChange()
-    }
-
-    /**
-     * Bumped by every search, so only the latest one is ever shown (#19).
-     * Typing fast, then clearing, could otherwise let a slower earlier search
-     * land after the newer result and replace it.
-     */
-    private filterRequestId = 0
-
-    /**
-     * Picks the profiles matching `q` among `searchable`, those whose NAME
-     * matches first (#19), then those found by description, host or user.
-     *
-     * Exact mode is a case-insensitive substring test. Fuzzy mode is the
-     * former behaviour, kept as a setting: fuzzy-search accepts the letters in
-     * order even far apart, which is why "prod" also found
-     * "pve-replication-node".
-     */
-    private searchProfiles (searchable: PartialProfile<Profile>[], q: string): PartialProfile<Profile>[] {
-        const keys = ['name', 'description', 'options.host', 'options.user']
-        let found: PartialProfile<Profile>[]
-        let byName: Set<PartialProfile<Profile>>
-        if (this.settings.fuzzySearch) {
-            found = new FuzzySearch(searchable, keys, { sort: false }).search(q)
-            byName = new Set(new FuzzySearch(found, ['name'], { sort: false }).search(q))
-        } else {
-            const contains = (value: unknown): boolean => typeof value === 'string' && value.toLowerCase().includes(q)
-            found = searchable.filter(p => contains(p.name) || contains((p as { description?: unknown }).description)
-                || contains(p.options?.host) || contains(p.options?.user))
-            byName = new Set(found.filter(p => contains(p.name)))
-        }
-        return [...found.filter(p => byName.has(p)), ...found.filter(p => !byName.has(p))]
-    }
-
-    async onFilterChange (): Promise<void> {
-        const requestId = ++this.filterRequestId
-        const q = this.filter.trim().toLowerCase()
-
-        if (q.length === 0) {
-            this.setRootGroups(this.applyFavorites(this.profilesService.buildGroupTree(this.profileGroups)))
-            return
-        }
-
-        const profiles = await this.profilesService.getProfiles({
-            includeBuiltin: this.config.store.terminal.showBuiltinProfiles,
-            clone: true,
-        })
-        if (requestId !== this.filterRequestId) {
-            return
-        }
-
-        // Deliberately searches everywhere, ignoring the active workspace's
-        // visibility filter — a workspace only controls what the *tree*
-        // shows by default, it shouldn't make something unfindable by name.
-        //
-        // `options.host`/`options.user` alongside the name: a server one only
-        // remembers by address would otherwise be unreachable from here.
-        // Absent on a non-SSH profile, which the search simply skips.
-        //
-        // `hideImportedSsh` is the exception. Unlike a workspace it is a
-        // global choice to stop seeing those servers in the list, so the
-        // search leaves them out too.
-        const hideImportedSsh = this.settings.hideImportedSsh
-        const hideBuiltin = !this.settings.showBuiltinFolder
-        const searchable = profiles.filter(p => !p.isTemplate
-            && !(hideBuiltin && isBuiltinFolderProfile(p))
-            && !(hideImportedSsh && isImportedSshConfigProfile(p)))
-        const matches = this.searchProfiles(searchable, q)
-
-        // Notes are searched in a second pass rather than as one more key of
-        // the fuzzy search, which would have meant grafting the text onto each
-        // profile: those very objects are what the tree renders and what
-        // launch/duplicate are handed, so a computed field riding along into
-        // `config.store` is how a live config entry gets corrupted.
-        //
-        // A plain substring match, not fuzzy: what one looks for in a memo is a
-        // ticket number or a hostname, where an approximate hit is noise.
-        if (this.settings.showNotes) {
-            const needle = q.toLowerCase()
-            const alreadyFound = new Set(matches.map(p => p.id))
-            matches.push(...searchable.filter(p =>
-                !alreadyFound.has(p.id) && this.annotations.noteFor(p.id).toLowerCase().includes(needle)))
-        }
-
-        // Tags in a third pass, for the same reasons as the notes. No field is
-        // grafted onto the profiles, and the test is a plain substring
-        // whatever searchFuzzy says, since a tag is a short exact word. Read
-        // from the config rather than from tagPills, which only holds what is
-        // shown.
-        if (this.settings.showTags) {
-            const alreadyFound = new Set(matches.map(p => p.id))
-            matches.push(...searchable.filter(p =>
-                !alreadyFound.has(p.id) && this.annotations.tagsFor(p.id).some(tag => tag.toLowerCase().includes(q))))
-        }
-
-        this.setRootGroups([
-            ...this.matchingGroups(q),
-            {
-                id: 'search',
-                editable: false,
-                name: this.translate.instant('Filter results'),
-                icon: 'nf nf-fa-magnifying_glass',
-                profiles: matches,
-            },
-        ])
-    }
-
-    /**
-     * Folders whose own name matches, rendered above the profile results with
-     * their contents — searching for a folder and being shown only the profiles
-     * inside it was the gap here.
-     *
-     * Built from `rawGroupsSnapshot` for the same reason the profile search
-     * uses the full profile list: a workspace hides things from the tree, it
-     * does not make them unfindable. Collapsed state is forced open, since a
-     * folder returned by a search that renders shut says nothing at all.
-     */
-    private matchingGroups (q: string): PartialProfileGroup<ProfileGroup>[] {
-        // The folder `hideImportedSsh` dropped is not offered either.
-        const candidates = this.hiddenImportedSshIds.size
-            ? this.rawGroupsSnapshot.filter(g => !this.hiddenImportedSshIds.has(g.id))
-            : this.rawGroupsSnapshot
-        const matches = this.settings.fuzzySearch
-            ? new FuzzySearch(candidates, ['name'], { sort: false }).search(q)
-            : candidates.filter(g => (g.name ?? '').toLowerCase().includes(q))
-        if (!matches.length) {
-            return []
-        }
-        // `buildGroupTree` over the *whole* snapshot, then pick the matching
-        // nodes out of the result: run over the matches alone, it would drop
-        // the children of a matching folder whose parent did not match.
-        const tree = this.profilesService.buildGroupTree(
-            structuredClone(this.rawGroupsSnapshot).map(g => intoCollapsable(g, false)),
-        )
-        const matchedIds = new Set(matches.map(g => g.id))
-        const found: PartialProfileGroup<ProfileGroup>[] = []
-        const walk = (groups: PartialProfileGroup<ProfileGroup>[]): void => {
-            for (const group of groups) {
-                if (matchedIds.has(group.id)) {
-                    found.push(group)
-                    // No recursion into a folder already returned: its subtree
-                    // is rendered under it, and listing a matching child a
-                    // second time at top level would show it twice.
-                    continue
-                }
-                walk((group as PartialProfileGroup<CollapsableProfileGroup>).children ?? [])
-            }
-        }
-        walk(tree)
-        return found
+        return this.tree.filtering
     }
 
     ////// WORKSPACES //////
@@ -1061,41 +421,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.showHiddenPanel = false
         this.closeContextMenu()
         this.workspaceSwitcherOpen = false
-        this.refreshTree()
+        void this.tree.refresh()
     }
 
     /** The language's table loads after the config save that switched it: the "Pinned" folder's name waits for it */
     onLanguageChanged (): void {
-        void this.refreshKeepingView()
-    }
-
-    /**
-     * `refreshTree()` for a config save, with the tree's scroll position put
-     * back once the new rows are rendered (#17). The tracked rows already keep
-     * it in the usual case; this covers the rows that still get recreated,
-     * such as the search results, whose group is rebuilt on every reload.
-     */
-    private async refreshKeepingView (): Promise<void> {
-        const scroller = this.treeScroll?.nativeElement
-        const top = scroller?.scrollTop ?? 0
-        await this.refreshTree()
-        if (!scroller || !top) {
-            return
-        }
-        // Next macrotask: Angular has rendered the new rows by then.
-        setTimeout(() => {
-            if (this.treeScroll?.nativeElement === scroller && scroller.scrollTop !== top) {
-                scroller.scrollTop = top
-            }
-        })
-    }
-
-    /** Single re-entry point after anything that changes what should be visible (workspace switch, config change) — re-derives rootGroups from scratch, honoring an in-progress text filter if there is one. */
-    private async refreshTree (): Promise<void> {
-        const applied = await this.loadTreeItems()
-        if (applied && this.filter.trim()) {
-            await this.onFilterChange()
-        }
+        void this.tree.refreshKeepingView()
     }
 
     /**
@@ -1221,7 +552,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.config.store.sidebarPlus.workspaces = workspaces
         await this.config.save()
         this.closeContextMenu()
-        await this.refreshTree()
+        await this.tree.refresh()
         this.notices.notice(this.translate.instant('Workspace "{name}" imported.', { name }))
     }
 
@@ -1324,7 +655,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Not what `hideImportedSsh` took out: "show again" would bring back
         // nothing, the setting hiding it anyway.
-        return this.rawGroupsSnapshot.filter(g => workspace.hiddenGroupIds.includes(g.id) && !this.hiddenImportedSshIds.has(g.id))
+        const { raw, hiddenImportedSshIds } = this.tree.snapshot()
+        return raw.filter(g => workspace.hiddenGroupIds.includes(g.id) && !hiddenImportedSshIds.has(g.id))
     }
 
     get hiddenProfilesInWorkspace (): PartialProfile<Profile>[] {
@@ -1332,8 +664,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!workspace?.hiddenProfileIds.length) {
             return []
         }
-        const allProfiles = this.rawGroupsSnapshot.flatMap(g => g.profiles ?? [])
-        return allProfiles.filter(p => p.id && workspace.hiddenProfileIds.includes(p.id) && !this.hiddenImportedSshIds.has(p.id))
+        const { raw, hiddenImportedSshIds } = this.tree.snapshot()
+        return raw.flatMap(g => g.profiles ?? []).filter(p => p.id && workspace.hiddenProfileIds.includes(p.id) && !hiddenImportedSshIds.has(p.id))
     }
 
     async restoreGroupInWorkspace (group: PartialProfileGroup<ProfileGroup>): Promise<void> {
@@ -1400,9 +732,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.showHiddenPanel = false
             }
         }
-        if (!this.settings.showFilter && this.filter) {
-            this.filter = ''
-            void this.onFilterChange()
+        if (!this.settings.showFilter && this.tree.filter.peek()) {
+            void this.tree.setFilter('')
         }
     }
 
@@ -1421,62 +752,21 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// GROUP COLLAPSING //////
-    toggleGroupCollapse (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        group.collapsed = !group.collapsed
-        const profileGroupCollapsed = JSON.parse(window.localStorage.sidebarPlusGroupCollapsed ?? '{}')
-        profileGroupCollapsed[group.id] = group.collapsed
-        window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(profileGroupCollapsed)
+    toggleGroupCollapse (group: TreeGroup): void {
+        this.tree.toggleCollapse(group)
     }
 
-    /**
-     * Whether the "collapse all" button collapses (true) or expands (false).
-     *
-     * The root level is enough to answer "is any folder still open on
-     * screen?": an open folder is only visible when every ancestor is open,
-     * root included. Read on every change detection pass, hence no deeper walk
-     *. Folders only — the three blocks above follow along but do
-     * not decide.
-     */
     get anyGroupExpanded (): boolean {
-        return this.rootGroups.some(group => !(group as PartialProfileGroup<CollapsableProfileGroup>).collapsed)
+        return this.tree.anyGroupExpanded
     }
 
-    /**
-     * Folds every folder at every depth, plus the active sessions, recent
-     * profiles and tunnels blocks — or unfolds all of it when nothing is open
-     * any more.
-     *
-     * Covers the folders a workspace currently hides as well
-     * (`rawGroupsSnapshot`): the fold state is global, so "everything" means
-     * the same thing whichever workspace is showing. One write of the group
-     * table; each block keeps its own key, written as its own toggle does.
-     * Never while a search is showing: the results force their folders open
-     * and are not the tree.
-     */
+    /** Every folder and the three blocks, or all of it back open; never over search results */
     toggleCollapseAll (): void {
         if (this.filtering) {
             return
         }
-        const collapse = this.anyGroupExpanded
-        const table = readCollapsedTable()
-        const walk = (groups: PartialProfileGroup<CollapsableProfileGroup>[]): void => {
-            for (const group of groups) {
-                group.collapsed = collapse
-                table[group.id] = collapse
-                walk(group.children ?? [])
-            }
-        }
-        walk(this.rootGroups as PartialProfileGroup<CollapsableProfileGroup>[])
-        for (const group of this.profileGroups as PartialProfileGroup<CollapsableProfileGroup>[]) {
-            group.collapsed = collapse
-            table[group.id] = collapse
-        }
-        for (const group of this.rawGroupsSnapshot) {
-            table[group.id] = collapse
-        }
-        table.favorites = collapse
-        window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(table)
-
+        const collapse = this.tree.anyGroupExpanded
+        this.tree.setAllCollapsed(collapse)
         this.sessions.setSessionsCollapsed(collapse)
         this.recent.setCollapsed(collapse)
         this.sessions.setTunnelsCollapsed(collapse)
@@ -1517,7 +807,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.config.store.sidebarPlus.favorites = favorites
         }
         this.config.save()
-        this.setRootGroups(this.applyFavorites(this.baseRootGroups.filter(g => g.id !== 'favorites')))
+        this.tree.favoritesChanged()
     }
 
     toggleFavoriteFromMenu (profile: PartialProfile<Profile>): void {
@@ -1570,9 +860,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     private applyFavorites (
         groups: PartialProfileGroup<CollapsableProfileGroup>[],
-        workspace: SidebarWorkspace|null = this.activeWorkspace,
-        sourceProfileGroups: PartialProfileGroup<ProfileGroup>[] = this.profileGroups,
-        pinnableHiddenProfiles: PartialProfile<Profile>[] = this.hiddenImportedSshProfiles,
+        workspace: SidebarWorkspace|null,
+        sourceProfileGroups: PartialProfileGroup<ProfileGroup>[],
+        pinnableHiddenProfiles: PartialProfile<Profile>[],
     ): PartialProfileGroup<CollapsableProfileGroup>[] {
         const favoriteIds = workspace ? (workspace.favorites ?? []) : (this.config.store.sidebarPlus?.favorites ?? [])
         if (!favoriteIds.length) {
@@ -1621,40 +911,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // nothing to do with what is open: clicking the tab means "show me the
         // tree", same as switching workspace does.
         this.showHiddenPanel = false
-        this.setRootGroups(this.baseRootGroups)
-    }
-
-    /**
-     * The one place `rootGroups` is written. Every path that builds a tree —
-     * the full load, the search, the search being cleared, a favorite toggled
-     * — hands its result here, so the "Active" narrowing cannot be skipped by
-     * one of them and later re-applied by another.
-     */
-    private setRootGroups (groups: PartialProfileGroup<ProfileGroup>[]): void {
-        this.baseRootGroups = groups
-        this.rootGroups = this.narrowedToOpen ? this.narrowToOpen(groups) : groups
-        this.resetKeyboardHighlight()
-    }
-
-    /**
-     * A copy of the tree holding only the profiles with an open tab, and the
-     * folders on the way to them.
-     *
-     * Shallow copies, never the nodes themselves: those are `profileGroups`'
-     * own objects, which the unnarrowed tree is rebuilt from. Folders come out
-     * open — a matching profile inside a folder shown shut would be found and
-     * still not seen, the same reason the search forces its folders open.
-     */
-    private narrowToOpen (groups: PartialProfileGroup<ProfileGroup>[]): PartialProfileGroup<ProfileGroup>[] {
-        const kept: PartialProfileGroup<ProfileGroup>[] = []
-        for (const group of groups as PartialProfileGroup<CollapsableProfileGroup>[]) {
-            const children = this.narrowToOpen(group.children ?? []) as PartialProfileGroup<CollapsableProfileGroup>[]
-            const profiles = (group.profiles ?? []).filter(p => p.id && this.sessions.isOpen(p.id))
-            if (children.length || profiles.length) {
-                kept.push({ ...group, children, profiles, collapsed: false } as PartialProfileGroup<CollapsableProfileGroup>)
-            }
-        }
-        return kept
+        this.tree.narrowingChanged()
     }
 
     ////// PROFILE TUNNEL CONFIGURATION (modal) //////
@@ -1723,7 +980,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     readonly drag = new DragHoverModel(this.selection, (candidate, ancestor) => this.isSelfOrDescendant(candidate, ancestor))
 
     private isSelfOrDescendant (candidateId: string, ancestorId: string): boolean {
-        return isSelfOrDescendant(this.rawGroupsSnapshot, candidateId, ancestorId)
+        return isSelfOrDescendant(this.tree.snapshot.peek().raw, candidateId, ancestorId)
     }
 
 
@@ -1738,7 +995,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * The whole move is snapshotted *before* the first write. writeProfile()
      * only mutates config.store.profiles (verified in the installed bundle: it
      * never calls config.save()), so nothing here can fire config.changed$ and
-     * swap this.profileGroups out from under the loop — but the order writes
+     * swap this.tree.profileGroups out from under the loop — but the order writes
      * below still have to be computed against the state as it was, and a single
      * config.save() at the very end keeps the whole batch atomic from the
      * config's point of view.
@@ -1756,7 +1013,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const targetGroupValue = targetGroup.id === 'ungrouped' ? undefined : targetGroup.id
 
         const moves: { profile: PartialProfile<Profile>, sourceGroupId: string }[] = []
-        for (const group of this.profileGroups) {
+        for (const group of this.tree.profileGroups) {
             if (group.id === targetGroup.id) {
                 // Already where it is being sent: skip the write, and leave it
                 // out of the moved set so the target order below keeps it in
@@ -1785,10 +1042,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // sitting in their former folder's order list indefinitely.
         const movedIds = new Set(moves.map(m => m.profile.id))
         for (const sourceGroupId of new Set(moves.map(m => m.sourceGroupId))) {
-            const source = this.profileGroups.find(g => g.id === sourceGroupId)
+            const source = this.tree.profileGroups.find(g => g.id === sourceGroupId)
             await this.persistProfileOrder(sourceGroupId, (source?.profiles ?? []).filter(p => !movedIds.has(p.id)))
         }
-        const target = this.profileGroups.find(g => g.id === targetGroup.id)
+        const target = this.tree.profileGroups.find(g => g.id === targetGroup.id)
         const remaining = (target?.profiles ?? []).filter(p => !movedIds.has(p.id))
         // Dropped straight onto the folder's own row (or moved from the context
         // menu, which has no drop point at all): the batch goes to the TOP.
@@ -1956,7 +1213,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
 
         if (targetParentGroupId) {
-            const targetParent = this.profileGroups.find(g => g.id === targetParentGroupId)
+            const targetParent = this.tree.profileGroups.find(g => g.id === targetParentGroupId)
             if (!targetParent?.editable || this.isSelfOrDescendant(targetParentGroupId, dragged.id)) {
                 return
             }
@@ -1987,14 +1244,14 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!hovered || hovered === draggedId) {
             return null
         }
-        const target = this.profileGroups.find(g => g.id === hovered)
+        const target = this.tree.profileGroups.find(g => g.id === hovered)
         if (!target?.editable || this.isSelfOrDescendant(hovered, draggedId)) {
             return null
         }
         // Already sitting in that folder: nesting would be a no-op that still
         // pays the full recreate/migrate/delete cost (and a new id), so let
         // the normal reorder run instead.
-        if (this.rawGroupsSnapshot.find(g => g.id === draggedId)?.parentGroupId === hovered) {
+        if (this.tree.snapshot.peek().raw.find(g => g.id === draggedId)?.parentGroupId === hovered) {
             return null
         }
         return hovered
@@ -2781,7 +2038,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     private copyNameFor (profile: PartialProfile<Profile>): string {
         const siblings = new Set(
-            (this.rawGroupsSnapshot.find(g => g.id === (profile.group ?? 'ungrouped'))?.profiles ?? [])
+            (this.tree.snapshot.peek().raw.find(g => g.id === (profile.group ?? 'ungrouped'))?.profiles ?? [])
                 .map(p => p.name),
         )
         const base = this.translate.instant('{name} - Copy', { name: profile.name ?? '' })
@@ -2851,7 +2108,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Tags and notes leave only while they are shown, because what the
         // user cannot see in the sidebar should not end up in a colleague's.
-        const payload = buildPayload(group, this.rawGroupsSnapshot, level,
+        const payload = buildPayload(group, this.tree.snapshot.peek().raw, level,
             this.settings.showTags ? this.config.store.sidebarPlus?.profileTags ?? {} : {},
             this.settings.showNotes ? this.config.store.sidebarPlus?.profileNotes ?? {} : {})
         this.platform.setClipboard({ text: JSON.stringify(payload, null, 2) })
@@ -2895,7 +2152,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // snapshot: a folder hidden in the active workspace still occupies its
         // name, and colliding with something invisible is worse than colliding
         // with something one can see.
-        const collision = this.rawGroupsSnapshot.find(g => !g.parentGroupId && g.name === name)
+        const collision = this.tree.snapshot.peek().raw.find(g => !g.parentGroupId && g.name === name)
         let target: string|null = null
         let finalName = name
 
@@ -3034,7 +2291,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * has already read that suffix once.
      */
     private rootGroupCopyName (name: string): string {
-        const taken = new Set(this.rawGroupsSnapshot.filter(g => !g.parentGroupId).map(g => g.name))
+        const taken = new Set(this.tree.snapshot.peek().raw.filter(g => !g.parentGroupId).map(g => g.name))
         const base = this.translate.instant('{name} - Copy', { name })
         if (!taken.has(base)) {
             return base
@@ -3215,8 +2472,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * for exactly this kind of check.
      */
     async deleteGroup (group: PartialProfileGroup<CollapsableProfileGroup>): Promise<void> {
-        const childCount = this.rawGroupsSnapshot.filter(g => g.parentGroupId === group.id).length
-        const profileCount = this.rawGroupsSnapshot.find(g => g.id === group.id)?.profiles?.length ?? 0
+        const childCount = this.tree.snapshot.peek().raw.filter(g => g.parentGroupId === group.id).length
+        const profileCount = this.tree.snapshot.peek().raw.find(g => g.id === group.id)?.profiles?.length ?? 0
         if (childCount || profileCount) {
             const reasons: string[] = []
             if (childCount) {
