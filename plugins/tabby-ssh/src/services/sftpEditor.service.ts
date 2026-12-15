@@ -6,6 +6,9 @@ import { SFTPFileEditorTabComponent } from '../components/sftpFileEditorTab.comp
 /** "Edit in Tabby": opens remote text files in an editor tab */
 @Injectable({ providedIn: 'root' })
 export class SFTPEditorService {
+    /** Files still being read, so a second click joins the first instead of opening another tab */
+    private opening = new WeakMap<SFTPSession, Map<string, Promise<SFTPFileEditorTabComponent|null>>>()
+
     private constructor (
         private app: AppService,
         private notifications: NotificationsService,
@@ -19,6 +22,25 @@ export class SFTPEditorService {
             this.app.selectTab(existing)
             return existing as SFTPFileEditorTabComponent
         }
+        let pending = this.opening.get(sftp)
+        if (!pending) {
+            pending = new Map()
+            this.opening.set(sftp, pending)
+        }
+        const inFlight = pending.get(item.fullPath)
+        if (inFlight) {
+            return inFlight
+        }
+        const opened = this.open(sftp, item)
+        pending.set(item.fullPath, opened)
+        try {
+            return await opened
+        } finally {
+            pending.delete(item.fullPath)
+        }
+    }
+
+    private async open (sftp: SFTPSession, item: SFTPFile): Promise<SFTPFileEditorTabComponent|null> {
         const name = item.name
         let content: string
         try {

@@ -5,6 +5,7 @@ import * as russh from './russh'
 import { SFTPSession } from './session/sftp'
 import { MAX_EDIT_SIZE, SFTPEditError, decodeText, readRemoteText, writeRemoteText } from './sftpEdit'
 import { SFTPFileEditorTabComponent } from './components/sftpFileEditorTab.component'
+import { SFTPEditorService } from './services/sftpEditor.service'
 
 /** An SFTP server keeping files in memory */
 function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>) {
@@ -153,5 +154,31 @@ describe('SFTP file editor tab', () => {
         save.tab.content = 'echo 3\n'
         expect(await save.tab.canClose()).toBe('confirmed')
         expect(new TextDecoder().decode(save.files.get('/srv/run.sh')!.data)).toBe('echo 3\n')
+    })
+})
+
+describe('SFTP editor service', () => {
+    it('opens a file once when it is clicked again while still loading', async () => {
+        const { session } = memorySftp({ '/srv/a.txt': { data: text('a\n'), mode: 0o644 } })
+        const tabs: any[] = []
+        const app = {
+            tabs,
+            selectTab: vi.fn(),
+            openNewTabRaw: vi.fn((params: any) => {
+                const tab = Object.assign(Object.create(SFTPFileEditorTabComponent.prototype), { sftp: params.inputs.sftp, path: params.inputs.path })
+                tabs.push(tab)
+                return tab
+            }),
+        }
+        const service = new (SFTPEditorService as any)(app, { error: vi.fn() }, new TranslateService()) as SFTPEditorService
+        const item = { name: 'a.txt', fullPath: '/srv/a.txt', isDirectory: false, isSymlink: false, mode: 0o644, size: 2, modified: new Date(0) }
+
+        const [first, second] = await Promise.all([service.edit(session, item), service.edit(session, item)])
+        expect(app.openNewTabRaw).toHaveBeenCalledTimes(1)
+        expect(second).toBe(first)
+
+        expect(await service.edit(session, item)).toBe(first)
+        expect(app.selectTab).toHaveBeenCalledWith(first)
+        expect(app.openNewTabRaw).toHaveBeenCalledTimes(1)
     })
 })
