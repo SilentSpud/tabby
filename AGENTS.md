@@ -25,7 +25,7 @@ OS, packaging and the plugin API.
 | Path | What it is |
 | --- | --- |
 | `src-tauri/` | The Tauri app crate: windows, commands, plugins, config, keychain; native UI text in `locales/` |
-| `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins`, `tabby-dragout` |
+| `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins` |
 | `crates/tabby-ssh-web/` | The SSH client compiled to WebAssembly for Tabby Web; its own workspace |
 | `frontend/` | The Vite app: entry, boot, plugin loader (`src/builtins.ts`), global styles, and the Vitest config |
 | `plugins/` | The built-in plugins, one `tabby-*` package each (the package names are unchanged) |

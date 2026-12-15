@@ -16,14 +16,6 @@ use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, State, Webview};
 /// (`host:config-change` in Electron). Payload: the config text.
 pub const CONFIG_CHANGE_EVENT: &str = "host:config-change";
 
-// --- clipboard -------------------------------------------------------------------------------
-
-/// `clipboard_read_files()`: local files copied in the system file manager (absolute paths)
-#[tauri::command]
-pub async fn clipboard_read_files() -> Result<Vec<String>> {
-    blocking(|| Ok(crate::clipboard::read_files())).await
-}
-
 // --- http ----------------------------------------------------------------------------------
 
 /// `http_request({method,url,headers,body?,timeoutMs?}) -> {status,statusText,headers,body}`.

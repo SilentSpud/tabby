@@ -22,7 +22,6 @@ which = "8"
 font-kit = "0.14"
 open = "5"
 serde_yaml_ng = "0.10"
-arboard = { version = "3.7", default-features = false }
 reqwest = "0.13"
 # Vault format 2 and biometric unlock (src/vault)
 aes-gcm = "0.11"

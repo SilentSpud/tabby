@@ -38,7 +38,6 @@ pub fn router<R: Runtime>() -> CommandRouter<R> {
         .with(tabby_net::command_set())
         .with(tabby_serial::command_set())
         .with(tabby_plugins::command_set())
-        .with(tabby_dragout::command_set())
         .with(app_command_set())
         .with(tab_transfer_command_set())
     // Every backend crate registers unprefixed app commands here; none is a Tauri plugin.
@@ -302,7 +301,6 @@ mod tests {
             "tcp_connect", "tcp_listen", "tcp_unlisten", "tcp_accept", "tcp_reject",
             "serial_list", "serial_open", "serial_update",
             "plugins_list_installed", "plugins_search", "plugin_install", "plugin_uninstall",
-            "drag_out_start",
             "ssh_connect", "ssh_client_hold", "ssh_client_attach", "ssh_channel_activate", "ssh_agent_connect", "sftp_start",
             "pty_spawn", "pty_get_cwd", "pty_has_children", "pty_get_pid",
             "config_path", "config_read", "config_read_electron", "config_write", "config_dir",
