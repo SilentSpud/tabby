@@ -49,8 +49,10 @@ export class WorkspacesModel implements TreeWorkspaces {
 
     /** "All" is null */
     active (): SidebarWorkspace|null {
+        // The list read either way: its entries change in place, pins on "All" included
+        const list = this.list()
         const id = this.activeId()
-        return id === 'all' ? null : this.list().find(w => w.id === id) ?? null
+        return id === 'all' ? null : list.find(w => w.id === id) ?? null
     }
 
     loaded (workspaces: SidebarWorkspace[], activeId: string): void {
@@ -172,6 +174,7 @@ export class WorkspacesModel implements TreeWorkspaces {
         } else {
             store[key] = ids
         }
+        this.list.set(this.list.peek())
         void this.config.save()
     }
 
@@ -364,6 +367,7 @@ export class WorkspacesModel implements TreeWorkspaces {
 
     private async saveList (): Promise<void> {
         this.store().workspaces = this.list.peek()
+        this.list.set(this.list.peek())
         await this.config.save()
     }
 }

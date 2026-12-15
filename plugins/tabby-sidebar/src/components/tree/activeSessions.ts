@@ -46,7 +46,6 @@ export interface ActiveSessionsOptions {
     openTunnels: (profile: PartialProfile<Profile>) => void
     /** The set of profiles with an open tab changed (not on a session merely dropping) */
     openProfilesChanged: () => void
-    tabsChanged: () => void
 }
 
 /**
@@ -136,7 +135,6 @@ export class ActiveSessionsModel {
                 this.refresh()
                 if (!tick) {
                     this.tabs.set(0)
-                    this.options.tabsChanged()
                 }
             }),
             // Back on screen: catch up, the poll skipped its work meanwhile
