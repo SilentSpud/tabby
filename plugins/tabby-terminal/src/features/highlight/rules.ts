@@ -1,6 +1,6 @@
 import { _ } from 'tabby-core'
 
-/** A keyword highlighting rule, as stored in `terminal.highlight.rules` */
+/** A keyword highlighting rule, as stored in `highlighting.yaml` (see `HighlightRulesService`) */
 export interface HighlightRule {
     pattern: string
     /** Treat `pattern` as a regular expression instead of plain text */

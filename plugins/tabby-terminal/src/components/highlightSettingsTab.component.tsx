@@ -1,11 +1,12 @@
 import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, PartialProfile, PlatformService, Profile, ProfilesService, Toggle,
+    Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PartialProfile, PlatformService, Profile, ProfilesService, Toggle,
     TranslateService, buttonVariants, cn, moveItemInArray, useService, useTranslate,
 } from 'tabby-core'
 import { ToggleLine } from './settingsForm'
 import { HighlightRule, compileRule } from '../features/highlight/rules'
+import { HighlightRulesService } from '../services/highlightRules.service'
 
 /** Log levels, offered while the list is empty */
 export const EXAMPLE_RULES: HighlightRule[] = [
@@ -21,10 +22,12 @@ export function HighlightSettingsTab (): JSX.Element {
     const config = useService(ConfigService)
     const platform = useService(PlatformService)
     const translate = useService(TranslateService)
+    const notifications = useService(NotificationsService)
     const profilesService = useService(ProfilesService)
+    const rulesService = useService(HighlightRulesService)
 
     const settings = () => config.store.terminal.highlight
-    const stored = (): HighlightRule[] => settings().rules
+    const stored = (): HighlightRule[] => rulesService.rules
     // The stored rules are plain objects, so the list renders copies taken on each edit
     const [revision, setRevision] = createSignal(0)
     const rules = (): HighlightRule[] => {
@@ -32,6 +35,10 @@ export function HighlightSettingsTab (): JSX.Element {
         return stored().map(r => ({ ...r }))
     }
     const save = () => {
+        setRevision(n => n + 1)
+        rulesService.save().catch(error => notifications.error(translate.instant('Could not save the highlighting rules'), String(error?.message ?? error)))
+    }
+    const saveSettings = () => {
         setRevision(n => n + 1)
         config.save()
     }
@@ -91,17 +98,25 @@ export function HighlightSettingsTab (): JSX.Element {
             title={t('Highlight keywords')}
             description={t('Colors text in terminal output that matches the rules below')}
             checked={settings().enabled}
-            onChange={v => { settings().enabled = v; save() }}
+            onChange={v => { settings().enabled = v; saveSettings() }}
         />
         <ToggleLine
             title={t('In full-screen apps')}
             description={t('Also highlight in apps like less, vim or htop')}
             checked={settings().alternateScreen}
-            onChange={v => { settings().alternateScreen = v; save() }}
+            onChange={v => { settings().alternateScreen = v; saveSettings() }}
         />
 
         <h3 class='tw:mt-6 tw:mb-2'>{t('Rules')}</h3>
         <div class='tw:text-muted-foreground tw:mb-2'>{t('Where rules overlap, the one higher in the list wins.')}</div>
+        <Show when={rulesService.filePath}>
+            {path => <div class='tw:text-muted-foreground tw:text-sm tw:mb-2'>{t('Saved in {path}', { path: path() })}</div>}
+        </Show>
+        <Show when={rulesService.loadProblem}>
+            {problem => <div class='tw:text-destructive tw:mb-2' role='alert'>
+                {t('The rules file could not be read and will not be changed until it is fixed:')} {translate.instant(problem().message, problem().params)}
+            </div>}
+        </Show>
 
         <For each={rules()} keyed={false}>{(rule, index) =>
             <div class='highlight-rule tw:mb-2'>

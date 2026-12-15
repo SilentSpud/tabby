@@ -96,6 +96,7 @@ export * from './middleware/inputProcessing'
 export * from './api/middleware'
 export * from './session'
 export { MultifocusService } from './services/multifocus.service'
+export { HighlightRulesService } from './services/highlightRules.service'
 export { DefaultColorSchemes }
 export type { HighlightRule, HighlightConfig } from './features/highlight/rules'
 export type { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
