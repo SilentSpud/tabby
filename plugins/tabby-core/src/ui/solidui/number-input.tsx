@@ -33,7 +33,7 @@ export function NumberInput (props: NumberInputProps): JSX.Element {
         disabled={props.disabled}
         // ports and sizes read wrong as "8,080"
         format={{ useGrouping: false, maximumFractionDigits: 20 }}
-        class={cn('tw:w-full', props.class)}
+        class={cn('tabby-number-input tw:w-full', props.class)}
     >
         <NumberInputPrimitive.NumberInputGroup class='tw:relative tw:flex tw:w-full'>
             <NumberInputPrimitive.NumberInputControl
