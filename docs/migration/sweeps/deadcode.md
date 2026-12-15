@@ -118,3 +118,23 @@ and refactor sweeps):
 - Window close (R11): closing was never allowed by `AppState.closing` (nothing called
   `window_close`), so `CloseRequested` was always prevented and handed to the frontend; the new code
   does exactly that without the unused event.
+
+## Second pass (`chore/dead-code`)
+
+From a later review. Same columns; ids take a `D` prefix.
+
+| id | where | what | why it matters | conf. | decision |
+|---|---|---|---|---|---|
+| D1 | `crates/tabby-dragout/`, `crates/tabby-system/src/clipboard.rs` | `drag_out_start` and `clipboard_read_files` (+ `arboard`), orphaned when SFTP left the sidebar; the polish probe's SFTP and clipboard steps and `cliphold.py` | IPC surface, a crate and a dependency tree | H | fixed (31d04339) |
+| D2 | `plugins/tabby-sidebar/src/transfersRegistry.service.ts`, `transfers.component.tsx` | `handover` state, `HANDOVER_*`, `handsOver`; only drag-out set it | dead state machine branch, 2 strings × 4 tables | H | fixed (b0964ce0) |
+| D3 | `configDefaults.yaml`, `tabby-terminal/src/config.ts`, `windowSettingsTab.component.tsx` | `enableExperimentalFeatures`, `terminal.searchRegexAlwaysEnabled`, `hacks.disableTouchBar` (and its toggle) never read | a setting that does nothing | H | fixed (fc50a67d); old configs keep the keys, unread |
+| D4 | `plugins/tabby-sidebar/src/zone.ts` | `ChangeZone.runOutsideAngular` has no caller | dead API | H | fixed (1d7b9b33) |
+| D5 | `plugins/tabby-sidebar/src/components/settingsTab.component.css` | `.two-columns`, `.full-row` | no element has them | H | fixed (ad87f6ff) |
+| D6 | `plugins/tabby-sidebar/scripts/lint-i18n.js`, `src/i18n/*.ts` | the lint read `TABLES`' type annotation, found 0 tables and checked nothing; `'Manage this workspace'` dead | a silent check | H | fixed (eee02f20); it now reports 8 untranslated `sidebarTree.*` strings per table (deferred: that file is being reworked) |
+| D7 | root `Cargo.toml` | `[workspace.dependencies] thiserror` unused; `workspace.package.repository` warned as unused | lint noise | H | fixed (33006a06): caption buttons inherit `repository` |
+| D8 | `plugins/tabby-{serial,telnet}/package.json` | `tabby-settings` peer, never imported | manifest hygiene | H | fixed (b3d8f6ad) |
+| D9 | `plugins/tabby-{ssh,serial,telnet}/src/profiles.ts` | used the `@deprecated *ProfileSettingsComponent` aliases | internal use of deprecated names | H | fixed (0ad20fd4); the aliases stay, but no package index re-exports them, so plugins cannot reach them either |
+| D10 | `plugins/tabby-core/src/services/hotkeys.service.ts:126-129` | `matchedHotkey.emit()` / `key.next()` reach no observer: both `subscribe`s are replaced to go to `hotkey$` / `keyEvent$` | dead forwarding, not a behaviour bug (subscribers still get every value) | H | report only |
+| D11 | `crates/tabby-stream/src/lib.rs:19` | doc comment still lists `dragout` | stale comment | H | deferred (terminal pipeline owner) |
+| D12 | `plugins/tabby-local/src/session.ts:115`, `terminalSettingsTab.component.tsx:274` | "Use bundled ConPTY" (`terminal.useConPTY`) is sent as `useConptyDll`, which `pty_spawn` ignores; it still switches the Home/End sequences in `terminalTab.component.ts` | a setting that half works | H | report only (product decision) |
+| D13 | `src-tauri/src/commands.rs` | R13/R17 commands still unreached | see R13/R17 | H | kept |
