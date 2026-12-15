@@ -204,6 +204,9 @@ export class XTermFrontend extends Frontend {
     private writesInFlight = new Set<Promise<void>>()
     private unloaded?: Unloaded
     private reUnloadTimeout?: ReturnType<typeof setTimeout>
+    /** The family configure() last set, and a count of relayouts so only the latest redraws */
+    private fontFamily?: string
+    private webFontsGeneration = 0
     /** unload() was refused for a live program status: retried once the status clears */
     private unloadHeldByStatus = false
     /** Pending output is being replayed: its bells and titles were reported when it arrived */
@@ -971,6 +974,7 @@ export class XTermFrontend extends Frontend {
         }
 
         const fontFamily = getCSSFontFamily(config)
+        this.fontFamily = fontFamily
         if (this.xterm.options.fontFamily !== fontFamily) {
             this.xterm.options.fontFamily = fontFamily
             if (this.opened) {
@@ -1603,8 +1607,16 @@ export class XTermFrontend extends Frontend {
     }
 
     private relayoutWebFonts (): void {
+        const generation = ++this.webFontsGeneration
         this.webFonts.relayout().then(() => {
-            if (!this.disposed) {
+            if (this.disposed) {
+                return
+            }
+            // relayout() ends by setting the family it read at the start, which may since have changed
+            if (this.fontFamily && this.xterm.options.fontFamily !== this.fontFamily) {
+                this.xterm.options.fontFamily = this.fontFamily
+            }
+            if (generation === this.webFontsGeneration) {
                 this.webGLAddon?.clearTextureAtlas()
                 this.xterm.refresh(0, this.xterm.rows - 1)
             }
