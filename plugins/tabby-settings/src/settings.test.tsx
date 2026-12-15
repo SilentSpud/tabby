@@ -18,6 +18,7 @@ import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
 import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
 import { ConfigSyncPartProvider } from './api'
+import { applyChanges, type Change } from './syncDiff'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
 
 vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
@@ -435,15 +436,31 @@ describe('config sync', () => {
         await expect((sync as any).request('GET', '/missing')).rejects.toThrow('404')
     })
 
-    /** A sync server holding config 7; `revisions` false acts like a server that predates the header */
-    function mockSyncServer (injector: Injector, revisions = true) {
+    /**
+     * A sync server holding config 7; `revisions` false acts like a server that predates the header, `settings`
+     * true like one with per-setting changes
+     */
+    function mockSyncServer (injector: Injector, revisions = true, settings = false) {
         const remote = { id: 7, name: 'c', content: 'remote: 1\n', last_used_with_version: null, created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-01T00:00:00.120000Z' }
         const calls: any[] = []
         let tick = 0
         injector.get(Backend).http = {
             request: async options => {
                 calls.push(options)
-                if (options.method === 'PATCH') {
+                if (options.method === 'PATCH' && options.url.endsWith('/settings')) {
+                    if (!settings) {
+                        return { status: 404, statusText: 'Not Found', headers: {}, body: '' }
+                    }
+                    const doc = yaml.load(remote.content) as any
+                    if (doc?.encrypted) {
+                        return { status: 409, statusText: 'Conflict', headers: {}, body: '{"code":"encrypted"}' }
+                    }
+                    const { changes } = JSON.parse(options.body!)
+                    const content = JSON.stringify(applyChanges(doc ?? {}, changes))
+                    if (content !== JSON.stringify(doc ?? {})) {
+                        Object.assign(remote, { content, modified_at: `2026-12-02T00:00:0${++tick}Z` })
+                    }
+                } else if (options.method === 'PATCH') {
                     const expected = options.headers?.['X-Tabby-Expected-Revision']
                     if (revisions && expected !== undefined && expected !== remote.modified_at) {
                         return { status: 412, statusText: 'Precondition Failed', headers: {}, body: '{"code":"revision_changed"}' }
@@ -453,7 +470,12 @@ describe('config sync', () => {
                 return { status: 200, statusText: 'OK', headers: {}, body: JSON.stringify(remote) }
             },
         }
-        return { remote, calls, patches: () => calls.filter(c => c.method === 'PATCH') }
+        return {
+            remote,
+            calls,
+            patches: () => calls.filter(c => c.method === 'PATCH' && !c.url.endsWith('/settings')),
+            settingPatches: () => calls.filter(c => c.method === 'PATCH' && c.url.endsWith('/settings')).map(c => JSON.parse(c.body).changes),
+        }
     }
 
     const syncedConfig = 'enableWelcomeTab: false\nconfigSync:\n  host: https://sync.example\n  token: t0k\n  configID: 7\n  auto: false\n'
@@ -465,8 +487,22 @@ describe('config sync', () => {
         sync.setConfig({ ...server.remote })
         expect(await sync.upload()).toBe(true)
         expect(server.patches()[0].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:00:00.120000Z')
+        // Nothing changed since: nothing to send
         expect(await sync.upload()).toBe(true)
+        expect(server.calls.filter(c => c.method === 'PATCH')).toHaveLength(1)
+        const config = injector.get(ConfigService)
+        config.store.enableWelcomeTab = true
+        await config.save()
+        // This server has no per-setting changes, so the whole config goes
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toHaveLength(1)
         expect(server.patches()[1].headers['X-Tabby-Expected-Revision']).toBe('2026-12-02T00:00:01Z')
+        config.store.enableWelcomeTab = false
+        await config.save()
+        // Remembered: no second try at per-setting changes
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toHaveLength(1)
+        expect(server.patches()).toHaveLength(3)
     })
 
     it('downloads instead of retrying when the remote changed since the last sync', async () => {
@@ -572,6 +608,154 @@ describe('config sync', () => {
         Object.assign(server.remote, { modified_at: '2026-12-01T00:05:00Z' })
         expect(await sync.upload()).toBe(true)
         expect(server.remote.content).toContain('enableWelcomeTab: false')
+    })
+
+    /** A config folder in memory, for the sync base file */
+    function fakeConfigDir (injector: Injector): Map<string, string> {
+        const files = new Map<string, string>()
+        const backend = injector.get(Backend)
+        backend.config.dir = async () => '/cfg'
+        backend.fs = {
+            ...backend.fs,
+            exists: async (path: string) => files.has(path),
+            readTextFile: async (path: string) => files.get(path)!,
+            writeFile: async (path: string, data: Uint8Array|string) => { files.set(path, String(data)) },
+            remove: async (path: string) => { files.delete(path) },
+        }
+        return files
+    }
+
+    async function editLocal (injector: Injector, edit: (doc: any) => void): Promise<void> {
+        const doc = storedConfig()
+        edit(doc)
+        await injector.get(ConfigService).writeRaw(yaml.dump(doc))
+    }
+
+    let otherClientTick = 0
+    /** Another machine's per-setting upload */
+    function editRemote (remote: { content: string, modified_at: string }, changes: Change[]): void {
+        remote.content = JSON.stringify(applyChanges(yaml.load(remote.content) ?? {}, changes))
+        remote.modified_at = `2026-12-05T00:00:0${++otherClientTick}Z`
+    }
+
+    /** Synced once as a whole, so later syncs have a base */
+    async function startSyncing (providers: any[] = [], configYaml = syncedConfig) {
+        const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }, ...providers])
+        const files = fakeConfigDir(injector)
+        const server = mockSyncServer(injector, true, true)
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        expect(await sync.upload()).toBe(true)
+        expect(server.patches()).toHaveLength(1)
+        return { injector, files, server, sync }
+    }
+
+    it('sends each changed setting on its own once a base is known', async () => {
+        const { injector, files, server, sync } = await startSyncing()
+        const stored = files.get('/cfg/config.sync-base.yaml')!
+        expect(yaml.load(stored)).toMatchObject({ host: 'https://sync.example', configID: 7, document: { enableWelcomeTab: false } })
+        expect(stored).not.toContain('t0k')
+
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 15 } }]])
+        expect(server.patches()).toHaveLength(1)
+        expect(yaml.load(server.remote.content)).toMatchObject({ enableWelcomeTab: false, terminal: { fontSize: 15 } })
+
+        // Nothing changed: nothing sent
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toHaveLength(1)
+
+        // After a restart the base comes back from its file
+        ;(sync as any).base = undefined
+        await editLocal(injector, doc => { doc.terminal.fontSize = 16 })
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()[1]).toEqual([{ path: ['terminal', 'fontSize'], value: 16 }])
+        expect(server.patches()).toHaveLength(1)
+    })
+
+    it('merges another machine\'s changes to other settings on download', async () => {
+        const { injector, server, sync } = await startSyncing()
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+
+        await sync.download()
+        expect(storedConfig()).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 15 }, configSync: { configID: 7, token: 't0k' } })
+        // The local change the remote copy lacked goes up on its own
+        expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 15 } }]])
+        expect(yaml.load(server.remote.content)).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 15 } })
+        expect(server.patches()).toHaveLength(1)
+    })
+
+    it('keeps the local value of a setting both machines changed', async () => {
+        const { injector, server, sync } = await startSyncing([], `${syncedConfig}terminal:\n  fontSize: 12\n  font: Mono\n`)
+        editRemote(server.remote, [{ path: ['terminal', 'fontSize'], value: 20 }, { path: ['terminal', 'font'], value: 'Hack' }])
+        await editLocal(injector, doc => { doc.terminal.fontSize = 14 })
+
+        await sync.download()
+        expect(storedConfig().terminal).toEqual({ fontSize: 14, font: 'Hack' })
+        expect(yaml.load(server.remote.content)).toMatchObject({ terminal: { fontSize: 14, font: 'Hack' } })
+    })
+
+    it('takes in the changes that land on the server along with an upload', async () => {
+        const { injector, server, sync } = await startSyncing()
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 15 } }]])
+        expect(storedConfig()).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 15 } })
+        // The merged document is the new base: nothing left to send
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toHaveLength(1)
+    })
+
+    it('leaves out the optional parts that are turned off, both ways', async () => {
+        const { injector, server, sync } = await startSyncing([], `${syncedConfig}appearance:\n  theme: dark\n`)
+        await editLocal(injector, doc => { doc.configSync.parts = { appearance: false } })
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        await editLocal(injector, doc => { doc.appearance.theme = 'local'; doc.terminal = { fontSize: 15 } })
+
+        await sync.download()
+        expect(storedConfig().appearance.theme).toBe('local')
+        expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 15 } }]])
+        expect(yaml.load(server.remote.content)).toMatchObject({ appearance: { theme: 'light' } })
+    })
+
+    it('syncs parts kept outside the config per setting too', async () => {
+        const { server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        expect((yaml.load(server.remote.content) as any).fakePart).toEqual(['local'])
+
+        part.data = ['local', 'more']
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([[{ path: ['fakePart'], value: ['local', 'more'] }]])
+
+        editRemote(server.remote, [{ path: ['fakePart'], value: ['remote'] }])
+        await sync.download()
+        expect(part.written).toEqual([['remote']])
+        expect(storedConfig().fakePart).toBeUndefined()
+    })
+
+    it('uploads the whole config when the server can\'t merge it', async () => {
+        const { injector, server, sync } = await startSyncing()
+        // Encrypted by another machine meanwhile, under the revision this one knows
+        server.remote.content = 'encrypted: true\nvault: {}\n'
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toHaveLength(1)
+        expect(server.patches()).toHaveLength(2)
+        expect(yaml.load(server.remote.content)).toMatchObject({ terminal: { fontSize: 15 } })
+    })
+
+    it('starts over with a whole document when another config is picked', async () => {
+        const { injector, files, server, sync } = await startSyncing()
+        sync.setConfig({ ...server.remote })
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toHaveLength(0)
+        expect(server.patches()).toHaveLength(2)
+        expect(files.has('/cfg/config.sync-base.yaml')).toBe(true)
     })
 
     it('does not log the uploaded config', async () => {
