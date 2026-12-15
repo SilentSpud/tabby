@@ -18,14 +18,12 @@ import {
     HotkeysService,
     NotificationsService,
     PartialProfile,
-    Platform,
     PlatformService,
     PartialProfileGroup,
     Profile,
     ProfileGroup,
     ProfileProvider,
     ProfilesService,
-    SplitDirection,
     SplitTabComponent,
     TAB_COLORS,
     TabsService,
@@ -59,7 +57,6 @@ import { COLLAPSE_SIDEBAR_HOTKEY, FOCUS_FILTER_HOTKEY, TOGGLE_SIDEBAR_HOTKEY } f
 import { SidebarPlusVisibilityService } from '../visibility.service'
 import { PingState, SidebarPlusPingService } from '../ping.service'
 import { focusTab, getAllOpenTabs, isLiveSSHTab, isSSHTab } from '../tabs'
-import { hostSupports } from '../hostCompat'
 import { readProfileGroups } from '../profileGroups'
 import { buildPayload, countPayload, describePurge, isEmptyReport, parsePayload, PurgeLevel, PurgeReport, SharedGroup } from '../groupShare'
 import { buildWorkspacePayload, generateWorkspaceId, parseWorkspacePayload, uniqueWorkspaceName } from '../workspaceShare'
@@ -68,6 +65,7 @@ import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTag
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
 import { sessionKeyOf, SidebarPlusTransfersService } from '../transfersRegistry.service'
+import { SidebarSettings } from './tree/settings'
 
 interface CollapsableProfileGroup extends ProfileGroup {
     collapsed: boolean
@@ -233,27 +231,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     renameWorkspaceValue = ''
     /** Toggles the sidebar between the normal tree and the "hidden items of this workspace" panel — see hiddenGroupsInWorkspace/hiddenProfilesInWorkspace. */
     showHiddenPanel = false
-
-    /**
-     * 'tabs' (the original `.workspace-bar` strip, wraps onto more rows as
-     * workspaces pile up) or 'dropdown' (a single-line "active workspace +
-     * chevron" trigger opening the full list as a popup) — an explicit
-     * per-user setting (workspaceSelectorMode in configProvider.ts's
-     * defaults, exposed in the settings tab next to showWorkspaces), not an
-     * auto-detected one. An earlier pass here drove this off a
-     * ResizeObserver instead and was rejected in testing (2026-08-07): it
-     * picked the layout out from under the user mid-session, and its
-     * right-click handling inside the dropdown popup — opening a *second*
-     * `.group-context-menu`-classed popup as a side effect of the very click
-     * that removed the first one, both matched by the same
-     * `document.querySelector()` in clampContextMenuPosition() — turned out
-     * unreliable (the same class of ambiguity as piège #30, just never
-     * exercised by any earlier feature the way this one does). List mode
-     * manages a workspace through its menu's Manage submenu instead.
-     */
-    get workspaceSelectorMode (): 'tabs'|'dropdown' {
-        return this.config.store.sidebarPlus?.workspaceSelectorMode ?? 'tabs'
-    }
 
     /**
      * Groups (isTemplate/blacklist already filtered, like profileGroups) but
@@ -464,8 +441,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         private notifications: NotificationsService,
         private modals: ModalService,
         private platform: PlatformService,
-        private hostApp: HostAppService,
-        private hostWindow: HostWindowService,
+        hostApp: HostAppService,
+        hostWindow: HostWindowService,
         private hotkeys: HotkeysService,
         private ping: SidebarPlusPingService,
         private visibility: SidebarPlusVisibilityService,
@@ -481,7 +458,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: any,
     ) {
         super()
+        this.settings = new SidebarSettings(config, hostApp, hostWindow)
     }
+
+    readonly settings: SidebarSettings
 
     private zone = changeZone(() => this.$changed())
 
@@ -666,7 +646,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // After the snapshot, not before: the snapshot also resolves the
         // recent profiles and walks the snippet inheritance, and the servers
         // of ~/.ssh/config must stay reachable from there.
-        const hiddenImportedSshIds = this.hideImportedSsh
+        const hiddenImportedSshIds = this.settings.hideImportedSsh
             ? SidebarPlusTreeComponent.dropImportedSshConfig(groups)
             : new Set<string>()
         if (hiddenImportedSshIds.size) {
@@ -717,7 +697,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
         }
 
-        if (!this.showBuiltinFolder) {
+        if (!this.settings.showBuiltinFolder) {
             groups = groups.filter(g => g.id !== 'built-in')
         }
         groups = groups.filter(g => g.id !== 'ungrouped' || (g.profiles?.length ?? 0) > 0)
@@ -767,7 +747,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // overwrite a choice it merely stops showing. The one case that still
         // has to be written is a workspace that no longer exists, handled above
         // by the same fallback and legitimately persistent.
-        if (this.showWorkspaces) {
+        if (this.settings.showWorkspaces) {
             window.localStorage.sidebarPlusActiveWorkspace = activeWorkspaceId
         }
         this.rawGroupsSnapshot = rawGroupsSnapshot
@@ -826,19 +806,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         })
     }
 
-    /** Tabby's own switch, then the sidebar's: either one takes the folder away. */
-    private get showBuiltinFolder (): boolean {
-        return !!this.config.store.terminal.showBuiltinProfiles && !(this.config.store.sidebarPlus?.hideBuiltinFolder ?? false)
-    }
-
     /** A profile the "Built-in" folder holds: Tabby's own, with no group of its provider's. */
     static isBuiltinFolderProfile (profile: PartialProfile<Profile>): boolean {
         return !!profile.isBuiltin && !profile.isTemplate && !profile.group
-    }
-
-    /** The `hideImportedSsh` setting, off by default. */
-    private get hideImportedSsh (): boolean {
-        return this.config.store.sidebarPlus?.hideImportedSsh ?? false
     }
 
     /**
@@ -953,7 +923,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     private pushRecentEntry (entry: RecentEntry): void {
-        if (!this.showRecentProfiles) {
+        if (!this.settings.showRecentProfiles) {
             return
         }
         const key = recentEntryKey(entry)
@@ -980,7 +950,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * app" reasoning as `activeSessions`, see ROADMAP #historique-profils.
      */
     get recentProfiles (): PartialProfile<Profile>[] {
-        if (!this.showRecentProfiles || !this.recentProfileIds.length) {
+        if (!this.settings.showRecentProfiles || !this.recentProfileIds.length) {
             return []
         }
         const byId = new Map<string, PartialProfile<Profile>>()
@@ -1060,7 +1030,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private noticeUnansweredVariables (profile: PartialProfile<Profile>): void {
         // Switched off means gone, not merely hidden: no menu entry, and no
         // work done on every launch for a feature nobody is using.
-        if (!this.showSnippets) {
+        if (!this.settings.showSnippets) {
             return
         }
         const missing = this.snippets.unansweredFor(profile)
@@ -1157,7 +1127,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * detection pass that follows.
      */
     focusFilter (): void {
-        if (!this.showFilter) {
+        if (!this.settings.showFilter) {
             return
         }
         this.zone.run(() => {
@@ -1199,15 +1169,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     keyboardGroupId: string|null = null
     keyboardProfileId: string|null = null
-
-    get searchSplitSide (): SplitDirection {
-        const side = this.config.store.sidebarPlus?.searchSplitSide
-        return side === 'l' || side === 't' || side === 'b' ? side : 'r'
-    }
-
-    get clearSearchOnLaunch (): boolean {
-        return this.config.store.sidebarPlus?.searchClearOnLaunch ?? false
-    }
 
     /**
      * Arrows and Enter in the filter field, while it holds a search: the
@@ -1302,7 +1263,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         } else {
             await this.launchProfile(row.profile)
         }
-        if (this.clearSearchOnLaunch) {
+        if (this.settings.clearSearchOnLaunch) {
             this.clearFilter()
         } else {
             setTimeout(() => this.filterInput?.nativeElement.focus())
@@ -1331,7 +1292,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             return
         }
         const tab = this.tabsService.create(params)
-        await active.addTab(tab, active.getFocusedTab(), this.searchSplitSide)
+        await active.addTab(tab, active.getFocusedTab(), this.settings.searchSplitSide)
     }
 
     /** `Échap` in the field: drop the filter and hand the focus back, rather than leave a filter nobody can see the cause of. */
@@ -1348,11 +1309,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     private filterRequestId = 0
 
-    /** Approximate matching (letters in order, even far apart), off by default since #19. */
-    get fuzzySearch (): boolean {
-        return this.config.store.sidebarPlus?.searchFuzzy ?? false
-    }
-
     /**
      * Picks the profiles matching `q` among `searchable`, those whose NAME
      * matches first (#19), then those found by description, host or user.
@@ -1366,7 +1322,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const keys = ['name', 'description', 'options.host', 'options.user']
         let found: PartialProfile<Profile>[]
         let byName: Set<PartialProfile<Profile>>
-        if (this.fuzzySearch) {
+        if (this.settings.fuzzySearch) {
             found = new FuzzySearch(searchable, keys, { sort: false }).search(q)
             byName = new Set(new FuzzySearch(found, ['name'], { sort: false }).search(q))
         } else {
@@ -1406,8 +1362,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // `hideImportedSsh` is the exception. Unlike a workspace it is a
         // global choice to stop seeing those servers in the list, so the
         // search leaves them out too.
-        const hideImportedSsh = this.hideImportedSsh
-        const hideBuiltin = !this.showBuiltinFolder
+        const hideImportedSsh = this.settings.hideImportedSsh
+        const hideBuiltin = !this.settings.showBuiltinFolder
         const searchable = profiles.filter(p => !p.isTemplate
             && !(hideBuiltin && SidebarPlusTreeComponent.isBuiltinFolderProfile(p))
             && !(hideImportedSsh && SidebarPlusTreeComponent.isImportedSshConfigProfile(p)))
@@ -1421,7 +1377,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         //
         // A plain substring match, not fuzzy: what one looks for in a memo is a
         // ticket number or a hostname, where an approximate hit is noise.
-        if (this.showNotes) {
+        if (this.settings.showNotes) {
             const needle = q.toLowerCase()
             const alreadyFound = new Set(matches.map(p => p.id))
             matches.push(...searchable.filter(p =>
@@ -1433,7 +1389,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // whatever searchFuzzy says, since a tag is a short exact word. Read
         // from the config rather than from tagPills, which only holds what is
         // shown.
-        if (this.showTags) {
+        if (this.settings.showTags) {
             const alreadyFound = new Set(matches.map(p => p.id))
             matches.push(...searchable.filter(p =>
                 !alreadyFound.has(p.id) && this.tagsFor(p.id).some(tag => tag.toLowerCase().includes(q))))
@@ -1466,7 +1422,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const candidates = this.hiddenImportedSshIds.size
             ? this.rawGroupsSnapshot.filter(g => !this.hiddenImportedSshIds.has(g.id))
             : this.rawGroupsSnapshot
-        const matches = this.fuzzySearch
+        const matches = this.settings.fuzzySearch
             ? new FuzzySearch(candidates, ['name'], { sort: false }).search(q)
             : candidates.filter(g => (g.name ?? '').toLowerCase().includes(q))
         if (!matches.length) {
@@ -1824,65 +1780,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// PER-BLOCK SWITCHES //////
-    /**
-     * Whether each block of the sidebar is on.
-     *
-     * Two independent reasons a block can be off, deliberately combined here
-     * rather than at each call site: the user unticked it, or the host no
-     * longer carries it (`hostSupports`, see hostCompat.ts). Callers only ever
-     * want the conjunction, and splitting it would guarantee that one of the
-     * twenty-odd usages eventually forgets the second half.
-     *
-     * These are getters, not fields: `config.store` is the single source of
-     * truth and `config.changed$` already rebuilds the view, so caching them
-     * would only add a way for the two to disagree. They are read from the
-     * template on every change detection pass, which is fine — each is a
-     * property lookup, not the method call of piège #54.
-     */
-    get showActiveSessions (): boolean {
-        return (this.config.store.sidebarPlus?.showActiveSessions ?? true) && hostSupports('ssh-tab')
-    }
-
-    /**
-     * No `hostSupports(...)` gate, unlike its neighbours: a relaunch is a
-     * generic profile action (SSH, local, whatever a provider offers), not
-     * tied to the SSH tab the other blocks depend on.
-     */
-    get showRecentProfiles (): boolean {
-        return this.config.store.sidebarPlus?.showRecentProfiles ?? true
-    }
-
-    get showTunnels (): boolean {
-        return (this.config.store.sidebarPlus?.showTunnels ?? true) && hostSupports('ssh-tab')
-    }
-
-    /**
-     * The registry also mirrors transfers this plugin did not start (Tabby's own
-     * SFTP panel's), which is where they all come from now.
-     */
-    get showTransfers (): boolean {
-        return this.config.store.sidebarPlus?.showTransfers ?? true
-    }
-
-    get showWorkspaces (): boolean {
-        return this.config.store.sidebarPlus?.showWorkspaces ?? true
-    }
-
-    get showFilter (): boolean {
-        return this.config.store.sidebarPlus?.showFilter ?? true
-    }
-
-    get showSnippets (): boolean {
-        return this.config.store.sidebarPlus?.showSnippets ?? true
-    }
-
-    get showNotes (): boolean {
-        return this.config.store.sidebarPlus?.showNotes ?? true
-    }
-
-    get showTags (): boolean {
-        return this.config.store.sidebarPlus?.showTags ?? false
-    }
 
     /**
      * Puts the sidebar back into a coherent state after a block is switched
@@ -1894,7 +1791,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * rows with no field showing why.
      */
     private reconcileHiddenBlocks (): void {
-        if (this.showWorkspaces) {
+        if (this.settings.showWorkspaces) {
             // Coming back on: restore the selection the user last made, which
             // the branch below deliberately left in localStorage.
             const remembered = window.localStorage.sidebarPlusActiveWorkspace ?? 'all'
@@ -1918,7 +1815,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.showHiddenPanel = false
             }
         }
-        if (!this.showFilter && this.filter) {
+        if (!this.settings.showFilter && this.filter) {
             this.filter = ''
             void this.onFilterChange()
         }
@@ -2101,57 +1998,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     get hiddenAttr (): ''|null {
         return this.visibility.hidden ? '' : null
-    }
-
-    /**
-     * Compact profile and folder rows: shorter rows and a narrower indent.
-     * A class on the host like wrapNames below, so the rows keep one template
-     * and the names keep wrapping when wrapNames asks for it.
-     */
-    get compactRows (): boolean {
-        return this.config.store.sidebarPlus?.compactRows ?? false
-    }
-
-    /**
-     * Indent of one tree level, in px. Equal to the width of a folder's
-     * chevron column, which is what lines a profile's icon up with its sibling
-     * subfolders' icons (#14). The compact value must match
-     * $compact-indent-step in the stylesheet.
-     */
-    get indentStep (): number {
-        return this.compactRows ? 14 : 20
-    }
-
-    /**
-     * Long names wrap onto a second line instead of ending in an ellipsis
-     * (#10). A class on the host rather than `.no-wrap` taken off each row:
-     * the stylesheet decides which names wrap (`.item-name`), and the rows
-     * keep one template whichever way the setting points.
-     */
-    get wrapNames (): boolean {
-        return this.config.store.sidebarPlus?.wrapNames ?? false
-    }
-
-    /** No line limit on the wrapped names (#18), only with wrapNames on. */
-    get wrapNamesUnlimited (): boolean {
-        return this.wrapNames && (this.config.store.sidebarPlus?.wrapNamesUnlimited ?? false)
-    }
-
-    /**
-     * Room for the macOS traffic lights (#13). With the "thin" frame the
-     * window has no title bar, and the three window buttons are drawn over its
-     * top left corner, which is where this sidebar sits: they covered its
-     * first row of buttons.
-     *
-     * The same condition Tabby uses to give its own profile tree the
-     * `mac-inset` strip (appRoot.component.pug, checked on 1.0.238), so the
-     * two agree on when the lights are there. Fullscreen hides them, and the
-     * other frames draw a real title bar above the whole window.
-     */
-    get macInset (): boolean {
-        return this.hostApp.platform === Platform.macOS
-            && !this.hostWindow.isFullscreen
-            && this.config.store.appearance?.frame === 'thin'
     }
 
     get panelWidth (): number {
@@ -2439,13 +2285,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// "ACTIFS" TAB //////
-    get showActiveToggle (): boolean {
-        return this.config.store.sidebarPlus?.showActiveToggle ?? true
-    }
 
     /** Whether the tree is narrowed to the open profiles right now. The block switch suspends the tab without forgetting it was on. */
     get narrowedToOpen (): boolean {
-        return this.activeOnly && this.showActiveToggle
+        return this.activeOnly && this.settings.showActiveToggle
     }
 
     toggleActiveOnly (): void {
@@ -2502,8 +2345,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * off `session` instead of `sshSession`.
      */
     private refreshActiveSessions (): void {
-        const wantSessions = this.showActiveSessions
-        const wantTunnels = this.showTunnels
+        const wantSessions = this.settings.showActiveSessions
+        const wantTunnels = this.settings.showTunnels
 
         // The transfer list marks the rows of any other session. Before the
         // early return, since it does not depend on the blocks below.
@@ -5022,7 +4865,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * when it comes back on.
      */
     hasNote (id: string|undefined): boolean {
-        return this.showNotes && !!this.noteFor(id)
+        return this.settings.showNotes && !!this.noteFor(id)
     }
 
     async openNoteModal (): Promise<void> {
@@ -5105,7 +4948,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /** Recomputes the pills of every row, from the config. Cheap enough to run on each config change. */
     private refreshTagPills (): void {
-        this.tagPills = buildTagPills(this.config.store.sidebarPlus?.profileTags, this.showTags)
+        this.tagPills = buildTagPills(this.config.store.sidebarPlus?.profileTags, this.settings.showTags)
     }
 
     /**
@@ -5168,8 +5011,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Tags and notes leave only while they are shown, because what the
         // user cannot see in the sidebar should not end up in a colleague's.
         const payload = buildPayload(group, this.rawGroupsSnapshot, level,
-            this.showTags ? this.config.store.sidebarPlus?.profileTags ?? {} : {},
-            this.showNotes ? this.config.store.sidebarPlus?.profileNotes ?? {} : {})
+            this.settings.showTags ? this.config.store.sidebarPlus?.profileTags ?? {} : {},
+            this.settings.showNotes ? this.config.store.sidebarPlus?.profileNotes ?? {} : {})
         this.platform.setClipboard({ text: JSON.stringify(payload, null, 2) })
 
         const { folders, profiles } = countPayload(payload.group)
