@@ -8,7 +8,6 @@ import {
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { configuredTunnelCount } from './tree/activeSessions'
-import { workspaceKey } from './tree/workspaces'
 import * as act from './tree/menuActions'
 import type { MenuMode, ProfileTemplate } from './tree/contextMenu'
 import { copyGroupStructure, pasteGroup } from './tree/shareActions'
@@ -209,8 +208,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <span class='tw:ms-2 no-wrap item-name' title={profile.name}>{profile.name}</span>
             <Show when={ctrl.annotations.tagPills().get(profile.id ?? '')}>{pills =>
                 <div class='profile-tags tw:ms-1'>
-                    <For each={pills()}>{pill =>
-                        <Badge variant='outline' class='profile-tag' title={pill.text} style={{ '--sidebar-plus-tag-hue': String(pill.hue) }}>{pill.text}</Badge>
+                    <For each={pills()} keyed={pill => pill.text}>{pill =>
+                        <Badge variant='outline' class='profile-tag' title={pill().text} style={{ '--sidebar-plus-tag-hue': String(pill().hue) }}>{pill().text}</Badge>
                     }</For>
                 </div>
             }</Show>
@@ -584,7 +583,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </Show>
                     <Show when={ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'tabs'}>
                         <button type='button' class={['sidebar-plus-plain workspace-tab', { active: ctrl.workspaces.activeId() === 'all' }]} aria-pressed={ctrl.workspaces.activeId() === 'all' ? 'true' : 'false'} onClick={() => act.selectWorkspace(ctrl, 'all')}>{t('All')}</button>
-                        <For each={ctrl.workspaces.rows()} keyed={workspaceKey}>{ws =>
+                        <For each={ctrl.workspaces.rows()} keyed={ws => ws.id}>{ws =>
                             <button
                                 type='button'
                                 class={['sidebar-plus-plain workspace-tab', { active: ctrl.workspaces.activeId() === ws().id }]}
@@ -621,7 +620,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </Dropdown.Toggle>
                     <Dropdown.Menu class='workspace-switcher-menu' {...keepFocusForPopup}>
                         <Dropdown.Item active={ctrl.workspaces.activeId() === 'all'} onSelect={() => act.selectWorkspace(ctrl, 'all')}>{t('All')}</Dropdown.Item>
-                        <For each={ctrl.workspaces.rows()} keyed={workspaceKey}>{ws =>
+                        <For each={ctrl.workspaces.rows()} keyed={ws => ws.id}>{ws =>
                             <Dropdown.Item active={ctrl.workspaces.activeId() === ws().id} onSelect={() => act.selectWorkspace(ctrl, ws().id)} title={ws().name} textValue={ws().name}>
                                 <Show when={ws().icon}><ProfileIcon icon={ws().icon} /></Show>
                                 <span class='tw:me-auto no-wrap'>{ws().name}</span>
@@ -636,7 +635,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             <ContextMenuSub overlap gutter={4}>
                                 <ManageTrigger />
                                 <ContextMenuSubContent>
-                                    <For each={ctrl.workspaces.rows()} keyed={workspaceKey}>{ws =>
+                                    <For each={ctrl.workspaces.rows()} keyed={ws => ws.id}>{ws =>
                                         <ContextMenuSub overlap gutter={4}>
                                             <ContextMenuSubTrigger textValue={ws().name}>
                                                 <Show when={ws().icon} fallback={<MenuIcon class='nf-fa-layer_group' />}><ProfileIcon icon={ws().icon} /></Show>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildWorkspacePayload } from '../../workspaceShare'
-import { WorkspacesModel, workspaceKey } from './workspaces'
+import { WorkspacesModel } from './workspaces'
 
 function workspace (id: string, extra: Record<string, any> = {}): any {
     return { id, name: id.toUpperCase(), hiddenProfileIds: [], hiddenGroupIds: [], favorites: [], favoriteGroups: [], groupOrder: {}, profileOrder: {}, ...extra }
@@ -87,11 +87,12 @@ describe('WorkspacesModel', () => {
         const id = (await model.create(' Prod '))!
         const stored = () => config.store.sidebarPlus.workspaces
         expect(stored()).toEqual([expect.objectContaining({ id, name: 'Prod', favorites: [] })])
-        const before = workspaceKey(stored()[0])
+        const row = model.rows()[0]
         expect(await model.rename(id, 'Production')).toBe(true)
         await model.setColor(id, '#f00')
         expect(stored()[0]).toMatchObject({ name: 'Production', color: '#f00' })
-        expect(workspaceKey(stored()[0])).not.toBe(before)
+        expect(model.rows()[0]).toMatchObject({ name: 'Production', color: '#f00' })
+        expect(row.name).toBe('Prod')
         await model.setColor(id, null)
         expect('color' in stored()[0]).toBe(false)
         await model.remove(id)

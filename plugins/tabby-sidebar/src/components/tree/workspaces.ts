@@ -8,11 +8,6 @@ import type { TreeSnapshot, TreeWorkspaces } from './treeModel'
 import { intoCollapsable, readCollapsedTable } from './treeShape'
 import type { TreeGroup } from './types'
 
-/** Keys a workspace row by what it shows, so an edit made in place re-renders it */
-export function workspaceKey (workspace: SidebarWorkspace): string {
-    return JSON.stringify([workspace.id, workspace.name, workspace.icon ?? '', workspace.color ?? ''])
-}
-
 /**
  * The workspaces, the active one, the "Active" tab, pins and hidden items.
  *
@@ -38,9 +33,9 @@ export class WorkspacesModel implements TreeWorkspaces {
         private snapshot: () => TreeSnapshot,
     ) { }
 
-    /** A copy of the list, for a `<For>` */
+    /** Copies, for a `<For>` keyed by id: the stored entries change in place, a copy tells the row */
     rows (): SidebarWorkspace[] {
-        return [...this.list()]
+        return this.list().map(workspace => ({ ...workspace }))
     }
 
     selectedId (): string {
