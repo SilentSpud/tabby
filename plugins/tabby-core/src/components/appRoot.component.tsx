@@ -28,6 +28,7 @@ import { TransfersMenu } from './transfersMenu.component'
 import { SafeModeModal } from './safeModeModal.component'
 import { SideTabResizer } from './sideTabResizer.component'
 import { parseSideTabWidth } from './sideTabWidth'
+import { installDefaultContextMenu } from './defaultContextMenu'
 import transfersIcon from '../icons/transfers.svg?raw'
 import giftIcon from '../icons/gift.svg?raw'
 import './appRoot.component.css'
@@ -126,6 +127,8 @@ export function AppRoot (): JSX.Element {
 
     const startSlots = () => slots.filter(x => x.position === 'start').sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0))
     const endSlots = () => slots.filter(x => x.position === 'end').sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0))
+
+    onCleanup(installDefaultContextMenu(platform, key => t(key)))
 
     // Host bindings of the old component, mirrored onto <app-root> for themes
     const vibrant = () => !!(ready() && appearance()?.vibrancy)
