@@ -2,7 +2,7 @@ import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
-    Backend, Button, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NumberInput, NotificationsService,
+    Backend, Button, Checkbox, ComboInput, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NumberInput, NotificationsService,
     PartialProfile, PathInput, Platform, PlatformService, ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, ToggleGroup, TranslateService,
     VaultService, buttonVariants, cn, useService, useTranslate, _,
 } from 'tabby-core'
@@ -15,6 +15,21 @@ import { preferredAlgorithmList, toggleAlgorithm } from '../algorithmPreferences
 import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
 import { resolveAgentSpec } from '../session/agentSpec'
 import * as russh from '../russh'
+
+/** $TERM values worth offering; the field still takes any other */
+const TERMINAL_TYPES = [
+    { value: 'xterm-256color', description: _('Default') },
+    { value: 'xterm' },
+    { value: 'xterm-color' },
+    { value: 'tmux-256color' },
+    { value: 'screen-256color' },
+    { value: 'screen' },
+    { value: 'linux' },
+    { value: 'vt220' },
+    { value: 'vt100' },
+    { value: 'ansi' },
+    { value: 'dumb' },
+]
 
 export type SSHConnectionMode = 'direct'|'proxyCommand'|'jumpHost'|'socksProxy'|'httpProxy'
 
@@ -579,7 +594,15 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                         <div class='title'>{t('Terminal type')}</div>
                         <div class='description'>{t('Value of $TERM reported to the remote host (e.g. xterm-256color, vt100)')}</div>
                     </div>
-                    {textInput('term', 'xterm-256color', 'tw:w-1/3')}
+                    <ComboInput
+                        class='tw:w-1/3'
+                        placeholder='xterm-256color'
+                        aria-label={t('Terminal type')}
+                        toggleLabel={t('Common terminal types')}
+                        options={TERMINAL_TYPES.map(o => ({ ...o, description: o.description && t(o.description) }))}
+                        value={options().term ?? ''}
+                        onChange={value => update(o => { o.term = value })}
+                    />
                 </div>
                 <div class='form-line'>
                     <div class='header'>

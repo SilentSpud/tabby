@@ -6,6 +6,8 @@
 export { ModalService, ModalHost, useActiveModal, ModalDismissReasons, ModalHeader, ModalTitle, ModalBody, ModalFooter, ModalCloseButton } from './modal'
 export type { ModalOptions, ModalRef, ActiveModal } from './modal'
 export { Dropdown } from './dropdown'
+export { ComboInput } from './comboInput'
+export type { ComboInputProps, ComboInputOption } from './comboInput'
 export type { DropdownProps, DropdownToggleProps, DropdownItemProps, DropdownMenuProps } from './dropdown'
 export { Nav } from './nav'
 export type { NavProps, NavLinkProps, NavContentProps, NavListProps } from './nav'
