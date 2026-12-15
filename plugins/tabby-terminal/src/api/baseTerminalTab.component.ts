@@ -20,6 +20,7 @@ import { bracketPaste, getTerminalBackgroundColor, normalizePasteLineEndings } f
 import { TerminalSpinner } from '../spinner'
 import { ClipboardWriteAnswer, ClipboardWriteGate, clipboardPreview } from '../clipboardWrite'
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
+import { StaleConfig } from './staleConfig'
 
 /** Progress reported via OSC 9;4 is removed if the program doesn't update it for this long */
 const REPORTED_PROGRESS_TIMEOUT = 15000
@@ -120,8 +121,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected sessionChanged = new Subject<BaseSession|null>()
     protected recentInputs = ''
     private bellPlayer: HTMLAudioElement
-    /** The config or a theme changed since the last configure() */
-    private configStale = true
+    private staleConfig = new StaleConfig(() => this.configure(), () => this.visibility.value)
     /** When the program last reported progress via OSC 9;4, which takes over from output-based detection */
     private progressReportedAt = 0
     /** Shown OSC 99 notifications by ID */
@@ -348,27 +348,18 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.pinToolbar = this.enableToolbar && (window.localStorage.pinTerminalToolbar ?? 'true') === 'true'
 
         this.focused$.subscribe(() => {
-            // configure() measures the font and reads the layout: not on every tab switch
-            if (this.configStale) {
-                this.configure()
-            }
+            this.staleConfig.shown()
             this.frontend?.focus()
             this.frontend?.programStatusSeen()
         })
 
-        // Applied now where it shows, and to a hidden tab once it's shown again
-        const configChanged = () => {
-            this.configStale = true
-            if (this.visibility.value) {
-                this.configure()
-            }
-        }
+        const configChanged = () => this.staleConfig.changed()
         this.subscribeUntilDestroyed(this.platform.themeChanged$, configChanged)
         this.subscribeUntilDestroyed(this.themes.themeChanged$, configChanged)
         this.subscribeUntilDestroyed(this.config.changed$, configChanged)
         this.subscribeUntilDestroyed(this.visibility$, visible => {
-            if (visible && this.configStale) {
-                this.configure()
+            if (visible) {
+                this.staleConfig.shown()
             }
         })
 
@@ -703,7 +694,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
      * Applies the user settings to the terminal
      */
     configure (): void {
-        this.configStale = !this.frontend
+        this.staleConfig.configured(!!this.frontend)
         this.frontend?.configure(this.profile)
 
         this.backgroundColor = getTerminalBackgroundColor(this.config, this.themes, this.profile.terminalColorScheme)
