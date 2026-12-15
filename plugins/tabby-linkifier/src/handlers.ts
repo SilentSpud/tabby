@@ -3,6 +3,11 @@ import type { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { LinkHandler } from './api'
 
+/** A UNC (`\\server\share`, `//server/share`) or device (`\\?\`, `\\.\`) path */
+export function isNetworkPath (p: string): boolean {
+    return /^["']?[\\/]{2}/.test(p)
+}
+
 @Injectable()
 export class URLHandler extends LinkHandler {
     // From https://urlregex.com/
@@ -55,7 +60,9 @@ export class BaseFileHandler extends LinkHandler {
     }
 
     async verify (uri: string): Promise<boolean> {
-        if (!this.backend) {
+        // Even checking that a UNC path exists connects to the server, and Windows sends it the
+        // user's NTLM credentials; the terminal's output chose that server
+        if (!this.backend || isNetworkPath(uri)) {
             return false
         }
         try {

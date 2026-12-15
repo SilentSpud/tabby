@@ -52,7 +52,8 @@ export function safeExternalUrl (uri: string): string|null {
     } catch {
         return null
     }
-    const isLocalFile = url.protocol === 'file:' && !url.host
+    // `file:////server/share` has no host but is a UNC path to ShellExecute all the same
+    const isLocalFile = url.protocol === 'file:' && !url.host && !/^[\\/]{2}/.test(decodeURIComponent(url.pathname))
     if (!['http:', 'https:'].includes(url.protocol) && !isLocalFile) {
         return null
     }

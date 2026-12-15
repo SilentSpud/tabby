@@ -36,6 +36,8 @@ describe('linkifier', () => {
         expect(safeExternalUrl('https://example.org/x')).toBe('https://example.org/x')
         expect(safeExternalUrl('file:///etc/hosts')).toBe('file:///etc/hosts')
         expect(safeExternalUrl('file://server/share/x')).toBeNull()
+        expect(safeExternalUrl('file:////server/share/x.exe')).toBeNull()
+        expect(safeExternalUrl('file:///%5C%5Cserver/share')).toBeNull()
         expect(safeExternalUrl('javascript:alert(1)')).toBeNull()
         expect(safeExternalUrl('not a url')).toBeNull()
     })
@@ -44,5 +46,16 @@ describe('linkifier', () => {
         expect(modifierHeld(new MouseEvent('click'), null)).toBe(true)
         expect(modifierHeld(new MouseEvent('click'), 'ctrlKey')).toBe(false)
         expect(modifierHeld(new MouseEvent('click', { ctrlKey: true }), 'ctrlKey')).toBe(true)
+    })
+})
+
+describe('network paths', () => {
+    it('are recognised in either slash style, quoted or not', async () => {
+        const { isNetworkPath } = await import('./handlers')
+        expect(isNetworkPath('\\\\attacker\\share\\x')).toBe(true)
+        expect(isNetworkPath('//attacker/share')).toBe(true)
+        expect(isNetworkPath('"\\\\attacker\\share x"')).toBe(true)
+        expect(isNetworkPath('C:\\Users\\x')).toBe(false)
+        expect(isNetworkPath('/etc/hosts')).toBe(false)
     })
 })
