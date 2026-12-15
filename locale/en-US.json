@@ -110,6 +110,7 @@
   "Browse icons": "Browse icons",
   "Built-in": "Built-in",
   "Built-in Profiles": "Built-in Profiles",
+  "Built-in plugins ship with Tabby and cannot be disabled.": "Built-in plugins ship with Tabby and cannot be disabled.",
   "Cancel": "Cancel",
   "Cancel \"{name}\" while it is running?": "Cancel \"{name}\" while it is running?",
   "Cancel the transfer": "Cancel the transfer",
