@@ -12,8 +12,6 @@ const _ = (key: string): string => key
 /** SSH keyboard-interactive prompts, or a prompt printed in the terminal */
 export type VerificationChannel = 'keyboard-interactive'|'terminal'
 
-export const VERIFICATION_CHANNELS: VerificationChannel[] = ['keyboard-interactive', 'terminal']
-
 /** Connection types a rule can be limited to */
 export const VERIFICATION_CONNECTION_TYPES = ['ssh', 'local', 'telnet', 'serial']
 
@@ -143,13 +141,33 @@ export function globMatches (glob: string, value: string): boolean {
 }
 
 /**
- * Whether a rule names the connections it trusts. The remote side writes the prompt, so a vault
- * secret is only typed for a profile or host the user picked; a connection's own authenticator
- * secret is already tied to that connection.
+ * Whether a host pattern names specific hosts. Without wildcards it names one. With them it needs
+ * two dot-separated labels free of wildcards (`*.example.com`, `10.0.0.*`): one alone (`*.com`,
+ * `example.*`, `*a*`) still matches names anyone can register or point at a server.
  */
+export function hostPatternIsSpecific (host: string): boolean {
+    const labels = host.trim().split('.')
+    const literal = labels.filter(label => label && !/[*?]/.test(label))
+    return literal.length === labels.length ? !!host.trim() : literal.length >= 2
+}
+
+/**
+ * Why a rule doesn't name the connections it trusts, or null when it does. The remote side writes
+ * the prompt, so a vault secret is only typed for a profile or host the user picked; a
+ * connection's own authenticator secret is already tied to that connection.
+ */
+export function ruleScopeProblem (rule: SecondaryVerificationRule): 'unscoped'|'broad-host'|null {
+    if (rule.answer?.kind === 'connection-otp' || rule.profiles?.length) {
+        return null
+    }
+    if (!rule.host?.trim()) {
+        return 'unscoped'
+    }
+    return hostPatternIsSpecific(rule.host) ? null : 'broad-host'
+}
+
 export function ruleIsScoped (rule: SecondaryVerificationRule): boolean {
-    // A host of only wildcards names nothing
-    return rule.answer?.kind === 'connection-otp' || !!rule.profiles?.length || /[^\s*?]/.test(rule.host ?? '')
+    return ruleScopeProblem(rule) === null
 }
 
 export function ruleMatchesTarget (rule: SecondaryVerificationRule, target: VerificationTarget): boolean {

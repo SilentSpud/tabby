@@ -45,8 +45,11 @@ test('analyzeCommandLine', () => {
         ['$ cd /tmp && sudo make install', true, false, false],
     ]
     for (const [line, runsSudo, remote, entersSession] of cases) {
-        assert.deepEqual(analyzeCommandLine(line), { runsSudo, remote, entersSession }, line)
+        const { multiplexerOnly, ...rest } = analyzeCommandLine(line)
+        assert.deepEqual(rest, { runsSudo, remote, entersSession }, line)
+        assert.equal(multiplexerOnly, line.includes('tmux attach'), line)
     }
+    assert.equal(analyzeCommandLine('$ ssh web2 -t tmux').multiplexerOnly, false)
 })
 
 test('isPlainSudoInvocation', () => {

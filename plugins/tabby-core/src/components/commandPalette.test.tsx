@@ -3,7 +3,7 @@ import { flush } from 'solid-js'
 import { ModalHost, ModalService } from '../ui/modal'
 import { Mounted, mount, settle } from '../ui/test-utils'
 import type { CommandPaletteItem } from '../commandPalette/model'
-import { CommandPalette, CommandPaletteProps, CommandPaletteResult } from './commandPalette.component.tsx'
+import { COMMAND_PALETTE_RESULT_LIMIT, CommandPalette, CommandPaletteProps, CommandPaletteResult } from './commandPalette.component.tsx'
 
 let mounted: Mounted | null = null
 afterEach(() => {
@@ -147,5 +147,36 @@ describe('CommandPalette', () => {
         await expect(modal.result).rejects.toBeUndefined()
         await settle(10)
         expect(document.activeElement).toBe(trigger)
+    })
+
+    it('keeps the rows of items that still match while typing', async () => {
+        const { key, type } = await open()
+        await type('com')
+        const row = (label: string) => options().find(x => x.querySelector('.command-palette-label')!.textContent === label)!
+        const before = row('Command 12')
+        expect(before).toBeDefined()
+        await type('comm')
+        expect(row('Command 12')).toBe(before)
+        await type('command 1')
+        expect(row('Command 12')).toBe(before)
+        expect([...before.querySelectorAll('mark')].map(x => x.textContent).join('')).toBe('Command1')
+        // the highlight and Enter follow the new order
+        key('End')
+        const labels = options().map(x => x.querySelector('.command-palette-label')!.textContent)
+        expect(highlightedLabel()).toBe(labels.at(-1))
+    })
+
+    it('renders at most the result limit while searching, and counts the rest', async () => {
+        const many = Array.from({ length: 250 }, (_, i) => item(`profile:${i}`, 'profile', `Server ${i}`))
+        const { key, type } = await open({ items: many })
+        expect(options()).toHaveLength(250)
+        await type('server')
+        expect(options()).toHaveLength(COMMAND_PALETTE_RESULT_LIMIT)
+        expect(document.querySelector('.command-palette-more')!.textContent).toBe('150 more matches; type more to narrow them down')
+        key('End')
+        expect(highlightedLabel()).toBe(options().at(-1)!.querySelector('.command-palette-label')!.textContent)
+        await type('server 24')
+        expect(options().length).toBeLessThan(COMMAND_PALETTE_RESULT_LIMIT)
+        expect(document.querySelector('.command-palette-more')).toBeNull()
     })
 })

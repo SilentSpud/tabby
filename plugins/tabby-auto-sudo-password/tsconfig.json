@@ -22,6 +22,9 @@
       "path": "../tabby-local"
     },
     {
+      "path": "../tabby-settings"
+    },
+    {
       "path": "../tabby-ssh"
     },
     {

@@ -150,4 +150,18 @@ describe('ProfileMultiSelect', () => {
         await settle(10)
         expect(selected()).toEqual([])
     })
+
+    it('accumulates toggles made before the parent re-renders', async () => {
+        const getProfiles = vi.fn().mockResolvedValue([{ id: 'p1', name: 'One' }, { id: 'p2', name: 'Two' }])
+        const profilesService = { getProfiles, resolveProfileGroupName: (g: string) => g }
+        const [selected, setSelected] = createSignal<string[]>([])
+        mounted = mount(() => <ProfileMultiSelect selected={selected()} onChange={setSelected} />, [{ provide: ProfilesService, useValue: profilesService }])
+        click(document.querySelector('button[aria-haspopup]')!)
+        await settle(10)
+        const items = [...document.querySelectorAll<HTMLElement>('.profile-multi-select [role=menuitem]')]
+        click(items[1])
+        click(items[2])
+        await settle(10)
+        expect(selected()).toEqual(['p1', 'p2'])
+    })
 })

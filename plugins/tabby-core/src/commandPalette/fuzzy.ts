@@ -37,6 +37,18 @@ function boundaryBonus (text: string, index: number): number {
     return 0
 }
 
+/** Buffers shared by every match, grown as needed: palette searches run one per item per keystroke */
+const scratch = { best: new Float64Array(0), from: new Int32Array(0), carry: new Float64Array(0) }
+
+function reserve (size: number): void {
+    if (scratch.best.length < size) {
+        const length = Math.max(size, scratch.best.length * 2)
+        scratch.best = new Float64Array(length)
+        scratch.from = new Int32Array(length)
+        scratch.carry = new Float64Array(length)
+    }
+}
+
 /**
  * Matches `query` as a case-insensitive subsequence of `text`, preferring word starts and
  * runs of consecutive characters (fzf's scheme, simplified). Null when it isn't one.
@@ -52,7 +64,7 @@ export function fuzzyMatch (query: string, text: string): FuzzyMatch|null {
     if (m > n) {
         return null
     }
-    // Cheap rejection before the quadratic part
+    // Cheap rejection before the O(m·n) part
     for (let i = 0, j = 0; i < m; i++, j++) {
         j = t.indexOf(q[i], j)
         if (j < 0) {
@@ -60,68 +72,71 @@ export function fuzzyMatch (query: string, text: string): FuzzyMatch|null {
         }
     }
 
-    // best[i][j]: best score with query[i] matched at text[j], from[i][j] where query[i - 1] went,
-    // carry[i][j] the bonus of the run of consecutive matches ending there
-    const best: Float64Array[] = []
-    const from: Int32Array[] = []
-    const carry: Float64Array[] = []
+    // best[i*n + j]: best score with query[i] matched at text[j], from[] where query[i - 1] went,
+    // carry[] the bonus of the run of consecutive matches ending there
+    reserve(m * n)
+    const best = scratch.best, from = scratch.from, carry = scratch.carry
     for (let i = 0; i < m; i++) {
-        const row = new Float64Array(n).fill(-Infinity)
-        const back = new Int32Array(n).fill(-1)
-        const runs = new Float64Array(n)
+        const row = i * n
+        const previous = row - n
+        best.fill(-Infinity, row, row + n)
+        from.fill(-1, row, row + n)
+        carry.fill(0, row, row + n)
+        // A gap from k costs (j - k - 2) extensions, so the best start maximizes best[k] + k · extension, kept as j moves
+        let gap = -Infinity
+        let gapFrom = -1
         for (let j = i; j < n; j++) {
+            const k = j - 2
+            if (i > 0 && k >= i - 1 && best[previous + k] !== -Infinity && best[previous + k] + k * GAP_EXTENSION_PENALTY > gap) {
+                gap = best[previous + k] + k * GAP_EXTENSION_PENALTY
+                gapFrom = k
+            }
             if (t[j] !== q[i]) {
                 continue
             }
             const bonus = boundaryBonus(text, j)
             if (i === 0) {
-                row[j] = MATCH + bonus * FIRST_QUERY_CHAR_MULTIPLIER
-                runs[j] = bonus
+                best[row + j] = MATCH + bonus * FIRST_QUERY_CHAR_MULTIPLIER
+                carry[row + j] = bonus
                 continue
             }
-            const previous = best[i - 1]
-            for (let k = i - 1; k < j; k++) {
-                if (previous[k] === -Infinity) {
-                    continue
-                }
-                let score: number
-                let run: number
-                if (k === j - 1) {
-                    // A run keeps the bonus of the word start it began at
-                    run = bonus >= BOUNDARY_BONUS && bonus > carry[i - 1][k] ? bonus : carry[i - 1][k]
-                    score = previous[k] + MATCH + Math.max(bonus, run, CONSECUTIVE_BONUS)
-                } else {
-                    run = bonus
-                    score = previous[k] + MATCH + bonus - GAP_START_PENALTY - (j - k - 2) * GAP_EXTENSION_PENALTY
-                }
-                if (score > row[j]) {
-                    row[j] = score
-                    back[j] = k
-                    runs[j] = run
+            if (gapFrom >= 0) {
+                best[row + j] = gap - (j - 2) * GAP_EXTENSION_PENALTY + MATCH + bonus - GAP_START_PENALTY
+                from[row + j] = gapFrom
+                carry[row + j] = bonus
+            }
+            const adjacent = best[previous + j - 1]
+            if (adjacent !== -Infinity) {
+                // A run keeps the bonus of the word start it began at
+                const run = bonus >= BOUNDARY_BONUS && bonus > carry[previous + j - 1] ? bonus : carry[previous + j - 1]
+                const score = adjacent + MATCH + Math.max(bonus, run, CONSECUTIVE_BONUS)
+                if (score > best[row + j]) {
+                    best[row + j] = score
+                    from[row + j] = j - 1
+                    carry[row + j] = run
                 }
             }
         }
-        best.push(row)
-        from.push(back)
-        carry.push(runs)
     }
 
+    const last = (m - 1) * n
     let end = -1
     for (let j = 0; j < n; j++) {
-        if (best[m - 1][j] > (end < 0 ? -Infinity : best[m - 1][end])) {
+        if (best[last + j] > (end < 0 ? -Infinity : best[last + end])) {
             end = j
         }
     }
     if (end < 0) {
         return null
     }
+    const score = best[last + end]
     const positions = new Array<number>(m)
     for (let i = m - 1, j = end; i >= 0; i--) {
         positions[i] = j
-        j = from[i][j]
+        j = from[i * n + j]
     }
     // Shorter texts win ties: "Settings" over "Settings: Hotkeys" for "set"
-    return { score: best[m - 1][end] - n * 0.01, positions }
+    return { score: score - n * 0.01, positions }
 }
 
 /** Splits `text` into runs of matched and unmatched characters */

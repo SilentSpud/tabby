@@ -33,6 +33,7 @@ const { AutoSudoPasswordMiddleware, SAVE_OFFER_DELAY } = load('../src/decorator.
     if (name === './context') return context
     if (name === './target') return target
     if (name === './storage') return {}
+    if (name === './config') return {}
     if (name === 'tabby-core') return { ...bytes, Injectable: () => value => value }
     return require(name)
 })
@@ -387,4 +388,92 @@ test('ignores a prompt that scrolled past or is on the alternate screen', async 
     await setImmediate()
     assert.match(io.terminal, /Press Enter/)
     instance.close()
+})
+
+/** A sudo prompt drawn by tmux in a pane: cursor placed on the line, no line break */
+async function tmuxPromptFor (instance, io, user) {
+    io.terminal = ''
+    instance.feedFromSession(Buffer.from(`\x1b[12;1H[sudo] password for ${user}: \x1b[K`))
+    await setImmediate()
+    await setImmediate()
+    return /Press Enter/.test(io.terminal)
+}
+
+test('alternate screen: off by default, offered once per prompt where the profile allows it', async () => {
+    for (const allowed of [false, true]) {
+        const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(async () => 'FIXTURE_SECRET'), undefined, () => allowed)
+        const io = harness(instance)
+        instance.feedFromSession(Buffer.from('\x1b[?1049h\x1b[H'))
+        assert.equal(await tmuxPromptFor(instance, io, 'test'), allowed)
+        if (!allowed) {
+            instance.close()
+            continue
+        }
+        // drawn with the cursor saved and restored, so tmux's cursor stays where it was
+        const hint = io.terminal.slice(io.terminal.indexOf('\x1b7'))
+        assert.ok(hint.startsWith('\x1b7\x1b[30m') && hint.includes('Press Enter') && hint.endsWith('\x1b8'), JSON.stringify(io.terminal))
+        // a status line redraw that returns to the prompt doesn't offer it again
+        io.terminal = ''
+        instance.feedFromSession(Buffer.from('\x1b[24;1H[0] 0:bash*\x1b[12;27H'))
+        await setImmediate()
+        await setImmediate()
+        assert.equal(io.terminal, '\x1b[24;1H[0] 0:bash*\x1b[12;27H')
+        instance.feedFromTerminal(Buffer.from([13]))
+        assert.ok(io.terminal.endsWith(`\x1b7${' '.repeat(43)}\x1b8`), JSON.stringify(io.terminal))
+        assert.equal(io.sent, 'FIXTURE_SECRET\n')
+        instance.close()
+    }
+})
+
+test('alternate screen: an overlong cursor line is never a prompt', async () => {
+    const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(async () => 'FIXTURE_SECRET'), undefined, () => true)
+    const io = harness(instance)
+    instance.feedFromSession(Buffer.from('\x1b[?1049h\x1b[12;1H' + 'x'.repeat(5000)))
+    io.terminal = ''
+    instance.feedFromSession(Buffer.from('[sudo] password for test: '))
+    await setImmediate()
+    await setImmediate()
+    assert.doesNotMatch(io.terminal, /Press Enter/)
+    instance.close()
+})
+
+test('SSH, alternate screen: trusted inside a multiplexer on this host only', async () => {
+    for (const [lines, expected] of [
+        [['tmux'], true],
+        [['tmux attach -t main'], true],
+        [['ssh web2', 'tmux'], false],
+        [['ssh web2 htop'], false],
+    ]) {
+        const instance = new AutoSudoPasswordMiddleware(new SSHSudoContext(sshProfile, sshPasswords({})), storageOf(async () => 'ALICE_WEB1'), undefined, () => true)
+        const io = harness(instance)
+        for (const line of lines) {
+            run(instance, line)
+        }
+        instance.feedFromSession(Buffer.from('\x1b[?1049h\x1b[H'))
+        assert.equal(await tmuxPromptFor(instance, io, 'alice'), expected, lines.join(' / '))
+        instance.close()
+    }
+    // with the profile not allowing it, tmux stays untrusted
+    const instance = new AutoSudoPasswordMiddleware(new SSHSudoContext(sshProfile, sshPasswords({})), storageOf(async () => 'ALICE_WEB1'))
+    const io = harness(instance)
+    run(instance, 'tmux')
+    instance.feedFromSession(Buffer.from('\x1b[?1049h\x1b[H'))
+    assert.equal(await tmuxPromptFor(instance, io, 'alice'), false)
+    instance.close()
+})
+
+test('local, alternate screen: trusted when the shell only runs a multiplexer client', async () => {
+    for (const [children, expected] of [
+        [[{ command: 'tmux', arguments: [] }], true],
+        [[{ command: '/usr/bin/screen', arguments: ['-r'] }], true],
+        [[{ command: 'tmux' }, { command: 'ssh', arguments: ['web2'] }], false],
+        [[{ command: 'vim', arguments: [] }], false],
+        [[], false],
+    ]) {
+        const instance = new AutoSudoPasswordMiddleware(new LocalSudoContext(localSession(children), localBackend), storageOf(async () => 'LOCAL_PW'), undefined, () => true)
+        const io = harness(instance)
+        instance.feedFromSession(Buffer.from('\x1b[?1049h\x1b[H'))
+        assert.equal(await tmuxPromptFor(instance, io, 'dave'), expected, JSON.stringify(children))
+        instance.close()
+    }
 })

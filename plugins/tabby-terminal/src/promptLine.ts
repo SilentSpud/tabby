@@ -22,6 +22,23 @@ export function altScreenSwitch (data: Uint8Array): boolean|null {
     return result
 }
 
+/** Where the text after the last cursor move to another line starts in `data` (CSI A B E F H f d J), or 0 */
+function afterLastLineMove (data: Uint8Array): number {
+    for (let i = data.lastIndexOf(0x1b); i >= 0; i = i > 0 ? data.lastIndexOf(0x1b, i - 1) : -1) {
+        if (data[i + 1] !== 0x5b) { // ESC [
+            continue
+        }
+        let j = i + 2
+        while (j < data.length && j < i + 16 && (data[j] >= 0x30 && data[j] <= 0x39 || data[j] === 0x3b)) {
+            j++
+        }
+        if (j < data.length && 'ABEFHfdJ'.includes(String.fromCharCode(data[j]))) {
+            return j + 1
+        }
+    }
+    return 0
+}
+
 // CSI, OSC/DCS/APC strings, two-byte escapes, then the remaining C0 controls
 // eslint-disable-next-line no-control-regex
 const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[ -~]?|[\x00-\x08\x0b-\x1f\x7f]/g
@@ -37,15 +54,24 @@ export class CursorLine {
     private overlong = false
     altScreen = false
 
+    /**
+     * `matchAltScreen`: whether the alternate screen has a cursor line too. Full-screen programs
+     * (tmux, screen) place the cursor rather than break lines, so a move to another line starts one.
+     */
+    constructor (private matchAltScreen: () => boolean = () => false) { }
+
     push (data: Uint8Array): void {
         this.altScreen = altScreenSwitch(data) ?? this.altScreen
-        // CR and LF never occur inside a UTF-8 sequence
-        const lineBreak = Math.max(data.lastIndexOf(10), data.lastIndexOf(13))
-        if (lineBreak >= 0) {
+        // CR, LF and ESC never occur inside a UTF-8 sequence
+        const start = Math.max(
+            Math.max(data.lastIndexOf(10), data.lastIndexOf(13)) + 1,
+            this.altScreen && this.matchAltScreen() ? afterLastLineMove(data) : 0,
+        )
+        if (start > 0) {
             this.decoder.decode()
             this.raw = ''
             this.overlong = false
-            data = data.subarray(lineBreak + 1)
+            data = data.subarray(start)
         }
         if (this.overlong || data.length > 4 * MAX_PROMPT_LENGTH) {
             this.raw = ''
@@ -59,9 +85,9 @@ export class CursorLine {
         }
     }
 
-    /** null in the alternate screen (a full-screen program) and on overlong lines */
+    /** null in the alternate screen (a full-screen program) unless matched there, and on overlong lines */
     text (): string|null {
-        if (this.altScreen || this.overlong) {
+        if (this.altScreen && !this.matchAltScreen() || this.overlong) {
             return null
         }
         const text = this.raw.replace(ESCAPES, '')
@@ -76,15 +102,18 @@ export class CursorLine {
 }
 
 /**
- * Matches a prompt on the cursor line, outside the alternate screen. Fires once per prompt: again
- * only after a line break or `reset()` (call it on input).
+ * Matches a prompt on the cursor line, outside the alternate screen unless `matchAltScreen` says
+ * so. Fires once per prompt: again only after a line break or `reset()` (call it on input), not
+ * when a full-screen program moves the cursor away and back.
  */
 export class PromptLineMatcher<T> {
-    private line = new CursorLine()
+    private line: CursorLine
     private matched = false
 
     /** `match` returns null for text that isn't a prompt */
-    constructor (private match: (text: string) => T|null) { }
+    constructor (private match: (text: string) => T|null, matchAltScreen?: () => boolean) {
+        this.line = new CursorLine(matchAltScreen)
+    }
 
     get altScreen (): boolean {
         return this.line.altScreen

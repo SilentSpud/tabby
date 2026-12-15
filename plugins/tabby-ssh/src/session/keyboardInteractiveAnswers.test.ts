@@ -124,14 +124,14 @@ describe('automatic secondary verification at SSH login', () => {
             id: 'duo',
             prompt: 'Duo passcode',
             regex: false,
-            host: '*.corp',
+            host: '*.example.corp',
             answer: { kind: 'vault', type: 'secret', key: { id: 'k', description: 'Duo' } },
         }
         const vault = fakeVault([{ type: 'secret', key: { id: 'k', description: 'Duo' }, value: 'hunter2' }])
         const { service } = setup([rule], vault)
         const prompt = { prompt: 'Duo passcode: ', echo: false, isPassword: false }
-        expect((await plan(service, service.createSession(), { type: 'ssh', options: { host: 'b.corp', user: 'u' } }, [prompt])).responses).toEqual(['hunter2'])
-        expect((await plan(service, service.createSession(), { type: 'ssh', options: { host: 'b.home', user: 'u' } }, [prompt])).automatic).toBe(false)
+        expect((await plan(service, service.createSession(), { type: 'ssh', options: { host: 'b.example.corp', user: 'u' } }, [prompt])).responses).toEqual(['hunter2'])
+        expect((await plan(service, service.createSession(), { type: 'ssh', options: { host: 'b.example.home', user: 'u' } }, [prompt])).automatic).toBe(false)
     })
 
     it('prefills only what does not show in clear, and refreshes a code left as it was', async () => {

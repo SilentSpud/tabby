@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import {
-    BUILTIN_OTP_RULE, SecondaryVerificationRule, VerificationSession, VerificationTarget, globMatches, newRule, promptMatches, ruleMatchesTarget,
-    rulesMatchingPrompt, targetForProfile,
+    BUILTIN_OTP_RULE, SecondaryVerificationRule, VerificationSession, VerificationTarget, globMatches, hostPatternIsSpecific, newRule, promptMatches,
+    ruleMatchesTarget, ruleScopeProblem, rulesMatchingPrompt, targetForProfile,
 } from '../src/features/secondaryVerification/rules.ts'
 import { CursorLine, altScreenSwitch } from '../src/promptLine.ts'
 import { PROMPT_QUIET_DELAY, SecondaryVerificationMiddleware } from '../src/features/secondaryVerification/middleware.ts'
@@ -63,6 +63,22 @@ test('targets: profile, type, host, port and user', () => {
     assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, { type: 'ssh', host: 'h' }))
     assert.ok(ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'ssh', options: { host: 'h', user: 'u' } })))
     assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'local', options: {} })))
+})
+
+test('a host pattern with wildcards needs two literal labels to name connections', () => {
+    for (const host of ['bastion', 'bastion.example.com', '10.0.0.1', '*.example.com', 'db?.example.com', '10.0.0.*', '*.*.example.com']) {
+        assert.ok(hostPatternIsSpecific(host), host)
+    }
+    for (const host of ['', ' ', '*', '*.*', '*.com', '*a*', 'example.*', '*example.com', 'web*', '.', '*..com']) {
+        assert.ok(!hostPatternIsSpecific(host), host)
+    }
+    assert.equal(ruleScopeProblem(rule({ host: '' })), 'unscoped')
+    assert.equal(ruleScopeProblem(rule({ host: '*.com' })), 'broad-host')
+    assert.equal(ruleScopeProblem(rule({ host: '*.com', profiles: ['p1'] })), null)
+    assert.equal(ruleScopeProblem(rule({ host: '*.example.com' })), null)
+    assert.ok(!ruleMatchesTarget(rule({ host: '*.com' }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ host: '*a*' }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ host: '*.*' }), sshTarget))
 })
 
 test('targetForProfile keeps the key ssh:otp secrets were saved under', () => {

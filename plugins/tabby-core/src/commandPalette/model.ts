@@ -69,6 +69,8 @@ export interface CommandPaletteSection {
     /** `recent` or an item kind while browsing; `results` once there is search text */
     id: 'recent' | 'results' | CommandPaletteItemKind
     entries: CommandPaletteEntry[]
+    /** Matches left out past the limit */
+    more?: number
 }
 
 const KIND_ORDER: CommandPaletteItemKind[] = ['command', 'profile', 'tab', 'quick-connect']
@@ -119,9 +121,14 @@ export function scoreCommandPaletteItem (item: CommandPaletteItem, text: string)
 /**
  * Lays the items out for a query: without search text, a section of recently used items and then
  * one per kind, in the order given; with it, a single list ranked by match quality, quick
- * connect offers last (first when a provider prefix asked for one).
+ * connect offers last (first when a provider prefix asked for one), and at most `limit` matches.
  */
-export function buildCommandPaletteSections (items: readonly CommandPaletteItem[], query: CommandPaletteQuery, recentIds: readonly string[] = []): CommandPaletteSection[] {
+export function buildCommandPaletteSections (
+    items: readonly CommandPaletteItem[],
+    query: CommandPaletteQuery,
+    recentIds: readonly string[] = [],
+    limit = Infinity,
+): CommandPaletteSection[] {
     const kinds = MODE_KINDS[query.mode]
     const candidates = items.filter(x => kinds.includes(x.kind) && (!query.providerId || x.providerId === query.providerId))
     const recentRank = new Map(recentIds.map((id, index) => [id, index]))
@@ -161,12 +168,13 @@ export function buildCommandPaletteSections (items: readonly CommandPaletteItem[
         }
     })
     ranked.sort((a, b) => b.score - a.score || a.order - b.order)
-    const entries: CommandPaletteEntry[] = ranked.map(({ item, label, positions }) => ({ item, label, positions }))
+    const entries: CommandPaletteEntry[] = ranked.slice(0, limit).map(({ item, label, positions }) => ({ item, label, positions }))
     // Unasked for, only text that could be an address gets one
     const offers = candidates
         .filter(x => x.kind === 'quick-connect' && (query.mode !== 'all' || !/\s/.test(query.text)))
         .map(item => ({ item, label: displayLabel(item, query.text), positions: [] }))
-    return [{ id: 'results', entries: query.providerId ? [...offers, ...entries] : [...entries, ...offers] }]
+    const more = Math.max(0, ranked.length - limit)
+    return [{ id: 'results', entries: query.providerId ? [...offers, ...entries] : [...entries, ...offers], ...more ? { more } : {} }]
 }
 
 /** The sections' entries in display order, which is the keyboard's order too */

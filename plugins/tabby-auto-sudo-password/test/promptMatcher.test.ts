@@ -56,6 +56,22 @@ test('prompt text on the alternate screen does not fire', () => {
     assert.equal(matcher.push(Buffer.from('\x1b[?1049l\r\n[sudo] password for test: ')), 'test')
 })
 
+test('with the alternate screen allowed, a prompt placed by cursor moves fires once', () => {
+    let allowed = false
+    const matcher = new PromptLineMatcher(matchSudoPrompt, () => allowed)
+    assert.equal(matcher.push(Buffer.from('\x1b[?1049h\x1b[5;1H[sudo] password for test: ')), null)
+    allowed = true
+    matcher.reset()
+    assert.equal(matcher.push(Buffer.from('\x1b[5;1H[sudo] password for test: ')), 'test')
+    assert.equal(matcher.push(Buffer.from('\x1b[24;1Hstatus\x1b[5;27H')), null)
+    assert.equal(matcher.push(Buffer.from('\x1b[5;1H[sudo] password for test: ')), null)
+    // text before a move to another line is not on the cursor line
+    matcher.reset()
+    assert.equal(matcher.push(Buffer.from('[sudo] password for test: \x1b[6;1H')), null)
+    matcher.reset()
+    assert.equal(matcher.push(Buffer.from('\x1b[5;1H' + 'x'.repeat(2000) + '[sudo] password for test: ')), null)
+})
+
 test('a repeat prompt after a wrong password fires again', () => {
     const matcher = sudoPrompts()
     assert.equal(matcher.push(Buffer.from('[sudo] password for test: ')), 'test')
