@@ -53,6 +53,8 @@ export { KeyboardInteractiveAuthModal } from './components/keyboardInteractiveAu
 export { HostKeyPromptModal } from './components/hostKeyPromptModal.component'
 export { SFTPCreateDirectoryModal } from './components/sftpCreateDirectoryModal.component'
 export { SFTPDeleteModal } from './components/sftpDeleteModal.component'
+export { SFTPFileEditorTabComponent } from './components/sftpFileEditorTab.component'
+export { SFTPEditorService } from './services/sftpEditor.service'
 export { SSHPortForwardingModal } from './components/sshPortForwardingModal.component'
 export { SSHPortForwardingConfig } from './components/sshPortForwardingConfig.component'
 export { SSHProfileSettings } from './components/sshProfileSettings.component'

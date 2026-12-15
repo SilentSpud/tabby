@@ -1,0 +1,5 @@
+sftp-file-editor-tab {
+    display: flex;
+    flex: auto;
+    min-height: 0;
+}
