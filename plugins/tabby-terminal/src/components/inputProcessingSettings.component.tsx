@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { _, useTranslate } from 'tabby-core'
 import type { InputProcessingOptions } from '../middleware/inputProcessing'
-import { FormLine, ValueSelect } from './settingsForm'
+import { FormLine, ValueSelect } from 'tabby-settings'
 
 const BACKSPACE_MODES: { key: InputProcessingOptions['backspace'], name: string }[] = [
     { key: 'backspace', name: _('Pass-through') },

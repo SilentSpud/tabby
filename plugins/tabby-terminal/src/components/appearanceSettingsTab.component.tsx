@@ -2,7 +2,7 @@ import { Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { ConfigService, InputGroup, NumberInput, PlatformService, Textarea, ThemesService, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
-import { FormLine, RadioGroup, ToggleLine } from './settingsForm'
+import { ConfigToggle, FormLine, RadioButtons } from 'tabby-settings'
 import './appearanceSettingsTab.component.css'
 
 function escapeRegExp (s: string): string {
@@ -88,7 +88,7 @@ export function AppearanceSettingsTab (): JSX.Element {
 
         <div class='tw:grid tw:grid-cols-12 tw:gap-4'>
             <div class='tw:col-span-12 tw:md:col-span-6'>
-                <ToggleLine title={t('Enable font ligatures')} checked={!!terminal().ligatures} onChange={v => { terminal().ligatures = v; save() }} />
+                <ConfigToggle title={t('Enable font ligatures')} path='terminal.ligatures' />
                 <FormLine title={t('Normal font weight')}>{numberInput('fontWeight', { min: 100, max: 900, step: 100 })}</FormLine>
                 <FormLine title={t('Bold font weight')}>{numberInput('fontWeightBold', { min: 100, max: 900, step: 100 })}</FormLine>
             </div>
@@ -100,11 +100,11 @@ export function AppearanceSettingsTab (): JSX.Element {
         <div class='content-box'>
             <Show when={!themes.findCurrentTheme().followsColorScheme}>
                 <FormLine title={t('Terminal background')}>
-                    <RadioGroup
-                        name='background'
+                    <RadioButtons
+                        aria-label='background'
                         options={[
-                            { value: 'theme', id: 'backgroundTheme', label: t('From theme') },
-                            { value: 'colorScheme', id: 'backgroundColorScheme', label: t('From color scheme') },
+                            { value: 'theme', label: t('From theme') },
+                            { value: 'colorScheme', label: t('From color scheme') },
                         ]}
                         value={terminal().background}
                         onChange={v => { terminal().background = v; save() }}
@@ -113,27 +113,27 @@ export function AppearanceSettingsTab (): JSX.Element {
             </Show>
 
             <FormLine title={t('Cursor shape')}>
-                <RadioGroup
-                    name='cursor'
+                <RadioButtons
+                    aria-label='cursor'
                     options={[
-                        { value: 'block', id: 'cursorBlock', label: '█' },
-                        { value: 'beam', id: 'cursorBeam', label: '|' },
-                        { value: 'underline', id: 'cursorUnderline', label: '▁' },
+                        { value: 'block', label: '█' },
+                        { value: 'beam', label: '|' },
+                        { value: 'underline', label: '▁' },
                     ]}
                     value={terminal().cursor}
                     onChange={v => { terminal().cursor = v; save() }}
                 />
             </FormLine>
 
-            <ToggleLine title={t('Blink cursor')} checked={!!terminal().cursorBlink} onChange={v => { terminal().cursorBlink = v; save() }} />
+            <ConfigToggle title={t('Blink cursor')} path='terminal.cursorBlink' />
 
             <FormLine title={t('Minimum contrast ratio')}>{numberInput('minimumContrastRatio', { min: 1, max: 21, step: 0.5 })}</FormLine>
 
-            <ToggleLine
+            <ConfigToggle
                 title={t('Nerd Font symbols')}
                 description={t('Draws Nerd Font icons without a patched font')}
-                checked={terminal().nerdFontSymbols !== false}
-                onChange={v => { terminal().nerdFontSymbols = v; save() }}
+                path='terminal.nerdFontSymbols'
+                default
             />
 
             <FormLine title={t('Fallback font')} description={t('A second font family used to display characters missing in the main font')}>

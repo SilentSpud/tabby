@@ -63,5 +63,4 @@ export { showProfileEditModal } from './components/profilesSettingsTab.component
 export { MultiHotkeyInput } from './components/multiHotkeyInput.component'
 export { HotkeyInputModal } from './components/hotkeyInputModal.component'
 export { SetVaultPassphraseModal } from './components/setVaultPassphraseModal.component'
-export { FormLine, RadioButtons, createConfigSaver } from './components/settingsForm'
 export { importElectronConfig } from './components/electronImportModal.component'

@@ -1,6 +1,6 @@
-import { Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Input, ToggleGroup, cn, type ConfigService } from 'tabby-core'
+import { ConfigService, Input, NativeSelect, Toggle, ToggleGroup, cn, useService } from 'tabby-core'
 
 export interface FormLineProps {
     title: JSX.Element
@@ -27,6 +27,69 @@ export function SettingsHeading (props: { class?: string, children?: JSX.Element
     return <h3 class={cn('tw:mt-0 tw:mb-2 tw:text-2xl tw:font-medium tw:leading-tight', props.class)}>{props.children}</h3>
 }
 
+export interface ToggleLineProps {
+    title: JSX.Element
+    description?: JSX.Element
+    class?: string
+    checked: boolean
+    disabled?: boolean
+    onChange: (value: boolean) => void
+}
+
+/** A [[FormLine]] with a toggle */
+export function ToggleLine (props: ToggleLineProps): JSX.Element {
+    return <FormLine class={props.class} title={props.title} description={props.description}>
+        <Toggle checked={props.checked} disabled={props.disabled} onChange={props.onChange} />
+    </FormLine>
+}
+
+export interface ConfigToggleProps {
+    title: JSX.Element
+    description?: JSX.Element
+    class?: string
+    /** Dotted path under `config.store`, e.g. `terminal.copyOnSelect` */
+    path: string
+    /** Shown while the key is unset (`null` or `undefined`) */
+    default?: boolean
+    /** The toggle shows the opposite of the stored value ("Show tab numbers" over `hideTabIndex`) */
+    invert?: boolean
+    disabled?: boolean
+    /** Replaces `config.save()`, e.g. with a debounced saver */
+    save?: () => void
+    /** Asks for a restart after saving */
+    requireRestart?: boolean
+}
+
+function resolvePath (store: any, path: string): [any, string] {
+    const keys = path.split('.')
+    const last = keys.pop()!
+    return [keys.reduce((obj, key) => obj[key], store), last]
+}
+
+/** A [[ToggleLine]] bound to a boolean config key, saved on change */
+export function ConfigToggle (props: ConfigToggleProps): JSX.Element {
+    const config = useService(ConfigService)
+    const checked = () => {
+        const [parent, key] = resolvePath(config.store, props.path)
+        const value = parent[key]
+        return !!props.invert !== (value === null || value === undefined ? !!props.default : !!value)
+    }
+    const onChange = (value: boolean) => {
+        const [parent, key] = resolvePath(config.store, props.path)
+        parent[key] = !!props.invert !== value
+        if (props.save) {
+            props.save()
+        } else {
+            config.save()
+        }
+        if (props.requireRestart) {
+            config.requestRestart()
+        }
+    }
+    return <ToggleLine class={props.class} title={props.title} description={props.description}
+        checked={checked()} disabled={props.disabled} onChange={onChange} />
+}
+
 export interface RadioOption<T> {
     value: T
     label: JSX.Element
@@ -37,11 +100,31 @@ export interface RadioButtonsProps<T> {
     options: readonly RadioOption<T>[]
     onChange: (value: T) => void
     class?: string
+    'aria-label'?: string
 }
 
 /** A single choice among a few values of any type, drawn by SolidUI's ToggleGroup */
 export function RadioButtons<T> (props: RadioButtonsProps<T>): JSX.Element {
-    return <ToggleGroup class={props.class} value={props.value} options={props.options} onChange={props.onChange} />
+    return <ToggleGroup class={props.class} aria-label={props['aria-label']} value={props.value} options={props.options} onChange={props.onChange} />
+}
+
+export interface ValueSelectProps<T> {
+    options: readonly RadioOption<T>[]
+    value: T
+    onChange: (value: T) => void
+    class?: string
+}
+
+/**
+ * `<select>` over values that are not strings (`null`, ...): selects by index,
+ * see SOLID_PORTING.md §5.
+ */
+export function ValueSelect<T> (props: ValueSelectProps<T>): JSX.Element {
+    return <NativeSelect class={props.class} onChange={e => props.onChange(props.options[e.currentTarget.selectedIndex].value)}>
+        <For each={props.options}>{option =>
+            <option selected={option.value === props.value}>{option.label}</option>
+        }</For>
+    </NativeSelect>
 }
 
 /** Search box of the list pages (profiles, hotkeys, vault) */

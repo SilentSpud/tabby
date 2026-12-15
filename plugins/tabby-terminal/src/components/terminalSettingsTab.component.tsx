@@ -5,7 +5,7 @@ import {
     altKeyName, isWindowsBuild, metaKeyName, useService, useTranslate,
 } from 'tabby-core'
 import { BundledConptyService } from '../services/bundledConpty.service'
-import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
+import { ConfigToggle, FormLine, RadioButtons, ToggleLine, ValueSelect } from 'tabby-settings'
 
 /** Settings > Terminal (was `TerminalSettingsTabComponent`) */
 export function TerminalSettingsTab (): JSX.Element {
@@ -20,7 +20,7 @@ export function TerminalSettingsTab (): JSX.Element {
         save()
     }
     const toggle = (key: string, title: string, description?: string) =>
-        <ToggleLine title={title} description={description} checked={!!terminal()[key]} onChange={v => setTerminal(key, v)} />
+        <ConfigToggle title={title} description={description} path={`terminal.${key}`} />
 
     const isWeb = hostApp.platform === Platform.Web
     const isConPTYAvailable = isWindowsBuild(WIN_BUILD_CONPTY_SUPPORTED)
@@ -80,11 +80,11 @@ export function TerminalSettingsTab (): JSX.Element {
 
             {toggle('drawBoldTextInBrightColors', t('Draw bold text in bright colors'))}
 
-            <ToggleLine
+            <ConfigToggle
                 title={t('Sixel graphics support (experimental)')}
                 description={t('Display images via Sixel escape sequences')}
-                checked={!!terminal().sixel}
-                onChange={v => { setTerminal('sixel', v); config.requestRestart() }}
+                path='terminal.sixel'
+                requireRestart
             />
 
             <FormLine title={t('Character widths')} description={t('How many columns emoji and other combined characters take; pick Unicode 11 if a remote program draws them misaligned')}>
@@ -98,11 +98,12 @@ export function TerminalSettingsTab (): JSX.Element {
                 />
             </FormLine>
 
-            <ToggleLine
+            <ConfigToggle
                 title={t('Show program status on tabs')}
                 description={t('Programs that report what they are doing (OSC 7501) get a dot on their tab: working, waiting for you, failed or done')}
-                checked={terminal().programStatus !== false}
-                onChange={v => { setTerminal('programStatus', v); config.requestRestart() }}
+                path='terminal.programStatus'
+                default
+                requireRestart
             />
         </div>
 
@@ -231,12 +232,12 @@ export function TerminalSettingsTab (): JSX.Element {
             <h3>{t('Sound')}</h3>
 
             <FormLine title={t('Terminal bell')}>
-                <RadioGroup
-                    name='bell'
+                <RadioButtons
+                    aria-label='bell'
                     options={[
-                        { value: 'off', id: 'bellOff', label: t('Off') },
-                        { value: 'visual', id: 'bellVisual', label: t('Visual') },
-                        { value: 'audible', id: 'bellAudible', label: t('Audible') },
+                        { value: 'off', label: t('Off') },
+                        { value: 'visual', label: t('Visual') },
+                        { value: 'audible', label: t('Audible') },
                     ]}
                     value={terminal().bell}
                     onChange={v => setTerminal('bell', v)}
@@ -263,23 +264,18 @@ export function TerminalSettingsTab (): JSX.Element {
             <Show when={!isWeb}>
                 {toggle('autoOpen', t('Auto-open a terminal on app start'))}
             </Show>
-            <ToggleLine
-                title={t('Restore terminal tabs on app start')}
-                checked={!!config.store.recoverTabs}
-                onChange={v => { config.store.recoverTabs = v; save() }}
-            />
+            <ConfigToggle title={t('Restore terminal tabs on app start')} path='recoverTabs' />
             <Show when={config.store.recoverTabs}>
-                <ToggleLine
+                <ConfigToggle
                     title={t('Restore terminal history')}
                     description={t('Bring back the scrollback of restored tabs, not just the tabs')}
-                    checked={config.store.recoverTabsHistory !== false}
-                    onChange={v => { config.store.recoverTabsHistory = v; save() }}
+                    path='recoverTabsHistory'
+                    default
                 />
-                <ToggleLine
+                <ConfigToggle
                     title={t('Reconnect restored tabs on app start')}
                     description={t('Connect every restored session at once, rather than each one when its tab is first opened')}
-                    checked={!!config.store.recoverTabsConnect}
-                    onChange={v => { config.store.recoverTabsConnect = v; save() }}
+                    path='recoverTabsConnect'
                 />
             </Show>
         </div>

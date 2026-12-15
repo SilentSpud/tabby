@@ -4,7 +4,7 @@ import {
     Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PlatformService,
     NativeSelect, TranslateService, _, buttonVariants, cn, moveItemInArray, useService, useTranslate,
 } from 'tabby-core'
-import { ToggleLine } from './settingsForm'
+import { ToggleLine } from 'tabby-settings'
 import { RuleList } from './ruleList.component'
 import { ProfileMultiSelect } from './profileMultiSelect.component'
 import './highlightSettingsTab.component.css'

@@ -3,14 +3,14 @@ import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Badge, Button, Card, ConfigService, Dropdown, HostAppService, List, ListItem, ModalService, NativeSelect, NumberInput, Platform, PlatformService,
-    ProfileProvider, ProfilesService, QuickConnectProfileProvider, SelectorService, Toggle, TranslateService, useService, useServices, useSubscription,
+    ProfileProvider, ProfilesService, QuickConnectProfileProvider, SelectorService, TranslateService, useService, useServices, useSubscription,
     Tabs, TabsContent, TabsList, TabsTrigger, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, buttonVariants, cn, useTranslate, _,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     ProfileIcon,
 } from 'tabby-core'
 import { EditProfileModal, type DefaultsMode } from './editProfileModal.component'
 import { EditProfileGroupModal, type EditProfileGroupModalComponentResult } from './editProfileGroupModal.component'
-import { FormLine, SearchField, SettingsHeading } from './settingsForm'
+import { ConfigToggle, FormLine, SearchField, SettingsHeading } from './settingsForm'
 import './profilesSettingsTab.component.css'
 
 _('Filter')
@@ -527,12 +527,9 @@ export function ProfilesSettingsTab (): JSX.Element {
                                     }
                                 }} />
                         </FormLine>
-                        <FormLine class='content-box' title={t('Show built-in profiles in selector')} description={t('If disabled, only custom profiles will show up in the profile selector')}>
-                            <Toggle checked={!!config.store.terminal.showBuiltinProfiles} onChange={v => {
-                                config.store.terminal.showBuiltinProfiles = v
-                                config.save()
-                            }} />
-                        </FormLine>
+                        <ConfigToggle class='content-box' title={t('Show built-in profiles in selector')}
+                            description={t('If disabled, only custom profiles will show up in the profile selector')}
+                            path='terminal.showBuiltinProfiles' />
                     </Show>
 
                     <Show when={hostApp.platform === Platform.Windows}>

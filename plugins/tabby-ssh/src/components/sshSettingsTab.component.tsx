@@ -1,5 +1,6 @@
 import { createSignal, Show } from 'solid-js'
-import { Alert, Backend, ConfigService, HostAppService, Input, NativeSelect, PathInput, Platform, Toggle, useService, useTranslate } from 'tabby-core'
+import { Alert, Backend, ConfigService, HostAppService, Input, NativeSelect, PathInput, Platform, useService, useTranslate } from 'tabby-core'
+import { ConfigToggle, FormLine } from 'tabby-settings'
 import { X11Socket } from '../session/x11'
 
 /**
@@ -29,26 +30,11 @@ export function SSHSettingsTab () {
     return <div class='content-box ssh-settings-tab'>
         <h3 class='tw:mb-4'>SSH</h3>
 
-        <div class='form-line'>
-            <div class='header'>
-                <div class='title'>{t('Warn when closing active connections')}</div>
-            </div>
-            <Toggle checked={!!ssh().warnOnClose} onChange={v => set('warnOnClose', v)} />
-        </div>
-
-        <div class='form-line'>
-            <div class='header'>
-                <div class='title'>{t('Verify host keys when connecting')}</div>
-            </div>
-            <Toggle checked={!!ssh().verifyHostKeys} onChange={v => set('verifyHostKeys', v)} />
-        </div>
+        <ConfigToggle title={t('Warn when closing active connections')} path='ssh.warnOnClose' />
+        <ConfigToggle title={t('Verify host keys when connecting')} path='ssh.verifyHostKeys' />
 
         <Show when={isWindows}>
-            <div class='form-line'>
-                <div class='header'>
-                    <div class='title'>{t('WinSCP path')}</div>
-                    <div class='description'>{t('When WinSCP is detected, you can launch an SCP session from the context menu.')}</div>
-                </div>
+            <FormLine title={t('WinSCP path')} description={t('When WinSCP is detected, you can launch an SCP session from the context menu.')}>
                 <PathInput
                     mode='file'
                     filters={[{ name: 'WinSCP', extensions: ['exe'] }]}
@@ -58,49 +44,37 @@ export function SSHSettingsTab () {
                     value={ssh().winSCPPath}
                     onInput={value => set('winSCPPath', value || null)}
                 />
-            </div>
+            </FormLine>
 
-            <div class='form-line'>
-                <div class='header'>
-                    <div class='title'>{t('Agent type')}</div>
-                    <div class='description'>{t('Forces a specific SSH agent connection type.')}</div>
-                </div>
+            <FormLine title={t('Agent type')} description={t('Forces a specific SSH agent connection type.')}>
                 <NativeSelect class='tw:w-1/3' onChange={e => set('agentType', e.currentTarget.value)}>
                     <option value='auto' selected={ssh().agentType === 'auto'}>{t('Automatic')}</option>
                     <option value='pageant' selected={ssh().agentType === 'pageant'}>Pageant</option>
                     <option value='pipe' selected={ssh().agentType === 'pipe'}>Named pipe</option>
                 </NativeSelect>
-            </div>
+            </FormLine>
         </Show>
 
         <Show when={!isWeb && ssh().agentType === 'pipe'}>
-            <div class='form-line'>
-                <div class='header'>
-                    <div class='title'>{t('Agent pipe path')}</div>
-                    <div class='description'>{t('Sets the SSH agent\'s named pipe path.')}</div>
-                </div>
+            <FormLine title={t('Agent pipe path')} description={t('Sets the SSH agent\'s named pipe path.')}>
                 <Input
                     class='tw:w-1/3'
                     placeholder='Default: \\.\pipe\openssh-ssh-agent'
                     value={ssh().agentPath ?? ''}
                     onInput={e => set('agentPath', e.currentTarget.value || null)}
                 />
-            </div>
+            </FormLine>
         </Show>
 
         <Show when={!isWeb}>
-            <div class='form-line'>
-                <div class='header'>
-                    <div class='title'>{t('Override X11 display')}</div>
-                    <div class='description'>{t('Path or address of the local X11 socket')}</div>
-                </div>
+            <FormLine title={t('Override X11 display')} description={t('Path or address of the local X11 socket')}>
                 <Input
                     class='tw:w-1/3'
                     placeholder={defaultX11Display()}
                     value={ssh().x11Display ?? ''}
                     onInput={e => set('x11Display', e.currentTarget.value || null)}
                 />
-            </div>
+            </FormLine>
         </Show>
 
         <Show when={isWeb}>

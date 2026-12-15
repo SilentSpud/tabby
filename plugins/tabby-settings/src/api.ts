@@ -49,3 +49,5 @@ export abstract class ConfigSyncPartProvider {
     /** Fires after the local data changes, for automatic upload */
     abstract get changed$ (): Observable<void>
 }
+
+export * from './components/settingsForm'
