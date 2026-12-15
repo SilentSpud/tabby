@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { of } from 'rxjs'
 import { VaultService, type VaultSecret } from 'tabby-core'
 import {
-    BUILTIN_OTP_RULE, SecondaryVerificationRule, SecondaryVerificationService, VerificationSession, parseOtpSecret, targetForProfile, totp,
+    BUILTIN_OTP_RULE, SecondaryVerificationRule, SecondaryVerificationService, VerificationSession, parseOtpSecret, registerVerificationTargetProvider,
+    targetForProfile, totp,
 } from 'tabby-terminal'
 import { TerminalConfigProvider } from '../../../tabby-terminal/src/config'
+import { SSHProfilesService } from '../profiles'
 import { PasswordStorageService } from '../services/passwordStorage.service'
 import { KeyboardInteractivePromptInfo, planKeyboardInteractiveAnswers, refreshPrefilledCodes } from './keyboardInteractiveAnswers'
 
 const SEED = 'JBSWY3DPEHPK3PXP'
+
+// what the provider's constructor does in the app
+registerVerificationTargetProvider('ssh', { getVerificationTarget: SSHProfilesService.prototype.getVerificationTarget })
 
 /** A vault with the real lookup (VaultService.getSecret) over a plain list */
 function fakeVault (secrets: VaultSecret[] = [], enabled = true) {
@@ -71,6 +76,17 @@ describe('automatic secondary verification at SSH login', () => {
         const result = await plan(service, session, profile, [otpPrompt])
         expect(result.automatic).toBe(true)
         expect(result.responses).toEqual([await totp(parseOtpSecret(SEED))])
+    })
+
+    it('looks the secret up under the user the profile saved it with, not one resolved at login', async () => {
+        const profile = { type: 'ssh', id: 'p', name: 'p', options: { host: 'h', user: '$USER' } }
+        const vault = fakeVault()
+        await new PasswordStorageService(vault as any, {} as any).saveOtpSecret(profile as any, parseOtpSecret(SEED))
+        const { service } = setup([structuredClone(BUILTIN_OTP_RULE)], vault)
+        const target = targetForProfile(profile, 'alice')
+        expect(target.user).toBe('alice')
+        const answer = await service.answer(BUILTIN_OTP_RULE, target)
+        expect(answer?.value).toBe(await totp(parseOtpSecret(SEED)))
     })
 
     it('still finds a secret saved without a host', async () => {

@@ -6,6 +6,18 @@ const VAULT_SECRET_TYPE_PASSWORD = 'ssh:password'
 const VAULT_SECRET_TYPE_PASSPHRASE = 'ssh:key-passphrase'
 const VAULT_SECRET_TYPE_SOCKS_PASSWORD = 'ssh:socks-password'
 
+/**
+ * The vault key of a connection's authenticator secret (`ssh:otp`), for every reader and writer.
+ * Existing vaults hold this exact shape; an unset port is left out when the vault is saved.
+ */
+export function sshOtpVaultKey (profile: Pick<SSHProfile, 'options'>, username?: string|null): { user: string, host: string, port: number|undefined } {
+    return {
+        user: username ?? profile.options.user,
+        host: profile.options.host,
+        port: profile.options.port,
+    }
+}
+
 @Injectable({ providedIn: 'root' })
 export class PasswordStorageService {
     constructor (private vault: VaultService, private backend: Backend) { }
@@ -69,13 +81,13 @@ export class PasswordStorageService {
         if (!this.vault.isEnabled()) {
             throw new Error('Enable the vault to store authenticator secrets')
         }
-        const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+        const key = sshOtpVaultKey(profile, username)
         await this.vault.addSecret({ type: VAULT_SECRET_TYPE_SSH_OTP, key, value: formatOtpSecret(secret) })
     }
 
     async deleteOtpSecret (profile: SSHProfile, username?: string): Promise<void> {
         if (this.vault.isEnabled()) {
-            const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+            const key = sshOtpVaultKey(profile, username)
             await this.vault.removeSecret(VAULT_SECRET_TYPE_SSH_OTP, key)
         }
     }
@@ -85,7 +97,7 @@ export class PasswordStorageService {
         if (!this.vault.isEnabled()) {
             return false
         }
-        const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+        const key = sshOtpVaultKey(profile, username)
         return !!(await this.vault.getSecret(VAULT_SECRET_TYPE_SSH_OTP, key))?.value
     }
 
@@ -94,7 +106,7 @@ export class PasswordStorageService {
         if (!this.vault.isEnabled()) {
             return null
         }
-        const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+        const key = sshOtpVaultKey(profile, username)
         const value = (await this.vault.getSecret(VAULT_SECRET_TYPE_SSH_OTP, key))?.value
         return value ? parseOtpSecret(value) : null
     }

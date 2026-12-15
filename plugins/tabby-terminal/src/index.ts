@@ -120,9 +120,12 @@ export { DefaultColorSchemes }
 export { SecondaryVerificationService } from './features/secondaryVerification/service'
 export type { VerificationAnswer } from './features/secondaryVerification/service'
 export {
-    BUILTIN_OTP_RULE, BUILTIN_OTP_RULE_ID, VerificationSession, globMatches, promptMatches, ruleMatchesTarget, rulesMatchingPrompt, targetForProfile,
+    BUILTIN_OTP_RULE, BUILTIN_OTP_RULE_ID, VerificationSession, baseVerificationTarget, globMatches, promptMatches, registerVerificationTargetProvider,
+    ruleMatchesTarget, rulesMatchingPrompt, targetForProfile,
 } from './features/secondaryVerification/rules'
-export type { SecondaryVerificationRule, VerificationAnswerSource, VerificationChannel, VerificationTarget } from './features/secondaryVerification/rules'
+export type {
+    SecondaryVerificationRule, VerificationAnswerSource, VerificationChannel, VerificationProfile, VerificationTarget, VerificationTargetProvider,
+} from './features/secondaryVerification/rules'
 export { CursorLine, MAX_PROMPT_LENGTH, PromptLineMatcher, altScreenSwitch } from './promptLine'
 export { SecondaryVerificationMiddleware } from './features/secondaryVerification/middleware'
 export { OTP_PROMPT_PATTERN, formatOtpSecret, isOtpPrompt, parseOtpSecret, totp } from './features/secondaryVerification/otp'
