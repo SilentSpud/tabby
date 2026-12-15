@@ -7,6 +7,7 @@ import {
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
+import { configuredTunnelCount } from './tree/activeSessions'
 import { ProfileIcon } from './profileIcon'
 import { dragPreview, toCdkDragDrop } from './dragDrop'
 import { SidebarPlusTransfers, setTransfersCollapsed, transfersCollapsed } from './transfers.component.tsx'
@@ -174,7 +175,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     function ProfileRow (rowProps: { profile: PartialProfile<Profile>, group: Group, depth: number }): JSX.Element {
         const profile = rowProps.profile
         const group = rowProps.group
-        const status = () => ctrl.getProfileStatus(profile)
+        const status = () => ctrl.sessions.statusOf(profile)
         return <TreeItem value={profileValue(group, profile)} label={profile.name ?? ''}><TreeItemLabel
             class={cn('tree-item', {
                 selected: ctrl.isProfileSelected(profile),
@@ -216,13 +217,13 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <Show when={ctrl.hasNote(profile.id)}>
                 <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.noteFor(profile.id)} />
             </Show>
-            <Show when={ctrl.tunnelCount(profile)}>
-                <Badge variant='outline' class='tunnel-badge tw:ms-1' title={t('{count} tunnel(s) mounted on this session', { count: ctrl.tunnelCount(profile) })}>
+            <Show when={ctrl.sessions.tunnelCount(profile)}>
+                <Badge variant='outline' class='tunnel-badge tw:ms-1' title={t('{count} tunnel(s) mounted on this session', { count: ctrl.sessions.tunnelCount(profile) })}>
                     <span class='nf nf-fa-link' />
                 </Badge>
             </Show>
-            <Show when={!ctrl.tunnelCount(profile) && ctrl.configuredTunnelCount(profile)}>
-                <Badge variant='outline' class='tunnel-badge tunnel-badge-idle tw:ms-1' title={t('{count} tunnel(s) configured: mounted when the session launches', { count: ctrl.configuredTunnelCount(profile) })}>
+            <Show when={!ctrl.sessions.tunnelCount(profile) && configuredTunnelCount(profile)}>
+                <Badge variant='outline' class='tunnel-badge tunnel-badge-idle tw:ms-1' title={t('{count} tunnel(s) configured: mounted when the session launches', { count: configuredTunnelCount(profile) })}>
                     <span class='nf nf-fa-link' />
                 </Badge>
             </Show>
@@ -443,14 +444,14 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const transfers = injector.get(SidebarPlusTransfersService)
     const blocks: Record<BlockId, { shown: () => boolean, collapsed: () => boolean, toggle: () => void }> = {
         sessions: {
-            shown: () => !!(ctrl.settings.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)),
-            collapsed: () => ctrl.activeSessionsCollapsed,
-            toggle: () => ctrl.toggleActiveSessions(),
+            shown: () => !!(ctrl.settings.showActiveSessions && (ctrl.sessions.activeSessions().length || ctrl.sessions.tunnelSessionRows().length)),
+            collapsed: () => ctrl.sessions.sessionsCollapsed(),
+            toggle: () => ctrl.sessions.toggleSessions(),
         },
         tunnels: {
-            shown: () => !!(ctrl.settings.showTunnels && ctrl.activeTunnels.length),
-            collapsed: () => ctrl.activeTunnelsCollapsed,
-            toggle: () => ctrl.toggleActiveTunnels(),
+            shown: () => !!(ctrl.settings.showTunnels && ctrl.sessions.activeTunnels().length),
+            collapsed: () => ctrl.sessions.tunnelsCollapsed(),
+            toggle: () => ctrl.sessions.toggleTunnels(),
         },
         recent: {
             shown: () => !!(ctrl.settings.showRecentProfiles && ctrl.recentProfiles.length),
@@ -776,12 +777,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             {/* Under the tree: what is open or was just opened, rather than what can be opened */}
                 <BlockPanel id='sessions'>
                     <div class='active-sessions'>
-                        <BlockHeader id='sessions' title={t('Active sessions')} count={ctrl.activeSessions.length + ctrl.tunnelSessionRows.length} />
-                        <Show when={!ctrl.activeSessionsCollapsed}>
+                        <BlockHeader id='sessions' title={t('Active sessions')} count={ctrl.sessions.activeSessions().length + ctrl.sessions.tunnelSessionRows().length} />
+                        <Show when={!ctrl.sessions.sessionsCollapsed()}>
                             <div class='active-sessions-list live-block-list'>
-                                <For each={list(ctrl.tunnelSessionRows)}>{row =>
+                                <For each={ctrl.sessions.tunnelSessionRows()}>{row =>
                                     <div class='active-session tunnels-only-session' title={row.tooltip}>
-                                        <button type='button' class='sidebar-plus-plain row-main' onClick={e => ctrl.openTunnelSessionTunnels(row, e)}>
+                                        <button type='button' class='sidebar-plus-plain row-main' onClick={e => ctrl.sessions.openTunnelSessionTunnels(row, e)}>
                                             <span class={['status-dot tw:ms-1', { 'status-dot-connected': row.connected }]} />
                                             <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={row.icon} color={row.color} /></div>
                                             <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{row.name}</span>
@@ -794,19 +795,19 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                         </div>
                                     </div>
                                 }</For>
-                                <For each={list(ctrl.activeSessions)}>{session =>
+                                <For each={ctrl.sessions.activeSessions()}>{session =>
                                     <button
                                         type='button'
-                                        class={['sidebar-plus-plain active-session', { focused: ctrl.w(session).focused }]}
-                                        onClick={e => ctrl.focusSession(session, e)}
-                                        onMouseEnter={() => ctrl.onSessionHover(session, true)}
-                                        onMouseLeave={() => ctrl.onSessionHover(session, false)}
-                                        title={ctrl.sessionTooltip(session)}
+                                        class={['sidebar-plus-plain active-session', { focused: session.focused }]}
+                                        onClick={e => ctrl.sessions.focusSession(session, e)}
+                                        onMouseEnter={() => ctrl.sessions.onSessionHover(session, true)}
+                                        onMouseLeave={() => ctrl.sessions.onSessionHover(session, false)}
+                                        title={ctrl.sessions.sessionTooltip(session)}
                                     >
-                                        <span class={['status-dot tw:ms-1', ctrl.sessionDotClass(session)]} />
-                                        <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={ctrl.w(session).icon} color={session.color} /></div>
-                                        <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{ctrl.w(session).name}</span>
-                                        <span class='session-uptime no-wrap'>{ctrl.sessionUptime(session)}</span>
+                                        <span class={['status-dot tw:ms-1', ctrl.sessions.sessionDotClass(session)]} />
+                                        <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={session.icon} color={session.color} /></div>
+                                        <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{session.name}</span>
+                                        <span class='session-uptime no-wrap'>{ctrl.sessions.sessionUptime(session)}</span>
                                     </button>
                                 }</For>
                             </div>
@@ -815,11 +816,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </BlockPanel>
                 <BlockPanel id='tunnels'>
                     <div class='active-tunnels'>
-                        <BlockHeader id='tunnels' title={t('Active tunnels')} count={ctrl.activeTunnels.length} />
-                        <Show when={!ctrl.activeTunnelsCollapsed}>
+                        <BlockHeader id='tunnels' title={t('Active tunnels')} count={ctrl.sessions.activeTunnels().length} />
+                        <Show when={!ctrl.sessions.tunnelsCollapsed()}>
                             <div class='live-block-list'>
-                                <For each={list(ctrl.activeTunnels)}>{(tunnel, i) =>
-                                    <Collapsible open={ctrl.expandedTunnelIndex === i()} onOpenChange={open => ctrl.setTunnelDetailsOpen(i(), open)}>
+                                <For each={ctrl.sessions.activeTunnels()}>{(tunnel, i) =>
+                                    <Collapsible open={ctrl.sessions.expandedTunnelIndex() === i()} onOpenChange={open => ctrl.sessions.setTunnelDetailsOpen(i(), open)}>
                                         <div
                                             class={['active-tunnel', { 'tunnel-waiting': tunnel.state === 'waiting', 'tunnel-lost': tunnel.state === 'lost' }]}
                                             title={tunnel.tooltip}
@@ -837,12 +838,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                             </CollapsibleTrigger>
                                             <div class='actions'>
                                                 <Show when={tunnel.url}>
-                                                    <RowAction icon='nf-fa-arrow_up_right_from_square' label={t('Open {url} in the browser', { url: tunnel.url })} onClick={e => ctrl.openTunnelUrl(tunnel, e)} />
+                                                    <RowAction icon='nf-fa-arrow_up_right_from_square' label={t('Open {url} in the browser', { url: tunnel.url })} onClick={e => ctrl.sessions.openTunnelUrl(tunnel, e)} />
                                                 </Show>
                                                 <Show when={tunnel.tab} fallback={
-                                                    <RowAction icon='nf-fa-pen' label={t('Edit the profile tunnels')} onClick={e => ctrl.focusTunnelSession(tunnel, e)} />
+                                                    <RowAction icon='nf-fa-pen' label={t('Edit the profile tunnels')} onClick={e => ctrl.sessions.focusTunnelSession(tunnel, e)} />
                                                 }>
-                                                    <RowAction icon='nf-fa-terminal' label={t('Go to the session')} onClick={e => ctrl.focusTunnelSession(tunnel, e)} />
+                                                    <RowAction icon='nf-fa-terminal' label={t('Go to the session')} onClick={e => ctrl.sessions.focusTunnelSession(tunnel, e)} />
                                                 </Show>
                                             </div>
                                         </div>

@@ -627,6 +627,7 @@
   "SSH Connection": "Conexión SSH",
   "SSH connection management is now done through the \"Profiles & connections\" tab": "La gestión de conexiones SSH ahora se realiza a través de la pestaña \"Perfiles y conexiones\"",
   "SSH password for {user}@{host}:{port}": "Contraseña SSH para {user}@{host}:{port}",
+  "SSH session": "Sesión SSH",
   "SVG rejected.": "SVG rechazado.",
   "SVG too large (limit: {limit} characters).": "SVG demasiado grande (límite: {limit} caracteres).",
   "Save": "Guardar",

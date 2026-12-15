@@ -625,6 +625,7 @@
   "SSH Connection": "SSH-Verbindung",
   "SSH connection management is now done through the \"Profiles & connections\" tab": "SSH-Verbindungsverwaltung erfolgt nun über die Registerkarte \"Profile & Verbindungen\"",
   "SSH password for {user}@{host}:{port}": "SSH-Passwort für {user}@{host}:{port}",
+  "SSH session": "SSH-Sitzung",
   "SVG rejected.": "SVG abgelehnt.",
   "SVG too large (limit: {limit} characters).": "SVG zu groß (Grenze: {limit} Zeichen).",
   "Save": "Speichern",

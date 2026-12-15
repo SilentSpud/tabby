@@ -480,8 +480,8 @@ describe('tunnels-only connections', () => {
         const session = document.querySelector<HTMLElement>('.tunnels-only-session')!
         expect(session.querySelector('.item-name')?.textContent).toBe('web-1')
         expect(session.querySelector('.session-uptime')?.textContent).toBe('2')
-        expect(ctrl().getProfileStatus({ id: 'p-web' } as any)).toBe('connected')
-        expect(ctrl().tunnelCount({ id: 'p-web' } as any)).toBe(2)
+        expect(ctrl().sessions.statusOf({ id: 'p-web' } as any)).toBe('connected')
+        expect(ctrl().sessions.tunnelCount({ id: 'p-web' } as any)).toBe(2)
 
         const tunnels = [...document.querySelectorAll<HTMLElement>('.active-tunnel')]
         expect(tunnels.map(x => x.querySelector('.item-name')?.textContent)).toEqual(['L 127.0.0.1:8080 → localhost:80', 'Proxy'])

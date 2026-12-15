@@ -627,6 +627,7 @@
   "SSH Connection": "SSH 连接",
   "SSH connection management is now done through the \"Profiles & connections\" tab": "SSH 连接现在通过“配置和连接”标签页管理",
   "SSH password for {user}@{host}:{port}": "{user}@{host}:{port} 的 SSH 密码",
+  "SSH session": "SSH 会话",
   "SVG rejected.": "SVG 被拒绝。",
   "SVG too large (limit: {limit} characters).": "SVG 过大（上限：{limit} 个字符）。",
   "Save": "保存",

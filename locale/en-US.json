@@ -985,6 +985,7 @@
   "SSH connection management is now done through the \"Profiles & connections\" tab": "SSH connection management is now done through the \"Profiles & connections\" tab",
   "SSH login prompts (keyboard-interactive)": "SSH login prompts (keyboard-interactive)",
   "SSH password for {user}@{host}:{port}": "SSH password for {user}@{host}:{port}",
+  "SSH session": "SSH session",
   "SVG rejected.": "SVG rejected.",
   "SVG too large (limit: {limit} characters).": "SVG too large (limit: {limit} characters).",
   "Save": "Save",
