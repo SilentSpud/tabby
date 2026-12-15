@@ -71,7 +71,7 @@ describe('tabby-settings plugin', () => {
         injector.get(SettingsCommandProvider).open()
         const tab = await until(() => root.querySelector('settings-tab .settings-tab'), 'settings tab')
         const links = Array.from(tab.querySelectorAll('[role=tab]')).map(x => x.textContent?.trim())
-        expect(links).toEqual(expect.arrayContaining(['Application', 'Profiles & connections', 'Hotkeys', 'Window', 'Vault', 'Config sync', 'Plugins', 'Config file']))
+        expect(links).toEqual(expect.arrayContaining(['Application', 'Profiles & connections', 'Hotkeys', 'Window', 'Tabs', 'Vault', 'Config sync', 'Plugins', 'Config file']))
         expect(tab.querySelector('h3')?.textContent).toBe('Application settings')
 
         // a second open() reuses the tab and switches the page
@@ -86,8 +86,8 @@ describe('tabby-settings plugin', () => {
         const injector = await boot()
         const config = injector.get(ConfigService)
         const { root, dispose } = mountApp(injector)
-        injector.get(SettingsCommandProvider).open('window')
-        await until(() => root.querySelector('settings-tab h3')?.textContent === 'Window', 'window page')
+        injector.get(SettingsCommandProvider).open('tabs')
+        await until(() => root.querySelector('settings-tab h3')?.textContent === 'Tabs', 'tabs page')
 
         const line = Array.from(root.querySelectorAll('settings-tab .form-line'))
             .find(x => x.querySelector('.title')?.textContent === 'Close the window after closing the last tab')!
@@ -95,8 +95,6 @@ describe('tabby-settings plugin', () => {
         expect(toggle.checked).toBe(false)
         toggle.click()
         await until(() => storedConfig()?.appearance?.lastTabClosesWindow === true, 'saved config')
-        // Tabby Web has its own beforeunload prompt instead
-        expect(Array.from(root.querySelectorAll('settings-tab .title')).some(x => x.textContent === 'Ask before closing the window')).toBe(false)
         expect(config.store.appearance.lastTabClosesWindow).toBe(true)
 
         // radio group: tabs location
@@ -105,6 +103,11 @@ describe('tabby-settings plugin', () => {
         expect(bottom.getAttribute('aria-pressed')).toBe('false')
         bottom.click()
         await until(() => storedConfig()?.appearance?.tabsLocation === 'bottom', 'tabs location saved (debounced)')
+
+        injector.get(SettingsCommandProvider).open('window')
+        await until(() => root.querySelector('settings-tab h3')?.textContent === 'Window', 'window page')
+        // Tabby Web has its own beforeunload prompt instead
+        expect(Array.from(root.querySelectorAll('settings-tab .title')).some(x => x.textContent === 'Ask before closing the window')).toBe(false)
 
         expect(root.querySelector('.restart-button')).toBeNull()
         config.requestRestart()
