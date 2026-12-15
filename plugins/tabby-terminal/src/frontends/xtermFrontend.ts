@@ -14,49 +14,14 @@ import { installKeyboardHandling } from './xtermKeyboard'
 import { XtermClipboard } from './xtermClipboard'
 import { WebglRenderer } from './webglRenderer'
 import { XtermAddons } from './xtermAddons'
-import { XtermSnapshot, canSnapshot, captureSnapshot, flattenString, restoreSnapshot } from './xtermSnapshot'
+import { canSnapshot, captureSnapshot, flattenString } from './xtermSnapshot'
 import { OutputScanner } from './outputScanner'
 import { FlowControl } from './flowControl'
+import { PendingOutput, ReUnloadTimer, UnloadStats, UnloadedTerminal, measureGeometry, standInTerminal } from './xtermUnload'
 import { initialXtermOptions, windowsPtyOptions, xtermConfigOptions, xtermFontSizeOptions, xtermTheme } from './xtermOptions'
 import './xterm.css'
 
-/** Output an unloaded terminal buffers before it loads again to parse it (UTF-16 code units) */
-const MAX_PENDING_OUTPUT = 2 * 1024 * 1024
-/** The most of that output a recovery token keeps */
-const MAX_RECOVERED_PENDING_OUTPUT = 64 * 1024
-/** How soon a terminal that loaded to take in more output than that is unloaded again */
-const RE_UNLOAD_DELAY = 30 * 1000
-
-type PendingOutput = string | { cols: number, rows: number } | ((xterm: Terminal) => void)
-
-/** A terminal whose xterm is disposed while its tab is hidden: see XTermFrontend.unload() */
-interface Unloaded {
-    /** draining: waiting for xterm to parse what it has; unloaded: xterm disposed; loading: being re-created */
-    phase: 'draining'|'unloaded'|'loading'
-    /** Output, resizes and calls since unload() began, in order */
-    pending: PendingOutput[]
-    pendingSize: number
-    snapshot?: XtermSnapshot
-    scanner?: OutputScanner
-    cols: number
-    rows: number
-    geometry?: { cellWidth: number, cellHeight: number, paddingH: number, paddingV: number, scrollbar: number }
-    pinned: boolean
-    viewportY: number
-    /** saveState()'s result at unload */
-    recoveryState: string
-    focus: boolean
-    loading?: Promise<void>
-}
-
-/** @hidden */
-export interface UnloadStats {
-    unloads: number
-    loads: number
-    lastUnloadMs: number
-    lastLoadMs: number
-    snapshotSize: number
-}
+export type { UnloadStats } from './xtermUnload'
 
 /** @hidden */
 export class XTermFrontend extends Frontend {
@@ -103,12 +68,10 @@ export class XTermFrontend extends Frontend {
     private savedStateCache: string|null = null
     private flowControl = new FlowControl(() => this.xterm)
     private writesInFlight = new Set<Promise<void>>()
-    private unloaded?: Unloaded
-    private reUnloadTimeout?: ReturnType<typeof setTimeout>
+    private unloaded?: UnloadedTerminal
+    private reUnload = new ReUnloadTimer(() => this.unload())
     /** The family configure() last set */
     private fontFamily?: string
-    /** unload() was refused for a live program status: retried once the status clears */
-    private unloadHeldByStatus = false
     /** Pending output is being replayed: its bells and titles were reported when it arrived */
     private replaying = false
     private profile?: BaseTerminalProfile
@@ -269,9 +232,7 @@ export class XTermFrontend extends Frontend {
 
         this.addons.load(this.xterm, status => {
             this.programStatus.next(status)
-            if (!status && this.unloadHeldByStatus) {
-                this.scheduleReUnload()
-            }
+            this.reUnload.programStatusChanged(status)
         })
 
         this.xtermCore._scrollToBottom = this.xtermCore.scrollToBottom.bind(this.xtermCore)
@@ -480,7 +441,7 @@ export class XTermFrontend extends Frontend {
             return
         }
         this.disposed = true
-        this.cancelReUnload()
+        this.reUnload.cancel()
         if (this.element) {
             this.detach(this.element)
         }
@@ -756,9 +717,7 @@ export class XTermFrontend extends Frontend {
      */
     saveState (options?: SaveStateOptions): any {
         if (this.unloaded && this.unloaded.phase !== 'draining') {
-            // Only history: resizes are left out, and so is the start of a lot of output
-            const output = this.unloaded.pending.filter(x => typeof x === 'string').join('')
-            return this.unloaded.recoveryState + output.slice(-MAX_RECOVERED_PENDING_OUTPUT)
+            return this.unloaded.recoveryOutput()
         }
         if (options?.live) {
             // Another window carries on from this exact state: everything, as it is now
@@ -797,9 +756,8 @@ export class XTermFrontend extends Frontend {
         return scanned ? scanned.alternateScreen : this.xterm.buffer.active.type === 'alternate'
     }
 
-    /** Modes from the output scanner while the live xterm doesn't have all output yet */
     private scannedModes () {
-        return this.unloaded?.phase === 'unloaded' || this.unloaded?.phase === 'loading' ? this.unloaded.scanner?.modes : undefined
+        return this.unloaded?.scannedModes
     }
 
     /** Whether `xterm` is a live terminal with all output written to it so far */
@@ -824,7 +782,7 @@ export class XTermFrontend extends Frontend {
      * GPU context recovery deferred until now.
      */
     reactivate (): void {
-        this.cancelReUnload()
+        this.reUnload.cancel()
         if (this.unloaded) {
             this.load().then(() => {
                 if (!this.disposed && !this.unloaded) {
@@ -859,20 +817,10 @@ export class XTermFrontend extends Frontend {
         }
         // The records live in the addon, which goes with xterm: keep a shown status up to date
         if (this.programStatus.value) {
-            this.unloadHeldByStatus = true
+            this.reUnload.heldByStatus = true
             return false
         }
-        const unloaded: Unloaded = {
-            phase: 'draining',
-            pending: [],
-            pendingSize: 0,
-            cols: this.xterm.cols,
-            rows: this.xterm.rows,
-            pinned: this.pinnedToBottom,
-            viewportY: 0,
-            recoveryState: '',
-            focus: false,
-        }
+        const unloaded = new UnloadedTerminal(this.xterm.cols, this.xterm.rows, this.pinnedToBottom)
         this.unloaded = unloaded
         // Writes from now on are queued: let xterm parse the ones it already has
         await Promise.all(this.writesInFlight)
@@ -891,7 +839,7 @@ export class XTermFrontend extends Frontend {
         unloaded.snapshot = captureSnapshot(this.xterm, this.serializeAddon)
         unloaded.pinned = this.pinnedToBottom
         unloaded.viewportY = this.xterm.buffer.active.viewportY
-        unloaded.geometry = this.measureGeometry()
+        unloaded.geometry = measureGeometry(this.xterm, this.xtermCore)
         unloaded.scanner = new OutputScanner({
             bracketedPaste: this.xterm.modes.bracketedPasteMode,
             alternateScreen: false,
@@ -900,8 +848,8 @@ export class XTermFrontend extends Frontend {
         this.renderer.hide()
         this.savedStateCache = null
         this.xterm.dispose()
-        // A disposed xterm keeps its buffer: drop every reference to it, leaving a tiny stand-in
-        this.xterm = new Terminal({ cols: unloaded.cols, rows: unloaded.rows, scrollback: 0, allowProposedApi: true })
+        // Drop every reference to the disposed xterm
+        this.xterm = standInTerminal(unloaded.cols, unloaded.rows)
         this.xtermCore = this.xterm['_core']
         this.addons.reset()
         unloaded.phase = 'unloaded'
@@ -935,7 +883,7 @@ export class XTermFrontend extends Frontend {
         return unloaded.loading
     }
 
-    private async recreate (unloaded: Unloaded): Promise<void> {
+    private async recreate (unloaded: UnloadedTerminal): Promise<void> {
         const started = performance.now()
         const snapshot = unloaded.snapshot!
         unloaded.phase = 'loading'
@@ -945,24 +893,9 @@ export class XTermFrontend extends Frontend {
             this.configure(this.profile)
         }
         const xterm = this.xterm
-        const written = () => new Promise<void>(resolve => xterm.write('', resolve))
         this.replaying = true
         try {
-            await restoreSnapshot(xterm, snapshot)
-            while (unloaded.pending.length) {
-                const item = unloaded.pending.shift()!
-                if (typeof item === 'string') {
-                    xterm.write(item)
-                    continue
-                }
-                await written()
-                if (typeof item === 'function') {
-                    item(xterm)
-                } else {
-                    xterm.resize(item.cols, item.rows)
-                }
-            }
-            await written()
+            await unloaded.replay(xterm)
         } finally {
             this.replaying = false
         }
@@ -970,16 +903,7 @@ export class XTermFrontend extends Frontend {
             return
         }
         // Writes go to xterm again once this is unset, so everything until then is synchronous
-        while (unloaded.pending.length) {
-            const item = unloaded.pending.shift()!
-            if (typeof item === 'string') {
-                xterm.write(item)
-            } else if (typeof item === 'function') {
-                item(xterm)
-            } else {
-                xterm.resize(item.cols, item.rows)
-            }
-        }
+        unloaded.flush(xterm)
         this.unloaded = undefined
         if (this.element) {
             xterm.open(this.element)
@@ -1005,7 +929,7 @@ export class XTermFrontend extends Frontend {
     }
 
     /** unload() didn't get past draining: hand xterm what was queued */
-    private cancelUnload (unloaded: Unloaded): void {
+    private cancelUnload (unloaded: UnloadedTerminal): void {
         this.unloaded = undefined
         for (const item of unloaded.pending) {
             if (typeof item === 'string') {
@@ -1016,18 +940,17 @@ export class XTermFrontend extends Frontend {
         }
     }
 
-    private queue (unloaded: Unloaded, item: PendingOutput): void {
-        unloaded.pending.push(item)
+    private queue (unloaded: UnloadedTerminal, item: PendingOutput): void {
+        unloaded.push(item)
         if (typeof item !== 'string') {
             return
         }
-        unloaded.pendingSize += item.length
         if (unloaded.phase === 'draining') {
             // Scanned once the snapshot is taken
             return
         }
         this.scan(unloaded, item)
-        if (unloaded.phase === 'unloaded' && unloaded.pendingSize > MAX_PENDING_OUTPUT) {
+        if (unloaded.phase === 'unloaded' && unloaded.overflowing) {
             // Parse it rather than hold on to more; unload again if the tab stays hidden
             this.loadAndReUnload()
         }
@@ -1037,26 +960,13 @@ export class XTermFrontend extends Frontend {
     private loadAndReUnload (): void {
         this.load().then(() => {
             if (!this.disposed && !this.unloaded) {
-                this.scheduleReUnload()
+                this.reUnload.schedule()
             }
         })
     }
 
-    private scheduleReUnload (): void {
-        this.cancelReUnload()
-        this.reUnloadTimeout = setTimeout(() => this.unload(), RE_UNLOAD_DELAY)
-    }
-
-    private cancelReUnload (): void {
-        this.unloadHeldByStatus = false
-        if (this.reUnloadTimeout !== undefined) {
-            clearTimeout(this.reUnloadTimeout)
-            this.reUnloadTimeout = undefined
-        }
-    }
-
     /** Reports the bells and titles in output that isn't parsed yet */
-    private scan (unloaded: Unloaded, data: string): void {
+    private scan (unloaded: UnloadedTerminal, data: string): void {
         const scanner = unloaded.scanner
         if (!scanner) {
             return
@@ -1078,39 +988,14 @@ export class XTermFrontend extends Frontend {
         }
     }
 
-    /** What FitAddon needs to size the terminal, kept so an unloaded one can follow its pane */
-    private measureGeometry (): Unloaded['geometry'] {
-        const cell = this.xtermCore._renderService?.dimensions?.css?.cell
-        const element = this.xterm.element
-        if (!cell?.width || !cell.height || !element) {
-            return undefined
-        }
-        const style = getComputedStyle(element)
-        const px = (name: string) => parseInt(style.getPropertyValue(name)) || 0
-        return {
-            cellWidth: cell.width,
-            cellHeight: cell.height,
-            paddingH: px('padding-left') + px('padding-right'),
-            paddingV: px('padding-top') + px('padding-bottom'),
-            scrollbar: this.xterm.options.scrollback === 0 ? 0 : this.xterm.options.overviewRuler?.width || 14,
-        }
-    }
-
     /** FitAddon.proposeDimensions() for an unloaded terminal: the program sees resizes as before */
     private resizeUnloaded (): void {
         const unloaded = this.unloaded
-        const geometry = unloaded?.geometry
-        if (!unloaded || !geometry || !this.element) {
+        const size = this.element ? unloaded?.proposeSize(this.element) : undefined
+        if (!unloaded || !size) {
             return
         }
-        const style = getComputedStyle(this.element)
-        const height = parseInt(style.getPropertyValue('height'))
-        const width = Math.max(0, parseInt(style.getPropertyValue('width')))
-        if (!height || !width) {
-            return
-        }
-        const cols = Math.max(2, Math.floor((width - geometry.paddingH - geometry.scrollbar) / geometry.cellWidth))
-        const rows = Math.max(1, Math.floor((height - geometry.paddingV) / geometry.cellHeight))
+        const { cols, rows } = size
         if (cols !== unloaded.cols || rows !== unloaded.rows) {
             unloaded.cols = cols
             unloaded.rows = rows
