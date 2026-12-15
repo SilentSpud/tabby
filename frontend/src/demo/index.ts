@@ -6,12 +6,14 @@
  */
 import type { Injector } from 'tabby-core'
 import type { DemoOS } from './hosts'
+import { demoConfig } from './config'
 import { CONFIG_KEY, localCommands } from './local'
 import { dropAllConnections, sshCommands } from './ssh'
 import { streamCommands } from './streams'
 import { installTauriInternals } from './tauri'
 
 const OS_KEY = 'tabby.demo.os'
+const SEED_KEY = 'tabby.demo.config.seed'
 
 function pickOS (): DemoOS {
     const params = new URLSearchParams(location.search)
@@ -59,6 +61,15 @@ export function installDemo (): DemoState {
         }
         url.searchParams.delete('os')
         history.replaceState(null, '', url)
+    }
+    // A config saved by an older demo lacks what the scenario relies on now (recoverTabsConnect): start over
+    const seed = demoConfig(os)
+    if (localStorage.getItem(SEED_KEY) !== seed) {
+        if (localStorage.getItem(CONFIG_KEY)) {
+            resetDemo()
+            localStorage.setItem(OS_KEY, os)
+        }
+        localStorage.setItem(SEED_KEY, seed)
     }
     localStorage.setItem('tabby.demo.config.os', os)
     // The sidebar keeps its launch trail per machine, outside the config
