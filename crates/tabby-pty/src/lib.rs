@@ -5,15 +5,21 @@
 //!
 //! Commands: `pty_spawn` (returns `{ id, pid }`; output and events arrive on the channels as for
 //! every stream), `pty_get_pid`, `pty_get_cwd`, `pty_has_children`, `pty_get_children`,
-//! `pty_graceful_kill`. Writing, resizing, acking and
-//! killing go through the generic `stream_*` commands.
+//! `pty_graceful_kill`, and `conpty_status`, `conpty_install`, `conpty_remove` for the downloaded
+//! ConPTY. Writing, resizing, acking and killing go through the generic `stream_*` commands.
 //!
 //! With `elevated: true` (Windows), the terminal runs as administrator through Tabby's own
 //! executable in its elevated host mode; see [`elevated`].
 //!
+//! `use_conpty_dll` (Windows) runs the terminal on the newer ConPTY downloaded by
+//! `conpty_install`, if a verified copy is there; see [`conpty`].
+//!
 //! In a Flatpak sandbox, shells run on the host through `flatpak-spawn --host`; see [`flatpak`].
 
 pub mod commands;
+pub mod conpty;
+#[cfg(windows)]
+mod conpty_sys;
 pub mod elevated;
 pub mod flatpak;
 pub mod process;
@@ -23,7 +29,7 @@ pub use pty::{spawn, PtyStream, SpawnOptions, Spawned, TRUE_PID_DELAY};
 
 /// This crate's commands, for `tabby_stream::CommandRouter`.
 pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
-    tabby_stream::command_set!(commands; pty_spawn, pty_get_pid, pty_get_cwd, pty_has_children, pty_get_children, pty_graceful_kill)
+    tabby_stream::command_set!(commands; pty_spawn, pty_get_pid, pty_get_cwd, pty_has_children, pty_get_children, pty_graceful_kill, conpty_status, conpty_install, conpty_remove)
 }
 
 #[cfg(all(test, unix))]

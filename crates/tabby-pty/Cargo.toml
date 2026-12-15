@@ -14,6 +14,13 @@ serde_json = { workspace = true }
 parking_lot = { workspace = true }
 portable-pty = "0.9"
 sysinfo = { workspace = true }
+log = { workspace = true }
+tokio = { workspace = true }
+anyhow = "1"
+# The downloaded ConPTY (src/conpty.rs): same client as tabby-system, zip for the .nupkg
+reqwest = "0.13"
+sha2 = "0.10"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -23,7 +30,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Console",
     "Win32_System_IO",
+    "Win32_System_LibraryLoader",
     "Win32_System_Pipes",
     "Win32_System_Threading",
     "Win32_UI_Shell",
