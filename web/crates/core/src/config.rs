@@ -50,6 +50,8 @@ pub struct Settings {
     pub hsts: Option<Hsts>,
     /// Sources the main page may open WebSockets to besides its own origin: the gateways, which users can pick.
     pub csp_gateway_sources: String,
+    /// `CSP_WEBSOCKET_SOURCES`: what the Tabby app's WebSocket terminal profiles may reach; none by default.
+    pub csp_websocket_sources: String,
     /// Serve the Tabby app from its own origin (`APP_ORIGIN`, `SITE_ORIGIN`).
     pub app_origin: Option<AppOrigin>,
     /// `TRUSTED_PROXIES`: peers whose forward-auth header and `X-Forwarded-For` are believed.
@@ -385,6 +387,7 @@ impl Settings {
             },
             hsts,
             csp_gateway_sources: parse_csp_sources(env, "CSP_GATEWAY_SOURCES", "ws: wss:")?,
+            csp_websocket_sources: parse_csp_sources(env, "CSP_WEBSOCKET_SOURCES", "")?,
             app_origin: parse_app_origin(env, cookie_domain.as_deref())?,
             trusted_proxies,
             forward_auth_header,
@@ -632,21 +635,26 @@ mod tests {
         let s = settings(&[("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k")]).unwrap();
         assert_eq!(s.hsts.unwrap().header(), "max-age=31536000");
         assert_eq!(s.csp_gateway_sources, "ws: wss:");
+        assert_eq!(s.csp_websocket_sources, "");
         let s = settings(&[
             ("DATABASE_URL", "sqlite://"),
             ("SECRET_KEY", "k"),
             ("HSTS_MAX_AGE", "600"),
             ("HSTS_INCLUDE_SUBDOMAINS", "1"),
             ("CSP_GATEWAY_SOURCES", " wss://gw.example.com   wss://gw2.example.com "),
+            ("CSP_WEBSOCKET_SOURCES", "wss://ttyd.example.com"),
         ])
         .unwrap();
         assert_eq!(s.hsts.unwrap().header(), "max-age=600; includeSubDomains");
         assert_eq!(s.csp_gateway_sources, "wss://gw.example.com wss://gw2.example.com");
+        assert_eq!(s.csp_websocket_sources, "wss://ttyd.example.com");
         let s = settings(&[("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k"), ("HSTS_MAX_AGE", "0")]).unwrap();
         assert_eq!(s.hsts, None);
         for bad in ["wss:; script-src *", "'unsafe-inline'", "a,b", "a\nb"] {
-            let r = settings(&[("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k"), ("CSP_GATEWAY_SOURCES", bad)]);
-            assert!(r.is_err(), "{bad}");
+            for name in ["CSP_GATEWAY_SOURCES", "CSP_WEBSOCKET_SOURCES"] {
+                let r = settings(&[("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k"), (name, bad)]);
+                assert!(r.is_err(), "{name}={bad}");
+            }
         }
     }
 

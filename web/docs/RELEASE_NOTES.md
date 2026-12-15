@@ -68,7 +68,8 @@ OAuth callback URLs and existing sync tokens stay the same. Read the
 ### Security headers and timeouts
 
 - A Content Security Policy on every response: nonce-based for the pages, a separate one for the Tabby app, and
-  `CSP_GATEWAY_SOURCES` for the gateways the page may connect to.
+  `CSP_GATEWAY_SOURCES` for the gateways the page may connect to. The app may reach only the WebSocket terminal
+  servers listed in `CSP_WEBSOCKET_SOURCES`, none by default.
 - `Strict-Transport-Security` on HTTPS requests (`HSTS_MAX_AGE`, `HSTS_INCLUDE_SUBDOMAINS`).
 - Header and body read timeouts against slow clients (`HTTP_HEADER_TIMEOUT`, `HTTP_BODY_TIMEOUT`).
 - `APP_ORIGIN` serves the Tabby app from a hostname of its own, so script in the terminal can't use the site's

@@ -407,16 +407,17 @@ The Tabby app in the terminal iframe (`/terminal`, `/tabby-app/`) has its own po
 ```
 default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:;
-connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'
+connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'
 ```
 
 `'wasm-unsafe-eval'` is for the terminal's image (sixel) decoder, `'unsafe-inline'` styles for the app's themes
 and the user's custom CSS, `data:`/`blob:` for icons, fonts, image previews and downloads. Configs and gateway
 connections go through the page; the one thing the app connects to itself is the server of a WebSocket terminal
-profile, so its `connect-src` takes `CSP_GATEWAY_SOURCES` too. If you narrowed that to your gateways, add the
-WebSocket terminal servers your users reach (`wss://ttyd.example.com`), or those profiles fail with a CSP error in
-the browser console. Served over HTTPS, the browser also refuses `ws://` (mixed content): such profiles need
-`wss://`. A change to the app that needs more
+profile. The app holds the user's decrypted secrets, so it may reach nothing else by default, and WebSocket
+profiles fail with a CSP error in the browser console until you list their servers in `CSP_WEBSOCKET_SOURCES`
+(`"wss://ttyd.example.com wss://k8s.example.com:6443"`). Keep that list short: anything on it is somewhere script
+injected into the app could send those secrets. Served over HTTPS, the browser also refuses `ws://` (mixed
+content): such profiles need `wss://`. A change to the app that needs more
 (a worker, WebAssembly from elsewhere) goes in `terminal_csp` in `crates/server/src/security.rs`, which lists each
 source with its reason. With `APP_ORIGIN`, `frame-ancestors` is `SITE_ORIGIN`.
 
@@ -984,6 +985,6 @@ A certificate or hostname error in the log means the gateway's certificate doesn
   it from a full checkout of the repository (`docker compose build` in `web/`; the build context is the root).
 - Mixed content (HTTP/HTTPS) or a proxy that drops the WebSocket upgrade: check the browser console.
 - A gateway the page's policy doesn't allow: the console says `Refused to connect`; add it to
-  `CSP_GATEWAY_SOURCES`.
+  `CSP_GATEWAY_SOURCES`. A WebSocket terminal profile that is refused needs its server in `CSP_WEBSOCKET_SOURCES`.
 - With `APP_ORIGIN`: `Refused to frame` means `SITE_ORIGIN` isn't the site's origin exactly as the browser sees it
   (scheme, host and port), or the proxy doesn't send the terminal's hostname to the server.
