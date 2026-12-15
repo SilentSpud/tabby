@@ -192,7 +192,6 @@ const zh_CN: Record<string, string> = {
     'Icon...': '图标…',
     'Color...': '颜色…',
     'Copy (JSON)': '复制（JSON）',
-    'Manage this workspace': '管理工作区',
     'New workspace...': '新建工作区…',
     'Workspace name': '工作区名称',
     'Import from the clipboard': '从剪贴板导入',

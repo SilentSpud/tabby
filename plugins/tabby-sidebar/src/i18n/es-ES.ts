@@ -197,7 +197,6 @@ const es_ES: Record<string, string> = {
     'Icon...': 'Icono...',
     'Color...': 'Color...',
     'Copy (JSON)': 'Copiar (JSON)',
-    'Manage this workspace': 'Gestionar este espacio de trabajo',
     'New workspace...': 'Nuevo espacio de trabajo...',
     'Workspace name': 'Nombre del espacio de trabajo',
     'Import from the clipboard': 'Importar del portapapeles',

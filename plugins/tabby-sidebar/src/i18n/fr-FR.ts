@@ -210,7 +210,6 @@ const fr_FR: Record<string, string> = {
     'Icon...': 'Icône...',
     'Color...': 'Couleur...',
     'Copy (JSON)': 'Copier (JSON)',
-    'Manage this workspace': 'Gérer ce workspace',
     'New workspace...': 'Nouveau workspace...',
     'Workspace name': 'Nom du workspace',
     'Import from the clipboard': 'Importer du presse-papiers',

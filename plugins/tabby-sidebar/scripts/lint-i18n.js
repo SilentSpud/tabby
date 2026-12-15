@@ -42,6 +42,7 @@ const EXTRA_SOURCES = [
     { file: 'hotkeys.ts', constant: 'INSERT_NEWLINE_HOTKEY_NAME' },
     { file: 'hotkeys.ts', constant: 'FOCUS_FILTER_HOTKEY_NAME' },
     { file: 'hotkeys.ts', constant: 'TOGGLE_SIDEBAR_HOTKEY_NAME' },
+    { file: 'hotkeys.ts', constant: 'COLLAPSE_SIDEBAR_HOTKEY_NAME' },
 ]
 
 /** Tous les fichiers sous src/ (récursif) filtrés par extension, chemins relatifs à src/. */
@@ -223,14 +224,23 @@ function tabbyMessages (bundle, lang) {
 function registeredTables () {
     const raw = read('i18n/index.ts')
     const at = raw.indexOf('const TABLES')
-    const literal = at === -1 ? null : sliceLiteral(raw, raw.indexOf('{', at), '{', '}')
+    // Past the type annotation, whose own braces would match first
+    const open = at === -1 ? -1 : raw.indexOf('= {', at)
+    const literal = open === -1 ? null : sliceLiteral(raw, open + 2, '{', '}')
     if (!literal) {
         console.error("src/i18n/index.ts : impossible de relire la table TABLES — le contrôle d'enregistrement est HORS SERVICE.")
         process.exitCode = 1
         return []
     }
 
-    const registered = [...literal.matchAll(/'([\w-]+)'\s*:\s*(\w+)/g)].map(m => ({ lang: m[1], binding: m[2] }))
+    // Lazy entries: `'fr-FR': () => import('./fr-FR')`
+    const registered = [...literal.matchAll(/'([\w-]+)'\s*:\s*\(\)\s*=>\s*import\(\s*'\.\/([\w-]+)'\s*\)/g)]
+        .map(m => ({ lang: m[1], module: m[2] }))
+    if (!registered.length) {
+        console.error("src/i18n/index.ts : aucune entrée lue dans TABLES — le contrôle d'enregistrement est HORS SERVICE.")
+        process.exitCode = 1
+        return []
+    }
     const files = fs.readdirSync(path.join(SRC, 'i18n'))
         .filter(f => f.endsWith('.ts') && f !== 'index.ts')
         .map(f => f.replace(/\.ts$/, ''))
@@ -241,13 +251,13 @@ function registeredTables () {
             process.exitCode = 1
         }
     }
-    for (const { lang, binding } of registered) {
+    for (const { lang, module } of registered) {
         if (!files.includes(lang)) {
             console.error(`  ${lang} : enregistrée dans TABLES sans fichier src/i18n/${lang}.ts.`)
             process.exitCode = 1
         }
-        if (!new RegExp(`import\\s+${binding}\\s+from\\s+'\\./${lang}'`).test(raw)) {
-            console.error(`  ${lang} : enregistrée sous le nom « ${binding} », qui n'importe pas ./${lang}.`)
+        if (module !== lang) {
+            console.error(`  ${lang} : enregistrée avec ./${module}, pas ./${lang}.`)
             process.exitCode = 1
         }
     }

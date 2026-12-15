@@ -192,7 +192,6 @@ const de_DE: Record<string, string> = {
     'Icon...': 'Symbol...',
     'Color...': 'Farbe...',
     'Copy (JSON)': 'Kopieren (JSON)',
-    'Manage this workspace': 'Diesen Arbeitsbereich verwalten',
     'New workspace...': 'Neuer Arbeitsbereich...',
     'Workspace name': 'Name des Arbeitsbereichs',
     'Import from the clipboard': 'Aus der Zwischenablage importieren',
