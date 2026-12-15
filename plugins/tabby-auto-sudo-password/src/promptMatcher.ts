@@ -48,56 +48,19 @@ const SUDO_PROMPT_PATTERNS: RegExp[] = [
     /^\[sudo: authenticate\] .+?[：:]\s*$/im,
 ]
 
-const MAX_PROMPT_LENGTH = 4096
-
-/** Match only the current output line, across transport and UTF-8 boundaries. */
-export class SudoPromptMatcher {
-    private decoder = new TextDecoder()
-    private text = ''
-    private overlongLine = false
-    private lastMatchedPatternIndex = 0
-
-    push (data: Uint8Array): string|null {
-        // Only the current line can hold a prompt: skip (and don't decode) everything up to
-        // the last line break. CR and LF never occur inside a UTF-8 sequence.
-        const lineBreak = Math.max(data.lastIndexOf(10), data.lastIndexOf(13))
-        if (lineBreak >= 0) {
-            this.decoder.decode() // drop a partial character left from the previous chunk
-            this.text = ''
-            this.overlongLine = false
-            data = data.subarray(lineBreak + 1)
-        }
-        // A UTF-8 byte sequence decodes to at least a third as many UTF-16 units
-        if (this.overlongLine || data.length > 3 * (MAX_PROMPT_LENGTH + 1)) {
-            this.text = ''
-            this.overlongLine = true
-            return null
-        }
-        const tail = this.decoder.decode(data, { stream: true })
-        if (this.text.length + tail.length > MAX_PROMPT_LENGTH) {
-            this.text = ''
-            this.overlongLine = true
-            return null
-        }
-        this.text += tail
-        if (!this.text.toLowerCase().includes(SUDO_PROMPT_MARKER)) {
-            return null
-        }
-        for (let i = 0; i < SUDO_PROMPT_PATTERNS.length; i++) {
-            const index = (this.lastMatchedPatternIndex + i) % SUDO_PROMPT_PATTERNS.length
-            const match = SUDO_PROMPT_PATTERNS[index].exec(this.text)
-            if (match) {
-                this.lastMatchedPatternIndex = index
-                this.text = ''
-                return match[1] || ''
-            }
-        }
+/**
+ * The username of a sudo prompt (empty for sudo-rs), or null if `text` isn't one. Meant for the
+ * cursor line, through tabby-terminal's `PromptLineMatcher`.
+ */
+export function matchSudoPrompt (text: string): string|null {
+    if (!text.toLowerCase().includes(SUDO_PROMPT_MARKER)) {
         return null
     }
-
-    reset (): void {
-        this.decoder = new TextDecoder()
-        this.text = ''
-        this.overlongLine = false
+    for (const pattern of SUDO_PROMPT_PATTERNS) {
+        const match = pattern.exec(text)
+        if (match) {
+            return match[1] || ''
+        }
     }
+    return null
 }

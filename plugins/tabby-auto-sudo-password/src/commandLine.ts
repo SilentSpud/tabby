@@ -326,31 +326,6 @@ export function isRemoteProcess (command: string): boolean {
     return REMOTE_COMMANDS.has(name) || name in CONTAINER_COMMANDS || MULTIPLEXERS.has(name) || SHELLS.has(name)
 }
 
-const ALT_SCREEN_MODES = new Set(['1049', '1047', '47'])
-
-/**
- * Whether this output switches the terminal to the alternate screen (true), back (false), or
- * neither (null): full-screen programs (editors, pagers) use it, and Enter there submits no
- * command line.
- */
-export function altScreenSwitch (data: Uint8Array): boolean|null {
-    let result: boolean|null = null
-    for (let i = data.indexOf(0x1b); i >= 0 && i + 3 < data.length; i = data.indexOf(0x1b, i + 1)) {
-        if (data[i + 1] !== 0x5b || data[i + 2] !== 0x3f) { // ESC [ ?
-            continue
-        }
-        let j = i + 3
-        let mode = ''
-        while (j < data.length && j < i + 12 && (data[j] >= 0x30 && data[j] <= 0x39 || data[j] === 0x3b)) {
-            mode += String.fromCharCode(data[j++])
-        }
-        if ((data[j] === 0x68 || data[j] === 0x6c) && mode.split(';').some(x => ALT_SCREEN_MODES.has(x))) {
-            result = data[j] === 0x68 // h
-        }
-    }
-    return result
-}
-
 /** Lines programs print when the session they opened ends */
 const SESSION_CLOSED = [
     /^Connection to \S+ closed(?: by remote host)?\.$/, // OpenSSH

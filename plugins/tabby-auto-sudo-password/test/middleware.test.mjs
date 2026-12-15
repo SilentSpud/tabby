@@ -16,6 +16,7 @@ function load (file, dependencies) {
 }
 const middleware = load('../../tabby-terminal/src/api/middleware.ts', name => name === 'tabby-core' ? {} : require(name))
 const matcher = load('../src/promptMatcher.ts', require)
+const promptLine = load('../../tabby-terminal/src/promptLine.ts', require)
 const commandLine = load('../src/commandLine.ts', require)
 const target = load('../src/target.ts', require)
 const context = load('../src/context.ts', name => {
@@ -25,7 +26,7 @@ const context = load('../src/context.ts', name => {
 })
 const bytes = load('../../tabby-core/src/bytes.ts', require)
 const { AutoSudoPasswordMiddleware, SAVE_OFFER_DELAY } = load('../src/decorator.ts', name => {
-    if (name === 'tabby-terminal') return { ...middleware, TerminalDecorator: class {} }
+    if (name === 'tabby-terminal') return { ...middleware, ...promptLine, TerminalDecorator: class {} }
     if (name === 'tabby-ssh' || name === 'tabby-local') return {}
     if (name === './promptMatcher') return matcher
     if (name === './commandLine') return commandLine
@@ -358,5 +359,32 @@ test('typing the password that is already saved does not ask to save it again', 
     t.mock.timers.tick(SAVE_OFFER_DELAY)
     await setImmediate()
     assert.deepEqual(asked, [])
+    instance.close()
+})
+
+test('fires again at the prompt after a wrong password', async () => {
+    const usernames = []
+    const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(async () => null))
+    instance.handlePrompt = async username => { usernames.push(username) }
+    instance.feedFromSession(Buffer.from('[sudo] password for test: '))
+    instance.feedFromTerminal(Buffer.from('wrong\r'))
+    instance.feedFromSession(Buffer.from('\r\n'))
+    instance.feedFromSession(Buffer.from('Sorry, try again.\r\n[sudo] password for test: '))
+    assert.deepEqual(usernames, ['test', 'test'])
+    instance.close()
+})
+
+test('ignores a prompt that scrolled past or is on the alternate screen', async () => {
+    const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(async () => 'FIXTURE_SECRET'))
+    const io = harness(instance)
+    instance.feedFromSession(Buffer.from('[sudo] password for test: \r\n$ '))
+    instance.feedFromSession(Buffer.from('\x1b[?1049h\x1b[H[sudo] password for test: '))
+    await setImmediate()
+    await setImmediate()
+    assert.doesNotMatch(io.terminal, /Press Enter/)
+    instance.feedFromSession(Buffer.from('\x1b[?1049l\r\n\x1b[1m[sudo] password for test: \x1b[0m'))
+    await setImmediate()
+    await setImmediate()
+    assert.match(io.terminal, /Press Enter/)
     instance.close()
 })

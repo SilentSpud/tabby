@@ -1,9 +1,9 @@
 import { Injectable, Backend, NotificationsService, TranslateService, concatBytes, stringToBytes } from 'tabby-core'
-import { TerminalDecorator, BaseTerminalTabComponent, XTermFrontend, SessionMiddleware } from 'tabby-terminal'
+import { TerminalDecorator, BaseTerminalTabComponent, XTermFrontend, SessionMiddleware, PromptLineMatcher } from 'tabby-terminal'
 import { SSHTabComponent, PasswordStorageService } from 'tabby-ssh'
 import { TerminalTabComponent } from 'tabby-local'
-import { SudoPromptMatcher } from './promptMatcher'
-import { NestingTracker, ScreenLine, altScreenSwitch } from './commandLine'
+import { matchSudoPrompt } from './promptMatcher'
+import { NestingTracker, ScreenLine } from './commandLine'
 import { LocalSudoContext, SSHSudoContext, SudoSessionContext } from './context'
 import { SudoPasswordStorage } from './storage'
 import { SudoTarget, describeTarget } from './target'
@@ -51,7 +51,8 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     private pendingTarget: SudoTarget | null = null
     private pasteHint = PASTE_HINT
     private pasteHintLength = PASTE_HINT_LENGTH
-    private promptMatcher = new SudoPromptMatcher()
+    /** Also tells whether a full-screen program runs: Enter there doesn't submit a command line */
+    private promptMatcher = new PromptLineMatcher(matchSudoPrompt)
     private promptGeneration = 0
     private closed = false
 
@@ -61,8 +62,6 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     /** Printable input since the last Enter, outside password prompts */
     private typedLine: number[] = []
     private inputEscape = false
-    /** A full-screen program is running: Enter there doesn't submit a command line */
-    private altScreen = false
     private prompt: ActivePrompt|null = null
     /** The target whose saved password was pasted last, until the next command line */
     private pastedTarget: string|null = null
@@ -126,7 +125,6 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
         if (!this.context.tracksCommandLines && !this.pendingSave) {
             return
         }
-        this.altScreen = altScreenSwitch(data) ?? this.altScreen
         if (data.length > MAX_TRACKED_CHUNK) {
             this.screenDecoder = new TextDecoder()
             this.screenLine.reset()
@@ -190,7 +188,7 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     }
 
     private submitCommandLine (): void {
-        if (this.altScreen) {
+        if (this.promptMatcher.altScreen) {
             this.typedLine = []
             return
         }

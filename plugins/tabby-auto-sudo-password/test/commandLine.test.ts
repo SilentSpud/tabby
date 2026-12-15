@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NestingTracker, ScreenLine, altScreenSwitch, analyzeCommandLine, isPlainSudoInvocation } from '../src/commandLine'
+import { NestingTracker, ScreenLine, analyzeCommandLine, isPlainSudoInvocation } from '../src/commandLine'
 import { describeTarget, localHostId, sshHostId } from '../src/target'
 
 test('ScreenLine follows line editor redraws', () => {
@@ -56,13 +56,6 @@ test('isPlainSudoInvocation', () => {
     for (const args of [[], ['-i'], ['-iu', 'bob'], ['-s'], ['--login'], ['-u', 'bob', 'bash'], ['su', '-'], ['ssh', 'web2'], ['tmux'], ['--', 'zsh']]) {
         assert.equal(isPlainSudoInvocation(args), false, args.join(' '))
     }
-})
-
-test('altScreenSwitch', () => {
-    assert.equal(altScreenSwitch(Buffer.from('plain')), null)
-    assert.equal(altScreenSwitch(Buffer.from('\x1b[?1049h\x1b[H')), true)
-    assert.equal(altScreenSwitch(Buffer.from('\x1b[?1049h...\x1b[?1049l')), false)
-    assert.equal(altScreenSwitch(Buffer.from('\x1b[?25l\x1b[?2004h')), null)
 })
 
 test('NestingTracker counts sessions in and out', () => {
