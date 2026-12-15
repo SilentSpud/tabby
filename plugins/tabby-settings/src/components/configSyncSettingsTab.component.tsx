@@ -29,6 +29,13 @@ export function ConfigSyncSettingsTab (): JSX.Element {
         testConnection()
     }
 
+    const changeHost = async () => {
+        await config.save()
+        // Each host has its own token
+        setToken(await configSync.reloadToken() ?? '')
+        testConnection()
+    }
+
     const loadConfigs = async () => {
         setConfigs(await configSync.getConfigs())
     }
@@ -132,7 +139,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                 value={sync().host ?? ''}
                                 onInput={e => { sync().host = e.currentTarget.value }}
                                 onKeyDown={e => { if (e.key === 'Enter') { config.save() } }}
-                                onChange={() => { config.save(); testConnection() }}
+                                onChange={() => { changeHost() }}
                             />
                             <Show when={sync().host}>
                                 <Button variant='secondary' size='icon' class='tw:shrink-0' aria-label={t('Open')} onClick={openSyncHost}>

@@ -5,18 +5,18 @@ import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
     AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
-    bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
+    bootstrapPlugins, serializeConfig, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
 import { builtinPlugins } from '../../../frontend/src/builtins'
-import { BrowserHostAppService, CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../../frontend/src/platform/browser'
+import { BrowserHostAppService, CONFIG_STORAGE_KEY, browserBackend, browserPlatformPlugin } from '../../../frontend/src/platform/browser'
 import { SettingsTabComponent } from './components/settingsTab.component'
 import { EditProfileModal } from './components/editProfileModal.component'
 import { getValidParents } from './components/editProfileGroupModal.component'
 import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.component'
 import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
-import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
+import { ConfigSyncService, isAllowedSyncHost, syncTokenAccount } from './services/configSync.service'
 import { ConfigSyncPartProvider } from './api'
 import { applyChanges, type Change } from './syncDiff'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
@@ -402,6 +402,14 @@ describe('helpers', () => {
 })
 
 describe('config sync', () => {
+    // Every boot shares one browser backend: the token's keychain entry depends on these two
+    const { keychain } = browserBackend
+    const configApi = { ...browserBackend.config }
+    afterEach(() => {
+        browserBackend.keychain = keychain
+        browserBackend.config = { ...configApi }
+    })
+
     it('allows HTTPS, and plain HTTP only on loopback', () => {
         expect(isAllowedSyncHost('https://sync.example.com')).toBe(true)
         expect(isAllowedSyncHost('http://127.0.0.1:8080')).toBe(true)
@@ -623,6 +631,46 @@ describe('config sync', () => {
         expect(data.encryptedSyncParts).toBeUndefined()
     })
 
+    it('never decrypts the remote parts into a plaintext upload', async () => {
+        const injector = await boot(syncedConfig, [
+            { provide: HostAppService, useClass: LinuxHostApp },
+            { provide: ConfigSyncPartProvider, useClass: FakePart, multi: true },
+        ])
+        const server = mockSyncServer(injector)
+        const vault = injector.get(VaultService)
+        const decrypt = vi.fn(async () => { throw new Error('cancelled') })
+        vault.decrypt = decrypt
+        injector.get(ConfigService).store.configSync.parts.fakePart = false
+        const remoteContent = 'encrypted: true\nvault: {}\nencryptedSyncParts: { sealed: x }\n'
+        Object.assign(server.remote, { content: remoteContent })
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        // Another machine wrote meanwhile; there is no base, so the user keeps this config
+        Object.assign(server.remote, { modified_at: '2026-12-01T00:05:00Z' })
+        vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        expect(await sync.upload()).toBe(true)
+        const uploaded = yaml.load(server.remote.content) as any
+        expect(uploaded.encryptedSyncParts).toBeUndefined()
+        expect(uploaded.fakePart).toBeUndefined()
+        expect(decrypt).not.toHaveBeenCalled()
+    })
+
+    it('leaves out the remote parts it can\'t decrypt', async () => {
+        const injector = await boot(syncedConfig, [
+            { provide: HostAppService, useClass: LinuxHostApp },
+            { provide: ConfigSyncPartProvider, useClass: FakePart, multi: true },
+        ])
+        const vault = injector.get(VaultService)
+        vault.load = async () => ({ config: {}, secrets: [] })
+        vault.encrypt = async v => ({ sealed: JSON.stringify(v) }) as any
+        vault.decrypt = async () => { throw new Error('wrong passphrase') }
+        const sync = injector.get(ConfigSyncService)
+        ;(sync.parts.find(p => p.key === 'fakePart') as FakePart).data = null
+        const data: any = { encrypted: true, vault: {} }
+        await (sync as any).addPartsForUpload(data, { encrypted: true, encryptedSyncParts: { sealed: 'x' } })
+        expect(data.encryptedSyncParts).toBeUndefined()
+    })
+
     it('keeps uploading to a server that ignores the revision', async () => {
         const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
         const server = mockSyncServer(injector, false)
@@ -634,14 +682,29 @@ describe('config sync', () => {
     })
 
     /** A config folder in memory, for the sync base file */
+    let fileTick = 0
+    const mtimes = new Map<string, number>()
+    const fileReads: string[] = []
     function fakeConfigDir (injector: Injector, files = new Map<string, string>()): Map<string, string> {
         const backend = injector.get(Backend)
-        backend.config.dir = async () => '/cfg'
+        backend.config = { ...backend.config, dir: async () => '/cfg' }
         backend.fs = {
             ...backend.fs,
             exists: async (path: string) => files.has(path),
-            readTextFile: async (path: string) => files.get(path)!,
-            writeFile: async (path: string, data: Uint8Array|string) => { files.set(path, String(data)) },
+            stat: async (path: string) => {
+                if (!files.has(path)) {
+                    throw new Error('not found')
+                }
+                return { isFile: true, isDirectory: false, isSymlink: false, size: files.get(path)!.length, mode: 0o600, mtime: mtimes.get(path)! }
+            },
+            readTextFile: async (path: string) => {
+                fileReads.push(path)
+                return files.get(path)!
+            },
+            writeFile: async (path: string, data: Uint8Array|string) => {
+                files.set(path, String(data))
+                mtimes.set(path, ++fileTick)
+            },
             remove: async (path: string) => { files.delete(path) },
         }
         return files
@@ -662,6 +725,8 @@ describe('config sync', () => {
 
     /** Synced once as a whole, so later syncs have a base */
     async function startSyncing (providers: any[] = [], configYaml = syncedConfig) {
+        // From the start, as a desktop build has it
+        browserBackend.config = { ...configApi, dir: async () => '/cfg' }
         const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }, ...providers])
         const files = fakeConfigDir(injector)
         const server = mockSyncServer(injector, true, true)
@@ -795,6 +860,27 @@ describe('config sync', () => {
         expect(yaml.load(server.remote.content)).toMatchObject(both)
     })
 
+    it('says the remote changed again when a merged upload is refused', async () => {
+        const { injector, server, sync } = await startSyncing()
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        // Another machine writes before each of this one's whole uploads
+        const backend = injector.get(Backend)
+        const request = backend.http.request
+        backend.http = {
+            request: async options => {
+                if (options.method === 'PATCH') {
+                    editRemote(server.remote, [{ path: ['appearance', 'theme'], value: `t${otherClientTick}` }])
+                }
+                return request(options)
+            },
+        }
+        const ask = vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 2 })
+        expect(await sync.upload()).toBe(false)
+        expect(ask).toHaveBeenCalledTimes(1)
+        expect(ask.mock.calls[0][0].detail).toMatch(/^It changed again since the last sync/)
+    })
+
     const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
     const open = (stored: any) => JSON.parse(stored.sealed)
 
@@ -879,6 +965,110 @@ describe('config sync', () => {
         expect(files.has('/cfg/config.sync-base.yaml')).toBe(true)
     })
 
+    /** Counts the keychain reads, then lets time pass */
+    function countKeychainReads (injector: Injector): { reads: () => number } {
+        const keychain = injector.get(Backend).keychain
+        let reads = 0
+        injector.get(Backend).keychain = { ...keychain, get: async (service, account) => { reads++; return keychain.get(service, account) } }
+        return { reads: () => reads }
+    }
+
+    it('reads no keychain on config saves without sync set up', async () => {
+        const injector = await boot('enableWelcomeTab: false\n', [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector)
+        const { reads } = countKeychainReads(injector)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        try {
+            const config = injector.get(ConfigService)
+            for (let i = 0; i < 5; i++) {
+                config.store.terminal.fontSize = 10 + i
+                await config.save()
+            }
+            await vi.advanceTimersByTimeAsync(5000)
+            expect(reads()).toBe(0)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('uploads a burst of saves once, and reads the keychain at most every 30 s', async () => {
+        const { injector, server, sync } = await startSyncing()
+        const items = fakeKeychain(injector)
+        const config = injector.get(ConfigService)
+        await sync.setToken('t0k')
+        const { reads } = countKeychainReads(injector)
+        config.store.configSync.auto = true
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+            for (let i = 0; i < 5; i++) {
+                config.store.terminal.fontSize = 20 + i
+                await config.save()
+                await vi.advanceTimersByTimeAsync(200)
+            }
+            expect(server.settingPatches()).toHaveLength(0)
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 24 } }]])
+            expect(reads()).toBe(0)
+
+            // Another window clears the token: seen once the throttle runs out
+            items.clear()
+            await vi.advanceTimersByTimeAsync(30000)
+            config.store.terminal.fontSize = 30
+            await config.save()
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(reads()).toBe(1)
+            expect(sync.isEnabled()).toBe(false)
+            expect(server.settingPatches()).toHaveLength(1)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('uploads nothing more after writing a merge into the config', async () => {
+        const { injector, server, sync } = await startSyncing([], `${syncedConfig.replace('auto: false', 'auto: true')}`)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        try {
+            editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+            const doUpload = vi.spyOn(sync as any, 'doUpload')
+            await sync.download()
+            expect(storedConfig().appearance.theme).toBe('light')
+            const calls = server.calls.length
+            await vi.advanceTimersByTimeAsync(5000)
+            await (sync as any).enqueue(async () => null)
+            expect(server.calls).toHaveLength(calls)
+            expect(doUpload).not.toHaveBeenCalled()
+            // A local edit still goes up
+            await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 15 } }]])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('reads the base file again only when it changed, and the config not at all', async () => {
+        const { injector, files, sync } = await startSyncing()
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        const loadConfig = vi.spyOn(injector.get(PlatformService), 'loadConfig')
+        fileReads.length = 0
+        expect(await sync.upload()).toBe(true)
+        expect(await sync.upload()).toBe(true)
+        expect(fileReads).toEqual([])
+        expect(loadConfig).not.toHaveBeenCalled()
+
+        // Another window's sync
+        const path = '/cfg/config.sync-base.yaml'
+        const stored = yaml.load(files.get(path)!) as any
+        stored.document.terminal.fontSize = 99
+        files.set(path, serializeConfig(stored))
+        mtimes.set(path, ++fileTick)
+        expect(await sync.upload()).toBe(true)
+        expect(fileReads).toEqual([path])
+    })
+
     it('diffs against the base another window left', async () => {
         const first = await startSyncing([], `${syncedConfig}terminal:\n  fontSize: 12\n`)
         // A second window: same config file, base file and server
@@ -900,8 +1090,7 @@ describe('config sync', () => {
     })
 
     /** A keychain in memory; `broken` makes writes fail, as a locked or missing keychain does */
-    function fakeKeychain (injector: Injector, broken = false): Map<string, string> {
-        const items = new Map<string, string>()
+    function fakeKeychain (injector: Injector, broken = false, items = new Map<string, string>()): Map<string, string> {
         injector.get(Backend).keychain = {
             get: async (service, account) => items.get(`${service}/${account}`) ?? null,
             set: async (service, account, password) => {
@@ -925,7 +1114,9 @@ describe('config sync', () => {
             (sync as any).logger[level] = (...args: any[]) => logged.push(...args)
         }
         await (sync as any).migrateToken()
-        expect(items.get('tabby-config-sync/token')).toBe('t0k')
+        const account = await syncTokenAccount('https://sync.example', '')
+        expect([...items.keys()]).toEqual([`tabby-config-sync/${account}`])
+        expect(items.get(`tabby-config-sync/${account}`)).toBe('t0k')
         expect(storedConfig().configSync.token).toBeUndefined()
         expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('t0k')
         expect(sync.isEnabled()).toBe(true)
@@ -936,13 +1127,62 @@ describe('config sync', () => {
 
         // Replaced and cleared from the settings
         await sync.setToken('n3w')
-        expect(items.get('tabby-config-sync/token')).toBe('n3w')
+        expect(items.get(`tabby-config-sync/${account}`)).toBe('n3w')
         expect(sync.getToken()).toBe('n3w')
         await sync.setToken('')
         expect(items.size).toBe(0)
         expect(sync.getToken()).toBeNull()
         expect(sync.isEnabled()).toBe(false)
         expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('n3w')
+    })
+
+    /** A copy of Tabby with its own config folder, sharing the system keychain */
+    async function copyWithConfigDir (dir: string, items: Map<string, string>, configYaml: string) {
+        browserBackend.config = { ...configApi, dir: async () => dir }
+        const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector, false, items)
+        const sync = injector.get(ConfigSyncService)
+        await (sync as any).migrateToken()
+        return { injector, sync }
+    }
+
+    const hostOnly = (host: string) => `enableWelcomeTab: false\nconfigSync:\n  host: ${host}\n  configID: 7\n  auto: false\n`
+
+    it('keeps a sync token per host and config folder', async () => {
+        const items = new Map<string, string>()
+        const installed = await copyWithConfigDir('/home/u/.config/tabby', items, hostOnly('https://a.example'))
+        await installed.sync.setToken('tokenA')
+        const portable = await copyWithConfigDir('/media/usb/tabby/data', items, hostOnly('https://b.example'))
+        expect(portable.sync.getToken()).toBeNull()
+        await portable.sync.setToken('tokenB')
+        expect(items.size).toBe(2)
+        expect(await installed.sync.reloadToken()).toBe('tokenA')
+        expect(await portable.sync.reloadToken()).toBe('tokenB')
+
+        // Pointed at another host, a copy has no token until one is set for it
+        const config = installed.injector.get(ConfigService)
+        config.store.configSync.host = 'https://b.example'
+        expect(installed.sync.getToken()).toBeNull()
+        expect(await installed.sync.reloadToken()).toBeNull()
+        config.store.configSync.host = 'https://a.example/'
+        expect(await installed.sync.reloadToken()).toBe('tokenA')
+    })
+
+    it('moves the token all copies shared to the first copy with a sync host, once', async () => {
+        const items = new Map([['tabby-config-sync/token', 'shared']])
+        // Not set up for sync: leaves it alone
+        const unused = await copyWithConfigDir('/other', items, 'enableWelcomeTab: false\n')
+        expect(unused.sync.getToken()).toBeNull()
+        expect(items.get('tabby-config-sync/token')).toBe('shared')
+
+        const first = await copyWithConfigDir('/home/u/.config/tabby', items, hostOnly('https://a.example'))
+        expect(first.sync.getToken()).toBe('shared')
+        expect(items.get('tabby-config-sync/token')).toBeUndefined()
+        expect(items.get(`tabby-config-sync/${await syncTokenAccount('https://a.example', '/home/u/.config/tabby')}`)).toBe('shared')
+
+        const second = await copyWithConfigDir('/media/usb/tabby/data', items, hostOnly('https://b.example'))
+        expect(second.sync.getToken()).toBeNull()
+        expect(second.sync.isEnabled()).toBe(false)
     })
 
     it('keeps the sync token in the config when the keychain fails', async () => {

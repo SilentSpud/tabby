@@ -149,7 +149,43 @@ function findById (list: unknown[], id: string): number {
     return list.findIndex(item => isPlainObject(item) && item.id === id)
 }
 
-function applyOne (root: Doc, change: Change): string|null {
+/** Where each id first occurs in a list, for applying many changes to one document */
+class IdIndex {
+    private lists = new WeakMap<unknown[], Map<string, number>>()
+
+    find (list: unknown[], id: string): number {
+        let byId = this.lists.get(list)
+        if (!byId) {
+            byId = new Map()
+            list.forEach((item, at) => {
+                if (isPlainObject(item) && typeof item.id === 'string' && !byId!.has(item.id)) {
+                    byId!.set(item.id, at)
+                }
+            })
+            this.lists.set(list, byId)
+        }
+        return byId.get(id) ?? -1
+    }
+
+    pushed (list: unknown[]): void {
+        const item = list[list.length - 1]
+        const byId = this.lists.get(list)
+        if (byId && isPlainObject(item) && typeof item.id === 'string' && !byId.has(item.id)) {
+            byId.set(item.id, list.length - 1)
+        }
+    }
+
+    forget (list: unknown[]): void {
+        this.lists.delete(list)
+    }
+}
+
+/**
+ * `index` speeds up id lookups; `undo` collects what reverts the containers a set creates on its way, as a
+ * change that then fails leaves them behind
+ */
+function applyOne (root: Doc, change: Change, index?: IdIndex, undo?: (() => void)[]): string|null {
+    const find = (list: unknown[], id: string) => index ? index.find(list, id) : findById(list, id)
     const { path } = change
     if (!path.length) {
         return 'path must not be empty'
@@ -171,6 +207,12 @@ function applyOne (root: Doc, change: Change): string|null {
                     return null
                 }
                 child = empty()
+                if (undo) {
+                    const obj = cur
+                    const had = hasOwn(obj, seg)
+                    const previous = obj[seg]
+                    undo.push(() => had ? setKey(obj, seg, previous) : delete obj[seg])
+                }
                 setKey(cur, seg, child)
             }
             cur = child
@@ -178,13 +220,19 @@ function applyOne (root: Doc, change: Change): string|null {
             if (!Array.isArray(cur)) {
                 return `path segment ${n} is not inside a list`
             }
-            const at = findById(cur, seg.id)
+            const at = find(cur, seg.id)
             if (at < 0) {
                 if (!create) {
                     return null
                 }
-                cur.push({ id: seg.id })
-                cur = cur[cur.length - 1]
+                const list = cur
+                list.push({ id: seg.id })
+                index?.pushed(list)
+                undo?.push(() => {
+                    list.pop()
+                    index?.forget(list)
+                })
+                cur = list[list.length - 1]
             } else {
                 cur = cur[at]
             }
@@ -205,16 +253,21 @@ function applyOne (root: Doc, change: Change): string|null {
     if (!Array.isArray(cur)) {
         return `path segment ${n} is not inside a list`
     }
-    const at = findById(cur, last.id)
+    const at = find(cur, last.id)
     if (create) {
         const value = clone((change as { value: unknown }).value)
         if (at < 0) {
             cur.push(value)
+            index?.pushed(cur)
         } else {
             cur[at] = value
+            if (!isPlainObject(value) || value.id !== last.id) {
+                index?.forget(cur)
+            }
         }
     } else if (at >= 0) {
         cur.splice(at, 1)
+        index?.forget(cur)
     }
     return null
 }
@@ -252,16 +305,18 @@ function overlaps (a: PathSegment[], b: PathSegment[]): boolean {
  */
 export function mergeRemote<T> (base: T, local: T, remote: T, options: DiffOptions = {}): { merged: T, pendingLocal: Change[] } {
     const localPaths = diffSettings(base, local, options).map(c => c.path)
-    let merged = clone(isPlainObject(local) ? local : {}) as T
+    // One copy changed in place: a copy per change made large merges quadratic
+    const merged = clone(isPlainObject(local) ? local : {})
+    const index = new IdIndex()
     for (const change of diffSettings(base, remote, options)) {
         if (localPaths.some(path => overlaps(path, change.path))) {
             continue
         }
-        try {
-            merged = applyChanges(merged, [change])
-        } catch {
+        const undo: (() => void)[] = []
+        if (applyOne(merged, change, index, undo)) {
             // Doesn't fit the local document's shape: the local side wins here too
+            undo.reverse().forEach(fn => fn())
         }
     }
-    return { merged, pendingLocal: diffSettings(remote, merged, options) }
+    return { merged: merged as T, pendingLocal: diffSettings(remote, merged, options) }
 }
