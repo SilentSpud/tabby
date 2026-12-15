@@ -1,7 +1,9 @@
 import { _ } from 'tabby-core'
+import { TableLine, extractNumber, matchingColumns } from './table'
 
-/** A keyword highlighting rule, as stored in `terminal.highlight.rules` */
+/** A keyword highlighting rule, as stored in `highlighting.yaml` (see `HighlightRulesService`) */
 export interface HighlightRule {
+    type?: 'text'
     pattern: string
     /** Treat `pattern` as a regular expression instead of plain text */
     regex?: boolean
@@ -15,23 +17,75 @@ export interface HighlightRule {
     profiles?: string[]
 }
 
+export type TableConditionOp = 'regex'|'>'|'>='|'<'|'<='|'between'
+
+export const TABLE_CONDITION_OPS: TableConditionOp[] = ['regex', '>', '>=', '<', '<=', 'between']
+
+/** Styles a table cell when its text matches, or the first number in it compares true */
+export interface TableCondition {
+    op: TableConditionOp
+    /** `regex` */
+    pattern?: string
+    caseSensitive?: boolean
+    /** The number to compare with; the lower bound of `between` */
+    value?: number
+    /** The upper bound of `between` (inclusive) */
+    max?: number
+    foreground?: string|null
+    background?: string|null
+}
+
+/** Colours cells of the table columns whose header matches `column`, by the first condition that holds */
+export interface TableHighlightRule {
+    type: 'table'
+    /** Regular expression for the column's header */
+    column: string
+    /** For `column` */
+    caseSensitive?: boolean
+    conditions: TableCondition[]
+    enabled?: boolean
+    profiles?: string[]
+}
+
+export type AnyHighlightRule = HighlightRule|TableHighlightRule
+
+export function isTableRule (rule: AnyHighlightRule): rule is TableHighlightRule {
+    return rule.type === 'table'
+}
+
 export interface HighlightConfig {
     enabled: boolean
     /** Also highlight full-screen apps (less, vim, htop) */
     alternateScreen: boolean
-    rules: HighlightRule[]
+    rules: AnyHighlightRule[]
 }
 
-export interface CompiledRule {
+/** Colours applied to a match */
+export interface RuleStyle {
     /** Index into the configured rule list; lower wins where matches overlap */
     index: number
-    regex: RegExp
     foreground?: string
     background?: string
 }
 
+export interface CompiledRule extends RuleStyle {
+    regex: RegExp
+}
+
+export interface CompiledTableCondition {
+    style: RuleStyle
+    test: (text: string) => boolean
+}
+
+export interface CompiledTableRule {
+    index: number
+    column: RegExp
+    conditions: CompiledTableCondition[]
+    source: TableHighlightRule
+}
+
 export interface MatchSpan {
-    rule: CompiledRule
+    rule: RuleStyle
     start: number
     end: number
 }
@@ -223,14 +277,15 @@ export function compileRule (rule: HighlightRule): RegExp|string {
     }
 }
 
-/** The enabled, valid rules that apply to a profile, in priority order */
-export function compileRules (rules: HighlightRule[], profileId?: string): CompiledRule[] {
+function appliesTo (rule: AnyHighlightRule, profileId?: string): boolean {
+    return rule.enabled !== false && (!rule.profiles?.length || !!profileId && rule.profiles.includes(profileId))
+}
+
+/** The enabled, valid text rules that apply to a profile, in priority order */
+export function compileRules (rules: AnyHighlightRule[], profileId?: string): CompiledRule[] {
     const result: CompiledRule[] = []
     rules.forEach((rule, index) => {
-        if (rule.enabled === false) {
-            return
-        }
-        if (rule.profiles?.length && (!profileId || !rule.profiles.includes(profileId))) {
+        if (isTableRule(rule) || !appliesTo(rule, profileId)) {
             return
         }
         const foreground = normalizeColor(rule.foreground)
@@ -266,4 +321,108 @@ export function matchRule (rule: CompiledRule, text: string, out: MatchSpan[], d
         }
     }
     return true
+}
+
+function compileSafeRegex (source: string, caseSensitive?: boolean): RegExp|string {
+    const problem = checkRegexSafety(source)
+    if (problem) {
+        return problem
+    }
+    try {
+        return new RegExp(source, caseSensitive ? '' : 'i')
+    } catch (e: any) {
+        return e.message ?? String(e)
+    }
+}
+
+/** A table rule's header regex, or the reason it can't be used */
+export function compileTableColumn (rule: TableHighlightRule): RegExp|string {
+    return rule.column ? compileSafeRegex(rule.column, rule.caseSensitive) : _('Empty column header')
+}
+
+/** The test for one condition, or the reason it can't be used */
+export function compileTableCondition (condition: TableCondition): ((text: string) => boolean)|string {
+    if (condition.op === 'regex') {
+        if (!condition.pattern) {
+            return _('Empty pattern')
+        }
+        const regex = compileSafeRegex(condition.pattern, condition.caseSensitive)
+        return typeof regex === 'string' ? regex : text => regex.test(text)
+    }
+    const value = condition.value
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return _('Enter a number')
+    }
+    const compare = {
+        '>': (n: number) => n > value,
+        '>=': (n: number) => n >= value,
+        '<': (n: number) => n < value,
+        '<=': (n: number) => n <= value,
+        between: null,
+    }[condition.op]
+    let test = compare
+    if (condition.op === 'between') {
+        const max = condition.max
+        if (typeof max !== 'number' || !Number.isFinite(max)) {
+            return _('Enter both numbers')
+        }
+        const [lo, hi] = value <= max ? [value, max] : [max, value]
+        test = n => n >= lo && n <= hi
+    }
+    if (!test) {
+        return _('Unknown condition')
+    }
+    const numeric = test
+    return text => {
+        const n = extractNumber(text)
+        return n !== null && numeric(n)
+    }
+}
+
+/** The enabled, valid table rules that apply to a profile; invalid conditions are left out */
+export function compileTableRules (rules: AnyHighlightRule[], profileId?: string): CompiledTableRule[] {
+    const result: CompiledTableRule[] = []
+    rules.forEach((rule, index) => {
+        if (!isTableRule(rule) || !appliesTo(rule, profileId)) {
+            return
+        }
+        const column = compileTableColumn(rule)
+        if (typeof column === 'string') {
+            return
+        }
+        const conditions: CompiledTableCondition[] = []
+        for (const condition of rule.conditions) {
+            const foreground = normalizeColor(condition.foreground)
+            const background = normalizeColor(condition.background)
+            const test = compileTableCondition(condition)
+            if ((foreground || background) && typeof test !== 'string') {
+                conditions.push({ style: { index, foreground, background }, test })
+            }
+        }
+        if (conditions.length) {
+            result.push({ index, column, conditions, source: rule })
+        }
+    })
+    return result
+}
+
+/** Spans for the cells of a table row that a rule's conditions pick out */
+export function matchTableRow (rules: CompiledTableRule[], line: TableLine): MatchSpan[] {
+    if (line.kind !== 'row') {
+        return []
+    }
+    const spans: MatchSpan[] = []
+    for (const rule of rules) {
+        const columns = matchingColumns(line.table, rule.column)
+        for (const cell of line.cells) {
+            if (cell.start === cell.end || !columns.includes(cell.column)) {
+                continue
+            }
+            const hit = rule.conditions.find(c => c.test(cell.text))
+            if (hit) {
+                spans.push({ rule: hit.style, start: cell.start, end: cell.end })
+            }
+        }
+    }
+    return spans
 }

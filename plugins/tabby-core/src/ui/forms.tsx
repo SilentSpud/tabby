@@ -17,6 +17,8 @@ export interface CheckboxProps {
     text?: JSX.Element
     class?: string
     id?: string
+    /** Accessible name where there is no `text` */
+    'aria-label'?: string
 }
 
 /** Port of tabby-core's `<checkbox>` (`CheckboxComponent`), drawn by SolidUI's Checkbox */
@@ -28,6 +30,7 @@ export function Checkbox (props: CheckboxProps): JSX.Element {
         onChange={v => props.onChange(v)}
         disabled={props.disabled}
         label={props.text}
+        aria-label={props['aria-label']}
     />
 }
 
