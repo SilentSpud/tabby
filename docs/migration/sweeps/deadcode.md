@@ -17,7 +17,8 @@ Branch `migration/ws-sweep-deadcode`. Scope: remove what nothing uses, proven by
   and `cfg` target reviewed.
 - **Repo**: every file in `scripts/`, `build/`, `extras/`, root dotfiles, CI, probes, stylesheets and
   icon/locale data checked for a referrer (package scripts, CI, `tauri*.conf.json`, other scripts,
-  docs). Sidebar translation tables checked with its own `scripts/lint-i18n.js`.
+  docs). Sidebar translation tables checked with its own `scripts/lint-i18n.js` (script since removed;
+  sidebar strings are in `locale/`).
 
 Counts: **59 findings**: 29 fixed, 17 deferred, 13 not an issue (kept or report only).
 

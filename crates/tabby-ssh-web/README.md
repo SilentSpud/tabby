@@ -31,8 +31,8 @@ connects with a notice that they were skipped; one with a proxy command fails wi
   `Host` (callbacks and gateway sockets).
 - `src/channel.rs`: an activated channel, emitting the `tabby-stream` event format the shim reads.
 - `src/wasm.rs`: the wasm-bindgen API, `SshWasm` and `SocketSink`.
-- `keys.rs`, `algorithms.rs`, `sftp.rs` and `tunnel.rs` are compiled from `crates/tabby-ssh/src` (`#[path]`), so the
-  two builds parse keys, pick algorithms and talk SFTP the same way.
+- `keys.rs`, `algorithms.rs`, `session.rs`, `channel_core.rs`, `sftp.rs` and `tunnel.rs` are compiled from
+  `crates/tabby-ssh/src` (`#[path]`), so the two builds parse keys, pick algorithms and talk SFTP the same way.
 
 It is a workspace of its own, excluded from the root one: it builds russh on `ring` (aws-lc-rs does not build for
 `wasm32-unknown-unknown`) with `panic = "abort"`, which must not leak into the desktop build. The algorithm lists are

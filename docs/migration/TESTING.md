@@ -261,8 +261,6 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
 - WebKitGTK may draw number-input spinner buttons light inside dark modals.
 - A restored split's title is `" | User default"` until its panes report their titles.
 - Background tabs start their session when first shown (as before).
-- The sidebar's translation tables have 36 unused keys from dropped features and miss
-  "Filter results" and "Ungrouped" (`node plugins/tabby-better-sidebar/scripts/lint-i18n.js`).
 
 ## 4. What needs the repository owner
 

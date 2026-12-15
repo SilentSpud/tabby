@@ -84,7 +84,8 @@ gaps, then a full verification from a fresh clone and the hand-off (`../TESTING.
   compares semver (`plugins/tabby-tauri/src/version.ts`, tested).
 - `plugins/tabby-better-sidebar/scripts/lint-i18n.js` scanned `.pug` (gone); it now extracts `t('...')`
   from `.tsx` views and skips tests. It reports 36 unused keys (dropped features) and 2 missing
-  ("Filter results", "Ungrouped"); translations were left alone.
+  ("Filter results", "Ungrouped"); translations were left alone (script since removed; sidebar
+  strings are in `locale/`).
 - `RELEASE_NOTES.md`: the sidebar clipboard paste was listed as removed but w3-polish restored it;
   added the shell/serial, context menu and config sync changes.
 - `frontend/scripts/connectionsProbe.sh` accepts `TABBY_BIN` (to run against a release build).

@@ -82,7 +82,8 @@ The probe uses group ids `g-prod`, `g-stage` and profiles `web-1`, `stage-1` (id
   (which keeps its own dictionaries in `src/i18n`). The other five (`Change tab color`,
   `Collapse group`, `Edit group`, `Edit profile`, `Expand group`) came from tabby-core's old
   `profileTree.component.ts` / `tabContextMenu.ts`, not from this package.
-- `scripts/lint-i18n.js` still looks for `.pug` literals; it should scan `.tsx` for `t('…')`.
+- `scripts/lint-i18n.js` still looks for `.pug` literals; it should scan `.tsx` for `t('…')`
+  (script since removed; sidebar strings are in `locale/`).
 - Pre-existing, not from this branch: an unhandled "Injector(root) has been destroyed" from
   `SplitTabPaneLabel` after the uiCore/coreBoot tests, and a flaky `widgets.test.tsx` Dropdown test.
 
