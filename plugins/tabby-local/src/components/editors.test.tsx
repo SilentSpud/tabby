@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createStore, flush } from 'solid-js'
-import { Mounted, mount } from '../../../tabby-core/src/ui/test-utils'
+import { Mounted, mount, settle } from '../../../tabby-core/src/ui/test-utils'
+import { PlatformService } from '../../../tabby-core/src/api/platform'
 import type { SessionOptions } from '../api'
 import { CommandLineEditor } from './commandLineEditor.component'
 import { EnvironmentEditor } from './environmentEditor.component'
@@ -18,10 +19,13 @@ function typeInto (input: HTMLInputElement, value: string) {
     flush()
 }
 
+const platform = { canPickPaths: () => true, pickFile: vi.fn(async (_options?: { defaultPath?: string }) => '/opt/my tools/ssh') }
+
 describe('CommandLineEditor', () => {
     it('switches between one command line and separate arguments', () => {
         const [options, setOptions] = createStore({ command: 'ssh', args: ['-p', '22'] } as unknown as SessionOptions)
-        mounted = mount(() => <CommandLineEditor options={options} update={fn => setOptions(o => { fn(o) })} />)
+        mounted = mount(() => <CommandLineEditor options={options} update={fn => setOptions(o => { fn(o) })} />,
+            [{ provide: PlatformService, useValue: platform }])
         const root = mounted.container
         const modes = () => root.querySelectorAll<HTMLButtonElement>('.command-line-mode button')
         const fields = () => root.querySelectorAll<HTMLInputElement>('input')
@@ -38,6 +42,18 @@ describe('CommandLineEditor', () => {
         modes()[0].click()
         flush()
         expect(fields()[0].value).toBe('ssh -p \'2222 x\'')
+    })
+
+    it('swaps the program for a browsed one and keeps the arguments', async () => {
+        const [options, setOptions] = createStore({ command: 'ssh', args: ['-p', '22'] } as unknown as SessionOptions)
+        mounted = mount(() => <CommandLineEditor options={options} update={fn => setOptions(o => { fn(o) })} />,
+            [{ provide: PlatformService, useValue: platform }])
+        mounted.container.querySelector<HTMLButtonElement>('.path-input-browse')!.click()
+        await settle()
+        expect(platform.pickFile.mock.calls[0][0]?.defaultPath).toBe('ssh')
+        expect(options.command).toBe('/opt/my tools/ssh')
+        expect(options.args).toEqual(['-p', '22'])
+        expect(mounted.container.querySelector('input')!.value).toBe('\'/opt/my tools/ssh\' -p 22')
     })
 })
 
