@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lastValueFrom } from 'rxjs'
-import { ConfigService, PlatformService, bootstrapPlugins, type Injector } from 'tabby-core'
+import { ConfigService, PlatformService, ProfilesService, bootstrapPlugins, type Injector } from 'tabby-core'
 import { BOOTSTRAP_DATA } from '../../../../frontend/src/boot/boot'
 import { builtinPlugins } from '../../../../frontend/src/builtins'
 import { CONFIG_STORAGE_KEY, browserPlatformPlugin } from '../../../../frontend/src/platform/browser'
@@ -25,6 +25,12 @@ function input (el: HTMLInputElement, value: string) {
 }
 
 const button = (label: string) => [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === label || b.getAttribute('aria-label') === label) as HTMLButtonElement
+function click (el: Element) {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+}
+
 const status = () => document.querySelector('[role=status]')?.textContent ?? ''
 
 let mounted: Mounted|null = null
@@ -99,5 +105,31 @@ describe('SecondaryVerificationSettingsTab', () => {
         input(host, '*.example.com')
         await settle(10)
         expect(document.body.textContent).not.toContain('This rule answers nothing')
+    })
+
+    it('keeps every profile ticked while the saves are still pending', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        vi.spyOn(injector.get(ProfilesService), 'getProfiles').mockResolvedValue([
+            { id: 'p1', name: 'One', type: 'ssh' },
+            { id: 'p2', name: 'Two', type: 'ssh' },
+        ] as any)
+        mounted = mount(() => <SecondaryVerificationSettingsTab />, [], injector)
+        await settle(10)
+        button('New rule').click()
+        await settle(10)
+
+        const releases: (() => void)[] = []
+        vi.spyOn(config, 'save').mockImplementation(() => new Promise<void>(resolve => releases.push(resolve)))
+        click([...document.querySelectorAll('button[aria-haspopup]')].find(b => b.textContent?.includes('All profiles'))!)
+        await settle(10)
+        const item = (name: string) => [...document.querySelectorAll('.profile-multi-select [role=menuitem]')].find(x => x.textContent === name)!
+        click(item('One'))
+        click(item('Two'))
+        await settle()
+        expect(config.store.secondaryVerification.rules[1].profiles).toEqual(['p1', 'p2'])
+        releases.forEach(r => r())
+        await settle(10)
+        expect(config.store.secondaryVerification.rules[1].profiles).toEqual(['p1', 'p2'])
     })
 })

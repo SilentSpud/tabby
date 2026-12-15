@@ -21,7 +21,17 @@ export function ProfileMultiSelect (props: ProfileMultiSelectProps): JSX.Element
     const load = () => profilesService.getProfiles().then(list => setProfiles(list.filter(p => !p.isTemplate)))
     const label = (p: PartialProfile<Profile>) => p.group ? `${profilesService.resolveProfileGroupName(p.group)} / ${p.name}` : p.name
     const has = (id: string) => props.selected.includes(id)
-    const toggle = (id: string) => props.onChange(has(id) ? props.selected.filter(x => x !== id) : [...props.selected, id])
+    // Props catch up once the parent's write flushes (a microtask); a toggle before that builds on the list sent
+    let pending: string[]|null = null
+    const change = (list: string[]) => {
+        pending = list
+        queueMicrotask(() => { pending = null })
+        props.onChange(list)
+    }
+    const toggle = (id: string) => {
+        const current = pending ?? props.selected
+        change(current.includes(id) ? current.filter(x => x !== id) : [...current, id])
+    }
 
     return <Dropdown placement={props.placement ?? (props.compact ? 'bottom-end' : 'bottom-start')} onOpenChange={open => { if (open) { load() } }}>
         <Show when={props.compact} fallback={
@@ -39,7 +49,7 @@ export function ProfileMultiSelect (props: ProfileMultiSelectProps): JSX.Element
             </Dropdown.Toggle>
         </Show>
         <Dropdown.Menu class='profile-multi-select'>
-            <Dropdown.Item active={!props.selected.length} onSelect={() => props.onChange([])}>
+            <Dropdown.Item active={!props.selected.length} onSelect={() => change([])}>
                 <i class={['nf', 'nf-fw', { 'nf-fa-check': !props.selected.length }]} />
                 <span>{t('All profiles')}</span>
             </Dropdown.Item>
