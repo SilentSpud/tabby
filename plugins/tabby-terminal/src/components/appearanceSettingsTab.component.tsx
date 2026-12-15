@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, Input, InputGroup, PlatformService, Textarea, ThemesService, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
+import { ConfigService, InputGroup, NumberInput, PlatformService, Textarea, ThemesService, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { FormLine, RadioGroup, ToggleLine } from './settingsForm'
 import './appearanceSettingsTab.component.css'
@@ -48,15 +48,13 @@ export function AppearanceSettingsTab (): JSX.Element {
     }
     onCleanup(() => clearTimeout(cssTimer))
 
-    const numberInput = (key: string, attrs: { min?: number, max?: number, step?: number } = {}) => <Input
-        type='number'
+    const numberInput = (key: string, attrs: { min?: number, max?: number, step?: number } = {}) => <NumberInput
         min={attrs.min}
         max={attrs.max}
         step={attrs.step}
         value={terminal()[key]}
-        onInput={e => {
-            const value = e.currentTarget.valueAsNumber
-            if (!isNaN(value)) {
+        onChange={value => {
+            if (value !== null) {
                 terminal()[key] = value
                 save()
             }
@@ -73,14 +71,13 @@ export function AppearanceSettingsTab (): JSX.Element {
                     value={terminal().font}
                     onChange={v => { terminal().font = v; save() }}
                 />
-                <Input
-                    class='font-size-input'
-                    type='number'
-                    max='48'
+                <NumberInput
+                    class='font-size-input tw:[&_input]:rounded-s-none'
+                    max={48}
+                    aria-label={t('Font size')}
                     value={terminal().fontSize}
-                    onInput={e => {
-                        const value = e.currentTarget.valueAsNumber
-                        if (!isNaN(value)) {
+                    onChange={value => {
+                        if (value !== null) {
                             terminal().fontSize = Math.min(50, Math.max(5, value))
                             save()
                         }

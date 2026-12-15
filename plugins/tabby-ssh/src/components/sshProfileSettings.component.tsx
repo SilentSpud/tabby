@@ -2,7 +2,7 @@ import { createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
-    Backend, Button, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NotificationsService,
+    Backend, Button, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NumberInput, NotificationsService,
     PartialProfile, Platform, PlatformService, ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, ToggleGroup, TranslateService,
     VaultService, buttonVariants, cn, useService, useTranslate, _,
 } from 'tabby-core'
@@ -258,15 +258,12 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             update(o => { (o as any)[key] = value })
         }}
     />
-    const numberInput = (key: keyof SSHOptions, placeholder?: string, inputClass?: string) => <Input
+    const numberInput = (key: keyof SSHOptions, placeholder?: string, inputClass?: string) => <NumberInput
         class={inputClass}
-        type='number'
+        min={0}
         placeholder={placeholder}
-        value={(options()[key] as number|null) ?? ''}
-        onInput={e => {
-            const value = e.currentTarget.value === '' ? null : e.currentTarget.valueAsNumber
-            update(o => { (o as any)[key] = value })
-        }}
+        value={(options()[key] as number|null) ?? null}
+        onChange={value => update(o => { (o as any)[key] = value })}
     />
     const toggleLine = (key: keyof SSHOptions, title: JSX.Element, description?: JSX.Element) => <div class='form-line'>
         <div class='header'>

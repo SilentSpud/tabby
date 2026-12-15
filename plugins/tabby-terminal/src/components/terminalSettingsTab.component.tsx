@@ -1,6 +1,6 @@
 import { For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Alert, Button, ConfigService, HostAppService, Input, List, ListItem, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
+import { Alert, Button, ConfigService, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
 import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
 
 /** Settings > Terminal (was `TerminalSettingsTabComponent`) */
@@ -43,10 +43,10 @@ export function TerminalSettingsTab (): JSX.Element {
             </Show>
 
             <FormLine title={t('Scrollback')} description={t('Number of lines kept in the buffer')}>
-                <Input
-                    type='number'
+                <NumberInput
+                    min={0}
                     value={terminal().scrollbackLines}
-                    onInput={e => setTerminal('scrollbackLines', e.currentTarget.valueAsNumber)}
+                    onChange={value => value !== null && setTerminal('scrollbackLines', value)}
                 />
             </FormLine>
 
@@ -179,11 +179,10 @@ export function TerminalSettingsTab (): JSX.Element {
                 title={t('Maximum ZMODEM download size (MiB)')}
                 description={t('Larger files sent with sz are skipped. 0 means no limit.')}
             >
-                <Input
-                    type='number'
-                    min='0'
+                <NumberInput
+                    min={0}
                     value={terminal().zmodemMaxDownloadSize ?? 0}
-                    onInput={e => setTerminal('zmodemMaxDownloadSize', Math.max(0, e.currentTarget.valueAsNumber || 0))}
+                    onChange={value => setTerminal('zmodemMaxDownloadSize', Math.max(0, value ?? 0))}
                 />
             </FormLine>
         </div>

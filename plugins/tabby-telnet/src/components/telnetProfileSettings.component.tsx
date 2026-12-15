@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { HostAppService, Input, Label, NativeSelect, Nav, Platform, ProfileSettingsProps, useService, useTranslate } from 'tabby-core'
+import { HostAppService, Input, Label, NativeSelect, Nav, NumberInput, Platform, ProfileSettingsProps, useService, useTranslate } from 'tabby-core'
 import { InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
 import { examplePipePath, type TelnetProfile, type TelnetTransport } from '../session'
 
@@ -55,14 +55,12 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
 
                     <div class='tw:mb-4'>
                         <Label class='tw:block tw:mb-1.5'>{t('Port')}</Label>
-                        <Input
-                            type='number'
+                        <NumberInput
+                            min={0}
+                            max={65535}
                             placeholder='22'
-                            value={options().port ?? ''}
-                            onInput={e => {
-                                const value = e.currentTarget.valueAsNumber
-                                update(o => { o.port = value })
-                            }}
+                            value={options().port ?? null}
+                            onChange={value => update(o => { o.port = value })}
                         />
                     </div>
                 </>}>

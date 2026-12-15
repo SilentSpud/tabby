@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { HostAppService, Input, Label, NativeSelect, Nav, Platform, ProfileSettingsProps, Toggle, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
+import { HostAppService, Label, NativeSelect, Nav, NumberInput, Platform, ProfileSettingsProps, Toggle, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
 import { BAUD_RATES, SerialPortInfo, SerialProfile } from '../api'
 import { SerialService } from '../services/serial.service'
@@ -35,15 +35,12 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
 
     const numberLine = (key: 'databits'|'stopbits', title: JSX.Element, placeholder: string) => <div class='form-line'>
         <div class='header'><div class='title'>{title}</div></div>
-        <Input
+        <NumberInput
             class='tw:w-1/3'
-            type='number'
+            min={1}
             placeholder={placeholder}
-            value={options()[key] ?? ''}
-            onInput={e => {
-                const value = e.currentTarget.value === '' ? null : e.currentTarget.valueAsNumber
-                update(o => { (o as any)[key] = value })
-            }}
+            value={options()[key] ?? null}
+            onChange={value => update(o => { (o as any)[key] = value })}
         />
     </div>
     const toggleLine = (key: 'rtscts'|'xon'|'xoff'|'xany'|'slowSend', title: JSX.Element, description?: JSX.Element) => <div class='form-line'>

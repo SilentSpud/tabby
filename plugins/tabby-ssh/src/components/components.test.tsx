@@ -144,7 +144,9 @@ describe('SSHPortForwardingConfig', () => {
         const typeButton = (index: number) => mounted!.container.querySelectorAll<HTMLButtonElement>('.port-forward-type button')[index]
         typeButton(1).click()
         flush()
-        const inputs = mounted.container.querySelectorAll<HTMLInputElement>('.port-forward-fields input')
+        // NumberInput adds a hidden form input beside its field
+        const fields = () => mounted!.container.querySelectorAll<HTMLInputElement>('.port-forward-fields input:not([type=hidden])')
+        const inputs = fields()
         typeInto(inputs[1], '2222')
         typeInto(inputs[3], '22')
         mounted.container.querySelector<HTMLButtonElement>('.port-forward-add')!.click()
@@ -156,14 +158,14 @@ describe('SSHPortForwardingConfig', () => {
         // dynamic forwards have no target fields
         typeButton(2).click()
         flush()
-        expect(mounted.container.querySelector('.port-forward-fields')!.querySelectorAll('input').length).toBe(2)
+        expect(fields().length).toBe(2)
 
         mounted.container.querySelector<HTMLButtonElement>('.port-forward button')!.click()
         flush()
         expect(removed).toEqual([model[0]])
         // the removed forward is put back in the form for editing
         expect(typeButton(0).getAttribute('aria-pressed')).toBe('true')
-        expect(mounted.container.querySelectorAll<HTMLInputElement>('.port-forward-fields input')[2].value).toBe('db')
+        expect(fields()[2].value).toBe('db')
     })
 })
 
@@ -191,9 +193,9 @@ describe('KeyboardInteractiveAuthPanel', () => {
             { provide: PlatformService, useValue: { openExternal } },
         ])
         await settle()
-        const input = mounted.container.querySelector<HTMLInputElement>('input.ki-response')!
-        expect(input.type).toBe('password')
-        expect(input.value).toBe('saved')
+        const response = () => mounted!.container.querySelector<HTMLInputElement>('.ki-response input, input.ki-response')!
+        expect(response().type).toBe('password')
+        expect(response().value).toBe('saved')
         expect(prompt.responses[0]).toBe('saved')
 
         mounted.container.querySelector<HTMLInputElement>('input[type=checkbox]')!.click()
@@ -201,13 +203,15 @@ describe('KeyboardInteractiveAuthPanel', () => {
         mounted.container.querySelector<HTMLButtonElement>('.ki-next')!.click()
         flush()
         expect(savePassword).toHaveBeenCalledWith(expect.anything(), 'saved')
-        expect(input.type).toBe('text')
+        // an echoed prompt is a plain field, without the show/hide toggle
+        expect(response().type).toBe('text')
+        expect(mounted.container.querySelector('.ki-response button')).toBeNull()
         mounted.container.querySelector<HTMLAnchorElement>('.prompt-text a')!.click()
         expect(openExternal).toHaveBeenCalledWith('https://otp.example.com')
 
-        typeInto(input, '123456')
+        typeInto(response(), '123456')
         expect(mounted.container.querySelector('.ki-next')!.textContent).toBe('Finish')
-        input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+        response().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
         await expect(prompt.promise).resolves.toEqual(['saved', '123456'])
         expect(done).toHaveBeenCalled()
     })

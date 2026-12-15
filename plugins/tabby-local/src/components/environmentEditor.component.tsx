@@ -1,6 +1,6 @@
 import { For, Show, createStore, snapshot, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, Input, InputGroup, InputGroupText, hostInfo, useTranslate } from 'tabby-core'
+import { Button, Input, hostInfo, useTranslate } from 'tabby-core'
 
 export interface EnvironmentEditorProps {
     /** Variables to edit (read once; the editor keeps its own list while open) */
@@ -49,12 +49,14 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
     }
 
     return <div class='environment-editor' style={{ display: 'block' }}>
-        <For each={state.vars} keyed={false}>{(pair, i) =>
-            <div class='tw:mb-2 tw:flex tw:items-center'>
-                <InputGroup>
+        <Show when={state.vars.length}>
+            {/* The value gets twice the name's width, as Bootstrap's w-25 / w-50 had it */}
+            <div class='tw:mb-2 tw:grid tw:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)_auto] tw:items-center tw:gap-2'>
+                <For each={state.vars} keyed={false}>{(pair, i) => <>
                     <Input
                         class='tw:font-mono'
-                        placeholder='Variable name'
+                        placeholder={t('Variable name')}
+                        aria-label={t('Variable name')}
                         value={pair().key}
                         onInput={e => {
                             const value = e.currentTarget.value
@@ -62,11 +64,11 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
                         }}
                         onBlur={emitUpdate}
                     />
-                    <InputGroupText>=</InputGroupText>
-                    {/* Twice the name's width, as Bootstrap's w-25 / w-50 had it */}
+                    <span class='tw:text-muted-foreground'>=</span>
                     <Input
-                        class='tw:flex-[2]! tw:font-mono'
-                        placeholder='Value'
+                        class='tw:font-mono'
+                        placeholder={t('Value')}
+                        aria-label={t('Value')}
                         value={pair().value}
                         onInput={e => {
                             const value = e.currentTarget.value
@@ -74,28 +76,25 @@ export function EnvironmentEditor (props: EnvironmentEditorProps): JSX.Element {
                         }}
                         onBlur={emitUpdate}
                     />
-                    <Button variant='secondary' onClick={() => {
+                    <Button variant='ghost' size='icon' title={t('Remove')} aria-label={t('Remove')} onClick={() => {
                         editAndEmit(vars => { vars.splice(i, 1) })
                     }}>
                         <i class='nf nf-fw nf-fa-trash' />
                     </Button>
-                </InputGroup>
+                </>}</For>
             </div>
-        }</For>
+        </Show>
 
-        <div class='tw:flex'>
+        <div class='tw:flex tw:items-center'>
             <Button variant='secondary' onClick={() => setState(s => { s.vars.push({ key: '', value: '' }) })}>
                 <i class='nf nf-fa-plus' />
                 <span>{t('Add')}</span>
             </Button>
 
-            <div class='tw:ms-auto' />
-            <div class='tw:text-muted-foreground'>{t('Substitutions allowed.')}</div>
+            <div class='tw:ms-auto tw:text-muted-foreground'>{t('Substitutions allowed.')}</div>
             <Show when={shouldShowExample()}>
-                <div class='tw:flex tw:ms-1'>
-                    <div class='tw:text-muted-foreground'>{t('Example:')}</div>
-                    <a class='tw:ms-1 tw:text-primary tw:underline' href='#' onClick={e => { e.preventDefault(); addExample() }}>extend PATH</a>
-                </div>
+                <div class='tw:ms-1 tw:text-muted-foreground'>{t('Example:')}</div>
+                <Button variant='link' size='sm' class='environment-example tw:px-1' onClick={addExample}>{t('extend PATH')}</Button>
             </Show>
         </div>
     </div>

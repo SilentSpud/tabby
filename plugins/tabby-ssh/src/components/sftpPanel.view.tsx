@@ -22,10 +22,11 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
         <div class='header'>
             <Show when={panel.editingPath !== null} fallback={
                 <div class='sftp-breadcrumb' onDblClick={() => panel.editPath()}>
-                    <a class='sftp-breadcrumb-item' onClick={() => panel.navigate('/')}>SFTP</a>
-                    <For each={panel.pathSegments}>{segment =>
-                        <a class='sftp-breadcrumb-item' onClick={() => panel.navigate(segment.path)}>{segment.name}</a>
-                    }</For>
+                    <Button variant='link' size='sm' class='sftp-breadcrumb-item tw:px-1.5 tw:font-bold' onClick={() => panel.navigate('/')}>SFTP</Button>
+                    <For each={panel.pathSegments}>{segment => <>
+                        <span class='sftp-breadcrumb-divider' aria-hidden='true'>/</span>
+                        <Button variant='link' size='sm' class='sftp-breadcrumb-item tw:px-1.5' onClick={() => panel.navigate(segment.path)}>{segment.name}</Button>
+                    </>}</For>
                 </div>
             }>
                 <Input

@@ -1,6 +1,6 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ConfigService, Input, InputGroup, InputGroupText, List, ListItem, TerminalColorScheme, _, useService, useServices, useTranslate } from 'tabby-core'
+import { Button, ConfigService, Input, InputGroup, InputGroupText, List, ListItem, TerminalColorScheme, _, useService, useServices, useTranslate } from 'tabby-core'
 import { TerminalColorSchemeProvider } from '../api/colorSchemeProvider'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 
@@ -54,7 +54,7 @@ export function ColorSchemeSelector (props: ColorSchemeSelectorProps): JSX.Eleme
                     <div class='tw:flex tw:items-center'>
                         <span>{value().name}</span>
                         <div class='tw:me-auto' />
-                        <a class='tw:text-primary tw:no-underline tw:hover:underline' href='#' onClick={e => { e.preventDefault(); props.onChange(undefined) }}>{t('Clear')}</a>
+                        <Button variant='link' size='sm' class='color-scheme-clear' onClick={() => props.onChange(undefined)}>{t('Clear')}</Button>
                     </div>
                     <ColorSchemePreview scheme={value()} />
                 </div>

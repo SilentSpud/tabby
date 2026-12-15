@@ -26,10 +26,10 @@ function PluginDetails (props: { plugin: PluginInfo, onShowInfo: () => void }): 
         <div class='tw:flex tw:items-center tw:gap-4'>
             <strong>{t('Author')}</strong>
             <Show when={(props.plugin as any).isOfficial} fallback={
-                <a class={cn(buttonVariants({ variant: 'link' }), 'tw:px-0 tw:w-auto tw:hover:bg-transparent tw:hover:opacity-80')} onClick={() => props.onShowInfo()}>
+                <Button variant='link' size='sm' class='tw:px-0 tw:hover:bg-transparent tw:hover:opacity-80' onClick={() => props.onShowInfo()}>
                     <span>{props.plugin.author}</span>
                     <i class='nf nf-fw nf-fa-up_right_from_square' />
-                </a>
+                </Button>
             }>
                 <Badge variant='success'>
                     <i class='nf nf-fa-check' />
@@ -198,10 +198,10 @@ export function PluginsSettingsTab (): JSX.Element {
                                         <div>
                                             <strong>{plugin.name}</strong>
                                             <Show when={plugin.isBuiltin}>
-                                                <small class='tw:text-muted-foreground tw:ms-2'>{t('Built-in')}</small>
+                                                <Badge variant='secondary' class='tw:ms-2 tw:align-middle'>{t('Built-in')}</Badge>
                                             </Show>
                                             <Show when={!isPluginEnabled(plugin)}>
-                                                <small class='tw:text-warning tw:ms-2'>{t('Disabled')}</small>
+                                                <Badge variant='warning' class='tw:ms-2 tw:align-middle'>{t('Disabled')}</Badge>
                                             </Show>
                                         </div>
                                         <small class='tw:block tw:text-muted-foreground'>{plugin.description}</small>

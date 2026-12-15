@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js'
-import { Button, Input, InputGroup, InputGroupText, List, ListItem, ToggleGroup, useTranslate } from 'tabby-core'
+import { Button, Input, InputGroup, InputGroupText, List, ListItem, NumberInput, ToggleGroup, cn, useTranslate } from 'tabby-core'
 import { ForwardedPortConfig, PortForwardType } from '../api'
 
 export interface SSHPortForwardingConfigProps {
@@ -44,10 +44,14 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
     }
 
     const isDynamic = () => newForward().type === PortForwardType.Dynamic
-    const numberInput = (key: 'port'|'targetPort') => <Input
-        type='number'
+    // An empty field keeps the last port: a forward always has one
+    const numberInput = (key: 'port'|'targetPort', last = false) => <NumberInput
+        class={cn('tw:flex-1', last ? 'tw:[&_input]:rounded-s-none' : 'tw:[&_input]:rounded-none')}
+        min={0}
+        max={65535}
         value={newForward()[key]}
-        onInput={e => edit({ [key]: e.currentTarget.valueAsNumber })}
+        onChange={v => v !== null && edit({ [key]: v })}
+        aria-label={key === 'port' ? t('Port') : t('Target port')}
     />
     const hostPort = () => <>
         <Input value={newForward().host} onInput={e => edit({ host: e.currentTarget.value })} />
@@ -93,7 +97,7 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
                 {hostPort()}
                 <Input value={newForward().targetAddress} onInput={e => edit({ targetAddress: e.currentTarget.value })} />
                 <InputGroupText>:</InputGroupText>
-                {numberInput('targetPort')}
+                {numberInput('targetPort', true)}
             </InputGroup>
         }>
             <InputGroup class='port-forward-fields tw:mb-2'>

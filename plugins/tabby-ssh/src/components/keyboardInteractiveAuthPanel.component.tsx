@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js'
-import { Button, Checkbox, Input, PlatformService, autofocus, useService, useTranslate } from 'tabby-core'
+import { Button, Checkbox, Input, PasswordInput, PlatformService, autofocus, useService, useTranslate } from 'tabby-core'
 import type { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SSHProfile } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -129,6 +129,13 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
         input.focus()
     }
 
+    // keydown, not keyup: the keyup would land on the next step's field and skip it
+    const onEnter = (e: KeyboardEvent) => {
+        if (e.key === 'Enter') {
+            next()
+        }
+    }
+
     return <div class={['keyboard-interactive-auth-panel', props.class]} onClick={e => e.stopPropagation()}>
         <div class='tw:flex'>
             <strong>{t('Keyboard-interactive auth')}</strong>
@@ -143,19 +150,25 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
             }</For>
         </div>
 
-        <Input
-            class='ki-response tw:mt-2'
-            ref={[el => { input = el }, autofocus]}
-            type={shouldEcho() ? 'text' : 'password'}
-            placeholder='Response'
-            value={responses()[step()] ?? ''}
-            onInput={e => setResponse(step(), e.currentTarget.value)}
-            onKeyUp={e => {
-                if (e.key === 'Enter') {
-                    next()
-                }
-            }}
-        />
+        <Show when={shouldEcho()} fallback={
+            <PasswordInput
+                class='ki-response tw:mt-2'
+                ref={el => { input = el; autofocus(el) }}
+                placeholder='Response'
+                value={responses()[step()] ?? ''}
+                onInput={v => setResponse(step(), v)}
+                onKeyDown={onEnter}
+            />
+        }>
+            <Input
+                class='ki-response tw:mt-2'
+                ref={[el => { input = el }, autofocus]}
+                placeholder='Response'
+                value={responses()[step()] ?? ''}
+                onInput={e => setResponse(step(), e.currentTarget.value)}
+                onKeyDown={onEnter}
+            />
+        </Show>
 
         <div class='tw:mt-4 tw:flex tw:items-center'>
             <Show when={isPassword()}>
