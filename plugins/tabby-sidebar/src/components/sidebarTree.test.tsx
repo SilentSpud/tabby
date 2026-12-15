@@ -184,6 +184,28 @@ describe('sidebar tree view', () => {
         expect(rowNames()).toEqual(expect.arrayContaining(['web-1', 'db-1', 'deep-1', 'stage-1']))
     })
 
+    it('rebuilds on a save only when the profiles changed, keeping the unchanged rows', async () => {
+        const { config, profiles } = setup()
+        await ready()
+        expect(profiles.getProfileGroups).toHaveBeenCalledTimes(1)
+        config.changed$.next()
+        await ready()
+        expect(profiles.getProfileGroups).toHaveBeenCalledTimes(1)
+
+        const web = profileRow('p-web')
+        const stage = groupRow('g-stage')
+        const renamed = seedGroups()
+        renamed[0].profiles[1].name = 'db-2'
+        profiles.getProfileGroups.mockImplementation(async () => structuredClone(renamed))
+        config.store.profiles = [{ id: 'p-db', name: 'db-2' }] as any
+        config.changed$.next()
+        await ready()
+        expect(profiles.getProfileGroups).toHaveBeenCalledTimes(2)
+        expect(rowNames()).toContain('db-2')
+        expect(profileRow('p-web')).toBe(web)
+        expect(groupRow('g-stage')).toBe(stage)
+    })
+
     it('collapsing a group hides its profiles and survives a remount', async () => {
         setup()
         await ready()

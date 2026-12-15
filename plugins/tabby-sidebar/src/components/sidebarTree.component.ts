@@ -12,6 +12,7 @@ import {
     AppService,
     BaseTabComponent,
     ConfigService,
+    deepEqual,
     HostAppService,
     HostWindowService,
     HotkeysService,
@@ -294,6 +295,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private hiddenImportedSshProfiles: PartialProfile<Profile>[] = []
     /** Monotonic counter guarding against overlapping loadTreeItems() calls (e.g. a config.changed$ reload racing an explicit workspace switch) — only the most recently *started* call's results are ever committed, see loadTreeItems(). */
     private loadTreeRequestId = 0
+    /** What of the config the tree was last built from, see treeConfigKey() */
+    private builtFromConfig = ''
 
     panelMinWidth = 200
     panelMaxWidth = 600
@@ -548,6 +551,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     async ngOnInit (): Promise<void> {
         this.refreshTagPills()
+        this.builtFromConfig = this.treeConfigKey()
         await this.loadTreeItems()
         // Kept so ngOnDestroy can drop it. The component *is* destroyed —
         // SidebarPlusMountService unmounts it when `sidebarPlus.enabled` goes
@@ -565,8 +569,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // (a host key accepted on the first connection, a favorite) used
             // to swap the results for the whole tree, filter text still in the
             // field. #15 keeps the search open after a launch, which is exactly
-            // when such a save comes.
-            void this.refreshKeepingView()
+            // when such a save comes. Skipped for a save that touched nothing
+            // the tree is built from, since a rebuild clones and lists every profile.
+            const key = this.treeConfigKey()
+            if (key !== this.builtFromConfig) {
+                this.builtFromConfig = key
+                void this.refreshKeepingView()
+            }
             // showTransfers can have just flipped — refreshTransferActivity()
             // reads it directly and clears the map rather than waiting for the
             // next registry event, which may never come if nothing is running.
@@ -807,12 +816,17 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         groups.sort((a, b) => (a.id === 'built-in' || !a.editable ? 1 : 0) - (b.id === 'built-in' || !b.editable ? 1 : 0))
         groups.sort((a, b) => (a.id === 'ungrouped' ? 0 : 1) - (b.id === 'ungrouped' ? 0 : 1))
 
-        const profileGroups = groups.map(g => SidebarPlusTreeComponent.intoCollapsable(g, profileGroupCollapsed[g.id] ?? false))
-        const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
-
         if (requestId !== this.loadTreeRequestId) {
             // Superseded by a newer call started while we were awaiting above — discard, the newer call owns the final state.
             return false
+        }
+
+        // Before buildGroupTree(), which rewrites the `children` of the folders reused here
+        const reuse = this.rowReuser()
+        const profileGroups = reuse(groups.map(g => SidebarPlusTreeComponent.intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
+        const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
+        if (rootGroups[0]?.id === 'favorites') {
+            rootGroups[0] = reuse([rootGroups[0]])[0]
         }
 
         this.workspaces = workspaces
@@ -836,6 +850,50 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.profileGroups = profileGroups
         this.setRootGroups(rootGroups)
         return true
+    }
+
+    /** The config loadTreeItems() reads, so a save that changes none of it can skip the rebuild */
+    private treeConfigKey (): string {
+        const store = this.config.store
+        return JSON.stringify([
+            store.profiles, store.groups, store.sidebarPlus, store.profileBlacklist, store.pluginBlacklist,
+            store.terminal?.showBuiltinProfiles, store.language, this.activeWorkspaceId,
+        ])
+    }
+
+    /**
+     * Swaps the folders and profiles of a fresh build for the ones already on
+     * screen wherever they are unchanged: `<For>` keys rows by identity, so a
+     * new object for every row on each save recreated the whole tree's DOM.
+     * A folder kept takes the new profiles list; its children are rebuilt.
+     */
+    private rowReuser (): (groups: PartialProfileGroup<CollapsableProfileGroup>[]) => PartialProfileGroup<CollapsableProfileGroup>[] {
+        const oldGroups = new Map<string, PartialProfileGroup<CollapsableProfileGroup>>()
+        const oldProfiles = new Map<string, PartialProfile<Profile>>()
+        const index = (groups: PartialProfileGroup<ProfileGroup>[]) => {
+            for (const group of groups as PartialProfileGroup<CollapsableProfileGroup>[]) {
+                oldGroups.set(group.id, group)
+                for (const profile of group.profiles ?? []) {
+                    if (profile.id) {
+                        oldProfiles.set(profile.id, profile)
+                    }
+                }
+                index(group.children ?? [])
+            }
+        }
+        index(this.profileGroups)
+        index(this.baseRootGroups)
+        const own = ({ profiles: _p, children: _c, ...rest }: PartialProfileGroup<CollapsableProfileGroup>) => rest
+        return groups => groups.map(group => {
+            const profiles = group.profiles?.map(profile => {
+                const old = profile.id ? oldProfiles.get(profile.id) : undefined
+                return old && deepEqual(old, profile) ? old : profile
+            })
+            const old = oldGroups.get(group.id)
+            const kept = old && deepEqual(own(old), own(group)) ? old : group
+            kept.profiles = profiles
+            return kept
+        })
     }
 
     /** Tabby's own switch, then the sidebar's: either one takes the folder away. */
