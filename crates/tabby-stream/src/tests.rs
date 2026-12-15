@@ -119,6 +119,91 @@ async fn chunks_are_capped() {
     assert_eq!(chunks.len(), 4);
 }
 
+/// Odd-sized like PTY reads, so the pieces never add up to a message exactly.
+fn piece_len() -> usize {
+    60 * 1024 + 7
+}
+
+/// Messages a burst of `total` bytes, pushed in PTY-read-sized pieces, takes with `options`.
+async fn messages_for_burst(options: StreamOptions, total: usize) -> Vec<Vec<u8>> {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let (_id, echo) = registry
+        .open(Arc::new(sink.clone()), options, |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    let piece = vec![b'x'; piece_len()];
+    let mut pushed = 0;
+    while pushed < total {
+        let n = piece.len().min(total - pushed);
+        echo.out.try_push(piece[..n].to_vec());
+        pushed += n;
+    }
+    sink.wait_for(T, |s| s.data().len() == total).await;
+    sink.chunks()
+}
+
+#[tokio::test]
+async fn terminal_bulk_output_takes_fewer_messages() {
+    const TOTAL: usize = 16 * 1024 * 1024;
+    let mib = (TOTAL / (1024 * 1024)) as f64;
+    let before = messages_for_burst(StreamOptions::default(), TOTAL).await;
+    let after = messages_for_burst(StreamOptions::terminal(), TOTAL).await;
+    println!(
+        "messages per MiB: {:.1} at {} KiB, {:.1} at {} KiB",
+        before.len() as f64 / mib,
+        MAX_CHUNK / 1024,
+        after.len() as f64 / mib,
+        TERMINAL_MAX_CHUNK / 1024,
+    );
+    assert!(after.iter().all(|c| c.len() <= TERMINAL_MAX_CHUNK));
+    // A piece that doesn't fit goes in the next message whole instead of being split off
+    let full = &after[..after.len() - 1];
+    let lens: Vec<usize> = after.iter().map(|c| c.len()).collect();
+    assert!(full.iter().all(|c| c.len() % piece_len() == 0), "{lens:?}");
+    assert!(
+        after.len() * 6 < before.len(),
+        "{} vs {}",
+        after.len(),
+        before.len()
+    );
+}
+
+#[tokio::test]
+async fn terminal_echo_is_sent_at_once() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let options = StreamOptions {
+        flush_interval: Duration::from_millis(500),
+        ..StreamOptions::terminal()
+    };
+    let id = open_echo(&registry, &sink, options);
+    registry.write(id, b"bulk").unwrap();
+    sink.wait_for(T, |s| s.chunks().len() == 1).await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let start = std::time::Instant::now();
+    registry.write(id, b"k").unwrap();
+    sink.wait_for(T, |s| s.chunks().len() == 2).await;
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_millis(250), "{elapsed:?}");
+}
+
+#[tokio::test]
+async fn terminal_chunks_are_capped() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let id = open_echo(&registry, &sink, StreamOptions::terminal());
+    let big = vec![b'a'; TERMINAL_MAX_CHUNK * 2 + 17];
+    registry.write(id, &big).unwrap();
+    sink.wait_for(T, |s| s.data().len() == big.len()).await;
+    let lens: Vec<usize> = sink.chunks().iter().map(|c| c.len()).collect();
+    assert_eq!(lens, vec![TERMINAL_MAX_CHUNK, TERMINAL_MAX_CHUNK, 17]);
+}
+
 #[tokio::test]
 async fn events_are_ordered_after_data() {
     let registry = StreamRegistry::new();

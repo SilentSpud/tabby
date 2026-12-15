@@ -5,8 +5,8 @@
 //!
 //! * every stream has an `id: u32` in the app-wide [`StreamRegistry`] (managed Tauri state);
 //! * output goes to the frontend on a `Channel` as raw binary (`InvokeResponseBody::Raw`, an
-//!   `ArrayBuffer` in JS), coalesced to at most [`MAX_CHUNK`] (64 KiB) or [`FLUSH_INTERVAL`]
-//!   (16 ms) per message; events go on a second channel as JSON `{ event, data?, position }`
+//!   `ArrayBuffer` in JS), coalesced to at most [`MAX_CHUNK`] (64 KiB; terminals
+//!   [`TERMINAL_MAX_CHUNK`], 512 KiB) or [`FLUSH_INTERVAL`] (16 ms) per message; events go on a second channel as JSON `{ event, data?, position }`
 //!   ([`StreamEvent`]). `position` is the number of output bytes sent before the event: the
 //!   two channels aren't ordered relative to each other, so the frontend holds an event back
 //!   until it has received that many bytes;
@@ -85,7 +85,7 @@ pub mod utf8;
 
 pub use error::{blocking, Error, Result};
 pub use flow::{FlowConfig, FlowControl, LOW_WATER, MAX_UNACKED};
-pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, HOLD_LIMIT, MAX_CHUNK, UTF8_FLUSH_DELAY};
+pub use output::{StreamOptions, StreamOutput, FLUSH_INTERVAL, HOLD_LIMIT, MAX_CHUNK, TERMINAL_MAX_CHUNK, UTF8_FLUSH_DELAY};
 pub use registration::{CommandRouter, CommandSet};
 pub use io::{IoOptions, IoStream};
 pub use registry::{BoxFuture, StreamBackend, StreamRegistry};
