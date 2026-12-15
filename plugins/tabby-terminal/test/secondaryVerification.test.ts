@@ -251,3 +251,70 @@ test('terminal: only rules for the terminal channel', async () => {
         mock.timers.reset()
     }
 })
+
+test('terminal: reads output only while a terminal rule may answer, and works out the target only for a prompt', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
+    try {
+        const rules = [rule({ windowSeconds: 10 }), rule({ id: 'ki', windowSeconds: 600, channels: ['keyboard-interactive'] })]
+        const session = new VerificationSession(() => rules, Date.now())
+        let targets = 0
+        const sent: string[] = []
+        const shown: string[] = []
+        const middleware = new SecondaryVerificationMiddleware({
+            session,
+            rules: () => rules,
+            target: () => { targets++; return sshTarget },
+            answer: async () => 's3cret',
+            entered: () => null,
+        })
+        middleware.outputToSession$.subscribe(d => sent.push(decode(d)))
+        middleware.outputToTerminal$.subscribe(d => shown.push(decode(d)))
+        middleware.feedFromSession(encode('Welcome\r\n$ '))
+        assert.equal(targets, 0, 'no prompt, no target')
+        // past the terminal rule's window; the longer keyboard-interactive one doesn't count
+        mock.timers.tick(11 * 1000)
+        middleware.feedFromSession(encode('\r\nPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        // a longer window set now applies to the next session, not to one that stopped reading
+        rules[0].windowSeconds = 600
+        middleware.feedFromSession(encode('\r\nPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(sent, [])
+        assert.equal(targets, 0)
+        assert.deepEqual(shown, ['Welcome\r\n$ ', '\r\nPasscode: ', '\r\nPasscode: '])
+    } finally {
+        mock.timers.reset()
+    }
+})
+
+test('terminal: with the rules given, a matching prompt in the window is still answered once', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const rules = [rule()]
+        const session = new VerificationSession(() => rules, Date.now())
+        const sent: string[] = []
+        const middleware = new SecondaryVerificationMiddleware({
+            session,
+            rules: () => rules,
+            target: () => sshTarget,
+            answer: async () => 's3cret',
+            entered: () => null,
+        })
+        middleware.outputToSession$.subscribe(d => sent.push(decode(d)))
+        middleware.feedFromSession(encode('\x1b[?1049hPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(sent, [], 'not in the alternate screen')
+        middleware.feedFromSession(encode('\x1b[?1049l\r\nPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        middleware.feedFromSession(encode('\r\nPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(sent, ['s3cret\r'])
+    } finally {
+        mock.timers.reset()
+    }
+})
