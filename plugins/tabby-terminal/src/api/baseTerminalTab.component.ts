@@ -6,7 +6,6 @@ import {
     ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, Injectable,
     Injector, Version, stringToBytes, bytesEqual, bytesToString, ModalService, showConfirmModal, RecoveryToken, TabTransfer,
 } from 'tabby-core'
-import bellSound from '../bell.ogg?url'
 
 import { BaseSession } from '../session'
 import { TerminalNotification } from '../middleware/oscProcessing'
@@ -20,11 +19,12 @@ import { bracketPaste, getTerminalBackgroundColor, normalizePasteLineEndings } f
 import { TerminalSpinner } from '../spinner'
 import { ClipboardWriteAnswer, ClipboardWriteGate, clipboardPreview } from '../clipboardWrite'
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
-
-/** Progress reported via OSC 9;4 is removed if the program doesn't update it for this long */
-const REPORTED_PROGRESS_TIMEOUT = 15000
-/** Most OSC 99 notifications kept around so that the program can close them */
-const MAX_CLOSABLE_NOTIFICATIONS = 16
+import { StaleConfig } from './staleConfig'
+import { hotkeyInput, isInputHotkey } from './terminalHotkeys'
+import { REPORTED_PROGRESS_TIMEOUT, ReportedProgress, outputProgress } from './terminalProgress'
+import { ClosableNotifications } from './terminalNotifications'
+import { TerminalMouse } from './terminalMouse'
+import { TerminalBell } from './terminalBell'
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
 const OSC_FOCUS_IN = stringToBytes('\x1b[I')
@@ -119,13 +119,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected binaryOutput = new Subject<Uint8Array>()
     protected sessionChanged = new Subject<BaseSession|null>()
     protected recentInputs = ''
-    private bellPlayer: HTMLAudioElement
-    /** The config or a theme changed since the last configure() */
-    private configStale = true
-    /** When the program last reported progress via OSC 9;4, which takes over from output-based detection */
-    private progressReportedAt = 0
-    /** Shown OSC 99 notifications by ID */
-    private closableNotifications = new Map<string, Notification>()
+    private bell: TerminalBell
+    private staleConfig = new StaleConfig(() => this.configure(), () => this.visibility.value)
+    private mouse: TerminalMouse
+    private reportedProgress = new ReportedProgress()
+    private closableNotifications = new ClosableNotifications()
     /** Decides on OSC 52 clipboard writes (`terminal.clipboardWrite`) */
     private clipboardWriteGate = new ClipboardWriteGate({
         mode: () => this.config.store.terminal.clipboardWrite,
@@ -295,48 +293,29 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                         this.sendUserInput('\x03')
                     }
                     break
-                case 'previous-word':
-                    this.sendUserInput({
-                        [Platform.Windows]: '\x1b[1;5D',
-                        [Platform.macOS]: '\x1bb',
-                        [Platform.Linux]: '\x1bb',
-                    }[this.hostApp.platform])
-                    break
-                case 'next-word':
-                    this.sendUserInput({
-                        [Platform.Windows]: '\x1b[1;5C',
-                        [Platform.macOS]: '\x1bf',
-                        [Platform.Linux]: '\x1bf',
-                    }[this.hostApp.platform])
-                    break
-                case 'delete-line':
-                    this.sendUserInput('\x1bw')
-                    break
-                case 'delete-previous-word':
-                    this.sendUserInput('\u0017')
-                    break
-                case 'delete-next-word':
-                    this.sendUserInput({
-                        [Platform.Windows]: '\x1bd\x1b[3;5~',
-                        [Platform.macOS]: '\x1bd',
-                        [Platform.Linux]: '\x1bd',
-                    }[this.hostApp.platform])
-                    break
-                case 'insert-new-line':
-                    this.sendUserInput('\x1b\r')
-                    break
                 case 'scroll-up':
                     this.frontend?.scrollLines(-1)
                     break
                 case 'scroll-down':
                     this.frontend?.scrollLines(1)
                     break
+                default:
+                    if (isInputHotkey(hotkey)) {
+                        // The word motions have no Tabby Web sequence: that undefined goes on as before
+                        this.sendUserInput(hotkeyInput(hotkey, this.hostApp.platform)!)
+                    }
             }
         })
 
-        this.bellPlayer = document.createElement('audio')
-        this.bellPlayer.src = bellSound
-        this.bellPlayer.preload = 'auto'
+        this.bell = new TerminalBell(this.config, this.hostWindow)
+        this.mouse = new TerminalMouse({
+            config: this.config,
+            cancelMultifocus: () => this.multifocus.cancel(),
+            paste: () => this.paste(),
+            rightMouseDown: event => this.handleRightMouseDown(event),
+            rightMouseUp: event => this.handleRightMouseUp(event),
+            sendInput: data => this.sendInput(data),
+        })
     }
 
     /**
@@ -348,27 +327,18 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.pinToolbar = this.enableToolbar && (window.localStorage.pinTerminalToolbar ?? 'true') === 'true'
 
         this.focused$.subscribe(() => {
-            // configure() measures the font and reads the layout: not on every tab switch
-            if (this.configStale) {
-                this.configure()
-            }
+            this.staleConfig.shown()
             this.frontend?.focus()
             this.frontend?.programStatusSeen()
         })
 
-        // Applied now where it shows, and to a hidden tab once it's shown again
-        const configChanged = () => {
-            this.configStale = true
-            if (this.visibility.value) {
-                this.configure()
-            }
-        }
+        const configChanged = () => this.staleConfig.changed()
         this.subscribeUntilDestroyed(this.platform.themeChanged$, configChanged)
         this.subscribeUntilDestroyed(this.themes.themeChanged$, configChanged)
         this.subscribeUntilDestroyed(this.config.changed$, configChanged)
         this.subscribeUntilDestroyed(this.visibility$, visible => {
-            if (visible && this.configStale) {
-                this.configure()
+            if (visible) {
+                this.staleConfig.shown()
             }
         })
 
@@ -435,15 +405,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.frontend.bell$.subscribe(() => {
-            if (this.config.store.terminal.bell === 'visual') {
-                this.frontend?.visualBell()
-            }
-            if (this.config.store.terminal.bell === 'audible') {
-                this.bellPlayer.play().catch(() => null)
-            }
-            if (this.config.store.terminal.bellFlashFrame) {
-                this.hostWindow.flashFrame()
-            }
+            this.bell.ring(() => this.frontend?.visualBell())
             if (!this.hasFocus) {
                 this.displayActivity()
             }
@@ -614,15 +576,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             throw new Error('Frontend not ready')
         }
 
-        if (this.config.store.terminal.detectProgress && Date.now() - this.progressReportedAt > REPORTED_PROGRESS_TIMEOUT) {
-            const percentageMatch = /(^|[^\d])(\d+(\.\d+)?)%([^\d]|$)/.exec(data)
-            if (!this.alternateScreenActive && percentageMatch) {
-                const percentage = percentageMatch[3] ? parseFloat(percentageMatch[2]) : parseInt(percentageMatch[2])
-                if (percentage > 0 && percentage <= 100) {
-                    this.setProgress(percentage)
-                }
-            } else {
-                this.setProgress(null)
+        if (this.config.store.terminal.detectProgress && this.reportedProgress.detectingFromOutput) {
+            const progress = outputProgress(data, this.alternateScreenActive)
+            if (progress !== undefined) {
+                this.setProgress(progress)
             }
         }
 
@@ -703,7 +660,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
      * Applies the user settings to the terminal
      */
     configure (): void {
-        this.configStale = !this.frontend
+        this.staleConfig.configured(!!this.frontend)
         this.frontend?.configure(this.profile)
 
         this.backgroundColor = getTerminalBackgroundColor(this.config, this.themes, this.profile.terminalColorScheme)
@@ -793,7 +750,6 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     private rightMouseDownTime = 0
-    private rightClickLeftToApp = false
 
     protected async handleRightMouseDown (event: MouseEvent): Promise<void> {
         event.preventDefault()
@@ -859,62 +815,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.termContainerSubscriptions.subscribe(this.blurred$, () => this.frontend && (this.frontend.enableResizing = false))
 
         const frontend = this.frontend
-        this.termContainerSubscriptions.subscribe(frontend.mouseEvent$, event => {
-            if (event.type === 'mousedown') {
-                if (event.which === 1) {
-                    this.multifocus.cancel()
-                }
-                if (event.which === 2) {
-                    if (this.config.store.terminal.pasteOnMiddleClick) {
-                        this.paste()
-                    }
-                    event.preventDefault()
-                    event.stopPropagation()
-                    return
-                }
-                if (event.which === 3 || event.which === 1 && event.ctrlKey) {
-                    // Right-click is off and the app tracks the mouse: xterm has reported
-                    // the press and listens for the release on `document`, so leave both
-                    // events alone. Decided on the press, as the app may change modes in response.
-                    this.rightClickLeftToApp = this.config.store.terminal.rightClick === 'off' && frontend.isMouseTrackingActive()
-                    if (!this.rightClickLeftToApp) {
-                        this.handleRightMouseDown(event)
-                    }
-                    return
-                }
-            }
-            if (event.type === 'mouseup') {
-                if (event.which === 2) {
-                    // WebKitGTK pastes the primary selection on the release unless it's cancelled,
-                    // on top of the paste above. Left alone, that native paste is the OS behaviour.
-                    if (this.config.store.terminal.pasteOnMiddleClick) {
-                        event.preventDefault()
-                    }
-                    return
-                }
-                if (event.which === 3 || event.which === 1 && event.ctrlKey) {
-                    if (!this.rightClickLeftToApp) {
-                        this.handleRightMouseUp(event)
-                    }
-                    return
-                }
-            }
-            if (event.type === 'mousewheel') {
-                let wheelDeltaY = 0
-
-                if ('wheelDeltaY' in event) {
-                    wheelDeltaY = (event as unknown as WheelEvent)['wheelDeltaY']
-                } else {
-                    wheelDeltaY = (event as unknown as WheelEvent).deltaY
-                }
-
-                if (event.altKey) {
-                    event.preventDefault()
-                    const delta = Math.round(wheelDeltaY / 50)
-                    this.sendInput((delta > 0 ? '\u001bOA' : '\u001bOB').repeat(Math.abs(delta)))
-                }
-            }
-        })
+        this.termContainerSubscriptions.subscribe(frontend.mouseEvent$, event => this.mouse.handle(event, frontend))
 
         this.termContainerSubscriptions.subscribe(this.frontend.input$, data => {
             this.sendUserInput(data)
@@ -1006,12 +907,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.attachSessionHandler(this.session.oscProcessor.notificationCloseRequested$, id => {
-            this.closableNotifications.get(id)?.close()
-            this.closableNotifications.delete(id)
+            this.closableNotifications.close(id)
         })
 
         this.attachSessionHandler(this.session.oscProcessor.progressReported$, progress => {
-            this.progressReportedAt = progress ? Date.now() : 0
+            this.reportedProgress.reported(progress)
             this.setProgress(progress && (progress.value ?? 'indeterminate'), REPORTED_PROGRESS_TIMEOUT)
         })
     }
@@ -1074,16 +974,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         if (id) {
-            this.closableNotifications.delete(id)
-            this.closableNotifications.set(id, shown)
-            shown.addEventListener('close', () => {
-                if (this.closableNotifications.get(id) === shown) {
-                    this.closableNotifications.delete(id)
-                }
-            })
-            if (this.closableNotifications.size > MAX_CLOSABLE_NOTIFICATIONS) {
-                this.closableNotifications.delete(this.closableNotifications.keys().next().value!)
-            }
+            this.closableNotifications.add(id, shown)
         }
     }
 
