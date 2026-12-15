@@ -10,7 +10,7 @@ import { ConfigSyncHTTPError } from './configSyncApi'
 /** Key of the parts' data in an encrypted config's synced document, encrypted like the vault */
 export const ENCRYPTED_PARTS_KEY = 'encryptedSyncParts'
 
-export const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
+const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
 
 /** The vault's salt, IV and ciphertext only work together, so it never merges field by field */
 const DIFF_OPTIONS: DiffOptions = { atomic: ['vault'] }
@@ -30,6 +30,15 @@ export function parseDocument (content: string): any {
     }
     delete data.configSync
     return data
+}
+
+/** Sets on `target` the optional parts that don't sync here as `source` has them: the other side's copy stays */
+export function keepUnsyncedParts (target: any, source: any, synced: Record<string, boolean|undefined>): void {
+    for (const part of OPTIONAL_CONFIG_PARTS) {
+        if (!synced[part]) {
+            target[part] = source[part]
+        }
+    }
 }
 
 /** The base to diff against, when the server can merge it: never ciphertext */

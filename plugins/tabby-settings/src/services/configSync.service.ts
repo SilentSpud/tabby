@@ -8,7 +8,7 @@ import { ConfigSyncPartProvider } from '../api'
 import { type Config, ConfigSyncApi, type ConfigSyncHTTPError } from './configSyncApi'
 import { SyncBaseStore } from './configSyncBase'
 import {
-    ENCRYPTED_PARTS_KEY, OPTIONAL_CONFIG_PARTS, type OpenedDocument, canMergeWhole, changedElsewhere, hasLocalChanges, isRevisionConflict,
+    ENCRYPTED_PARTS_KEY, type OpenedDocument, canMergeWhole, changedElsewhere, hasLocalChanges, isRevisionConflict, keepUnsyncedParts,
     localChanges, mergeDocuments, mergeOpened, openEncrypted, parseDocument, perSettingBase, perSettingRefusal,
 } from './configSyncStrategy'
 import { type Change, deepEqual, isPlainObject } from '../syncDiff'
@@ -243,9 +243,7 @@ export class ConfigSyncService {
                 return
             }
             await this.mergeIntoLocal(base, local, remote)
-            this.revision = { id, at: config.modified_at }
-            this.lastRemoteChange = new Date(config.modified_at)
-            await this.saveBase(remote)
+            await this.commit(id, config.modified_at, remote)
             this.logger.debug('Config merged')
             // Local changes the remote copy didn't have yet
             if (!await this.uploadChanges(id, remote, await this.readLocalDocument(remote))) {
@@ -296,9 +294,7 @@ export class ConfigSyncService {
         if (expected) {
             await this.mergeIntoLocal(expected, await this.readLocalDocument(expected), remote)
         }
-        this.revision = { id, at: result.modified_at }
-        this.lastRemoteChange = new Date(result.modified_at)
-        await this.saveBase(remote)
+        await this.commit(id, result.modified_at, remote)
         this.logger.debug(`Uploaded ${changes.length} setting change(s)`)
         return true
     }
@@ -306,11 +302,7 @@ export class ConfigSyncService {
     /** The local document as it would be uploaded, with the parts that don't sync here as in `remoteData` */
     private async readLocalDocument (remoteData: any): Promise<any> {
         const data = await this.readConfigDataForSync()
-        for (const part of OPTIONAL_CONFIG_PARTS) {
-            if (!this.config.store.configSync.parts[part]) {
-                data[part] = remoteData[part]
-            }
-        }
+        keepUnsyncedParts(data, remoteData, this.config.store.configSync.parts)
         await this.addPartsForUpload(data, remoteData)
         return data
     }
@@ -324,11 +316,7 @@ export class ConfigSyncService {
         const parts = await this.takePartsFromDownload(merged)
         const localData = yaml.load(this.config.readRaw()) as any
         merged.configSync = localData.configSync
-        for (const part of OPTIONAL_CONFIG_PARTS) {
-            if (!this.config.store.configSync.parts[part]) {
-                merged[part] = localData[part]
-            }
-        }
+        keepUnsyncedParts(merged, localData, this.config.store.configSync.parts)
         await this.writeConfigDataFromSync(merged)
         for (const [part, value] of parts) {
             if (!deepEqual(value, local[part.key])) {
@@ -343,11 +331,7 @@ export class ConfigSyncService {
             const data = await this.readConfigDataForSync()
             const remote = await this.getConfig(id)
             const remoteData = yaml.load(remote.content) as any
-            for (const part of OPTIONAL_CONFIG_PARTS) {
-                if (!this.config.store.configSync.parts[part]) {
-                    data[part] = remoteData[part]
-                }
-            }
+            keepUnsyncedParts(data, remoteData, this.config.store.configSync.parts)
             await this.addPartsForUpload(data, remoteData)
             const content = serializeConfig(data)
             // Unknown after a restart: the revision just read still guards against a write in between
@@ -356,9 +340,7 @@ export class ConfigSyncService {
                 content,
                 last_used_with_version: this.platform.getAppVersion(),
             }, expected)
-            this.lastRemoteChange = new Date(result.modified_at)
-            this.revision = { id, at: result.modified_at }
-            await this.saveBase(parseDocument(result.content))
+            await this.commit(id, result.modified_at, parseDocument(result.content))
             this.logger.debug('Config uploaded')
             return true
         } catch (error) {
@@ -405,9 +387,7 @@ export class ConfigSyncService {
             await this.mergeIntoLocal(base, await this.readLocalDocument(base), remote)
             pending = hasLocalChanges(remote, await this.readLocalDocument(remote))
         }
-        this.revision = { id: config.id, at: config.modified_at }
-        this.lastRemoteChange = new Date(config.modified_at)
-        await this.saveBase(remote)
+        await this.commit(config.id, config.modified_at, remote)
         return pending
     }
 
@@ -468,11 +448,7 @@ export class ConfigSyncService {
             data.configSync = localData.configSync
 
             if (!data.encrypted) {
-                for (const part of OPTIONAL_CONFIG_PARTS) {
-                    if (!this.config.store.configSync.parts[part]) {
-                        data[part] = localData[part]
-                    }
-                }
+                keepUnsyncedParts(data, localData, this.config.store.configSync.parts)
             }
 
             // Before writing: an upload queued meanwhile must expect this revision
@@ -492,6 +468,13 @@ export class ConfigSyncService {
             this.logger.error('Download failed:', error)
             throw error
         }
+    }
+
+    /** Both sides now hold revision `modifiedAt` of config `id`; `document` is what the next sync diffs against */
+    private async commit (id: number, modifiedAt: string, document: any): Promise<void> {
+        this.revision = { id, at: modifiedAt }
+        this.lastRemoteChange = new Date(modifiedAt)
+        await this.saveBase(document)
     }
 
     /** The base for the current host and config, if there is one */

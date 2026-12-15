@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ConfigSyncHTTPError } from './configSyncApi'
 import {
-    canMergeWhole, changedElsewhere, hasLocalChanges, isRevisionConflict, localChanges, mergeDocuments, mergeOpened, openEncrypted,
+    canMergeWhole, changedElsewhere, hasLocalChanges, isRevisionConflict, keepUnsyncedParts, localChanges, mergeDocuments, mergeOpened, openEncrypted,
     parseDocument, perSettingBase, perSettingRefusal,
 } from './configSyncStrategy'
 
@@ -12,6 +12,14 @@ describe('config sync strategy', () => {
         expect(parseDocument('a: 1\nconfigSync: { token: t }\n')).toEqual({ a: 1 })
         expect(parseDocument('')).toEqual({})
         expect(parseDocument('- a\n')).toEqual({})
+    })
+
+    it('keeps the other side\'s copy of the optional parts that don\'t sync here', () => {
+        const target: any = { hotkeys: 'mine', appearance: 'mine', vault: 'mine', terminal: 'mine' }
+        keepUnsyncedParts(target, { hotkeys: 'theirs', appearance: 'theirs', terminal: 'theirs' }, { hotkeys: true, appearance: false })
+        // Unset counts as off, and a part the other side lacks goes from this one too
+        expect(target).toEqual({ hotkeys: 'mine', appearance: 'theirs', vault: undefined, terminal: 'mine' })
+        expect('vault' in target).toBe(true)
     })
 
     it('goes per setting only from a plaintext base', () => {
