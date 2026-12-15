@@ -402,7 +402,12 @@ impl Pump {
                     self.flush();
                 }
                 if self.buf.is_empty() {
-                    self.buf = d;
+                    // A UTF-8 tail held back from the last message leads this one: flushing
+                    // the batch then hands it on whole instead of copying it behind the tail
+                    self.buf = match &mut self.splitter {
+                        Some(s) => s.prepend_pending(d),
+                        None => d,
+                    };
                 } else {
                     let len = self.buf.len() + d.len();
                     if len > self.buf.capacity() && len >= BULK {
