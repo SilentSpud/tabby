@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { iconClass, loadNerdFontGlyphs, NERD_FONT_MONO_FAMILY } from './icons'
+import { fontAwesomeToNerdFont, iconClass, loadNerdFontGlyphs, NERD_FONT_MONO_FAMILY } from './icons'
 import { getCSSFontFamily } from './utils'
 
 describe('iconClass', () => {
@@ -47,5 +47,15 @@ describe('getCSSFontFamily', () => {
     it('leaves the bundled Nerd Font out when switched off', () => {
         const families = getCSSFontFamily({ terminal: { font: 'Fira Code', fallbackFont: null, nerdFontSymbols: false } })
         expect(families).toBe('"Fira Code", "monospace-fallback", "monospace"')
+    })
+})
+
+describe('fontAwesomeToNerdFont', () => {
+    it('rewrites Font Awesome icons the font has and keeps the rest', async () => {
+        const glyphs = new Set((await loadNerdFontGlyphs()).map(g => g.name))
+        expect(fontAwesomeToNerdFont('fas fa-server', glyphs)).toBe('nf nf-fa-server')
+        expect(fontAwesomeToNerdFont('fas fa-no-such-icon-anywhere', glyphs)).toBe('fas fa-no-such-icon-anywhere')
+        expect(fontAwesomeToNerdFont('nf nf-md-server', glyphs)).toBe('nf nf-md-server')
+        expect(fontAwesomeToNerdFont('<svg class="fa-x"></svg>', glyphs)).toBe('<svg class="fa-x"></svg>')
     })
 })

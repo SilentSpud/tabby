@@ -41,6 +41,22 @@ export function iconClass (value: string|null|undefined): string {
     return [...out].join(' ')
 }
 
+/**
+ * A Font Awesome icon value (`fas fa-server`) as its Nerd Font classes (`nf nf-fa-server`), when every
+ * glyph it maps to is in `glyphs` (names without `nf-`); any other value is returned as is.
+ */
+export function fontAwesomeToNerdFont (value: string, glyphs: ReadonlySet<string>): string {
+    const tokens = value.trim().split(/\s+/)
+    if (value.trimStart().startsWith('<') || !tokens.some(t => t.startsWith('fa-') || FA_STYLES.has(t))) {
+        return value
+    }
+    const converted = iconClass(value)
+    const found = converted.split(' ')
+        .filter(t => t.startsWith('nf-') && !MODIFIERS.has(t.slice(3)))
+        .every(t => glyphs.has(t.slice(3)))
+    return found ? converted : value
+}
+
 /** One glyph of the bundled font: `name` without the `nf-` prefix (`md-server`), `code` its hex codepoint */
 export interface NerdFontGlyph {
     name: string

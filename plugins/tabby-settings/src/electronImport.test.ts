@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GENERAL_SECTION, applyElectronImport, describeElectronConfig, parseElectronConfig } from './electronImport'
+import { GENERAL_SECTION, applyElectronImport, convertElectronIcons, describeElectronConfig, parseElectronConfig } from './electronImport'
 
 const source = describeElectronConfig(parseElectronConfig(`
 version: 8
@@ -44,5 +44,11 @@ describe('Electron config import', () => {
         const result = applyElectronImport({ vault: { contents: 'NEW', keySalt: 's' } }, source, { profiles: new Set(), sections: new Set(['vault', GENERAL_SECTION]) })
         expect(result.vault).toEqual({ contents: 'OLD' })
         expect(result.language).toBe('de-DE')
+    })
+
+    it('converts the icons of profiles and groups', () => {
+        const store = { profiles: [{ icon: 'fas fa-a' }, { name: 'none' }], groups: [{ icon: 'fas fa-b' }] }
+        convertElectronIcons(store, icon => icon.toUpperCase())
+        expect(store).toEqual({ profiles: [{ icon: 'FAS FA-A' }, { name: 'none' }], groups: [{ icon: 'FAS FA-B' }] })
     })
 })
