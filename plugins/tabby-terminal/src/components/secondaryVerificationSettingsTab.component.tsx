@@ -8,7 +8,7 @@ import {
 } from 'tabby-core'
 import {
     BUILTIN_OTP_RULE, BUILTIN_OTP_RULE_ID, SecondaryVerificationRule, VERIFICATION_CONNECTION_TYPES, VerificationAnswerSource, VerificationChannel, compilePrompt,
-    newRule, ruleIsScoped, rulesMatchingPrompt,
+    newRule, ruleScopeProblem, rulesMatchingPrompt,
 } from '../features/secondaryVerification/rules'
 import { formatOtpSecret, parseOtpSecret } from '../features/secondaryVerification/otp'
 import { SecondaryVerificationService } from '../features/secondaryVerification/service'
@@ -232,11 +232,13 @@ export function SecondaryVerificationSettingsTab (): JSX.Element {
                 <span class='tw:text-muted-foreground tw:text-sm'>{t('After the session starts or the login begins; later prompts are left to you')}</span>
             </div>
 
-            <Show when={!ruleIsScoped(rule())}>
+            <Show when={ruleScopeProblem(rule())}>{problem =>
                 <div class='alert alert-warning tw:col-span-full'>
-                    {t('This rule answers nothing until it names a host or picks profiles: any server or program can print the prompt and would be given the secret')}
+                    {problem() === 'broad-host'
+                        ? t('This rule answers nothing: "{host}" matches hosts anyone could set up. With * or ?, the host needs two dot-separated parts without them, such as *.example.com or 10.0.0.*, or pick profiles instead', { host: rule().host.trim() })
+                        : t('This rule answers nothing until it names a host or picks profiles: any server or program can print the prompt and would be given the secret')}
                 </div>
-            </Show>
+            }</Show>
 
             <Label>{t('Where')}</Label>
             <div class='tw:flex tw:flex-wrap tw:gap-4'>

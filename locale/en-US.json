@@ -1293,6 +1293,7 @@
   "This kind of tab cannot be opened here": "This kind of tab cannot be opened here",
   "This only works if the server permits empty passwords. Tabby will offer it on every connection.": "This only works if the server permits empty passwords. Tabby will offer it on every connection.",
   "This rule answers nothing until it names a host or picks profiles: any server or program can print the prompt and would be given the secret": "This rule answers nothing until it names a host or picks profiles: any server or program can print the prompt and would be given the secret",
+  "This rule answers nothing: \"{host}\" matches hosts anyone could set up. With * or ?, the host needs two dot-separated parts without them, such as *.example.com or 10.0.0.*, or pick profiles instead": "This rule answers nothing: \"{host}\" matches hosts anyone could set up. With * or ?, the host needs two dot-separated parts without them, such as *.example.com or 10.0.0.*, or pick profiles instead",
   "This server has no SFTP; files are browsed over SCP": "This server has no SFTP; files are browsed over SCP",
   "This shared folder is incomplete: it contains no group.": "This shared folder is incomplete: it contains no group.",
   "This tab cannot be moved to another window": "This tab cannot be moved to another window",

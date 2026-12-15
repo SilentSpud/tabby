@@ -80,4 +80,24 @@ describe('SecondaryVerificationSettingsTab', () => {
         await settle(10)
         expect(config.store.secondaryVerification.rules.map((r: any) => r.id)).toContain(BUILTIN_OTP_RULE_ID)
     })
+
+    it('explains why a rule with a broad host pattern answers nothing', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        mounted = mount(() => <SecondaryVerificationSettingsTab />, [], injector)
+        await settle(10)
+        button('New rule').click()
+        await settle(10)
+        expect(document.body.textContent).toContain('This rule answers nothing until it names a host or picks profiles')
+
+        const host = document.querySelector('input[aria-label="Host"]') as HTMLInputElement
+        input(host, '*.com')
+        await settle(10)
+        expect(config.store.secondaryVerification.rules[1].host).toBe('*.com')
+        expect(document.body.textContent).toContain('"*.com" matches hosts anyone could set up')
+
+        input(host, '*.example.com')
+        await settle(10)
+        expect(document.body.textContent).not.toContain('This rule answers nothing')
+    })
 })
