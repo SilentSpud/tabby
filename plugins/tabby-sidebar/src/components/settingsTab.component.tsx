@@ -18,14 +18,13 @@ import { SidebarPlusSnippetsService } from '../snippets.service'
  * setting under the switch of the feature it belongs to, so switching a feature
  * off takes its options away with it.
  */
-export type SettingsSection = 'general'|'profiles'|'search'|'ssh'|'snippets'
+export type SettingsSection = 'general'|'profiles'|'search'|'snippets'
 
 /** The tabs, in order, with their icons. */
 const SECTIONS: { id: SettingsSection, icon: string }[] = [
     { id: 'general', icon: 'nf-fa-sliders' },
     { id: 'profiles', icon: 'nf-fa-list' },
     { id: 'search', icon: 'nf-fa-magnifying_glass' },
-    { id: 'ssh', icon: 'nf-fa-network_wired' },
     { id: 'snippets', icon: 'nf-fa-code' },
 ]
 
@@ -75,7 +74,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         switch (id) {
             case 'profiles': return this.lblGroupProfiles
             case 'search': return this.lblSearch
-            case 'ssh': return this.lblGroupSsh
             case 'snippets': return 'Snippets'
             default: return this.lblGeneral
         }
@@ -117,7 +115,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblCompactRowsHint (): string { return this.i18n.t('Icons and the wrapping of long names are kept.') }
     get lblCompactRowsDesc (): string { return this.i18n.t('Shorter profile and folder rows, with a narrower indent.') }
     get lblGroupProfiles (): string { return this.i18n.t('Profile list') }
-    get lblGroupSsh (): string { return this.i18n.t('SSH connections') }
     get lblTunnels (): string { return this.i18n.t('Active tunnels') }
     get lblTunnelsHint (): string { return this.i18n.t('Mirrors the state of Tabby port forwarding.') }
     get lblTunnelsDesc (): string { return this.i18n.t('Port forwarding panel and badges on the profiles.') }
@@ -681,8 +678,9 @@ export function SidebarPlusSettingsTab (): JSX.Element {
 
             <Switch>
                 <Match when={c.section === 'general'}>
-                    <CardGroup ctrl={c} cards={['showSidebar']} />
+                    <CardGroup ctrl={c} cards={['showSidebar', 'hideTransfersMenu']} />
                     <CardGroup ctrl={c} title={c.lblAppearance} cards={['wrapNames', 'compactRows']} />
+                    <CardGroup ctrl={c} title={c.lblPanels} cards={['sessions', 'tunnels', 'transfers']} />
                 </Match>
                 <Match when={c.section === 'profiles'}>
                     <CardGroup ctrl={c} title={c.lblFolders} cards={['hideBuiltin', 'hideImportedSsh']} />
@@ -691,10 +689,6 @@ export function SidebarPlusSettingsTab (): JSX.Element {
                 </Match>
                 <Match when={c.section === 'search'}>
                     <CardGroup ctrl={c} cards={['filter']} />
-                </Match>
-                <Match when={c.section === 'ssh'}>
-                    <CardGroup ctrl={c} title={c.lblPanels} cards={['sessions', 'tunnels', 'transfers']} />
-                    <CardGroup ctrl={c} title={c.lblGeneral} cards={['hideTransfersMenu']} />
                 </Match>
                 <Match when={c.section === 'snippets'}>
                     <CardGroup ctrl={c} cards={['snippets']} />
