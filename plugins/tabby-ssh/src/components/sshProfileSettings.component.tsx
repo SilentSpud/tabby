@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import {
     Backend, Button, Checkbox, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NumberInput, NotificationsService,
-    PartialProfile, Platform, PlatformService, ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, ToggleGroup, TranslateService,
+    PartialProfile, PathInput, Platform, PlatformService, ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, ToggleGroup, TranslateService,
     VaultService, buttonVariants, cn, useService, useTranslate, _,
 } from 'tabby-core'
 import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings } from 'tabby-terminal'
@@ -553,7 +553,14 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                                 <div class='title'>{t('mosh-client path')}</div>
                                 <div class='description'>{t('Leave empty to look for mosh-client in PATH')}</div>
                             </div>
-                            {textInput('moshClient', 'mosh-client', 'tw:w-1/3')}
+                            <PathInput
+                                mode='file'
+                                class='tw:w-1/3'
+                                placeholder='mosh-client'
+                                aria-label={t('mosh-client path')}
+                                value={options().moshClient}
+                                onInput={value => update(o => { o.moshClient = value })}
+                            />
                         </div>
                     </Show>
                     {toggleLine('x11', t('X11 forwarding'))}

@@ -1,6 +1,6 @@
 import { Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, Input, InputGroup, Label, Nav, PlatformService, Toggle, useService, useTranslate, type ProfileSettingsProps } from 'tabby-core'
+import { Label, Nav, PathInput, Toggle, useService, useTranslate, type ProfileSettingsProps } from 'tabby-core'
 import { ColorSchemeSelector } from 'tabby-terminal'
 import { LocalProfile, UACService } from '../api'
 import { CommandLineEditor } from './commandLineEditor.component'
@@ -9,18 +9,10 @@ import { EnvironmentEditor } from './environmentEditor.component'
 /** Profile editor part for local shells (was `LocalProfileSettingsComponent`) */
 export function LocalProfileSettings (props: ProfileSettingsProps<LocalProfile>): JSX.Element {
     const t = useTranslate()
-    const platform = useService(PlatformService)
     const uac = useService(UACService, { optional: true })
     const [tab, setTab] = createSignal('general')
     const options = () => props.profile.options
     const updateOptions = (fn: (draft: LocalProfile['options']) => void) => props.update(p => fn(p.options))
-
-    const pickWorkingDirectory = async () => {
-        const cwd = await platform.pickDirectory()
-        if (cwd) {
-            updateOptions(o => { o.cwd = cwd })
-        }
-    }
 
     return <div class='local-profile-settings'>
         <Nav value={tab()} onChange={setTab}>
@@ -40,20 +32,13 @@ export function LocalProfileSettings (props: ProfileSettingsProps<LocalProfile>)
 
                 <div class='tw:mb-4'>
                     <Label class='tw:block tw:mb-1.5'>{t('Working directory')}</Label>
-                    <InputGroup>
-                        <Input
-                            type='text'
-                            placeholder='Home directory'
-                            value={options().cwd ?? ''}
-                            onInput={e => {
-                                const value = e.currentTarget.value
-                                updateOptions(o => { o.cwd = value || null })
-                            }}
-                        />
-                        <Button variant='secondary' onClick={pickWorkingDirectory}>
-                            <i class='nf nf-fa-folder_open' />
-                        </Button>
-                    </InputGroup>
+                    <PathInput
+                        mode='directory'
+                        placeholder='Home directory'
+                        aria-label={t('Working directory')}
+                        value={options().cwd}
+                        onInput={value => updateOptions(o => { o.cwd = value || null })}
+                    />
                 </div>
 
                 <div class='tw:mb-4'>

@@ -1,4 +1,4 @@
-import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, Backend, hostPath, resolveInsideBase, hostInfo, showContextMenu } from 'tabby-core'
+import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, type PickFileOptions, Backend, hostPath, resolveInsideBase, hostInfo, showContextMenu } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
@@ -295,8 +295,26 @@ export class TauriPlatformService extends PlatformService {
         window.addEventListener('unhandledrejection', event => handler(event.reason))
     }
 
-    async pickDirectory (title?: string, _buttonLabel?: string): Promise<string | null> {
-        const result = await openDialog({ title, directory: true, multiple: false })
+    async pickDirectory (title?: string, _buttonLabel?: string, defaultPath?: string): Promise<string | null> {
+        const result = await openDialog({ title, defaultPath, directory: true, multiple: false })
+        if (!result) {
+            return null
+        }
+        return Array.isArray(result) ? result[0] ?? null : result
+    }
+
+    canPickPaths (): boolean {
+        return true
+    }
+
+    async pickFile (options?: PickFileOptions): Promise<string | null> {
+        const result = await openDialog({
+            title: options?.title,
+            defaultPath: options?.defaultPath,
+            filters: options?.filters,
+            directory: false,
+            multiple: false,
+        })
         if (!result) {
             return null
         }
