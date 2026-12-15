@@ -3,6 +3,7 @@
  * a bastion's passcode, a second login) from the vault. The rules live in the config and hold
  * only references to vault entries, never the secrets.
  */
+import { MAX_PROMPT_LENGTH } from '../../promptLine'
 import { OTP_PROMPT_PATTERN } from './otp'
 
 /** Marks a translation key; tabby-core's `_`, kept local so the unit tests load this without the app */
@@ -84,9 +85,6 @@ export const BUILTIN_OTP_RULE: SecondaryVerificationRule = {
 }
 
 const DEFAULT_PORTS: Record<string, number> = { ssh: 22, telnet: 23 }
-
-/** Longer lines aren't a prompt */
-export const MAX_PROMPT_LENGTH = 1024
 
 export function newRule (id: string): SecondaryVerificationRule {
     return {

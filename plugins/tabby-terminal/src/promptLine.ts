@@ -1,4 +1,5 @@
-import { MAX_PROMPT_LENGTH } from './rules'
+/** Longer lines aren't a prompt */
+export const MAX_PROMPT_LENGTH = 1024
 
 const ALT_SCREEN_MODES = new Set(['1049', '1047', '47'])
 
@@ -27,8 +28,8 @@ const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)
 
 /**
  * The text of the line the cursor is on, as far as the output stream tells: what follows the last
- * CR or LF, without escape sequences. Mirrors tabby-auto-sudo-password's prompt matcher, so a
- * prompt's text that scrolled past (a `cat` of a file) is never the current line.
+ * CR or LF, without escape sequences. A prompt's text that scrolled past (a `cat` of a file) is
+ * never the current line.
  */
 export class CursorLine {
     private decoder = new TextDecoder()
@@ -71,5 +72,39 @@ export class CursorLine {
         this.decoder = new TextDecoder()
         this.raw = ''
         this.overlong = false
+    }
+}
+
+/**
+ * Matches a prompt on the cursor line, outside the alternate screen. Fires once per prompt: again
+ * only after a line break or `reset()` (call it on input).
+ */
+export class PromptLineMatcher<T> {
+    private line = new CursorLine()
+    private matched = false
+
+    /** `match` returns null for text that isn't a prompt */
+    constructor (private match: (text: string) => T|null) { }
+
+    get altScreen (): boolean {
+        return this.line.altScreen
+    }
+
+    push (data: Uint8Array): T|null {
+        if (data.includes(10) || data.includes(13)) {
+            this.matched = false
+        }
+        this.line.push(data)
+        const text = this.matched ? null : this.line.text()
+        const result = text ? this.match(text) : null
+        if (result !== null) {
+            this.matched = true
+        }
+        return result
+    }
+
+    reset (): void {
+        this.line.reset()
+        this.matched = false
     }
 }

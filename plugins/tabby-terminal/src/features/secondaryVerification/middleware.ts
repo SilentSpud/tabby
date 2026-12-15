@@ -1,5 +1,5 @@
 import { SessionMiddleware } from '../../api/middleware'
-import { CursorLine } from './cursorLine'
+import { CursorLine } from '../../promptLine'
 import { SecondaryVerificationRule, VerificationSession, VerificationTarget, promptMatches, windowMs } from './rules'
 
 /**

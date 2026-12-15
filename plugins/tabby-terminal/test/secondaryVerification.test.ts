@@ -4,7 +4,7 @@ import {
     BUILTIN_OTP_RULE, SecondaryVerificationRule, VerificationSession, VerificationTarget, globMatches, newRule, promptMatches, ruleMatchesTarget,
     rulesMatchingPrompt, targetForProfile,
 } from '../src/features/secondaryVerification/rules.ts'
-import { CursorLine } from '../src/features/secondaryVerification/cursorLine.ts'
+import { CursorLine, altScreenSwitch } from '../src/promptLine.ts'
 import { PROMPT_QUIET_DELAY, SecondaryVerificationMiddleware } from '../src/features/secondaryVerification/middleware.ts'
 
 const encode = (s: string) => new TextEncoder().encode(s)
@@ -113,6 +113,13 @@ test('the cursor line is what follows the last line break, without escapes', () 
     assert.equal(line.text(), 'Passcode:')
     line.push(new Uint8Array(10000).fill(0x41))
     assert.equal(line.text(), null)
+})
+
+test('altScreenSwitch', () => {
+    assert.equal(altScreenSwitch(encode('plain')), null)
+    assert.equal(altScreenSwitch(encode('\x1b[?1049h\x1b[H')), true)
+    assert.equal(altScreenSwitch(encode('\x1b[?1049h...\x1b[?1049l')), false)
+    assert.equal(altScreenSwitch(encode('\x1b[?25l\x1b[?2004h')), null)
 })
 
 function setup (rules: SecondaryVerificationRule[], options: { screen?: () => string|null|undefined, answer?: string|null } = {}) {
