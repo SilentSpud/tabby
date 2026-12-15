@@ -7,7 +7,7 @@ import {
 import './settingsTab.component.css'
 import './settingsNav.css'
 import { ConfirmModal } from './confirmModal.component'
-import { ReactiveController } from '../reactive'
+import { field } from './tree/state'
 import { SidebarSnippet } from '../configProvider'
 import { hostSupports } from '../hostCompat'
 import { SidebarPlusSnippetsService } from '../snippets.service'
@@ -28,11 +28,11 @@ const SECTIONS: { id: SettingsSection, icon: string }[] = [
 ]
 
 /**
- * The settings page's state and logic, as an Angular-free controller (see
- * src/reactive.ts); `SidebarPlusSettingsTab` below renders it.
+ * The settings page's state and logic; `SidebarPlusSettingsTab` below
+ * renders it. Its labels are `instant()` getters that track the language.
  */
 @Injectable()
-export class SidebarPlusSettingsTabComponent extends ReactiveController {
+export class SidebarPlusSettingsTabComponent {
     /**
      * The page to open on, set by whoever is about to open this tab and read
      * once here.
@@ -45,28 +45,73 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     static requestedSection: SettingsSection|null = null
 
     /** Which page of this tab is showing. Deliberately not persisted: a reading position, not a preference. */
-    section: SettingsSection = 'general'
+    private readonly page = field<SettingsSection>('general')
 
     readonly sections = SECTIONS
 
     /** The snippet open in the editor, `null` when the list is showing. A blank `id` means it is new. */
-    draft: SidebarSnippet|null = null
+    private readonly editing = field<SidebarSnippet|null>(null)
+
+    private readonly lang = field(0, () => false)
+    /** Bumped by this page's writes and by any config change: the plain store notifies nothing on its own */
+    private readonly rev = field(0, () => false)
+    private translate: { instant: (key: string, params?: Record<string, unknown>) => string }
 
     constructor (
         private config: ConfigService,
         private snippetsService: SidebarPlusSnippetsService,
         private modals: ModalService,
-        private translate: TranslateService,
+        translate: TranslateService,
     ) {
-        super()
+        this.translate = {
+            instant: (key, params) => {
+                this.lang()
+                return translate.instant(key, params as any)
+            },
+        }
         if (SidebarPlusSettingsTabComponent.requestedSection) {
-            this.section = SidebarPlusSettingsTabComponent.requestedSection
+            this.page.set(SidebarPlusSettingsTabComponent.requestedSection)
             SidebarPlusSettingsTabComponent.requestedSection = null
         }
     }
 
+    get section (): SettingsSection {
+        return this.page()
+    }
+
     setSection (section: SettingsSection): void {
-        this.section = section
+        this.page.set(section)
+    }
+
+    get draft (): SidebarSnippet|null {
+        return this.editing()
+    }
+
+    /** The editor's fields, written as a new draft */
+    editDraft (changes: Partial<SidebarSnippet>): void {
+        const draft = this.editing.peek()
+        if (draft) {
+            this.editing.set({ ...draft, ...changes })
+        }
+    }
+
+    /** The table loads after the switch: the labels read again */
+    languageChanged (): void {
+        this.lang.set(0)
+    }
+
+    configChanged (): void {
+        this.rev.set(0)
+    }
+
+    private get sp (): Record<string, any>|undefined {
+        this.rev()
+        return this.config.store.sidebarPlus
+    }
+
+    private async save (): Promise<void> {
+        this.rev.set(0)
+        await this.config.save()
     }
 
     sectionTitle (id: SettingsSection): string {
@@ -193,11 +238,13 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
 
     ////// SNIPPET LIBRARY //////
     get snippets (): SidebarSnippet[] {
+        this.rev()
         return this.snippetsService.library
     }
 
     /** What a deletion would take away, stated before it is done rather than discovered afterwards. */
     attachmentCount (snippet: SidebarSnippet): number {
+        this.rev()
         return this.snippetsService.attachmentCount(snippet)
     }
 
@@ -220,24 +267,27 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     }
 
     newSnippet (): void {
-        this.draft = { id: '', name: '', command: '' }
+        this.editing.set({ id: '', name: '', command: '' })
     }
 
     editSnippet (snippet: SidebarSnippet): void {
-        this.draft = { ...snippet }
+        this.editing.set({ ...snippet })
     }
 
     cancelEdit (): void {
-        this.draft = null
+        this.editing.set(null)
     }
 
     /** An edit changes the command everywhere it is attached — the page says so next to the button. */
     async saveDraft (): Promise<void> {
-        if (!this.draft) {
+        const draft = this.editing.peek()
+        if (!draft) {
             return
         }
-        if (await this.snippetsService.save(this.draft)) {
-            this.draft = null
+        const saved = await this.snippetsService.save(draft)
+        this.rev.set(0)
+        if (saved) {
+            this.editing.set(null)
         }
     }
 
@@ -261,18 +311,19 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
             return
         }
         await this.snippetsService.deleteFromLibrary(snippet)
-        if (this.draft?.id === snippet.id) {
-            this.draft = null
+        this.rev.set(0)
+        if (this.editing.peek()?.id === snippet.id) {
+            this.editing.set(null)
         }
     }
 
     get enabled (): boolean {
-        return this.config.store.sidebarPlus?.enabled ?? true
+        return this.sp?.enabled ?? true
     }
 
     async setEnabled (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.enabled = value
-        await this.config.save()
+        await this.save()
     }
 
     /**
@@ -285,7 +336,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      * for blocks that depend on nothing beyond the plugin itself.
      */
     blockOn (key: string, requires?: string): boolean {
-        return (this.config.store.sidebarPlus?.[key] ?? true) && this.hostHas(requires)
+        return (this.sp?.[key] ?? true) && this.hostHas(requires)
     }
 
     /** Whether the host still provides a precondition. No id means nothing to require. */
@@ -306,47 +357,47 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         // Nothing else to poke: the sidebar and the mount service both listen
         // to `config.changed$`, which is where the block is reconciled (an
         // active workspace dropped, a filter cleared).
-        await this.config.save()
+        await this.save()
     }
 
     get searchSplitSide (): string {
-        return this.config.store.sidebarPlus?.searchSplitSide ?? 'r'
+        return this.sp?.searchSplitSide ?? 'r'
     }
 
     async setSearchSplitSide (value: string): Promise<void> {
         this.config.store.sidebarPlus.searchSplitSide = ['r', 'l', 't', 'b'].includes(value) ? value : 'r'
-        await this.config.save()
+        await this.save()
     }
 
     get searchClearOnLaunch (): boolean {
-        return this.config.store.sidebarPlus?.searchClearOnLaunch ?? false
+        return this.sp?.searchClearOnLaunch ?? false
     }
 
     async setSearchClearOnLaunch (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.searchClearOnLaunch = value
-        await this.config.save()
+        await this.save()
     }
 
     get searchFuzzy (): boolean {
-        return this.config.store.sidebarPlus?.searchFuzzy ?? false
+        return this.sp?.searchFuzzy ?? false
     }
 
     async setSearchFuzzy (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.searchFuzzy = value
-        await this.config.save()
+        await this.save()
     }
 
     get workspaceSelectorMode (): string {
-        return this.config.store.sidebarPlus?.workspaceSelectorMode ?? 'tabs'
+        return this.sp?.workspaceSelectorMode ?? 'tabs'
     }
 
     async setWorkspaceSelectorMode (value: string): Promise<void> {
         this.config.store.sidebarPlus.workspaceSelectorMode = value
-        await this.config.save()
+        await this.save()
     }
 
     get hideNativeTransfersMenu (): boolean {
-        return this.config.store.sidebarPlus?.hideNativeTransfersMenu ?? true
+        return this.sp?.hideNativeTransfersMenu ?? true
     }
 
     /**
@@ -355,31 +406,31 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      */
     async setHideNativeTransfersMenu (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.hideNativeTransfersMenu = value
-        await this.config.save()
+        await this.save()
     }
 
     get hideBuiltinFolder (): boolean {
-        return this.config.store.sidebarPlus?.hideBuiltinFolder ?? false
+        return this.sp?.hideBuiltinFolder ?? false
     }
 
     async setHideBuiltinFolder (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.hideBuiltinFolder = value
-        await this.config.save()
+        await this.save()
     }
 
     get hideImportedSsh (): boolean {
-        return this.config.store.sidebarPlus?.hideImportedSsh ?? false
+        return this.sp?.hideImportedSsh ?? false
     }
 
     /** The tree rebuilds itself on `config.changed$`, nothing else to poke. */
     async setHideImportedSsh (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.hideImportedSsh = value
-        await this.config.save()
+        await this.save()
     }
 
     /** The three choices of the setting (#18), over two keys: wrapNames, then wrapNamesUnlimited. */
     get wrapMode (): 'off'|'two'|'all' {
-        const sp = this.config.store.sidebarPlus
+        const sp = this.sp
         if (!(sp?.wrapNames ?? false)) {
             return 'off'
         }
@@ -390,28 +441,28 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     async setWrapMode (value: string): Promise<void> {
         this.config.store.sidebarPlus.wrapNames = value === 'two' || value === 'all'
         this.config.store.sidebarPlus.wrapNamesUnlimited = value === 'all'
-        await this.config.save()
+        await this.save()
     }
 
     get compactRows (): boolean {
-        return this.config.store.sidebarPlus?.compactRows ?? false
+        return this.sp?.compactRows ?? false
     }
 
     /** Applied by the tree's host binding, like the wrap mode above. */
     async setCompactRows (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.compactRows = value
-        await this.config.save()
+        await this.save()
     }
 
     get pingIntervalSeconds (): number {
-        return Number(this.config.store.sidebarPlus?.pingIntervalSeconds ?? 0)
+        return Number(this.sp?.pingIntervalSeconds ?? 0)
     }
 
     /** Clamped to whole seconds and never negative; 0 is the documented "off". */
     async setPingIntervalSeconds (value: unknown): Promise<void> {
         const seconds = Math.max(0, Math.round(Number(value) || 0))
         this.config.store.sidebarPlus.pingIntervalSeconds = seconds
-        await this.config.save()
+        await this.save()
     }
 }
 
@@ -633,19 +684,19 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
                     <Input class='settings-field'
                         value={draft().name}
                         placeholder={c.lblNamePlaceholder}
-                        onInput={e => { draft().name = e.currentTarget.value; c.$changed() }} />
+                        onInput={e => c.editDraft({ name: e.currentTarget.value })} />
                 </FormLine>
                 <FormLine class='stacked' title={c.lblCommand}
                     description={<>{c.lblCommandUse} <code>{'{{nom}}'}</code> {c.lblCommandRequired} <code>{'{{nom=valeur}}'}</code> {c.lblCommandDefault}</>}>
                     <Textarea class='settings-field snippet-editor-command' rows='6'
                         value={draft().command}
                         placeholder='sudo systemctl restart nginx'
-                        onInput={e => { draft().command = e.currentTarget.value; c.$changed() }} />
+                        onInput={e => c.editDraft({ command: e.currentTarget.value })} />
                 </FormLine>
                 <div class='snippet-editor-actions'>
                     <Button onClick={() => c.saveDraft()}>{c.lblSave}</Button>
                     <Button variant='secondary' onClick={() => c.cancelEdit()}>{c.lblCancel}</Button>
-                    <Show when={c.w(draft()).id && c.attachmentCount(draft())}>
+                    <Show when={draft().id && c.attachmentCount(draft())}>
                         <div class='snippet-editor-warning'>{c.lblDraftWarning}</div>
                     </Show>
                 </div>
@@ -660,8 +711,8 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
  */
 export function SidebarPlusSettingsTab (): JSX.Element {
     const c = useInjector().instantiate(SidebarPlusSettingsTabComponent)
-    // The labels are `instant()` getters: re-read them when the language changes
-    useSubscription(useService(TranslateService).onLangChange, () => c.$changed())
+    useSubscription(useService(TranslateService).onLangChange, () => c.languageChanged())
+    useSubscription(useService(ConfigService).changed$, () => c.configChanged())
 
     return <div class='sidebar-plus-settings-page sidebar-plus-wide-page content-box'>
         <div class='sidebar-plus-settings'>
