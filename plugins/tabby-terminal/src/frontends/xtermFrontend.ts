@@ -1,4 +1,4 @@
-import { BehaviorSubject, Observable, Subject, filter, firstValueFrom, fromEvent, takeUntil } from 'rxjs'
+import { Observable, Subject, filter, fromEvent, takeUntil } from 'rxjs'
 import {
     ConfigService, Injector, deepEqual, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
@@ -20,18 +20,14 @@ import { UnicodeGraphemesAddon } from '../vendor/unicode-graphemes/UnicodeGraphe
 import { summarizeProgramStatus } from './programStatus'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
-import { generatePalette } from '../generatePalette'
 import { disposeWebglAddon } from './webglAddon'
 import { isWindowsIMESyntheticKeyDown } from './windowsIme'
 import { WebglRecoveryBudget } from './webglRecoveryBudget'
 import { XtermSnapshot, canSnapshot, captureSnapshot, flattenString, restoreSnapshot } from './xtermSnapshot'
 import { OutputScanner } from './outputScanner'
+import { FlowControl } from './flowControl'
+import { initialXtermOptions, unicodeWidthVersion, windowsPtyOptions, xtermConfigOptions, xtermFontSizeOptions, xtermTheme } from './xtermOptions'
 import './xterm.css'
-
-const COLOR_NAMES = [
-    'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
-    'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite',
-]
 
 // Fcitx5 applies Chinese punctuation during the browser's default text-input
 // processing. If xterm handles these keys on keydown, it calls preventDefault()
@@ -102,54 +98,6 @@ export interface UnloadStats {
     lastUnloadMs: number
     lastLoadMs: number
     snapshotSize: number
-}
-
-class FlowControl {
-    private blocked = false
-    private blocked$ = new BehaviorSubject<boolean>(false)
-    private pendingCallbacks = 0
-    private lowWatermark = 5
-    private highWatermark = 10
-    private bytesWritten = 0
-    private bytesThreshold = 1024 * 128
-    /** Writes waiting for the parser to catch up */
-    private waiting = 0
-
-    constructor (private xterm: () => Terminal) { }
-
-    async write (data: string) {
-        if (this.blocked) {
-            this.waiting++
-            await firstValueFrom(this.blocked$.pipe(filter(x => !x)))
-            this.waiting--
-        }
-        this.bytesWritten += data.length
-        if (this.bytesWritten > this.bytesThreshold) {
-            this.pendingCallbacks++
-            this.bytesWritten = 0
-            if (!this.blocked && this.pendingCallbacks > this.highWatermark) {
-                this.blocked = true
-                this.blocked$.next(true)
-            }
-            this.xterm().write(data, () => {
-                this.pendingCallbacks--
-                if (this.blocked && this.pendingCallbacks < this.lowWatermark) {
-                    this.blocked = false
-                    this.blocked$.next(false)
-                }
-            })
-        } else {
-            this.xterm().write(data)
-        }
-    }
-
-    /** Resolves once everything written so far has been parsed */
-    async drain (): Promise<void> {
-        while (this.blocked || this.waiting) {
-            await (this.blocked ? firstValueFrom(this.blocked$.pipe(filter(x => !x))) : Promise.resolve())
-        }
-        await new Promise<void>(resolve => this.xterm().write('', resolve))
-    }
 }
 
 /** @hidden */
@@ -319,19 +267,12 @@ export class XTermFrontend extends Frontend {
 
     /** Creates `xterm` with its addons and handlers, at the start and when an unloaded tab loads again */
     private createTerminal (cols?: number, rows?: number): void {
-        this.xterm = new Terminal({
-            // xterm rejects an undefined size (logging an error) rather than using its default
-            ...cols && rows ? { cols, rows } : {},
-            allowTransparency: true,
-            allowProposedApi: true,
-            overviewRuler: { width: 8 },
-            windowsPty: hostInfo.platform === 'win32' ? {
-                backend: this.configService.store.terminal.useConPTY ? 'conpty' : 'winpty',
-                buildNumber: this.configService.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
-                    ? WIN_BUILD_CONPTY_REFLOW_SUPPORTED
-                    : getWindows10Build(),
-            } : undefined,
-        })
+        this.xterm = new Terminal(initialXtermOptions(cols, rows, hostInfo.platform === 'win32' ? windowsPtyOptions(
+            this.configService.store.terminal.useConPTY,
+            isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED),
+            getWindows10Build(),
+            WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
+        ) : undefined))
         this.xtermCore = this.xterm['_core']
 
         // xterm.js#6054 does this in _keyDown itself. Keep the workaround at
@@ -912,28 +853,7 @@ export class XTermFrontend extends Frontend {
 
         scheme = scheme ?? appColorScheme
 
-        const theme: ITheme = {
-            foreground: scheme.foreground,
-            selectionBackground: scheme.selection ?? '#88888888',
-            selectionForeground: scheme.selectionForeground ?? undefined,
-            background: getXtermBackgroundColor(this.configService, this.themes, scheme),
-            cursor: scheme.cursor,
-            cursorAccent: scheme.cursorAccent,
-            overviewRulerBorder: '#00000000',
-        }
-
-        for (let i = 0; i < COLOR_NAMES.length; i++) {
-            theme[COLOR_NAMES[i]] = scheme.colors[i]
-        }
-
-        if (this.configService.store.terminal.paletteGenerate) {
-            theme.extendedAnsi = generatePalette(
-                scheme.colors,
-                scheme.background,
-                scheme.foreground,
-                this.configService.store.terminal.paletteHarmonious,
-            )
-        }
+        const theme = xtermTheme(scheme, getXtermBackgroundColor(this.configService, this.themes, scheme), this.configService.store.terminal)
 
         if (!deepEqual(this.configuredTheme, theme)) {
             this.xterm.options.theme = theme
@@ -982,20 +902,9 @@ export class XTermFrontend extends Frontend {
             }
         }
         this.applyUnicodeWidth()
-        this.xterm.options.cursorStyle = {
-            beam: 'bar',
-        }[config.terminal.cursor] || config.terminal.cursor
-        this.xterm.options.cursorBlink = config.terminal.cursorBlink
-        this.xterm.options.macOptionIsMeta = config.terminal.altIsMeta
-        if (this.hostApp.platform === Platform.macOS) {
-            this.xterm.options.rightClickSelectsWord = config.terminal.rightClickSelectsWord
+        for (const [key, value] of Object.entries(xtermConfigOptions(config.terminal, this.hostApp.platform))) {
+            (this.xterm.options as Record<string, unknown>)[key] = value
         }
-        this.xterm.options.scrollback = config.terminal.scrollbackLines
-        this.xterm.options.wordSeparator = config.terminal.wordSeparator
-        this.xterm.options.drawBoldTextInBrightColors = config.terminal.drawBoldTextInBrightColors
-        this.xterm.options.fontWeight = config.terminal.fontWeight
-        this.xterm.options.fontWeightBold = config.terminal.fontWeightBold
-        this.xterm.options.minimumContrastRatio = config.terminal.minimumContrastRatio
         this.configuredFontSize = config.terminal.fontSize
         this.configuredLinePadding = config.terminal.linePadding
         this.setFontSize()
@@ -1143,9 +1052,9 @@ export class XTermFrontend extends Frontend {
         if (this.unloaded?.phase === 'unloaded') {
             return
         }
-        const scale = Math.pow(1.1, this.zoom)
-        this.xterm.options.fontSize = this.configuredFontSize * scale
-        this.xterm.options.lineHeight = Math.max(1, (this.configuredFontSize + this.configuredLinePadding * 2) / this.configuredFontSize)
+        const { fontSize, lineHeight } = xtermFontSizeOptions(this.configuredFontSize, this.configuredLinePadding, this.zoom)
+        this.xterm.options.fontSize = fontSize
+        this.xterm.options.lineHeight = lineHeight
         this.resizeHandler()
     }
 
@@ -1598,9 +1507,8 @@ export class XTermFrontend extends Frontend {
         }
     }
 
-    /** Grapheme clusters by default; Unicode 11 widths for hosts that count the old way */
     private applyUnicodeWidth (): void {
-        const version = this.configService.store.terminal.unicodeWidth === '11' ? '11' : '15-graphemes'
+        const version = unicodeWidthVersion(this.configService.store.terminal)
         if (this.xterm.unicode.activeVersion !== version) {
             this.xterm.unicode.activeVersion = version
         }
