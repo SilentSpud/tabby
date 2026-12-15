@@ -1,5 +1,5 @@
 import { Injectable, Backend, Command, CommandContext, CommandLocation, CommandProvider, NotificationsService, TranslateService } from 'tabby-core'
-import { save } from '@tauri-apps/plugin-dialog'
+import { saveDialog } from './nativeDialog'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 /** @hidden */
@@ -29,7 +29,7 @@ export class TauriExportTerminalContextMenu extends CommandProvider {
                 if (!frontend) {
                     return
                 }
-                const filePath = await save({ defaultPath: 'terminal.txt' })
+                const filePath = await saveDialog({ defaultPath: 'terminal.txt' })
                 if (!filePath) {
                     return
                 }

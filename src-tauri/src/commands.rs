@@ -184,6 +184,12 @@ pub fn window_hide_to_tray<R: Runtime>(window: WebviewWindow<R>) -> bool {
     hides
 }
 
+/// A native dialog opened (`open`) or closed, so losing focus to it does not hide the window.
+#[tauri::command]
+pub fn window_native_dialog(open: bool) {
+    docking::set_native_dialog_open(open);
+}
+
 /// `DockingService.dock`: apply the docking settings from the config to this window.
 #[tauri::command]
 pub fn docking_dock<R: Runtime>(window: WebviewWindow<R>) -> Result<()> {

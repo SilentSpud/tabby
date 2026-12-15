@@ -1,6 +1,5 @@
 import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, type PickFileOptions, Backend, hostPath, resolveInsideBase, hostInfo, showContextMenu } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
-import { open as openDialog, save as saveDialog, message as messageDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { invoke } from '@tauri-apps/api/core'
 import { TauriHostAppService } from './hostApp.service'
@@ -8,6 +7,7 @@ import { TauriHostWindow } from './hostWindow.service'
 import { TauriShellIntegrationService } from './shellIntegration.service'
 import { tauriHost } from '../host'
 import { mapMessageBoxButtons, resolveMessageBoxResult } from '../messageBox'
+import { messageDialog, openDialog, saveDialog } from '../nativeDialog'
 
 const CHUNK_SIZE = 256 * 1024
 
