@@ -1,0 +1,157 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Subject } from 'rxjs'
+import { ConfigService, Injector, LogService, TranslateService } from 'tabby-core'
+import * as russh from './russh'
+import { SFTPSession } from './session/sftp'
+import { MAX_EDIT_SIZE, SFTPEditError, decodeText, readRemoteText, writeRemoteText } from './sftpEdit'
+import { SFTPFileEditorTabComponent } from './components/sftpFileEditorTab.component'
+
+/** An SFTP server keeping files in memory */
+function memorySftp (initial: Record<string, { data: Uint8Array, mode: number }>) {
+    const files = new Map(Object.entries(initial))
+    const stat = async (path: string) => {
+        const file = files.get(path)
+        if (!file) {
+            throw new Error('No such file')
+        }
+        return { type: russh.SFTPFileType.File, size: file.data.length, permissions: 0o100000 | file.mode, mtime: 0 }
+    }
+    const backend = {
+        closed$: new Subject<void>().asObservable(),
+        stat,
+        open: async (path: string, flags: number, permissions?: number) => {
+            if (flags & russh.OPEN_CREATE) {
+                files.set(path, { data: new Uint8Array(0), mode: permissions ?? 0o644 })
+            }
+            let position = 0
+            return {
+                read: async (n: number) => {
+                    const chunk = files.get(path)!.data.slice(position, position + n)
+                    position += chunk.length
+                    return chunk
+                },
+                writeAll: async (chunk: Uint8Array) => {
+                    const file = files.get(path)!
+                    const data = new Uint8Array(file.data.length + chunk.length)
+                    data.set(file.data)
+                    data.set(chunk, file.data.length)
+                    file.data = data
+                },
+                shutdown: async () => undefined,
+            }
+        },
+        chmod: async (path: string, mode: number) => { files.get(path)!.mode = mode & 0o7777 },
+        rename: async (from: string, to: string) => {
+            if (files.has(to)) {
+                throw new Error('Failure')
+            }
+            files.set(to, files.get(from)!)
+            files.delete(from)
+        },
+        removeFile: async (path: string) => { files.delete(path) },
+        readDirectory: async () => [],
+        readlink: async () => '',
+        removeDirectory: async () => undefined,
+        createDirectory: async () => undefined,
+    }
+    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() }
+    const injector = { get: (token: unknown) => token === LogService ? { create: () => logger } : null }
+    return { session: new SFTPSession(backend as any, injector as any), files }
+}
+
+const text = (s: string) => new TextEncoder().encode(s)
+
+describe('SFTP text editing helpers', () => {
+    it('reads a text file and writes it back with its permissions', async () => {
+        const { session, files } = memorySftp({ '/etc/app.conf': { data: text('a=1\n'), mode: 0o600 } })
+        expect(await readRemoteText(session, '/etc/app.conf', 4)).toBe('a=1\n')
+        await writeRemoteText(session, '/etc/app.conf', 'a=2\nb=3\n')
+        expect(new TextDecoder().decode(files.get('/etc/app.conf')!.data)).toBe('a=2\nb=3\n')
+        expect(files.get('/etc/app.conf')!.mode).toBe(0o600)
+        expect([...files.keys()]).toEqual(['/etc/app.conf'])
+    })
+
+    it('keeps a byte order mark', async () => {
+        const { session, files } = memorySftp({ '/f.txt': { data: new Uint8Array([0xef, 0xbb, 0xbf, 0x41]), mode: 0o644 } })
+        const content = await readRemoteText(session, '/f.txt', 4)
+        expect(content).toBe('﻿A')
+        await writeRemoteText(session, '/f.txt', content + 'B')
+        expect([...files.get('/f.txt')!.data]).toEqual([0xef, 0xbb, 0xbf, 0x41, 0x42])
+    })
+
+    it('refuses large files before and while reading them', async () => {
+        const big = new Uint8Array(MAX_EDIT_SIZE + 1).fill(0x61)
+        const { session } = memorySftp({ '/big.log': { data: big, mode: 0o644 } })
+        await expect(readRemoteText(session, '/big.log', big.length)).rejects.toMatchObject({ reason: 'too-large' })
+        // The listing said it was small, but it grew
+        await expect(readRemoteText(session, '/big.log', 10)).rejects.toMatchObject({ reason: 'too-large' })
+    })
+
+    it('refuses binary files', () => {
+        expect(() => decodeText('a.bin', new Uint8Array([0x41, 0x00, 0x42]))).toThrow(SFTPEditError)
+        expect(() => decodeText('a.bin', new Uint8Array([0xff, 0xfe, 0x41]))).toThrow(/not UTF-8/)
+        expect(decodeText('ok.txt', text('héllo'))).toBe('héllo')
+    })
+})
+
+describe('SFTP file editor tab', () => {
+    function editorTab (confirm: boolean, response = 0) {
+        const { session, files } = memorySftp({ '/srv/run.sh': { data: text('echo 1\n'), mode: 0o755 } })
+        const notifications = { notice: vi.fn(), error: vi.fn() }
+        const modals = { open: vi.fn(() => ({ result: Promise.resolve(confirm) })) }
+        const boxes: any[] = []
+        const platform = { showMessageBox: vi.fn(async (options: any) => { boxes.push(options); return { response } }) }
+        const injector = Injector.create([{ provide: ConfigService, useValue: { store: {} } }])
+        const tab = new SFTPFileEditorTabComponent(injector, modals as any, notifications as any, platform as any, new TranslateService())
+        Object.assign(tab, { sftp: session, path: '/srv/run.sh', savedContent: 'echo 1\n' })
+        tab.ngOnInit()
+        return { tab, files, notifications, modals, boxes }
+    }
+
+    it('has nothing to save until edited', async () => {
+        const { tab, notifications, modals } = editorTab(true)
+        expect(tab.dirty).toBe(false)
+        expect(tab.title).toBe('run.sh')
+        expect(await tab.save()).toBe(false)
+        expect(notifications.notice).toHaveBeenCalledWith('There are no changes to save')
+        expect(modals.open).not.toHaveBeenCalled()
+        expect(await tab.canClose()).toBe(true)
+    })
+
+    it('saves an edit after the diff is confirmed', async () => {
+        const { tab, files, modals } = editorTab(true)
+        tab.content = 'echo 2\n'
+        expect(tab.dirty).toBe(true)
+        expect(tab.title).toBe('● run.sh')
+        expect(await tab.save()).toBe(true)
+        expect((modals.open.mock.calls[0] as any[])[1]).toMatchObject({ original: 'echo 1\n', modified: 'echo 2\n', filename: 'run.sh' })
+        expect(new TextDecoder().decode(files.get('/srv/run.sh')!.data)).toBe('echo 2\n')
+        expect(files.get('/srv/run.sh')!.mode).toBe(0o755)
+        expect(tab.dirty).toBe(false)
+        expect(tab.title).toBe('run.sh')
+    })
+
+    it('writes nothing when the diff is cancelled', async () => {
+        const { tab, files } = editorTab(false)
+        tab.content = 'rm -rf /\n'
+        expect(await tab.save()).toBe(false)
+        expect(new TextDecoder().decode(files.get('/srv/run.sh')!.data)).toBe('echo 1\n')
+        expect(tab.dirty).toBe(true)
+    })
+
+    it('asks before closing with unsaved changes', async () => {
+        const discard = editorTab(true, 1)
+        discard.tab.content = 'x'
+        expect(await discard.tab.canClose()).toBe('confirmed')
+        expect(discard.boxes[0].buttons).toEqual(['Save', 'Discard', 'Cancel'])
+
+        const cancel = editorTab(true, 2)
+        cancel.tab.content = 'x'
+        expect(await cancel.tab.canClose()).toBe(false)
+
+        const save = editorTab(true, 0)
+        save.tab.content = 'echo 3\n'
+        expect(await save.tab.canClose()).toBe('confirmed')
+        expect(new TextDecoder().decode(save.files.get('/srv/run.sh')!.data)).toBe('echo 3\n')
+    })
+})

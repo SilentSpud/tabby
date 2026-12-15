@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional, Command, CommandContext, CommandLocation,
 import { SFTPSession, SFTPFile } from './session/sftp'
 import { SFTPContextMenuItemProvider } from './api'
 import { SFTPDeleteModal } from './components/sftpDeleteModal.component'
+import { SFTPEditorService } from './services/sftpEditor.service'
 
 
 /** @hidden */
@@ -12,6 +13,7 @@ export class CommonSFTPContextMenu extends CommandProvider {
         private modals: ModalService,
         private translate: TranslateService,
         private hostApp: HostAppService,
+        private editor: SFTPEditorService,
         @Optional() @Inject(SFTPContextMenuItemProvider) private legacyProviders: SFTPContextMenuItemProvider[]|null,
     ) {
         super()
@@ -50,6 +52,14 @@ export class CommonSFTPContextMenu extends CommandProvider {
         }
 
         if (!item.isDirectory) {
+            commands.push({
+                id: 'ssh:sftp-edit',
+                group: 'ssh:sftp-item',
+                weight: 10,
+                label: this.translate.instant('Edit in Tabby'),
+                locations: [CommandLocation.SFTPItemMenu],
+                run: async () => { void this.editor.edit(panel.sftp, item) },
+            })
             commands.push({
                 id: 'ssh:sftp-download',
                 group: 'ssh:sftp-item',

@@ -2,8 +2,9 @@ import { For, Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import {
-    Backend, Button, List, ListButton, NativeSelect, NumberInput, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toggle, iconClass, useTranslate,
+    Backend, Button, List, ListButton, NativeSelect, NumberInput, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Toggle, iconClass, useTranslate,
     useInjector, useSubscription, type TabViewProps,
+    CodeEditor, ModalService, NotificationsService, confirmDiff, useService,
 } from 'tabby-core'
 import { importElectronConfig } from './electronImportModal.component'
 import type { SettingsTabProvider } from '../api'
@@ -213,29 +214,66 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
 function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
     const t = useTranslate()
     const tab = props.tab
-    const [content, setContent] = createSignal(untrack(() => tab.readConfigFile()))
+    const modals = useService(ModalService)
+    const notifications = useService(NotificationsService)
+    const [saved, setSaved] = createSignal(untrack(() => tab.readConfigFile()))
+    const [content, setContent] = createSignal(untrack(saved))
     const [showDefaults, setShowDefaults] = createSignal(false)
+    const [saving, setSaving] = createSignal(false)
     const injector = useInjector()
     const electronImportAvailable = !!injector.get(Backend).config.readElectron
     const valid = () => isValidYAML(content())
-    // Was `onConfigChange` in the Angular constructor: reload when the config changes on disk or in the UI
-    useSubscription(tab.config.changed$, () => setContent(tab.readConfigFile()))
+    const dirty = () => content() !== saved()
+    // Reload when the config changes on disk or in the UI, unless there are edits to keep
+    useSubscription(tab.config.changed$, () => {
+        const next = tab.readConfigFile()
+        if (!dirty()) {
+            setContent(next)
+        }
+        setSaved(next)
+    })
+
+    const save = async () => {
+        const edited = content()
+        if (saving()) {
+            return
+        }
+        if (edited === saved()) {
+            notifications.notice(t('There are no changes to save'))
+            return
+        }
+        if (!isValidYAML(edited)) {
+            notifications.error(t('Invalid syntax'))
+            return
+        }
+        setSaving(true)
+        try {
+            if (await confirmDiff(modals, { title: t('Save the config file?'), original: saved(), modified: edited, language: 'yaml' })) {
+                await tab.saveConfigFile(edited)
+                setSaved(edited)
+            }
+        } finally {
+            setSaving(false)
+        }
+    }
 
     return <div class='tw:flex tw:flex-col tw:w-full tw:h-full'>
-        <div class='tw:h-full tw:flex'>
+        <div class='tw:h-full tw:flex tw:min-h-0 tw:gap-4'>
             <div class='tw:w-full tw:flex tw:flex-col'>
                 <SettingsHeading>{t('Config file')}</SettingsHeading>
-                <Textarea
-                    class='tw:h-full'
+                <CodeEditor
+                    class='tw:grow'
                     data-testid='config-file'
+                    language='yaml'
                     value={content()}
-                    onInput={e => setContent(e.currentTarget.value)}
+                    onChange={setContent}
+                    onSave={() => void save()}
                 />
             </div>
             <Show when={showDefaults()}>
                 <div class='tw:w-full tw:flex tw:flex-col'>
                     <SettingsHeading>{t('Defaults')}</SettingsHeading>
-                    <Textarea class='tw:h-full' value={tab.configDefaults} readonly />
+                    <CodeEditor class='tw:grow' language='yaml' value={tab.configDefaults} readOnly />
                 </div>
             </Show>
         </div>
@@ -246,10 +284,17 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
                     <span>{t('Invalid syntax')}</span>
                 </Button>
             }>
-                <Button data-testid='save-config-file' onClick={() => tab.saveConfigFile(content())}>
-                    <i class='nf nf-fa-check' />
-                    <span>{t('Save and apply')}</span>
-                </Button>
+                {/* A disabled button takes no pointer events, so the click lands here and explains why */}
+                <span data-testid='save-config-file-wrapper' onClick={() => {
+                    if (!dirty()) {
+                        void save()
+                    }
+                }}>
+                    <Button data-testid='save-config-file' disabled={!dirty() || saving()} onClick={() => void save()}>
+                        <i class='nf nf-fa-check' />
+                        <span>{t('Save and apply')}</span>
+                    </Button>
+                </span>
             </Show>
             <Show when={electronImportAvailable}>
                 <Button variant='secondary' class='tw:ms-4' onClick={() => void importElectronConfig(injector)}>
