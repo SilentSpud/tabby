@@ -519,6 +519,7 @@ mod win {
                 killer: None,
                 control: Some(Control::new(Box::new(down))),
                 on_host: false,
+                conpty: Some(crate::conpty::Kind::System),
                 reader: Box::new(output),
                 writer: Box::new(input),
                 wait: Box::new(move || {

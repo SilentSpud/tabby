@@ -504,18 +504,32 @@ pub fn choose_for_spawn(requested: bool, base: Option<&Path>) -> Option<LockedIn
     choice
 }
 
+/// The ConPTY a terminal runs on, as `pty_spawn` reports it: xterm only reflows on the bundled one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    System,
+    Bundled,
+}
+
 /// The pty system for a terminal: the DLL in `dir` from [`choose_for_spawn`], else the system's.
-pub fn pty_system(dir: Option<&Path>) -> Box<dyn portable_pty::PtySystem + Send> {
+/// The kind is `None` off Windows.
+pub fn pty_system(dir: Option<&Path>) -> (Box<dyn portable_pty::PtySystem + Send>, Option<Kind>) {
     #[cfg(windows)]
-    if let Some(dir) = dir {
-        match crate::conpty_sys::DllPtySystem::load(&dir.join(DLL)) {
-            Ok(system) => return Box::new(system),
-            Err(e) => fall_back_once(&format!("loading it failed: {e}")),
+    {
+        if let Some(dir) = dir {
+            match crate::conpty_sys::DllPtySystem::load(&dir.join(DLL)) {
+                Ok(system) => return (Box::new(system), Some(Kind::Bundled)),
+                Err(e) => fall_back_once(&format!("loading it failed: {e}")),
+            }
         }
+        (portable_pty::native_pty_system(), Some(Kind::System))
     }
     #[cfg(not(windows))]
-    let _ = dir;
-    portable_pty::native_pty_system()
+    {
+        let _ = dir;
+        (portable_pty::native_pty_system(), None)
+    }
 }
 
 /// Logs the first fallback to the system ConPTY only: every terminal would repeat it.
@@ -736,6 +750,18 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         assert!(choose_for_spawn(true, Some(tmp.path())).is_none());
         assert!(choose_for_spawn(false, Some(tmp.path())).is_none());
+    }
+
+    #[test]
+    fn reports_the_conpty_it_loaded() {
+        let expected = cfg!(windows).then_some(Kind::System);
+        assert_eq!(pty_system(None).1, expected);
+        // A DLL that doesn't load falls back to the system ConPTY, and says so.
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(DLL), b"not a dll").unwrap();
+        assert_eq!(pty_system(Some(tmp.path())).1, expected);
+        assert_eq!(serde_json::to_value(Kind::Bundled).unwrap(), "bundled");
+        assert_eq!(serde_json::to_value(Kind::System).unwrap(), "system");
     }
 
     #[test]

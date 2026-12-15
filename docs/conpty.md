@@ -41,7 +41,8 @@ sideload a `conpty.dll` found by bare name in the exe folder or on the DLL searc
 implements portable-pty's `PtySystem` for it (`crates/tabby-pty/src/conpty_sys.rs`); portable-pty itself is not patched.
 
 If the files are missing or don't verify, or the DLL fails to load, the terminal uses the system ConPTY and the
-first fallback is logged. If creating the terminal fails on the downloaded ConPTY, the local shell and mosh retry
+first fallback is logged. `pty_spawn` returns the one it used (`conpty: "bundled"` or `"system"`), which sets xterm's
+`windowsPty`: xterm reflows wrapped lines only on the bundled one. If creating the terminal fails on the downloaded ConPTY, the local shell and mosh retry
 with the system one. Terminals run as administrator always use the system ConPTY, and so does every terminal when
 Tabby itself runs as administrator: an elevated process must not load a DLL from a folder the unelevated user can write
 to.

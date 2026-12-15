@@ -16,12 +16,13 @@ fn pty(registry: &StreamRegistry, id: u32) -> Result<Arc<PtyStream>> {
     registry.get_as::<PtyStream>(id)
 }
 
-/// `pty_spawn({command, args, cwd, env, cols, rows, useConptyDll, elevated, onData, onEvent}) -> {id, pid}`.
+/// `pty_spawn({command, args, cwd, env, cols, rows, useConptyDll, elevated, onData, onEvent}) -> {id, pid, conpty?}`.
 ///
 /// `env` is the complete environment of the new process; omit it to inherit the app's.
 /// `useConptyDll` (Windows) uses the downloaded ConPTY when it is installed, else the system's.
 /// `elevated` (Windows) runs it as administrator, after the UAC prompt, always on the system's,
-/// as does every terminal of an elevated Tabby.
+/// as does every terminal of an elevated Tabby. `conpty` (Windows) is the one used: `"bundled"`
+/// or `"system"`.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn pty_spawn<R: Runtime>(
@@ -63,6 +64,7 @@ pub async fn pty_spawn<R: Runtime>(
         Ok(Spawned {
             id,
             pid: stream.pid(),
+            conpty: stream.conpty(),
         })
     })
     .await

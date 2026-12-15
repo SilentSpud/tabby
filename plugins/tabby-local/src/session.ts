@@ -35,6 +35,8 @@ export class Session extends BaseSession {
     private bootstrapData: BootstrapData
     private backend: Backend
     private ptySubscriptions: Subscription[] = []
+    /** Windows: the ConPTY the shell was spawned on, unknown for a restored one */
+    conpty?: PtyStream['conpty']
 
     constructor (
         injector: Injector,
@@ -138,6 +140,7 @@ export class Session extends BaseSession {
         }
 
         this.pty = pty
+        this.conpty = pty.conpty
 
         // Give the shell a moment to start before asking for its cwd
         setTimeout(async () => {
