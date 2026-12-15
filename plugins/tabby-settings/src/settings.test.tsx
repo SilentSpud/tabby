@@ -5,7 +5,7 @@ import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
     AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
-    bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
+    bootstrapPlugins, serializeConfig, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
 import { builtinPlugins } from '../../../frontend/src/builtins'
@@ -682,14 +682,29 @@ describe('config sync', () => {
     })
 
     /** A config folder in memory, for the sync base file */
+    let fileTick = 0
+    const mtimes = new Map<string, number>()
+    const fileReads: string[] = []
     function fakeConfigDir (injector: Injector, files = new Map<string, string>()): Map<string, string> {
         const backend = injector.get(Backend)
         backend.config = { ...backend.config, dir: async () => '/cfg' }
         backend.fs = {
             ...backend.fs,
             exists: async (path: string) => files.has(path),
-            readTextFile: async (path: string) => files.get(path)!,
-            writeFile: async (path: string, data: Uint8Array|string) => { files.set(path, String(data)) },
+            stat: async (path: string) => {
+                if (!files.has(path)) {
+                    throw new Error('not found')
+                }
+                return { isFile: true, isDirectory: false, isSymlink: false, size: files.get(path)!.length, mode: 0o600, mtime: mtimes.get(path)! }
+            },
+            readTextFile: async (path: string) => {
+                fileReads.push(path)
+                return files.get(path)!
+            },
+            writeFile: async (path: string, data: Uint8Array|string) => {
+                files.set(path, String(data))
+                mtimes.set(path, ++fileTick)
+            },
             remove: async (path: string) => { files.delete(path) },
         }
         return files
@@ -948,6 +963,110 @@ describe('config sync', () => {
         expect(server.settingPatches()).toHaveLength(0)
         expect(server.patches()).toHaveLength(2)
         expect(files.has('/cfg/config.sync-base.yaml')).toBe(true)
+    })
+
+    /** Counts the keychain reads, then lets time pass */
+    function countKeychainReads (injector: Injector): { reads: () => number } {
+        const keychain = injector.get(Backend).keychain
+        let reads = 0
+        injector.get(Backend).keychain = { ...keychain, get: async (service, account) => { reads++; return keychain.get(service, account) } }
+        return { reads: () => reads }
+    }
+
+    it('reads no keychain on config saves without sync set up', async () => {
+        const injector = await boot('enableWelcomeTab: false\n', [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector)
+        const { reads } = countKeychainReads(injector)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        try {
+            const config = injector.get(ConfigService)
+            for (let i = 0; i < 5; i++) {
+                config.store.terminal.fontSize = 10 + i
+                await config.save()
+            }
+            await vi.advanceTimersByTimeAsync(5000)
+            expect(reads()).toBe(0)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('uploads a burst of saves once, and reads the keychain at most every 30 s', async () => {
+        const { injector, server, sync } = await startSyncing()
+        const items = fakeKeychain(injector)
+        const config = injector.get(ConfigService)
+        await sync.setToken('t0k')
+        const { reads } = countKeychainReads(injector)
+        config.store.configSync.auto = true
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+            for (let i = 0; i < 5; i++) {
+                config.store.terminal.fontSize = 20 + i
+                await config.save()
+                await vi.advanceTimersByTimeAsync(200)
+            }
+            expect(server.settingPatches()).toHaveLength(0)
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 24 } }]])
+            expect(reads()).toBe(0)
+
+            // Another window clears the token: seen once the throttle runs out
+            items.clear()
+            await vi.advanceTimersByTimeAsync(30000)
+            config.store.terminal.fontSize = 30
+            await config.save()
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(reads()).toBe(1)
+            expect(sync.isEnabled()).toBe(false)
+            expect(server.settingPatches()).toHaveLength(1)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('uploads nothing more after writing a merge into the config', async () => {
+        const { injector, server, sync } = await startSyncing([], `${syncedConfig.replace('auto: false', 'auto: true')}`)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        try {
+            editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+            const doUpload = vi.spyOn(sync as any, 'doUpload')
+            await sync.download()
+            expect(storedConfig().appearance.theme).toBe('light')
+            const calls = server.calls.length
+            await vi.advanceTimersByTimeAsync(5000)
+            await (sync as any).enqueue(async () => null)
+            expect(server.calls).toHaveLength(calls)
+            expect(doUpload).not.toHaveBeenCalled()
+            // A local edit still goes up
+            await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 15 } }]])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('reads the base file again only when it changed, and the config not at all', async () => {
+        const { injector, files, sync } = await startSyncing()
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        const loadConfig = vi.spyOn(injector.get(PlatformService), 'loadConfig')
+        fileReads.length = 0
+        expect(await sync.upload()).toBe(true)
+        expect(await sync.upload()).toBe(true)
+        expect(fileReads).toEqual([])
+        expect(loadConfig).not.toHaveBeenCalled()
+
+        // Another window's sync
+        const path = '/cfg/config.sync-base.yaml'
+        const stored = yaml.load(files.get(path)!) as any
+        stored.document.terminal.fontSize = 99
+        files.set(path, serializeConfig(stored))
+        mtimes.set(path, ++fileTick)
+        expect(await sync.upload()).toBe(true)
+        expect(fileReads).toEqual([path])
     })
 
     it('diffs against the base another window left', async () => {
