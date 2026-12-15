@@ -41,6 +41,8 @@ export { PromptModal, PromptModal as PromptModalComponent } from '../components/
 export type { PromptModalProps, PromptResult } from '../components/promptModal.component.tsx'
 export { SelectorModal, SelectorModal as SelectorModalComponent, filterSelectorOptions } from '../components/selectorModal.component.tsx'
 export type { SelectorModalProps } from '../components/selectorModal.component.tsx'
+export { PathInput } from '../components/pathInput.component'
+export type { PathInputProps } from '../components/pathInput.component'
 export { ProfileIcon, ProfileIcon as ProfileIconComponent } from '../components/profileIcon.component'
 export type { ProfileIconProps } from '../components/profileIcon.component'
 export { APP_ROOT_SLOT, AppChromeService } from './appRoot'
