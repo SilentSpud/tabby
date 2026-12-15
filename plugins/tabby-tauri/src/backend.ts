@@ -4,7 +4,7 @@
  */
 import { AsyncSubject, Observable, Subject } from 'rxjs'
 import {
-    AppInfo, Backend, BackendError, BackendStream, ChildProcessInfo, ConfigAPI, DetectedShell, DirEntry, EnvVarsOptions,
+    AppInfo, Backend, BackendError, BackendStream, ChildProcessInfo, ConfigAPI, ConptyAPI, ConptyProgress, ConptyStatus, DetectedShell, DirEntry, EnvVarsOptions,
     FileStat, FsAPI, HttpAPI, HttpRequestOptions, HttpResponse, InstalledPluginInfo, KeychainAPI, MkdirOptions, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
     ProcessAPI, PtySpawnOptions, PtyStream, ReadFileOptions, SerialOpenOptions, SerialPortInfo, SpawnDetachedOptions,
     StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, TcpListenOptions, TcpListener, VaultBiometricAPI,
@@ -472,6 +472,17 @@ class TauriVaultBiometricAPI implements VaultBiometricAPI {
     async endSession (): Promise<void> { await call(this.ipc, 'vault_session_end') }
 }
 
+class TauriConptyAPI implements ConptyAPI {
+    constructor (private ipc: TauriIPC) { }
+
+    status (): Promise<ConptyStatus> { return call(this.ipc, 'conpty_status') }
+    install (onProgress?: (progress: ConptyProgress) => void): Promise<ConptyStatus> {
+        const channel = new this.ipc.Channel<ConptyProgress>(progress => onProgress?.(progress))
+        return call(this.ipc, 'conpty_install', { onProgress: channel })
+    }
+    remove (): Promise<{ pendingRestart: boolean }> { return call(this.ipc, 'conpty_remove') }
+}
+
 class TauriSystemAPI implements SystemAPI {
     private osInfoCache: Promise<OSInfo>|null = null
     private appInfoCache: Promise<AppInfo>|null = null
@@ -601,6 +612,7 @@ export class TauriBackend extends Backend {
         this.plugins = new TauriPluginsAPI(ipc)
         this.http = new TauriHttpAPI(ipc)
         this.vaultBiometric = new TauriVaultBiometricAPI(ipc)
+        this.conpty = new TauriConptyAPI(ipc)
     }
 
     /** Invokes any command with `BackendError` mapping (for window_* / docking_* helpers) */

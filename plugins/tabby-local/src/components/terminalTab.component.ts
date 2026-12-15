@@ -24,7 +24,8 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
 
         this.logger = this.log.create('terminalTab')
 
-        const isConPTY = isWindowsBuild(WIN_BUILD_CONPTY_SUPPORTED) && this.config.store.terminal.useConPTY
+        // Every local terminal runs on a ConPTY (there is no winpty); `useConPTY` only picks which
+        const isConPTY = isWindowsBuild(WIN_BUILD_CONPTY_SUPPORTED)
 
         this.subscribeUntilDestroyed(this.hotkeys.hotkey$, hotkey => {
             if (!this.hasFocus) {

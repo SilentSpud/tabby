@@ -89,7 +89,7 @@ export interface PtySpawnOptions {
     env: Record<string, string>
     cols: number
     rows: number
-    /** Windows: use the ConPTY DLL bundled with the app instead of the system one */
+    /** Windows: use the downloaded ConPTY (`Backend.conpty`) when installed, else the system one */
     useConptyDll?: boolean
     /** Windows: run as administrator, after the UAC prompt */
     elevated?: boolean
@@ -273,6 +273,37 @@ export interface VaultBiometricAPI {
     encrypt (content: object, previous: object|null): Promise<any>
     /** `vault_session_end()` */
     endSession (): Promise<void>
+}
+
+/** The newer ConPTY from Windows Terminal, downloaded on demand; see docs/conpty.md */
+export interface ConptyStatus {
+    /** Windows on x64 or arm64 */
+    supported: boolean
+    installed: boolean
+    /** The pinned package version */
+    version: string
+    /** The per-user install directory, once installed */
+    path: string|null
+    /** Another version is downloaded: the user agreed to a download before */
+    previous: boolean
+    /** Bytes `install()` downloads */
+    downloadSize: number
+    /** The package URL (nuget.org) */
+    source: string
+}
+
+export interface ConptyProgress {
+    received: number
+    total: number
+}
+
+export interface ConptyAPI {
+    /** `conpty_status()`, no network; also drops other versions */
+    status (): Promise<ConptyStatus>
+    /** `conpty_install({onProgress})`: downloads and verifies the pinned package, unless already installed */
+    install (onProgress?: (progress: ConptyProgress) => void): Promise<ConptyStatus>
+    /** `conpty_remove()`: `pendingRestart` when files in use go on the next start */
+    remove (): Promise<{ pendingRestart: boolean }>
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -534,6 +565,8 @@ export abstract class Backend {
     http: HttpAPI = fetchHttpAPI
     /** Only where the OS can gate a key behind a biometric prompt (the desktop app) */
     vaultBiometric?: VaultBiometricAPI
+    /** Only in the desktop app; its commands fail outside Windows */
+    conpty?: ConptyAPI
 }
 
 /** Thrown by backends for capabilities they don't have (e.g. serial ports in the browser) */

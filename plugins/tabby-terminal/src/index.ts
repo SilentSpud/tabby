@@ -3,7 +3,7 @@
  * frontend, terminal decorators and settings, as a `definePlugin()` module
  * (was the Angular `TerminalModule`).
  */
-import corePlugin, { AppService, BaseTabComponent, ConfigService, ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider, SplitTabComponent, definePlugin } from 'tabby-core'
+import corePlugin, { AppService, BOOTSTRAP_DATA, BaseTabComponent, type BootstrapData, ConfigService, ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider, SplitTabComponent, definePlugin } from 'tabby-core'
 import { ConfigSyncPartProvider, SettingsTabProvider } from 'tabby-settings'
 import { HighlightingSyncPartProvider } from './highlightSync'
 
@@ -22,6 +22,7 @@ import { SecondaryVerificationDecorator } from './features/secondaryVerification
 import { TerminalConfigProvider } from './config'
 import { TerminalHotkeyProvider } from './hotkeys'
 import { TerminalCommandProvider } from './commands'
+import { BundledConptyService } from './services/bundledConpty.service'
 
 import { Frontend } from './frontends/frontend'
 import { XTermFrontend, XTermWebGLFrontend } from './frontends/xtermFrontend'
@@ -63,6 +64,11 @@ export const terminalPlugin = definePlugin({
     bootstrap (injector) {
         const app = injector.get(AppService)
         const config = injector.get(ConfigService)
+        config.ready$.subscribe(() => {
+            if (injector.get<BootstrapData>(BOOTSTRAP_DATA).isMainWindow) {
+                void injector.get(BundledConptyService).ensureCurrent()
+            }
+        })
         app.tabsRecovered$.subscribe(() => {
             if (!config.store.recoverTabsConnect) {
                 return
@@ -104,6 +110,7 @@ export * from './api/middleware'
 export * from './session'
 export { MultifocusService } from './services/multifocus.service'
 export { HighlightRulesService } from './services/highlightRules.service'
+export { BundledConptyService } from './services/bundledConpty.service'
 export { DefaultColorSchemes }
 export { SecondaryVerificationService } from './features/secondaryVerification/service'
 export type { VerificationAnswer } from './features/secondaryVerification/service'
