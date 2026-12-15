@@ -147,6 +147,3 @@ export function SerialProfileSettings (props: ProfileSettingsProps<SerialProfile
         </Nav>
     </div>
 }
-
-/** @deprecated Angular-era name */
-export const SerialProfileSettingsComponent = SerialProfileSettings

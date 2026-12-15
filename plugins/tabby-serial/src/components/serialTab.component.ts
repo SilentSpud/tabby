@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, Platform, SelectorService, TabView, Version } from 'tabby-core'
+import { _, Injectable, Injector, SelectorService, TabView, Version } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, SerialProfile } from '../api'
 import { selectBaudRate } from '../baudRate'
@@ -20,7 +20,6 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     get baudRate (): number|null { this.baudVersion.track(); return this.profile.options.baudrate }
 
     session: SerialSession|null = null
-    Platform = Platform
 
     constructor (
         injector: Injector,
