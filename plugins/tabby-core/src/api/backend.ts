@@ -145,6 +145,39 @@ export interface TcpConnection extends BackendStream {
     readonly remotePort?: number
 }
 
+export interface WebSocketConnectOptions {
+    /** `ws://` or `wss://` */
+    url: string
+    protocols?: string[]
+    /** Extra handshake headers, in order */
+    headers?: [string, string][]
+    /** Accept a `wss` certificate that doesn't verify (self-signed) */
+    acceptInvalidCertificates?: boolean
+    timeoutMs?: number
+    /** Protocol-level pings while connected; 0 or absent sends none */
+    pingIntervalMs?: number
+}
+
+/** How a [[WebSocketConnection]] ended: the peer's close frame, or `error` */
+export interface WebSocketClose {
+    code?: number
+    reason?: string
+    error?: string
+}
+
+/** A WebSocket's messages: text messages as strings, binary ones as bytes */
+export interface WebSocketConnection {
+    /** The subprotocol the server chose, `''` for none */
+    readonly protocol: string
+    /** Completes once the connection is gone */
+    readonly message$: Observable<string|Uint8Array>
+    /** Fires once, when the connection is gone */
+    readonly closed$: Observable<WebSocketClose>
+    /** A string goes as a text message, bytes as a binary one */
+    send (data: string|Uint8Array): Promise<void>
+    close (code?: number, reason?: string): Promise<void>
+}
+
 /**
  * An incoming connection on a [[TcpListener]]. It becomes a stream once accepted
  * (`tcp_accept({pendingId,onData,onEvent}) -> {id}`) or is dropped by `tcp_reject(pendingId)`.
@@ -216,6 +249,12 @@ export interface StreamsAPI {
 
     /** `serial_open({...,onData,onEvent}) -> {id}` */
     openSerial (options: SerialOpenOptions): Promise<BackendStream>
+
+    /**
+     * `ws_connect({url,protocols,headers,...,onData,onEvent}) -> {id,protocol}`. Absent where the
+     * page's own `WebSocket` is the only way out (Tabby Web), which can't send headers or pings
+     */
+    openWebSocket? (options: WebSocketConnectOptions): Promise<WebSocketConnection>
 }
 
 // ---------------------------------------------------------------------------------------------

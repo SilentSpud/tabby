@@ -22,7 +22,7 @@ function handler (response: number, checkbox = false) {
     const openNewTabForProfile = vi.fn()
     const prod = { type: 'ssh', name: 'Prod', options: {} }
     const recent = { type: 'ssh', name: 'Recent box', options: {} }
-    self.profiles = { getProviders: () => [provider], openNewTabForProfile, getProfiles: async () => [prod], getRecentProfiles: () => [recent] }
+    self.profiles = { getProviders: () => [provider], quickConnectWith: (p: any, q: string) => p.quickConnect(q), openNewTabForProfile, getProfiles: async () => [prod], getRecentProfiles: () => [recent] }
     self.hostWindow = { bringToFront: vi.fn() }
     return { self: self as ProfileCLIHandler, prompts, openNewTabForProfile, config, prod, recent }
 }

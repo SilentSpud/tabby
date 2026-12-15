@@ -33,9 +33,12 @@ pub fn page_csp(settings: &Settings, nonce: &str) -> String {
 
 /// The Tabby app in the terminal iframe (`/terminal`, `/tabby-app/`): what its build needs, and nothing it
 /// doesn't. Adjust it here; docs/DEPLOYMENT.md ("Content Security Policy") lists each source's reason.
-/// It makes no requests of its own beyond its files: config and sockets go through the bridge in the page.
+/// Config and gateway sockets go through the bridge in the page; the app's own requests are its files and the
+/// WebSocket profiles' sockets.
 pub fn terminal_csp(settings: &Settings) -> String {
     let ancestors = settings.app_origin.as_ref().map_or("'self'", |o| o.site.as_str());
+    // WebSocket terminal profiles connect from the app itself, to the same places the page may open gateways
+    let connect = format!("'self' {}", settings.csp_gateway_sources);
     [
         ("default-src", "'self'"),
         // xterm's image addon decodes sixel with inline WebAssembly
@@ -46,7 +49,7 @@ pub fn terminal_csp(settings: &Settings) -> String {
         ("img-src", "'self' data: blob:"),
         ("font-src", "'self' data:"),
         ("media-src", "'self' data: blob:"),
-        ("connect-src", "'self'"),
+        ("connect-src", connect.as_str()),
         ("object-src", "'none'"),
         ("base-uri", "'self'"),
         ("form-action", "'none'"),

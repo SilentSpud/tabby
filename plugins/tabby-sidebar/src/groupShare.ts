@@ -235,6 +235,12 @@ const PROFILE_OPTION_WHITELISTS: Record<string, readonly string[]> = {
         'rtscts', 'xon', 'xoff', 'xany', 'slowSend', 'input',
         'inputMode', 'inputNewlines', 'outputMode', 'outputNewlines',
     ],
+    // No `headers` (free-form, may hold a token) and no `acceptInvalidCertificates` (a share must
+    // not switch off the recipient's certificate checks)
+    websocket: [
+        'url', 'mode', 'subprotocol', 'inputFrames', 'auth', 'authParam', 'pingInterval', 'input',
+        'inputMode', 'inputNewlines', 'outputMode', 'outputNewlines',
+    ],
 }
 
 /** Private key entries that live in Tabby's vault — `VaultFileProvider.prefix`. */

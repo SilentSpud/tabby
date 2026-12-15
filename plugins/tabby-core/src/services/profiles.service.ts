@@ -512,7 +512,7 @@ export class ProfilesService {
                             icon: 'nf nf-fa-arrow_right',
                             weight: provider.id !== this.config.store.defaultQuickConnectProvider ? 1 : 0,
                             callback: query => {
-                                const profile = provider.quickConnect(query)
+                                const profile = this.quickConnectWith(provider, query)
                                 resolve(profile)
                             },
                         })
@@ -533,6 +533,10 @@ export class ProfilesService {
     }
 
     async quickConnect (query: string): Promise<PartialProfile<Profile>|null> {
+        const claimed = this.quickConnectWith(null, query)
+        if (claimed) {
+            return claimed
+        }
         for (const provider of this.getProviders()) {
             if (provider instanceof QuickConnectProfileProvider) {
                 const profile = provider.quickConnect(query)
@@ -543,6 +547,23 @@ export class ProfilesService {
         }
         this.notifications.error(`Could not parse "${query}"`)
         return null
+    }
+
+    /**
+     * Parses a quick connect query typed for `provider`. A URL whose scheme another provider
+     * claims ([[QuickConnectProfileProvider.quickConnectSchemes]]) goes to that one, so `ws://...`
+     * opens a WebSocket even from the SSH entry. Null `provider`: only a claimed scheme
+     */
+    quickConnectWith (provider: QuickConnectProfileProvider<any>|null, query: string): PartialProfile<Profile>|null {
+        const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(query.trim())?.[1].toLowerCase()
+        if (scheme) {
+            const owner = this.getProviders().find((p): p is QuickConnectProfileProvider<any> =>
+                p instanceof QuickConnectProfileProvider && p.quickConnectSchemes.includes(scheme))
+            if (owner) {
+                return owner.quickConnect(query)
+            }
+        }
+        return provider?.quickConnect(query) ?? null
     }
 
     /*

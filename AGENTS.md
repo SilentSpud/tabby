@@ -25,20 +25,20 @@ OS, packaging and the plugin API.
 | Path | What it is |
 | --- | --- |
 | `src-tauri/` | The Tauri app crate: windows, commands, plugins, config, keychain; native UI text in `locales/` |
-| `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins` |
+| `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins`, `tabby-ws` |
 | `crates/tabby-ssh-web/` | The SSH client compiled to WebAssembly for Tabby Web; its own workspace |
 | `frontend/` | The Vite app: entry, boot, plugin loader (`src/builtins.ts`), global styles, and the Vitest config |
 | `plugins/` | The built-in plugins, one `tabby-*` package each (the package names are unchanged) |
 | `plugins/tabby-core/` | Base UI, tabs, profiles, the DI container and the Solid UI primitives (`src/ui/`) |
 | `plugins/tabby-tauri/` | Tauri platform services and the `Backend` implementation |
 | `plugins/tabby-terminal/`, `plugins/tabby-local/` | Terminal tabs; local shells and their profiles |
-| `plugins/tabby-ssh/`, `plugins/tabby-telnet/`, `plugins/tabby-serial/` | Connection profiles and tabs |
+| `plugins/tabby-ssh/`, `plugins/tabby-telnet/`, `plugins/tabby-serial/`, `plugins/tabby-websocket/` | Connection profiles and tabs |
 | `plugins/tabby-settings/`, `plugins/tabby-plugin-manager/`, `plugins/tabby-sidebar/` | The settings tab, the plugin installer, the profile sidebar |
 | `plugins/tabby-community-color-schemes/`, `plugins/tabby-linkifier/`, `plugins/tabby-auto-sudo-password/` | Smaller built-in plugins |
 | `locale/` | UI translations (JSON); `en-US.json` is generated (`docs/TRANSLATING.md`) |
 | `scripts/` | Typings, docs, i18n, versioning, packaging and probe scripts |
 | `build/`, `extras/` | Bundle resources (icons, desktop file, installer hooks); the UAC helper on Windows |
-| `docs/` | `TRANSLATING.md`, `config-sync.md`, `cwd-detection.md`, `mosh.md`, and `migration/` (plan, status, `SOLID_PORTING.md`, notes) |
+| `docs/` | `TRANSLATING.md`, `config-sync.md`, `cwd-detection.md`, `mosh.md`, `websocket.md`, and `migration/` (plan, status, `SOLID_PORTING.md`, notes) |
 | `web/` | Tabby Web: the Rust server, its Leptos UI and `webapp/`, which builds `frontend/` and `plugins/` for the browser (`web/AGENTS.md`) |
 
 ## Commands

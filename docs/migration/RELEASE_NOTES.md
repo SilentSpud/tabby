@@ -16,6 +16,9 @@ What you should notice:
 - **Much smaller downloads and installs** (the Linux .deb is about 25 MB, down from about 100 MB), and
   less memory use.
 - **Faster startup.**
+- **WebSocket terminals.** A new connection type attaches a tab to a shell served over a WebSocket:
+  raw (xterm.js `addon-attach` servers), ttyd, and Kubernetes exec/attach, in the app and in Tabby Web.
+  Quick connect opens `ws://` and `wss://` URLs ([websocket.md](../websocket.md)).
 - **Its own settings folder.** This Tabby keeps `config.yaml`, plugins and logs in a `tabby-rs`
   folder, apart from the Electron app's `tabby` folder. On first start it finds the Electron app's
   `config.yaml` and asks which profiles and settings to bring over (an encrypted config asks for

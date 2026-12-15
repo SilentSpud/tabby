@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TranslateService } from '../ui/i18n'
 import { ProfilesService } from './profiles.service'
+import { QuickConnectProfileProvider } from '../api/profileProvider'
 
 const provider = {
     id: 'ssh',
@@ -94,5 +95,32 @@ describe('ProfilesService.getProfiles', () => {
         expect(list.map(p => p.name)).toEqual(['A', 'B'])
         expect(list).not.toBe(store.profiles)
         expect(store.profiles.map((p: any) => p.name)).toEqual(['B', 'A'])
+    })
+})
+
+describe('ProfilesService.quickConnectWith', () => {
+    class Fake extends QuickConnectProfileProvider<any> {
+        configDefaults = { options: {} }
+        constructor (public id: string, public quickConnectSchemes: string[] = []) { super() }
+        quickConnect (query: string) { return { type: this.id, name: query, options: {} } }
+        intoQuickConnectString () { return null }
+        getBuiltinProfiles = async () => []
+        getNewTabParameters = async () => ({}) as any
+        getDescription () { return '' }
+    }
+
+    function withProviders (...providers: any[]) {
+        return new ProfilesService(
+            {} as any, { store: {} } as any, {} as any, {} as any, new TranslateService(), {} as any, {} as any,
+            providers, null,
+        )
+    }
+
+    it('hands a URL to the provider that claims its scheme', () => {
+        const service = withProviders(new Fake('ssh'), new Fake('websocket', ['ws', 'wss']))
+        const ssh = service.getProviders()[0] as any
+        expect(service.quickConnectWith(ssh, 'WSS://host/x')?.type).toBe('websocket')
+        expect(service.quickConnectWith(ssh, 'user@host')?.type).toBe('ssh')
+        expect(service.quickConnectWith(null, 'host')).toBeNull()
     })
 })

@@ -1,0 +1,22 @@
+[package]
+name = "tabby-ws"
+version = "0.1.0"
+description = "WebSocket client streams for WebSocket terminal profiles (raw, ttyd, Kubernetes exec)"
+edition = "2024"
+license.workspace = true
+rust-version = "1.92"
+
+[dependencies]
+tabby-stream = { workspace = true }
+tauri = { version = "2.13", default-features = false }
+tokio = { version = "1.48", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+log = "0.4"
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+
+[dev-dependencies]
+tokio = { version = "1.48", features = ["full"] }

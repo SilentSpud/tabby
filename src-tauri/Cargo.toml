@@ -31,6 +31,7 @@ tabby-pty = { workspace = true }
 tabby-system = { workspace = true }
 tabby-ssh = { path = "../crates/tabby-ssh" }
 tabby-net = { path = "../crates/tabby-net" }
+tabby-ws = { path = "../crates/tabby-ws" }
 tabby-serial = { path = "../crates/tabby-serial" }
 tabby-plugins = { path = "../crates/tabby-plugins" }
 

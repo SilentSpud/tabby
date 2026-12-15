@@ -8,11 +8,12 @@ import {
     FileStat, FsAPI, HttpAPI, HttpRequestOptions, HttpResponse, InstalledPluginInfo, KeychainAPI, MkdirOptions, OSInfo, PendingTcpConnection, PluginSearchResult, PluginsAPI,
     ProcessAPI, PtySpawnOptions, PtyStream, ReadFileOptions, SerialOpenOptions, SerialPortInfo, SpawnDetachedOptions,
     StreamEvent, StreamsAPI, SystemAPI, TcpConnectOptions, TcpConnection, TcpListenOptions, TcpListener, VaultBiometricAPI,
-    VaultBiometricStatus, WriteFileOptions,
+    VaultBiometricStatus, WebSocketConnectOptions, WebSocketConnection, WriteFileOptions,
     bytesToString, stringToBytes,
 } from 'tabby-core'
 import { IPCChannel, TauriIPC } from './ipc'
 import { StreamClient, StreamClosedError, StreamEventMessage } from './streamClient'
+import { TauriWebSocketConnection } from './webSocket'
 
 /** Headers for raw-body `fs_write_file` calls */
 const FS_PATH_HEADER = 'x-path'
@@ -431,6 +432,21 @@ class TauriStreamsAPI implements StreamsAPI {
             onEvent: stream.eventChannel,
         }))
         return stream
+    }
+
+    async openWebSocket (options: WebSocketConnectOptions): Promise<WebSocketConnection> {
+        const stream = new TauriStream(this.ipc)
+        const result = await openStream(stream, () => call<{ id: number, protocol: string }>(this.ipc, 'ws_connect', {
+            url: options.url,
+            protocols: options.protocols ?? [],
+            headers: options.headers ?? [],
+            acceptInvalidCerts: options.acceptInvalidCertificates ?? false,
+            timeoutMs: options.timeoutMs ?? null,
+            pingIntervalMs: options.pingIntervalMs ?? null,
+            onData: stream.dataChannel,
+            onEvent: stream.eventChannel,
+        }))
+        return new TauriWebSocketConnection(stream, result.protocol)
     }
 }
 

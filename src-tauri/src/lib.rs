@@ -36,6 +36,7 @@ pub fn router<R: Runtime>() -> CommandRouter<R> {
         .with(tabby_system::command_set())
         .with(tabby_ssh::command_set())
         .with(tabby_net::command_set())
+        .with(tabby_ws::command_set())
         .with(tabby_serial::command_set())
         .with(tabby_plugins::command_set())
         .with(app_command_set())

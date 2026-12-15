@@ -406,13 +406,17 @@ The Tabby app in the terminal iframe (`/terminal`, `/tabby-app/`) has its own po
 
 ```
 default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self';
-object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'
+img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:;
+connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'
 ```
 
 `'wasm-unsafe-eval'` is for the terminal's image (sixel) decoder, `'unsafe-inline'` styles for the app's themes
-and the user's custom CSS, `data:`/`blob:` for icons, fonts, image previews and downloads. The app makes no
-network requests of its own: configs and connections go through the page. A change to the app that needs more
+and the user's custom CSS, `data:`/`blob:` for icons, fonts, image previews and downloads. Configs and gateway
+connections go through the page; the one thing the app connects to itself is the server of a WebSocket terminal
+profile, so its `connect-src` takes `CSP_GATEWAY_SOURCES` too. If you narrowed that to your gateways, add the
+WebSocket terminal servers your users reach (`wss://ttyd.example.com`), or those profiles fail with a CSP error in
+the browser console. Served over HTTPS, the browser also refuses `ws://` (mixed content): such profiles need
+`wss://`. A change to the app that needs more
 (a worker, WebAssembly from elsewhere) goes in `terminal_csp` in `crates/server/src/security.rs`, which lists each
 source with its reason. With `APP_ORIGIN`, `frame-ancestors` is `SITE_ORIGIN`.
 
