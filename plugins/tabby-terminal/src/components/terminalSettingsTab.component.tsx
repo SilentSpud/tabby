@@ -293,11 +293,14 @@ export function TerminalSettingsTab (): JSX.Element {
             <div class='tw:mt-6'>
                 <h3>{t('Windows')}</h3>
                 <Show when={isConPTYAvailable && hasConptyDownload}>
+                    {/* Shown off below build 19041 rather than hidden, so the requirement is visible */}
                     <ToggleLine
                         title={t('Use bundled ConPTY')}
-                        description={t('Downloads the newer ConPTY from Windows Terminal (Microsoft, via nuget.org) for your user')}
-                        checked={!!terminal().useConPTY || !!conptyProgress()}
-                        disabled={!!conptyProgress()}
+                        description={isBundledConPTYAvailable
+                            ? t('Downloads the newer ConPTY from Windows Terminal (Microsoft, via nuget.org) for your user')
+                            : t('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')}
+                        checked={isBundledConPTYAvailable && (!!terminal().useConPTY || !!conptyProgress())}
+                        disabled={!isBundledConPTYAvailable || !!conptyProgress()}
                         onChange={v => void toggleBundledConpty(v)}
                     />
                 </Show>
@@ -321,11 +324,6 @@ export function TerminalSettingsTab (): JSX.Element {
                             ? t('Downloading ConPTY: {percent}%', { percent: Math.floor(progress().received * 100 / progress().total) })
                             : t('Downloading ConPTY')}
                     </div>}
-                </Show>
-                <Show when={terminal().useConPTY && isConPTYAvailable && !isBundledConPTYAvailable}>
-                    <Alert variant='info'>
-                        <div class='tw:me-auto'>{t('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')}</div>
-                    </Alert>
                 </Show>
                 {toggle('setComSpec', t('Set Tabby as %COMSPEC%'), t('Allows opening .bat files in tabs, but breaks some shells'))}
                 {toggle('windowsRefreshEnvironment', t('Refresh environment variables from registry'), t('Reload PATH and other variables from the Windows registry for each new session'))}

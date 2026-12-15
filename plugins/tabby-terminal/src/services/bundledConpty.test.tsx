@@ -248,6 +248,27 @@ describe('TerminalSettingsTab', () => {
         expect(config.store.terminal.useConPTY).toBe(false)
         expect(toggle().checked).toBe(false)
     })
+    it('shows the toggle off and disabled, with the reason, before build 19041', async () => {
+        setHostInfo({ platform: 'win32', release: '10.0.18363' })
+        const root = await boot()
+        const config = root.get(ConfigService)
+        config.store.terminal.useConPTY = true
+        const fake = fakeConpty()
+        const ask = vi.spyOn(root.get(PlatformService), 'showMessageBox')
+        mounted = mount(() => <TerminalSettingsTab />, [], windowsInjector(root, fake.api))
+        await settle(10)
+
+        const input = [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+            .find(i => i.closest('.form-line')?.textContent?.includes('Use bundled ConPTY'))!
+        expect(input.closest('.form-line')?.textContent).toContain('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')
+        expect(input.checked).toBe(false)
+        expect(input.disabled).toBe(true)
+        input.click()
+        await settle(10)
+        expect(ask).not.toHaveBeenCalled()
+        expect(fake.api.install).not.toHaveBeenCalled()
+    })
+
     it('greys out the download when the pinned version is already downloaded', async () => {
         const root = await boot()
         const fake = fakeConpty()
