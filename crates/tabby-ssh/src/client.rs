@@ -25,11 +25,10 @@ use crate::error::{Error, Result};
 use crate::forward::{self, BridgeTarget, ForwardKind, ForwardStarted};
 use crate::keys::{self, PublicKeyInfo};
 use crate::session::{
-    self, Handler, HandlerEvents, ServerChannel, best_rsa_hash, secs, with_connect_timeout,
+    self, Handler, HandlerEvents, PENDING_CHANNEL_TIMEOUT, ServerChannel, best_rsa_hash, secs,
+    with_connect_timeout,
 };
-pub use crate::session::{
-    AuthResultInfo, ConnectConfig, KbdiState, PENDING_CHANNEL_TIMEOUT, ParsedKey, PromptInfo,
-};
+pub use crate::session::{AuthResultInfo, ConnectConfig, KbdiState, ParsedKey};
 use crate::sftp::{self, FileSlot, SftpDirEntry, SftpMetadata};
 use crate::transport::{self, BoxedDuplex, TransportSpec};
 use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
