@@ -173,7 +173,7 @@ describe('XTermFrontend.unload()', () => {
         host.style.height = '200px'
 
         await frontend.write('before\r\n')
-        frontend['resizeUnloaded']()
+        frontend['unloader'].resize()
         await frontend.write('x'.repeat(50))
         expect(sizes).toEqual([{ columns: 40, rows: 10 }])
 

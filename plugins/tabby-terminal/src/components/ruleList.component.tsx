@@ -1,6 +1,6 @@
-import { For, Show, createSignal } from 'solid-js'
+import { Accessor, For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, InputGroup, InputGroupText, PlatformService, Toggle, TranslateService, cn, useService, useTranslate } from 'tabby-core'
+import { Button, InputGroup, InputGroupText, PlatformService, Toggle, TranslateService, cn, moveItemInArray, useService, useTranslate } from 'tabby-core'
 
 export interface RuleListProps<T extends { enabled?: boolean }> {
     rules: T[]
@@ -28,6 +28,43 @@ export interface RuleListProps<T extends { enabled?: boolean }> {
     /** Controlled expanded card */
     expanded?: string|null
     onExpandedChange?: (key: string|null) => void
+}
+
+export interface RuleListState<T> {
+    /** Copies of the stored rules, fresh after each edit (reactive) */
+    rules: Accessor<T[]>
+    /** Bumped on each edit and on {@link refresh} */
+    revision: Accessor<number>
+    /** Re-reads the rules after they changed elsewhere */
+    refresh: () => void
+    update: <U extends T = T> (index: number, fn: (rule: U) => void) => void
+    add: (...rules: T[]) => void
+    delete: (index: number) => void
+    move: (from: number, to: number) => void
+}
+
+/**
+ * List state for a [[RuleList]] over stored plain objects. Edits apply to the stored rules themselves, so
+ * other references to them (a selection) survive, and `write` gets the edited list to store and save.
+ */
+export function createRuleListState<T> (opts: { read: () => T[], write: (list: T[]) => void }): RuleListState<T> {
+    const [revision, setRevision] = createSignal(0)
+    const refresh = () => setRevision(n => n + 1)
+    const edit = (fn: (list: T[]) => void) => {
+        const list = opts.read().slice()
+        fn(list)
+        opts.write(list)
+        refresh()
+    }
+    return {
+        rules: () => (revision(), JSON.parse(JSON.stringify(opts.read()))),
+        revision,
+        refresh,
+        update: <U extends T = T> (index: number, fn: (rule: U) => void) => edit(list => fn(list[index] as U)),
+        add: (...rules) => edit(list => list.push(...rules)),
+        delete: index => edit(list => list.splice(index, 1)),
+        move: (from, to) => edit(list => moveItemInArray(list, from, to)),
+    }
 }
 
 /**
