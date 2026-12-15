@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { useService } from '../di'
 import { useSubscription, useTranslate } from '../ui'
 import { HostWindowService, type WindowButton, type WindowButtonRect, type WindowButtonState } from '../api/hostWindow'
+import { HostAppService, Platform } from '../api/hostApp'
 import { AppService } from '../services/app.service'
 import '../ui/elements'
 import './windowControls.component.css'
@@ -40,6 +41,7 @@ export function maximizeOnDoubleClick (hostWindow: HostWindowService): (event: M
 export function WindowControls (props: { class?: string }): JSX.Element {
     const hostWindow = useService(HostWindowService)
     const app = useService(AppService)
+    const hostApp = useService(HostAppService)
     const t = useTranslate()
     const [state, setState] = createSignal<WindowButtonState>({ hovered: null, pressed: null })
     useSubscription(hostWindow.windowButtonState$, setState)
@@ -83,23 +85,28 @@ export function WindowControls (props: { class?: string }): JSX.Element {
         queueMicrotask(report)
     })
 
+    // Windows draws its caption buttons from this font, hinted to whole device pixels at any scale;
+    // the filled 1px paths these replace landed between pixels at 125% and 150% and blurred unevenly
+    const segoe = hostApp.platform === Platform.Windows
+    const icon = (glyph: string, shape: JSX.Element) => segoe
+        ? <span class='caption-glyph' aria-hidden='true'>{glyph}</span>
+        : <svg viewBox='0 0 10 10' width='10' height='10' aria-hidden='true'>{shape}</svg>
+
     return <window-controls class={props.class} ref={element}>
         <button class={['btn-minimize', states('minimize')]} data-window-button='minimize' title={t('Minimize')} onClick={() => hostWindow.minimize()}>
-            <svg version='1.1' width='10' height='10'><path d='M 0,5 10,5 10,6 0,6 Z' /></svg>
+            {icon('\uE921', <path d='M0 5.5h10' />)}
         </button>
         <Show when={hostWindow.maximized} fallback={
             <button class={['btn-maximize', states('maximize')]} data-window-button='maximize' title={t('Maximize')} onClick={() => hostWindow.toggleMaximize()}>
-                <svg version='1.1' width='10' height='10'><path d='M 0,0 0,10 10,10 10,0 Z M 1,1 9,1 9,9 1,9 Z' /></svg>
+                {icon('\uE922', <rect x='0.5' y='0.5' width='9' height='9' />)}
             </button>
         }>
             <button class={['btn-restore', states('maximize')]} data-window-button='maximize' title={t('Restore')} onClick={() => hostWindow.toggleMaximize()}>
-                <svg version='1.1' width='10' height='10' viewBox='0 0 512 512'>
-                    <path d='M464 0H144c-26.5 0-48 21.5-48 48v48H48c-26.5 0-48 21.5-48 48v320c0 26.5 21.5 48 48 48h320c26.5 0 48-21.5 48-48v-48h48c26.5 0 48-21.5 48-48V48c0-26.5-21.5-48-48-48zM32 144c0-8.8 7.2-16 16-16h320c8.8 0 16 7.2 16 16v320c0 8.8-7.2 16-16 16H48c-8.8 0-16-7.2-16-16v-80zm448 224c0 8.8-7.2 16-16 16h-48V144c0-26.5-21.5-48-48-48H128V48c0-8.8 7.2-16 16-16h320c8.8 0 16 7.2 16 16v320z' />
-                </svg>
+                {icon('\uE923', <><rect x='0.5' y='2.5' width='7' height='7' /><path d='M2.5 2.5v-2h7v7h-2' /></>)}
             </button>
         </Show>
         <button class={['btn-close-window', states('close')]} data-window-button='close' title={t('Close')} onClick={() => app.closeWindow()}>
-            <svg version='1.1' width='10' height='10'><path d='M 0,0 0,0.7 4.3,5 0,9.3 0,10 0.7,10 5,5.7 9.3,10 10,10 10,9.3 5.7,5 10,0.7 10,0 9.3,0 5,4.3 0.7,0 Z' /></svg>
+            {icon('\uE8BB', <path d='M0.5 0.5l9 9M9.5 0.5l-9 9' />)}
         </button>
     </window-controls>
 }

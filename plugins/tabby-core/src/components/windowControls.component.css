@@ -51,15 +51,24 @@ window-controls > button {
     }
 
     &.btn-close-window:hover svg, &.btn-close-window.hover svg, &.btn-close-window.pressed svg {
-        fill: currentColor !important;
+        stroke: currentColor !important;
     }
 
     svg {
         width: 10px;
         height: 10px;
 
-        path {
-            fill: currentColor;
-        }
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1;
+        shape-rendering: crispEdges;
     }
+}
+
+window-controls .caption-glyph {
+    font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
+    font-size: 10px;
+    line-height: 1;
+    font-weight: normal;
+    -webkit-font-smoothing: antialiased;
 }
