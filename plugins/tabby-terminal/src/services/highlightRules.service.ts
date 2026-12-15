@@ -74,6 +74,40 @@ export class HighlightRulesService {
         await this.save()
     }
 
+    /** The rules for config sync; `null` where they already live in the config */
+    async exportForSync (): Promise<unknown[]|null> {
+        await this.ready
+        if (this.mode !== 'file' || this.problem) {
+            return null
+        }
+        return JSON.parse(JSON.stringify([...this.fileRules, ...this.unparsed]))
+    }
+
+    /** Replaces the rules with a synced copy; entries that aren't valid rules are kept as they are */
+    async importFromSync (raw: unknown): Promise<void> {
+        await this.ready
+        if (this.mode !== 'file' || !Array.isArray(raw)) {
+            return
+        }
+        await this.enqueue(async () => {
+            const rules: AnyHighlightRule[] = []
+            const invalid: unknown[] = []
+            for (const item of raw) {
+                const rule = validateRule(item)
+                if (isRuleProblem(rule)) {
+                    invalid.push(item)
+                } else {
+                    rules.push(rule)
+                }
+            }
+            // A file that wouldn't parse is replaced: the synced copy is the user's own rules
+            this.problem = null
+            this.fileRules = rules
+            this.unparsed = invalid
+            await this.writeFile()
+        })
+    }
+
     async save (): Promise<void> {
         await this.ready
         if (this.mode === 'config') {

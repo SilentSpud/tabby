@@ -14,6 +14,7 @@ export class SettingsConfigProvider extends ConfigProvider {
                 hotkeys: true,
                 appearance: true,
                 vault: true,
+                highlighting: true,
             },
         },
         hotkeys: {

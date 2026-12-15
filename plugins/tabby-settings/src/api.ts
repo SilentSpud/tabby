@@ -1,3 +1,4 @@
+import type { Observable } from 'rxjs'
 import type { ViewComponent } from 'tabby-core'
 
 /**
@@ -29,4 +30,22 @@ export abstract class SettingsTabProvider {
     getComponentType (): ViewComponent<any>|null {
         return null
     }
+}
+
+/**
+ * Data a plugin keeps outside `config.yaml` that config sync should carry too. It travels in the
+ * synced document under `key`, which also names its toggle in `configSync.parts`; when the config
+ * is encrypted, it travels encrypted with the vault.
+ */
+export abstract class ConfigSyncPartProvider {
+    /** A top-level key that is not a config key (`highlighting`) */
+    key: string
+    /** Label of its toggle, a translation key */
+    title: string
+    /** The data to upload, or `null` to leave it out (e.g. when it already lives in the config) */
+    abstract read (): Promise<unknown>
+    /** Replaces the local data with a downloaded copy */
+    abstract write (data: unknown): Promise<void>
+    /** Fires after the local data changes, for automatic upload */
+    abstract get changed$ (): Observable<void>
 }

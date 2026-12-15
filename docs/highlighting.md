@@ -15,8 +15,10 @@ path). Whether highlighting is on, and whether it applies to full-screen apps, s
 - The file is re-read when a Tabby window gets focus, so a hand edit or a replaced file takes effect then.
 - A file that isn't valid YAML is left alone, and the settings refuse to save until it is fixed. A single invalid
   rule is skipped and written back unchanged.
-- Tabby Web and the browser build have no config folder: there the rules stay in the config, as before. Config
-  sync doesn't carry the desktop app's file; share it with export and import.
+- Tabby Web and the browser build have no config folder: there the rules stay in the config, as before.
+- Config sync carries the file's rules under a `highlighting` key of the synced document (encrypted with the vault
+  when the config is), and a download replaces the local file with them. Settings → Config sync → Advanced →
+  Sync highlighting rules turns that off.
 
 ## Sharing rules
 

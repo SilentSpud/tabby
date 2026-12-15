@@ -108,9 +108,9 @@ export function ConfigSyncSettingsTab (): JSX.Element {
 
     const openSyncHost = () => platform.openExternal(sync().host)
 
-    const partToggle = (title: string, part: 'hotkeys'|'appearance'|'vault') =>
+    const partToggle = (title: string, part: string) =>
         <FormLine title={title}>
-            <Toggle checked={!!sync().parts[part]} onChange={v => { sync().parts[part] = v; config.save() }} />
+            <Toggle checked={sync().parts[part] !== false} onChange={v => { sync().parts[part] = v; config.save() }} />
         </FormLine>
 
     return <div class='content-box config-sync-settings-tab'>
@@ -240,6 +240,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                         {partToggle(t('Sync hotkeys'), 'hotkeys')}
                         {partToggle(t('Sync window settings'), 'appearance')}
                         {partToggle(t('Sync Vault'), 'vault')}
+                        <For each={configSync.parts}>{part => partToggle(t(part.title), part.key)}</For>
                     </Show>
                 </TabsContent>
             </div>

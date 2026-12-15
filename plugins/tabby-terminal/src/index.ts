@@ -4,7 +4,8 @@
  * (was the Angular `TerminalModule`).
  */
 import corePlugin, { AppService, BaseTabComponent, ConfigService, ConfigProvider, HotkeyProvider, CLIHandler, CommandProvider, SplitTabComponent, definePlugin } from 'tabby-core'
-import { SettingsTabProvider } from 'tabby-settings'
+import { ConfigSyncPartProvider, SettingsTabProvider } from 'tabby-settings'
+import { HighlightingSyncPartProvider } from './highlightSync'
 
 import { TerminalDecorator } from './api/decorator'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
@@ -40,6 +41,7 @@ export const terminalPlugin = definePlugin({
         { provide: SettingsTabProvider, useClass: ColorSchemeSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: TerminalSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: HighlightSettingsTabProvider, multi: true },
+        { provide: ConfigSyncPartProvider, useClass: HighlightingSyncPartProvider, multi: true },
 
         { provide: ConfigProvider, useClass: TerminalConfigProvider, multi: true },
         { provide: HotkeyProvider, useClass: TerminalHotkeyProvider, multi: true },

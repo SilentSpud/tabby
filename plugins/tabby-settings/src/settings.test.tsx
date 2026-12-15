@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
-import { lastValueFrom } from 'rxjs'
+import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, ProfileProvider, ProfilesService, SETTINGS_TAB,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
@@ -17,6 +17,7 @@ import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.compon
 import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
 import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
+import { ConfigSyncPartProvider } from './api'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
 
 vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
@@ -494,6 +495,73 @@ describe('config sync', () => {
         const server = mockSyncServer(injector)
         expect(await injector.get(ConfigSyncService).upload()).toBe(true)
         expect(server.patches()[0].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:00:00.120000Z')
+    })
+
+    /** Data outside config.yaml, as highlighting.yaml is */
+    class FakePart extends ConfigSyncPartProvider {
+        key = 'fakePart'
+        title = 'Sync fake'
+        data: unknown = ['local']
+        written: unknown[] = []
+        changes = new Subject<void>()
+        get changed$ () { return this.changes }
+        async read () { return this.data }
+        async write (data: unknown) { this.written.push(data) }
+    }
+
+    it('carries data kept outside the config, and leaves it out of config.yaml', async () => {
+        const injector = await boot(syncedConfig, [
+            { provide: HostAppService, useClass: LinuxHostApp },
+            { provide: ConfigSyncPartProvider, useClass: FakePart, multi: true },
+        ])
+        const server = mockSyncServer(injector)
+        const sync = injector.get(ConfigSyncService)
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        sync.setConfig({ ...server.remote })
+        expect(await sync.upload()).toBe(true)
+        expect((yaml.load(server.remote.content) as any).fakePart).toEqual(['local'])
+
+        Object.assign(server.remote, { content: 'remote: 3\nfakePart: [remote]\n', modified_at: '2026-12-03T00:00:00Z' })
+        await sync.download()
+        expect(part.written).toEqual([['remote']])
+        expect(storedConfig().remote).toBe(3)
+        expect(storedConfig().fakePart).toBeUndefined()
+
+        // A document from a client that doesn't know the part leaves the local data alone
+        Object.assign(server.remote, { content: 'remote: 4\n', modified_at: '2026-12-04T00:00:00Z' })
+        await sync.download()
+        expect(part.written).toHaveLength(1)
+
+        // Turned off, the remote copy is kept on upload and ignored on download
+        injector.get(ConfigService).store.configSync.parts.fakePart = false
+        Object.assign(server.remote, { content: 'fakePart: [other]\n', modified_at: '2026-12-05T00:00:00Z' })
+        sync.setConfig({ ...server.remote })
+        expect(await sync.upload()).toBe(true)
+        expect((yaml.load(server.remote.content) as any).fakePart).toEqual(['other'])
+        await sync.download()
+        expect(part.written).toHaveLength(1)
+    })
+
+    it('encrypts the parts with the vault when the config is encrypted', async () => {
+        const injector = await boot(syncedConfig, [
+            { provide: HostAppService, useClass: LinuxHostApp },
+            { provide: ConfigSyncPartProvider, useClass: FakePart, multi: true },
+        ])
+        const vault = injector.get(VaultService)
+        vault.load = async () => ({ config: {}, secrets: [] })
+        vault.encrypt = async v => ({ sealed: JSON.stringify(v) }) as any
+        vault.decrypt = async (stored: any) => JSON.parse(stored.sealed)
+        const sync = injector.get(ConfigSyncService)
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+
+        const data: any = { encrypted: true, vault: {} }
+        await (sync as any).addPartsForUpload(data, {})
+        expect(data.fakePart).toBeUndefined()
+        expect(JSON.parse(data.encryptedSyncParts.sealed)).toEqual({ config: { fakePart: ['local'] }, secrets: [] })
+
+        const taken = await (sync as any).takePartsFromDownload(data)
+        expect(taken).toEqual([[part, ['local']]])
+        expect(data.encryptedSyncParts).toBeUndefined()
     })
 
     it('keeps uploading to a server that ignores the revision', async () => {

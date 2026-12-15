@@ -1,9 +1,13 @@
 import * as yaml from 'js-yaml'
-import { lastValueFrom } from 'rxjs'
+import { lastValueFrom, merge } from 'rxjs'
 import {
-    Backend, Injectable, ConfigService, HostAppService, Logger, LogService, NotificationsService, Platform, PlatformService,
-    TranslateService, serializeConfig,
+    Backend, Inject, Injectable, ConfigService, HostAppService, Logger, LogService, NotificationsService, Optional, Platform, PlatformService,
+    StoredVault, TranslateService, VaultService, serializeConfig,
 } from 'tabby-core'
+import { ConfigSyncPartProvider } from '../api'
+
+/** Key of the parts' data in an encrypted config's synced document, encrypted like the vault */
+const ENCRYPTED_PARTS_KEY = 'encryptedSyncParts'
 
 export interface Config {
     id: number
@@ -39,6 +43,8 @@ export function isAllowedSyncHost (host: string): boolean {
 
 @Injectable({ providedIn: 'root' })
 export class ConfigSyncService {
+    /** Data kept outside config.yaml that syncs with it */
+    readonly parts: ConfigSyncPartProvider[]
     private logger: Logger
     private lastRemoteChange = new Date(0)
     /** `modified_at` of the remote revision the local config was last synced with */
@@ -52,11 +58,14 @@ export class ConfigSyncService {
         private backend: Backend,
         private notifications: NotificationsService,
         private translate: TranslateService,
+        private vault: VaultService,
+        @Optional() @Inject(ConfigSyncPartProvider) parts: ConfigSyncPartProvider[]|null,
     ) {
+        this.parts = parts ?? []
         this.logger = log.create('configSync')
         lastValueFrom(config.ready$).then(() => {
             this.autoSync()
-            config.changed$.subscribe(() => {
+            merge(config.changed$, ...this.parts.map(p => p.changed$)).subscribe(() => {
                 if (this.isEnabled() && this.config.store.configSync.auto) {
                     this.upload()
                 }
@@ -129,6 +138,7 @@ export class ConfigSyncService {
                     data[part] = remoteData[part]
                 }
             }
+            await this.addPartsForUpload(data, remoteData)
             const content = serializeConfig(data)
             // Unknown after a restart: the revision just read still guards against a write in between
             const expected = this.revision && this.revision.id === id ? this.revision.at : remote.modified_at
@@ -161,6 +171,7 @@ export class ConfigSyncService {
             const id = this.config.store.configSync.configID
             const config = await this.getConfig(id)
             const data = yaml.load(config.content) as any
+            const parts = await this.takePartsFromDownload(data)
 
             const localData = yaml.load(this.config.readRaw()) as any
             data.configSync = localData.configSync
@@ -181,6 +192,9 @@ export class ConfigSyncService {
                 this.revision = previous
                 throw error
             })
+            for (const [part, value] of parts) {
+                await part.write(value).catch(error => this.logger.error(`Could not apply the synced ${part.key}:`, error))
+            }
             this.logger.debug('Config downloaded')
         } catch (error) {
             this.logger.error('Download failed:', error)
@@ -196,6 +210,54 @@ export class ConfigSyncService {
             this.logger.error('Delete failed:', error)
             throw error
         }
+    }
+
+    private partEnabled (part: ConfigSyncPartProvider, encrypted: boolean): boolean {
+        // An encrypted config syncs whole, as the config's own parts do
+        return encrypted || this.config.store.configSync.parts[part.key] !== false
+    }
+
+    private async addPartsForUpload (data: any, remoteData: any): Promise<void> {
+        const encrypted = !!data.encrypted
+        const values: Record<string, unknown> = {}
+        for (const part of this.parts) {
+            const value = this.partEnabled(part, encrypted) ? await part.read() : remoteData?.[part.key]
+            if (value !== null && value !== undefined) {
+                values[part.key] = value
+            }
+        }
+        if (!encrypted) {
+            Object.assign(data, values)
+            return
+        }
+        if (Object.keys(values).length) {
+            const vault = await this.vault.load()
+            if (!vault) {
+                throw new Error('Vault not configured')
+            }
+            // Same key as the config itself; no secrets, which are already in the config's vault
+            data[ENCRYPTED_PARTS_KEY] = await this.vault.encrypt({ config: values, secrets: [] })
+        }
+    }
+
+    /** The parts' downloaded data, removed from `data`, for the parts that sync here */
+    private async takePartsFromDownload (data: any): Promise<[ConfigSyncPartProvider, unknown][]> {
+        let values: Record<string, unknown> = {}
+        const stored = data[ENCRYPTED_PARTS_KEY] as StoredVault|undefined
+        delete data[ENCRYPTED_PARTS_KEY]
+        if (stored) {
+            values = (await this.vault.decrypt(stored)).config ?? {}
+        }
+        for (const part of this.parts) {
+            if (part.key in data) {
+                values[part.key] = data[part.key]
+                delete data[part.key]
+            }
+        }
+        // A document from a client without the part leaves the local data alone
+        return this.parts
+            .filter(part => part.key in values && this.partEnabled(part, !!data.encrypted))
+            .map(part => [part, values[part.key]])
     }
 
     private async readConfigDataForSync (): Promise<any> {

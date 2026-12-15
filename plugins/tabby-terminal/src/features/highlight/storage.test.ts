@@ -182,4 +182,21 @@ describe('HighlightRulesService', () => {
         expect(config.saves).toBe(1)
         expect(Object.keys(files)).toEqual([])
     })
+
+    it('hands its rules to config sync and takes a synced copy', async () => {
+        const { service, files } = fakes({ [PATH]: serializeRules([{ pattern: 'here' }]) }, [])
+        await service.ready
+        expect(await service.exportForSync()).toEqual([{ pattern: 'here' }])
+        await service.importFromSync([{ pattern: 'synced' }, { bogus: 1 }])
+        expect(service.rules).toEqual([{ pattern: 'synced' }])
+        const onDisk = parseRulesDocument(files[PATH])
+        expect(onDisk.rules).toEqual([{ pattern: 'synced' }])
+        expect(onDisk.problems.map(p => p.raw)).toEqual([{ bogus: 1 }])
+    })
+
+    it('leaves config sync to the config where the rules live in it', async () => {
+        const { service } = fakes({}, [{ pattern: 'web' }], false)
+        await service.ready
+        expect(await service.exportForSync()).toBeNull()
+    })
 })
