@@ -4,7 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { auditTime } from 'rxjs'
 
 import { useService } from '../di'
-import { draggable, useObservable } from '../ui'
+import { Button, draggable, useObservable } from '../ui'
 import { BaseTabComponent, TabProgress } from './baseTab.component'
 // must load before app.service: splitTab <-> app.service is a cycle that only resolves in this order
 import { SplitTabComponent } from './splitTab.component'
@@ -166,13 +166,15 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
             {/* Only on the active tab: on a narrow inactive tab the button covers most of it, and a
                 click meant to switch tabs would open the menu. Right-click opens it on any tab. */}
             <Show when={props.active && !terminalConfig().hideTabOptionsButton}>
-                <button class='btn-tab-options' innerHTML={tabOptionsIcon} onClick={e => {
+                <Button variant='ghost' size='icon-sm' class='btn-tab-options' innerHTML={tabOptionsIcon} onClick={e => {
                     e.stopPropagation()
                     onContextMenu(e)
                 }} />
             </Show>
             <Show when={!terminalConfig().hideCloseButton && !props.tab.effectivelyPinned}>
-                <button
+                <Button
+                    variant='ghost'
+                    size='icon-sm'
                     class='btn-tab-close'
                     ref={el => { closeButton = el }}
                     style={{ visibility: closeClicks.hidden() ? 'hidden' : undefined }}
@@ -180,7 +182,7 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
                         e.stopPropagation()
                         closeClicks.onCloseButtonClick(e)
                     }}
-                >&times;</button>
+                >&times;</Button>
             </Show>
         </div>
         {props.children}

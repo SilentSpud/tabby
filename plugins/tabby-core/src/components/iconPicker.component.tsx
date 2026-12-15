@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { iconClass, loadNerdFontGlyphs, NERD_FONT_SETS, type NerdFontGlyph } from '../icons'
 import { ModalBody, ModalFooter, ModalHeader, ModalTitle, useActiveModal } from '../ui/modal'
-import { Button, Input } from '../ui/solidui'
+import { Button, Input, ToggleGroup, type ToggleGroupOption } from '../ui/solidui'
 import { useTranslate } from '../ui/i18n'
 import { autofocus } from '../ui/refs'
 import { ProfileIcon } from './profileIcon.component'
@@ -192,6 +192,14 @@ export function IconPicker (props: IconPickerProps): JSX.Element {
         return () => observer.disconnect()
     })
 
+    const setOptions = createMemo((): ToggleGroupOption<string|null>[] => [
+        { value: null, label: <>{t('All')}<span class='count'>{glyphs()?.length ?? ''}</span></> },
+        ...NERD_FONT_SETS.filter(s => counts().get(s.prefix)).map(s => ({
+            value: s.prefix,
+            label: <>{s.name}<span class='count'>{counts().get(s.prefix)}</span></>,
+        })),
+    ])
+
     const Tile = (p: { glyph: NerdFontGlyph, index?: number }) =>
         <button type='button' class={['icon-picker-tile', {
             selected: p.glyph.name === selectedName(),
@@ -226,16 +234,13 @@ export function IconPicker (props: IconPickerProps): JSX.Element {
             </div>
         </div>
 
-        <div class='icon-picker-sets' role='tablist'>
-            <button type='button' role='tab' class={['icon-picker-set', { active: !set() }]} aria-selected={set() ? 'false' : 'true'}
-                onClick={() => changeSet(null)}>{t('All')} <span class='count'>{glyphs()?.length ?? ''}</span></button>
-            <For each={NERD_FONT_SETS.filter(s => counts().get(s.prefix))}>{s =>
-                <button type='button' role='tab' class={['icon-picker-set', { active: set() === s.prefix }]}
-                    aria-selected={set() === s.prefix ? 'true' : 'false'} onClick={() => changeSet(s.prefix)}>
-                    {s.name} <span class='count'>{counts().get(s.prefix)}</span>
-                </button>
-            }</For>
-        </div>
+        <ToggleGroup
+            class='icon-picker-sets tw:flex-wrap tw:self-start'
+            aria-label={t('Icon set')}
+            value={set()}
+            options={setOptions()}
+            onChange={changeSet}
+        />
 
         <Show when={browsing() && glyphs()}>
             <Show when={recentGlyphs().length}>

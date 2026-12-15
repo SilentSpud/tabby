@@ -38,9 +38,10 @@ describe('IconPicker', () => {
         mounted = mount(() => <IconPicker value='fas fa-terminal' onPick={() => null} />)
         await settle()
         expect(document.querySelector('.icon-picker-tile.selected')!.getAttribute('title')).toBe('fa-terminal')
-        const md = [...document.querySelectorAll<HTMLButtonElement>('.icon-picker-set')].find(b => b.textContent!.startsWith('Material Design'))!
+        const md = [...document.querySelectorAll<HTMLButtonElement>('.icon-picker-sets button')].find(b => b.textContent!.startsWith('Material Design'))!
         md.click()
         flush()
+        expect(md.getAttribute('aria-pressed')).toBe('true')
         type('folder')
         expect(gridTiles().length).toBeGreaterThan(0)
         expect(gridTiles().every(t => t.title.startsWith('md-'))).toBe(true)

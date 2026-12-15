@@ -3,7 +3,7 @@ import { createSignal, For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { firstBy } from 'thenby'
 import { useService } from '../di'
-import { Button, List, listItemClass, useTranslate } from '../ui'
+import { Button, List, ListButton, useTranslate } from '../ui'
 import { HomeBaseService } from '../services/homeBase.service'
 import { CommandService } from '../services/commands.service'
 import { Command, CommandLocation } from '../api/commands'
@@ -33,10 +33,10 @@ export function StartPage (props: { class?: string }): JSX.Element {
 
             <List class='tw:mb-6'>
                 <For each={commands()}>{command =>
-                    <a class={listItemClass({ action: true }, 'start-page-command tw:py-4')} onClick={() => command.run?.()}>
+                    <ListButton class='start-page-command tw:py-4' onClick={() => command.run?.()}>
                         <div class='tw:flex tw:self-center' innerHTML={command.icon ?? ''} />
                         <span>{command.label}</span>
-                    </a>
+                    </ListButton>
                 }</For>
             </List>
         </div>

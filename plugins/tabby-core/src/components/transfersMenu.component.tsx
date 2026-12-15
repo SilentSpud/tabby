@@ -89,12 +89,12 @@ export function TransfersMenu (props: TransfersMenuProps) {
             {transfer => <div class='transfer' onClick={() => showTransfer(transfer)}>
                 <div class='icon' innerHTML={isDownload(transfer) ? downloadIcon : uploadIcon} />
                 <div class='main'>
-                    <label class='no-wrap' ref={tooltip(() => transfer.getName())}>
+                    <div class='name no-wrap' ref={tooltip(() => transfer.getName())}>
                         {transfer.getName()}
                         <Show when={(tick(), transfer.getStatus())}>
                             {status => <span class='tw:ms-2 tw:text-muted-foreground'>({status()})</span>}
                         </Show>
-                    </label>
+                    </div>
                     <Progress class='tw:my-1' value={progress(transfer)} barClass={progressClass(transfer)} />
                     <div class='metadata'>
                         <div class='size'>{formatFileSize(transfer.getSize())}</div>

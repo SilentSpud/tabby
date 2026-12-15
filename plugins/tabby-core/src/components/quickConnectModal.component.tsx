@@ -137,9 +137,8 @@ export function QuickConnectModal<T> (props: QuickConnectModalProps<T>): JSX.Ele
             </Match>
             <Match when={confirming()}>{c => <>
                 <ModalBody
-                    class='quick-connect-confirm'
+                    class='quick-connect-confirm tw:outline-none'
                     tabindex='-1'
-                    style={{ outline: 'none' }}
                     ref={el => { confirmEl = el }}
                     onKeyUp={() => { armed = true }}
                     onKeyDown={e => {
@@ -156,9 +155,9 @@ export function QuickConnectModal<T> (props: QuickConnectModalProps<T>): JSX.Ele
                     }}
                 >
                     <div>{t('Connect to this host?')}</div>
-                    <pre class='quick-connect-target tw:mt-2 tw:mb-0 tw:p-2 tw:rounded-md' style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', background: 'rgba(0, 0, 0, .2)', 'font-size': '1.2em' }}>{c().target}</pre>
+                    <pre class='quick-connect-target tw:mt-2 tw:mb-0 tw:whitespace-pre-wrap tw:wrap-anywhere tw:rounded-md tw:bg-black/20 tw:p-2 tw:text-lg'>{c().target}</pre>
                     <Show when={c().summary.length}>
-                        <ul class='quick-connect-summary tw:mt-2 tw:mb-0'>
+                        <ul class='quick-connect-summary tw:mt-2 tw:mb-0 tw:list-disc tw:ps-5 tw:text-sm tw:text-muted-foreground'>
                             <For each={c().summary}>{line => <li>{line}</li>}</For>
                         </ul>
                     </Show>

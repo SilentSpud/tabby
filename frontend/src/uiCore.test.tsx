@@ -507,4 +507,61 @@ describe('SelectorModal', () => {
         await settle(10)
         expect(callback).toHaveBeenCalled()
     })
+
+    it('filters, heads each group, moves with the arrows and picks with Enter', async () => {
+        const { injector } = await boot()
+        const result = injector.get(SelectorService).show('Pick', [
+            { name: 'Alpha', group: 'One', result: 1 },
+            { name: 'Beta', group: 'One', result: 2 },
+            { name: 'Gamma', group: 'Two', description: 'third', result: 3 },
+        ])
+        await settle(20)
+        const input = document.querySelector<HTMLInputElement>('.selector-modal [data-slot=command-input]')!
+        const key = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+        expect([...document.querySelectorAll('.selector-modal .group-header')].map(x => x.textContent)).toEqual(['One', 'Two'])
+        expect(document.querySelector('.selector-option kbd')!.textContent).toBe('ENTER')
+
+        key('ArrowDown')
+        await settle()
+        key('ArrowDown')
+        await settle()
+        const options = [...document.querySelectorAll<HTMLElement>('.selector-option')]
+        expect(options[2].querySelector('kbd')).not.toBeNull()
+        expect(options[2].textContent).toContain('third')
+
+        input.value = 'bet'
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await settle()
+        expect([...document.querySelectorAll('.selector-option .title')].map(x => x.textContent)).toEqual(['Beta'])
+        key('Enter')
+        await expect(result).resolves.toBe(2)
+    })
+
+    it('edits the selected option with Backspace and offers free input', async () => {
+        const { injector } = await boot()
+        const result = injector.get(SelectorService).show('Pick', [
+            { name: 'saved', freeInputEquivalent: 'user@saved', result: 'saved' },
+            { name: 'Connect', freeInputPattern: 'Connect to %s', result: 'free' },
+        ])
+        await settle(20)
+        const input = document.querySelector<HTMLInputElement>('.selector-modal [data-slot=command-input]')!
+        expect(document.querySelector('.selector-option')!.textContent).toContain('BACKSPACE')
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }))
+        await settle()
+        expect(input.value).toBe('user@saved')
+        expect([...document.querySelectorAll('.selector-option .title')].map(x => x.textContent)).toContain('Connect to user@saved')
+        input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Backspace', bubbles: true }))
+        ;[...document.querySelectorAll<HTMLElement>('.selector-option')].find(x => x.textContent!.includes('Connect to'))!.click()
+        await expect(result).resolves.toBe('free')
+    })
+
+    it('dismisses on Escape', async () => {
+        const { injector } = await boot()
+        const result = injector.get(SelectorService).show('Pick', [{ name: 'Alpha', result: 1 }])
+        await settle(20)
+        const input = document.querySelector<HTMLInputElement>('.selector-modal [data-slot=command-input]')!
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await expect(result.catch(() => 'dismissed')).resolves.toBe('dismissed')
+        expect(document.querySelector('.selector-modal')).toBeNull()
+    })
 })

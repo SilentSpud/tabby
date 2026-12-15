@@ -1,6 +1,7 @@
-import { For, Show, createSignal, untrack } from 'solid-js'
+import { For, Show, createSignal, createUniqueId, onSettled, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, Checkbox, ModalBody, ModalFooter, ModalService, useActiveModal } from '../ui'
+import { Button, Checkbox, ModalService, useActiveModal } from '../ui'
+import { AlertDialogFooter, AlertDialogHeader } from '../ui/solidui'
 
 export interface ConfirmModalProps {
     /** The question */
@@ -28,32 +29,50 @@ export interface ConfirmModalResult {
 /**
  * An in-app question with buttons and an optional checkbox, like `PlatformService.showMessageBox`
  * (the native dialog has no checkbox). Open it with [[showConfirmModal]].
+ *
+ * Drawn and announced as an AlertDialog, inside ModalService's dialog: its stacking, focus
+ * restore and dismissal are what callers rely on, so it isn't a separate top-layer AlertDialog.
  */
 export function ConfirmModal (props: ConfirmModalProps): JSX.Element {
     const modal = useActiveModal<ConfirmModalResult>()
     const [checked, setChecked] = createSignal(untrack(() => !!props.checkboxChecked))
     const defaultId = untrack(() => props.defaultId ?? 0)
+    const messageId = createUniqueId()
+    const detailId = createUniqueId()
+    let root!: HTMLDivElement
 
-    return <>
-        <ModalBody>
-            <div class='confirm-message' style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' }}>{props.message}</div>
+    onSettled(() => {
+        // ModalService's Kobalte dialog has no role prop to pass
+        const dialog = root.closest('[role=dialog]')
+        dialog?.setAttribute('role', 'alertdialog')
+        dialog?.setAttribute('aria-labelledby', messageId)
+        if (props.detail) {
+            dialog?.setAttribute('aria-describedby', detailId)
+        } else {
+            dialog?.removeAttribute('aria-describedby')
+        }
+    })
+
+    return <div class='confirm-modal tw:flex tw:flex-col tw:gap-4 tw:p-4' ref={root}>
+        <AlertDialogHeader>
+            <div id={messageId} class='confirm-message tw:whitespace-pre-wrap tw:wrap-anywhere'>{props.message}</div>
             <Show when={props.detail}>
-                <pre class='confirm-detail tw:mt-4 tw:mb-0 tw:p-2 tw:rounded-md' style={{ 'max-height': '12em', overflow: 'auto', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', background: 'rgba(0, 0, 0, .2)' }}>{props.detail}</pre>
+                <pre id={detailId} class='confirm-detail tw:m-0 tw:max-h-[12em] tw:overflow-auto tw:whitespace-pre-wrap tw:wrap-anywhere tw:rounded-md tw:bg-black/20 tw:p-2 tw:text-sm tw:text-muted-foreground'>{props.detail}</pre>
             </Show>
-            <Show when={props.checkboxLabel}>
-                <Checkbox class='tw:mt-4' checked={checked()} onChange={setChecked} text={props.checkboxLabel!} />
-            </Show>
-        </ModalBody>
-        <ModalFooter>
+        </AlertDialogHeader>
+        <Show when={props.checkboxLabel}>
+            <Checkbox checked={checked()} onChange={setChecked} text={props.checkboxLabel!} />
+        </Show>
+        <AlertDialogFooter>
             <For each={props.buttons}>{(label, index) =>
                 <Button
-                    variant={index() === defaultId ? 'default' : 'secondary'}
+                    variant={index() === defaultId ? 'default' : 'outline'}
                     data-autofocus={index() === defaultId ? '' : undefined}
                     onClick={() => modal.close({ response: index(), checkboxChecked: !!props.checkboxLabel && checked() })}
                 >{label}</Button>
             }</For>
-        </ModalFooter>
-    </>
+        </AlertDialogFooter>
+    </div>
 }
 
 /**

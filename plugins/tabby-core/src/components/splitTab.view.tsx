@@ -257,7 +257,7 @@ function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComp
                 },
             })}>
                 <i class='nf nf-fa-window_maximize tw:me-4' />
-                <label>{props.tab.displayTitle}</label>
+                <span>{props.tab.displayTitle}</span>
             </div>
         </div>
     </split-tab-pane-label>

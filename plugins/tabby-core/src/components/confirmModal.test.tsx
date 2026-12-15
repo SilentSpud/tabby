@@ -29,6 +29,9 @@ describe('ConfirmModal', () => {
         await settle()
         expect(document.querySelector('.confirm-message')!.textContent).toBe('Open it?')
         expect(document.querySelector('pre.confirm-detail')!.textContent).toBe('line 1\nline 2')
+        const dialog = document.querySelector('[role=alertdialog]')!
+        expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Open it?')
+        expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent).toBe('line 1\nline 2')
 
         const checkbox = document.querySelector<HTMLInputElement>('input[type=checkbox]')!
         expect(checkbox.checked).toBe(false)

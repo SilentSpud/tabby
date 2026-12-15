@@ -1,6 +1,6 @@
 import { createSignal, For, Show, onSettled } from 'solid-js'
 import { BackendError, type VaultBiometricMethod } from '../api/backend'
-import { Alert, Button, Dropdown, Input, InputGroup, ModalBody, autofocus, buttonVariants, useActiveModal, useTranslate } from '../ui'
+import { Alert, Button, Dropdown, ModalBody, PasswordInput, autofocus, buttonVariants, useActiveModal, useTranslate } from '../ui'
 
 export interface UnlockVaultResult {
     /** Empty when `biometric` is set */
@@ -120,21 +120,18 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
         <Show when={biometricError()}>
             <Alert variant='warning'>{biometricError()}</Alert>
         </Show>
-        <InputGroup>
-            <Input
-                class='tw:h-10 tw:text-base'
-                type='password'
+        <div class='tw:flex tw:gap-2'>
+            <PasswordInput
                 ref={autofocus}
-                placeholder='Master passphrase'
+                placeholder={t('Master passphrase')}
+                aria-label={t('Master passphrase')}
                 value={passphrase()}
-                onInput={e => setPassphrase(e.currentTarget.value)}
-                onKeyUp={e => {
-                    if (e.key === 'Enter' && e.currentTarget.value) {
-                        ok(e.currentTarget.value)
-                    }
-                }}
+                onInput={setPassphrase}
                 onKeyDown={e => {
-                    if (e.key === 'Escape') {
+                    if (e.key === 'Enter' && !e.repeat && passphrase()) {
+                        e.preventDefault()
+                        ok()
+                    } else if (e.key === 'Escape') {
                         e.preventDefault()
                         e.stopPropagation()
                         cancel()
@@ -142,8 +139,8 @@ export function UnlockVaultModal (props: UnlockVaultProps) {
                 }}
             />
             <Show when={passphrase()}>
-                <Button variant='secondary' class='tw:h-10' onClick={() => ok()}><i class='nf nf-fa-check' /></Button>
+                <Button variant='secondary' size='icon' aria-label={t('Unlock')} onClick={() => ok()}><i class='nf nf-fa-check' /></Button>
             </Show>
-        </InputGroup>
+        </div>
     </ModalBody>
 }

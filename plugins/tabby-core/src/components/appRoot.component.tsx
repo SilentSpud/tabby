@@ -4,7 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { lastValueFrom } from 'rxjs'
 
 import { useService, useServices } from '../di'
-import { Dropdown, ModalService, dropList, fastHtmlBind, tooltip, useObservable, useSubscription, useTranslate, type DropEvent } from '../ui'
+import { Button, Dropdown, ModalService, buttonVariants, cn, dropList, fastHtmlBind, tooltip, useObservable, useSubscription, useTranslate, type DropEvent } from '../ui'
 import { BaseTabComponent } from './baseTab.component'
 // must load before app.service: splitTab <-> app.service is a cycle that only resolves in this order
 import { SplitTabComponent } from './splitTab.component'
@@ -36,7 +36,9 @@ import './appRoot.component.css'
 function ToolbarButton (props: { command: Command }): JSX.Element {
     const platform = useService(PlatformService)
     return <div class='tw:flex'>
-        <button
+        <Button
+            variant='ghost'
+            size='icon'
             class='btn-tab-bar'
             data-command-id={props.command.id}
             ref={[
@@ -310,7 +312,7 @@ export function AppRoot (): JSX.Element {
                                     <div class='transfers-dropdown tw:flex'>
                                         <Dropdown open={transfersOpen()} onOpenChange={setTransfersOpen} placement='bottom-end'>
                                             <Dropdown.Toggle
-                                                class='btn-tab-bar btn-transfers'
+                                                class={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'btn-tab-bar btn-transfers')}
                                                 hidden={transfers().length === 0}
                                                 ref={tooltip(() => t('File transfers'))}
                                                 innerHTML={transfersIcon}
@@ -338,7 +340,9 @@ export function AppRoot (): JSX.Element {
                             <div class='tab-bar-buttons background tw:flex'>
                                 <For each={rightButtons()}>{command => <ToolbarButton command={command} />}</For>
                                 <Show when={updatesAvailable()}>
-                                    <button
+                                    <Button
+                                        variant='ghost'
+                                        size='icon'
                                         class='btn-tab-bar btn-update'
                                         ref={tooltip(() => t('Update available - Click to install'))}
                                         innerHTML={giftIcon}

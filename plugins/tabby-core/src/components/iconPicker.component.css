@@ -41,30 +41,9 @@
         text-overflow: ellipsis;
     }
 
-    .icon-picker-sets {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-    }
-
-    .icon-picker-set {
-        padding: 0.15rem 0.6rem;
-        font-size: 0.8rem;
-        color: inherit;
-        background: var(--theme-bg-less);
-        border: 1px solid var(--theme-bg-less-2);
-        border-radius: 1rem;
-        cursor: pointer;
-
-        .count {
-            opacity: 0.6;
-        }
-
-        &.active {
-            color: var(--theme-bg);
-            background: var(--theme-primary);
-            border-color: var(--theme-primary);
-        }
+    .icon-picker-sets .count {
+        opacity: 0.6;
+        margin-left: 0.35em;
     }
 
     .icon-picker-heading {
