@@ -178,3 +178,202 @@ export class ReUnloadTimer {
         }
     }
 }
+
+/** What [[XtermUnloader]] needs from XTermFrontend */
+export interface UnloadHost {
+    xterm (): Terminal
+    pinned (): boolean
+    disposed (): boolean
+    /** Attached, attach() done, no inline images, and the buffer can be snapshotted */
+    canUnload (): boolean
+    canSnapshot (): boolean
+    statusShown (): boolean
+    /** Resolves once xterm has parsed every write so far */
+    drain (): Promise<void>
+    /** Captures the buffer into `unloaded`, then swaps xterm for a stand-in */
+    release (unloaded: UnloadedTerminal): void
+    /** Disposes the stand-in and creates a configured xterm of this size */
+    recreate (cols: number, rows: number): Terminal
+    setReplaying (replaying: boolean): void
+    /** Opens the replayed xterm and brings back its view */
+    restore (xterm: Terminal, unloaded: UnloadedTerminal): void
+    write (data: string): void
+    bell (): void
+    title (title: string): void
+    alternateScreen (active: boolean): void
+    programStatusEnabled (): boolean
+    element (): HTMLElement|undefined
+    resized (cols: number, rows: number): void
+}
+
+/** Unloads a hidden XTermFrontend's xterm and loads it again: see XTermFrontend.unload() */
+export class XtermUnloader {
+    current?: UnloadedTerminal
+    stats: UnloadStats = { unloads: 0, loads: 0, lastUnloadMs: 0, lastLoadMs: 0, snapshotSize: 0 }
+    private reUnload = new ReUnloadTimer(() => this.unload())
+
+    constructor (private host: UnloadHost) { }
+
+    async unload (): Promise<boolean> {
+        if (this.current || !this.host.canUnload()) {
+            return false
+        }
+        // The records live in the addon, which goes with xterm: keep a shown status up to date
+        if (this.host.statusShown()) {
+            this.reUnload.heldByStatus = true
+            return false
+        }
+        const xterm = this.host.xterm()
+        const unloaded = new UnloadedTerminal(xterm.cols, xterm.rows, this.host.pinned())
+        this.current = unloaded
+        // Writes from now on are queued: let xterm parse the ones it already has
+        await this.host.drain()
+        if (this.current !== unloaded) {
+            // reactivate() or destroy() came first
+            return false
+        }
+        if (this.host.disposed() || !this.host.canSnapshot()) {
+            this.cancel(unloaded)
+            return false
+        }
+
+        const started = performance.now()
+        this.host.release(unloaded)
+        unloaded.phase = 'unloaded'
+        for (const item of unloaded.pending) {
+            if (typeof item === 'string') {
+                this.scan(unloaded, item)
+            }
+        }
+        this.stats.unloads++
+        this.stats.lastUnloadMs = performance.now() - started
+        this.stats.snapshotSize = unloaded.snapshot!.size
+        return true
+    }
+
+    /** Re-creates an unloaded terminal from its snapshot and the output since */
+    load (): Promise<void> {
+        const unloaded = this.current
+        if (!unloaded) {
+            return Promise.resolve()
+        }
+        if (unloaded.phase === 'draining') {
+            this.cancel(unloaded)
+            return Promise.resolve()
+        }
+        unloaded.loading ??= this.recreate(unloaded)
+        return unloaded.loading
+    }
+
+    queue (unloaded: UnloadedTerminal, item: PendingOutput): void {
+        unloaded.push(item)
+        if (typeof item !== 'string') {
+            return
+        }
+        if (unloaded.phase === 'draining') {
+            // Scanned once the snapshot is taken
+            return
+        }
+        this.scan(unloaded, item)
+        if (unloaded.phase === 'unloaded' && unloaded.overflowing) {
+            // Parse it rather than hold on to more; unload again if the tab stays hidden
+            this.loadAndReUnload()
+        }
+    }
+
+    /** FitAddon.proposeDimensions() for an unloaded terminal: the program sees resizes as before */
+    resize (): void {
+        const unloaded = this.current
+        const element = this.host.element()
+        const size = element ? unloaded?.proposeSize(element) : undefined
+        if (!unloaded || !size) {
+            return
+        }
+        const { cols, rows } = size
+        if (cols !== unloaded.cols || rows !== unloaded.rows) {
+            unloaded.cols = cols
+            unloaded.rows = rows
+            this.queue(unloaded, { cols, rows })
+            this.host.resized(cols, rows)
+        }
+    }
+
+    programStatusChanged (status: TabStatus|null): void {
+        this.reUnload.programStatusChanged(status)
+    }
+
+    cancelReUnload (): void {
+        this.reUnload.cancel()
+    }
+
+    dispose (): void {
+        this.reUnload.cancel()
+        this.current = undefined
+    }
+
+    private async recreate (unloaded: UnloadedTerminal): Promise<void> {
+        const started = performance.now()
+        const snapshot = unloaded.snapshot!
+        unloaded.phase = 'loading'
+        const xterm = this.host.recreate(snapshot.cols, snapshot.rows)
+        this.host.setReplaying(true)
+        try {
+            await unloaded.replay(xterm)
+        } finally {
+            this.host.setReplaying(false)
+        }
+        if (this.current !== unloaded || this.host.disposed()) {
+            return
+        }
+        // Writes go to xterm again once this is unset, so everything until then is synchronous
+        unloaded.flush(xterm)
+        this.current = undefined
+        this.host.restore(xterm, unloaded)
+        this.stats.loads++
+        this.stats.lastLoadMs = performance.now() - started
+    }
+
+    /** unload() didn't get past draining: hand xterm what was queued */
+    private cancel (unloaded: UnloadedTerminal): void {
+        this.current = undefined
+        for (const item of unloaded.pending) {
+            if (typeof item === 'string') {
+                this.host.write(item)
+            } else if (typeof item === 'function') {
+                item(this.host.xterm())
+            }
+        }
+    }
+
+    /** Loads a hidden terminal to parse its output, and unloads it again if the tab stays hidden */
+    private loadAndReUnload (): void {
+        this.load().then(() => {
+            if (!this.host.disposed() && !this.current) {
+                this.reUnload.schedule()
+            }
+        })
+    }
+
+    /** Reports the bells and titles in output that isn't parsed yet */
+    private scan (unloaded: UnloadedTerminal, data: string): void {
+        const scanner = unloaded.scanner
+        if (!scanner) {
+            return
+        }
+        const wasAlternate = scanner.modes.alternateScreen
+        const { bells, title, programStatus } = scanner.feed(data)
+        if (bells) {
+            this.host.bell()
+        }
+        if (title !== undefined) {
+            this.host.title(title)
+        }
+        if (scanner.modes.alternateScreen !== wasAlternate) {
+            this.host.alternateScreen(scanner.modes.alternateScreen)
+        }
+        if (programStatus && this.host.programStatusEnabled() && unloaded.phase === 'unloaded') {
+            // Only the addon parses reports and answers the query: let it, while the tab is hidden
+            this.loadAndReUnload()
+        }
+    }
+}
