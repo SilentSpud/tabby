@@ -11,11 +11,13 @@
 pub mod agent;
 pub mod algorithms;
 pub mod channel;
+pub mod channel_core;
 pub mod client;
 pub mod commands;
 pub mod error;
 pub mod forward;
 pub mod keys;
+pub mod session;
 pub mod sftp;
 pub mod transport;
 pub mod tunnel;
