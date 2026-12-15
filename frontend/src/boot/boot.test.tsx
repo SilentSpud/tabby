@@ -169,6 +169,21 @@ describe('boot', () => {
         expect(result.injector.isDestroyed).toBe(true)
     })
 
+    it('gives built-in plugins the version and author of the app, whatever pluginBlacklist says', async () => {
+        const result = await boot({
+            backend: backend('pluginBlacklist: [core-test]\n'),
+            builtins: [definePlugin({ id: 'tabby-core-test', version: '0.0.1' })],
+            hostVersions: {},
+            mount: mountInto(),
+        })
+        expect(result.plugins.map(x => x.id)).toEqual(['tabby-core-test'])
+        const [core] = result.data.installedPlugins
+        expect(core).toMatchObject({ isBuiltin: true, version: __TABBY_VERSION__, author: __TABBY_AUTHOR__ })
+        expect(core!.version).toMatch(/^\d+\.\d+\.\d+/)
+        expect(core!.author).toBe('Tabby Developers')
+        result.dispose()
+    })
+
     it('falls back to safe mode when a third-party plugin breaks the bootstrap', async () => {
         const broken = definePlugin({ id: 'tabby-broken', bootstrap: () => { throw new Error('boom') } })
         const result = await boot({

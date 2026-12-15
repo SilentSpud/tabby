@@ -1,6 +1,7 @@
 {
   "name": "tabby-monorepo",
   "private": true,
+  "author": "Tabby Developers",
   "type": "module",
   "workspaces": [
     "frontend",

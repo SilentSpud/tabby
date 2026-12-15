@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -23,9 +24,29 @@ const CSS_TARGETS = { chrome: v(94), edge: v(94), firefox: v(93), opera: v(80), 
  */
 const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
 
+/**
+ * Version and author shown for the built-in plugins: the app's, not each package.json's.
+ * Release CI's `scripts/version.mjs --from-git` rewrites Cargo.toml before `tauri build` runs this.
+ */
+function projectInfo (): { version: string, author: string } {
+    const cargo = readFileSync(path.join(repoRoot, 'Cargo.toml'), 'utf8')
+    const version = /\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/m.exec(cargo)?.[1]
+    const author = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).author
+    if (!version || typeof author !== 'string') {
+        throw new Error('No [workspace.package] version in Cargo.toml or author in package.json')
+    }
+    return { version, author }
+}
+
+const project = projectInfo()
+
 export default defineConfig(_env => ({
     root: here,
     base: './',
+    define: {
+        __TABBY_VERSION__: JSON.stringify(project.version),
+        __TABBY_AUTHOR__: JSON.stringify(project.author),
+    },
     plugins: [
         solid(),
         tailwindcss(),
