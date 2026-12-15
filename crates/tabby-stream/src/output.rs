@@ -6,7 +6,7 @@ use crate::flow::{FlowConfig, FlowControl};
 use crate::sink::{StreamEvent, StreamSink};
 use crate::utf8::Utf8Splitter;
 use parking_lot::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -133,6 +133,8 @@ pub(crate) struct Shared {
     pub(crate) target: Mutex<Target>,
     pub(crate) tx: mpsc::UnboundedSender<Msg>,
     pub(crate) finished: AtomicBool,
+    /// [`StreamOptions::max_chunk`], until [`StreamOutput::set_max_chunk`] changes it.
+    max_chunk: AtomicUsize,
     pub(crate) on_finished: Mutex<Option<OnFinished>>,
 }
 
@@ -160,6 +162,7 @@ impl StreamOutput {
             }),
             tx,
             finished: AtomicBool::new(false),
+            max_chunk: AtomicUsize::new(options.max_chunk),
             on_finished: Mutex::new(None),
         });
         tauri::async_runtime::spawn(pump(shared.clone(), rx, options));
@@ -172,6 +175,16 @@ impl StreamOutput {
 
     pub fn flow(&self) -> &FlowControl {
         &self.shared.flow
+    }
+
+    /// Largest data message from now on: a channel that turns out to be a terminal (an SSH PTY)
+    /// takes [`TERMINAL_MAX_CHUNK`].
+    pub fn set_max_chunk(&self, max_chunk: usize) {
+        self.shared.max_chunk.store(max_chunk.max(1), Ordering::Relaxed);
+    }
+
+    pub fn max_chunk(&self) -> usize {
+        self.shared.max_chunk.load(Ordering::Relaxed)
     }
 
     /// True once [`finish`](Self::finish) was called or the stream was closed.
@@ -305,24 +318,28 @@ impl StreamOutput {
 
 struct Pump {
     shared: Arc<Shared>,
-    options: StreamOptions,
     buf: Vec<u8>,
     splitter: Option<Utf8Splitter>,
 }
 
 impl Pump {
+    fn max_chunk(&self) -> usize {
+        self.shared.max_chunk.load(Ordering::Relaxed)
+    }
+
     fn send_chunks(&mut self, data: Vec<u8>) {
         if data.is_empty() {
             return;
         }
         let id = self.shared.id;
+        let max = self.max_chunk();
         let mut target = self.shared.target.lock();
-        if data.len() <= self.options.max_chunk {
+        if data.len() <= max {
             target.send_data(id, data);
             return;
         }
         // Only a single push larger than a message gets here: copy each byte once
-        for chunk in data.chunks(self.options.max_chunk) {
+        for chunk in data.chunks(max) {
             target.send_data(id, chunk.to_vec());
         }
     }
@@ -359,7 +376,7 @@ impl Pump {
     fn handle(&mut self, msg: Msg) -> bool {
         match msg {
             Msg::Data(d) => {
-                let max = self.options.max_chunk;
+                let max = self.max_chunk();
                 // Send what fits rather than splitting a full buffer afterwards, which copies
                 if !self.buf.is_empty() && self.buf.len() + d.len() > max {
                     self.flush();
@@ -398,7 +415,6 @@ impl Pump {
 async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options: StreamOptions) {
     let mut p = Pump {
         shared: shared.clone(),
-        options,
         buf: Vec::new(),
         splitter: options.utf8_split.then(Utf8Splitter::new),
     };
@@ -433,7 +449,7 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
             Some(t) if now < t + options.flush_interval => t + options.flush_interval,
             _ => now,
         };
-        while p.buf.len() < options.max_chunk {
+        while p.buf.len() < p.max_chunk() {
             // Take whatever is already queued without waiting.
             match rx.try_recv() {
                 Ok(m) => {

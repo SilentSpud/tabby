@@ -205,6 +205,31 @@ async fn terminal_chunks_are_capped() {
 }
 
 #[tokio::test]
+async fn max_chunk_can_grow_once_open() {
+    let registry = StreamRegistry::new();
+    let sink = MemorySink::new();
+    let (id, echo) = registry
+        .open(Arc::new(sink.clone()), StreamOptions::default(), |out| {
+            Ok(Arc::new(Echo {
+                out,
+                closed: Default::default(),
+            }))
+        })
+        .unwrap();
+    let big = vec![b'a'; MAX_CHUNK * 2];
+    registry.write(id, &big).unwrap();
+    sink.wait_for(T, |s| s.data().len() == big.len()).await;
+    assert_eq!(sink.chunks().len(), 2);
+
+    echo.out.set_max_chunk(TERMINAL_MAX_CHUNK);
+    assert_eq!(echo.out.max_chunk(), TERMINAL_MAX_CHUNK);
+    registry.write(id, &big).unwrap();
+    sink.wait_for(T, |s| s.data().len() == big.len() * 2).await;
+    let lens: Vec<usize> = sink.chunks().iter().map(|c| c.len()).collect();
+    assert_eq!(lens, vec![MAX_CHUNK, MAX_CHUNK, MAX_CHUNK * 2]);
+}
+
+#[tokio::test]
 async fn events_are_ordered_after_data() {
     let registry = StreamRegistry::new();
     let sink = MemorySink::new();
