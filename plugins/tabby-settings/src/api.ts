@@ -42,7 +42,7 @@ export abstract class ConfigSyncPartProvider {
     key: string
     /** Label of its toggle, a translation key */
     title: string
-    /** The data to upload, or `null` to leave it out (e.g. when it already lives in the config) */
+    /** The data to upload, or `null` to leave the synced copy as it is (e.g. when it already lives in the config) */
     abstract read (): Promise<unknown>
     /** Replaces the local data with a downloaded copy */
     abstract write (data: unknown): Promise<void>

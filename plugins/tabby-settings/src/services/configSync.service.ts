@@ -453,8 +453,14 @@ export class ConfigSyncService {
     private async addPartsForUpload (data: any, remoteData: any): Promise<void> {
         const encrypted = !!data.encrypted
         const values: Record<string, unknown> = {}
+        let remoteValues: Record<string, unknown>|null = null
         for (const part of this.parts) {
-            const value = this.partEnabled(part, encrypted) ? await part.read() : remoteData?.[part.key]
+            let value = this.partEnabled(part, encrypted) ? await part.read() : null
+            // Off here or nothing to send (a file that won't parse): leaving it out would delete the remote copy
+            if (value === null || value === undefined) {
+                remoteValues ??= await this.remotePartValues(remoteData)
+                value = remoteValues[part.key]
+            }
             if (value !== null && value !== undefined) {
                 values[part.key] = value
             }
@@ -471,6 +477,14 @@ export class ConfigSyncService {
             // Same key as the config itself; no secrets, which are already in the config's vault
             data[ENCRYPTED_PARTS_KEY] = await this.vault.encrypt({ config: values, secrets: [] })
         }
+    }
+
+    private async remotePartValues (remoteData: any): Promise<Record<string, unknown>> {
+        const stored = remoteData?.[ENCRYPTED_PARTS_KEY] as StoredVault|undefined
+        if (stored) {
+            return (await this.vault.decrypt(stored)).config ?? {}
+        }
+        return isPlainObject(remoteData) ? remoteData : {}
     }
 
     /** The parts' downloaded data, removed from `data`, for the parts that sync here */

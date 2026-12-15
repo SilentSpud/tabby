@@ -738,6 +738,20 @@ describe('config sync', () => {
         expect(storedConfig().fakePart).toBeUndefined()
     })
 
+    it('keeps the synced copy of a part that has nothing to send', async () => {
+        const { server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        part.data = null
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([])
+
+        // A whole upload too
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        expect(await sync.upload()).toBe(true)
+        expect(server.patches()).toHaveLength(2)
+        expect((yaml.load(server.remote.content) as any).fakePart).toEqual(['local'])
+    })
+
     it('uploads the whole config when the server can\'t merge it', async () => {
         const { injector, server, sync } = await startSyncing()
         // Encrypted by another machine meanwhile, under the revision this one knows
