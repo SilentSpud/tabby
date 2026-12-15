@@ -20,6 +20,18 @@ export interface MessageBoxResult {
     response: number
 }
 
+export interface FileFilter {
+    name: string
+    /** Without the dot */
+    extensions: string[]
+}
+
+export interface PickFileOptions {
+    title?: string
+    filters?: FileFilter[]
+    defaultPath?: string
+}
+
 export abstract class FileTransfer {
     abstract getName (): string
     abstract getSize (): number
@@ -325,7 +337,16 @@ export abstract class PlatformService {
     abstract setErrorHandler (handler: (_: any) => void): void
     abstract popupContextMenu (menu: MenuItemOptions[], event?: MouseEvent): void
     abstract showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult>
-    abstract pickDirectory (title?: string, buttonLabel?: string): Promise<string | null>
+    abstract pickDirectory (title?: string, buttonLabel?: string, defaultPath?: string): Promise<string | null>
+
+    /** Whether `pickDirectory` and `pickFile` open a native picker; the browser has none */
+    canPickPaths (): boolean {
+        return false
+    }
+
+    async pickFile (options?: PickFileOptions): Promise<string | null> {
+        return null
+    }
     abstract quit (): void
 }
 

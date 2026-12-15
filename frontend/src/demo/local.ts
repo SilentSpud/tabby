@@ -307,7 +307,7 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         },
         'plugin:dialog|save': ({ options }) => pathPrompt('Save as', fs.join(downloads, options?.defaultPath ?? 'download'), 'A path in the demo\'s in-memory filesystem.'),
         'plugin:dialog|open': async ({ options }) => {
-            const initial = options?.directory ? fs.join(host.home, 'Documents') : fs.join(downloads, 'site-assets.zip')
+            const initial = options?.defaultPath || (options?.directory ? fs.join(host.home, 'Documents') : fs.join(downloads, 'site-assets.zip'))
             const result = await pathPrompt(options?.directory ? 'Choose a folder' : 'Open', initial, `Try a file under ${downloads} or ${fs.join(host.home, 'Documents')}.`)
             if (!result) {
                 return null
