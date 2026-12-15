@@ -234,10 +234,6 @@ export function WindowSettingsTab (): JSX.Element {
             {toggleLine(t('Disable GPU acceleration'), t('Tick this if you\'re experiencing aliasing, ghosting or other visual issues'),
                 () => store().hacks.disableGPU, v => { store().hacks.disableGPU = v }, saveAndRestart)}
         </Show>
-        <Show when={isPlatform(Platform.macOS)}>
-            {toggleLine(t('Disable Touch Bar'), t('Stops showing tabs on the Touch Bar. Turn this on if your Mac has no Touch Bar'),
-                () => store().hacks.disableTouchBar, v => { store().hacks.disableTouchBar = v }, saveAndRestart)}
-        </Show>
         <Show when={isPlatform(Platform.Windows) && isFluentVibrancySupported}>
             {toggleLine(t('Enable fluent background option'), t('Experimental Windows 10 background style known to cause issues'),
                 () => store().hacks.enableFluentBackground, v => { store().hacks.enableFluentBackground = v }, save)}

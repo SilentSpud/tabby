@@ -150,6 +150,7 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         app_set_jump_list: () => null,
         window_bring_to_front: () => null,
         window_hide_to_tray: () => false,
+        window_native_dialog: () => null,
         tab_transfer_windows: () => [],
         tab_transfer_window_at: () => null,
         tab_transfer_take: () => [],

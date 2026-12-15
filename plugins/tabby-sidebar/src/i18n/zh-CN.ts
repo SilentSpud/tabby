@@ -76,8 +76,6 @@ const zh_CN: Record<string, string> = {
     // transfers.component.pug — header, per-row states and tooltips (lot 3)
     'Transfers': '传输',
     'Clear the list — running transfers will be cancelled': '清空列表——正在进行的传输将被取消',
-    'Transfer finished — the system is still placing the file at its destination. The shown duration is an estimate: nothing signals when this copy ends.': '传输已完成——系统仍在将文件放置到目标位置。显示的时长只是估计：系统不会通知此复制何时结束。',
-    'handing over to the system…': '正在交由系统处理…',
     'cancelled': '已取消',
     'interrupted at {percent} %': '在 {percent}% 处中断',
     'incomplete at destination': '目标处不完整',
@@ -194,7 +192,6 @@ const zh_CN: Record<string, string> = {
     'Icon...': '图标…',
     'Color...': '颜色…',
     'Copy (JSON)': '复制（JSON）',
-    'Manage this workspace': '管理工作区',
     'New workspace...': '新建工作区…',
     'Workspace name': '工作区名称',
     'Import from the clipboard': '从剪贴板导入',

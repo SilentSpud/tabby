@@ -147,7 +147,6 @@
       "peerDependencies": {
         "rxjs": "^7",
         "tabby-core": "*",
-        "tabby-settings": "*",
         "tabby-terminal": "*",
       },
     },
@@ -236,7 +235,6 @@
       "peerDependencies": {
         "rxjs": "^7",
         "tabby-core": "*",
-        "tabby-settings": "*",
         "tabby-terminal": "*",
       },
     },

@@ -1,5 +1,5 @@
 import { Injectable, Backend, FileProvider } from 'tabby-core'
-import { open as openDialog } from '@tauri-apps/plugin-dialog'
+import { openDialog } from '../nativeDialog'
 
 @Injectable()
 export class TauriFileProvider extends FileProvider {

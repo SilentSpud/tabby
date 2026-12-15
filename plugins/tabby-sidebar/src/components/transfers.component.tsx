@@ -131,9 +131,6 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                                 <Show when={e().state === 'done'}>
                                     <span class='transfer-figure'>{e().sizeLabel}</span>
                                 </Show>
-                                <Show when={e().state === 'handover'}>
-                                    <span class='transfer-figure' title={t('Transfer finished — the system is still placing the file at its destination. The shown duration is an estimate: nothing signals when this copy ends.')}>{t('handing over to the system…')}</span>
-                                </Show>
                                 <Show when={e().state === 'cancelled'}>
                                     <span class='transfer-figure'>{t('cancelled')}</span>
                                 </Show>

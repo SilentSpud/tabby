@@ -76,8 +76,6 @@ const de_DE: Record<string, string> = {
     // transfers.component.pug — header, per-row states and tooltips (lot 3)
     'Transfers': 'Übertragungen',
     'Clear the list — running transfers will be cancelled': 'Liste leeren — laufende Übertragungen werden abgebrochen',
-    'Transfer finished — the system is still placing the file at its destination. The shown duration is an estimate: nothing signals when this copy ends.': 'Übertragung abgeschlossen — das System legt die Datei noch am Ziel ab. Die angezeigte Dauer ist geschätzt: Nichts meldet das Ende dieser Kopie.',
-    'handing over to the system…': 'Übergabe an das System…',
     'cancelled': 'abgebrochen',
     'interrupted at {percent} %': 'unterbrochen bei {percent} %',
     'incomplete at destination': 'unvollständig am Ziel',
@@ -194,7 +192,6 @@ const de_DE: Record<string, string> = {
     'Icon...': 'Symbol...',
     'Color...': 'Farbe...',
     'Copy (JSON)': 'Kopieren (JSON)',
-    'Manage this workspace': 'Diesen Arbeitsbereich verwalten',
     'New workspace...': 'Neuer Arbeitsbereich...',
     'Workspace name': 'Name des Arbeitsbereichs',
     'Import from the clipboard': 'Aus der Zwischenablage importieren',

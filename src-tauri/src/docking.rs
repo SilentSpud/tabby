@@ -233,14 +233,56 @@ pub fn apply_docked_styles<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindo
     }
 }
 
+/// Native dialogs the frontend has open (`window_native_dialog`).
+static NATIVE_DIALOGS: parking_lot::Mutex<usize> = parking_lot::Mutex::new(0);
+
+/// Counts a native dialog opening or closing; a file chooser or sheet takes focus from the window.
+pub fn set_native_dialog_open(open: bool) {
+    let mut count = NATIVE_DIALOGS.lock();
+    *count = if open { *count + 1 } else { count.saturating_sub(1) };
+}
+
+fn native_dialog_open() -> bool {
+    *NATIVE_DIALOGS.lock() > 0
+}
+
+/// What [`should_hide_on_blur`] decides from.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BlurInputs {
+    /// Docked, with `dockHideOnBlur`.
+    pub docked_hide: bool,
+    /// `hideOnBlur`.
+    pub hide_on_blur: bool,
+    pub tray_available: bool,
+    pub hotkey_registered: bool,
+    pub dialog_open: bool,
+    pub linux: bool,
+}
+
+/// Whether losing focus hides the window. Never while a native dialog holds the focus, and
+/// `hideOnBlur` only with a way back.
+pub fn should_hide_on_blur(i: BlurInputs) -> bool {
+    if i.dialog_open {
+        return false;
+    }
+    // On Linux the appindicator library can load with no icon shown (GNOME without the extension)
+    let tray = i.tray_available && !i.linux;
+    i.docked_hide || (i.hide_on_blur && (tray || i.hotkey_registered))
+}
+
 /// Hide the windows when they lose focus to another app: docked ones with `dockHideOnBlur`, any
-/// with `hideOnBlur` (a quake-style terminal) as long as the tray or a global hotkey can bring them back.
+/// with `hideOnBlur` (a quake-style terminal); see [`should_hide_on_blur`].
 pub fn maybe_hide_on_blur<R: Runtime>(app: &AppHandle<R>, label: &str) {
     let config = app.state::<ConfigState>();
-    let docked = dock_side(app) != "off" && config.get_bool("appearance.dockHideOnBlur").unwrap_or(false);
-    let always = config.get_bool("hideOnBlur").unwrap_or(false)
-        && (crate::tray::available(app) || crate::hotkey::is_registered());
-    if !docked && !always {
+    let hide = should_hide_on_blur(BlurInputs {
+        docked_hide: dock_side(app) != "off" && config.get_bool("appearance.dockHideOnBlur").unwrap_or(false),
+        hide_on_blur: config.get_bool("hideOnBlur").unwrap_or(false),
+        tray_available: crate::tray::available(app),
+        hotkey_registered: crate::hotkey::is_registered(),
+        dialog_open: native_dialog_open(),
+        linux: cfg!(target_os = "linux"),
+    });
+    if !hide {
         return;
     }
     let app = app.clone();
@@ -252,7 +294,7 @@ pub fn maybe_hide_on_blur<R: Runtime>(app: &AppHandle<R>, label: &str) {
             .webview_windows()
             .values()
             .any(|w| w.is_focused().unwrap_or(false));
-        if any_focused {
+        if any_focused || native_dialog_open() {
             return;
         }
         if let Some(w) = app.get_webview_window(&label) {
@@ -280,6 +322,33 @@ mod tests {
             fill,
             space,
         }
+    }
+
+    #[test]
+    fn hide_on_blur_decision() {
+        let base = BlurInputs { hide_on_blur: true, ..Default::default() };
+        assert!(!should_hide_on_blur(base), "no way back");
+        assert!(should_hide_on_blur(BlurInputs { tray_available: true, ..base }));
+        assert!(should_hide_on_blur(BlurInputs { hotkey_registered: true, ..base }));
+        assert!(!should_hide_on_blur(BlurInputs { tray_available: true, linux: true, ..base }));
+        assert!(should_hide_on_blur(BlurInputs { tray_available: true, hotkey_registered: true, linux: true, ..base }));
+        assert!(!should_hide_on_blur(BlurInputs { hotkey_registered: true, dialog_open: true, ..base }));
+        let docked = BlurInputs { docked_hide: true, ..Default::default() };
+        assert!(should_hide_on_blur(docked));
+        assert!(!should_hide_on_blur(BlurInputs { dialog_open: true, ..docked }));
+        assert!(!should_hide_on_blur(BlurInputs { tray_available: true, hotkey_registered: true, ..Default::default() }));
+    }
+
+    #[test]
+    fn native_dialog_count_never_underflows() {
+        set_native_dialog_open(false);
+        assert!(!native_dialog_open());
+        set_native_dialog_open(true);
+        set_native_dialog_open(true);
+        set_native_dialog_open(false);
+        assert!(native_dialog_open());
+        set_native_dialog_open(false);
+        assert!(!native_dialog_open());
     }
 
     #[test]
