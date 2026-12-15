@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
-import { AppShell, Backend, ConfigService, Injector, bootstrapPlugins, type PluginInfo } from 'tabby-core'
+import { AppShell, Backend, ConfigService, Injectable, Injector, ProfileProvider, bootstrapPlugins, definePlugin, type PluginInfo } from 'tabby-core'
 import { SettingsCommandProvider } from 'tabby-settings'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
 import { builtinPlugins } from '../../../frontend/src/builtins'
@@ -29,13 +29,23 @@ function mockBackend (calls: string[]): Backend {
     return backend
 }
 
-async function boot (calls: string[]): Promise<Injector> {
-    localStorage.setItem(CONFIG_STORAGE_KEY, 'enableWelcomeTab: false\n')
+@Injectable()
+class DockerService { }
+
+/** A loaded third-party plugin */
+const dockerPlugin = definePlugin({ id: 'tabby-docker', providers: [{ provide: DockerService, useClass: DockerService }] })
+
+async function boot (calls: string[], config = ''): Promise<Injector> {
+    localStorage.setItem(CONFIG_STORAGE_KEY, 'enableWelcomeTab: false\n' + config)
     const data: BootstrapData = {
         config: {}, executable: '', isMainWindow: true, windowID: 1, userPluginsPath: '/plugins',
-        installedPlugins: [info('core', '1.0.0', { packageName: 'tabby-core', isBuiltin: true }), info('docker', '1.0.0')],
+        installedPlugins: [
+            info('core', '9.8.7', { packageName: 'tabby-core', isBuiltin: true, author: 'Tabby Developers' }),
+            info('ssh', '9.8.7', { packageName: 'tabby-ssh', isBuiltin: true, author: 'Tabby Developers' }),
+            info('docker', '1.0.0'),
+        ],
     }
-    const { injector } = await bootstrapPlugins(builtinPlugins(browserPlatformPlugin), {
+    const { injector } = await bootstrapPlugins([...builtinPlugins(browserPlatformPlugin), dockerPlugin], {
         providers: [
             { provide: BOOTSTRAP_DATA, useValue: data },
             { provide: Backend, useValue: mockBackend(calls) },
@@ -97,9 +107,10 @@ describe('plugin manager page', () => {
         expect(calls).toContain('install:tabby-quick-cmds@2.0.0')
         await until(() => root.querySelector('.restart-button'), 'restart prompt')
 
-        // installed tab: upgrade offer for docker 1.0.0 → 1.2.0, uninstall, disable
+        // installed tab: third-party plugins only; upgrade offer for docker 1.0.0 → 1.2.0, uninstall, disable
         click(Array.from(root.querySelectorAll('[role=tab]')).find(x => x.textContent === 'Installed')!)
         await until(() => header('docker')?.textContent?.includes('Upgrade to 1.2.0'), 'upgrade offer')
+        expect(header('core')).toBeNull()
         click(header('docker')!)
         const uninstall = await until(() => root.querySelector<HTMLButtonElement>('[data-testid="uninstall"]'), 'uninstall button')
         uninstall.click()
@@ -113,12 +124,6 @@ describe('plugin manager page', () => {
         expect(config.store.pluginBlacklist).toContain('quick-cmds')
         await until(() => root.querySelector('[data-testid="enable"]'), 'enable button')
 
-        // built-ins cannot be disabled or uninstalled
-        click(header('core')!)
-        await until(() => header('core')?.getAttribute('aria-expanded') === 'true', 'core expanded')
-        const coreItem = header('core')!.closest('.tabby-accordion-item')!
-        expect(coreItem.querySelector<HTMLButtonElement>('[data-testid="disable"]')!.disabled).toBe(true)
-        expect(coreItem.querySelector('[data-testid="uninstall"]')).toBeNull()
         dispose()
         injector.destroy()
     })
@@ -131,6 +136,59 @@ describe('plugin manager page', () => {
         await expect(manager.installPlugin(info('x', 'latest'))).rejects.toThrow(/invalid version/)
         await expect(manager.installPlugin({ ...info('x', '1.0.0'), packageName: 'evil' })).rejects.toThrow(/disallowed/)
         expect(calls.filter(x => x.startsWith('install'))).toEqual([])
+        injector.destroy()
+    })
+
+    it('lists built-in plugins in their own tab, without disable or uninstall', async () => {
+        const injector = await boot([], 'pluginBlacklist: [core, docker]\n')
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <AppShell injector={injector} />, root)
+        injector.get(SettingsCommandProvider).open('plugins')
+        await until(() => root.querySelector('[role=tab]'), 'tabs')
+
+        click(Array.from(root.querySelectorAll('[role=tab]')).find(x => x.textContent === 'Built-in')!)
+        await until(() => header('core') && header('ssh'), 'built-in list')
+        expect(header('docker')).toBeNull()
+        // a built-in name left in pluginBlacklist is ignored
+        expect(header('core')!.textContent).not.toContain('Disabled')
+        click(header('core')!)
+        await until(() => header('core')?.getAttribute('aria-expanded') === 'true', 'core expanded')
+        const coreItem = header('core')!.closest('.tabby-accordion-item')!
+        expect(coreItem.textContent).toContain('9.8.7')
+        expect(coreItem.textContent).toContain('Tabby Developers')
+        expect(coreItem.querySelector('[data-testid="disable"], [data-testid="enable"], [data-testid="uninstall"]')).toBeNull()
+
+        click(Array.from(root.querySelectorAll('[role=tab]')).find(x => x.textContent === 'Installed')!)
+        await until(() => header('docker') && !header('core'), 'installed list')
+        expect(header('docker')!.textContent).toContain('Disabled')
+        dispose()
+        injector.destroy()
+    })
+
+    it('never disables built-in plugins through pluginBlacklist', async () => {
+        const injector = await boot([], 'pluginBlacklist: [local, ssh, docker]\n')
+        const config = injector.get(ConfigService)
+        const providers = injector.get<ProfileProvider<any>[]>(ProfileProvider as any)
+        expect(providers.length).toBeGreaterThan(1)
+        expect(config.enabledServices(providers)).toEqual(providers)
+        expect(config.enabledServices([injector.get(DockerService)])).toEqual([])
+
+        // re-enabling a third-party plugin also drops the stale built-in names
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <AppShell injector={injector} />, root)
+        injector.get(SettingsCommandProvider).open('plugins')
+        await until(() => root.querySelector('[role=tab]'), 'tabs')
+        click(Array.from(root.querySelectorAll('[role=tab]')).find(x => x.textContent === 'Installed')!)
+        await until(() => header('docker'), 'installed list')
+        click(header('docker')!)
+        const enable = await until(() => root.querySelector<HTMLButtonElement>('[data-testid="enable"]'), 'enable button')
+        enable.click()
+        await until(() => !config.store.pluginBlacklist.includes('docker'), 'enabled')
+        expect([...config.store.pluginBlacklist]).toEqual(['local'])
+        expect(config.enabledServices([injector.get(DockerService)])).toHaveLength(1)
+        dispose()
         injector.destroy()
     })
 })

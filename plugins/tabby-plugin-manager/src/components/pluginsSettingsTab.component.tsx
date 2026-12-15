@@ -11,9 +11,6 @@ import { PluginManagerService } from '../services/pluginManager.service'
 
 export enum BusyState { Installing = 'Installing', Uninstalling = 'Uninstalling' }
 
-/** Packages that cannot be disabled */
-const FORCE_ENABLE = ['tabby-core', 'tabby-settings', 'tabby-tauri', 'tabby-plugin-manager']
-
 _('Search plugins')
 
 function PluginDetails (props: { plugin: PluginInfo, onShowInfo: () => void }): JSX.Element {
@@ -25,16 +22,18 @@ function PluginDetails (props: { plugin: PluginInfo, onShowInfo: () => void }): 
         </div>
         <div class='tw:flex tw:items-center tw:gap-4'>
             <strong>{t('Author')}</strong>
-            <Show when={(props.plugin as any).isOfficial} fallback={
-                <Button variant='link' size='sm' class='tw:px-0 tw:hover:bg-transparent tw:hover:opacity-80' onClick={() => props.onShowInfo()}>
-                    <span>{props.plugin.author}</span>
-                    <i class='nf nf-fw nf-fa-up_right_from_square' />
-                </Button>
-            }>
-                <Badge variant='success'>
-                    <i class='nf nf-fa-check' />
-                    <span class='tw:ms-1'>{t('Official')}</span>
-                </Badge>
+            <Show when={!props.plugin.isBuiltin} fallback={<span>{props.plugin.author}</span>}>
+                <Show when={(props.plugin as any).isOfficial} fallback={
+                    <Button variant='link' size='sm' class='tw:px-0 tw:hover:bg-transparent tw:hover:opacity-80' onClick={() => props.onShowInfo()}>
+                        <span>{props.plugin.author}</span>
+                        <i class='nf nf-fw nf-fa-up_right_from_square' />
+                    </Button>
+                }>
+                    <Badge variant='success'>
+                        <i class='nf nf-fa-check' />
+                        <span class='tw:ms-1'>{t('Official')}</span>
+                    </Badge>
+                </Show>
             </Show>
         </div>
     </div>
@@ -78,10 +77,10 @@ export function PluginsSettingsTab (): JSX.Element {
         setKnownUpgrades(upgrades)
     })
 
-    const installedPlugins = () => pluginManager.installedPlugins.filter(x => x.name.includes(installedFilter()))
+    const installedPlugins = () => pluginManager.installedPlugins.filter(x => !x.isBuiltin && x.name.includes(installedFilter()))
+    const builtinPlugins = () => pluginManager.installedPlugins.filter(x => x.isBuiltin)
     const isAlreadyInstalled = (plugin: PluginInfo) => pluginManager.installedPlugins.some(x => x.name === plugin.name)
     const isPluginEnabled = (plugin: PluginInfo) => !config.store.pluginBlacklist.includes(plugin.name)
-    const canDisablePlugin = (plugin: PluginInfo) => !FORCE_ENABLE.includes(plugin.packageName)
     const setBusyState = (name: string, state?: BusyState) => setBusy({ ...busy(), [name]: state })
 
     const run = async (plugin: PluginInfo, state: BusyState, action: () => Promise<void>) => {
@@ -107,9 +106,10 @@ export function PluginsSettingsTab (): JSX.Element {
     }
 
     const setPluginEnabled = (plugin: PluginInfo, enabled: boolean) => {
-        config.store.pluginBlacklist = enabled
-            ? config.store.pluginBlacklist.filter(x => x !== plugin.name)
-            : [...config.store.pluginBlacklist, plugin.name]
+        // Also drops built-in names that older versions let the user disable
+        const builtins = new Set(builtinPlugins().map(x => x.name))
+        const others = config.store.pluginBlacklist.filter(x => x !== plugin.name && !builtins.has(x))
+        config.store.pluginBlacklist = enabled ? others : [...others, plugin.name]
         config.save()
         config.requestRestart()
     }
@@ -137,6 +137,7 @@ export function PluginsSettingsTab (): JSX.Element {
             <Nav.List>
                 <Nav.Link value='available'>{t('Available')}</Nav.Link>
                 <Nav.Link value='installed'>{t('Installed')}</Nav.Link>
+                <Nav.Link value='builtin'>{t('Built-in')}</Nav.Link>
             </Nav.List>
             <div class='tw:mb-6'>
                 <Nav.Content value='available'>
@@ -197,9 +198,6 @@ export function PluginsSettingsTab (): JSX.Element {
                                     <div class='tw:text-left tw:me-auto' data-plugin={plugin.name}>
                                         <div>
                                             <strong>{plugin.name}</strong>
-                                            <Show when={plugin.isBuiltin}>
-                                                <Badge variant='secondary' class='tw:ms-2 tw:align-middle'>{t('Built-in')}</Badge>
-                                            </Show>
                                             <Show when={!isPluginEnabled(plugin)}>
                                                 <Badge variant='warning' class='tw:ms-2 tw:align-middle'>{t('Disabled')}</Badge>
                                             </Show>
@@ -216,26 +214,42 @@ export function PluginsSettingsTab (): JSX.Element {
                                 </Accordion.Header>
                                 <Accordion.Body>
                                     <div class='tw:flex tw:flex-col tw:md:flex-row tw:gap-4 tw:items-start'>
-                                        <Show when={isPluginEnabled(plugin)}>
-                                            <Button variant='warning' data-testid='disable'
-                                                disabled={!canDisablePlugin(plugin)} onClick={() => setPluginEnabled(plugin, false)}>
+                                        <Show when={isPluginEnabled(plugin)} fallback={
+                                            <Button variant='success' data-testid='enable' onClick={() => setPluginEnabled(plugin, true)}>
+                                                {t('Enable')}
+                                            </Button>
+                                        }>
+                                            <Button variant='warning' data-testid='disable' onClick={() => setPluginEnabled(plugin, false)}>
                                                 {t('Disable')}
                                             </Button>
                                         </Show>
-                                        <Show when={canDisablePlugin(plugin) && !isPluginEnabled(plugin)}>
-                                            <Button variant='success' data-testid='enable'
-                                                onClick={() => setPluginEnabled(plugin, true)}>
-                                                {t('Enable')}
-                                            </Button>
-                                        </Show>
-                                        <Show when={!plugin.isBuiltin}>
-                                            <Button variant='destructive' data-testid='uninstall'
-                                                disabled={!!busy()[plugin.name]} onClick={() => ignore(uninstallPlugin(plugin))}>
-                                                <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Uninstalling ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-trash']} />
-                                                <span>{t('Uninstall')}</span>
-                                            </Button>
-                                        </Show>
+                                        <Button variant='destructive' data-testid='uninstall'
+                                            disabled={!!busy()[plugin.name]} onClick={() => ignore(uninstallPlugin(plugin))}>
+                                            <i class={['nf nf-fw', busy()[plugin.name] === BusyState.Uninstalling ? 'nf-fa-circle_notch nf-spin' : 'nf-fa-trash']} />
+                                            <span>{t('Uninstall')}</span>
+                                        </Button>
                                         <div class='tw:ms-auto' />
+                                        <PluginDetails plugin={plugin} onShowInfo={() => showPluginInfo(plugin)} />
+                                    </div>
+                                </Accordion.Body>
+                            </Accordion.Item>
+                        }</For>
+                    </Accordion>
+                </Nav.Content>
+
+                <Nav.Content value='builtin'>
+                    <p class='tw:my-4 tw:text-muted-foreground'>{t('Built-in plugins ship with Tabby and cannot be disabled.')}</p>
+                    <Accordion class='tw:mb-6'>
+                        <For each={builtinPlugins()}>{plugin =>
+                            <Accordion.Item value={plugin.name}>
+                                <Accordion.Header>
+                                    <div class='tw:text-left tw:me-auto' data-plugin={plugin.name}>
+                                        <strong>{plugin.name}</strong>
+                                        <small class='tw:block tw:text-muted-foreground'>{plugin.description}</small>
+                                    </div>
+                                </Accordion.Header>
+                                <Accordion.Body>
+                                    <div class='tw:flex tw:justify-end'>
                                         <PluginDetails plugin={plugin} onShowInfo={() => showPluginInfo(plugin)} />
                                     </div>
                                 </Accordion.Body>

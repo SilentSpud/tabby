@@ -9,6 +9,7 @@ import { ConfigProvider } from '../api/configProvider'
 import { serializeConfig } from '../api/configSerialization'
 import { PlatformService } from '../api/platform'
 import { HostAppService } from '../api/hostApp'
+import { BOOTSTRAP_DATA, type BootstrapData } from '../api/mainProcess'
 import { Vault, VaultService } from './vault.service'
 import { encryptedConfigEnvelope, pickShellSettings } from './shellSettings'
 import { deepEqual, serializeFunction } from '../utils'
@@ -272,6 +273,8 @@ export class ConfigService {
     /** Bumped on load/save/change; tracked by every config read */
     private epoch = new Version('config')
     private defaults: any
+    /** Package name → short name of the third-party plugins, the only ones `pluginBlacklist` disables */
+    private thirdPartyPlugins: Map<string, string>
 
     get changed$ (): Observable<void> { return this.changed }
 
@@ -283,7 +286,9 @@ export class ConfigService {
         private translate: TranslateService,
         @Inject(ConfigProvider) private configProviders: ConfigProvider[],
         @Optional() private pluginRegistry: PluginRegistry,
+        @Optional() @Inject(BOOTSTRAP_DATA) bootstrapData?: BootstrapData,
     ) {
+        this.thirdPartyPlugins = new Map((bootstrapData?.installedPlugins ?? []).filter(x => !x.isBuiltin).map(x => [x.packageName, x.name]))
         this.defaults = this.mergeDefaults()
         setTimeout(() => this.init())
         vault.contentChanged$.subscribe(() => {
@@ -392,12 +397,14 @@ export class ConfigService {
             return []
         }
         return services.filter(service => {
-            const pluginName = this.pluginRegistry?.pluginOf(service)
-            if (!pluginName) {
+            const pluginId = this.pluginRegistry?.pluginOf(service)
+            if (!pluginId) {
                 return true
             }
-            const id = `${pluginName}:${service.constructor.name}`
-            return !this.store?.pluginBlacklist?.includes(pluginName)
+            const id = `${pluginId}:${service.constructor.name}`
+            // Built-in plugins cannot be disabled; configs from before that may still list them
+            const name = this.thirdPartyPlugins.get(pluginId)
+            return !(name && this.store?.pluginBlacklist?.includes(name))
                 && !this.store?.providerBlacklist?.includes(id)
         })
     }
