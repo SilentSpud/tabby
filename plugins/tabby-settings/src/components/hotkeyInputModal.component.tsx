@@ -1,7 +1,8 @@
-import { For, createSignal, onCleanup } from 'solid-js'
+import { createSignal, onCleanup } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Button, ConfigService, HotkeysService, Kbd, KbdGroup, ModalBody, ModalFooter, ModalHeader, ModalTitle, Progress, useActiveModal, useService, useSubscription, useTranslate, type Keystroke } from 'tabby-core'
+import { Button, ConfigService, HotkeysService, ModalBody, ModalFooter, ModalHeader, ModalTitle, Progress, useActiveModal, useService, useSubscription, useTranslate, type Keystroke } from 'tabby-core'
+import { HotkeyKbd } from './hotkeyKbd.component'
 import './hotkeyInputModal.component.css'
 
 const INPUT_TIMEOUT = 1000
@@ -60,9 +61,9 @@ export function HotkeyInputModal (): JSX.Element {
             <ModalTitle>{t('Press the key now')}</ModalTitle>
         </ModalHeader>
         <ModalBody class='tw:p-0'>
-            <KbdGroup class='tw:flex tw:h-14 tw:gap-2 tw:p-3' data-testid='hotkey-strokes'>
-                <For each={value()}>{stroke => <Kbd class='stroke tw:h-8 tw:px-2.5 tw:text-xl tw:text-foreground'>{stroke}</Kbd>}</For>
-            </KbdGroup>
+            <div class='tw:flex tw:min-h-14 tw:items-center tw:p-3' data-testid='hotkey-strokes'>
+                <HotkeyKbd strokes={value()} class='tw:gap-3' strokeClass='tw:gap-1' keyClass='tw:h-8 tw:min-w-8 tw:px-2.5 tw:text-xl tw:text-foreground' />
+            </div>
             <Progress class='tw:mb-4 tw:h-1 tw:rounded-none' barClass='tw:bg-info tw:transition-none' value={timeoutProgress()} />
         </ModalBody>
         <ModalFooter>
