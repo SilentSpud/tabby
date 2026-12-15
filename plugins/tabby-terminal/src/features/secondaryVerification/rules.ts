@@ -12,8 +12,6 @@ const _ = (key: string): string => key
 /** SSH keyboard-interactive prompts, or a prompt printed in the terminal */
 export type VerificationChannel = 'keyboard-interactive'|'terminal'
 
-export const VERIFICATION_CHANNELS: VerificationChannel[] = ['keyboard-interactive', 'terminal']
-
 /** Connection types a rule can be limited to */
 export const VERIFICATION_CONNECTION_TYPES = ['ssh', 'local', 'telnet', 'serial']
 
