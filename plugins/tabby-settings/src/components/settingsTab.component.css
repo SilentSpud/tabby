@@ -91,3 +91,11 @@ settings-tab {
     }
 }
 
+/* The muted grey of inactive categories fades into an acrylic background: pull it toward the foreground */
+app-root.vibrant settings-tab .settings-nav [role='tab']:not([data-selected], :hover) {
+    color: color-mix(in srgb, var(--color-muted-foreground) 45%, white);
+}
+
+body.light-theme app-root.vibrant settings-tab .settings-nav [role='tab']:not([data-selected], :hover) {
+    color: color-mix(in srgb, var(--color-muted-foreground) 50%, black);
+}
