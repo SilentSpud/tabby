@@ -534,8 +534,8 @@ export class ActiveSessionsModel {
         }
         this.uptimes.set(uptimes)
 
-        // The service decides which sessions are due a probe; it re-renders itself when one answers
-        this.ping.$quiet(() => this.ping.poll(sessions.map(session => session.tab)))
+        // The service decides which sessions are due a probe
+        this.ping.poll(sessions.map(session => session.tab))
     }
 
     /** The pane the user is looking at: `app.activeTab` is the split, not the session inside it */

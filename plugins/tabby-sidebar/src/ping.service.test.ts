@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createEffect, createRoot, flush } from 'solid-js'
 import { ConfigService } from 'tabby-core'
 import { SidebarPlusPingService } from './ping.service'
 import { SSHTabComponent } from './host'
@@ -62,5 +63,33 @@ describe('SidebarPlusPingService', () => {
         release(7)
         await settle()
         expect(on.latencyMs(pending.t)).toBe(7)
+    })
+
+    it('re-renders a dot only when its figure changes', async () => {
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+        const s = service(1)
+        let ms = 20
+        const t = tab(async () => ms).t
+        const seen: (number|null)[] = []
+        const dispose = createRoot(d => {
+            createEffect(() => s.latencyMs(t), v => { seen.push(v) })
+            return d
+        })
+        flush()
+        s.poll([t])
+        await settle()
+        flush()
+        now.mockReturnValue(3_000)
+        s.poll([t])
+        await settle()
+        flush()
+        ms = 40
+        now.mockReturnValue(5_000)
+        s.poll([t])
+        await settle()
+        flush()
+        expect(seen).toEqual([null, 20, 40])
+        dispose()
+        now.mockRestore()
     })
 })

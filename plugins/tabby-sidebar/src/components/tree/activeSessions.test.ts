@@ -36,7 +36,7 @@ function setup (tabs: any[] = [], blocks: Partial<Record<'showActiveSessions'|'s
         activeTabChange$: new Subject<void>(),
     }
     const visibility = { hidden: false, changed: new Subject<boolean>() }
-    const ping = { intervalMs: 0, poll: vi.fn(), state: () => 'unknown', latencyMs: () => null, $quiet: (fn: () => void) => fn() }
+    const ping = { intervalMs: 0, poll: vi.fn(), state: () => 'unknown', latencyMs: () => null }
     const notices = { notice: vi.fn() }
     const settings = { showActiveSessions: blocks.showActiveSessions ?? true, showTunnels: blocks.showTunnels ?? true }
     const options = { openTunnels: vi.fn(), openProfilesChanged: vi.fn() }
