@@ -347,7 +347,7 @@
         width: 7rem;
     }
 
-    select.settings-field {
+    .sui-select.settings-field {
         display: inline-block;
         width: auto;
         min-width: 12rem;

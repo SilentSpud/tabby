@@ -38,26 +38,26 @@ settings-tab {
 
         > .settings-nav {
             padding: 20px 10px;
-            width: 222px;
+            width: clamp(180px, 18vw, 240px);
             flex: none;
             overflow-y: auto;
         }
 
         > .settings-panes {
             flex: auto;
+            min-width: 0;
             padding: 20px 0;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
 
             > .settings-pane {
-                padding: 0 30px;
+                padding: 0 clamp(20px, 3vw, 48px);
                 min-height: 100%;
 
                 > .settings-tab-body {
                     display: block;
                     padding-bottom: 20px;
-                    max-width: 600px;
                 }
             }
 
@@ -71,9 +71,31 @@ settings-tab {
         padding-top: 40px;
     }
 
+    /* Wider than the global 600px cap; kept low in specificity so a page can lift it */
+    .settings-tab-body, .content-box {
+        max-width: 1100px;
+    }
+
+    .form-line {
+        gap: 24px;
+
+        > .header {
+            max-width: 72ch;
+        }
+    }
+
     textarea {
         font-family: 'Source Code Pro', monospace;
         font-size: 12px;
         min-height: 120px;
     }
+}
+
+/* The muted grey of inactive categories fades into an acrylic background: pull it toward the foreground */
+app-root.vibrant settings-tab .settings-nav [role='tab']:not([data-selected], :hover) {
+    color: color-mix(in srgb, var(--color-muted-foreground) 45%, white);
+}
+
+body.light-theme app-root.vibrant settings-tab .settings-nav [role='tab']:not([data-selected], :hover) {
+    color: color-mix(in srgb, var(--color-muted-foreground) 50%, black);
 }

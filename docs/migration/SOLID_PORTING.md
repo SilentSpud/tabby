@@ -411,12 +411,15 @@ targeted the tag (`tab-header { … }`), add that tag name as a class.
 | `ngModel` on a config field: `[(ngModel)]='config.store.terminal.fontSize', (ngModelChange)='config.save()'` | `value={…}` + `onInput={e => { update(…); config.save() }}` (ConfigService's port decides the store API) |
 | template-driven validation (`required`, `#f='ngForm'`) | native attributes plus a derived `const valid = () => …`; `disabled={!valid()}` |
 
+Don't render a raw `<select>`: use `Select` (`options`, `value`, `onChange`, any value type) or `NativeSelect`, which
+keeps the `<select>` API below but draws a SolidUI Select over a hidden native one (`plugins/tabby-core/src/ui/solidui/select.tsx`).
+
 `<select>` with non-string values (`null`, objects): DOM option values are strings, so select by index (example 2):
 
 ```tsx
-<select class='form-control' onChange={e => props.onChange(MODES[e.currentTarget.selectedIndex].key)}>
+<NativeSelect onChange={e => props.onChange(MODES[e.currentTarget.selectedIndex].key)}>
     <For each={MODES}>{mode => <option selected={mode.key === props.value}>{t(mode.name)}</option>}</For>
-</select>
+</NativeSelect>
 ```
 
 Controlled inputs: Solid sets the `value` property when the signal changes. Typing doesn't reset it, so no

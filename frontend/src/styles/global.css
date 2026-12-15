@@ -57,8 +57,8 @@ body {
         }
     }
 
-    /* Input, NativeSelect, NumberInput and InputGroup fill their container; a settings row gives them a third */
-    &>input, &>select, &>textarea, &>.tabby-input-group, &>.tabby-number-input {
+    /* Input, Select, NumberInput and InputGroup fill their container; a settings row gives them a third */
+    &>input, &>textarea, &>.tabby-input-group, &>.tabby-number-input, &>.tabby-select>.sui-select {
         width: 33%;
         min-width: 8rem;
         flex: none;
