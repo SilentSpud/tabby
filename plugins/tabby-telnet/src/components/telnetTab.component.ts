@@ -23,8 +23,8 @@ export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetPr
         this.enableToolbar = true
     }
 
-    ngOnInit (): void {
-        super.ngOnInit()
+    onInit (): void {
+        super.onInit()
     }
 
     protected onSessionDestroyed (): void {

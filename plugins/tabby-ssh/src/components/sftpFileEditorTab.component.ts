@@ -52,7 +52,7 @@ export class SFTPFileEditorTabComponent extends BaseTabComponent {
         super(injector)
     }
 
-    ngOnInit (): void {
+    onInit (): void {
         this.updateTitle()
     }
 

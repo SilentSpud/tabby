@@ -18,10 +18,10 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         super(injector)
     }
 
-    ngOnInit (): void {
+    onInit (): void {
         this.logger = this.log.create(`${this.profile.type}Tab`)
 
-        super.ngOnInit()
+        super.onInit()
     }
 
     protected onFrontendReady (): void {

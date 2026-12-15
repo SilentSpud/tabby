@@ -54,9 +54,25 @@ export class BaseComponent {
         this._subscriptionContainer.subscribe(observable, handler)
     }
 
-    ngOnDestroy (): void {
+    /** Runs before the first render, once inputs are assigned. Override and call `super.onInit()` */
+    onInit (): void|Promise<void> { }
+
+    /** Ends the subscriptions and listeners added above. Override and call `super.onDestroy()` */
+    onDestroy (): void {
         this._destroyed.next()
         this._destroyed.complete()
         this._subscriptionContainer.cancelAll()
+    }
+
+    // The ng names are what the host calls, so old overrides that call super still reach the new ones
+
+    /** @deprecated use [[onInit]] */
+    ngOnInit (): void|Promise<void> {
+        return this.onInit()
+    }
+
+    /** @deprecated use [[onDestroy]] */
+    ngOnDestroy (): void {
+        this.onDestroy()
     }
 }

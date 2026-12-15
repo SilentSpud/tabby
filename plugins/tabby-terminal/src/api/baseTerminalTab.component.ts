@@ -55,7 +55,7 @@ export interface ElementRefLike<T extends HTMLElement = HTMLElement> {
  * `backgroundColor`, `frontendIsReady`, `zoom`, `liveSession`) are reactive.
  * `enableToolbar` and `session` stay plain fields so that subclasses can
  * redeclare them: set `enableToolbar` before the first render (a field
- * initializer or `ngOnInit()`), and read the session reactively through
+ * initializer or `onInit()`), and read the session reactively through
  * [[liveSession]] (its `open` is reactive too, see [[BaseSession]]).
  */
 @Injectable()
@@ -323,7 +323,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
      * are assigned. Creates the frontend; it is attached to the DOM once the
      * view calls [[attachView]].
      */
-    ngOnInit (): void {
+    onInit (): void {
         this.pinToolbar = this.enableToolbar && (window.localStorage.pinTerminalToolbar ?? 'true') === 'true'
 
         this.focused$.subscribe(() => {
@@ -714,8 +714,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     /** @hidden */
-    ngOnDestroy (): void {
-        super.ngOnDestroy()
+    onDestroy (): void {
+        super.onDestroy()
         this.stopSpinner()
     }
 

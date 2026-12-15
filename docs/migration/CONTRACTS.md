@@ -201,7 +201,7 @@ export class MyTabComponent extends BaseTabComponent {
         this.setTitle('My tab')
     }
 
-    ngOnInit () { /* before the first render; inputs are assigned */ }
+    onInit () { /* before the first render; inputs are assigned */ }
     ngAfterViewInit () { /* host element is in its container (in the document under TabBody) */ }
 
     get text (): string { this.outputVersion.track(); return this.output }
@@ -230,9 +230,10 @@ export function MyTabView (props: TabViewProps<MyTabComponent>) {
   The view is rendered with `insert`, not `render`: its DOM appears in the running flush (or the
   next one), so code that needs the view's DOM belongs in the view (`ref`, `onSettled`), not in
   `ngAfterViewInit`.
-- Lifecycle: `ngOnInit()` runs before the first render, and `ngAfterViewInit()` after the host is
-  first inserted. On `destroy()` the tab emits `destroyed$`, and `ngOnDestroy()` disposes the
-  view root and removes the element.
+- Lifecycle: `onInit()` runs before the first render, and `ngAfterViewInit()` after the host is
+  first inserted. On `destroy()` the tab emits `destroyed$`, and `onDestroy()` disposes the
+  view root and removes the element. The deprecated `ngOnInit()`/`ngOnDestroy()` are the entry
+  points the host calls and forward to these, so overrides of either name run.
 - The app shows tabs with `<TabBody tab active />` (tabby-core), which inserts the tab in
   `onSettled`. Split tabs insert child tabs into their own host
   (`split-tab > .child`). The split view (`SplitTabView`) renders one overlay root element next

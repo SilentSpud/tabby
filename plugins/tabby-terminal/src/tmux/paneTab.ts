@@ -57,12 +57,12 @@ export class TmuxPaneTabComponent extends BaseTerminalTabComponent<any> {
         super(injector)
     }
 
-    ngOnInit (): void {
+    onInit (): void {
         this.logger = this.log.create(`tmux-pane-${this.paneId}`)
         const session = new TmuxPaneSession(this.injector, this.gateway, this.paneId)
         session.start()
         this.setSession(session)
-        super.ngOnInit()
+        super.onInit()
     }
 
     /** Fills the screen with a pane's captured content and moves the cursor */
@@ -72,8 +72,8 @@ export class TmuxPaneTabComponent extends BaseTerminalTabComponent<any> {
         ))
     }
 
-    ngOnDestroy (): void {
-        super.ngOnDestroy()
+    onDestroy (): void {
+        super.onDestroy()
         this.session?.destroy()
     }
 }

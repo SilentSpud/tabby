@@ -19,7 +19,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
         super(injector)
     }
 
-    ngOnInit (): void {
+    onInit (): void {
         this.sessionOptions = this.profile.options
 
         this.logger = this.log.create('terminalTab')
@@ -41,7 +41,7 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
             }
         })
 
-        super.ngOnInit()
+        super.onInit()
     }
 
     protected onFrontendReady (): void {
@@ -121,8 +121,8 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
         )).response === 0 && 'confirmed'
     }
 
-    ngOnDestroy (): void {
-        super.ngOnDestroy()
+    onDestroy (): void {
+        super.onDestroy()
         this.session?.destroy()
     }
 

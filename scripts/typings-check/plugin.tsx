@@ -11,6 +11,14 @@ class MyConfig extends ConfigProvider {
 }
 
 @Injectable()
+class MyTab extends BaseTabComponent {
+    static view = View
+    constructor (injector: Injector) { super(injector) }
+    onInit (): void { this.setTitle('Mine') }
+    onDestroy (): void { super.onDestroy() }
+}
+
+@Injectable()
 class MyDecorator extends TerminalDecorator {
     attach (tab: BaseTerminalTabComponent<any>): void { console.log(tab.title) }
 }
@@ -34,7 +42,7 @@ export function MySettings () {
 }
 
 export const p: SSHProfile | null = null
-export type X = SettingsTabProvider | BaseTabComponent | Injector
+export type X = SettingsTabProvider | MyTab
 
 export default definePlugin({
     id: 'my-plugin',

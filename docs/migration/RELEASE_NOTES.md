@@ -117,6 +117,8 @@ The Electron app's built-in updater does not offer this version: install it your
 - Deprecated, still exported: `PromptModalComponent` (use `PromptModal`), `IToolbarButton`
   (`ToolbarButton`), `IHotkeyDescription` (`HotkeyDescription`), `InjectFlags` (an `InjectOptions`
   object), `@Host()` (`@Self()`) and `wrapPromise()`.
+- Tabs and components have `onInit()` and `onDestroy()`; override them and call `super`. The Angular
+  names `ngOnInit()` and `ngOnDestroy()` still work and call the new ones, but are deprecated.
 
 ## Removed
 
