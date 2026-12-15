@@ -310,7 +310,7 @@ describe('collapsing', () => {
         const { ctrl } = setup()
         await ready()
         const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
-        ctrl().collapseSidebar()
+        ctrl().layout.setMode('collapsed')
         await ready()
         document.querySelector<HTMLButtonElement>('.sidebar-plus-rail-hide')!.click()
         await ready()

@@ -62,7 +62,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     // traffic lights itself, the tab bar drops its own inset (was a
     // `body:has(...)` CSS rule).
     const chrome = injector.get(AppChromeService)
-    createEffect(() => ctrl.settings.macInset && ctrl.hiddenAttr === null, owns => {
+    createEffect(() => ctrl.settings.macInset && !ctrl.layout.hidden, owns => {
         chrome.claimCorner('top-left', 'sidebar-plus-tree', owns)
     })
     onCleanup(() => chrome.claimCorner('top-left', 'sidebar-plus-tree', false))
@@ -544,17 +544,17 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         }
     }
 
-    const collapseButton = () => <Button variant='ghost' size='sm' class='filter-bar-toggle sidebar-plus-collapse' onClick={() => ctrl.collapseSidebar()} title={t('Collapse the sidebar')} aria-label={t('Collapse the sidebar')}>
+    const collapseButton = () => <Button variant='ghost' size='sm' class='filter-bar-toggle sidebar-plus-collapse' onClick={() => ctrl.layout.setMode('collapsed')} title={t('Collapse the sidebar')} aria-label={t('Collapse the sidebar')}>
         <div class='nf nf-fw nf-fa-angles_left' />
     </Button>
 
     return <>
-    <Show when={ctrl.collapsed}>
+    <Show when={ctrl.layout.collapsed}>
         <div class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.settings.macInset }]}>
-            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-expand' onClick={() => ctrl.expandSidebar()} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-expand' onClick={() => ctrl.layout.setMode('shown')} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
                 <div class='nf nf-fw nf-fa-angles_right' />
             </button>
-            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-hide' onClick={() => ctrl.hideSidebar()} title={t('Hide the sidebar')} aria-label={t('Hide the sidebar')}>
+            <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-hide' onClick={() => ctrl.layout.setMode('hidden')} title={t('Hide the sidebar')} aria-label={t('Hide the sidebar')}>
                 <div class='nf nf-fw nf-fa-eye_slash' />
             </button>
         </div>
@@ -566,8 +566,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             'sidebar-plus-wrap-unlimited': ctrl.settings.wrapNamesUnlimited,
             'sidebar-plus-mac-inset': ctrl.settings.macInset,
         }]}
-        hidden={ctrl.hiddenAttr === null ? undefined : true}
-        style={{ width: px(ctrl.panelWidth) }}
+        hidden={ctrl.layout.hidden ? true : undefined}
+        style={{ width: px(ctrl.layout.width()) }}
     >
         <div class='tw:p-2 sidebar-plus-content tw:flex tw:flex-col'>
 
@@ -875,7 +875,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             </Resizable>
         </div>
 
-        <div class={['grabber', { resizing: ctrl.panelIsResizing }]} onMouseDown={e => ctrl.startResize(e)} />
+        <div class={['grabber', { resizing: ctrl.layout.resizing() }]} onMouseDown={e => ctrl.layout.startResize(e)} />
 
         <Show keyed when={ctrl.isMenuMode ? ctrl.contextMenuGroup : null}>{group =>
             <PointContextMenu x={ctrl.contextMenuX} y={ctrl.contextMenuY} onClose={onMenuClose}>

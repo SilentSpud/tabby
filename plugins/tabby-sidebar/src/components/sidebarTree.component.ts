@@ -65,6 +65,7 @@ import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
 import { RecentProfilesModel } from './tree/recentProfiles'
 import { SelectionModel } from './tree/selection'
+import { SidebarLayout } from './tree/layout'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -103,7 +104,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** The profile tree's scrolling box, read and restored around a reload (#17). */
     treeScroll?: { nativeElement: HTMLElement }
     private hotkeySubscription: Subscription|null = null
-    private visibilitySubscription: Subscription|null = null
 
     ////// WORKSPACES //////
     workspaces: SidebarWorkspace[] = []
@@ -140,13 +140,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private loadTreeRequestId = 0
     /** What of the config the tree was last built from, see treeConfigKey() */
     private builtFromConfig = ''
-
-    panelMinWidth = 200
-    panelMaxWidth = 600
-    panelInternalWidth = parseInt(window.localStorage.sidebarPlusTreeWidth ?? '300')
-    panelStartWidth = this.panelInternalWidth
-    panelIsResizing = false
-    panelStartX = 0
 
     private quickConnectSubscription: Subscription|null = null
 
@@ -273,6 +266,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     ) {
         super()
         this.settings = new SidebarSettings(config, hostApp, hostWindow)
+        this.layout = new SidebarLayout(visibility)
         this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
         this.sessions = new ActiveSessionsModel(app, platform, injector, ping, transfers, visibility, notices, translate, this.settings, {
             openTunnels: profile => {
@@ -290,6 +284,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     readonly settings: SidebarSettings
+    readonly layout: SidebarLayout
     /** What is open: connection dots, active sessions and tunnels */
     readonly sessions: ActiveSessionsModel
 
@@ -349,15 +344,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (id === FOCUS_FILTER_HOTKEY) {
                 this.focusFilter()
             } else if (id === TOGGLE_SIDEBAR_HOTKEY) {
-                this.zone.run(() => this.visibility.toggle())
+                this.visibility.toggle()
             } else if (id === COLLAPSE_SIDEBAR_HOTKEY) {
-                this.zone.run(() => this.visibility.toggleCollapsed())
+                this.visibility.toggleCollapsed()
             }
         })
-
-        // Every change re-renders: the command palette switches the mode without
-        // going through the controller
-        this.visibilitySubscription = this.visibility.changed.subscribe(() => this.$changed())
 
         this.sessions.start()
         this.quickConnectSubscription = this.profilesService.quickConnected$.subscribe(profile => {
@@ -366,11 +357,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ngOnDestroy (): void {
-        this.flushWidthSave()
+        this.layout.dispose()
         this.sessions.dispose()
         this.configSubscription?.unsubscribe()
         this.hotkeySubscription?.unsubscribe()
-        this.visibilitySubscription?.unsubscribe()
         this.quickConnectSubscription?.unsubscribe()
         this.selection.dispose()
     }
@@ -1521,14 +1511,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
     }
 
-    ////// RESIZING //////
-    startResize (event: MouseEvent): void {
-        this.panelIsResizing = true
-        this.panelStartX = event.clientX
-        this.panelStartWidth = this.panelWidth
-        event.preventDefault()
-    }
-
     ////// DRAG DIRECTION RESCUE //////
     // CDK caches every connected list's clientRect when the drag starts and
     // never refreshes it, but its own reorder preview shifts the intervening
@@ -1628,7 +1610,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /** Whether document mouse moves matter right now (a drag or a resize); the view only forwards them then. */
     get tracksPointer (): boolean {
-        return !!this.draggedGroupId || !!this.draggedProfileId || this.panelIsResizing
+        return !!this.draggedGroupId || !!this.draggedProfileId || this.layout.resizing.peek()
     }
 
     onMouseMove (event: MouseEvent): void {
@@ -1638,74 +1620,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (this.draggedProfileId) {
             this.updateHoveredProfile(event.clientX, event.clientY)
         }
-        if (!this.panelIsResizing) { return }
-        const delta = event.clientX - this.panelStartX
-        this.panelWidth = Math.min(Math.max(this.panelMinWidth, this.panelStartWidth + delta), this.panelMaxWidth)
-        // A `localStorage` write is synchronous disk I/O. One per pointer move,
-        // tens per second while the divider is dragged, made the resize jerky.
-        this.scheduleWidthSave()
+        this.layout.resizeTo(event.clientX)
     }
 
-    stopResize (): boolean {
-        this.panelIsResizing = false
-        this.flushWidthSave()
-        return true
-    }
-
-    private widthSaveTimer: ReturnType<typeof setTimeout>|null = null
-
-    private scheduleWidthSave (): void {
-        if (this.widthSaveTimer) {
-            clearTimeout(this.widthSaveTimer)
-        }
-        this.widthSaveTimer = setTimeout(() => {
-            this.widthSaveTimer = null
-            window.localStorage.sidebarPlusTreeWidth = this.panelWidth.toString()
-        }, 250)
-    }
-
-    /** Also run on mouseup and on destroy, so the last width is never lost to a save still pending. */
-    private flushWidthSave (): void {
-        if (!this.widthSaveTimer) {
-            return
-        }
-        clearTimeout(this.widthSaveTimer)
-        this.widthSaveTimer = null
-        window.localStorage.sidebarPlusTreeWidth = this.panelWidth.toString()
-    }
-
-    /**
-     * Hidden by the toggle hotkey — taken off the screen, not unmounted. The
-     * attribute alone would lose to the tag's own `display: flex`, hence the
-     * matching `[hidden]` rule in the stylesheet.
-     */
-    collapseSidebar (): void {
-        this.zone.run(() => this.visibility.setMode('collapsed'))
-    }
-
-    expandSidebar (): void {
-        this.zone.run(() => this.visibility.setMode('shown'))
-    }
-
-    hideSidebar (): void {
-        this.zone.run(() => this.visibility.setMode('hidden'))
-    }
-
-    /** Collapsed to the strip: the strip shows, unlike when hidden */
-    get collapsed (): boolean {
-        return this.visibility.mode === 'collapsed'
-    }
-
-    get hiddenAttr (): ''|null {
-        return this.visibility.hidden ? '' : null
-    }
-
-    get panelWidth (): number {
-        return this.panelInternalWidth
-    }
-
-    set panelWidth (value: number) {
-        this.panelInternalWidth = value
+    stopResize (): void {
+        this.layout.stopResize()
     }
 
     ////// GROUP COLLAPSING //////
