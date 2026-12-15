@@ -130,13 +130,9 @@ interface TunnelMemoryEntry {
 }
 
 /**
- * How long a dead session's tunnels stay visible as « en attente de reprise ».
- *
- * Long enough to cover an automatic reconnection and a human clicking
- * "Reconnect" without hurrying; bounded because a session nobody revives is a
- * session that was closed, and its tunnels with it. The SFTP panel's 3 s grace
- * answers a different question (when to *leave* the view) — this one is about
- * how long a line may honestly claim it might come back.
+ * How long a dead session's tunnels stay visible as waiting to come back:
+ * long enough for an automatic reconnection or an unhurried "Reconnect", and
+ * bounded, since a session nobody revives was closed with its tunnels.
  */
 const TUNNEL_LOSS_GRACE_MS = 60_000
 
@@ -321,7 +317,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** The row under the pointer and the tooltip text held still for it — see sessionTooltip(). */
     private hoveredSessionTab: SSHTabComponent|null = null
     private hoveredSessionTooltip = ''
-    /** Per-machine UI state (localStorage, like sftpMode) rather than a `sidebarPlus.*` config key — nothing worth syncing across machines, and it sidesteps piège #16 entirely. */
+    /** Per-machine UI state (localStorage) rather than a `sidebarPlus.*` config key — nothing worth syncing across machines, and it sidesteps piège #16 entirely. */
     activeSessionsCollapsed = window.localStorage.sidebarPlusActiveSessionsCollapsed === 'true'
 
     ////// TRANSFER ACTIVITY ARROWS //////
@@ -338,16 +334,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Session display name → the profile that launched it, built by
      * refreshActiveSessions() from the same live SSH tabs it already walks.
      *
-     * The registry's entries carry a `sessionLabel` (G5's plain-field
-     * principle: composed by whoever starts the transfer, the only party that
-     * knows) but no profile id — nothing upstream of it needs one. This is the
-     * join back to a profile row, by the one string both sides compute the
-     * same way: `tab.customTitle || tab.topmostParent?.customTitle ||
-     * profile.name || tab.title`, mirrored in sftpPanel.component.ts's own
-     * `sessionLabel` assignment. A tab renamed *after* a transfer started, or
-     * one that closed before this map's next refresh, is the accepted gap —
-     * the alternative was stamping a profile id at every registration site,
-     * several of which live in sftpBrowser.component.ts (off limits here).
+     * The registry's entries carry a `sessionLabel`, composed by whoever
+     * starts the transfer, but no profile id. This is the join back to a
+     * profile row, by the label a starter is expected to compute the same way:
+     * `tab.customTitle || tab.topmostParent?.customTitle || profile.name ||
+     * tab.title`. A tab renamed after a transfer started is the accepted gap.
      */
     private sessionLabelToProfileId = new Map<string, string>()
     private transfersActivitySubscription: Subscription|null = null
@@ -2588,9 +2579,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (!profile?.id) {
                 continue
             }
-            // Same precedence as sftpPanel.component.ts's own `sessionLabel`
-            // assignment — the string a transfer's `TransferEntry.sessionLabel`
-            // was stamped with at registration, so this map is the join back.
+            // The precedence a transfer's `sessionLabel` is expected to follow, see sessionLabelToProfileId
             const renamedTitle = tab.customTitle || tab.topmostParent?.customTitle
             const sessionName = renamedTitle || profile.name || tab.title || 'Session SSH'
             sessionLabelToProfileId.set(sessionName, profile.id)
@@ -2709,17 +2698,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.tunnelSessionRows = nextTunnelSessionRows
         }
         for (const tab of getAllOpenTabs(this.app)) {
-            // Same narrowing as the SFTP panel, through the same helper: it
-            // only holds while `tabby-ssh` stays out of node_modules
-            // (src/types/tabby-ssh/PROVENANCE.md, piège #34), and isSSHTab()
-            // is where that assumption is checked rather than assumed.
             if (!isSSHTab(tab)) {
                 continue
             }
             openSSHTabs.add(tab)
-            // Both halves of the test matter — see isLiveSSHTab and piège #37.
-            // Shared with the SFTP panel since 2026-08-02: the two had drifted
-            // apart, this list dropping a session the panel went on serving.
+            // Both halves of the test matter, see isLiveSSHTab()
             if (!isLiveSSHTab(tab)) {
                 // The tab still exists but its transport is gone: this is the
                 // very window a reconnection happens in. Its tunnels are shown
@@ -2848,8 +2831,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Only swap the array in when something actually changed. This runs on
         // a 2s timer, and `*ngFor` tracks rows by object identity: reassigning
         // unconditionally would rebuild every row's DOM twice a second, which
-        // drops the `:hover` state the `.actions` overlay depends on — the SFTP
-        // button would blink out from under the cursor and swallow the click.
+        // drops the `:hover` state the `.actions` overlay depends on — its
+        // buttons would blink out from under the cursor and swallow the click.
         if (!SidebarPlusTreeComponent.sameSessions(this.activeSessions, sessions)) {
             this.activeSessions = sessions
         }
