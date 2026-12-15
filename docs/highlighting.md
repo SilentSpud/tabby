@@ -17,7 +17,8 @@ path). Whether highlighting is on, and whether it applies to full-screen apps, s
   rule is skipped and written back unchanged.
 - Tabby Web and the browser build have no config folder: there the rules stay in the config, as before.
 - Config sync carries the file's rules under a `highlighting` key of the synced document (encrypted with the vault
-  when the config is), and a download replaces the local file with them. Settings → Config sync → Advanced →
+  when the config is), and a download replaces the local file with them when another machine changed them
+  ([per-setting sync](config-sync.md)). Settings → Config sync → Advanced →
   Sync highlighting rules turns that off.
 
 ## Sharing rules

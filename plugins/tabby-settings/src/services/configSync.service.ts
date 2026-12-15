@@ -5,9 +5,34 @@ import {
     StoredVault, TranslateService, VaultService, serializeConfig,
 } from 'tabby-core'
 import { ConfigSyncPartProvider } from '../api'
+import { type Change, type DiffOptions, applyChanges, deepEqual, diffSettings, isPlainObject, mergeRemote } from '../syncDiff'
 
 /** Key of the parts' data in an encrypted config's synced document, encrypted like the vault */
 const ENCRYPTED_PARTS_KEY = 'encryptedSyncParts'
+
+/** The synced document as of the last sync, in the config directory, for three-way merges across restarts */
+const SYNC_BASE_FILE = 'config.sync-base.yaml'
+
+interface SyncBase {
+    host: string
+    configID: number
+    document: any
+}
+
+function joinPath (dir: string, name: string): string {
+    const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/'
+    return dir.endsWith(sep) ? dir + name : dir + sep + name
+}
+
+/** A synced document as the server holds it, without the local `configSync` */
+function parseDocument (content: string): any {
+    const data = yaml.load(content)
+    if (!isPlainObject(data)) {
+        return {}
+    }
+    delete data.configSync
+    return data
+}
 
 export interface Config {
     id: number
@@ -27,6 +52,9 @@ export class ConfigSyncHTTPError extends Error {
 }
 
 const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
+
+/** The vault's salt, IV and ciphertext only work together, so it never merges field by field */
+const DIFF_OPTIONS: DiffOptions = { atomic: ['vault'] }
 
 /** HTTPS anywhere; plain HTTP only to this machine (`localhost`, `127.0.0.0/8`, `[::1]`) */
 export function isAllowedSyncHost (host: string): boolean {
@@ -49,6 +77,12 @@ export class ConfigSyncService {
     private lastRemoteChange = new Date(0)
     /** `modified_at` of the remote revision the local config was last synced with */
     private revision: { id: number, at: string }|null = null
+    /** `undefined` until read from its file */
+    private base: SyncBase|null|undefined = undefined
+    /** Hosts without per-setting sync (older or upstream servers), this session */
+    private wholeDocumentHosts = new Set<string>()
+    /** Syncs run one at a time: each one's base is the one the previous left */
+    private queue: Promise<unknown> = Promise.resolve()
 
     constructor (
         log: LogService,
@@ -100,6 +134,13 @@ export class ConfigSyncService {
         })
     }
 
+    /** Per-setting changes, merged by the server into whatever the config holds now */
+    async updateSettings (id: number, changes: Change[]): Promise<Config> {
+        return this.request('PATCH', `/api/1/configs/${id}/settings`, {
+            data: { changes, last_used_with_version: this.platform.getAppVersion() },
+        })
+    }
+
     async getUser (): Promise<any> {
         return this.request('GET', '/api/1/user')
     }
@@ -121,14 +162,156 @@ export class ConfigSyncService {
         this.config.save()
         this.lastRemoteChange = new Date(config.modified_at)
         this.revision = { id: config.id, at: config.modified_at }
+        // Picking a config means overwriting one side: the next sync is a whole document
+        this.base = null
+        this.enqueue(() => this.saveBase(null))
     }
 
     /** Resolves false when the remote copy changed meanwhile and was downloaded instead */
     async upload (): Promise<boolean> {
+        return this.enqueue(() => this.doUpload())
+    }
+
+    async download (): Promise<void> {
+        return this.enqueue(() => this.doDownload())
+    }
+
+    private enqueue<T> (fn: () => Promise<T>): Promise<T> {
+        const result = this.queue.then(fn)
+        this.queue = result.catch(() => undefined)
+        return result
+    }
+
+    private async doUpload (): Promise<boolean> {
         if (!this.isEnabled()) {
             return false
         }
         const id = this.config.store.configSync.configID
+        const base = await this.perSettingBase()
+        if (base) {
+            const data = await this.readLocalDocument(base)
+            if (!data.encrypted) {
+                const uploaded = await this.uploadChanges(id, base, data)
+                if (uploaded) {
+                    return true
+                }
+            }
+        }
+        return this.uploadWhole(id)
+    }
+
+    private async doDownload (): Promise<void> {
+        if (!this.isEnabled()) {
+            return
+        }
+        try {
+            const id = this.config.store.configSync.configID
+            const config = await this.getConfig(id)
+            const remote = parseDocument(config.content)
+            const base = await this.perSettingBase()
+            const local = base && !remote.encrypted ? await this.readLocalDocument(base) : null
+            if (!base || !local || local.encrypted) {
+                await this.downloadWhole(config)
+                return
+            }
+            await this.mergeIntoLocal(base, local, remote)
+            this.revision = { id, at: config.modified_at }
+            this.lastRemoteChange = new Date(config.modified_at)
+            await this.saveBase(remote)
+            this.logger.debug('Config merged')
+            // Local changes the remote copy didn't have yet
+            if (!await this.uploadChanges(id, remote, await this.readLocalDocument(remote))) {
+                await this.uploadWhole(id)
+            }
+        } catch (error) {
+            this.logger.error('Download failed:', error)
+            throw error
+        }
+    }
+
+    /** The base to diff against when this sync can go per setting */
+    private async perSettingBase (): Promise<any|null> {
+        if (this.wholeDocumentHosts.has(this.config.store.configSync.host)) {
+            return null
+        }
+        const base = await this.loadBase()
+        // The server can't merge ciphertext
+        return base && !base.encrypted ? base : null
+    }
+
+    /**
+     * Sends what changed locally since `base`. Resolves false when only a whole document will do (an older
+     * server, an encrypted remote copy); the remote changes that arrive with the answer are merged in.
+     */
+    private async uploadChanges (id: number, base: any, data: any): Promise<boolean> {
+        const changes = diffSettings(base, data, DIFF_OPTIONS)
+        if (!changes.length) {
+            return true
+        }
+        let result: Config
+        try {
+            result = await this.updateSettings(id, changes)
+        } catch (error) {
+            if (!(error instanceof ConfigSyncHTTPError) || ![404, 405, 409].includes(error.status)) {
+                this.logger.error('Upload failed:', error)
+                throw error
+            }
+            if (error.status !== 409) {
+                // A missing config is a 404 too, and that one is no reason to switch
+                await this.getConfig(id)
+                this.wholeDocumentHosts.add(this.config.store.configSync.host)
+            }
+            this.logger.info(`Per-setting sync refused (${error.status}), uploading the whole config`)
+            return false
+        }
+        const remote = parseDocument(result.content)
+        const expected = applyChanges(base, changes)
+        if (!deepEqual(expected, remote)) {
+            // Other clients' changes landed since the base
+            await this.mergeIntoLocal(expected, await this.readLocalDocument(expected), remote)
+        }
+        this.revision = { id, at: result.modified_at }
+        this.lastRemoteChange = new Date(result.modified_at)
+        await this.saveBase(remote)
+        this.logger.debug(`Uploaded ${changes.length} setting change(s)`)
+        return true
+    }
+
+    /** The local document as it would be uploaded, with the parts that don't sync here as in `remoteData` */
+    private async readLocalDocument (remoteData: any): Promise<any> {
+        const data = await this.readConfigDataForSync()
+        for (const part of OPTIONAL_CONFIG_PARTS) {
+            if (!this.config.store.configSync.parts[part]) {
+                data[part] = remoteData[part]
+            }
+        }
+        await this.addPartsForUpload(data, remoteData)
+        return data
+    }
+
+    /** Merges what `remote` changed since `base` into the local config and the parts */
+    private async mergeIntoLocal (base: any, local: any, remote: any): Promise<void> {
+        const { merged } = mergeRemote(base, local, remote, DIFF_OPTIONS)
+        if (deepEqual(merged, local)) {
+            return
+        }
+        const parts = await this.takePartsFromDownload(merged)
+        const localData = yaml.load(this.config.readRaw()) as any
+        merged.configSync = localData.configSync
+        for (const part of OPTIONAL_CONFIG_PARTS) {
+            if (!this.config.store.configSync.parts[part]) {
+                merged[part] = localData[part]
+            }
+        }
+        await this.writeConfigDataFromSync(merged)
+        for (const [part, value] of parts) {
+            if (!deepEqual(value, local[part.key])) {
+                await part.write(value).catch(error => this.logger.error(`Could not apply the synced ${part.key}:`, error))
+            }
+        }
+    }
+
+    private async uploadWhole (id: number): Promise<boolean> {
         try {
             const data = await this.readConfigDataForSync()
             const remote = await this.getConfig(id)
@@ -148,13 +331,14 @@ export class ConfigSyncService {
             }, expected)
             this.lastRemoteChange = new Date(result.modified_at)
             this.revision = { id, at: result.modified_at }
+            await this.saveBase(parseDocument(result.content))
             this.logger.debug('Config uploaded')
             return true
         } catch (error) {
             if (error instanceof ConfigSyncHTTPError && error.status === 412) {
                 // Retrying would overwrite the other client's change; take it like any remote change
                 this.logger.info('Remote config changed since the last sync, downloading')
-                await this.download()
+                await this.downloadWhole(await this.getConfig(id))
                 this.notifications.info(this.translate.instant('The synced config was changed elsewhere and has been downloaded'))
                 return false
             }
@@ -163,14 +347,11 @@ export class ConfigSyncService {
         }
     }
 
-    async download (): Promise<void> {
-        if (!this.isEnabled()) {
-            return
-        }
+    private async downloadWhole (config: Config): Promise<void> {
         try {
-            const id = this.config.store.configSync.configID
-            const config = await this.getConfig(id)
+            const id = config.id
             const data = yaml.load(config.content) as any
+            const base = parseDocument(config.content)
             const parts = await this.takePartsFromDownload(data)
 
             const localData = yaml.load(this.config.readRaw()) as any
@@ -192,6 +373,7 @@ export class ConfigSyncService {
                 this.revision = previous
                 throw error
             })
+            await this.saveBase(base)
             for (const [part, value] of parts) {
                 await part.write(value).catch(error => this.logger.error(`Could not apply the synced ${part.key}:`, error))
             }
@@ -199,6 +381,57 @@ export class ConfigSyncService {
         } catch (error) {
             this.logger.error('Download failed:', error)
             throw error
+        }
+    }
+
+    private async basePath (): Promise<string|null> {
+        try {
+            const dir = await this.backend.config.dir()
+            return dir ? joinPath(dir, SYNC_BASE_FILE) : null
+        } catch {
+            // Without a config directory (the browser build) the base lives for the session
+            return null
+        }
+    }
+
+    /** The base for the current host and config, if there is one */
+    private async loadBase (): Promise<any|null> {
+        if (this.base === undefined) {
+            this.base = null
+            const path = await this.basePath()
+            try {
+                if (path && await this.backend.fs.exists(path)) {
+                    const stored = yaml.load(await this.backend.fs.readTextFile(path)) as SyncBase|null
+                    if (stored && isPlainObject(stored.document)) {
+                        this.base = stored
+                    }
+                }
+            } catch {
+                // Not the error: a YAML error quotes the file, which holds the config
+                this.logger.warn('Could not read the sync base, the next sync takes a whole document')
+            }
+        }
+        const { host, configID } = this.config.store.configSync
+        const base = this.base
+        return base && base.host === host && base.configID === configID ? base.document : null
+    }
+
+    private async saveBase (document: any|null): Promise<void> {
+        const { host, configID } = this.config.store.configSync
+        this.base = document ? { host, configID, document } : null
+        const path = await this.basePath()
+        if (!path) {
+            return
+        }
+        try {
+            if (this.base) {
+                // As private as config.yaml: it holds the same settings
+                await this.backend.fs.writeFile(path, serializeConfig(this.base), { mode: 0o600 })
+            } else if (await this.backend.fs.exists(path)) {
+                await this.backend.fs.remove(path)
+            }
+        } catch (error) {
+            this.logger.warn('Could not save the sync base:', error)
         }
     }
 
@@ -326,7 +559,7 @@ export class ConfigSyncService {
                     const cfg = await this.getConfig(this.config.store.configSync.configID)
                     if (new Date(cfg.modified_at) > this.lastRemoteChange) {
                         this.logger.info('Remote config changed, downloading')
-                        this.download()
+                        this.download().catch(() => null)
                         this.lastRemoteChange = new Date(cfg.modified_at)
                     }
                 }

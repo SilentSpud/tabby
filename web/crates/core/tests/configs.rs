@@ -1,9 +1,10 @@
-//! Conditional config writes against a real database: SQLite always; MariaDB and Postgres when
+//! Conditional config writes and setting changes against a real database: SQLite always; MariaDB and Postgres when
 //! `TABBY_TEST_ADMIN_DATABASES` lists throwaway databases (comma-separated URLs). Rows are added, never reset.
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, DatabaseConnection};
 use tabby_core::configs::{self, ConfigInput};
 use tabby_core::entities::user;
+use tabby_core::setting_changes::{Change, Segment, parse_document};
 use tabby_core::{CoreError, db, util};
 
 async fn add_user(db: &DatabaseConnection) -> user::Model {
@@ -65,6 +66,22 @@ async fn exercise(url: &str) {
     assert_eq!(won.len(), 1, "{url}: {results:?}");
     assert!(results.iter().all(|r| matches!(r, Ok(_) | Err(CoreError::RevisionChanged))), "{url}: {results:?}");
     assert_eq!(configs::get(&db, owner.id, c.id).await.unwrap().content, won[0].content, "{url}");
+
+    // Racing setting changes to different keys all land, each re-applied over the others
+    configs::update(&db, owner.id, c.id, content("kept: 1\n"), None).await.unwrap();
+    let writers = (0..6).map(|n| {
+        let db = db.clone();
+        let set = Change::Set(vec![Segment::Key("racers".into()), Segment::Key(format!("r{n}"))], n.into());
+        tokio::spawn(async move { configs::apply_changes(&db, owner.id, c.id, &[set], None).await })
+    });
+    for result in futures::future::join_all(writers).await {
+        result.unwrap().unwrap_or_else(|e| panic!("{url}: {e:?}"));
+    }
+    let doc = parse_document(&configs::get(&db, owner.id, c.id).await.unwrap().content).unwrap();
+    assert_eq!((doc["kept"].as_i64(), doc["racers"].as_object().map(|r| r.len())), (Some(1), Some(6)), "{url}");
+    let set = [Change::Set(vec![Segment::Key("x".into())], 1.into())];
+    let other_owner = configs::apply_changes(&db, other.id, c.id, &set, None).await;
+    assert!(matches!(other_owner, Err(CoreError::NotFound)), "{url}: {other_owner:?}");
 }
 
 #[tokio::test]

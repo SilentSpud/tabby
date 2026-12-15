@@ -89,7 +89,9 @@ The Electron app's built-in updater does not offer this version: install it your
   configured on the system is not installed, Tabby uses GTK's built-in Adwaita.
 - **Config sync** requests are sent by the app itself rather than the web view, so sync servers
   need no CORS headers. A sync host must use HTTPS, except on this machine (`http://localhost`,
-  `127.0.0.1`, `[::1]`).
+  `127.0.0.1`, `[::1]`). With a Tabby Web server that supports it, automatic sync sends single setting
+  changes and merges other machines' changes to other settings instead of overwriting them; encrypted
+  configs, and older or upstream servers, still sync whole documents ([config-sync.md](../config-sync.md)).
 - **Logs:** the web view's log is `log.txt` in the config folder and starts over above 5 MiB instead
   of rotating; native logs are in `logs/`.
 

@@ -17,6 +17,9 @@ pub enum CoreError {
     /// A conditional write found the row at another revision than the caller expected.
     #[error("revision changed")]
     RevisionChanged,
+    /// The request can't be done on the row as it is, `{"code": ...}` (409).
+    #[error("conflict: {0}")]
+    Conflict(&'static str),
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
