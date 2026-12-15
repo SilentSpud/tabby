@@ -637,7 +637,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             <div>
                                 <For each={ctrl.recentProfiles}>{profile =>
                                     <a class='recent-profile' onClick={e => ctrl.launchRecentProfile(profile, e)} title={profile.name} href='#'>
-                                        <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={profile.icon} color={profile.color} /></div>
+                                        <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={profile.icon ?? (profile.id ? undefined : 'nf nf-fa-arrow_right')} color={profile.color} /></div>
                                         <span class='tw:ms-2 no-wrap item-name'>{profile.name}</span>
                                     </a>
                                 }</For>

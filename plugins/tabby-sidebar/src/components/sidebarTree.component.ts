@@ -187,6 +187,13 @@ interface TunnelSessionRow {
  * its DOM elements, and calls `ngOnInit()`/`ngOnDestroy()`/
  * `ngAfterViewChecked()` at the matching moments.
  */
+/** A recent launch: a profile id, or a quick connect's own profile */
+type RecentEntry = string | PartialProfile<Profile>
+
+function recentEntryKey (entry: RecentEntry): string {
+    return typeof entry === 'string' ? entry : `quick:${entry.type}:${JSON.stringify(entry.options ?? {})}`
+}
+
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
@@ -331,6 +338,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     private sessionLabelToProfileId = new Map<string, string>()
     private transfersActivitySubscription: Subscription|null = null
+    private quickConnectSubscription: Subscription|null = null
 
     ////// RECENT PROFILES //////
     /**
@@ -348,20 +356,25 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Also deliberately not filtered by workspace, neither on write nor on
      * read: a launch is a fact of the app, the same reasoning already applied
      * to `activeSessions` above.
+     *
+     * A quick connect has no id to point at: its entry is the profile itself,
+     * as it connected, so a click reopens the same host with the same settings.
      */
-    private recentProfileIds: string[] = SidebarPlusTreeComponent.loadRecentProfileIds()
+    private recentProfileIds: RecentEntry[] = SidebarPlusTreeComponent.loadRecentProfileIds()
     /** Per-machine UI state, same pattern as activeSessionsCollapsed. */
     recentProfilesCollapsed = window.localStorage.sidebarPlusRecentProfilesCollapsed === 'true'
     private static readonly MAX_RECENT_PROFILES = 5
 
-    private static loadRecentProfileIds (): string[] {
+    private static loadRecentProfileIds (): RecentEntry[] {
         try {
             const raw = window.localStorage.sidebarPlusRecentProfiles
             if (!raw) {
                 return []
             }
             const parsed = JSON.parse(raw)
-            return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+            return Array.isArray(parsed)
+                ? parsed.filter((entry): entry is RecentEntry => typeof entry === 'string' || typeof entry?.type === 'string' && typeof entry?.name === 'string')
+                : []
         } catch {
             // Malformed localStorage (hand-edited, older format…) — worth
             // starting empty rather than throwing the sidebar's constructor.
@@ -590,6 +603,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // effect and the source itself (piège: "un interrupteur de bloc coupe
         // la source, pas seulement la vue") — refreshTransferActivity() below
         // clears the map instead of computing anything while the block is off.
+        this.quickConnectSubscription = this.profilesService.quickConnected$.subscribe(profile => {
+            this.zone.run(() => this.recordQuickConnect(profile))
+        })
         this.transfersActivitySubscription = this.transfers.changed.subscribe(() => {
             this.zone.run(() => {
                 this.refreshTransferActivity()
@@ -635,6 +651,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.visibilitySubscription?.unsubscribe()
         this.splitFocusSubscription?.unsubscribe()
         this.transfersActivitySubscription?.unsubscribe()
+        this.quickConnectSubscription?.unsubscribe()
         if (this.selectionNoticeTimer) {
             clearTimeout(this.selectionNoticeTimer)
         }
@@ -980,11 +997,27 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * should assume it).
      */
     private recordRecentProfile (profile: PartialProfile<Profile>): void {
-        if (!this.showRecentProfiles || !profile.id) {
+        // Quick connects (and a template asking for its host) come through quickConnected$
+        if (!profile.id || this.profilesService.isQuickConnectProfile(profile)) {
             return
         }
-        const id = profile.id
-        this.recentProfileIds = [id, ...this.recentProfileIds.filter(existing => existing !== id)]
+        this.pushRecentEntry(profile.id)
+    }
+
+    private recordQuickConnect (profile: PartialProfile<Profile>): void {
+        const entry: PartialProfile<Profile> = structuredClone(profile)
+        delete entry.id
+        // localStorage is plain text: a password stays in the keychain or vault
+        delete (entry.options as Record<string, unknown>|undefined)?.password
+        this.pushRecentEntry(entry)
+    }
+
+    private pushRecentEntry (entry: RecentEntry): void {
+        if (!this.showRecentProfiles) {
+            return
+        }
+        const key = recentEntryKey(entry)
+        this.recentProfileIds = [entry, ...this.recentProfileIds.filter(existing => recentEntryKey(existing) !== key)]
             .slice(0, SidebarPlusTreeComponent.MAX_RECENT_PROFILES)
         window.localStorage.sidebarPlusRecentProfiles = JSON.stringify(this.recentProfileIds)
     }
@@ -1019,8 +1052,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
         }
         const resolved: PartialProfile<Profile>[] = []
-        for (const id of this.recentProfileIds) {
-            const profile = byId.get(id)
+        for (const entry of this.recentProfileIds) {
+            const profile = typeof entry === 'string' ? byId.get(entry) : entry
             if (profile) {
                 resolved.push(profile)
             }

@@ -17,6 +17,7 @@ import { distributeProfilesByGroup } from './profiles.util'
 import { parseQuickConnectTarget, QuickConnectTargetError } from './quickConnectTarget'
 import { ModalService } from '../ui/modal'
 import { QuickConnectModal, QuickConnectModalProps } from '../components/quickConnectModal.component'
+import { Observable, Subject } from 'rxjs'
 
 const QUICK_CONNECT_ERRORS: Record<QuickConnectTargetError, string> = {
     empty: _('Enter a host name or IP address'),
@@ -45,6 +46,10 @@ export class ProfilesService {
         behaviorOnSessionEnd: 'auto',
         reconnectOnStart: false,
     }
+
+    /** A profile opened by quick connect, as its tab opens: what a recent list can reopen */
+    get quickConnected$ (): Observable<PartialProfile<Profile>> { return this.quickConnected }
+    private quickConnected = new Subject<PartialProfile<Profile>>()
 
     constructor (
         private app: AppService,
@@ -229,6 +234,8 @@ export class ProfilesService {
         }
         const fullProfile = this.getConfigProxyForProfile(profile)
         const provider = this.providerForProfile(fullProfile)
+        // No id: a host typed in a selector, the CLI or a quick connect prompt, not a saved profile
+        const quickConnected = !profile.id && provider instanceof QuickConnectProfileProvider
         // Here rather than in openNewTabForProfile so splits and tab switches start it too
         if (await provider?.launchWithoutTab?.(fullProfile)) {
             return null
@@ -245,6 +252,9 @@ export class ProfilesService {
             }
             if (fullProfile.icon) {
                 params.inputs['icon'] = fullProfile.icon
+            }
+            if (quickConnected) {
+                this.quickConnected.next(profile)
             }
         }
         return params

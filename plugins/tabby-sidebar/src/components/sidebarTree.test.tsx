@@ -72,6 +72,8 @@ function profilesStub () {
         getProviderForProfile: () => null,
         providerForProfile: () => null,
         getDescription: () => '',
+        isQuickConnectProfile: () => false,
+        quickConnected$: new Subject(),
     }
 }
 
@@ -230,6 +232,22 @@ describe('sidebar tree view', () => {
         play.click()
         await ready()
         expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-web' }))
+    })
+
+    it('lists a quick connect under recently launched and reopens it as it connected', async () => {
+        const { profiles } = setup()
+        await ready()
+        const quick = { name: 'deploy@box:2222', type: 'ssh', options: { host: 'box', user: 'deploy', port: 2222, password: 'hunter2' } }
+        profiles.quickConnected$.next(quick)
+        profiles.quickConnected$.next(structuredClone(quick))
+        await ready()
+        const rows = [...document.querySelectorAll<HTMLElement>('.recent-profile')]
+        expect(rows.map(x => x.title)).toEqual(['deploy@box:2222'])
+        expect(window.localStorage.sidebarPlusRecentProfiles).not.toContain('hunter2')
+
+        rows[0].click()
+        await ready()
+        expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ options: { host: 'box', user: 'deploy', port: 2222 } }))
     })
 })
 
