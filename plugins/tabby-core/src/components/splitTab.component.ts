@@ -214,10 +214,10 @@ export class SplitTabComponent extends BaseTabComponent {
     }
 
     /** @hidden */
-    ngOnDestroy (): void {
+    onDestroy (): void {
         this.tabAdded.complete()
         this.tabRemoved.complete()
-        super.ngOnDestroy()
+        super.onDestroy()
     }
 
     /** @returns Flat list of all sub-tabs */

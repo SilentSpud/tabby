@@ -328,7 +328,7 @@ export abstract class BaseTabComponent extends BaseComponent {
 
     /**
      * Renders the view if needed and moves its host element into
-     * `container` (a tab body or a split tab). Runs `ngOnInit()` before the
+     * `container` (a tab body or a split tab). Runs `onInit()` before the
      * first render and `ngAfterViewInit()` once the host is in the container,
      * as Angular did when the component was first attached.
      */
@@ -336,7 +336,7 @@ export abstract class BaseTabComponent extends BaseComponent {
         let created = false
         if (!this._hostView) {
             const type = this.constructor as typeof BaseTabComponent
-            ;(this as any).ngOnInit?.()
+            void this.ngOnInit()
             this._hostView = createTabHostView(this, type.view, type.hostTag, this.injector)
             created = true
         }
@@ -391,13 +391,12 @@ export abstract class BaseTabComponent extends BaseComponent {
     }
 
     /**
-     * Called by [[TabsService]] once [[destroyed$]] fires (Angular called it
-     * when destroying the component): disposes the view. Override to clean
-     * up, and call `super.ngOnDestroy()`.
+     * Called by [[TabsService]] once [[destroyed$]] fires: disposes the view.
+     * Override to clean up, and call `super.onDestroy()`.
      */
-    ngOnDestroy (): void {
+    onDestroy (): void {
         this.destroy()
-        super.ngOnDestroy()
+        super.onDestroy()
         this._hostView?.dispose()
         this._hostView = null
         this.viewContainer = undefined

@@ -10,11 +10,11 @@ export { TabRecoveryProvider } from './tabRecovery'
 export type { RecoveryToken } from './tabRecovery'
 export type { TabTransfer, TabTransferTarget, IncomingTabTransfer, TabTransferResult } from './tabTransfer'
 export { ToolbarButtonProvider } from './toolbarButtonProvider'
-export type { ToolbarButton } from './toolbarButtonProvider'
+export type { ToolbarButton, IToolbarButton } from './toolbarButtonProvider'
 export { ConfigProvider } from './configProvider'
 export { serializeConfig } from './configSerialization'
 export { HotkeyProvider } from './hotkeyProvider'
-export type { HotkeyDescription, Hotkey } from './hotkeyProvider'
+export type { HotkeyDescription, Hotkey, IHotkeyDescription } from './hotkeyProvider'
 export { Theme } from './theme'
 export type { TerminalColorScheme } from './theme'
 export { TabContextMenuItemProvider } from './tabContextMenuProvider'
@@ -37,9 +37,9 @@ export type { QuickConnectTarget, QuickConnectTargetError, QuickConnectTargetRes
 export { QuickConnectModal } from '../components/quickConnectModal.component'
 export type { QuickConnectModalProps, QuickConnectResolution } from '../components/quickConnectModal.component'
 export type { ViewComponent } from './views'
-export { PromptModal, PromptModal as PromptModalComponent } from '../components/promptModal.component.tsx'
+export { PromptModal, PromptModalComponent } from '../components/promptModal.component.tsx'
 export type { PromptModalProps, PromptResult } from '../components/promptModal.component.tsx'
-export { SelectorModal, SelectorModal as SelectorModalComponent, filterSelectorOptions } from '../components/selectorModal.component.tsx'
+export { SelectorModal } from '../components/selectorModal.component.tsx'
 export type { SelectorModalProps } from '../components/selectorModal.component.tsx'
 export { PathInput } from '../components/pathInput.component'
 export type { PathInputProps } from '../components/pathInput.component'
@@ -47,11 +47,12 @@ export { CodeEditor, CodeDiffEditor } from '../ui/codeEditor'
 export type { CodeEditorProps, CodeDiffEditorProps } from '../ui/codeEditor'
 export { DiffConfirmModal, confirmDiff } from '../components/diffConfirmModal.component'
 export type { DiffConfirmModalProps } from '../components/diffConfirmModal.component'
-export { ProfileIcon, ProfileIcon as ProfileIconComponent } from '../components/profileIcon.component'
+export { ProfileIcon } from '../components/profileIcon.component'
 export type { ProfileIconProps } from '../components/profileIcon.component'
 export { APP_ROOT_SLOT, AppChromeService } from './appRoot'
 export type { AppRootSlot, WindowCorner } from './appRoot'
-export * from './commands'
+export { Command, CommandLocation, CommandProvider } from './commands'
+export type { CommandContext } from './commands'
 
 export { AppService } from '../services/app.service'
 export { ConfigService, configMerge, ConfigProxy } from '../services/config.service'
@@ -82,17 +83,30 @@ export { FileProvidersService } from '../services/fileProviders.service'
 export { LocaleService } from '../services/locale.service'
 export { CommandService } from '../services/commands.service'
 export { CommandPaletteService, COMMAND_PALETTE_COMMAND_ID } from '../services/commandPalette.service'
-export { CommandPalette } from '../components/commandPalette.component.tsx'
-export type { CommandPaletteProps, CommandPaletteResult } from '../components/commandPalette.component.tsx'
-export { fuzzyMatch, highlightSegments } from '../commandPalette/fuzzy'
-export type { FuzzyMatch, HighlightSegment } from '../commandPalette/fuzzy'
-export { buildCommandPaletteSections, parseCommandPaletteQuery, scoreCommandPaletteItem } from '../commandPalette/model'
-export type { CommandPaletteItem, CommandPaletteItemKind, CommandPaletteMode, CommandPaletteQuery, CommandPaletteSection, CommandPaletteEntry } from '../commandPalette/model'
+export type { CommandPaletteItem, CommandPaletteItemKind } from '../commandPalette/model'
 export { TranslateService } from '../ui/i18n'
-export * from '../utils'
+export {
+    WIN_BUILD_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_STABLE, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
+    WIN_BUILD_WSL_EXE_DISTRO_FLAG, WIN_BUILD_WSL_EXE_CD_FLAG, WIN_BUILD_FLUENT_BG_SUPPORTED, WIN_BUILD_MICA_SUPPORTED,
+    getWindows10Build, isWindowsBuild, getCSSFontFamily, wrapPromise, deepEqual, ResettableTimeout, TAB_COLORS, serializeFunction,
+} from '../utils'
 export { UTF8Splitter } from '../utfSplitter'
-export * from './backend'
-export * from '../bytes'
-export * from '../hostInfo'
-export * from '../paths'
+export { Backend, BackendError, BackendNotSupportedError, fetchHttpAPI } from './backend'
+export type {
+    BackendStream, StreamEvent, StreamExitEvent, StreamErrorEvent, StreamClosedEvent, StreamCwdEvent, StreamCustomEvent,
+    PtySpawnOptions, PtyStream, ChildProcessInfo, TcpConnectOptions, TcpListenOptions, TcpConnection, PendingTcpConnection, TcpListener,
+    WebSocketConnectOptions, WebSocketClose, WebSocketConnection, SerialPortInfo, SerialParity, SerialOpenOptions,
+    StreamsAPI, ConfigAPI, KeychainAPI, VaultBiometricMethod, VaultBiometricStatus, VaultBiometricAPI,
+    ConptyStatus, ConptyProgress, ConptyAPI, OSPlatform, OSInfo, AppInfo, DetectedShell, EnvVarsOptions, SystemAPI,
+    FileStat, DirEntry, ReadFileOptions, WriteFileOptions, MkdirOptions, FsAPI, SpawnDetachedOptions, ProcessAPI,
+    InstalledPluginInfo, PluginSearchResult, PluginsAPI, HttpRequestOptions, HttpResponse, HttpAPI,
+} from './backend'
+export {
+    stringToBytes, bytesToString, toBytes, asPlainBytes, concatBytes, bytesEqual, indexOfBytes, includesBytes, replaceBytes,
+    bytesToHex, hexToBytes, bytesToBase64, base64ToBytes, bytesToBinaryString, binaryStringToBytes, randomBytes,
+} from '../bytes'
+export { hostInfo, setHostInfo, normalizeHostPlatform } from '../hostInfo'
+export type { HostInfo, HostOSPlatform } from '../hostInfo'
+export { posixPath, win32Path, hostPath, resolveInsideBase } from '../paths'
+export type { PathFlavor } from '../paths'
 export { Version, EventEmitter } from '../reactive'

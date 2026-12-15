@@ -30,7 +30,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         this.enableToolbar = true
     }
 
-    ngOnInit () {
+    onInit () {
         this.subscribeUntilDestroyed(this.hotkeys.hotkey$, hotkey => {
             if (!this.hasFocus) {
                 return
@@ -45,7 +45,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             }
         })
 
-        super.ngOnInit()
+        super.onInit()
 
         // After the base class has set its own title from the profile
         setTimeout(() => {

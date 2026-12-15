@@ -33,9 +33,108 @@ import { LastCLIHandler, ProfileCLIHandler } from './cli'
 import { SplitLayoutProfilesService } from './profiles'
 import { CoreCommandProvider, TaskCompletionCommandProvider } from './commands'
 
-export * from './di'
-export * from './ui'
-export * from './api'
+// The plugin API: every name a plugin can import from 'tabby-core'
+export {
+    InjectionToken, forwardRef, resolveForwardRef, Injectable, Inject, Optional, Self, SkipSelf, Host, InjectFlags,
+    Injector, inject, runInInjectionContext, getCurrentInjector, NoProviderError, CyclicDependencyError,
+    THROW_IF_NOT_FOUND, definePlugin, isPluginDefinition, bootstrapPlugins, PluginRegistry, PluginBootstrapError,
+    PLUGINS, InjectorProvider, useInjector, useService, useServices,
+} from './di'
+export type {
+    Type, AbstractType, ProviderToken, InjectionTokenOptions, InjectableOptions, InjectOptions, Provider,
+    StaticProvider, ClassProvider, ValueProvider, FactoryProvider, ExistingProvider, ConstructorProvider,
+    InjectorCreateOptions, PluginDefinition, BootstrapPluginsOptions, BootstrappedApp, InjectorProviderProps,
+} from './di'
+export {
+    ModalService, ModalHost, useActiveModal, ModalDismissReasons, ModalHeader, ModalTitle, ModalBody, ModalFooter,
+    ModalCloseButton, Dropdown, ComboInput, Nav, Accordion, tooltip, tooltipDefaults, Typeahead, Checkbox, Toggle,
+    ColorPicker, DEFAULT_PALETTE, autofocus, alwaysVisibleTypeahead, fastHtmlBind, dropZone, infiniteScroll, listen,
+    dropList, draggable, dragState, moveItemInArray, transferArrayItem, copyArrayItem, Toaster, showContextMenu,
+    closeContextMenu, useTranslate, formatDate, ALL_LANGUAGES, _, formatFileSize, useObservable, useSubscription,
+    useTicker, attachFloating, ROOT_COMPONENT, AppShell, HotkeyKbd, KeystrokeKbd, splitKeystroke, cn, Button,
+    buttonVariants, Input, Textarea, Label, inputClass, Select, NativeSelect, Card, CardHeader, CardTitle,
+    CardDescription, CardContent, CardFooter, Badge, badgeVariants, Separator, ToggleGroup, Tabs, TabsList,
+    TabsTrigger, TabsContent, Alert, alertVariants, List, ListItem, ListButton, listItemClass, Progress, InputGroup,
+    InputGroupText, ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuCheckboxItem,
+    ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent, ContextMenuSeparator, ContextMenuLabel,
+    ContextMenuShortcut, ContextMenuGroup, ContextMenuEntries, PointContextMenu, Resizable, ResizablePanel,
+    ResizableHandle, createResizableController, Tree, TreeItem, TreeItemLabel, TreeItemIndicator, TreeGroup, Slider,
+    NumberInput, PasswordInput, Kbd, KbdGroup, Collapsible, CollapsibleTrigger, CollapsibleContent,
+    CollapsibleChevron, createCollapsibleController, Popover, PopoverTrigger, PopoverContent, PopoverTitle,
+    PopoverDescription, PopoverClose, PointPopover, createPopoverController, AlertDialog, AlertDialogTrigger,
+    AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription,
+    AlertDialogAction, AlertDialogCancel, ConfirmDialog, createAlertDialogController, CommandMenu, CommandInput,
+    CommandList, CommandEmpty, CommandGroup, CommandGroupLabel, CommandItem, CommandShortcut, CommandSeparator,
+    createCommandController,
+} from './ui'
+export type {
+    ModalOptions, ModalRef, ActiveModal, ComboInputProps, ComboInputOption, DropdownProps, DropdownToggleProps,
+    DropdownItemProps, DropdownMenuProps, NavProps, NavLinkProps, NavContentProps, NavListProps, AccordionProps,
+    TooltipOptions, TypeaheadProps, TypeaheadSearch, CheckboxProps, ToggleProps, ColorPickerProps, AutofocusOptions,
+    DropEvent, DropListOptions, DraggableOptions, DropListRef, DragState, Orientation, TranslationTable,
+    TranslationLoader, TranslateParams, LangChangeEvent, Placement, FloatingOptions, HotkeyKbdProps,
+    KeystrokeKbdProps, ButtonProps, InputProps, TextareaProps, LabelProps, SelectProps, SelectOption,
+    NativeSelectProps, BadgeProps, ToggleGroupProps, ToggleGroupOption, TabsProps, TabsTriggerProps,
+    TabsContentProps, AlertProps, ListProps, ListItemProps, ListButtonProps, ProgressProps, InputGroupProps,
+    InputGroupTextProps, ContextMenuItemProps, ContextMenuCheckboxItemProps, ContextMenuEntry,
+    PointContextMenuProps, ResizableProps, ResizablePanelProps, ResizableHandleProps, ResizableController,
+    TreeProps, TreeItemProps, TreeItemLabelProps, TreeItemIndicatorProps, TreeGroupProps, SliderProps,
+    NumberInputProps, PasswordInputProps, KbdProps, CollapsibleProps, CollapsibleTriggerProps,
+    CollapsibleContentProps, CollapsibleController, PopoverProps, PopoverTriggerProps, PopoverContentProps,
+    PopoverTitleProps, PopoverDescriptionProps, PopoverCloseProps, PointPopoverProps, PopoverController,
+    AlertDialogProps, AlertDialogTriggerProps, AlertDialogContentProps, AlertDialogTitleProps,
+    AlertDialogDescriptionProps, AlertDialogActionProps, ConfirmDialogProps, AlertDialogController,
+    CommandMenuProps, CommandInputProps, CommandListProps, CommandEmptyProps, CommandGroupProps,
+    CommandGroupLabelProps, CommandItemProps, CommandShortcutProps, CommandSeparatorProps, CommandController,
+} from './ui'
+export {
+    BaseComponent, SubscriptionContainer, BaseTabComponent, canCloseTabs, SplitTabComponent, SplitContainer,
+    SplitTabRecoveryProvider, TabRecoveryProvider, ToolbarButtonProvider, ConfigProvider, serializeConfig,
+    HotkeyProvider, Theme, TabContextMenuItemProvider, CLIHandler, PlatformService, FileDownload, FileUpload,
+    FileTransfer, HTMLFileUpload, DirectoryUpload, DirectoryDownload, BOOTSTRAP_DATA, HostWindowService,
+    effectiveFrame, HostAppService, Platform, FileProvider, ProfileProvider, ConnectableProfileProvider,
+    QuickConnectProfileProvider, SETTINGS_TAB, parseQuickConnectTarget, QuickConnectModal, PromptModal,
+    PromptModalComponent, SelectorModal, PathInput, CodeEditor, CodeDiffEditor, DiffConfirmModal, confirmDiff,
+    ProfileIcon, APP_ROOT_SLOT, AppChromeService, Command, CommandLocation, CommandProvider, AppService,
+    ConfigService, configMerge, ConfigProxy, DockingService, Screen, Logger, ConsoleLogger, LogService,
+    HomeBaseService, HotkeysService, altKeyName, metaKeyName, NotificationsService, LinkConfirmationService,
+    LINK_ACTIONS, ThemesService, ProfilesService, ProfileReconnectService, SelectorService, TabRecoveryService,
+    TabTransferService, TabsService, UpdaterService, VaultService, VAULT_SECRET_TYPE_FILE,
+    VAULT_SECRET_TYPE_GENERIC, VAULT_SECRET_TYPE_TOTP, VAULT_SECRET_TYPE_SSH_OTP, VaultDecryptionError,
+    describeVaultSecret, FileProvidersService, LocaleService, CommandService, CommandPaletteService,
+    COMMAND_PALETTE_COMMAND_ID, TranslateService, WIN_BUILD_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_STABLE,
+    WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED, WIN_BUILD_WSL_EXE_DISTRO_FLAG,
+    WIN_BUILD_WSL_EXE_CD_FLAG, WIN_BUILD_FLUENT_BG_SUPPORTED, WIN_BUILD_MICA_SUPPORTED, getWindows10Build,
+    isWindowsBuild, getCSSFontFamily, wrapPromise, deepEqual, ResettableTimeout, TAB_COLORS, serializeFunction,
+    UTF8Splitter, Backend, BackendError, BackendNotSupportedError, fetchHttpAPI, stringToBytes, bytesToString,
+    toBytes, asPlainBytes, concatBytes, bytesEqual, indexOfBytes, includesBytes, replaceBytes, bytesToHex,
+    hexToBytes, bytesToBase64, base64ToBytes, bytesToBinaryString, binaryStringToBytes, randomBytes, hostInfo,
+    setHostInfo, normalizeHostPlatform, posixPath, win32Path, hostPath, resolveInsideBase, Version, EventEmitter,
+} from './api'
+export type {
+    TabCloseContext, TabCloseResult, BaseTabProcess, GetRecoveryTokenOptions, TabProgress, TabStatus, TabView,
+    TabViewProps, TabHostView, SplitDirection, SplitOrientation, ResizeDirection, SplitSpannerInfo,
+    SplitDropZoneInfo, SplitPaneGeometry, RecoveryToken, TabTransfer, TabTransferTarget, IncomingTabTransfer,
+    TabTransferResult, ToolbarButton, IToolbarButton, HotkeyDescription, Hotkey, IHotkeyDescription,
+    TerminalColorScheme, SelectorOption, CLIEvent, ClipboardContent, MessageBoxResult, MessageBoxOptions,
+    FileUploadOptions, PlatformTheme, CLICommandStatus, FileFilter, PickFileOptions, MenuItemOptions, BootstrapData,
+    PluginInfo, WindowButton, WindowButtonRect, WindowButtonState, Profile, ConnectableProfile, PartialProfile,
+    ProfileSettingsComponent, ProfileSettingsProps, ProfileGroup, PartialProfileGroup, QuickConnectTarget,
+    QuickConnectTargetError, QuickConnectTargetResult, QuickConnectModalProps, QuickConnectResolution,
+    ViewComponent, PromptModalProps, PromptResult, SelectorModalProps, PathInputProps, CodeEditorProps,
+    CodeDiffEditorProps, DiffConfirmModalProps, ProfileIconProps, AppRootSlot, WindowCorner, CommandContext,
+    ProxifiedConfig, FullyDefined, KeyEventData, KeyName, Keystroke, LinkAction, LinkConfirmation, NewTabParameters,
+    TabComponentType, Vault, VaultSecret, VaultFileSecret, StoredVault, StoredVaultV1, StoredVaultV2,
+    VaultSecretKey, CommandPaletteItem, CommandPaletteItemKind, BackendStream, StreamEvent, StreamExitEvent,
+    StreamErrorEvent, StreamClosedEvent, StreamCwdEvent, StreamCustomEvent, PtySpawnOptions, PtyStream,
+    ChildProcessInfo, TcpConnectOptions, TcpListenOptions, TcpConnection, PendingTcpConnection, TcpListener,
+    WebSocketConnectOptions, WebSocketClose, WebSocketConnection, SerialPortInfo, SerialParity, SerialOpenOptions,
+    StreamsAPI, ConfigAPI, KeychainAPI, VaultBiometricMethod, VaultBiometricStatus, VaultBiometricAPI, ConptyStatus,
+    ConptyProgress, ConptyAPI, OSPlatform, OSInfo, AppInfo, DetectedShell, EnvVarsOptions, SystemAPI, FileStat,
+    DirEntry, ReadFileOptions, WriteFileOptions, MkdirOptions, FsAPI, SpawnDetachedOptions, ProcessAPI,
+    InstalledPluginInfo, PluginSearchResult, PluginsAPI, HttpRequestOptions, HttpResponse, HttpAPI, HostInfo,
+    HostOSPlatform, PathFlavor,
+} from './api'
 export { AppHotkeyProvider }
 export { WelcomeTabComponent }
 export { AppRoot }
@@ -62,9 +161,6 @@ export { iconClass, fontAwesomeToNerdFont, nerdFontNameForFontAwesome, loadNerdF
 export type { NerdFontGlyph } from './icons'
 export { IconPicker, IconPickerModal } from './components/iconPicker.component'
 export type { IconPickerProps, IconPickerModalProps } from './components/iconPicker.component'
-
-// Deprecations
-export type { ToolbarButton as IToolbarButton, HotkeyDescription as IHotkeyDescription } from './api'
 
 /**
  * The Solid UI layer on its own (modal host, toasts, i18n): no providers,

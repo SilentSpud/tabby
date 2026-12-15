@@ -82,7 +82,7 @@ export class SettingsTabComponent extends BaseTabComponent {
         this.configDefaults = serializeConfig(config.getDefaults())
     }
 
-    async ngOnInit (): Promise<void> {
+    async onInit (): Promise<void> {
         await this.refreshShellIntegration()
         this._cliCommand = await this.platform.getCLICommandStatus().catch(() => null)
         this.pageState.bump()
@@ -115,10 +115,10 @@ export class SettingsTabComponent extends BaseTabComponent {
         this.pageState.bump()
     }
 
-    ngOnDestroy (): void {
+    onDestroy (): void {
         this.flushSave()
         this.config.save()
-        super.ngOnDestroy()
+        super.onDestroy()
     }
 
     restartApp (): void {

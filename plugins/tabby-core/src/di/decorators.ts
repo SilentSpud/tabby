@@ -2,7 +2,10 @@
 import { getOwnParamTypes } from './reflect'
 import { ProviderToken, Type, resolveForwardRef, stringifyToken } from './token'
 
-/** Same numeric values as Angular's deprecated `InjectFlags` */
+/**
+ * Same numeric values as Angular's `InjectFlags`
+ * @deprecated use [[InjectOptions]]
+ */
 export enum InjectFlags {
     Default = 0,
     Host = 1,
@@ -102,7 +105,10 @@ export const SkipSelf = makeParamDecorator<[], SkipSelf>('SkipSelf', self => {
 })
 
 export interface Host { readonly host: true }
-/** `@Host()`: accepted for compatibility, behaves like `@Self()` */
+/**
+ * `@Host()`: behaves like `@Self()`
+ * @deprecated use [[Self]]
+ */
 export const Host = makeParamDecorator<[], Host>('Host', self => {
     self.host = true
 })

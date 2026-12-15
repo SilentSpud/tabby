@@ -62,3 +62,6 @@ export function PromptModal (props: PromptModalProps) {
         </div>
     </ModalBody>
 }
+
+/** @deprecated use [[PromptModal]] */
+export const PromptModalComponent = PromptModal
