@@ -27,3 +27,10 @@
         }
     }
 }
+
+/* The provider's tabs stay on one row; a long translation scrolls instead of wrapping */
+.profile-settings-slot .tabby-nav:not([data-orientation=vertical]) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+}

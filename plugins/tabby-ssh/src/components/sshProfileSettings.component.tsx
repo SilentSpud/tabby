@@ -294,7 +294,12 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
     ]
 
     const connectionModeItem = (mode: SSHConnectionMode, description?: string) =>
-        <Dropdown.Item onSelect={() => setConnectionMode(mode)}>
+        <Dropdown.Item onSelect={() => {
+            if (mode !== connectionMode()) {
+                setConnectionMode(mode)
+                props.markChanged()
+            }
+        }}>
             <div>
                 <div>{t(CONNECTION_MODE_TITLES[mode])}</div>
                 <Show when={description}><div class='tw:text-muted-foreground'>{t(description!)}</div></Show>

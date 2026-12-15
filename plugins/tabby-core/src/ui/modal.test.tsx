@@ -138,6 +138,42 @@ describe('ModalService', () => {
         expect(vetoed.closed).toBe(true)
     })
 
+    it('runs guards from the modal itself on Escape, one attempt at a time, but not on dismiss()', async () => {
+        const { modals } = setup()
+        let answer: ((allow: boolean) => void) | null = null
+        let asked = 0
+        function GuardedModal () {
+            useActiveModal().guardDismiss(() => {
+                asked++
+                return new Promise<boolean>(resolve => { answer = resolve })
+            })
+            return <input aria-label='guarded' />
+        }
+        const ref = modals.open(GuardedModal, {})
+        await settle()
+
+        keydown(document.activeElement ?? document.body, 'Escape')
+        await settle()
+        keydown(document.activeElement ?? document.body, 'Escape')
+        await settle()
+        expect(asked).toBe(1)
+        answer!(false)
+        await settle()
+        expect(ref.closed).toBe(false)
+
+        keydown(document.activeElement ?? document.body, 'Escape')
+        await settle()
+        expect(asked).toBe(2)
+        answer!(true)
+        await expect(ref.result).rejects.toBe(ModalDismissReasons.Esc)
+
+        const direct = modals.open(GuardedModal, {})
+        await settle()
+        direct.dismiss('cancel')
+        await expect(direct.result).rejects.toBe('cancel')
+        expect(asked).toBe(2)
+    })
+
     it('moves focus into the modal', async () => {
         const { modals } = setup()
         modals.open(NameModal, { name: 'x' })

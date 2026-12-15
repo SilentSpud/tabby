@@ -72,7 +72,7 @@ export async function showProfileEditModal (
         profile: options.clone === false ? profile : deepClone(profile),
         profileProvider: provider,
         defaultsMode: options.defaultsMode ?? 'disabled',
-    }, { size: 'lg' }).result.catch(() => null)
+    }, { size: 'xl' }).result.catch(() => null)
     if (!result) {
         return null
     }

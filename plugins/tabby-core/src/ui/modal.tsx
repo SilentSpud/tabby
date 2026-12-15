@@ -43,6 +43,12 @@ export interface ModalRef<R = unknown> {
 export interface ActiveModal<R = unknown> {
     close (result?: R): void
     dismiss (reason?: unknown): void
+    /**
+     * Adds a check that Escape and outside clicks run after `beforeDismiss`;
+     * resolving `false` keeps the modal open. `dismiss()` itself skips it.
+     * Returns a remover.
+     */
+    guardDismiss (guard: () => boolean | Promise<boolean>): () => void
 }
 
 /** Reasons passed to `dismiss()` by the modal itself (NgbModal's `ModalDismissReasons`) */
@@ -58,6 +64,7 @@ interface ModalEntry {
     options: ModalOptions
     ref: ModalRef<any>
     active: ActiveModal<any>
+    guards: Set<() => boolean | Promise<boolean>>
 }
 
 const ActiveModalContext = createContext<ActiveModal<any> | null>(null)
@@ -160,14 +167,24 @@ export class ModalService {
                 }
             },
         }
+        const guards = new Set<() => boolean | Promise<boolean>>()
         const entry: ModalEntry = {
             id,
             component,
             props: props ?? {},
             options,
             ref,
-            // eslint-disable-next-line @typescript-eslint/unbound-method -- both are arrow functions (see `ref` above)
-            active: { close: ref.close, dismiss: ref.dismiss },
+            active: {
+                // eslint-disable-next-line @typescript-eslint/unbound-method -- both are arrow functions (see `ref` above)
+                close: ref.close,
+                // eslint-disable-next-line @typescript-eslint/unbound-method
+                dismiss: ref.dismiss,
+                guardDismiss: guard => {
+                    guards.add(guard)
+                    return () => { guards.delete(guard) }
+                },
+            },
+            guards,
         }
         this.entries = [...this.entries, entry]
         this.stackSignal[1](this.entries)
@@ -226,11 +243,23 @@ function ModalWindow (props: { entry: ModalEntry, index: number, hostInjector: I
         void entry.ref.result.finally(() => injector.destroy()).catch(() => null)
     }
 
+    // A guard may be waiting on a confirmation, whose own clicks and Escape reach this dialog too
+    let dismissing = false
     const tryDismiss = async (reason: ModalDismissReasons) => {
-        if (options.beforeDismiss && !await options.beforeDismiss()) {
+        if (dismissing) {
             return
         }
-        entry.ref.dismiss(reason)
+        dismissing = true
+        try {
+            for (const guard of [options.beforeDismiss, ...entry.guards]) {
+                if (guard && !await guard()) {
+                    return
+                }
+            }
+            entry.ref.dismiss(reason)
+        } finally {
+            dismissing = false
+        }
     }
 
     const zIndex = () => BASE_Z_INDEX + props.index * 10
