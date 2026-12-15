@@ -154,23 +154,32 @@ export function ruleIdentity (rule: HighlightRule): string {
 export interface MergeResult {
     rules: HighlightRule[]
     added: HighlightRule[]
-    /** Incoming rules that matched an existing one and were skipped */
+    /** Incoming rules that matched an existing one: skipped, or put in its place with `replace` */
     duplicates: HighlightRule[]
 }
 
-/** Appends the incoming rules that aren't already there (by {@link ruleIdentity}, or exactly with `exact`) */
-export function mergeRules (existing: HighlightRule[], incoming: HighlightRule[], exact = false): MergeResult {
-    const key = exact ? (r: HighlightRule) => JSON.stringify(r) : ruleIdentity
-    const seen = new Set(existing.map(key))
+/**
+ * Appends the incoming rules that aren't already there. `skip` and `replace` compare by
+ * {@link ruleIdentity}, and `replace` puts a duplicate in place of the existing rule;
+ * `exact` only drops rules identical in every field.
+ */
+export function mergeRules (existing: HighlightRule[], incoming: HighlightRule[], mode: 'skip'|'replace'|'exact' = 'skip'): MergeResult {
+    const key = mode === 'exact' ? (r: HighlightRule) => JSON.stringify(r) : ruleIdentity
+    const positions = new Map<string, number>()
+    existing.forEach((rule, i) => positions.set(key(rule), i))
     const result: MergeResult = { rules: [...existing], added: [], duplicates: [] }
     for (const rule of incoming) {
         const k = key(rule)
-        if (seen.has(k)) {
-            result.duplicates.push(rule)
-        } else {
-            seen.add(k)
+        const at = positions.get(k)
+        if (at === undefined) {
+            positions.set(k, result.rules.length)
             result.rules.push(rule)
             result.added.push(rule)
+        } else {
+            result.duplicates.push(rule)
+            if (mode === 'replace') {
+                result.rules[at] = rule
+            }
         }
     }
     return result

@@ -66,7 +66,10 @@ describe('rules file format', () => {
         expect(result.duplicates).toHaveLength(2)
         expect(result.rules).toHaveLength(3)
         // Exact: only identical rules are dropped
-        expect(mergeRules(existing, [{ pattern: 'a', background: '#0000ff' }], true).added).toHaveLength(1)
+        expect(mergeRules(existing, [{ pattern: 'a', background: '#0000ff' }], 'exact').added).toHaveLength(1)
+        const replaced = mergeRules([...existing, { pattern: 'z' }], [{ pattern: 'a', background: '#0000ff' }, { pattern: 'c' }], 'replace')
+        expect(replaced.rules).toEqual([{ pattern: 'a', background: '#0000ff' }, { pattern: 'z' }, { pattern: 'c' }])
+        expect(replaced.duplicates).toHaveLength(1)
     })
 
     it('joins paths with the directory\'s separator', () => {

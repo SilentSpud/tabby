@@ -9,6 +9,8 @@ export interface CheckboxProps {
     label?: JSX.Element
     class?: string
     id?: string
+    /** Accessible name where there is no visible label */
+    'aria-label'?: string
 }
 
 /** SolidUI's Checkbox on Kobalte */
@@ -21,7 +23,7 @@ export function Checkbox (props: CheckboxProps): JSX.Element {
         onChange={v => props.onChange(v)}
         disabled={props.disabled}
     >
-        <KCheckbox.Input class='tw:peer' />
+        <KCheckbox.Input class='tw:peer' aria-label={props['aria-label']} />
         <KCheckbox.Control class='tw:inline-flex tw:size-4 tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-sm tw:border tw:border-solid tw:border-primary tw:peer-focus-visible:outline-2 tw:peer-focus-visible:outline-offset-2 tw:peer-focus-visible:outline-ring tw:data-checked:bg-primary tw:data-checked:text-primary-foreground tw:data-disabled:cursor-not-allowed tw:data-disabled:opacity-50'>
             <KCheckbox.Indicator>
                 <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' class='tw:size-3'>
