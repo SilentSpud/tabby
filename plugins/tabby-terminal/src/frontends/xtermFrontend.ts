@@ -10,7 +10,8 @@ import { Terminal, ITheme } from '@xterm/xterm'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
-import { isWindowsIMESyntheticKeyDown } from './windowsIme'
+import { installKeyboardHandling } from './xtermKeyboard'
+import { XtermClipboard } from './xtermClipboard'
 import { WebglRenderer } from './webglRenderer'
 import { XtermAddons } from './xtermAddons'
 import { XtermSnapshot, canSnapshot, captureSnapshot, flattenString, restoreSnapshot } from './xtermSnapshot'
@@ -18,28 +19,6 @@ import { OutputScanner } from './outputScanner'
 import { FlowControl } from './flowControl'
 import { initialXtermOptions, windowsPtyOptions, xtermConfigOptions, xtermFontSizeOptions, xtermTheme } from './xtermOptions'
 import './xterm.css'
-
-// Fcitx5 applies Chinese punctuation during the browser's default text-input
-// processing. If xterm handles these keys on keydown, it calls preventDefault()
-// before Fcitx5 can emit the converted keypress/input event.
-const LINUX_IME_TEXT_KEY_CODES = new Set([
-    'Backquote',
-    'Backslash',
-    'BracketLeft',
-    'BracketRight',
-    'Comma',
-    'Period',
-    'Quote',
-    'Semicolon',
-    'Slash',
-])
-
-function isIMETextKey (event: KeyboardEvent): boolean {
-    if (event.ctrlKey || event.altKey || event.metaKey) {
-        return false
-    }
-    return LINUX_IME_TEXT_KEY_CODES.has(event.code) || event.code === 'Space' && event.shiftKey
-}
 
 /** Output an unloaded terminal buffers before it loads again to parse it (UTF-16 code units) */
 const MAX_PENDING_OUTPUT = 2 * 1024 * 1024
@@ -92,8 +71,7 @@ export class XTermFrontend extends Frontend {
     private zoom = 0
     private resizeHandler: () => void
     private configuredTheme: ITheme = {}
-    private copyOnSelect = false
-    private preventNextOnSelectionChangeEvent = false
+    private clipboard: XtermClipboard
     private addons: XtermAddons
     private renderer = new WebglRenderer({
         xterm: () => this.xterm,
@@ -162,6 +140,11 @@ export class XTermFrontend extends Frontend {
         this.hostApp = injector.get(HostAppService)
         this.themes = injector.get(ThemesService)
         this.addons = new XtermAddons(this.configService, injector.get(TranslateService))
+        this.clipboard = new XtermClipboard(this.configService, this.platformService, {
+            getSelection: () => this.getSelection(),
+            getSelectionAsHTML: () => this.getSelectionAsHTML(),
+            copySelection: () => this.copySelection(),
+        })
 
         this.createTerminal()
 
@@ -251,22 +234,13 @@ export class XTermFrontend extends Frontend {
         ) : undefined))
         this.xtermCore = this.xterm['_core']
 
-        // xterm.js#6054 does this in _keyDown itself. Keep the workaround at
-        // that boundary so Shift cannot overwrite a previous keydown's state.
-        const oldKeyDown = this.xtermCore._keyDown.bind(this.xtermCore)
-        this.xtermCore._keyDown = (event: KeyboardEvent) => {
-            if (this.hostApp.platform !== Platform.Windows || event.key !== 'Shift' && event.keyCode !== 16) {
-                return oldKeyDown(event)
-            }
-
-            // Sogou can commit preedit text when Shift switches to English.
-            // Preserve the existing value so Shift itself does not arm
-            // xterm's input fallback guard.
-            const keyDownSeen = this.xtermCore._keyDownSeen
-            const result = oldKeyDown(event)
-            this.xtermCore._keyDownSeen = keyDownSeen
-            return result
-        }
+        installKeyboardHandling(this.xterm, this.xtermCore, {
+            platform: () => this.hostApp.platform,
+            hotkeys: this.hotkeysService,
+            altArrowIsMeta: () => this.configService.store.terminal.altArrowIsMeta,
+            isAlternateScreenActive: () => this.isAlternateScreenActive(),
+            input: data => this.input.next(data),
+        })
 
         this.xterm.onBinary(data => {
             this.input.next(binaryStringToBytes(data))
@@ -286,14 +260,7 @@ export class XTermFrontend extends Frontend {
                 this.title.next(title)
             }
         })
-        this.xterm.onSelectionChange(() => {
-            if (this.getSelection()) {
-                if (this.copyOnSelect && !this.preventNextOnSelectionChangeEvent) {
-                    this.copySelection()
-                }
-                this.preventNextOnSelectionChangeEvent = false
-            }
-        })
+        this.xterm.onSelectionChange(() => this.clipboard.selectionChanged())
         this.xterm.onBell(() => {
             if (!this.replaying) {
                 this.bell.next()
@@ -307,92 +274,6 @@ export class XTermFrontend extends Frontend {
             }
         })
 
-        const keyboardEventHandler = (name: string, event: KeyboardEvent) => {
-            if (this.isAlternateScreenActive()) {
-                let modifiers = 0
-                modifiers += event.ctrlKey ? 1 : 0
-                modifiers += event.altKey ? 1 : 0
-                modifiers += event.shiftKey ? 1 : 0
-                modifiers += event.metaKey ? 1 : 0
-                if (event.key.startsWith('Arrow') && modifiers === 1) {
-                    return true
-                }
-            }
-
-            // Ctrl-/
-            if (event.type === 'keydown' && event.key === '/' && event.ctrlKey) {
-                this.input.next(binaryStringToBytes('\u001f'))
-                return false
-            }
-
-            // Ctrl-@
-            if (event.type === 'keydown' && event.key === '@' && event.ctrlKey) {
-                this.input.next(binaryStringToBytes('\u0000'))
-                return false
-            }
-
-            this.hotkeysService.pushKeyEvent(name, event)
-
-            let ret = true
-            if (this.hotkeysService.matchActiveHotkey(true) !== null) {
-                event.stopPropagation()
-                event.preventDefault()
-                ret = false
-            }
-            return ret
-        }
-
-        this.xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
-            if (isWindowsIMESyntheticKeyDown(this.hostApp.platform === Platform.Windows, event)) {
-                // Not a real keystroke: keep it away from the hotkeys and from xterm's
-                // CompositionHelper, which would flush the preedit (Eugeny/tabby#11916)
-                return false
-            }
-            if (this.hostApp.platform !== Platform.Web) {
-                if (
-                    event.getModifierState('Meta') && event.key.toLowerCase() === 'v' ||
-                    event.key === 'Insert' && event.shiftKey
-                ) {
-                    event.preventDefault()
-                    return false
-                }
-            }
-            if (event.getModifierState('Meta') && event.key.startsWith('Arrow')) {
-                return false
-            }
-
-            // xterm calls this handler for keypress and keyup too, so pass the real
-            // event type - labelling them all as keydown makes the hotkey service
-            // match the same keystroke several times.
-            const handled = keyboardEventHandler(event.type, event)
-            if (!handled) {
-                // a hotkey claimed the event and already cancelled it
-                return false
-            }
-
-            // xterm 6 sends Alt+Left/Right as ESC[1;3D/C, which shells don't bind by default.
-            // Keep xterm 5's word-jump sequences unless the user wants the Meta-modified arrows.
-            if (
-                !this.configService.store.terminal.altArrowIsMeta &&
-                event.type === 'keydown' && event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey &&
-                (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-            ) {
-                const left = event.key === 'ArrowLeft'
-                const seq = this.hostApp.platform === Platform.macOS ? left ? '\x1bb' : '\x1bf' : left ? '\x1b[1;5D' : '\x1b[1;5C'
-                this.input.next(binaryStringToBytes(seq))
-                return false
-            }
-
-            if (event.type === 'keydown' && this.hostApp.platform === Platform.Linux && isIMETextKey(event)) {
-                // Returning false keeps xterm from sending/cancelling keydown.
-                // The resulting keypress/input event contains either the IME
-                // commit string or the original character when IME is inactive.
-                return false
-            }
-
-            return handled
-        })
-
         this.xtermCore._scrollToBottom = this.xtermCore.scrollToBottom.bind(this.xtermCore)
         this.xtermCore.scrollToBottom = () => null
 
@@ -404,13 +285,6 @@ export class XTermFrontend extends Frontend {
         //   - wheel/keyboard event listeners (below)
         //   - explicit scrollToBottom() calls
 
-        const oldKeyUp = this.xtermCore._keyUp.bind(this.xtermCore)
-        this.xtermCore._keyUp = (e: KeyboardEvent) => {
-            this.xtermCore.updateCursorStyle(e)
-            if (keyboardEventHandler('keyup', e)) {
-                oldKeyUp(e)
-            }
-        }
 
         this.xterm.buffer.onBufferChange(() => {
             const altBufferActive = this.xterm.buffer.active.type === 'alternate'
@@ -622,20 +496,7 @@ export class XTermFrontend extends Frontend {
     }
 
     copySelection (): void {
-        const text = this.getSelection()
-        if (!text.trim().length) {
-            return
-        }
-        if (text.length < 1024 * 32 && this.configService.store.terminal.copyAsHTML) {
-            this.platformService.setClipboard({
-                text: this.getSelection(),
-                html: this.getSelectionAsHTML(),
-            })
-        } else {
-            this.platformService.setClipboard({
-                text: this.getSelection(),
-            })
-        }
+        this.clipboard.copy()
     }
 
     selectAll (): void {
@@ -846,7 +707,7 @@ export class XTermFrontend extends Frontend {
         this.configuredLinePadding = config.terminal.linePadding
         this.setFontSize()
 
-        this.copyOnSelect = config.terminal.copyOnSelect
+        this.clipboard.copyOnSelect = config.terminal.copyOnSelect
 
         this.configureColors(profile.terminalColorScheme)
 
@@ -869,9 +730,7 @@ export class XTermFrontend extends Frontend {
         if (!this.isXtermLoaded()) {
             return { resultCount: 0 }
         }
-        if (this.copyOnSelect) {
-            this.preventNextOnSelectionChangeEvent = true
-        }
+        this.clipboard.searching()
         return this.addons.findNext(term, searchOptions)
     }
 
@@ -879,9 +738,7 @@ export class XTermFrontend extends Frontend {
         if (!this.isXtermLoaded()) {
             return { resultCount: 0 }
         }
-        if (this.copyOnSelect) {
-            this.preventNextOnSelectionChangeEvent = true
-        }
+        this.clipboard.searching()
         return this.addons.findPrevious(term, searchOptions)
     }
 
