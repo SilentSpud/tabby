@@ -1,10 +1,8 @@
 import { WebSocketConnectOptions, _ } from 'tabby-core'
 import { ConnectableTerminalProfile, InputProcessingOptions, LoginScriptsOptions, StreamProcessingOptions } from 'tabby-terminal'
-import { base64, createProtocol, K8S_SUBPROTOCOLS, WebSocketInputFrames, WebSocketProtocol, WebSocketProtocolMode } from './protocols'
-import { withQueryParam } from './url'
+import { MODES, WebSocketAuthPlacement, WebSocketInputFrames, WebSocketMode, WebSocketOptionsError, WebSocketProtocol, WebSocketProtocolMode, WebSocketUpgrade } from './protocols'
 
-/** Raw mode: where the saved credential goes */
-export type WebSocketAuthPlacement = 'none'|'query'|'subprotocol'|'bearer'|'basic'
+export { WebSocketOptionsError, type WebSocketAuthPlacement }
 
 export interface WebSocketProfileOptions extends StreamProcessingOptions, LoginScriptsOptions {
     url: string
@@ -27,9 +25,6 @@ export interface WebSocketProfileOptions extends StreamProcessingOptions, LoginS
 export interface WebSocketProfile extends ConnectableTerminalProfile {
     options: WebSocketProfileOptions
 }
-
-/** Thrown for a profile the transport can't carry out; the message is untranslated */
-export class WebSocketOptionsError extends Error { }
 
 export function parseHeaders (text: string|null|undefined): [string, string][] {
     const headers: [string, string][] = []
@@ -60,52 +55,40 @@ export function buildConnection (options: WebSocketProfileOptions, credential: s
     /** The offered subprotocols that carry no credential, so the negotiated one may be shown */
     shownProtocols: string[]
 } {
-    const mode = options.mode ?? 'raw'
-    let url = options.url.trim()
+    const mode = modeOf(options)
     const headers = nativeTransport ? parseHeaders(options.headers) : []
     if (!nativeTransport && parseHeaders(options.headers).length) {
         throw new WebSocketOptionsError(_('Custom headers need the desktop app'))
     }
-    const subprotocols = splitSubprotocols(options.subprotocol)
-    const configured = subprotocols.filter(p => p !== credential)
-
-    if (mode === 'raw' && credential !== null) {
-        const auth = options.auth ?? 'none'
-        if (auth === 'query') {
-            url = withQueryParam(url, options.authParam?.trim() || 'token', credential)
-        } else if (auth === 'subprotocol') {
-            subprotocols.push(credential)
-        } else if (auth === 'bearer' || auth === 'basic') {
-            if (!nativeTransport) {
-                throw new WebSocketOptionsError(_('An Authorization header needs the desktop app; send the credential in the query string or as a subprotocol instead'))
-            }
-            headers.push(['Authorization', auth === 'bearer' ? `Bearer ${credential}` : `Basic ${base64(new TextEncoder().encode(credential))}`])
-        }
-    }
-    // ttyd -c checks Basic auth on the upgrade too, which only the native transport can send
-    if (mode === 'ttyd' && credential !== null && nativeTransport) {
-        headers.push(['Authorization', `Basic ${base64(new TextEncoder().encode(credential))}`])
+    const upgrade: WebSocketUpgrade = { url: options.url.trim(), subprotocols: splitSubprotocols(options.subprotocol), headers }
+    const configured = upgrade.subprotocols.filter(p => p !== credential)
+    if (credential !== null) {
+        mode.applyAuth(upgrade, options, credential, nativeTransport)
     }
 
-    const protocol = createProtocol(mode, {
-        subprotocols,
+    const protocol = mode.create({
+        subprotocols: upgrade.subprotocols,
         inputFrames: options.inputFrames,
-        credential: mode === 'raw' ? null : credential,
+        credential,
     })
     return {
         connect: {
-            url,
+            url: upgrade.url,
             protocols: protocol.subprotocols,
-            headers,
+            headers: upgrade.headers,
             acceptInvalidCertificates: !!options.acceptInvalidCertificates,
             pingIntervalMs: Math.max(0, options.pingInterval ?? 0) * 1000,
         },
         protocol,
-        shownProtocols: mode === 'raw' ? configured : mode === 'k8s' ? [...K8S_SUBPROTOCOLS] : protocol.subprotocols,
+        shownProtocols: mode.shownProtocols(protocol, configured),
     }
+}
+
+export function modeOf (options: Pick<WebSocketProfileOptions, 'mode'>): WebSocketMode {
+    return MODES[options.mode] ?? MODES.raw
 }
 
 /** Whether a mode uses the saved credential at all */
 export function usesCredential (options: Pick<WebSocketProfileOptions, 'mode'|'auth'>): boolean {
-    return options.mode === 'ttyd' || options.mode === 'k8s' || (options.auth ?? 'none') !== 'none'
+    return modeOf(options).usesCredential(options)
 }

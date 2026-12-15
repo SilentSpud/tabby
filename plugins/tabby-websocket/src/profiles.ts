@@ -3,6 +3,7 @@ import { WebSocketProfile } from './api'
 import { WebSocketProfileSettings } from './components/webSocketProfileSettings.component'
 import { WebSocketTabComponent } from './components/webSocketTab.component'
 import { WebSocketCredentialService } from './credentials'
+import { MODES, type WebSocketMode, type WebSocketProtocolMode } from './protocols'
 import { describeWebSocketUrl, isWebSocketUrl } from './url'
 
 @Injectable({ providedIn: 'root' })
@@ -42,38 +43,15 @@ export class WebSocketProfilesService extends QuickConnectProfileProvider<WebSoc
     ) { super() }
 
     async getBuiltinProfiles (): Promise<PartialProfile<WebSocketProfile>[]> {
-        return [
-            {
-                id: 'websocket:template',
-                type: 'websocket',
-                name: this.translate.instant('WebSocket terminal'),
-                icon: 'nf nf-md-web',
-                options: { url: 'ws://', mode: 'raw' },
-                isBuiltin: true,
-                isTemplate: true,
-            },
-            {
-                id: 'websocket:ttyd-template',
-                type: 'websocket',
-                name: this.translate.instant('ttyd'),
-                icon: 'nf nf-md-web',
-                options: { url: 'ws://localhost:7681/ws', mode: 'ttyd' },
-                isBuiltin: true,
-                isTemplate: true,
-            },
-            {
-                id: 'websocket:k8s-template',
-                type: 'websocket',
-                name: this.translate.instant('Kubernetes exec'),
-                icon: 'nf nf-md-kubernetes',
-                options: {
-                    url: 'wss://kubernetes:6443/api/v1/namespaces/default/pods/POD/exec?command=sh&stdin=true&stdout=true&tty=true',
-                    mode: 'k8s',
-                },
-                isBuiltin: true,
-                isTemplate: true,
-            },
-        ]
+        return (Object.entries(MODES) as [WebSocketProtocolMode, WebSocketMode][]).map(([mode, { template }]) => ({
+            id: template.id,
+            type: 'websocket',
+            name: this.translate.instant(template.name),
+            icon: template.icon,
+            options: { url: template.url, mode },
+            isBuiltin: true,
+            isTemplate: true,
+        }))
     }
 
     async getNewTabParameters (profile: WebSocketProfile): Promise<NewTabParameters<WebSocketTabComponent>> {

@@ -44,3 +44,20 @@ describe('deleting a WebSocket profile', () => {
         expect(credentials.delete).toHaveBeenCalledWith('wss://h/t')
     })
 })
+
+describe('WebSocket templates', () => {
+    it('offers one per mode', async () => {
+        const service = new WebSocketProfilesService(
+            { instant: (s: string) => s } as TranslateService,
+            {} as WebSocketCredentialService,
+            {} as ConfigService,
+        )
+        const templates = await service.getBuiltinProfiles()
+        expect(templates.map(p => [p.id, p.options?.mode, p.name])).toEqual([
+            ['websocket:template', 'raw', 'WebSocket terminal'],
+            ['websocket:ttyd-template', 'ttyd', 'ttyd'],
+            ['websocket:k8s-template', 'k8s', 'Kubernetes exec'],
+        ])
+        expect(templates.every(p => p.isTemplate && p.options?.url)).toBe(true)
+    })
+})
