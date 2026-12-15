@@ -50,7 +50,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 {
                     id: `serial:web`,
                     type: 'serial',
-                    name: this.translate.instant('Serial connection'),
+                    name: this.translate.instant('Serial Connection'),
                     icon: 'nf nf-fa-microchip',
                     isBuiltin: true,
                 } as SerialProfile,
@@ -61,7 +61,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             {
                 id: `serial:template`,
                 type: 'serial',
-                name: this.translate.instant('Serial connection'),
+                name: this.translate.instant('Serial Connection'),
                 icon: 'nf nf-fa-microchip',
                 isBuiltin: true,
                 isTemplate: true,
