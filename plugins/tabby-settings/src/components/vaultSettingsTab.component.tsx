@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    BackendError, Button, Card, ConfigService, Dropdown, ModalService, NotificationsService, PlatformService, PromptModal, Toggle,
+    BackendError, Button, ConfigService, Dropdown, List, ListItem, ModalService, NotificationsService, PlatformService, PromptModal, Toggle,
     TranslateService, VaultService, VAULT_SECRET_TYPE_FILE, base64ToBytes, buttonVariants, bytesToBase64, useService, useSubscription,
     useTranslate, type PromptResult, type Vault, type VaultBiometricStatus, type VaultFileSecret, type VaultSecret,
 } from 'tabby-core'
@@ -249,9 +249,9 @@ export function VaultSettingsTab (): JSX.Element {
                 </Show>
 
                 <Show when={filteredSecrets().length}>
-                <Card class='tw:flex tw:flex-col tw:p-1.5'>
+                <List>
                     <For each={filteredSecrets()}>{secret =>
-                        <div class='tw:flex tw:items-center tw:gap-3 tw:h-9 tw:ps-3 tw:rounded-md tw:hover:bg-accent'>
+                        <ListItem class='tw:h-9 tw:gap-3 tw:py-0 tw:pe-1 tw:hover:bg-accent'>
                             <i class='nf nf-fa-key' />
                             <div class='tw:me-auto'>{label(secret)}</div>
                             <div class='hover-reveal'>
@@ -285,9 +285,9 @@ export function VaultSettingsTab (): JSX.Element {
                                     </Dropdown.Menu>
                                 </Dropdown>
                             </div>
-                        </div>
+                        </ListItem>
                     }</For>
-                </Card>
+                </List>
                 </Show>
 
                 <SettingsHeading class='tw:mt-12'>{t('Options')}</SettingsHeading>

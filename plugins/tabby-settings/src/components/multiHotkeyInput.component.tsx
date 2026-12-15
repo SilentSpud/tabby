@@ -1,7 +1,7 @@
-import { For, Show } from 'solid-js'
+import { For } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { ModalService, useService, useTranslate, type Hotkey } from 'tabby-core'
+import { Button, Kbd, KbdGroup, ModalService, cn, useService, useTranslate, type Hotkey } from 'tabby-core'
 import { HotkeyInputModal } from './hotkeyInputModal.component'
 import './multiHotkeyInput.component.css'
 
@@ -31,8 +31,7 @@ export function MultiHotkeyInput (props: MultiHotkeyInputProps): JSX.Element {
 
     const record = () => modals.open<Record<string, never>, string[]>(HotkeyInputModal, {}, { keyboard: false }).result
 
-    const editItem = (index: number, event: MouseEvent) => {
-        if (event.button !== 0) { return } // Ignore non-left clicks
+    const editItem = (index: number) => {
         record().then(strokes => {
             const list = hotkeys()
             if (list[index]) {
@@ -48,26 +47,32 @@ export function MultiHotkeyInput (props: MultiHotkeyInputProps): JSX.Element {
         }, () => null)
     }
 
-    const removeItem = (index: number, event: MouseEvent) => {
-        if (event.button !== 0) { return } // Ignore non-left clicks
+    const removeItem = (index: number) => {
         props.onHotkeysChange(hotkeys().filter((_, i) => i !== index))
     }
 
     return <Host class='multi-hotkey-input'>
         <For each={hotkeys()}>{(hotkey, i) =>
-            <div class='item'>
-                <div class='body' onMouseDown={e => editItem(i(), e)}>
-                    <For each={hotkey.strokes}>{stroke =>
-                        <div class='stroke'>
-                            <Show when={hotkey.isDuplicate} fallback={<span>{stroke}</span>}>
-                                <span class='duplicate'>{stroke}</span>
-                            </Show>
-                        </div>
-                    }</For>
-                </div>
-                <div class='remove' onMouseDown={e => removeItem(i(), e)}>&times;</div>
+            <div class={cn(
+                'tw:inline-flex tw:flex-none tw:items-center tw:rounded-md tw:border tw:border-solid',
+                hotkey.isDuplicate ? 'tw:border-destructive tw:bg-destructive/15' : 'tw:border-border',
+            )}>
+                <button type='button' onClick={() => editItem(i())} class={cn(
+                    'tw:flex tw:h-6 tw:cursor-pointer tw:items-center tw:rounded-s-md tw:border-0 tw:bg-transparent tw:px-0.5 tw:focus-visible:outline-2 tw:focus-visible:outline-ring',
+                    hotkey.isDuplicate ? 'tw:hover:bg-destructive/25' : 'tw:hover:bg-accent',
+                )}>
+                    <KbdGroup>
+                        <For each={hotkey.strokes}>{stroke =>
+                            <Kbd class={cn('stroke', hotkey.isDuplicate && 'tw:text-destructive')}>{stroke}</Kbd>
+                        }</For>
+                    </KbdGroup>
+                </button>
+                <Button variant='ghost' size='icon-sm' class='remove tw:size-6 tw:rounded-s-none' aria-label={t('Remove')}
+                    onClick={() => removeItem(i())}>
+                    <i class='nf nf-fa-xmark' />
+                </Button>
             </div>
         }</For>
-        <div class='add' onClick={addItem}>{t('Add...')}</div>
+        <Button variant='ghost' size='sm' class='add tw:h-6 tw:px-2 tw:text-muted-foreground' onClick={addItem}>{t('Add...')}</Button>
     </Host>
 }

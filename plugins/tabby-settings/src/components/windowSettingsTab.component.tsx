@@ -1,10 +1,36 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    ConfigService, DockingService, HostAppService, NativeSelect, Platform, PlatformService, Screen, Theme, Toggle,
+    ConfigService, DockingService, HostAppService, NativeSelect, Platform, PlatformService, Screen, Slider, Theme, Toggle,
     WIN_BUILD_FLUENT_BG_SUPPORTED, WIN_BUILD_MICA_SUPPORTED, isWindowsBuild, useService, useServices, useSubscription, useTranslate,
 } from 'tabby-core'
-import { FormLine, RadioButtons, SettingsHeading, createConfigSaver, numberValue } from './settingsForm'
+import { FormLine, RadioButtons, SettingsHeading, createConfigSaver } from './settingsForm'
+
+interface RangeFieldProps {
+    value: number
+    min: number
+    max: number
+    step: number
+    label: string
+    onChange?: (value: number) => void
+    onCommit?: (value: number) => void
+}
+
+/** A settings row's slider with its value as a percentage beside it */
+function RangeField (props: RangeFieldProps): JSX.Element {
+    return <div class='tw:flex tw:w-1/3 tw:min-w-32 tw:flex-none tw:items-center tw:gap-3'>
+        <Slider
+            value={props.value}
+            min={props.min}
+            max={props.max}
+            step={props.step}
+            aria-label={props.label}
+            onChange={props.onChange}
+            onCommit={props.onCommit}
+        />
+        <span class='tw:w-10 tw:shrink-0 tw:text-end tw:text-xs tw:tabular-nums tw:text-muted-foreground'>{Math.round(props.value * 100)}%</span>
+    </div>
+}
 
 /** "Window" settings page (was `WindowSettingsTabComponent`) */
 export function WindowSettingsTab (): JSX.Element {
@@ -69,16 +95,10 @@ export function WindowSettingsTab (): JSX.Element {
         </Show>
 
         <FormLine title={t('Spaciness')} description={t('Controls the amount of space between elements')}>
-            <input
-                type='range'
-                min='0.6'
-                max='1.4'
-                step='0.1'
+            <RangeField min={0.6} max={1.4} step={0.1} label={t('Spaciness')}
                 value={appearance().spaciness}
-                onInput={e => { appearance().spaciness = numberValue(e.currentTarget, 1) }}
-                onMouseUp={() => saveConfiguration()}
-                onChange={() => saveConfiguration()}
-            />
+                onChange={v => { appearance().spaciness = v }}
+                onCommit={() => saveConfiguration()} />
         </FormLine>
 
         <Show when={isPlatform(Platform.Web) && store().web}>
@@ -111,20 +131,14 @@ export function WindowSettingsTab (): JSX.Element {
 
         <Show when={platform.supportsWindowControls}>
             <FormLine title={t('Opacity')}>
-                <input
-                    type='range'
-                    min='0.4'
-                    max='1'
-                    step='0.01'
+                <RangeField min={0.4} max={1} step={0.01} label={t('Opacity')}
                     value={appearance().opacity}
-                    onInput={e => {
-                        appearance().opacity = numberValue(e.currentTarget, 1)
-                        saveConfiguration()
+                    onChange={v => { appearance().opacity = v; saveConfiguration() }}
+                    onCommit={() => {
                         if (isPlatform(Platform.Linux)) {
                             config.requestRestart()
                         }
-                    }}
-                />
+                    }} />
             </FormLine>
             <FormLine title={t('Window frame')} description={t('Whether a custom window or an OS native window should be used')}>
                 <RadioButtons
@@ -183,26 +197,16 @@ export function WindowSettingsTab (): JSX.Element {
             {toggleLine(t('Dock always on top'), t('Keep docked terminal always on top'),
                 () => appearance().dockAlwaysOnTop, v => { appearance().dockAlwaysOnTop = v }, dock, 'tw:ms-12')}
             <FormLine class='tw:ms-12' title={t('Docked terminal size')} description={t('Window dimension away from the edge')}>
-                <input
-                    type='range'
-                    min='0.05'
-                    max='1'
-                    step='0.01'
+                <RangeField min={0.05} max={1} step={0.01} label={t('Docked terminal size')}
                     value={appearance().dockFill}
-                    onInput={e => { appearance().dockFill = numberValue(e.currentTarget, 0.5) }}
-                    onChange={dock}
-                />
+                    onChange={v => { appearance().dockFill = v }}
+                    onCommit={dock} />
             </FormLine>
             <FormLine class='tw:ms-12' title={t('Docked terminal space')} description={t('Window dimension along the edge')}>
-                <input
-                    type='range'
-                    min='0.2'
-                    max='1'
-                    step='0.01'
+                <RangeField min={0.2} max={1} step={0.01} label={t('Docked terminal space')}
                     value={appearance().dockSpace}
-                    onInput={e => { appearance().dockSpace = numberValue(e.currentTarget, 1) }}
-                    onChange={dock}
-                />
+                    onChange={v => { appearance().dockSpace = v }}
+                    onCommit={dock} />
             </FormLine>
             {toggleLine(t('Hide window on focus loss'), t('Hides the docked terminal when you click away.'),
                 () => appearance().dockHideOnBlur, v => { appearance().dockHideOnBlur = v }, () => saveConfiguration(), 'tw:ms-12')}
@@ -261,14 +265,10 @@ export function WindowSettingsTab (): JSX.Element {
         <SettingsHeading class='tw:mt-6'>{t('Panes')}</SettingsHeading>
 
         <FormLine title={t('Pane resize step')} description={t('For keyboard shortcuts')}>
-            <input
-                type='range'
-                min='0.1'
-                max='0.9'
-                step='0.05'
+            <RangeField min={0.1} max={0.9} step={0.05} label={t('Pane resize step')}
                 value={store().terminal.paneResizeStep}
-                onInput={e => { store().terminal.paneResizeStep = numberValue(e.currentTarget, 0.1); saveConfiguration() }}
-            />
+                onChange={v => { store().terminal.paneResizeStep = v }}
+                onCommit={() => saveConfiguration()} />
         </FormLine>
         {toggleLine(t('Focus follows mouse'), t('Moving the mouse over an inactive pane will cause it to activate'),
             () => store().terminal.focusFollowsMouse, v => { store().terminal.focusFollowsMouse = v }, saveAndRestart)}

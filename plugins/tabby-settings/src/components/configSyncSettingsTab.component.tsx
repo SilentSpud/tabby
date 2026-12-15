@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Alert, Button, Card, ConfigService, HostAppService, Input, ModalService, NotificationsService, PlatformService, PromptModal,
+    Alert, Button, ConfigService, cn, HostAppService, Input, List, ListButton, ListItem, ModalService, NotificationsService, PasswordInput, PlatformService, PromptModal,
     Tabs, TabsContent, TabsList, TabsTrigger, Toggle, TranslateService, formatDate, useService, useTranslate, type PromptResult,
 } from 'tabby-core'
 import { ConfigSyncService, type Config } from '../services/configSync.service'
@@ -141,10 +141,11 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                     <Show when={sync().host}>
                         <FormLine title={t('Secret sync token')} description={t('Get it from the Tabby Web settings window')}>
                             <div class='tw:flex tw:items-center tw:gap-2'>
-                                <Input
-                                    type='password'
+                                <PasswordInput
+                                    autoComplete='off'
+                                    aria-label={t('Secret sync token')}
                                     value={sync().token ?? ''}
-                                    onInput={e => { sync().token = e.currentTarget.value }}
+                                    onInput={v => { sync().token = v }}
                                     onKeyDown={e => { if (e.key === 'Enter') { config.save(); testConnection() } }}
                                     onChange={() => { config.save(); testConnection() }}
                                 />
@@ -170,10 +171,8 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                     <Alert variant='info'>
                         <div class='tw:me-auto'>
                             <span>{t('Config sync requires an instance of the Tabby Web service.')}</span>
-                            <a class='tw:ms-1 tw:text-primary tw:underline' href='#' onClick={e => {
-                                e.preventDefault()
-                                platform.openExternal('https://github.com/SilentSpud/tabby/tree/main/web')
-                            }}>{t('Learn more')}</a>
+                            <Button variant='link' class='tw:ms-1 tw:h-auto tw:p-0 tw:underline tw:hover:bg-transparent'
+                                onClick={() => platform.openExternal('https://github.com/SilentSpud/tabby/tree/main/web')}>{t('Learn more')}</Button>
                         </div>
                     </Alert>
 
@@ -192,9 +191,9 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                 <span class='tw:ms-2'>{t('Loading configs...')}</span>
                             </div>
                         }>{list =>
-                            <Card class='tw:flex tw:flex-col tw:p-1.5'>
+                            <List>
                                 <For each={list()}>{cfg =>
-                                    <div class={['tw:flex tw:items-center tw:px-2 tw:py-1.5 tw:rounded-md', { 'tw:bg-accent': isActiveConfig(cfg) }]}>
+                                    <ListItem class={cn('tw:gap-0 tw:py-1.5', isActiveConfig(cfg) && 'tw:bg-accent')}>
                                         <i class={['nf nf-fw tw:text-success', { 'nf-fa-check': isActiveConfig(cfg) }]} />
                                         <i class='nf nf-fw nf-fa-file' />
                                         <div class='tw:ms-2 tw:flex tw:flex-col tw:items-start'>
@@ -214,17 +213,14 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                             <i class='nf nf-fa-trash' />
                                             <span>{t('Delete')}</span>
                                         </Button>
-                                    </div>
+                                    </ListItem>
                                 }</For>
-                                <a class='tw:flex tw:items-center tw:px-2 tw:py-2 tw:rounded-md tw:text-foreground tw:no-underline tw:hover:bg-accent' href='#' onClick={e => {
-                                    e.preventDefault()
-                                    uploadAsNew()
-                                }}>
+                                <ListButton class='tw:gap-0' onClick={uploadAsNew}>
                                     <i class='nf nf-fw' />
                                     <i class='nf nf-fw nf-fa-cloud_arrow_up' />
                                     <div class='tw:ms-2'>{t('Upload as a new config')}</div>
-                                </a>
-                            </Card>
+                                </ListButton>
+                            </List>
                         }</Show>
                     </Show>
 

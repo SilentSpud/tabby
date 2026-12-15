@@ -1,16 +1,16 @@
 import deepClone from 'clone-deep'
-import { For, Show, createSignal } from 'solid-js'
+import { For, Show, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Badge, Button, Card, ConfigService, Dropdown, HostAppService, Input, ModalService, NativeSelect, Platform, PlatformService, ProfileProvider, ProfilesService,
-    QuickConnectProfileProvider, SelectorService, Toggle, TranslateService, useService, useServices, useSubscription,
-    Tabs, TabsContent, TabsList, TabsTrigger, buttonVariants, useTranslate, _,
+    Badge, Button, Card, ConfigService, Dropdown, HostAppService, List, ListItem, ModalService, NativeSelect, NumberInput, Platform, PlatformService,
+    ProfileProvider, ProfilesService, QuickConnectProfileProvider, SelectorService, Toggle, TranslateService, useService, useServices, useSubscription,
+    Tabs, TabsContent, TabsList, TabsTrigger, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, buttonVariants, cn, useTranslate, _,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
     ProfileIcon,
 } from 'tabby-core'
 import { EditProfileModal, type DefaultsMode } from './editProfileModal.component'
 import { EditProfileGroupModal, type EditProfileGroupModalComponentResult } from './editProfileGroupModal.component'
-import { FormLine, SearchField, SettingsHeading, numberValue } from './settingsForm'
+import { FormLine, SearchField, SettingsHeading } from './settingsForm'
 import './profilesSettingsTab.component.css'
 
 _('Filter')
@@ -279,12 +279,50 @@ export function ProfilesSettingsTab (): JSX.Element {
         await config.save()
     }
 
-    const toggleGroupCollapse = (group: PartialProfileGroup<CollapsableProfileGroup>) => {
-        const state = { ...readCollapsed(), [group.id]: !isCollapsed(group) }
+    const isCollapsed = (group: PartialProfileGroup<CollapsableProfileGroup>) => collapsed()[group.id] ?? false
+
+    // The tree's expanded branches mirror the persisted collapse flags
+    const groupValue = (group: PartialProfileGroup<ProfileGroup>) => `g:${group.id}`
+    // Built-in profiles may lack an id, so rows get their own tree values
+    const profileRows = new Map<string, PartialProfile<Profile>>()
+    let nextRow = 0
+    const allGroups = (): PartialProfileGroup<CollapsableProfileGroup>[] => {
+        const out: PartialProfileGroup<CollapsableProfileGroup>[] = []
+        const walk = (groups: PartialProfileGroup<CollapsableProfileGroup>[]) => {
+            for (const g of groups) {
+                out.push(g)
+                walk(g.children ?? [])
+            }
+        }
+        walk(rootGroups())
+        return out
+    }
+    const expanded = () => allGroups().filter(g => !isCollapsed(g)).map(groupValue)
+    const onExpandedChange = (next: string[]) => {
+        const open = new Set(next)
+        const state = readCollapsed()
+        for (const g of allGroups()) {
+            state[g.id] = !open.has(groupValue(g))
+        }
         window.localStorage[COLLAPSE_KEY] = JSON.stringify(state)
         setCollapsed(state)
     }
-    const isCollapsed = (group: PartialProfileGroup<CollapsableProfileGroup>) => collapsed()[group.id] ?? false
+    // A click edits a profile through the row's own handler; this is Enter
+    const onAction = (value: string, details: { source: string }) => {
+        if (details.source !== 'keyboard' || !value.startsWith('p:')) {
+            return
+        }
+        const profile = profileRows.get(value)
+        if (profile && !profile.isBuiltin) {
+            editProfile(profile)
+        }
+    }
+
+    // Keeps the row's buttons and menu from toggling, selecting or arrowing through the tree
+    const shield = {
+        onClick: (e: MouseEvent) => { e.preventDefault(); e.stopPropagation() },
+        onKeyDown: (e: KeyboardEvent) => e.stopPropagation(),
+    }
 
     const editDefaults = async (provider: ProfileProvider<Profile>) => {
         const model = profilesService.getProviderDefaults(provider)
@@ -316,23 +354,31 @@ export function ProfilesSettingsTab (): JSX.Element {
 
     const quickConnectProviders = profileProviders.filter(x => x instanceof QuickConnectProfileProvider)
 
-    const ProfileRow = (rowProps: { profile: PartialProfile<Profile> }): JSX.Element => {
+    /** Row indent per tree level, past the chevron of a group row */
+    const indent = (depth: number) => ({ 'padding-inline-start': `${0.25 + depth * 1.5}rem` })
+
+    const ProfileRow = (rowProps: { profile: PartialProfile<Profile>, depth: number }): JSX.Element => {
         const profile = rowProps.profile
-        return <div
-            class={['collapse-item tw:flex tw:items-center tw:p-1 tw:ps-6', { 'tw:cursor-default': !!profile.isBuiltin }]}
+        const value = `p:${nextRow++}`
+        profileRows.set(value, profile)
+        onCleanup(() => profileRows.delete(value))
+        return <TreeItem value={value} label={profile.name}><TreeItemLabel
+            class={cn('tw:h-9 tw:rounded-md tw:pe-1', profile.isBuiltin ? 'tw:cursor-default' : 'tw:cursor-pointer')}
+            style={indent(rowProps.depth)}
             data-profile-id={profile.id}
             onClick={() => { if (!profile.isBuiltin) { editProfile(profile) } }}
         >
+            <span class='tw:w-5 tw:shrink-0' />
             <ProfileIcon class='tw:ms-1' icon={profile.icon} color={profile.color} />
             <span class='tw:ms-4 no-wrap'>{profile.name}</span>
             <div class='tw:text-muted-foreground no-wrap tw:ms-2'>{getDescription(profile)}</div>
             <div class='tw:me-auto' />
-            <Show when={!profile.isTemplate}>
-                <Button variant='ghost' size='icon' class='hover-reveal tw:ms-1' aria-label={t('Launch')} onClick={e => { e.stopPropagation(); launchProfile(profile) }}>
-                    <i class='nf nf-fa-play' />
-                </Button>
-            </Show>
-            <div class='tw:ms-1 hover-reveal' onClick={e => e.stopPropagation()}>
+            <div class='tw:flex tw:items-center hover-reveal' {...shield}>
+                <Show when={!profile.isTemplate}>
+                    <Button variant='ghost' size='icon' class='tw:ms-1' aria-label={t('Launch')} onClick={() => launchProfile(profile)}>
+                        <i class='nf nf-fa-play' />
+                    </Button>
+                </Show>
                 <Dropdown placement='bottom-end'>
                     <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon', class: 'tw:ms-1' })} aria-label={t('Options')}>
                         <i class='nf nf-fw nf-fa-ellipsis_vertical' />
@@ -369,35 +415,38 @@ export function ProfilesSettingsTab (): JSX.Element {
             <Show when={isProfileBlacklisted(profile)}>
                 <div class='tw:ms-1 tw:text-destructive nf nf-fa-eye_slash' />
             </Show>
-        </div>
+        </TreeItemLabel></TreeItem>
     }
 
-    const GroupNode = (nodeProps: { group: PartialProfileGroup<CollapsableProfileGroup> }): JSX.Element => {
+    const GroupNode = (nodeProps: { group: PartialProfileGroup<CollapsableProfileGroup>, depth: number }): JSX.Element => {
         const group = nodeProps.group
-        return <>
-            <div class='collapse-item tw:flex tw:items-center tw:p-1' data-group-id={group.id} onClick={() => toggleGroupCollapse(group)}>
+        return <TreeItem value={groupValue(group)} label={group.name || t('Ungrouped')}>
+            <TreeItemLabel class='tw:h-9 tw:cursor-pointer tw:rounded-md tw:pe-1' style={indent(nodeProps.depth)} data-group-id={group.id}>
+                <TreeItemIndicator class='tw:w-5' />
                 <ProfileIcon class='tw:ms-1' icon={group.icon ?? (isCollapsed(group) ? 'nf nf-fa-folder_o' : 'nf nf-fa-folder_open_o')} color={group.color} />
                 <span class='tw:ms-4 tw:me-auto'>{group.name || t('Ungrouped')}</span>
                 <Show when={group.editable && group.name}>
-                    <Button variant='ghost' size='icon' class='hover-reveal tw:ms-2' aria-label={t('Edit')} onClick={e => { e.stopPropagation(); editProfileGroup(group) }}>
-                        <i class='nf nf-fa-pencil' />
-                    </Button>
-                    <Button variant='ghost' size='icon' class='hover-reveal' aria-label={t('Delete')} onClick={e => { e.stopPropagation(); deleteProfileGroup(group) }}>
-                        <i class='nf nf-fa-trash_can' />
-                    </Button>
+                    <div class='tw:flex tw:items-center hover-reveal' {...shield}>
+                        <Button variant='ghost' size='icon' class='tw:ms-2' aria-label={t('Edit')} onClick={() => editProfileGroup(group)}>
+                            <i class='nf nf-fa-pencil' />
+                        </Button>
+                        <Button variant='ghost' size='icon' aria-label={t('Delete')} onClick={() => deleteProfileGroup(group)}>
+                            <i class='nf nf-fa-trash_can' />
+                        </Button>
+                    </div>
                 </Show>
-            </div>
-            <Show when={!isCollapsed(group)}>
+            </TreeItemLabel>
+            <TreeGroup>
                 <For each={group.profiles ?? []}>{profile =>
                     <Show when={isProfileVisible(profile)}>
-                        <ProfileRow profile={profile} />
+                        <ProfileRow profile={profile} depth={nodeProps.depth + 1} />
                     </Show>
                 }</For>
                 <For each={group.children ?? []}>{child =>
-                    <div class='tw:ps-6'><GroupNode group={child} /></div>
+                    <GroupNode group={child} depth={nodeProps.depth + 1} />
                 }</For>
-            </Show>
-        </>
+            </TreeGroup>
+        </TreeItem>
     }
 
     return <div class='profiles-settings-tab'>
@@ -451,18 +500,27 @@ export function ProfilesSettingsTab (): JSX.Element {
                         </div>
                     </div>
 
-                    <Card class='tw:flex tw:flex-col tw:gap-0.5 tw:my-3 tw:p-1.5'>
-                        <For each={rootGroups()}>{group => <GroupNode group={group} />}</For>
+                    <Card class='tw:my-3 tw:p-1.5'>
+                        <Tree
+                            mode='none'
+                            aria-label={t('Profiles')}
+                            class='tw:flex tw:flex-col tw:gap-0.5'
+                            expanded={expanded()}
+                            onExpandedChange={onExpandedChange}
+                            onAction={onAction}
+                        >
+                            <For each={rootGroups()}>{group => <GroupNode group={group} depth={0} />}</For>
+                        </Tree>
                     </Card>
                 </TabsContent>
 
                 <TabsContent value='advanced'>
                     <Show when={config.store.profiles.length > 0}>
                         <FormLine class='content-box' title={t('Show recent profiles in selector')} description={t('Set to 0 to disable recent profiles')}>
-                            <Input type='number' min='0' step='1'
+                            <NumberInput class='tw:w-1/3 tw:min-w-32 tw:flex-none' min={0} step={1}
+                                aria-label={t('Show recent profiles in selector')}
                                 value={config.store.terminal.showRecentProfiles}
-                                onInput={e => {
-                                    const v = numberValue(e.currentTarget)
+                                onChange={v => {
                                     if (v !== null) {
                                         config.store.terminal.showRecentProfiles = v
                                         config.save()
@@ -502,9 +560,9 @@ export function ProfilesSettingsTab (): JSX.Element {
 
                     <FormLine class='content-box' title={t('Default profile settings')} description={t('These apply to all profiles of a given type')} />
 
-                    <Card class='tw:flex tw:flex-col tw:my-3 tw:p-1.5 content-box'>
+                    <List class='tw:my-3 content-box'>
                         <For each={profileProviders}>{provider =>
-                            <div class='tw:flex tw:items-center tw:h-9 tw:px-3 tw:rounded-md tw:cursor-pointer tw:hover:bg-accent' data-provider-id={provider.id}
+                            <ListItem action class='tw:h-9 tw:py-0' data-provider-id={provider.id}
                                 onClick={() => editDefaults(provider)}>
                                 {t(provider.name)}
                                 <div class='tw:me-auto' />
@@ -512,9 +570,9 @@ export function ProfilesSettingsTab (): JSX.Element {
                                     onClick={e => { e.stopPropagation(); deleteDefaults(provider) }}>
                                     <i class='nf nf-fa-trash_arrow_up' />
                                 </Button>
-                            </div>
+                            </ListItem>
                         }</For>
-                    </Card>
+                    </List>
                 </TabsContent>
             </div>
         </Tabs>

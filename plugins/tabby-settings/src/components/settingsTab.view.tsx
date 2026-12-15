@@ -2,13 +2,13 @@ import { For, Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, Card, Input, NativeSelect, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toggle, iconClass, useTranslate,
+    Button, List, ListButton, NativeSelect, NumberInput, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toggle, iconClass, useTranslate,
     useSubscription, type TabViewProps,
 } from 'tabby-core'
 import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
-import { FormLine, SettingsHeading, numberValue } from './settingsForm'
+import { FormLine, SettingsHeading } from './settingsForm'
 import { LinkConfirmationSettings } from './linkConfirmationSettings.component'
 import './settingsTab.component.css'
 
@@ -30,6 +30,16 @@ function ProviderLink (props: { provider: SettingsTabProvider }): JSX.Element {
         <i class={['nf-fw', providerIcon(props.provider.icon)]} />
         <span>{t(props.provider.title)}</span>
     </TabsTrigger>
+}
+
+function LinkRow (props: { icon: string, title: string, description: string, onClick: () => void }): JSX.Element {
+    return <ListButton class='tw:gap-3 tw:py-2.5 tw:leading-tight' onClick={props.onClick}>
+        <i class={['nf nf-fw', props.icon]} />
+        <div>
+            <div>{props.title}</div>
+            <small class='tw:text-muted-foreground'>{props.description}</small>
+        </div>
+    </ListButton>
 }
 
 /** View of [[SettingsTabComponent]] */
@@ -109,37 +119,19 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             </div>
 
             <div class='tw:col-span-12 tw:md:col-span-6'>
-                <Card class='tw:flex tw:flex-col tw:p-1.5 tw:mb-12'>
-                    <button class='link-card tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-foreground tw:cursor-pointer tw:hover:bg-accent' onClick={() => tab.homeBase.reportBug()}>
-                        <i class='nf nf-fw nf-fa-bug' />
-                        <div>
-                            <div>{t('Report a problem')}</div>
-                            <small class='tw:text-muted-foreground'>{t('Generate a pre-filled GitHub issue')}</small>
-                        </div>
-                    </button>
-                    <button class='link-card tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-foreground tw:cursor-pointer tw:hover:bg-accent' onClick={() => tab.homeBase.openGitHub()}>
-                        <i class='nf nf-fw nf-fa-github' />
-                        <div>
-                            <div>GitHub</div>
-                            <small class='tw:text-muted-foreground'>{t('Source code')}</small>
-                        </div>
-                    </button>
-                    <button class='link-card tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-foreground tw:cursor-pointer tw:hover:bg-accent' onClick={() => tab.showReleaseNotes()}>
-                        <i class='nf nf-fw nf-fa-book' />
-                        <div>
-                            <div>{t('What\'s new')}</div>
-                            <small class='tw:text-muted-foreground'>{t('Show release notes')}</small>
-                        </div>
-                    </button>
-                </Card>
+                <List class='tw:mb-12'>
+                    <LinkRow icon='nf-fa-bug' title={t('Report a problem')} description={t('Generate a pre-filled GitHub issue')}
+                        onClick={() => tab.homeBase.reportBug()} />
+                    <LinkRow icon='nf-fa-github' title='GitHub' description={t('Source code')}
+                        onClick={() => tab.homeBase.openGitHub()} />
+                    <LinkRow icon='nf-fa-book' title={t('What\'s new')} description={t('Show release notes')}
+                        onClick={() => tab.showReleaseNotes()} />
+                </List>
             </div>
         </div>
 
         <SettingsHeading>{t('Application settings')}</SettingsHeading>
-        <div class='form-line'>
-            <div class='header'>
-                <div class='title'>{t('Language')}</div>
-            </div>
+        <FormLine title={t('Language')}>
             <NativeSelect data-testid='language' onChange={e => {
                 const index = e.currentTarget.selectedIndex
                 store().language = index === 0 ? null : tab.allLanguages[index - 1].code
@@ -150,7 +142,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
                     <option value={lang.code} selected={store().language === lang.code}>{lang.name}</option>
                 }</For>
             </NativeSelect>
-        </div>
+        </FormLine>
 
         <Show when={tab.platform.isShellIntegrationSupported()}>
             <FormLine title={t('Shell integration')} description={t('Allows quickly opening a terminal in the selected folder')}>
@@ -198,14 +190,14 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             }} />
         </FormLine>
         <FormLine title={t('Minimum contrast ratio')}>
-            <Input
-                type='number'
-                min='1'
-                max='21'
-                step='0.5'
+            <NumberInput
+                class='tw:w-1/3 tw:min-w-32 tw:flex-none'
+                min={1}
+                max={21}
+                step={0.5}
+                aria-label={t('Minimum contrast ratio')}
                 value={store().terminal.minimumContrastRatio}
-                onInput={e => {
-                    const v = numberValue(e.currentTarget)
+                onChange={v => {
                     if (v !== null) {
                         store().terminal.minimumContrastRatio = v
                         tab.config.save()

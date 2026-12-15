@@ -82,9 +82,3 @@ export function createConfigSaver (config: ConfigService, ms = 500): { save: (re
         flush,
     }
 }
-
-/** Number from an `<input type=number|range>`, or `fallback` when empty */
-export function numberValue (input: HTMLInputElement, fallback: number|null = null): number|null {
-    const v = input.valueAsNumber
-    return Number.isNaN(v) ? fallback : v
-}

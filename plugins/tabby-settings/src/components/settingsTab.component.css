@@ -31,10 +31,6 @@ settings-tab {
         }
     }
 
-    .link-card {
-        line-height: 1;
-    }
-
     .settings-content {
         display: flex;
         min-height: 0;

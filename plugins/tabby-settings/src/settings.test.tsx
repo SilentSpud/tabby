@@ -131,6 +131,21 @@ describe('tabby-settings plugin', () => {
         injector.destroy()
     })
 
+    it('collapses a profile group and remembers it', async () => {
+        const injector = await boot()
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('profiles')
+        const row = await until(() => root.querySelector<HTMLElement>('settings-tab [data-group-id]'), 'group row')
+        const id = row.getAttribute('data-group-id')!
+        const item = row.closest('[role=treeitem]')!
+        expect(item.getAttribute('aria-expanded')).toBe('true')
+        row.click()
+        await until(() => item.getAttribute('aria-expanded') === 'false', 'collapsed')
+        expect(JSON.parse(localStorage.getItem('profileGroupCollapsed')!)[id]).toBe(true)
+        dispose()
+        injector.destroy()
+    })
+
     it('edits the raw config file', async () => {
         const injector = await boot('enableWelcomeTab: false\nlanguage: de-DE\n')
         const config = injector.get(ConfigService)

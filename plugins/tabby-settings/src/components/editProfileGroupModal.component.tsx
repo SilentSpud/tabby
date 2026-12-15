@@ -1,7 +1,7 @@
 import { For, Show, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, Card, Input, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, PlatformService, ProfilesService, TranslateService, Typeahead, Version, autofocus, inputClass,
+    Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, List, ListItem, ModalBody, ModalFooter, ModalHeader, ModalTitle, PlatformService, ProfilesService, TranslateService, Typeahead, Version, autofocus, inputClass,
     useActiveModal, useService, useTranslate,
     type PartialProfileGroup, type Profile, type ProfileGroup, type ProfileProvider,
 } from 'tabby-core'
@@ -150,24 +150,26 @@ export function EditProfileGroupModal<G extends ProfileGroup> (props: EditProfil
 
                 <Show when={props.providers.length !== 0}>
                     <div class='tw:col-span-12 tw:lg:col-span-8'>
-                        <div class='form-line content-box'>
-                            <div class='header'>
-                                <div class='title'>{t('Default profile group settings')}</div>
-                                <div class='description'>{t('These apply to all profiles of a given type in this group')}</div>
-                            </div>
-                        </div>
-                        <Card class='tw:flex tw:flex-col tw:my-4 tw:p-1.5 content-box'>
-                            <For each={props.providers}>{provider =>
-                                <div class='defaults-item tw:flex tw:items-center tw:h-9 tw:px-3 tw:rounded-md tw:cursor-pointer tw:hover:bg-accent'
-                                    onClick={() => modal.close({ group: target, provider })}>
-                                    {t(provider.name)}
-                                    <div class='tw:me-auto' />
-                                    <Button variant='ghost' size='icon' class='hover-reveal tw:ms-1' aria-label={t('Restore settings to inherited defaults ?')}
-                                        onClick={e => { e.stopPropagation(); deleteDefaults(provider) }}>
-                                        <i class='nf nf-fa-trash_arrow_up' />
-                                    </Button>
-                                </div>
-                            }</For>
+                        <Card class='content-box'>
+                            <CardHeader>
+                                <CardTitle>{t('Default profile group settings')}</CardTitle>
+                                <CardDescription>{t('These apply to all profiles of a given type in this group')}</CardDescription>
+                            </CardHeader>
+                            <CardContent class='tw:px-1.5 tw:pb-1.5'>
+                                <List flush>
+                                    <For each={props.providers}>{provider =>
+                                        <ListItem action class='tw:h-9 tw:rounded-md tw:py-0' data-provider-id={provider.id}
+                                            onClick={() => modal.close({ group: target, provider })}>
+                                            {t(provider.name)}
+                                            <div class='tw:me-auto' />
+                                            <Button variant='ghost' size='icon' class='hover-reveal tw:ms-1' aria-label={t('Restore settings to inherited defaults ?')}
+                                                onClick={e => { e.stopPropagation(); deleteDefaults(provider) }}>
+                                                <i class='nf nf-fa-trash_arrow_up' />
+                                            </Button>
+                                        </ListItem>
+                                    }</For>
+                                </List>
+                            </CardContent>
                         </Card>
                     </div>
                 </Show>
