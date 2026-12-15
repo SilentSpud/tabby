@@ -20,6 +20,7 @@ import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.serv
 import { ConfigSyncPartProvider } from './api'
 import { applyChanges, type Change } from './syncDiff'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
+import { importElectronConfig } from './components/electronImportModal.component'
 
 vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
 
@@ -911,5 +912,66 @@ describe('config sync', () => {
         }
         await (sync as any).request('PATCH', '/api/1/configs/1', { data: { content: 'password: hunter2' } })
         expect(JSON.stringify(logged)).not.toContain('hunter2')
+    })
+})
+
+describe('Electron import', () => {
+    const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+    const open = (stored: any) => JSON.parse(stored.sealed)
+
+    async function bootWithElectron (electron: string, configYaml = 'enableWelcomeTab: false\nelectronImportOffered: false\n') {
+        const injector = await boot(configYaml)
+        injector.get(Backend).config.readElectron = async () => electron
+        const vault = injector.get(VaultService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        return { injector, vault, config: injector.get(ConfigService) }
+    }
+
+    it('adds the imported vault\'s secrets to the vault of an encrypted config', async () => {
+        const oldVault = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'old' }, value: 'o' }, { type: 'ssh:password', key: { host: 'both' }, value: 'old' }] })
+        const { injector, vault, config } = await bootWithElectron(`version: 8\nvault: ${JSON.stringify(oldVault)}\n`)
+        vault.store = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'both' }, value: 'new' }, { type: 'ssh:password', key: { host: 'mine' }, value: 'm' }] })
+        config.store.vault = vault.store
+        config.store.encrypted = true
+        await config.save()
+        let props: any = null
+        injector.get(ModalService).open = ((_: unknown, p: any) => {
+            props = p
+            return { result: Promise.resolve({ profiles: new Set(), sections: new Set(['vault']) }) }
+        }) as any
+        const notices: string[] = []
+        injector.get(NotificationsService).notice = (text: string) => { notices.push(text) }
+
+        await importElectronConfig(injector)
+        expect(props).toMatchObject({ hasVault: true, mergesVault: true })
+        const secrets = open(config.store.vault).secrets.map((s: any) => `${s.key.host}=${s.value}`)
+        expect(secrets).toEqual(['mine=m', 'old=o', 'both=old'])
+        expect(notices).toContain('Imported from the Electron version of Tabby')
+    })
+
+    it('says so when the imported vault won\'t unlock', async () => {
+        const locked = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'old' }, value: 'o' }] })
+        const { injector, vault, config } = await bootWithElectron(`version: 8\nvault: ${JSON.stringify(locked)}\n`)
+        vault.store = seal({ config: {}, secrets: [] })
+        config.store.vault = vault.store
+        config.store.encrypted = true
+        await config.save()
+        vault.decrypt = async (stored: any) => stored.sealed === locked.sealed ? Promise.reject(new Error('Vault unlock cancelled')) : open(stored)
+        injector.get(ModalService).open = (() => ({ result: Promise.resolve({ profiles: new Set(), sections: new Set(['vault']) }) })) as any
+        const errors: string[] = []
+        injector.get(NotificationsService).error = (text: string) => { errors.push(text) }
+        await importElectronConfig(injector)
+        expect(errors).toEqual(['Imported from the Electron version of Tabby, except the vault, which could not be unlocked'])
+        expect(open(config.store.vault).secrets).toEqual([])
+    })
+
+    it('offers it once at startup even when the old vault stays locked', async () => {
+        const { injector, vault, config } = await bootWithElectron(`version: 8\nencrypted: true\nvault: ${JSON.stringify(seal({}))}\n`)
+        vault.decrypt = async () => { throw new Error('Vault unlock cancelled') }
+        injector.get(NotificationsService).error = () => null
+        await importElectronConfig(injector, true)
+        expect(config.store.electronImportOffered).toBe(true)
     })
 })
