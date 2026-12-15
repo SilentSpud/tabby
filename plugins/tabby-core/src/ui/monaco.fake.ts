@@ -17,7 +17,7 @@ export function createCodeEditor (
     element: HTMLElement,
     value: string,
     options: EditorOptions,
-    events: { onChange?: (value: string) => void, onSave?: () => void },
+    events: { onChange?: (value: string) => void, onSave?: () => void, saveLabel?: string },
 ): CodeEditorHandle {
     const textarea = document.createElement('textarea')
     textarea.className = 'fake-code-editor'

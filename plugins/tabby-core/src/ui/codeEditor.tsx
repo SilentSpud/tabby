@@ -64,6 +64,7 @@ function EditorFrame (props: {
 export function CodeEditor (props: CodeEditorProps): JSX.Element {
     const font = useFontOptions()
     const config = useService(ConfigService, { optional: true })
+    const t = useTranslate()
     const [state, setState] = createSignal<'loading'|'ready'|string>('loading')
     let host!: HTMLDivElement
     let editor: CodeEditorHandle|null = null
@@ -81,6 +82,7 @@ export function CodeEditor (props: CodeEditorProps): JSX.Element {
             editor = m.createCodeEditor(host, initial.value, initial.options, {
                 onChange: value => props.onChange?.(value),
                 onSave: () => props.onSave?.(),
+                saveLabel: t('Save'),
             })
             setState('ready')
             if (untrack(() => props.autofocus)) {

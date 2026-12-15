@@ -164,7 +164,7 @@ export function createCodeEditor (
     element: HTMLElement,
     value: string,
     options: EditorOptions,
-    events: { onChange?: (value: string) => void, onSave?: () => void },
+    events: { onChange?: (value: string) => void, onSave?: () => void, saveLabel?: string },
 ): CodeEditorHandle {
     watchTheme()
     const editor = monaco.editor.create(element, {
@@ -180,7 +180,13 @@ export function createCodeEditor (
             events.onChange?.(editor.getValue())
         }
     })
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => events.onSave?.())
+    // Not `addCommand`: its keybinding is global, so the last editor created would get every Ctrl+S
+    editor.addAction({
+        id: 'tabby.save',
+        label: events.saveLabel ?? 'Save',
+        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+        run: () => events.onSave?.(),
+    })
     return {
         getValue: () => editor.getValue(),
         setValue: next => {
