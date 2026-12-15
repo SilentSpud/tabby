@@ -136,7 +136,8 @@ describe('AppRoot', () => {
         await settle()
         expect(root.querySelector('start-page')).toBeNull()
         expect(headers(root).map(h => h.querySelector('.name')!.textContent)).toEqual(['one', 'two'])
-        expect(headers(root).map(h => h.querySelector('.index')!.textContent)).toEqual(['1', '2'])
+        // Tab numbers are off unless terminal.hideTabIndex is turned off
+        expect(headers(root).some(h => h.querySelector('.index'))).toBe(false)
         expect(headers(root)[1].classList.contains('active')).toBe(true)
 
         const bodies = [...root.querySelectorAll('.content > tab-body')]

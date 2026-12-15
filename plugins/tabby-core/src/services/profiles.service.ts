@@ -224,6 +224,12 @@ export class ProfilesService {
         return null
     }
 
+    /** The icon of the provider's template for this profile's type, e.g. SSH's for an SSH quick connect */
+    private async connectionTypeIcon (provider: ProfileProvider<Profile>, profile: PartialProfile<Profile>): Promise<string|null> {
+        const templates = (await provider.getBuiltinProfiles()).filter(p => p.isTemplate && p.icon)
+        return (templates.find(p => p.type === profile.type) ?? templates[0])?.icon ?? null
+    }
+
     async newTabParametersForProfile <P extends Profile> (profile: PartialProfile<P>): Promise<NewTabParameters<BaseTabComponent>|null> {
         if (this.isQuickConnectProfile(profile)) {
             const target = await this.promptQuickConnectTarget(profile)
@@ -250,8 +256,10 @@ export class ProfilesService {
             if (fullProfile.color) {
                 params.inputs['color'] = fullProfile.color
             }
-            if (fullProfile.icon) {
-                params.inputs['icon'] = fullProfile.icon
+            // No icon of its own (a quick connect, say): its connection type's
+            const icon = fullProfile.icon || (provider && await this.connectionTypeIcon(provider, fullProfile))
+            if (icon) {
+                params.inputs['icon'] = icon
             }
             if (quickConnected) {
                 this.quickConnected.next(profile)

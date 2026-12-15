@@ -234,8 +234,8 @@ export function WindowSettingsTab (): JSX.Element {
         </FormLine>
         {toggleLine(t('Show tabs in fullscreen mode'), undefined,
             () => appearance().tabsInFullscreen, v => { appearance().tabsInFullscreen = v }, save)}
-        {toggleLine(t('Hide tab index'), undefined,
-            () => store().terminal.hideTabIndex, v => { store().terminal.hideTabIndex = v }, save)}
+        {toggleLine(t('Show tab numbers'), undefined,
+            () => !store().terminal.hideTabIndex, v => { store().terminal.hideTabIndex = !v }, save)}
         {toggleLine(t('Show profile icon on tab'), undefined,
             () => store().terminal.showTabProfileIcon, v => { store().terminal.showTabProfileIcon = v }, save)}
         {toggleLine(t('Hide tab options button'), undefined,

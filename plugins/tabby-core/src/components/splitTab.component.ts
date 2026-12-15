@@ -715,7 +715,9 @@ export class SplitTabComponent extends BaseTabComponent {
         super.clearActivity()
     }
 
+    // Tracks this split's state too: panes arrive after the header first renders (recovery)
     get icon (): string|null {
+        this.state.track()
         return this.getFocusedTab()?.icon ?? this.getAllTabs()[0]?.icon ?? null
     }
 
@@ -726,6 +728,7 @@ export class SplitTabComponent extends BaseTabComponent {
     }
 
     get color (): string|null {
+        this.state.track()
         return this.getFocusedTab()?.color ?? this.getAllTabs()[0]?.color ?? null
     }
 
@@ -750,7 +753,8 @@ export class SplitTabComponent extends BaseTabComponent {
                 .filter(x => x !== this.getFocusedTab())
                 .map(x => x.displayTitle),
         ]
-        this.setTitle([...new Set(titles)].join(' | '))
+        // No focused pane yet while panes are being recovered
+        this.setTitle([...new Set(titles.filter(Boolean))].join(' | '))
     }
 
     private attachTabView (tab: BaseTabComponent) {
