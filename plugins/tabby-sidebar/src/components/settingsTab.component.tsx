@@ -185,7 +185,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         return this.translate.instant('Changes the command on the {count} existing attachment(s).', { count: this.draft ? this.attachmentCount(this.draft) : 0 })
     }
 
-    /** The per-row "rattaché à N élément(s)" caption — a method because it needs the row's snippet. */
+    /** The per-row "attached to N item(s)" caption; a method because it needs the row's snippet */
     attachedToLabel (snippet: SidebarSnippet): string {
         return this.translate.instant('attached to {count} item(s)', { count: this.attachmentCount(snippet) })
     }
@@ -247,7 +247,7 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      * Confirmed and not undoable: the count of what it would take away is the
      * whole point of asking, and it is knowable *before* rather than after.
      * The plugin's own modal rather than a system dialog (piège #42), with the
-     * cautious button focused — a reflex Entrée must not delete.
+     * cautious button focused — a reflex Enter must not delete.
      */
     async deleteSnippet (snippet: SidebarSnippet): Promise<void> {
         const count = this.attachmentCount(snippet)

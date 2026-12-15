@@ -7,7 +7,7 @@ export type TransferDirection = 'up'|'down'
 /**
  * `unsound` is a transfer that *finished* but whose arrival check failed: every
  * byte we knew of was served, yet the file at destination is missing or has the
- * wrong size. Distinct from `failed` because "interrompu à N %" would be a lie —
+ * wrong size. Distinct from `failed` because "interrupted at N %" would be a lie —
  * nothing was interrupted, the copy just is not what it should be.
  */
 export type TransferState = 'active'|'done'|'cancelled'|'failed'|'unsound'

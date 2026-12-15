@@ -34,7 +34,7 @@ export const COLLAPSE_SIDEBAR_HOTKEY_NAME = _('Collapse or expand the sidebar')
 /**
  * A hotkey that inserts a line break in the focused terminal.
  *
- * Why this exists at all: `Ctrl`+`Entrée` and `Entrée` are *indistinguishable*
+ * Why this exists at all: `Ctrl`+`Enter` and `Enter` are *indistinguishable*
  * once they reach the pty — xterm writes a bare CR (`^M`) for both, as
  * `Ctrl-V` in a shell shows. An application on the far end therefore cannot
  * tell them apart, whatever it does; only `Ctrl`+`J` (LF) gets through, which

@@ -19,9 +19,8 @@ export interface SidebarWorkspace {
     color?: string
     // Exclusion lists, not inclusion lists: a profile/group created after a
     // workspace exists must stay visible by default in every workspace
-    // (matches the roadmap's "masquer = décocher" framing — hiding is an
-    // explicit action, not an opt-in). The "Tous" workspace is virtual (not
-    // stored here at all) and is exactly the zero-exclusions case.
+    // (hiding is an explicit action, not an opt-in). The "All" workspace is
+    // virtual (not stored here at all) and is exactly the zero-exclusions case.
     hiddenProfileIds: string[]
     hiddenGroupIds: string[]
     favorites: string[]
@@ -29,7 +28,7 @@ export interface SidebarWorkspace {
     // Sibling order is independent per workspace (user request, 2026-07-28)
     // — same shape/semantics as the top-level sidebarPlus.groupOrder below,
     // just scoped to this workspace. A group/profile absent from these maps
-    // falls back to the "Tous" order (native weight for profiles, the
+    // falls back to the "All" order (native weight for profiles, the
     // top-level groupOrder for groups) until the user reorders it here.
     groupOrder: Record<string, string[]>
     profileOrder: Record<string, string[]>
@@ -173,7 +172,7 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // switching machines should not carry "what I last opened" along
             // with it). This key only gates the block, like its siblings —
             // off means the launch trail stops being recorded too, not just
-            // hidden (piège du switch de bloc, see below).
+            // hidden.
             //
             // OFF by default, unlike its block siblings (user call, 2026-08-08):
             // the first cut is a bare relaunch ramp, and the user wants it out
@@ -207,7 +206,7 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // Off by default: "prod" finding "pve-replication-node" read as
             // broken. Off means a plain case-insensitive substring test.
             searchFuzzy: false,
-            // The "Actifs" tab (#8). Independent of showWorkspaces on purpose:
+            // The "Active" tab (#8). Independent of showWorkspaces on purpose:
             // it narrows the selected workspace, and with the workspaces off
             // that is simply everything.
             showActiveToggle: true,
@@ -223,13 +222,9 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // kept. Off by default, a change of look like wrapNames. Works
             // with wrapNames on. Taken from the fork of miller806.
             compactRows: false,
-            // Éteints, les deux retirent leur entrée du menu contextuel et ce
-            // qu'ils posent sur les lignes — sans toucher à ce qui est stocké :
-            // la bibliothèque, les rattachements et les notes attendent d'être
-            // rallumés. `showSnippets` retire aussi l'onglet de la bibliothèque
-            // des réglages, et le contrôle des variables au lancement d'une
-            // session ; `showNotes` retire les pastilles et cesse de chercher
-            // dans les notes.
+            // Off removes their menu entries and row badges but keeps what is
+            // stored. `showSnippets` also drops the library page and the launch
+            // check of variables; `showNotes` stops searching the notes.
             showSnippets: true,
             showNotes: true,
             // Tags on profiles, shown as pills after the name and searched by
@@ -288,7 +283,7 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // deletion and duplicateProfile() copies them. They also travel
             // in a shared folder, see groupShare.ts.
             profileTags: {} as Record<string, string[]>,
-            // favorites/favoriteGroups above double as the "Tous" workspace's
+            // favorites/favoriteGroups above double as the "All" workspace's
             // own favorites (no migration needed — they're already live in
             // the user's config.yaml). Each entry here carries its own.
             workspaces: [] as SidebarWorkspace[],

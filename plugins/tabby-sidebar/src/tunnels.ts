@@ -6,7 +6,7 @@ import { ForwardedPortConfig, PortForwardType } from './host'
  * rendering raises no error (piège #35). The shapes follow ssh(1)'s own
  * -L/-R/-D notation, which is what anyone reading a tunnel list expects.
  *
- * Shared between the tree's own "Tunnels actifs" section
+ * Shared between the tree's own "Active tunnels" section
  * (sidebarTree.component.ts) and the tunnel editor (tunnelsModal.component.ts)
  * — pulled out of the tree component so the modal does not have to import it
  * just to reach this.

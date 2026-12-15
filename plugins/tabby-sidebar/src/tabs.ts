@@ -23,9 +23,9 @@ export function isSSHTab (tab: BaseTabComponent): tab is SSHTabComponent {
     }
     if (tab?.constructor?.name === 'SSHTabComponent' && noteIdentityMismatch('SSHTabComponent')) {
         console.warn(
-            '[tabby-sidebar] Un onglet SSHTabComponent ne passe pas son `instanceof` : ' +
-            'deux copies de tabby-ssh sont chargées (voir AI-CONTEXT, piège #34). ' +
-            'Sessions actives, SFTP et tunnels resteront vides.',
+            '[tabby-sidebar] An SSHTabComponent tab fails its `instanceof`: ' +
+            'two copies of tabby-ssh are loaded. ' +
+            'Active sessions and tunnels will stay empty.',
         )
     }
     return false

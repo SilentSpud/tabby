@@ -65,8 +65,8 @@ function noteIfLive (returned: PartialProfileGroup<ProfileGroup>[], config: Conf
     }
     // No ids, no names: this repository is public and these are real entries.
     console.error(
-        '[tabby-sidebar] getProfileGroups() rend à nouveau des références vivantes de config.store.groups —',
-        shared, 'sur', live.length,
-        '— le structuredClone() défensif (piège #12) redevient indispensable ; ne pas le retirer.',
+        '[tabby-sidebar] getProfileGroups() returns live config.store.groups references again:',
+        shared, 'of', live.length,
+        '; the defensive structuredClone() is needed again, do not remove it.',
     )
 }
