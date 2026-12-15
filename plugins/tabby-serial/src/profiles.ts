@@ -1,7 +1,7 @@
 import { _, Injectable, NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, NotificationsService } from 'tabby-core'
 import slugify from 'slugify'
 import deepClone from 'clone-deep'
-import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
+import { SerialProfileSettings } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
 import { SerialProfile } from './api'
@@ -12,7 +12,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
     id = 'serial'
     name = _('Serial')
     newProfileTitle = _('New Serial Connection')
-    settingsComponent = SerialProfileSettingsComponent
+    settingsComponent = SerialProfileSettings
     configDefaults = {
         options: {
             port: null,

@@ -1,5 +1,5 @@
 import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, ConfigService, _ } from 'tabby-core'
-import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
+import { SSHProfileSettings } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
 import { SSHTunnelSessionsService } from './services/sshTunnelSessions.service'
@@ -13,7 +13,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
     id = 'ssh'
     name = 'SSH'
     newProfileTitle = _('New SSH Connection')
-    settingsComponent = SSHProfileSettingsComponent
+    settingsComponent = SSHProfileSettings
     configDefaults = {
         options: {
             host: '',
