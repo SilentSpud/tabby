@@ -28,10 +28,10 @@ const HANDLED_EVENT_NAMES = ['keydown', 'keyup', 'wheel', 'mouseup', 'auxclick']
 
 @Injectable({ providedIn: 'root' })
 export class HotkeysService {
-    /** @hidden @deprecated */
+    /** @hidden @deprecated Use `keyEvent$`: subscribing here is redirected to it */
     key = new EventEmitter<KeyboardEvent|WheelEvent|MouseEvent>()
 
-    /** @hidden @deprecated */
+    /** @hidden @deprecated Use `hotkey$`: subscribing here is redirected to it */
     matchedHotkey = new EventEmitter<string>()
 
     /**
@@ -123,9 +123,7 @@ export class HotkeysService {
         })
 
         // deprecated
-        this.hotkey$.subscribe(h => this.matchedHotkey.emit(h))
         this.matchedHotkey.subscribe = deprecate(s => this.hotkey$.subscribe(s), 'matchedHotkey is deprecated, use hotkey$')
-        this.keyEvent$.subscribe(h => this.key.next(h))
         this.key.subscribe = deprecate(s => this.keyEvent$.subscribe(s), 'key is deprecated, use keyEvent$')
     }
 
