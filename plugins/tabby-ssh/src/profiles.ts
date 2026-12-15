@@ -12,6 +12,7 @@ import { migrateStoredAlgorithmLists } from './algorithmPreferences'
 export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> {
     id = 'ssh'
     name = 'SSH'
+    newProfileTitle = _('New SSH Connection')
     settingsComponent = SSHProfileSettingsComponent
     configDefaults = {
         options: {

@@ -8,6 +8,7 @@ import { ShellProvider, Shell, SessionOptions, LocalProfile } from './api'
 export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     id = 'local'
     name = _('Local terminal')
+    newProfileTitle = _('New Local Terminal')
     settingsComponent = LocalProfileSettings
     configDefaults = {
         options: {

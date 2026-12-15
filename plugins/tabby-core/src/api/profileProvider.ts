@@ -84,6 +84,8 @@ export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileP
 export abstract class ProfileProvider<P extends Profile> {
     id: string
     name: string
+    /** Title of the editor for a new profile, a translation key (`New SSH Connection`) */
+    newProfileTitle?: string
     /** Solid component for this profile type's settings (may be `lazy()`) */
     settingsComponent?: Component<ProfileSettingsProps<P>>
     configDefaults: Pick<Profile, 'options'>

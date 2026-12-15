@@ -283,6 +283,8 @@ describe('profile editor', () => {
         const profile: PartialProfile<TestProfile> = { type: 'test', name: 'Mine', options: { ports: [] } }
         const ref = injector.get(ModalService).open<any, PartialProfile<TestProfile>>(EditProfileModal, { profile, profileProvider: provider })
         const slot = await until(() => document.querySelector('.profile-settings-slot .test-settings'), 'settings slot')
+        // Unsaved, so titled by its type rather than its name
+        expect(document.querySelector('.tabby-modal-title')?.textContent?.trim()).toBe('New Test profile')
         const host = slot.querySelector<HTMLInputElement>('.host')!
         expect(host.value).toBe('default-host')
         host.value = 'example.com'
@@ -294,7 +296,6 @@ describe('profile editor', () => {
         name.value = 'Renamed'
         name.dispatchEvent(new InputEvent('input', { bubbles: true }))
         flush()
-        expect(document.querySelector('.tabby-modal-title')?.textContent).toBe('Renamed')
 
         document.querySelector<HTMLButtonElement>('[data-testid="save-profile"]')!.click()
         const result = await ref.result
