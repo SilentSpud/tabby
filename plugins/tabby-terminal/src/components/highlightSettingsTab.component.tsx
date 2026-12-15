@@ -5,6 +5,7 @@ import {
     TranslateService, buttonVariants, cn, moveItemInArray, useService, useTranslate,
 } from 'tabby-core'
 import { ToggleLine } from './settingsForm'
+import './highlightSettingsTab.component.css'
 import { HighlightRule, compileRule } from '../features/highlight/rules'
 import { HighlightRulesService } from '../services/highlightRules.service'
 import { HIGHLIGHT_RULES_FILE, RulesDocumentError, mergeRules, parseRulesDocument, serializeRules } from '../features/highlight/storage'
@@ -19,6 +20,85 @@ export const EXAMPLE_RULES: HighlightRule[] = [
     { pattern: '\\bINFO\\b', regex: true, caseSensitive: true, foreground: '#29b6f6' },
     { pattern: '\\bDEBUG\\b', regex: true, caseSensitive: true, foreground: '#9e9e9e' },
 ]
+
+interface RuleStyle {
+    foreground?: string|null
+    background?: string|null
+}
+
+/** Text and background colour, each switched on by its checkbox */
+function StyleControls (props: { style: RuleStyle, update: (fn: (style: RuleStyle) => void) => void }): JSX.Element {
+    const t = useTranslate()
+    const swatch = (key: 'foreground'|'background', icon: string, label: string, initial: string) =>
+        <span class='tw:flex tw:items-center tw:gap-1.5' title={label}>
+            <Checkbox
+                aria-label={label}
+                checked={!!props.style[key]}
+                onChange={v => props.update(s => { s[key] = v ? initial : null })}
+            />
+            <i class={`nf nf-fw ${icon}`} aria-hidden='true' />
+            <Show when={props.style[key]} fallback={<span class='highlight-swatch-off' />}>
+                {color => <ColorPicker value={color()} hint={label} onChange={v => props.update(s => { s[key] = v })} />}
+            </Show>
+        </span>
+    return <InputGroupText class='highlight-style tw:gap-3'>
+        {swatch('foreground', 'nf-fa-font', t('Text color'), '#ffffff')}
+        {swatch('background', 'nf-fa-fill_drip', t('Background color'), '#c62828')}
+    </InputGroupText>
+}
+
+interface RuleActionsProps {
+    profiles: PartialProfile<Profile>[]
+    selected: string[]
+    profileLabel: (p: PartialProfile<Profile>) => string
+    onAllProfiles: () => void
+    onToggleProfile: (id: string) => void
+    first: boolean
+    last: boolean
+    onMove: (delta: number) => void
+    onDelete: () => void
+}
+
+/** The profile filter, reordering and delete buttons at the end of a rule's row */
+function RuleActions (props: RuleActionsProps): JSX.Element {
+    const t = useTranslate()
+    return <>
+        <Dropdown placement='bottom-end'>
+            <Dropdown.Toggle
+                class={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), !!props.selected.length && 'tw:text-info')}
+                title={props.selected.length ? t('Only some profiles') : t('All profiles')}
+                aria-label={t('Profiles')}
+            >
+                <i class='nf nf-fw nf-fa-filter' />
+            </Dropdown.Toggle>
+            <Dropdown.Menu class='highlight-rule-profiles'>
+                <Dropdown.Item active={!props.selected.length} onSelect={() => props.onAllProfiles()}>
+                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !props.selected.length }]} />
+                    <span>{t('All profiles')}</span>
+                </Dropdown.Item>
+                <For each={props.profiles}>{profile =>
+                    <Dropdown.Item
+                        active={props.selected.includes(profile.id!)}
+                        keepOpen
+                        onSelect={() => props.onToggleProfile(profile.id!)}
+                    >
+                        <i class={['nf', 'nf-fw', { 'nf-fa-check': props.selected.includes(profile.id!) }]} />
+                        <span>{props.profileLabel(profile)}</span>
+                    </Dropdown.Item>
+                }</For>
+            </Dropdown.Menu>
+        </Dropdown>
+        <Button variant='ghost' size='icon-sm' title={t('Move up')} aria-label={t('Move up')} disabled={props.first} onClick={() => props.onMove(-1)}>
+            <i class='nf nf-fw nf-fa-arrow_up' />
+        </Button>
+        <Button variant='ghost' size='icon-sm' title={t('Move down')} aria-label={t('Move down')} disabled={props.last} onClick={() => props.onMove(1)}>
+            <i class='nf nf-fw nf-fa-arrow_down' />
+        </Button>
+        <Button variant='ghost' size='icon-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => props.onDelete()}>
+            <i class='nf nf-fw nf-fa-trash_can' />
+        </Button>
+    </>
+}
 
 /** Settings > Highlighting: keyword rules coloured in terminal output */
 export function HighlightSettingsTab (): JSX.Element {
@@ -205,7 +285,7 @@ export function HighlightSettingsTab (): JSX.Element {
 
         <For each={rules()} keyed={false}>{(rule, index) =>
             <div class='highlight-rule tw:mb-2'>
-                <InputGroup>
+                <InputGroup class='highlight-row tw:min-h-8 tw:[&>*]:h-8'>
                     <InputGroupText class='tw:gap-3'>
                         <Checkbox
                             aria-label={t('Select for export')}
@@ -219,7 +299,7 @@ export function HighlightSettingsTab (): JSX.Element {
                         />
                     </InputGroupText>
                     <Input
-                        class={cn('tw:font-mono', !!problem(rule()) && 'tw:border-destructive')}
+                        class={cn('highlight-pattern tw:font-mono', !!problem(rule()) && 'tw:border-destructive')}
                         type='text'
                         placeholder={rule().regex ? t('Regular expression') : t('Text')}
                         aria-label={t('Pattern')}
@@ -229,33 +309,8 @@ export function HighlightSettingsTab (): JSX.Element {
                             updateRule(index, r => { r.pattern = value })
                         }}
                     />
-                    <InputGroupText class='tw:gap-2'>
-                        <Checkbox
-                            text={t('Text')}
-                            checked={!!rule().foreground}
-                            onChange={v => updateRule(index, r => { r.foreground = v ? '#ffffff' : null })}
-                        />
-                        <Show when={rule().foreground}>
-                            <ColorPicker
-                                value={rule().foreground!}
-                                hint={t('Text color')}
-                                onChange={v => updateRule(index, r => { r.foreground = v })}
-                            />
-                        </Show>
-                        <Checkbox
-                            text={t('Background')}
-                            checked={!!rule().background}
-                            onChange={v => updateRule(index, r => { r.background = v ? '#c62828' : null })}
-                        />
-                        <Show when={rule().background}>
-                            <ColorPicker
-                                value={rule().background!}
-                                hint={t('Background color')}
-                                onChange={v => updateRule(index, r => { r.background = v })}
-                            />
-                        </Show>
-                    </InputGroupText>
-                    <InputGroupText class='tw:p-0 tw:border-0'>
+                    <StyleControls style={rule()} update={fn => updateRule(index, fn)} />
+                    <InputGroupText class='tw:gap-0 tw:px-0.5'>
                         <Dropdown placement='bottom-end'>
                             <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })} title={t('Options')} aria-label={t('Options')}>
                                 <i class='nf nf-fw nf-fa-gear' />
@@ -275,54 +330,17 @@ export function HighlightSettingsTab (): JSX.Element {
                                 </Dropdown.Item>
                             </Dropdown.Menu>
                         </Dropdown>
-                        <Dropdown placement='bottom-end'>
-                            <Dropdown.Toggle
-                                class={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), !!rule().profiles?.length && 'tw:text-info')}
-                                title={rule().profiles?.length ? t('Only some profiles') : t('All profiles')}
-                                aria-label={t('Profiles')}
-                            >
-                                <i class='nf nf-fw nf-fa-filter' />
-                            </Dropdown.Toggle>
-                            <Dropdown.Menu class='highlight-rule-profiles'>
-                                <Dropdown.Item active={!rule().profiles?.length} onSelect={() => updateRule(index, r => { r.profiles = [] })}>
-                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !rule().profiles?.length }]} />
-                                    <span>{t('All profiles')}</span>
-                                </Dropdown.Item>
-                                <For each={profiles()}>{profile =>
-                                    <Dropdown.Item
-                                        active={!!rule().profiles?.includes(profile.id!)}
-                                        keepOpen
-                                        onSelect={() => toggleProfile(index, profile.id!)}
-                                    >
-                                        <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().profiles?.includes(profile.id!) }]} />
-                                        <span>{profileLabel(profile)}</span>
-                                    </Dropdown.Item>
-                                }</For>
-                            </Dropdown.Menu>
-                        </Dropdown>
-                        <Button
-                            variant='ghost'
-                            size='icon-sm'
-                            title={t('Move up')}
-                            aria-label={t('Move up')}
-                            disabled={index === 0}
-                            onClick={() => moveRule(index, -1)}
-                        >
-                            <i class='nf nf-fw nf-fa-arrow_up' />
-                        </Button>
-                        <Button
-                            variant='ghost'
-                            size='icon-sm'
-                            title={t('Move down')}
-                            aria-label={t('Move down')}
-                            disabled={index === rules().length - 1}
-                            onClick={() => moveRule(index, 1)}
-                        >
-                            <i class='nf nf-fw nf-fa-arrow_down' />
-                        </Button>
-                        <Button variant='ghost' size='icon-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => deleteRule(index)}>
-                            <i class='nf nf-fw nf-fa-trash_can' />
-                        </Button>
+                        <RuleActions
+                            profiles={profiles()}
+                            selected={rule().profiles ?? []}
+                            profileLabel={profileLabel}
+                            onAllProfiles={() => updateRule(index, r => { r.profiles = [] })}
+                            onToggleProfile={id => toggleProfile(index, id)}
+                            first={index === 0}
+                            last={index === rules().length - 1}
+                            onMove={delta => moveRule(index, delta)}
+                            onDelete={() => deleteRule(index)}
+                        />
                     </InputGroupText>
                 </InputGroup>
                 <Show when={problem(rule())}>
