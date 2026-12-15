@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { ConfigService, Input, InputGroup, PlatformService, Textarea, ThemesService, Typeahead, inputClass, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { FormLine, RadioGroup, ToggleLine } from './settingsForm'
-import './appearanceSettingsTab.component.scss'
+import './appearanceSettingsTab.component.css'
 
 function escapeRegExp (s: string): string {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

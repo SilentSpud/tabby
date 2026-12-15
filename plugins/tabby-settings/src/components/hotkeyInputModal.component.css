@@ -1,5 +1,5 @@
 hotkey-input-modal.hotkey-input-modal {
-    // keep the header, body and footer direct flex items of .tabby-modal-content
+    /* keep the header, body and footer direct flex items of .tabby-modal-content */
     display: contents;
 
     .input {

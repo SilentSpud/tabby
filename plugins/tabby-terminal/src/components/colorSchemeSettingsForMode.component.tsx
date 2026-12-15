@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Badge, Button, ColorPicker, ConfigService, deepEqual, Input, InputGroup, InputGroupText, Label, List, ListItem, PlatformService, Separator, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { useStockColorSchemes } from './colorSchemeSelector.component'
-import './colorSchemeSettingsForMode.component.scss'
+import './colorSchemeSettingsForMode.component.css'
 
 export type ColorSchemeConfigKey = 'colorScheme' | 'lightColorScheme'
 

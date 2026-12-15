@@ -2,7 +2,7 @@
 import { Show } from 'solid-js'
 import { Button, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, autofocus, useActiveModal, useTranslate } from 'tabby-core'
 
-import './pasteGroupModal.component.scss'
+import './pasteGroupModal.component.css'
 
 /** What the user chose to do about a folder of the same name already there. */
 export type PasteResolution = 'suffix' | 'merge'

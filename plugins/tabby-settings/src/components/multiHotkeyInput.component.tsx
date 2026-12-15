@@ -3,7 +3,7 @@ import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { ModalService, useService, useTranslate, type Hotkey } from 'tabby-core'
 import { HotkeyInputModal } from './hotkeyInputModal.component'
-import './multiHotkeyInput.component.scss'
+import './multiHotkeyInput.component.css'
 
 const Host = dynamic(() => 'multi-hotkey-input')
 

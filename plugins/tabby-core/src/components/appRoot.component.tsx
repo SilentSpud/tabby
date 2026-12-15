@@ -30,7 +30,7 @@ import { SideTabResizer } from './sideTabResizer.component'
 import { parseSideTabWidth } from './sideTabWidth'
 import transfersIcon from '../icons/transfers.svg?raw'
 import giftIcon from '../icons/gift.svg?raw'
-import './appRoot.component.scss'
+import './appRoot.component.css'
 
 /** A toolbar button: a [[Command]] shown in the tab bar's left or right button group */
 function ToolbarButton (props: { command: Command }): JSX.Element {

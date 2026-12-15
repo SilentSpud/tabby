@@ -1,38 +1,38 @@
-// Carried by the template's root class, never by `:host`: the SCSS of a
-// third-party plugin is injected as plain global CSS, where `:host` has no
-// effect at all — no error, no warning, the style is simply ignored (piège #14).
-//
-// Every colour is an rgba of white or black so the page stays legible on
-// Tabby's light themes as well as its dark ones, without having to detect which
-// one is active. Same approach as the other plugin's settings page, which this
-// layout is modelled on.
+/* Carried by the template's root class, never by `:host`: the SCSS of a
+   third-party plugin is injected as plain global CSS, where `:host` has no
+   effect at all — no error, no warning, the style is simply ignored (piège #14).
+
+   Every colour is an rgba of white or black so the page stays legible on
+   Tabby's light themes as well as its dark ones, without having to detect which
+   one is active. Same approach as the other plugin's settings page, which this
+   layout is modelled on. */
 .sidebar-plus-settings {
-    // The page measures itself, not the window: the cards go to two columns
-    // when the PAGE is wide enough, which also covers a settings tab split
-    // next to a terminal in a wide window.
+    /* The page measures itself, not the window: the cards go to two columns
+       when the PAGE is wide enough, which also covers a settings tab split
+       next to a terminal in a wide window. */
     container-type: inline-size;
 
-    // Same two values as the vault's `.machine-badge`, deliberately: the two
-    // plugins share one settings panel, so their page headers have to read as
-    // one design rather than two. Restated here rather than shared — the file
-    // is global CSS and a class borrowed across plugins would couple them.
+    /* Same two values as the vault's `.machine-badge`, deliberately: the two
+       plugins share one settings panel, so their page headers have to read as
+       one design rather than two. Restated here rather than shared — the file
+       is global CSS and a class borrowed across plugins would couple them. */
     .sidebar-plus-settings-subtitle {
         font-size: 0.8em;
         opacity: 0.7;
     }
 
-    // The tab strip's styling lives in settingsNav.scss (piège #56).
+    /* The tab strip's styling lives in settingsNav.css (piège #56). */
 
-    // A block whose host support is gone: the row stays readable but says
-    // plainly that the choice is not the user's any more.
+    /* A block whose host support is gone: the row stays readable but says
+       plainly that the choice is not the user's any more. */
     .description.feature-warning {
         color: rgba(255, 193, 87, 0.95);
     }
 
-    // The (i) beside a label. Carries the long explanation as a `title`, which
-    // keeps the visible description to the one or two lines the page is meant
-    // to hold. Deliberately dim until hovered: it must be findable without
-    // competing with the label it sits next to.
+    /* The (i) beside a label. Carries the long explanation as a `title`, which
+       keeps the visible description to the one or two lines the page is meant
+       to hold. Deliberately dim until hovered: it must be findable without
+       competing with the label it sits next to. */
     .info-hint {
         margin-left: 0.35rem;
         font-size: 0.85em;
@@ -45,8 +45,8 @@
         }
     }
 
-    // The intro sentence on the left, the layout switch on the right; the
-    // switch drops under the sentence when the page is narrow.
+    /* The intro sentence on the left, the layout switch on the right; the
+       switch drops under the sentence when the page is narrow. */
     .feature-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -64,14 +64,14 @@
     .feature-layout-switch button {
         white-space: nowrap;
 
-        // The icon keeps its distance from the label: the spacing is part of
-        // the button here, not of the markup.
+        /* The icon keeps its distance from the label: the spacing is part of
+           the button here, not of the markup. */
         i.nf {
             margin-right: 0.4rem;
         }
     }
 
-    // One category of the grouped layout: a small title over its own grid.
+    /* One category of the grouped layout: a small title over its own grid. */
     .feature-group {
         margin-bottom: 1.5rem;
     }
@@ -88,9 +88,9 @@
         opacity: 0.65;
     }
 
-    // One column, then two once the page has room for two cards side by side
-    // with their controls. Rows align on their top: a card is as tall as its
-    // own options, never stretched to match its neighbour.
+    /* One column, then two once the page has room for two cards side by side
+       with their controls. Rows align on their top: a card is as tall as its
+       own options, never stretched to match its neighbour. */
     .feature-grid {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -98,9 +98,9 @@
         align-items: start;
     }
 
-    // One feature: its switch as the header, its own settings under it. The
-    // frame is what ties the options to their switch now, where an indented
-    // rule down the left used to.
+    /* One feature: its switch as the header, its own settings under it. The
+       frame is what ties the options to their switch now, where an indented
+       rule down the left used to. */
     .feature-card {
         min-width: 0;
         border: 1px solid rgba(128, 128, 128, 0.28);
@@ -109,8 +109,8 @@
         padding: 0.15rem 1rem;
         transition: border-color 0.15s ease, background 0.15s ease;
 
-        // A switched-off feature recedes, but stays fully readable: the card
-        // is still where it gets switched back on.
+        /* A switched-off feature recedes, but stays fully readable: the card
+           is still where it gets switched back on. */
         &.off {
             background: transparent;
             border-color: rgba(128, 128, 128, 0.18);
@@ -157,8 +157,8 @@
         }
     }
 
-    // The switch that governs a whole feature. Set apart from its options so
-    // the hierarchy is visible rather than merely implied.
+    /* The switch that governs a whole feature. Set apart from its options so
+       the hierarchy is visible rather than merely implied. */
     .form-line.block-switch {
         .header .title {
             font-weight: 600;
@@ -182,9 +182,9 @@
         }
     }
 
-    // One settings row: its label and explanation on the left, the control on
-    // the right. Groups each setting visually and keeps the editable fields off
-    // the page background.
+    /* One settings row: its label and explanation on the left, the control on
+       the right. Groups each setting visually and keeps the editable fields off
+       the page background. */
     .form-line {
         display: flex;
         align-items: center;
@@ -211,8 +211,8 @@
             margin-top: 0.15rem;
         }
 
-        // The control side never collapses under a long description, and never
-        // stretches across the row either.
+        /* The control side never collapses under a long description, and never
+           stretches across the row either. */
         .control {
             flex: 0 0 auto;
             display: flex;
@@ -220,18 +220,18 @@
             gap: 0.5rem;
         }
 
-        // A button sizes to its own label, always. Squeezed between a field and
-        // the edge of the row it would wrap its text onto a second line, which
-        // reads as a broken control rather than a narrow one.
+        /* A button sizes to its own label, always. Squeezed between a field and
+           the edge of the row it would wrap its text onto a second line, which
+           reads as a broken control rather than a narrow one. */
         .control > button:not([role='switch']) {
             flex: 0 0 auto;
             white-space: nowrap;
         }
     }
 
-    // Side by side does not fit every setting: a path field plus two buttons
-    // leaves the field a few characters wide, and the text becomes unreadable.
-    // This variant puts the control under its own label, across the full width.
+    /* Side by side does not fit every setting: a path field plus two buttons
+       leaves the field a few characters wide, and the text becomes unreadable.
+       This variant puts the control under its own label, across the full width. */
     .form-line.stacked {
         display: block;
 
@@ -241,15 +241,15 @@
             width: 100%;
         }
 
-        // The field takes what the buttons leave, rather than the reverse.
+        /* The field takes what the buttons leave, rather than the reverse. */
         .settings-field {
             flex: 1 1 auto;
             min-width: 0;
         }
     }
 
-    // A section is a title plus its rows; the spacing separates sections
-    // without needing a rule between them.
+    /* A section is a title plus its rows; the spacing separates sections
+       without needing a rule between them. */
     .settings-section {
         margin-bottom: 1.5rem;
 
@@ -264,9 +264,9 @@
         }
     }
 
-    // The snippet library. Not built out of .form-line: a row here is a stored
-    // object with its own command and actions, not a setting with a control on
-    // the right.
+    /* The snippet library. Not built out of .form-line: a row here is a stored
+       object with its own command and actions, not a setting with a control on
+       the right. */
     .snippet-item {
         border: 1px solid rgba(128, 128, 128, 0.22);
         border-radius: 0.3rem;
@@ -283,7 +283,7 @@
             font-weight: 500;
         }
 
-        // States what a deletion would take away, before it is clicked.
+        /* States what a deletion would take away, before it is clicked. */
         .snippet-item-uses {
             font-size: 0.78em;
             opacity: 0.6;
@@ -299,8 +299,8 @@
             gap: 0.4rem;
         }
 
-        // Monospace and pre-wrapped: a command is read for its exact spacing,
-        // and a long one wraps rather than scrolling the page sideways.
+        /* Monospace and pre-wrapped: a command is read for its exact spacing,
+           and a long one wraps rather than scrolling the page sideways. */
         .snippet-item-command {
             margin: 0.5rem 0 0;
             padding: 0.4rem 0.5rem;
@@ -319,9 +319,9 @@
             gap: 0.3rem;
         }
 
-        // What each command will ask a profile for. The required ones are
-        // marked rather than coloured on their own: a lone colour states
-        // nothing without a legend.
+        /* What each command will ask a profile for. The required ones are
+           marked rather than coloured on their own: a lone colour states
+           nothing without a legend. */
         .snippet-var-chip {
             padding: 0.05rem 0.35rem;
             border-radius: 0.6rem;
@@ -368,7 +368,7 @@
         }
     }
 
-    // Kept narrow: a number of seconds needs three characters, not a full row.
+    /* Kept narrow: a number of seconds needs three characters, not a full row. */
     input.settings-field[type='number'] {
         width: 6rem;
     }

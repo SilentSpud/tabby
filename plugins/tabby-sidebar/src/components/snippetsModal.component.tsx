@@ -1,4 +1,4 @@
-import './snippetsModal.component.scss'
+import './snippetsModal.component.css'
 import { createSignal, For, Show } from 'solid-js'
 import { Button, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, cn, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { SidebarSnippet } from '../configProvider'

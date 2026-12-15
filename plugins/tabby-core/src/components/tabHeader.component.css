@@ -1,5 +1,3 @@
-$tabs-height: 38px;
-
 tab-header {
     position: relative;
     cursor: pointer;
@@ -9,7 +7,7 @@ tab-header {
 
     flex: 1000 1 200px;
     width: 200px;
-    // flex-basis and width are also set through animation on AppRoot
+    /* flex-basis and width are also set through animation on AppRoot */
 
     padding: 0 10px;
 
@@ -26,10 +24,10 @@ tab-header {
 
     &.vertical {
       flex: none;
-      height: $tabs-height;
+      height: 38px;
     }
 
-    // Entering tabs grow from nothing (was the Angular `animateTab` trigger)
+    /* Entering tabs grow from nothing (was the Angular `animateTab` trigger) */
     &.animate-enter {
         animation: tab-header-enter 250ms ease-out;
     }
@@ -88,7 +86,7 @@ tab-header {
         top: 2px;
         right: 3px;
         opacity: 0;
-        // Hidden buttons must not catch clicks meant for the tab itself
+        /* Hidden buttons must not catch clicks meant for the tab itself */
         pointer-events: none;
 
         button {
@@ -100,11 +98,11 @@ tab-header {
             background: transparent;
             -webkit-app-region: no-drag;
 
-            $button-size: 26px;
-            width: $button-size;
-            height: $button-size;
-            border-radius: calc($button-size / 6);
-            line-height: $button-size;
+            --button-size: 26px;
+            width: var(--button-size);
+            height: var(--button-size);
+            border-radius: calc(var(--button-size) / 6);
+            line-height: var(--button-size);
             align-self: center;
 
             text-align: center;

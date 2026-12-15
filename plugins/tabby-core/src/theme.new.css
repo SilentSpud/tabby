@@ -1,4 +1,4 @@
-// The built-in theme: app chrome colored from the --theme-* variables ThemesService sets
+/* The built-in theme: app chrome colored from the --theme-* variables ThemesService sets */
 app-root {
     background: transparent;
 
@@ -108,8 +108,8 @@ window-controls {
     }
 }
 
-// Tint plain icon SVGs in list rows, but not a profile's own SVG icon: it sets its colours on
-// its elements (or relies on fill inheritance), and any CSS fill here would override them
+/* Tint plain icon SVGs in list rows, but not a profile's own SVG icon: it sets its colours on
+   its elements (or relies on fill inheritance), and any CSS fill here would override them */
 .tabby-list-item svg:not(profile-icon svg) {
     fill: var(--theme-fg);
     fill-opacity: 0.75;

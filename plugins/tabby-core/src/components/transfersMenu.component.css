@@ -1,5 +1,5 @@
-// transfersMenu.component.scss with `:host` replaced by the root class
-// (the Angular component still uses the original file).
+/* transfersMenu.component.scss with `:host` replaced by the root class
+   (the Angular component still uses the original file). */
 .transfers-menu {
     min-width: 300px;
     max-height: 80vh;

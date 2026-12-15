@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js'
 import { Alert, Button, Input, InputGroup, List, LocaleService, autofocus, listItemClass, dropZone, formatDate, formatFileSize, useService, useTranslate } from 'tabby-core'
 import timesIcon from '../../../tabby-core/src/icons/times.svg?raw'
 import type { SFTPPanelComponent } from './sftpPanel.component'
-import './sftpPanel.component.scss'
+import './sftpPanel.component.css'
 import { CWD_DETECTION_HELP_URL } from '../config'
 
 export interface SFTPPanelViewProps {

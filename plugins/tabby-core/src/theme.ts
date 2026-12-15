@@ -1,7 +1,7 @@
 import { _ } from './ui/i18n'
 import { Injectable } from './di'
 import { Theme } from './api/theme'
-import newThemeCss from './theme.new.scss?inline'
+import newThemeCss from './theme.new.css?inline'
 
 /** @hidden */
 @Injectable({ providedIn: 'root' })

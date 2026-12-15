@@ -2,7 +2,7 @@ import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { AppService, Button, SplitTabComponent, draggable, useService, useTranslate } from 'tabby-core'
 import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
-import './terminalToolbar.component.scss'
+import './terminalToolbar.component.css'
 
 export interface TerminalToolbarProps {
     tab: BaseTerminalTabComponent<any>

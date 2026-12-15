@@ -8,7 +8,7 @@ import { HomeBaseService } from '../services/homeBase.service'
 import { CommandService } from '../services/commands.service'
 import { Command, CommandLocation } from '../api/commands'
 import '../ui/elements'
-import './startPage.component.scss'
+import './startPage.component.css'
 
 /**
  * Port of `<start-page>`: shown in place of the tab content while no tab is

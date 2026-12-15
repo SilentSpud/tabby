@@ -14,23 +14,21 @@
     --tabs-height: calc(38px * var(--spaciness));
     --side-tab-width: calc(200px * var(--spaciness));
 
-    $tab-border-radius: 4px;
-
-    // Fill the remaining height of :host instead of forcing 100%, so a rendered
-    // title-bar (e.g. thin frame with left/right tabs) is subtracted from the
-    // content height rather than pushing it below the window edge.
+    /* Fill the remaining height of :host instead of forcing 100%, so a rendered
+       title-bar (e.g. thin frame with left/right tabs) is subtracted from the
+       content height rather than pushing it below the window edge. */
     > .window {
         flex: 1 1 0;
         min-height: 0;
     }
 
-    // Scoped with child combinators: Angular's view encapsulation used to keep
-    // these rules away from `.content` elements inside tab views (terminal toolbar).
+    /* Scoped with child combinators: Angular's view encapsulation used to keep
+       these rules away from `.content` elements inside tab views (terminal toolbar). */
     .content.main, .content.main > .content {
         width: 100%;
         flex: 1 1 0;
         min-height: 0;
-        // Beside the sidebar, let the tab bar shrink instead of pushing the window buttons out
+        /* Beside the sidebar, let the tab bar shrink instead of pushing the window buttons out */
         min-width: 0;
         display: flex;
         flex-direction: column-reverse;
@@ -50,7 +48,7 @@
 
     .content.tabs-on-left > .tab-bar, .content.tabs-on-right > .tab-bar {
         height: 100%;
-        // Keeps room for the tab content in narrow windows; sideTabWidth.ts mirrors this cap
+        /* Keeps room for the tab content in narrow windows; sideTabWidth.ts mirrors this cap */
         width: min(var(--side-tab-width), max(50%, calc(100% - 120px)));
         overflow-y: auto;
         overflow-x: hidden;
@@ -81,7 +79,7 @@
         }
     }
 
-    // On the bar's inner edge, so it never meets a sidebar's own handle on the outer edge
+    /* On the bar's inner edge, so it never meets a sidebar's own handle on the outer edge */
     .content.main > .tab-bar-resize-handle {
         flex: 0 0 6px;
         margin: 0 -3px;
@@ -111,7 +109,7 @@
 
     .content.tabs-on-right > .tab-bar {
         .tabs {
-            // Account for WCO on Windows.
+            /* Account for WCO on Windows. */
             padding-top: 36px;
         }
     }
@@ -154,7 +152,7 @@
             flex: 1 0 1%;
 
             .tabs-on-top & {
-                margin-top: 2px; // for window resizing
+                margin-top: 2px; /* for window resizing */
             }
 
             &.drag {
@@ -162,9 +160,9 @@
             }
 
             &.persistent {
-                // A drag handle of 2 x 36px squares. It was 138px to leave room for the
-                // Windows Controls Overlay; Tauri has none and the window buttons are real
-                // elements next to it, so 138px only pushed them out of narrow windows.
+                /* A drag handle of 2 x 36px squares. It was 138px to leave room for the
+                   Windows Controls Overlay; Tauri has none and the window buttons are real
+                   elements next to it, so 138px only pushed them out of narrow windows. */
                 min-width: 72px;
             }
         }

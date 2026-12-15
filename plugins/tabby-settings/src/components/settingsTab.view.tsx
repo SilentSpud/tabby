@@ -10,7 +10,7 @@ import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
 import { FormLine, SettingsHeading, numberValue } from './settingsForm'
 import { LinkConfirmationSettings } from './linkConfirmationSettings.component'
-import './settingsTab.component.scss'
+import './settingsTab.component.css'
 
 /** Renders a provider's page (was `SettingsTabBodyComponent` + `ComponentFactoryResolver`) */
 export function SettingsTabBody (props: { provider: SettingsTabProvider }): JSX.Element {

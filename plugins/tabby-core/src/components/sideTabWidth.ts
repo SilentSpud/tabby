@@ -7,7 +7,7 @@ export const SIDE_TAB_MIN_CONTENT_WIDTH = 120
 export const SIDE_TAB_KEY_STEP = 10
 export const SIDE_TAB_KEY_STEP_LARGE = 50
 
-/** The widest the bar may be in a container `available` px wide; mirrors the `min()` in appRoot.component.scss */
+/** The widest the bar may be in a container `available` px wide; mirrors the `min()` in appRoot.component.css */
 export function maxSideTabWidth (available: number): number {
     const room = Math.max(available / 2, available - SIDE_TAB_MIN_CONTENT_WIDTH)
     return Math.max(SIDE_TAB_MIN_WIDTH, Math.min(SIDE_TAB_MAX_WIDTH, room))

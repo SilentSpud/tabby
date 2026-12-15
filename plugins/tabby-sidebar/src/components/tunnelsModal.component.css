@@ -1,8 +1,8 @@
-// Scoped under one class rather than styling the modal body at large: this
-// stylesheet is injected as plain global CSS like every other one in this
-// plugin (side-effect import), so a bare body rule would reach every
-// modal Tabby opens. Same reason `:host` is absent — it does nothing here
-// (piège #14).
+/* Scoped under one class rather than styling the modal body at large: this
+   stylesheet is injected as plain global CSS like every other one in this
+   plugin (side-effect import), so a bare body rule would reach every
+   modal Tabby opens. Same reason `:host` is absent — it does nothing here
+   (piège #14). */
 .tunnels-modal {
     .tunnel-row {
         display: flex;
@@ -18,8 +18,8 @@
             background-color: var(--theme-secondary);
         }
 
-        // Marks which row the form below is currently editing — without it
-        // the form silently overwrites a row the user can no longer identify.
+        /* Marks which row the form below is currently editing — without it
+           the form silently overwrites a row the user can no longer identify. */
         &.editing {
             background-color: var(--theme-secondary);
             box-shadow: inset 2px 0 0 var(--theme-primary);
@@ -35,9 +35,9 @@
                 color: var(--theme-primary);
             }
 
-            // Kept in place rather than removed outright: a button that
-            // simply vanishes reads as a bug, a padlock states why it is
-            // unavailable.
+            /* Kept in place rather than removed outright: a button that
+               simply vanishes reads as a bug, a padlock states why it is
+               unavailable. */
             &.disabled {
                 cursor: default;
                 opacity: .35;

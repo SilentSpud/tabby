@@ -2083,7 +2083,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * The folder row under the pointer, from one hit test.
      *
      * Not `document.elementFromPoint`, which answers with the topmost element
-     * only. The drop-zone overlays defined in the scss cover the lower half of
+     * only. The drop-zone overlays defined in the CSS cover the lower half of
      * a row and would answer instead of the row itself. `rowUnderPointer()`
      * walks the whole stack under the point, so the row beneath an overlay is
      * still found. Measuring every rendered row on each mousemove, as before,

@@ -30,8 +30,8 @@ window-controls > button {
         box-shadow: none;
     }
 
-    // Windows 11's own. `.hover` and `.pressed` come from the host where it takes the mouse
-    // (`HostWindowService.windowButtonState$`)
+    /* Windows 11's own. `.hover` and `.pressed` come from the host where it takes the mouse
+       (`HostWindowService.windowButtonState$`) */
     &:hover, &.hover {
         background: color-mix(in srgb, currentColor 10%, transparent) !important;
     }

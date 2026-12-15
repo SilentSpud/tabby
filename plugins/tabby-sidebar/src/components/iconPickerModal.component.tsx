@@ -1,4 +1,4 @@
-import './iconPickerModal.component.scss'
+import './iconPickerModal.component.css'
 import { createSignal, For, Show } from 'solid-js'
 import { Button, ConfigService, ContextMenuItem, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, PartialProfile, PointContextMenu, PartialProfileGroup, Profile, ProfileGroup, ProfilesService, Separator, Textarea, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { loadIconEntries, PickerIcon } from '../icons'

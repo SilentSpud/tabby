@@ -2,7 +2,7 @@ import { onSettled } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { BaseTabComponent } from './baseTab.component'
 import '../ui/elements'
-import './tabBody.component.scss'
+import './tabBody.component.css'
 
 export interface TabBodyProps {
     tab: BaseTabComponent

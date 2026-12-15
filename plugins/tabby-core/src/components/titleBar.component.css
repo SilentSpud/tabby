@@ -1,7 +1,6 @@
-$titlebar-height: 30px;
-
 title-bar {
-    flex: 0 0 max($titlebar-height, env(titlebar-area-height, $titlebar-height));
+    --titlebar-height: max(30px, env(titlebar-area-height, 30px));
+    flex: 0 0 var(--titlebar-height);
     display: flex;
     background: var(--theme-bg-more-2);
     color: var(--theme-fg);
@@ -9,7 +8,7 @@ title-bar {
     .title {
         flex: auto;
         padding-left: 15px;
-        line-height: max($titlebar-height, env(titlebar-area-height, $titlebar-height));
+        line-height: var(--titlebar-height);
         -webkit-app-region: drag;
         color: var(--theme-fg);
     }

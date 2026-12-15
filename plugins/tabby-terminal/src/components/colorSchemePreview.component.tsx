@@ -1,7 +1,7 @@
 import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { ConfigService, TerminalColorScheme, getCSSFontFamily, useService } from 'tabby-core'
-import './colorSchemePreview.component.scss'
+import './colorSchemePreview.component.css'
 
 export interface ColorSchemePreviewProps {
     scheme: TerminalColorScheme

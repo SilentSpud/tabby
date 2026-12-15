@@ -1,4 +1,4 @@
-// Root element of BaseTerminalTabView (was the Angular host, `:host`)
+/* Root element of BaseTerminalTabView (was the Angular host, `:host`) */
 .terminal-tab {
     flex: auto;
     display: flex;
@@ -15,12 +15,12 @@
         margin: calc(max(0px, 30px * var(--spaciness) - 15px));
         transition: opacity ease-out 0.25s;
         opacity: 0;
-        // The upstream `div[style]:last-child { background: black }` rule is gone: with
-        // Angular's view encapsulation it never reached xterm's DOM, without it the DOM
-        // renderer's rows turned black instead of the theme background.
+        /* The upstream `div[style]:last-child { background: black }` rule is gone: with
+           Angular's view encapsulation it never reached xterm's DOM, without it the DOM
+           renderer's rows turned black instead of the theme background. */
     }
 
-    $toolbarHeight: 40px;
+    --toolbar-height: 40px;
 
     > .terminal-toolbar {
         position: absolute;
@@ -33,7 +33,7 @@
         will-change: transform;
         transform: translate(0, -100px);
         transition: 0.25s transform ease-out;
-        height: $toolbarHeight;
+        height: var(--toolbar-height);
     }
 
     &.toolbar-revealed, &.toolbar-pinned {
@@ -53,7 +53,7 @@
 
     &.toolbar-pinned > .terminal-tab-toolbar-spacer {
         width: 100%;
-        height: $toolbarHeight;
+        height: var(--toolbar-height);
         flex: none;
     }
 
@@ -65,14 +65,14 @@
         }
     }
 
-    // Was the Angular `toolbarSlide` animation
+    /* Was the Angular `toolbarSlide` animation */
     &.animated > .search-panel {
         animation: terminal-search-panel-in 100ms ease-out;
     }
 }
 
-// Was the Angular `panelSlide` animation, for side panels that subclasses
-// render inside BaseTerminalTabView (e.g. the SFTP panel)
+/* Was the Angular `panelSlide` animation, for side panels that subclasses
+   render inside BaseTerminalTabView (e.g. the SFTP panel) */
 .terminal-tab.animated > .terminal-panel-slide {
     animation: terminal-panel-in 100ms ease-out;
 }

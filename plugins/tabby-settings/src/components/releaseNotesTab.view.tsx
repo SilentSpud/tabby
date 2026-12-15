@@ -2,7 +2,7 @@ import { For } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { PlatformService, fastHtmlBind, formatDate, infiniteScroll, useService, type TabViewProps } from 'tabby-core'
 import type { ReleaseNotesComponent } from './releaseNotesTab.component'
-import './releaseNotesTab.component.scss'
+import './releaseNotesTab.component.css'
 
 /** View of [[ReleaseNotesComponent]] */
 export function ReleaseNotesView (props: TabViewProps<ReleaseNotesComponent>): JSX.Element {

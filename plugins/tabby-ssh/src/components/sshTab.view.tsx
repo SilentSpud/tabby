@@ -6,7 +6,7 @@ import type { SSHShellSession } from '../session/shell'
 import type { SSHMoshSession } from '../session/moshSession'
 import { SFTPPanel } from './sftpPanelHost'
 import { KeyboardInteractiveAuthPanel } from './keyboardInteractiveAuthPanel.component'
-import './sshTab.component.scss'
+import './sshTab.component.css'
 import { CWD_DETECTION_HELP_URL } from '../config'
 
 /** View of [[SSHTabComponent]]: the terminal, its toolbar, the SFTP panel and the keyboard-interactive panel */

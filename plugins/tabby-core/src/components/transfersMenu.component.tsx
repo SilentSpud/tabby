@@ -8,7 +8,7 @@ import checkIcon from '../icons/check.svg?raw'
 import downloadIcon from '../icons/download.svg?raw'
 import uploadIcon from '../icons/upload.svg?raw'
 import resumeIcon from '../icons/resume.svg?raw'
-import './transfersMenu.component.scss'
+import './transfersMenu.component.css'
 
 export interface TransfersMenuProps {
     transfers: FileTransfer[]

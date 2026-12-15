@@ -95,7 +95,7 @@ function scopeToken (fileBase) {
  * (1) Pins the root `<svg>`'s own fill so host CSS cannot repaint the artwork.
  *
  * Tabby's theme carries `.list-group-item svg { fill: var(--bs-body-color);
- * fill-opacity: .75 }` (theme.new.scss) and appRoot has more of the same. CSS
+ * fill-opacity: .75 }` (theme.new.css) and appRoot has more of the same. CSS
  * beats presentation attributes, so on the ~85% of upstream files whose root
  * carries no fill of its own, every shape that relies on inheritance was
  * repainted the theme's foreground colour — a white silhouette instead of a

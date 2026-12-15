@@ -9,7 +9,7 @@ import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { ProfileIcon } from './profileIcon'
 import { dragPreview, toCdkDragDrop } from './dragDrop'
 import { SidebarPlusTransfers } from './transfers.component.tsx'
-import './sidebarTree.component.scss'
+import './sidebarTree.component.css'
 
 type Group = PartialProfileGroup<ProfileGroup> & { collapsed?: boolean, children?: Group[], profiles?: PartialProfile<Profile>[] }
 

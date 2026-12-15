@@ -11,7 +11,7 @@ import wholeWordIcon from '../icons/whole-word.svg?raw'
 import arrowUpIcon from '../icons/arrow-up.svg?raw'
 import arrowDownIcon from '../icons/arrow-down.svg?raw'
 import closeIcon from '../icons/close.svg?raw'
-import './searchPanel.component.scss'
+import './searchPanel.component.css'
 
 const HOLD_DELAY = 400
 const REPEAT_INTERVAL = 100

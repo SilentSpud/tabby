@@ -1,4 +1,4 @@
-import './transfers.component.scss'
+import './transfers.component.css'
 import '../jsxTags'
 import { createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'

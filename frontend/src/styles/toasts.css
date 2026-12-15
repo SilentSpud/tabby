@@ -1,8 +1,8 @@
-// Ported from app/src/toastr.scss: the ngx-toastr look on solid-sonner.
-// NotificationsService gives each toast `toast toast-info` / `toast toast-error`.
+/* Ported from app/src/toastr.scss: the ngx-toastr look on solid-sonner.
+   NotificationsService gives each toast `toast toast-info` / `toast toast-error`. */
 
 [data-sonner-toaster] {
-    // sonner lays out and animates toasts (fixed width, transforms); only the look is ported
+    /* sonner lays out and animates toasts (fixed width, transforms); only the look is ported */
     --width: 300px;
     --offset: 50px;
     font-family: inherit;

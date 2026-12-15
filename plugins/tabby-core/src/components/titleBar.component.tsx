@@ -4,7 +4,7 @@ import { useService } from '../di'
 import { HostWindowService } from '../api/hostWindow'
 import { WindowControls, maximizeOnDoubleClick } from './windowControls.component'
 import '../ui/elements'
-import './titleBar.component.scss'
+import './titleBar.component.css'
 
 export interface TitleBarProps {
     /** Hide the window buttons (macOS draws its own traffic lights) */
