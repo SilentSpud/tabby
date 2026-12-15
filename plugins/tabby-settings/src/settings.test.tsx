@@ -899,6 +899,67 @@ describe('config sync', () => {
         expect(yaml.load(first.server.remote.content)).toMatchObject({ terminal: { fontSize: 30 }, appearance: { theme: 'light' } })
     })
 
+    /** A keychain in memory; `broken` makes writes fail, as a locked or missing keychain does */
+    function fakeKeychain (injector: Injector, broken = false): Map<string, string> {
+        const items = new Map<string, string>()
+        injector.get(Backend).keychain = {
+            get: async (service, account) => items.get(`${service}/${account}`) ?? null,
+            set: async (service, account, password) => {
+                if (broken) {
+                    throw new Error('locked')
+                }
+                items.set(`${service}/${account}`, password)
+            },
+            delete: async (service, account) => items.delete(`${service}/${account}`),
+        }
+        return items
+    }
+
+    it('moves the sync token from the config to the system keychain', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const items = fakeKeychain(injector)
+        const sync = injector.get(ConfigSyncService)
+        const server = mockSyncServer(injector, true, true)
+        const logged: any[] = []
+        for (const level of ['debug', 'info', 'warn', 'error', 'log']) {
+            (sync as any).logger[level] = (...args: any[]) => logged.push(...args)
+        }
+        await (sync as any).migrateToken()
+        expect(items.get('tabby-config-sync/token')).toBe('t0k')
+        expect(storedConfig().configSync.token).toBeUndefined()
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('t0k')
+        expect(sync.isEnabled()).toBe(true)
+        expect(await sync.getConfig(7)).toMatchObject({ id: 7 })
+        expect(server.calls[0].headers.Authorization).toBe('Bearer t0k')
+        expect(server.calls[0].url).not.toContain('t0k')
+        expect(JSON.stringify(logged)).not.toContain('t0k')
+
+        // Replaced and cleared from the settings
+        await sync.setToken('n3w')
+        expect(items.get('tabby-config-sync/token')).toBe('n3w')
+        expect(sync.getToken()).toBe('n3w')
+        await sync.setToken('')
+        expect(items.size).toBe(0)
+        expect(sync.getToken()).toBeNull()
+        expect(sync.isEnabled()).toBe(false)
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('n3w')
+    })
+
+    it('keeps the sync token in the config when the keychain fails', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector, true)
+        const sync = injector.get(ConfigSyncService)
+        await expect((sync as any).migrateToken()).rejects.toThrow('locked')
+        expect(storedConfig().configSync.token).toBe('t0k')
+        expect(sync.getToken()).toBe('t0k')
+
+        const errors: string[] = []
+        injector.get(NotificationsService).error = (text: string) => { errors.push(text) }
+        await sync.setToken('n3w')
+        expect(storedConfig().configSync.token).toBe('n3w')
+        expect(errors).toEqual(['The system keychain is unavailable, so the sync token is kept in the config file'])
+    })
+
     it('does not log the uploaded config', async () => {
         const injector = await boot('enableWelcomeTab: false\nconfigSync:\n  host: https://sync.example\n  token: t0k\n')
         injector.get(Backend).http = {

@@ -1076,6 +1076,7 @@
   "The session was closed": "The session was closed",
   "The synced config was changed elsewhere": "The synced config was changed elsewhere",
   "The synced config was changed elsewhere and has been downloaded": "The synced config was changed elsewhere and has been downloaded",
+  "The system keychain is unavailable, so the sync token is kept in the config file": "The system keychain is unavailable, so the sync token is kept in the config file",
   "The system releases the master passphrase only after its own check; the passphrase keeps working. Changing the passphrase turns this off.": "The system releases the master passphrase only after its own check; the passphrase keeps working. Changing the passphrase turns this off.",
   "The vault is off, so no rule can answer. Enable it in the Vault settings.": "The vault is off, so no rule can answer. Enable it in the Vault settings.",
   "The vault must be unlocked to load your configuration.": "The vault must be unlocked to load your configuration.",

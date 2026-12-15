@@ -58,6 +58,10 @@ export class ConfigSyncHTTPError extends Error {
     }
 }
 
+/** Where the system keychain keeps the sync token */
+const KEYCHAIN_SERVICE = 'tabby-config-sync'
+const KEYCHAIN_ACCOUNT = 'token'
+
 const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
 
 /** The vault's salt, IV and ciphertext only work together, so it never merges field by field */
@@ -92,6 +96,8 @@ export class ConfigSyncService {
     private queue: Promise<unknown> = Promise.resolve()
     /** The sync settings the base was made under: it holds the synced settings in plaintext, so it goes when they change */
     private baseOwner = ''
+    /** The sync token as the system keychain holds it; `configSync.token` only where the keychain can't */
+    private keychainToken: string|null = null
 
     constructor (
         log: LogService,
@@ -106,19 +112,25 @@ export class ConfigSyncService {
     ) {
         this.parts = parts ?? []
         this.logger = log.create('configSync')
-        lastValueFrom(config.ready$).then(() => {
+        lastValueFrom(config.ready$).then(async () => {
+            // Before the subscription below: taking the token out of the config is no change to sync
+            await this.migrateToken().catch(error => this.logger.warn('Could not move the sync token to the system keychain:', error))
             this.baseOwner = this.currentBaseOwner()
             this.enqueue(() => this.dropUnusableBase())
             this.autoSync()
             merge(config.changed$, ...this.parts.map(p => p.changed$)).subscribe(() => {
-                const owner = this.currentBaseOwner()
-                if (owner !== this.baseOwner) {
-                    this.baseOwner = owner
-                    this.enqueue(() => this.saveBase(null))
-                }
-                if (this.isEnabled() && this.config.store.configSync.auto) {
-                    this.upload()
-                }
+                this.enqueue(async () => {
+                    // Another window may have set or cleared it
+                    await this.refreshToken()
+                    const owner = this.currentBaseOwner()
+                    if (owner !== this.baseOwner) {
+                        this.baseOwner = owner
+                        await this.saveBase(null)
+                    }
+                    if (this.isEnabled() && this.config.store.configSync.auto) {
+                        this.upload().catch(() => null)
+                    }
+                })
             })
         })
     }
@@ -130,8 +142,74 @@ export class ConfigSyncService {
     isEnabled (): boolean {
         return this.isAvailable() &&
             !!this.config.store.configSync.host &&
-            !!this.config.store.configSync.token &&
+            !!this.getToken() &&
             !!this.config.store.configSync.configID
+    }
+
+    getToken (): string|null {
+        return this.config.store.configSync.token || this.keychainToken || null
+    }
+
+    /** Stores the token in the system keychain, or in the config where the keychain fails; empty clears it */
+    async setToken (token: string|null): Promise<void> {
+        token ||= null
+        if (this.isAvailable()) {
+            try {
+                await this.storeToken(token)
+                this.config.store.configSync.token = null
+                await this.config.save()
+                return
+            } catch (error) {
+                this.logger.error('Could not store the sync token in the system keychain:', error)
+                this.notifications.error(this.translate.instant('The system keychain is unavailable, so the sync token is kept in the config file'))
+            }
+        }
+        if (!token) {
+            // Cleared even if the keychain kept a copy: it comes back only after a restart
+            this.keychainToken = null
+        }
+        this.config.store.configSync.token = token
+        await this.config.save()
+    }
+
+    /** A token from the config, where older versions kept it, goes to the keychain; it stays if the keychain fails */
+    private async migrateToken (): Promise<void> {
+        if (!this.isAvailable()) {
+            return
+        }
+        await this.refreshToken()
+        const token = this.config.store.configSync.token
+        if (!token) {
+            return
+        }
+        await this.storeToken(token)
+        this.config.store.configSync.token = null
+        await this.config.save()
+        this.logger.info('Moved the sync token to the system keychain')
+    }
+
+    private async refreshToken (): Promise<void> {
+        if (!this.isAvailable()) {
+            return
+        }
+        try {
+            this.keychainToken = await this.backend.keychain.get(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+        } catch (error) {
+            this.logger.warn('Could not read the sync token from the system keychain:', error)
+        }
+    }
+
+    private async storeToken (token: string|null): Promise<void> {
+        if (token) {
+            await this.backend.keychain.set(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, token)
+            // Some backends accept a write and keep nothing (no Secret Service, the browser build)
+            if (await this.backend.keychain.get(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT) !== token) {
+                throw new Error('The keychain did not keep the token')
+            }
+        } else {
+            await this.backend.keychain.delete(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+        }
+        this.keychainToken = token
     }
 
     async getConfigs (): Promise<Config[]> {
@@ -549,8 +627,8 @@ export class ConfigSyncService {
     }
 
     private currentBaseOwner (): string {
-        const { host, token, configID } = this.config.store.configSync
-        return JSON.stringify([this.isEnabled(), host, token, configID, !!this.config.store.encrypted])
+        const { host, configID } = this.config.store.configSync
+        return JSON.stringify([this.isEnabled(), host, this.getToken(), configID, !!this.config.store.encrypted])
     }
 
     /** A base left by a sync since turned off or moved, or a plaintext one under a config encrypted since */
@@ -674,7 +752,7 @@ export class ConfigSyncService {
                 method,
                 url,
                 headers: {
-                    Authorization: `Bearer ${this.config.store.configSync.token}`,
+                    Authorization: `Bearer ${this.getToken()}`,
                     ...data !== undefined ? { 'Content-Type': 'application/json' } : {},
                     ...headers,
                 },
