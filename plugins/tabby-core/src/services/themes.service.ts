@@ -103,6 +103,8 @@ export class ThemesService {
         const contrastPairs: string[][] = []
 
         vars['--body-bg'] = background.string()
+        // Menus and popovers stay opaque: the acrylic behind a faded background reads as clutter in them
+        vars['--theme-popover-bg'] = more(theme.background, 0.25).string()
         if (this.findCurrentTheme().followsColorScheme) {
             // --bs-* stay for third-party themes and plugins that still ship Bootstrap
             vars['--bs-body-bg'] = theme.background
