@@ -238,7 +238,15 @@ export class HighlightRulesService {
         }
         const merged = mergeRules(this.fileRules, valid, 'exact')
         this.fileRules = merged.rules
-        this.unparsed = [...this.unparsed, ...invalid]
+        // Already there when a failed config save left the rules behind last time
+        const known = new Set(this.unparsed.map(item => JSON.stringify(item)))
+        for (const item of invalid) {
+            const key = JSON.stringify(item)
+            if (!known.has(key)) {
+                known.add(key)
+                this.unparsed.push(item)
+            }
+        }
         await this.writeFile()
 
         const check = parseRulesDocument(await this.backend!.fs.readTextFile(this.path!))
