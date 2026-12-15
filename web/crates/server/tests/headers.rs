@@ -76,6 +76,8 @@ async fn gateway_sources_are_configurable() {
     let e = env_with(&[("CSP_GATEWAY_SOURCES", "wss://gw.example.com")]).await;
     let (_, h, _) = get(&e.app, "tabby", "/login", &[]).await;
     assert!(csp(&h).contains("connect-src 'self' wss://gw.example.com;"), "{}", csp(&h));
+    let (_, h, _) = get(&e.app, "tabby", "/terminal", &[]).await;
+    assert!(csp(&h).contains("connect-src 'self' wss://gw.example.com;"), "{}", csp(&h));
 }
 
 #[tokio::test]
@@ -103,6 +105,7 @@ async fn same_origin_terminal() {
         let policy = csp(&h);
         assert!(policy.starts_with("default-src 'self'; script-src 'self' 'wasm-unsafe-eval';"), "{path}: {policy}");
         assert!(policy.ends_with("frame-ancestors 'self'"), "{path}: {policy}");
+        assert!(policy.contains("connect-src 'self' ws: wss:;"), "{path}: {policy}");
     }
 }
 
