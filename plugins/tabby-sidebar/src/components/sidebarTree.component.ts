@@ -63,6 +63,7 @@ import { TranslatableMessage } from '../i18nMessage'
 import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
+import { RecentProfilesModel } from './tree/recentProfiles'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -71,13 +72,6 @@ import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
  * directly (see ReactiveController for how that stays reactive), hands it
  * its DOM elements, and calls `ngOnInit()`/`ngOnDestroy()` at the matching moments.
  */
-/** A recent launch: a profile id, or a quick connect's own profile */
-type RecentEntry = string | PartialProfile<Profile>
-
-function recentEntryKey (entry: RecentEntry): string {
-    return typeof entry === 'string' ? entry : `quick:${entry.type}:${JSON.stringify(entry.options ?? {})}`
-}
-
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
     profileGroups: PartialProfileGroup<ProfileGroup>[] = []
@@ -156,43 +150,17 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private quickConnectSubscription: Subscription|null = null
 
     ////// RECENT PROFILES //////
-    /**
-     * Ids of the last profiles launched through launchProfile() — the single
-     * point every launch path in this component funnels through — most
-     * recent first, deduplicated, capped at MAX_RECENT_PROFILES.
-     *
-     * Persisted to `localStorage.sidebarPlusRecentProfiles`, deliberately
-     * *not* `config.store.sidebarPlus`: this is per-machine usage, not
-     * something a synced config.yaml should carry between machines — the
-     * exact reasoning documented for `sidebarPlusActiveWorkspace` (switching
-     * what you're looking at, here what you last launched, must not follow
-     * you to another machine). See ROADMAP #historique-profils.
-     *
-     * Also deliberately not filtered by workspace, neither on write nor on
-     * read: a launch is a fact of the app, like an open session.
-     *
-     * A quick connect has no id to point at: its entry is the profile itself,
-     * as it connected, so a click reopens the same host with the same settings.
-     */
-    private recentProfileIds: RecentEntry[] = SidebarPlusTreeComponent.loadRecentProfileIds()
-    /** Per-machine UI state, same pattern as the sessions block's. */
-    recentProfilesCollapsed = window.localStorage.sidebarPlusRecentProfilesCollapsed === 'true'
-    private static readonly MAX_RECENT_PROFILES = 5
+    readonly recent: RecentProfilesModel
 
-    private static loadRecentProfileIds (): RecentEntry[] {
-        try {
-            const raw = window.localStorage.sidebarPlusRecentProfiles
-            if (!raw) {
-                return []
-            }
-            const parsed = JSON.parse(raw)
-            return Array.isArray(parsed)
-                ? parsed.filter((entry): entry is RecentEntry => typeof entry === 'string' || typeof entry?.type === 'string' && typeof entry?.name === 'string')
-                : []
-        } catch {
-            // Malformed localStorage (hand-edited, older format…) — worth
-            // starting empty rather than throwing the sidebar's constructor.
-            return []
+    /** The "Recently launched" block, resolved against the unfiltered tree */
+    get recentProfiles (): PartialProfile<Profile>[] {
+        return this.recent.resolve(this.rawGroupsSnapshot)
+    }
+
+    private recordRecentProfile (profile: PartialProfile<Profile>): void {
+        // Quick connects (and a template asking for its host) come through quickConnected$
+        if (profile.id && !this.profilesService.isQuickConnectProfile(profile)) {
+            this.recent.record(profile.id)
         }
     }
 
@@ -304,6 +272,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     ) {
         super()
         this.settings = new SidebarSettings(config, hostApp, hostWindow)
+        this.recent = new RecentProfilesModel(() => this.settings.showRecentProfiles)
         this.sessions = new ActiveSessionsModel(app, platform, injector, ping, transfers, visibility, notices, translate, this.settings, {
             openTunnels: profile => {
                 this.contextMenuProfile = profile
@@ -391,7 +360,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         this.sessions.start()
         this.quickConnectSubscription = this.profilesService.quickConnected$.subscribe(profile => {
-            this.zone.run(() => this.recordQuickConnect(profile))
+            this.recent.recordQuickConnect(profile)
         })
     }
 
@@ -706,84 +675,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.noticeUnansweredVariables(profile)
         this.recordRecentProfile(profile)
         return this.profilesService.launchProfile(this.withWorkspaceColor(profile))
-    }
-
-    /**
-     * Pushes a launch onto the MRU trail — gated on showRecentProfiles so
-     * that switching the block off stops the recording, not just the
-     * display (the project's "un interrupteur de bloc coupe la source" rule).
-     * Silently does nothing for a profile with no id (a template preview,
-     * never actually reachable through launchProfile(), but nothing here
-     * should assume it).
-     */
-    private recordRecentProfile (profile: PartialProfile<Profile>): void {
-        // Quick connects (and a template asking for its host) come through quickConnected$
-        if (!profile.id || this.profilesService.isQuickConnectProfile(profile)) {
-            return
-        }
-        this.pushRecentEntry(profile.id)
-    }
-
-    private recordQuickConnect (profile: PartialProfile<Profile>): void {
-        const entry: PartialProfile<Profile> = structuredClone(profile)
-        delete entry.id
-        // localStorage is plain text: a password stays in the keychain or vault
-        delete (entry.options as Record<string, unknown>|undefined)?.password
-        this.pushRecentEntry(entry)
-    }
-
-    private pushRecentEntry (entry: RecentEntry): void {
-        if (!this.settings.showRecentProfiles) {
-            return
-        }
-        const key = recentEntryKey(entry)
-        this.recentProfileIds = [entry, ...this.recentProfileIds.filter(existing => recentEntryKey(existing) !== key)]
-            .slice(0, SidebarPlusTreeComponent.MAX_RECENT_PROFILES)
-        window.localStorage.sidebarPlusRecentProfiles = JSON.stringify(this.recentProfileIds)
-    }
-
-    /**
-     * Resolves the MRU ids against the same in-memory profile list the tree
-     * itself is built from — `rawGroupsSnapshot`, the workspace-*unfiltered*
-     * snapshot `loadTreeItems()` refreshes on every reload — rather than
-     * `config.store.profiles`, which omits provider-supplied profiles
-     * entirely (piège #74: testing existence there would silently drop a
-     * still-live entry, not just fail to show a dead one).
-     *
-     * An id that fails to resolve is skipped here, never removed from
-     * `recentProfileIds`: unlike a deleted profile (which forgetDeletedId()
-     * actively forgets from every workspace's state), a provider-supplied
-     * profile can be resolvable again the next time its provider lists it,
-     * so dropping it from the trail on one miss would be premature.
-     *
-     * Not filtered by the active workspace, on purpose — same "fact of the
-     * app" reasoning as `activeSessions`, see ROADMAP #historique-profils.
-     */
-    get recentProfiles (): PartialProfile<Profile>[] {
-        if (!this.settings.showRecentProfiles || !this.recentProfileIds.length) {
-            return []
-        }
-        const byId = new Map<string, PartialProfile<Profile>>()
-        for (const group of this.rawGroupsSnapshot) {
-            for (const profile of group.profiles ?? []) {
-                if (profile.id) {
-                    byId.set(profile.id, profile)
-                }
-            }
-        }
-        const resolved: PartialProfile<Profile>[] = []
-        for (const entry of this.recentProfileIds) {
-            const profile = typeof entry === 'string' ? byId.get(entry) : entry
-            if (profile) {
-                resolved.push(profile)
-            }
-        }
-        return resolved
-    }
-
-    toggleRecentProfiles (): void {
-        this.recentProfilesCollapsed = !this.recentProfilesCollapsed
-        window.localStorage.sidebarPlusRecentProfilesCollapsed = this.recentProfilesCollapsed
     }
 
     /** The row's whole click target — a relaunch, nothing else (no context menu, no favorite, no status: a pure re-engagement shortcut, per ROADMAP #historique-profils). */
@@ -1105,7 +996,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         await active.addTab(tab, active.getFocusedTab(), this.settings.searchSplitSide)
     }
 
-    /** `Échap` in the field: drop the filter and hand the focus back, rather than leave a filter nobody can see the cause of. */
+    /** Escape in the field: drop the filter and hand the focus back, rather than leave a filter nobody can see the cause of. */
     clearFilter (): void {
         this.filter = ''
         this.filterInput?.nativeElement.blur()
@@ -1881,8 +1772,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         window.localStorage.sidebarPlusGroupCollapsed = JSON.stringify(table)
 
         this.sessions.setSessionsCollapsed(collapse)
-        this.recentProfilesCollapsed = collapse
-        window.localStorage.sidebarPlusRecentProfilesCollapsed = collapse
+        this.recent.setCollapsed(collapse)
         this.sessions.setTunnelsCollapsed(collapse)
     }
 

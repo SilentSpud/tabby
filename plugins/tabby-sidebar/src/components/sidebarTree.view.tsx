@@ -455,8 +455,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         },
         recent: {
             shown: () => !!(ctrl.settings.showRecentProfiles && ctrl.recentProfiles.length),
-            collapsed: () => ctrl.recentProfilesCollapsed,
-            toggle: () => ctrl.toggleRecentProfiles(),
+            collapsed: () => ctrl.recent.collapsed(),
+            toggle: () => ctrl.recent.toggle(),
         },
         transfers: {
             shown: () => !!(ctrl.settings.showTransfers && transfers.entries.length),
@@ -857,7 +857,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <BlockPanel id='recent'>
                     <div class='recent-profiles'>
                         <BlockHeader id='recent' title={t('Recently launched')} count={ctrl.recentProfiles.length} />
-                        <Show when={!ctrl.recentProfilesCollapsed}>
+                        <Show when={!ctrl.recent.collapsed()}>
                             <div class='live-block-list'>
                                 <For each={ctrl.recentProfiles}>{profile =>
                                     <button type='button' class='sidebar-plus-plain recent-profile' onClick={e => ctrl.launchRecentProfile(profile, e)} title={profile.name}>
