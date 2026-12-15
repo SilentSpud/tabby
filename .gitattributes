@@ -1,0 +1,9 @@
+# LF in the repository and in checkouts, whatever core.autocrlf says
+* text=auto eol=lf
+
+# cmd.exe needs CRLF to parse batch files reliably
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Vendored as released (clink ships CRLF)
+extras/clink/** -text
