@@ -66,6 +66,7 @@ import { ActiveSessionsModel } from './tree/activeSessions'
 import { RecentProfilesModel } from './tree/recentProfiles'
 import { SelectionModel } from './tree/selection'
 import { SidebarLayout } from './tree/layout'
+import { DragHoverModel } from './tree/dragState'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -1511,115 +1512,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
     }
 
-    ////// DRAG DIRECTION RESCUE //////
-    // CDK caches every connected list's clientRect when the drag starts and
-    // never refreshes it, but its own reorder preview shifts the intervening
-    // rows by `transform` — so when a folder is dragged *downwards*, each
-    // candidate target's cached rect and its on-screen rect end up 29px apart
-    // (one row) and never overlap. `_canReceive` needs the pointer inside
-    // both at once, so there is literally no position that lets CDK see the
-    // drop: every downward nest silently degrades into a root-level reorder.
-    // Dragging upwards works because the pointer meets the target's drop zone
-    // before crossing the row centre that triggers the shift.
-    //
-    // Rather than fight the cache, track the folder actually under the
-    // pointer ourselves, measured live (so transforms are included — it is
-    // what the user sees), and let onGroupDrop() use it to rescue a drop CDK
-    // resolved to the root. Verified 2026-07-28: downward drops onto a
-    // neighbour one *and* three rows below both failed before this.
-    private draggedGroupId: string|null = null
-    /** Folder whose row the pointer is over, or null — only meaningful while draggedGroupId is set. */
-    private hoveredGroupId: string|null = null
-    /** Same pair for profile rows, driving multi-selection reorder placement — see updateHoveredProfile(). */
-    private draggedProfileId: string|null = null
-    private hoveredProfileId: string|null = null
-    /**
-     * Folder whose own profile list the dragged profile is currently over —
-     * feeds isNestTarget() below, kept apart from hoveredProfileId (which
-     * drives *where in the list* it lands, not *which folder*). Set from
-     * CDK's own (cdkDropListEntered)/(cdkDropListExited) on that list rather
-     * than a live hit-test: unlike the folder-on-folder case there is no
-     * upper/lower-half ambiguity to rescue here, CDK already resolves this
-     * container correctly.
-     */
-    private hoveredProfileTargetGroupId: string|null = null
-    /** The folder the dragged profile started in, captured once at drag start — tells a genuine cross into another folder apart from re-entering its own list. */
-    private draggedProfileSourceGroupId: string|null = null
-
-    onGroupDragStarted (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.draggedGroupId = group.id
-        this.hoveredGroupId = null
-    }
-
-    /**
-     * Only stops the tracking — `hoveredGroupId` is deliberately left set.
-     * CDK emits `cdkDragEnded` *before* `cdkDropListDropped`, so clearing it
-     * here would wipe the value a fraction of a millisecond before
-     * onGroupDrop() reads it, and the rescue would never once fire.
-     * onGroupDragStarted() resets it instead.
-     */
-    onGroupDragEnded (): void {
-        this.draggedGroupId = null
-    }
-
-    /**
-     * The folder row under the pointer, from one hit test.
-     *
-     * Not `document.elementFromPoint`, which answers with the topmost element
-     * only. The drop-zone overlays defined in the CSS cover the lower half of
-     * a row and would answer instead of the row itself. `rowUnderPointer()`
-     * walks the whole stack under the point, so the row beneath an overlay is
-     * still found. Measuring every rendered row on each mousemove, as before,
-     * forced one layout read per folder per pointer event.
-     */
-    private updateHoveredGroup (x: number, y: number): void {
-        const row = this.rowUnderPointer(x, y, 'data-group-id', this.draggedGroupId)
-        // Lower half only: the upper half keeps meaning "reorder next to
-        // this folder", matching the resting drop-zone geometry so the
-        // gesture is the same whichever way CDK happens to resolve it. One
-        // rect read, for the row actually under the pointer.
-        const rect = row?.getBoundingClientRect()
-        this.hoveredGroupId = row && rect && y >= rect.top + rect.height / 2
-            ? row.dataset.groupId ?? null
-            : null
-    }
-
-    /**
-     * The tree row under the pointer whose `data-*` id is not `skipId`.
-     *
-     * `elementsFromPoint` returns every element under the point, topmost
-     * first, so an overlay or a row's own children come before the row and
-     * are passed through by `closest()`. The dragged item is skipped by id,
-     * because the question is what lies beneath it. Elements that cannot be hit
-     * (`pointer-events: none`, `visibility: hidden`, content clipped by the
-     * zero height placeholder) are not in the stack at all.
-     */
-    private rowUnderPointer (x: number, y: number, attribute: 'data-group-id'|'data-profile-id', skipId: string|null): HTMLElement|null {
-        for (const element of document.elementsFromPoint(x, y)) {
-            const row = element.closest<HTMLElement>(`.sidebar-plus-tree a.tree-item[${attribute}]`)
-            if (!row) {
-                continue
-            }
-            const id = attribute === 'data-group-id' ? row.dataset.groupId : row.dataset.profileId
-            if (id && id !== skipId) {
-                return row
-            }
-        }
-        return null
-    }
-
     /** Whether document mouse moves matter right now (a drag or a resize); the view only forwards them then. */
     get tracksPointer (): boolean {
-        return !!this.draggedGroupId || !!this.draggedProfileId || this.layout.resizing.peek()
+        return this.drag.tracking || this.layout.resizing.peek()
     }
 
     onMouseMove (event: MouseEvent): void {
-        if (this.draggedGroupId) {
-            this.updateHoveredGroup(event.clientX, event.clientY)
-        }
-        if (this.draggedProfileId) {
-            this.updateHoveredProfile(event.clientX, event.clientY)
-        }
+        this.drag.pointerMoved(event.clientX, event.clientY)
         this.layout.resizeTo(event.clientX)
     }
 
@@ -1961,6 +1860,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// MULTI-SELECTION (profiles only, never groups) //////
     readonly selection = new SelectionModel()
+    readonly drag = new DragHoverModel(this.selection, (candidate, ancestor) => this.isSelfOrDescendant(candidate, ancestor))
 
 
     /** Whether "Move the selection here" should show on this folder's menu — same target rule as onProfileDrop(). */
@@ -2053,139 +1953,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         )
     }
 
-    /**
-     * Starting a drag on a profile that is *not* part of the current selection
-     * drops that selection, exactly as right-clicking outside it does. Without
-     * this the user drags one row while three others stay ticked somewhere
-     * above, with nothing on screen saying which of the two the drop will act
-     * on — reported as confusing in manual testing.
-     */
-    onProfileDragStarted (profile: PartialProfile<Profile>): void {
-        if (!this.selection.isSelected(profile)) {
-            this.selection.clear()
-        }
-        this.draggedProfileId = profile.id ?? null
-        this.hoveredProfileId = null
-        this.draggedProfileSourceGroupId = profile.group ?? 'ungrouped'
-        this.hoveredProfileTargetGroupId = null
-    }
-
-    /**
-     * Releases the tracking only — `hoveredProfileId` is deliberately kept, for
-     * the same reason as onGroupDragEnded(): CDK emits `cdkDragEnded` *before*
-     * `cdkDropListDropped` (piège #29), so clearing it here would wipe the value
-     * a moment before the drop handler reads it.
-     *
-     * `hoveredProfileTargetGroupId` has no such reader downstream — it only
-     * drives the nest highlight — so it is safe to clear right away.
-     */
-    onProfileDragEnded (): void {
-        this.draggedProfileId = null
-        this.hoveredProfileTargetGroupId = null
-    }
-
-    /**
-     * CDK fires this on a folder's own profile list when the dragged profile's
-     * pointer crosses into it — not for the list the drag started in, only for
-     * a genuine move into a different container — which is exactly "this
-     * folder is about to receive it". `zone.run()` guards against CDK's
-     * pointer tracking running outside the Angular zone (piège #41): its own
-     * `dropped`/`started`/`ended` outputs already re-enter the zone and are
-     * relied upon elsewhere in this file, but this pair is new here.
-     */
-    onProfileListEntered (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.zone.run(() => {
-            this.hoveredProfileTargetGroupId = group.id
-        })
-    }
-
-    onProfileListExited (group: PartialProfileGroup<CollapsableProfileGroup>): void {
-        this.zone.run(() => {
-            if (this.hoveredProfileTargetGroupId === group.id) {
-                this.hoveredProfileTargetGroupId = null
-            }
-        })
-    }
-
-    /**
-     * True for the selected rows that are *not* the one under the cursor, while
-     * a multi-selection drag is running: they are collapsed out of the list so
-     * the whole batch visibly leaves together, instead of one row vanishing and
-     * the rest sitting there as if they were staying put.
-     *
-     * Restoration is guaranteed by `cdkDragEnded`, which CDK emits even when a
-     * drag is abandoned outside any drop list — so a cancelled drag puts every
-     * row back rather than leaving them hidden.
-     */
-    isHiddenWhileDragging (profile: PartialProfile<Profile>): boolean {
-        return !!this.draggedProfileId &&
-            this.selection.ids().size > 1 &&
-            profile.id !== this.draggedProfileId &&
-            this.selection.isSelected(profile)
-    }
-
-    /**
-     * The profile row physically under the pointer, measured live.
-     *
-     * CDK's `currentIndex` turned out not to mean what the first version
-     * assumed — a block reordered from it landed above the targeted row every
-     * time, whichever direction the drag came from. Rather than reverse-engineer
-     * its convention, the drop point is resolved the same way the folder rescue
-     * already does it: by hit-testing the rendered rows. The drag placeholder is
-     * height: 0 here (piège #28), so the rows do not shift during a drag and
-     * what is measured is exactly what the user is pointing at.
-     */
-    private updateHoveredProfile (x: number, y: number): void {
-        // Same hit test as updateHoveredGroup(), so no row is measured on the
-        // common path.
-        const row = this.rowUnderPointer(x, y, 'data-profile-id', this.draggedProfileId)
-        if (row) {
-            this.hoveredProfileId = row.dataset.profileId ?? null
-            return
-        }
-        // The other rows of a multi-selection are `visibility: hidden` while
-        // they travel (isHiddenWhileDragging()), so the hit test sees through
-        // them. moveSelectionWithinArray() still needs to know the pointer is
-        // over one of them, to anchor the block on the row above it. Only
-        // those few rows are measured, and only when no visible row answered.
-        this.hoveredProfileId = null
-        const hidden = document.querySelectorAll<HTMLElement>('.sidebar-plus-tree a.tree-item.drag-hidden[data-profile-id]')
-        for (const candidate of Array.from(hidden)) {
-            const rect = candidate.getBoundingClientRect()
-            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-                this.hoveredProfileId = candidate.dataset.profileId ?? null
-                return
-            }
-        }
-    }
-
-    /**
-     * Whether `group`'s row should carry the "drop inside" highlight right
-     * now, as opposed to CDK's own reorder feedback. Purely a read of state
-     * already tracked for other purposes — `hoveredGroupId`/`draggedGroupId`
-     * drive the folder-on-folder rescue below, `hoveredProfileTargetGroupId`
-     * tracks a profile crossing into a foreign folder — so this adds no new
-     * hit-testing, and the class it feeds (`.sidebar-plus-nest-target`) is
-     * background/outline only: no geometry (piège #25/#28).
-     *
-     * `isSelfOrDescendant` is declared further down the file; order does not
-     * matter for class members.
-     */
-    isNestTarget (group: PartialProfileGroup<CollapsableProfileGroup>): boolean {
-        if (this.draggedGroupId) {
-            return this.hoveredGroupId === group.id &&
-                group.id !== this.draggedGroupId &&
-                !!group.editable &&
-                !this.isSelfOrDescendant(group.id, this.draggedGroupId)
-        }
-        if (this.draggedProfileId) {
-            return this.hoveredProfileTargetGroupId === group.id &&
-                group.id !== this.draggedProfileSourceGroupId &&
-                (!!group.editable || group.id === 'ungrouped')
-        }
-        return false
-    }
-
     ////// DRAG & DROP //////
     get profileListIds (): string[] {
         return this.profileGroups.map(g => `profiles-${g.id}`)
@@ -2222,7 +1989,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.selection.ids().size > 1 &&
             this.selection.isSelected(draggedProfile)
         ) {
-            await this.moveSelectionToGroup(targetGroup, this.hoveredProfileId)
+            await this.moveSelectionToGroup(targetGroup, this.drag.hoveredProfileId.peek())
             return
         }
 
@@ -2242,7 +2009,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 event.container.data,
                 movingIds,
                 event.currentIndex,
-                this.hoveredProfileId,
+                this.drag.hoveredProfileId.peek(),
             )
         } else {
             const profile = event.previousContainer.data[event.previousIndex]
@@ -2453,7 +2220,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * be trusted to have noticed it on a downward drag.
      */
     private rescueTargetGroupId (draggedId: string): string|null {
-        const hovered = this.hoveredGroupId
+        const hovered = this.drag.hoveredGroupId.peek()
         if (!hovered || hovered === draggedId) {
             return null
         }

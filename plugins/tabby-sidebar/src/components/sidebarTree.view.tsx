@@ -118,8 +118,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         disabled: () => !ctrl.w(group).editable || ctrl.filtering,
         previewClass: 'sidebar-plus-drag-preview',
         preview: () => dragPreview('group-drag-preview', icon(group), group.color, groupName(group)),
-        onDragStart: () => ctrl.onGroupDragStarted(group as any),
-        onDragEnd: () => ctrl.onGroupDragEnded(),
+        onDragStart: () => ctrl.drag.groupDragStarted(group as any),
+        onDragEnd: () => ctrl.drag.groupDragEnded(),
     })
 
     const groupList = (data: () => Group[], parent: () => string|null) => dropList({
@@ -180,7 +180,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             class={cn('tree-item', {
                 selected: ctrl.selection.isSelected(profile),
                 'keyboard-active': profile.id === ctrl.keyboardProfileId && group.id === ctrl.keyboardGroupId,
-                'drag-hidden': ctrl.isHiddenWhileDragging(profile),
+                'drag-hidden': ctrl.drag.isHiddenWhileDragging(profile),
             })}
             ref={draggable({
                 data: profile,
@@ -190,8 +190,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     'profile-drag-preview', profile.icon, profile.color, profile.name ?? '',
                     ctrl.selection.size > 1 && ctrl.selection.isSelected(profile) ? ctrl.selection.size - 1 : undefined,
                 ),
-                onDragStart: () => ctrl.onProfileDragStarted(profile),
-                onDragEnd: () => ctrl.onProfileDragEnded(),
+                onDragStart: () => ctrl.drag.profileDragStarted(profile),
+                onDragEnd: () => ctrl.drag.profileDragEnded(),
             })}
             data-profile-row='1'
             data-profile-id={profile.id}
@@ -246,7 +246,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         const depth = nodeProps.depth
         return <TreeItem value={groupValue(group)} label={groupName(ctrl.w(group))}>
             <TreeItemLabel
-                class={cn('tree-item', { 'sidebar-plus-nest-target': ctrl.isNestTarget(group as any) })}
+                class={cn('tree-item', { 'sidebar-plus-nest-target': ctrl.drag.isNestTarget(group as any) })}
                 data-group-id={group.id}
                 onContextMenu={e => ctrl.onGroupContextMenu(e, group as any)}
                 style={{ 'padding-left': px(depth * ctrl.settings.indentStep) }}
@@ -268,8 +268,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     group: PROFILES_DND,
                     data: () => group.profiles ?? [],
                     onDrop: e => void ctrl.onProfileDrop(toCdkDragDrop(e) as any, group),
-                    onEnter: () => ctrl.onProfileListEntered(group as any),
-                    onExit: () => ctrl.onProfileListExited(group as any),
+                    onEnter: () => ctrl.drag.listEntered(group as any),
+                    onExit: () => ctrl.drag.listExited(group as any),
                     overClass: 'cdk-drop-list-dragging-over',
                 })}
             >
