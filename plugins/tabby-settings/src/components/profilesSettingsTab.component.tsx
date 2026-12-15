@@ -517,7 +517,7 @@ export function ProfilesSettingsTab (): JSX.Element {
                 <TabsContent value='advanced'>
                     <Show when={config.store.profiles.length > 0}>
                         <FormLine class='content-box' title={t('Show recent profiles in selector')} description={t('Set to 0 to disable recent profiles')}>
-                            <NumberInput class='tw:w-1/3 tw:min-w-32 tw:flex-none' min={0} step={1}
+                            <NumberInput min={0} step={1}
                                 aria-label={t('Show recent profiles in selector')}
                                 value={config.store.terminal.showRecentProfiles}
                                 onChange={v => {
