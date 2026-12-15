@@ -5,9 +5,7 @@ import {
     Injectable,
     Injector,
     ModalService,
-    moveItemInArray,
     SETTINGS_TAB,
-    transferArrayItem,
     AppService,
     ConfigService,
     HostAppService,
@@ -36,7 +34,6 @@ import { TunnelsModal } from './tunnelsModal.component.tsx'
 import { IconPickerModal } from './iconPickerModal.component.tsx'
 import { ReactiveController } from '../reactive'
 import { changeZone } from '../zone'
-import { CdkDragDrop } from './dragDrop'
 
 /**
  * A live forward as the session holds it. The `ForwardedPort` class is not
@@ -57,6 +54,7 @@ import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
 import { TreeModel } from './tree/treeModel'
 import { WorkspacesModel } from './tree/workspaces'
+import { TreeDrop } from './tree/treeDrop'
 import { Launcher } from './tree/launcher'
 import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
@@ -66,9 +64,7 @@ import { SidebarLayout } from './tree/layout'
 import { DragHoverModel } from './tree/dragState'
 import { Annotations } from './tree/annotations'
 import { isSelfOrDescendant, TreeIds } from './tree/treeIds'
-import {
-    groupIdFromContainerId, isBuiltinFolderProfile, isSyntheticGroupId, moveSelectionWithinArray, parentGroupIdFromGroupContainerId,
-} from './tree/treeShape'
+import { isBuiltinFolderProfile } from './tree/treeShape'
 import { CollapsableProfileGroup, ProfileBackedTab, TreeGroup } from './tree/types'
 
 /**
@@ -209,7 +205,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.launcher = new Launcher(app, profilesService, tabsService, notifications, notices, translate, snippets, this.settings, this.recent, () => this.workspaces.active())
         this.tree = new TreeModel(config, profilesService, translate, snippets, this.settings, this.annotations, this.workspaces,
             id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.launcher.launch(profile))
+        this.drop = new TreeDrop(config, profilesService, notifications, translate, this.ids, this.selection, this.drag, this.tree, this.workspaces)
     }
+
+    readonly drop: TreeDrop
 
     readonly workspaces: WorkspacesModel
     readonly tree: TreeModel
@@ -691,422 +690,16 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     ////// MULTI-SELECTION (profiles only, never groups) //////
     readonly selection = new SelectionModel()
-    readonly drag = new DragHoverModel(this.selection, (candidate, ancestor) => this.isSelfOrDescendant(candidate, ancestor))
+    readonly drag = new DragHoverModel(this.selection, (candidate, ancestor) => isSelfOrDescendant(this.tree.snapshot.peek().raw, candidate, ancestor))
 
-    private isSelfOrDescendant (candidateId: string, ancestorId: string): boolean {
-        return isSelfOrDescendant(this.tree.snapshot.peek().raw, candidateId, ancestorId)
-    }
-
-
-    /** Whether "Move the selection here" should show on this folder's menu — same target rule as onProfileDrop(). */
     canMoveSelectionTo (group: PartialProfileGroup<ProfileGroup>): boolean {
-        return this.selection.active && (!!group.editable || group.id === 'ungrouped')
+        return this.drop.canMoveSelectionTo(group)
     }
 
-    /**
-     * Moves every selected profile into `targetGroup` in one pass.
-     *
-     * The whole move is snapshotted *before* the first write. writeProfile()
-     * only mutates config.store.profiles (verified in the installed bundle: it
-     * never calls config.save()), so nothing here can fire config.changed$ and
-     * swap this.tree.profileGroups out from under the loop — but the order writes
-     * below still have to be computed against the state as it was, and a single
-     * config.save() at the very end keeps the whole batch atomic from the
-     * config's point of view.
-     */
-    async moveSelectionToGroup (
-        targetGroup: PartialProfileGroup<ProfileGroup>,
-        insertAfterProfileId: string|null = null,
-    ): Promise<void> {
+    async moveSelectionToGroup (target: PartialProfileGroup<ProfileGroup>): Promise<void> {
         this.closeContextMenu()
-        if (!this.canMoveSelectionTo(targetGroup)) {
-            return
-        }
-        // Tabby stores "no group" as an absent `group`, not as the id of its
-        // synthetic 'ungrouped' bucket — same mapping onProfileDrop() applies.
-        const targetGroupValue = targetGroup.id === 'ungrouped' ? undefined : targetGroup.id
-
-        const moves: { profile: PartialProfile<Profile>, sourceGroupId: string }[] = []
-        for (const group of this.tree.profileGroups) {
-            if (group.id === targetGroup.id) {
-                // Already where it is being sent: skip the write, and leave it
-                // out of the moved set so the target order below keeps it in
-                // place instead of shuffling it to the end.
-                continue
-            }
-            for (const profile of group.profiles ?? []) {
-                if (profile.id && this.selection.ids().has(profile.id)) {
-                    moves.push({ profile, sourceGroupId: group.id })
-                }
-            }
-        }
-        if (!moves.length) {
-            this.selection.clear()
-            return
-        }
-
-        for (const { profile } of moves) {
-            profile.group = targetGroupValue
-            await this.profilesService.writeProfile(profile)
-        }
-
-        // Re-persist every source's order without the profiles that left, then
-        // the target's with them appended — mirrors what onProfileDrop() does
-        // for its single profile. Skipping the sources would leave their ids
-        // sitting in their former folder's order list indefinitely.
-        const movedIds = new Set(moves.map(m => m.profile.id))
-        for (const sourceGroupId of new Set(moves.map(m => m.sourceGroupId))) {
-            const source = this.tree.profileGroups.find(g => g.id === sourceGroupId)
-            await this.persistProfileOrder(sourceGroupId, (source?.profiles ?? []).filter(p => !movedIds.has(p.id)))
-        }
-        const target = this.tree.profileGroups.find(g => g.id === targetGroup.id)
-        const remaining = (target?.profiles ?? []).filter(p => !movedIds.has(p.id))
-        // Dropped straight onto the folder's own row (or moved from the context
-        // menu, which has no drop point at all): the batch goes to the TOP.
-        // Appending it instead buried the profiles under everything already
-        // there, which reads as "nothing happened" on a well-filled folder.
-        // Landing on a profile row keeps the same rule as an in-folder
-        // reorder — the batch goes just below the row aimed at.
-        let insertAt = 0
-        if (insertAfterProfileId) {
-            const anchorIndex = remaining.findIndex(p => p.id === insertAfterProfileId)
-            if (anchorIndex !== -1) {
-                insertAt = anchorIndex + 1
-            }
-        }
-        const ordered = [...remaining]
-        ordered.splice(insertAt, 0, ...moves.map(m => m.profile))
-        await this.persistProfileOrder(targetGroup.id, ordered)
-
-        await this.config.save()
-        const where = targetGroup.name || this.translate.instant('No group')
-        this.selection.clear()
-        this.selection.showNotice(
-            moves.length > 1
-                ? this.translate.instant('{count} profiles moved to "{where}"', { count: moves.length, where })
-                : this.translate.instant('Profile moved to "{where}"', { where }),
-        )
+        await this.drop.moveSelection(target)
     }
-
-    ////// DRAG & DROP //////
-    async onProfileDrop (
-        event: CdkDragDrop<PartialProfile<Profile>[]>,
-        targetGroup: PartialProfileGroup<ProfileGroup>,
-    ): Promise<void> {
-        // Nothing happens on a drop that resolves to no usable target, and the
-        // selection is deliberately left intact so the user can simply try
-        // again. A drop released outside every drop list never reaches this
-        // handler at all — CDK only emits `cdkDropListDropped` for a container
-        // it recognises — and `cdkDragEnded` fires either way, which is what
-        // brings the hidden rows back.
-        const isRealTarget = targetGroup.editable || targetGroup.id === 'ungrouped'
-        if (!isRealTarget) {
-            return
-        }
-
-        // Dragging one row of a multi-selection moves the whole batch. The
-        // roadmap had ruled multi-drag out as too fragile, which was true while
-        // it would have meant teaching onProfileDrop() and the drag preview to
-        // carry N items; now that moveSelectionToGroup() exists and is tested,
-        // the drop just delegates to it. Only when the profile actually leaves
-        // its container: a drop inside the same folder is a reorder, which the
-        // selection has nothing to say about.
-        //
-        // Known cosmetic limit: CDK's drag preview still shows the single row
-        // being dragged, not the stack.
-        const draggedProfile = event.previousContainer.data[event.previousIndex]
-        if (
-            event.previousContainer !== event.container &&
-            this.selection.ids().size > 1 &&
-            this.selection.isSelected(draggedProfile)
-        ) {
-            await this.moveSelectionToGroup(targetGroup, this.drag.hoveredProfileId.peek())
-            return
-        }
-
-        const sourceGroupId = groupIdFromContainerId(event.previousContainer.id)
-
-        if (event.previousContainer === event.container) {
-            // Reordering inside one folder goes through the same placement
-            // rule whether one row or a whole selection is moving: the batch
-            // lands just below the row actually under the pointer. A single
-            // row used to take CDK's own moveItemInArray() path instead, which
-            // dropped it *above* the row aimed at — the same mismatch already
-            // fixed for multi-selections.
-            const movingIds = this.selection.ids().size > 1 && this.selection.isSelected(draggedProfile)
-                ? this.selection.ids()
-                : new Set(draggedProfile.id ? [draggedProfile.id] : [])
-            moveSelectionWithinArray(
-                event.container.data,
-                movingIds,
-                event.currentIndex,
-                this.drag.hoveredProfileId.peek(),
-            )
-        } else {
-            const profile = event.previousContainer.data[event.previousIndex]
-            transferArrayItem(event.previousContainer.data, event.container.data, event.previousIndex, event.currentIndex)
-            profile.group = targetGroup.id === 'ungrouped' ? undefined : targetGroup.id
-            await this.profilesService.writeProfile(profile)
-            // Only when the source is a real folder. CDK resolves a drop target
-            // among the lists connected to the *source*, so a profile can be
-            // dragged out of "Pinned" even though nothing can be dropped into
-            // it — and persisting that list's order on the "All" workspace
-            // rewrote `weight` on every profile still pinned, ranking them by
-            // their position among the favorites instead of within their own
-            // folders.
-            if (!isSyntheticGroupId(sourceGroupId)) {
-                await this.persistProfileOrder(sourceGroupId, event.previousContainer.data)
-            }
-        }
-        await this.persistProfileOrder(targetGroup.id, event.container.data)
-        this.config.save()
-    }
-
-    /**
-     * Sibling order is per-workspace (see configProvider.ts SidebarWorkspace)
-     * — outside "All", reordering never touches the profile's own native
-     * `weight` (which stays whatever "All" last set it to) and instead
-     * writes the displayed order into the active workspace's own
-     * `profileOrder[groupId]`. This is safe against hidden items: a
-     * workspace's order list only needs to describe the profiles actually
-     * visible in it, since a hidden profile is never rendered there
-     * regardless of its recorded position.
-     */
-    private async persistProfileOrder (groupId: string, profiles: PartialProfile<Profile>[]): Promise<void> {
-        // Before the write, never after: pruning replaces the order maps with
-        // fresh objects, so pruning last would discard the entry just made.
-        this.ids.pruneOrders()
-        if (this.activeWorkspace) {
-            this.activeWorkspace.profileOrder ??= {}
-            this.activeWorkspace.profileOrder[groupId] = profiles.map(p => p.id).filter((id): id is string => !!id)
-            this.config.store.sidebarPlus ??= {}
-            this.config.store.sidebarPlus.workspaces = this.workspaces.list.peek()
-            return
-        }
-        await this.persistProfileWeights(profiles)
-    }
-
-    private async persistProfileWeights (profiles: PartialProfile<Profile>[]): Promise<void> {
-        await Promise.all(profiles.map((profile, index) => {
-            if ((profile.weight ?? 0) === index) {
-                return Promise.resolve()
-            }
-            profile.weight = index
-            return this.profilesService.writeProfile(profile)
-        }))
-    }
-
-    async onGroupDrop (
-        event: CdkDragDrop<PartialProfileGroup<CollapsableProfileGroup>[]>,
-        targetParentGroupId: string|null,
-    ): Promise<void> {
-        const dragged = event.previousContainer.data[event.previousIndex]
-        if (!dragged.editable) {
-            return
-        }
-
-        if (event.previousContainer === event.container) {
-            // Before treating this as a plain reorder, check whether the
-            // pointer was actually sitting on another folder's row — see the
-            // "drag direction rescue" note above: on a downward drag CDK
-            // cannot see the nested list at all and reports a root reorder
-            // even though the user clearly aimed inside a folder.
-            const rescued = this.rescueTargetGroupId(dragged.id)
-            if (rescued) {
-                // Drop it out of the sibling list we are about to persist:
-                // it is leaving this level, so recording it here would write
-                // an order entry for a folder that no longer belongs to it.
-                const siblings = event.container.data.filter(g => g.id !== dragged.id)
-                await this.reparentDraggedGroup(dragged, rescued, targetParentGroupId, siblings)
-                return
-            }
-            moveItemInArray(event.container.data, event.previousIndex, event.currentIndex)
-            this.persistGroupOrder(targetParentGroupId, event.container.data)
-            await this.config.save()
-            return
-        }
-
-        if (targetParentGroupId) {
-            const targetParent = this.tree.profileGroups.find(g => g.id === targetParentGroupId)
-            if (!targetParent?.editable || this.isSelfOrDescendant(targetParentGroupId, dragged.id)) {
-                return
-            }
-        }
-
-        transferArrayItem(event.previousContainer.data, event.container.data, event.previousIndex, event.currentIndex)
-        // The folder is leaving this list, so the parent it came from must be
-        // re-persisted without it — mirrors what onProfileDrop() already does
-        // for the source group. Skipping it left the moved folder's id sitting
-        // in its former parent's order list forever (seen in the user's real
-        // config on 2026-07-29: the same id listed both under `root` and under
-        // the folder it had been nested into).
-        this.persistGroupOrder(
-            parentGroupIdFromGroupContainerId(event.previousContainer.id),
-            event.previousContainer.data,
-        )
-        await this.reparentDraggedGroup(dragged, targetParentGroupId, targetParentGroupId, event.container.data)
-    }
-
-    /**
-     * The folder the pointer was really over, when it is a legal nest target
-     * for `draggedId` — or null, meaning the drop should stay a plain
-     * reorder. See the "drag direction rescue" note above for why CDK cannot
-     * be trusted to have noticed it on a downward drag.
-     */
-    private rescueTargetGroupId (draggedId: string): string|null {
-        const hovered = this.drag.hoveredGroupId.peek()
-        if (!hovered || hovered === draggedId) {
-            return null
-        }
-        const target = this.tree.profileGroups.find(g => g.id === hovered)
-        if (!target?.editable || this.isSelfOrDescendant(hovered, draggedId)) {
-            return null
-        }
-        // Already sitting in that folder: nesting would be a no-op that still
-        // pays the full recreate/migrate/delete cost (and a new id), so let
-        // the normal reorder run instead.
-        if (this.tree.snapshot.peek().raw.find(g => g.id === draggedId)?.parentGroupId === hovered) {
-            return null
-        }
-        return hovered
-    }
-
-    private async reparentDraggedGroup (
-        dragged: PartialProfileGroup<CollapsableProfileGroup>,
-        newParentGroupId: string|null,
-        orderKeyParentGroupId: string|null,
-        siblingsToPersist: PartialProfileGroup<CollapsableProfileGroup>[],
-    ): Promise<void> {
-        const allGroups = await readProfileGroups(this.profilesService, this.config)
-        try {
-            const newId = await this.reparentGroup(dragged.id, dragged, newParentGroupId, allGroups)
-            // The folder now lives under a brand-new id, but `dragged` is the
-            // rendered tree node and still carries the old one — and it is a
-            // member of siblingsToPersist. Without this, persistGroupOrder()
-            // below writes the OLD id into the new parent's order list, right
-            // after TreeIds.migrateGroup() has carefully rewritten every
-            // other reference to the new one: the entry then points at a group
-            // that no longer exists, the folder has no recorded position in
-            // its new parent, and it silently falls back to being sorted last.
-            // Found in the user's real config on 2026-07-29 as a dead id
-            // (`526eac40: [a776a5b3]`) after a nesting drag.
-            //
-            // Safe to mutate: this node comes from the structuredClone() taken
-            // in loadTreeItems(), never from a live config.store object
-            //.
-            dragged.id = newId
-        } catch (err) {
-            // Deliberately not rethrown: this runs as an async Angular event
-            // handler, so a rethrow becomes an unhandled promise rejection —
-            // noise on top of the toast the user already gets, and it would
-            // skip the config.save() below that persists whatever partial
-            // migration did land. console.error keeps it diagnosable.
-            console.error('[sidebarPlus] reparentGroup failed', err)
-            this.notifications.error(this.translate.instant('Moving the folder failed'), String(err))
-        }
-        this.persistGroupOrder(orderKeyParentGroupId, siblingsToPersist)
-        await this.config.save()
-    }
-
-    /** Sibling order is per-workspace — see persistProfileOrder() above for the same reasoning applied to groups. */
-    private persistGroupOrder (parentGroupId: string|null, groups: PartialProfileGroup<CollapsableProfileGroup>[]): void {
-        const key = parentGroupId ?? 'root'
-        const orderedIds = groups.filter(g => g.editable).map(g => g.id)
-        this.config.store.sidebarPlus ??= {}
-        this.ids.pruneOrders()
-        if (this.activeWorkspace) {
-            this.activeWorkspace.groupOrder ??= {}
-            this.activeWorkspace.groupOrder[key] = orderedIds
-            this.config.store.sidebarPlus.workspaces = this.workspaces.list.peek()
-            return
-        }
-        // this.config.store.sidebarPlus is Tabby's reactive config store —
-        // mutating a nested property in place (`.groupOrder[key] = ...`)
-        // without a final explicit assignment back onto `sidebarPlus` is
-        // never picked up as a change to persist, unlike every other write
-        // in this file (favorites/recentIcons/workspaces), which all end
-        // with an explicit `this.config.store.sidebarPlus.X = value`. Real
-        // bug found 2026-07-28: root-level (and nested) group reordering on
-        // "All" silently never persisted, snapping back on every reload.
-        const groupOrder = this.config.store.sidebarPlus.groupOrder ?? {}
-        groupOrder[key] = orderedIds
-        this.config.store.sidebarPlus.groupOrder = groupOrder
-    }
-
-    /**
-     * profilesService.writeProfileGroup() only updates an existing flat
-     * top-level config.store.groups entry — it cannot relocate a group
-     * between parents (a naive parentGroupId reassignment corrupted
-     * real user data). Instead, recreate an
-     * equivalent group under the new parent, migrate its profiles and child
-     * groups into it one at a time (writeProfile/newProfileGroup/
-     * deleteProfileGroup are all already proven safe), then delete the
-     * now-empty original.
-     *
-     * Migrates from `allGroups` — a full, workspace-*unfiltered* snapshot
-     * fetched once by the caller — rather than the dragged item's own
-     * `.children`/`.profiles` (which come from the displayed, possibly
-     * workspace-filtered tree). Using the filtered tree would silently
-     * orphan anything hidden in the active workspace: its parentGroupId
-     * would keep pointing at the original group id after that id is
-     * deleted below.
-     */
-    private async reparentGroup (
-        groupId: string,
-        meta: { name: string, icon?: string, color?: string },
-        newParentGroupId: string|null,
-        allGroups: PartialProfileGroup<ProfileGroup>[],
-    ): Promise<string> {
-        const fullGroup = allGroups.find(g => g.id === groupId)
-        // Carried over wholesale rather than field by field. Listing the four
-        // fields the sidebar knows about silently dropped `defaults` — the
-        // per-provider group defaults Tabby merges into the ConfigProxy of
-        // *every profile of the folder* — so re-parenting a folder stripped its
-        // profiles of everything they inherited from it. Anything a future
-        // tabby-core adds to ProfileGroup now follows on its own.
-        //
-        // Three fields are deliberately left out: `id`, which has to be empty
-        // for `genId` to mint a new one; `profiles`, whose members are migrated
-        // one at a time below; and `children`, which only exists on a tree node
-        // and would be stale the moment the recursion rebuilds it.
-        const { id: _id, profiles: _profiles, children: _children, ...carried } =
-            (fullGroup ?? {}) as PartialProfileGroup<ProfileGroup> & { children?: unknown }
-        const replacement = {
-            ...carried,
-            id: '',
-            // From `meta` rather than from the snapshot: the caller hands over
-            // the node as displayed, which is the one carrying a rename made
-            // in this very gesture.
-            name: meta.name,
-            icon: meta.icon,
-            color: meta.color,
-            parentGroupId: newParentGroupId ?? undefined,
-        } as PartialProfileGroup<ProfileGroup>
-        await this.profilesService.newProfileGroup(replacement, { genId: true })
-
-        for (const profile of (fullGroup?.profiles ?? []).filter(p => !p.isTemplate)) {
-            profile.group = replacement.id
-            await this.profilesService.writeProfile(profile)
-        }
-        for (const child of allGroups.filter(g => g.parentGroupId === groupId)) {
-            await this.reparentGroup(child.id, child, replacement.id, allGroups)
-        }
-
-        // The group just got a brand-new id — every workspace's hide/order
-        // state that referenced the old one must follow, or the move
-        // silently drops it out of whatever hide/order state it had
-        // everywhere (not just in the workspace the move was made from).
-        this.ids.migrateGroup(groupId, replacement.id)
-
-        // No TreeIds.forget() after this one, unlike deleteGroup(): the
-        // migration just above renamed every trace of the old id, so there is
-        // nothing left of it to collect. Order matters — migrate, then delete.
-        await this.profilesService.deleteProfileGroup((fullGroup ?? { id: groupId }) as PartialProfileGroup<ProfileGroup>)
-        // Returned so the caller can persist the sibling order under the NEW
-        // id — see reparentDraggedGroup().
-        return replacement.id
-    }
-
 
     /**
      * Destination paths are built from the unfiltered flat tree: hidden
@@ -1214,7 +807,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 // Same proven recreate / migrate / delete path used by folder
                 // drag-and-drop. Directly writing parentGroupId corrupts
                 // Tabby's groups and would lose hidden descendants.
-                const id = await this.reparentGroup(current.id, {
+                const id = await this.drop.reparentGroup(current.id, {
                     name: current.name, icon: current.icon, color: current.color,
                 }, destinationId, fresh)
                 this.placeGroupInOrders(id, destinationId)

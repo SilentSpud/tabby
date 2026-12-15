@@ -10,7 +10,7 @@ import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { configuredTunnelCount } from './tree/activeSessions'
 import { workspaceKey } from './tree/workspaces'
 import { ProfileIcon } from './profileIcon'
-import { dragPreview, toCdkDragDrop } from './dragDrop'
+import { dragPreview } from './dragDrop'
 import { SidebarPlusTransfers, setTransfersCollapsed, transfersCollapsed } from './transfers.component.tsx'
 import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import './sidebarTree.component.css'
@@ -126,7 +126,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const groupList = (data: () => Group[], parent: () => string|null) => dropList({
         group: GROUPS_DND,
         data,
-        onDrop: e => void ctrl.onGroupDrop(toCdkDragDrop(e) as any, parent()),
+        onDrop: e => void ctrl.drop.onGroupDrop(e, parent()),
         overClass: 'cdk-drop-list-dragging-over',
     })
 
@@ -268,7 +268,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 ref={dropList({
                     group: PROFILES_DND,
                     data: () => group.profiles ?? [],
-                    onDrop: e => void ctrl.onProfileDrop(toCdkDragDrop(e) as any, group),
+                    onDrop: e => void ctrl.drop.onProfileDrop(e, group),
                     onEnter: () => ctrl.drag.listEntered(group as any),
                     onExit: () => ctrl.drag.listExited(group as any),
                     overClass: 'cdk-drop-list-dragging-over',
