@@ -1,4 +1,4 @@
-// :host replaced by the host tag (SettingsTabComponent.hostTag)
+/* :host replaced by the host tag (SettingsTabComponent.hostTag) */
 settings-tab {
     display: flex;
     flex: auto;

@@ -5,7 +5,7 @@ import { fastHtmlBind } from '../ui/refs'
 import { PlatformService } from '../api/platform'
 import { iconClass } from '../icons'
 import '../ui/elements'
-import './profileIcon.component.scss'
+import './profileIcon.component.css'
 
 export interface ProfileIconProps {
     /** Nerd Font classes (`nf nf-md-server`), legacy Font Awesome ones (`nf nf-fa-terminal`), or raw HTML/SVG (starts with `<`) */

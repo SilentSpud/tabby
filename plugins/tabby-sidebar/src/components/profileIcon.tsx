@@ -1,7 +1,7 @@
 import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { fastHtmlBind, iconClass } from 'tabby-core'
-import './profileIcon.scss'
+import './profileIcon.css'
 
 export interface ProfileIconProps {
     icon?: string|null

@@ -6,7 +6,7 @@ import { autofocus } from '../ui/refs'
 import { ModalBody, useActiveModal } from '../ui/modal'
 import { Badge, Input, List, listItemClass } from '../ui/solidui'
 import { ProfileIcon } from './profileIcon.component'
-import './selectorModal.component.scss'
+import './selectorModal.component.css'
 
 export interface SelectorModalProps<T = unknown> {
     name: string

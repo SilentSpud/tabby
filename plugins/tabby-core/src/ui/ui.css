@@ -1,6 +1,6 @@
-// Styles for plugins/tabby-core/src/ui primitives. Imported once by the frontend.
+/* Styles for plugins/tabby-core/src/ui primitives. Imported once by the frontend. */
 
-// Kobalte's popper wrapper copies the menu's z-index; keep it above modals
+/* Kobalte's popper wrapper copies the menu's z-index; keep it above modals */
 [data-popper-positioner] {
     z-index: 2000 !important;
 }
@@ -9,13 +9,13 @@
     max-height: 60vh;
 }
 
-// toggle (the SolidUI Switch); keeps the 30px line of a settings row
+/* toggle (the SolidUI Switch); keeps the 30px line of a settings row */
 .tabby-toggle {
     flex: none;
     height: 30px;
 }
 
-// color picker (was tabby-terminal's colorPicker.component.scss)
+/* color picker (was tabby-terminal's colorPicker.component.scss) */
 .tabby-color-picker-trigger {
     width: 32px;
     height: 32px;
@@ -55,7 +55,7 @@
     }
 }
 
-// drop zone overlay (was dropZone.directive.scss)
+/* drop zone overlay (was dropZone.directive.scss) */
 .drop-zone-hint {
     position: absolute;
     top: 0;
@@ -81,7 +81,7 @@
     }
 }
 
-// drag and drop (replaces the cdk-drag-* classes)
+/* drag and drop (replaces the cdk-drag-* classes) */
 body.dnd-dragging {
     user-select: none;
     cursor: grabbing;

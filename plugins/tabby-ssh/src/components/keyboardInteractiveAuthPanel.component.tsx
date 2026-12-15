@@ -4,7 +4,7 @@ import type { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SSHProfile } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
 import { sanitizeServerText } from '../serverText'
-import './keyboardInteractiveAuthPanel.component.scss'
+import './keyboardInteractiveAuthPanel.component.css'
 
 const PROMPT_URL_REGEX = /https?:\/\/[^\s<>"']+/g
 const TRAILING_PROMPT_URL_PUNCTUATION = /[),.;:!?]+$/

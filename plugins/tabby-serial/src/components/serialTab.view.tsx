@@ -2,7 +2,7 @@ import { Show } from 'solid-js'
 import { Button, HostAppService, Platform, useService, useTranslate, type TabViewProps } from 'tabby-core'
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SerialTabComponent } from './serialTab.component'
-import './serialTab.component.scss'
+import './serialTab.component.css'
 
 /** View of [[SerialTabComponent]]: the terminal and its toolbar */
 export function SerialTabView (props: TabViewProps<SerialTabComponent>) {

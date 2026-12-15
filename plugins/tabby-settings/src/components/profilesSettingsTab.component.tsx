@@ -11,7 +11,7 @@ import {
 import { EditProfileModal, type DefaultsMode } from './editProfileModal.component'
 import { EditProfileGroupModal, type EditProfileGroupModalComponentResult } from './editProfileGroupModal.component'
 import { FormLine, SearchField, SettingsHeading, numberValue } from './settingsForm'
-import './profilesSettingsTab.component.scss'
+import './profilesSettingsTab.component.css'
 
 _('Filter')
 _('Ungrouped')

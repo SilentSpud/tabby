@@ -74,7 +74,7 @@
         opacity: 0.6;
     }
 
-    // Two lines at most, so the full grid keeps its height
+    /* Two lines at most, so the full grid keeps its height */
     .icon-picker-row {
         display: flex;
         flex-wrap: wrap;

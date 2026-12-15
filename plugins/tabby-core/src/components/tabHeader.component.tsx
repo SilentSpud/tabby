@@ -19,7 +19,7 @@ import { ProfileIcon } from './profileIcon.component'
 import { tabCloseButtonClicks } from './tabHeaderClose'
 import tabOptionsIcon from '../icons/tab-options.svg?raw'
 import '../ui/elements'
-import './tabHeader.component.scss'
+import './tabHeader.component.css'
 
 /** Drag-and-drop group shared by the tab bar, split drop zones and pane labels (was `cdkAutoDropGroup='app-tabs'`) */
 export const TAB_DRAG_GROUP = 'app-tabs'

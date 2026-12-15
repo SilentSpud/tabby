@@ -2,7 +2,7 @@ import { For, createSignal, onCleanup } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Button, ConfigService, HotkeysService, ModalBody, ModalFooter, ModalHeader, ModalTitle, useActiveModal, useService, useSubscription, useTranslate, type Keystroke } from 'tabby-core'
-import './hotkeyInputModal.component.scss'
+import './hotkeyInputModal.component.css'
 
 const INPUT_TIMEOUT = 1000
 

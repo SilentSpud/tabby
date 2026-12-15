@@ -10,7 +10,7 @@ Worked examples, each with tests, live next to the originals:
 |---|---|---|---|
 | 1 | `plugins/tabby-core/src/components/promptModal.component.{ts,pug}` | `promptModal.component.tsx` | modal, `@Input`, `[(ngModel)]`, `@ViewChild` focus, `*ngIf`, key events |
 | 2 | `plugins/tabby-terminal/src/components/streamProcessingSettings.component.{ts,pug}` | `streamProcessingSettings.component.tsx` | settings form, dropdown + `*ngFor`, `<select>` with `null` values, translations, editing a store |
-| 3 | `plugins/tabby-core/src/components/transfersMenu.component.{ts,pug,scss}` (deleted) | `transfersMenu.component.tsx` + `transfersMenu.component.scss` | `*ngFor` over mutable objects, `@HostBinding`, two-way `@Output`, inline SVG, tooltip, progress bar, `filesize`, async confirm |
+| 3 | `plugins/tabby-core/src/components/transfersMenu.component.{ts,pug,scss}` (deleted) | `transfersMenu.component.tsx` + `transfersMenu.component.css` | `*ngFor` over mutable objects, `@HostBinding`, two-way `@Output`, inline SVG, tooltip, progress bar, `filesize`, async confirm |
 
 Tests: `plugins/tabby-core/src/components/examples.test.tsx`, `plugins/tabby-terminal/src/components/streamProcessingSettings.test.tsx`.
 
@@ -22,7 +22,7 @@ Tests: `plugins/tabby-core/src/components/examples.test.tsx`, `plugins/tabby-ter
    Angular uses them any more (usually when the whole package is ported).
 2. `@Component` class → function component. `@Input` → props, `@Output` → `onX` callback props.
 3. Pug → JSX with the mapping in §3. Bootstrap classes become primitives and `tw:` utilities (`TAILWIND.md`).
-4. `styleUrls` → `import './x.scss'`, with `:host` replaced by a root class (§1.3).
+4. `styleUrls` → `import './x.css'`, with `:host` replaced by a root class (§1.3).
 5. Injected services → `useService(Token)` (or `inject(Token)`) in the component body.
 6. Mutable state → `createSignal` / `createStore`. Values that Angular picked up through change detection need an
    explicit signal (§4.6).
@@ -62,23 +62,24 @@ container, the UI layer and every service).
 
 ### 1.3 Styles
 
-`styleUrls: ['./x.component.scss']` becomes a plain side-effect import. There is no view encapsulation, so
-scope the rules by a root class and replace `:host`:
+`styleUrls: ['./x.component.scss']` becomes a plain side-effect import of a `.css` file: the styles are plain CSS
+with native nesting, which Lightning CSS lowers for the WebViews. There is no view encapsulation, so scope the
+rules by a root class and replace `:host`:
 
-```scss
-// before (Angular, emulated encapsulation)        // after
+```css
+/* before (Angular, emulated encapsulation) */      /* after */
 :host { min-width: 300px; &.vibrant { … } }         .transfers-menu { min-width: 300px; &.vibrant { … }
 .transfer { … }                                         .transfer { … } }
 ```
 
 ```tsx
-import './transfersMenu.component.scss'
+import './transfersMenu.component.css'
 return <div class={['transfers-menu', { vibrant: props.vibrant }]}>…</div>
 ```
 
-While the Angular component still uses the original SCSS, put the scoped copy in a new file
-(`x.solid.scss`). When the Angular component is deleted, move it back to `x.component.scss`.
-`::ng-deep` disappears (everything is global); `~package/...` imports keep working (Vite alias).
+Sass goes with it: `//` comments become `/* */`, variables custom properties, mixins repeated declarations.
+In native nesting `&` is `:is(parent)`, so `& + &` matches siblings anywhere under the parent chain, and a rule
+nested in a pseudo-element matches nothing. `::ng-deep` disappears (everything is global).
 
 ### 1.4 Plugins (NgModule → definePlugin)
 
@@ -738,7 +739,7 @@ What changed (full file: `plugins/tabby-core/src/components/transfersMenu.compon
 - `@Input() transfers` + `@Output() transfersChange` (`[(transfers)]`) → `transfers` + `onTransfersChange`. Removing
   items emits a new array instead of reassigning the input.
 - `@HostBinding('class.vibrant')` → `class={['transfers-menu', { vibrant: props.vibrant }]}` on the root, with
-  `:host` replaced by `.transfers-menu` in `transfersMenu.component.scss`.
+  `:host` replaced by `.transfers-menu` in `transfersMenu.component.css`.
 - `!{require('../icons/times.svg')}` → `import timesIcon from '../icons/times.svg?raw'` and `innerHTML`.
 - `[ngbTooltip]='transfer.getName()'` → `ref={tooltip(() => transfer.getName())}`.
 - `ngb-progressbar` → `<Progress>` with a `barClass` per state.

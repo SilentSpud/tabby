@@ -25,7 +25,7 @@ indent_style = space
 indent_size = 4
 
 # Stylesheets
-[*.scss]
+[*.css]
 indent_style = space
 indent_size = 4
 

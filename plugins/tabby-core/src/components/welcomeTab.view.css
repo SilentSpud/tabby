@@ -1,4 +1,4 @@
-// welcomeTab.component.scss with :host replaced by the host tag
+/* welcomeTab.component.scss with :host replaced by the host tag */
 welcome-page {
     display: flex;
     flex-direction: column;

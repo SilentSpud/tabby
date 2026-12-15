@@ -1,7 +1,7 @@
-// Scoped under one class rather than styling the modal body at large: this
-// stylesheet is injected as plain global CSS like every other one in this
-// plugin (side-effect import), so a bare body rule would reach every
-// modal Tabby opens.
+/* Scoped under one class rather than styling the modal body at large: this
+   stylesheet is injected as plain global CSS like every other one in this
+   plugin (side-effect import), so a bare body rule would reach every
+   modal Tabby opens. */
 .snippets-modal {
     .snippets-modal-section {
         margin-bottom: 1.1rem;
@@ -38,8 +38,8 @@
             flex: 1 1 auto;
             min-width: 0;
 
-            // Only a profile can be written into. Elsewhere the row is a
-            // reading, and a pointer would promise a click that does nothing.
+            /* Only a profile can be written into. Elsewhere the row is a
+               reading, and a pointer would promise a click that does nothing. */
             &.runnable {
                 cursor: pointer;
             }
@@ -53,8 +53,8 @@
             font-weight: 500;
         }
 
-        // One line, clipped: the full command is in the library page, this is
-        // only here to tell two similarly named snippets apart.
+        /* One line, clipped: the full command is in the library page, this is
+           only here to tell two similarly named snippets apart. */
         .snippet-line-command {
             display: block;
             font-size: 0.78em;
@@ -74,8 +74,8 @@
             border-style: dashed;
         }
 
-        // Switched off here: still listed, because a snippet that simply
-        // vanished would read as lost rather than as silenced.
+        /* Switched off here: still listed, because a snippet that simply
+           vanished would read as lost rather than as silenced. */
         &.muted {
             opacity: 0.5;
 
@@ -101,7 +101,7 @@
             color: var(--theme-primary);
         }
 
-        // Carries the badge, which sits half outside it.
+        /* Carries the badge, which sits half outside it. */
         .snippet-tune-btn {
             position: relative;
             overflow: visible;
@@ -124,8 +124,8 @@
         }
     }
 
-    // Folded out under the snippet it belongs to, indented so it reads as its
-    // detail rather than as another item of the list.
+    /* Folded out under the snippet it belongs to, indented so it reads as its
+       detail rather than as another item of the list. */
     .snippet-tuning {
         margin: -0.15rem 0 0.5rem 1rem;
         padding: 0.5rem 0.7rem;
@@ -134,8 +134,8 @@
         .snippet-setting label { width: 7rem; }
     }
 
-    // What separates a snippet from a plain button of the modal — without it
-    // the two read alike, which is what the first version got wrong.
+    /* What separates a snippet from a plain button of the modal — without it
+       the two read alike, which is what the first version got wrong. */
     .snippets-modal-section.boxed {
         border: 1px solid var(--line);
         border-radius: 0.4rem;
@@ -162,8 +162,8 @@
             text-overflow: ellipsis;
         }
 
-        // Width reserved whether or not it shows anything, so a required row and
-        // an optional one line their fields up.
+        /* Width reserved whether or not it shows anything, so a required row and
+           an optional one line their fields up. */
         .snippet-var-required {
             display: inline-block;
             width: 0.5rem;
@@ -207,8 +207,8 @@
         }
     }
 
-    // A field showing an inherited value holds a placeholder, not a value — the
-    // slant is what tells the two apart at a glance.
+    /* A field showing an inherited value holds a placeholder, not a value — the
+       slant is what tells the two apart at a glance. */
     .inherited-value::placeholder {
         font-style: italic;
         opacity: 0.55;

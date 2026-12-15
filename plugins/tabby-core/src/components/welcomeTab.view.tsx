@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Button, NativeSelect, Toggle, ToggleGroup, useTranslate } from '../ui'
 import type { TabViewProps } from './tabHost'
 import type { WelcomeTabComponent } from './welcomeTab.component'
-import './welcomeTab.view.scss'
+import './welcomeTab.view.css'
 
 const COLOR_SCHEME_MODES = [
     { value: 'auto', label: 'From system' },

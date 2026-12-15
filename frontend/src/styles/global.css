@@ -1,4 +1,4 @@
-// Ported from app/src/global.scss (ng-bootstrap selectors replaced by the tabby-core/ui ones)
+/* Ported from app/src/global.scss (ng-bootstrap selectors replaced by the tabby-core/ui ones) */
 
 html {
     --spaciness: 1;
@@ -10,9 +10,9 @@ body {
     background: transparent !important;
     -webkit-font-smoothing: antialiased;
 
-    // Grayscale antialiasing keeps dark-theme text from looking bloated, but
-    // makes dark-on-light text noticeably thinner. Restore subpixel
-    // antialiasing on light color schemes to even out the apparent weight.
+    /* Grayscale antialiasing keeps dark-theme text from looking bloated, but
+       makes dark-on-light text noticeably thinner. Restore subpixel
+       antialiasing on light color schemes to even out the apparent weight. */
     &.light-theme {
         -webkit-font-smoothing: subpixel-antialiasing;
     }
@@ -22,8 +22,8 @@ body {
     -webkit-app-region: no-drag;
 }
 
-// A dialog covers the whole window, tab bar included, so the window couldn't be moved while one was open: keep a
-// strip the height of the tab bar draggable. The dialog box itself is below it and stays no-drag.
+/* A dialog covers the whole window, tab bar included, so the window couldn't be moved while one was open: keep a
+   strip the height of the tab bar draggable. The dialog box itself is below it and stays no-drag. */
 .tabby-modal::before {
     content: '';
     position: fixed;
@@ -57,7 +57,7 @@ body {
         }
     }
 
-    // Input, NativeSelect and InputGroup fill their container; a settings row gives them a third
+    /* Input, NativeSelect and InputGroup fill their container; a settings row gives them a third */
     &>input, &>select, &>textarea, &>.tabby-input-group {
         width: 33%;
         min-width: 8rem;
@@ -75,7 +75,9 @@ input[type=range] {
         border-color: transparent;
     }
 
-    @mixin thumb() {
+    /* Per vendor: one unknown pseudo-element in a selector list drops the whole rule.
+       A rule nested in a pseudo-element matches nothing, hence `::…-thumb:hover` spelled out. */
+    &::-webkit-slider-thumb {
         -webkit-appearance: none;
         display: block;
         height: 12px;
@@ -86,32 +88,40 @@ input[type=range] {
         margin-top: -4px;
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
         transition: 0.25s background;
-
-        &:hover {
-            background: #777;
-        }
-
-        &:active {
-            background: #666;
-        }
     }
+    &::-webkit-slider-thumb:hover { background: #777; }
+    &::-webkit-slider-thumb:active { background: #666; }
 
-    &::-webkit-slider-thumb { @include thumb(); }
-    &::-moz-range-thumb  { @include thumb(); }
+    &::-moz-range-thumb {
+        -webkit-appearance: none;
+        display: block;
+        height: 12px;
+        width: 12px;
+        background: #aaa;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-top: -4px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+        transition: 0.25s background;
+    }
+    &::-moz-range-thumb:hover { background: #777; }
+    &::-moz-range-thumb:active { background: #666; }
 
-    @mixin track() {
+    &::-webkit-slider-runnable-track, &:focus::-webkit-slider-runnable-track {
         height: 4px;
         background: #111;
         margin: 3px 0 0;
         box-sizing: border-box;
     }
-
-    &::-webkit-slider-runnable-track { @include track(); }
-    &:focus::-webkit-slider-runnable-track { @include track(); }
-    &::-moz-range-track { @include track(); }
+    &::-moz-range-track {
+        height: 4px;
+        background: #111;
+        margin: 3px 0 0;
+        box-sizing: border-box;
+    }
 }
 
-// was ngb-typeahead-window
+/* was ngb-typeahead-window */
 .tabby-typeahead {
     max-height: 60vh;
     overflow: auto;
@@ -159,7 +169,7 @@ input[type=range] {
 }
 
 
-// Windows high contrast mode
+/* Windows high contrast mode */
 @media screen and (forced-colors: active) {
     color-scheme-preview, terminaltab > .content {
         forced-color-adjust: none;

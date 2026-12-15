@@ -6,7 +6,7 @@ import { Button, Input } from '../ui/solidui'
 import { useTranslate } from '../ui/i18n'
 import { autofocus } from '../ui/refs'
 import { ProfileIcon } from './profileIcon.component'
-import './iconPicker.component.scss'
+import './iconPicker.component.css'
 
 const TILE = 44
 const OVERSCAN_ROWS = 3

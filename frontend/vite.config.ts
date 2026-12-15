@@ -11,6 +11,10 @@ const repoRoot = path.resolve(here, '..')
 /** @xterm/addon-ligatures ships only an ESM build (lib/*.mjs) although its `main` names a .js file */
 const LIGATURES_ESM = path.join(repoRoot, 'node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs')
 
+/** Lightning CSS's form of `build.target` es2022, as Vite converts it for the minifier */
+const v = (major: number, minor = 0) => major << 16 | minor << 8
+const CSS_TARGETS = { chrome: v(94), edge: v(94), firefox: v(93), opera: v(80), safari: v(16, 4), ios_saf: v(16, 4) }
+
 /**
  * Packages that must exist exactly once in the page. Two copies of solid-js
  * silently break reactivity; two copies of rxjs break `instanceof` checks.
@@ -71,12 +75,11 @@ export default defineConfig(_env => ({
         },
     },
     css: {
-        preprocessorOptions: {
-            scss: {
-                loadPaths: [path.join(repoRoot, 'node_modules')],
-                quietDeps: true,
-                silenceDeprecations: ['import', 'slash-div', 'global-builtin', 'color-functions', 'legacy-js-api', 'if-function'],
-            },
+        // Lowers native nesting for WebKitGTK and older WKWebViews in dev too; the build's
+        // minifier lowers to the same targets, which it derives from `build.target`.
+        transformer: 'lightningcss',
+        lightningcss: {
+            targets: CSS_TARGETS,
         },
     },
     server: {

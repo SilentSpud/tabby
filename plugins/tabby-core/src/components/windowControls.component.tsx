@@ -5,7 +5,7 @@ import { useSubscription, useTranslate } from '../ui'
 import { HostWindowService, type WindowButton, type WindowButtonRect, type WindowButtonState } from '../api/hostWindow'
 import { AppService } from '../services/app.service'
 import '../ui/elements'
-import './windowControls.component.scss'
+import './windowControls.component.css'
 
 /** Whether the app runs inside a Tauri webview (where `data-tauri-drag-region` works) */
 export function inTauri (): boolean {

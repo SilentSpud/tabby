@@ -9,7 +9,7 @@ import {
 } from 'tabby-core'
 import { IconField } from './iconField.component'
 import { FormLine } from './settingsForm'
-import './editProfileModal.component.scss'
+import './editProfileModal.component.css'
 
 export type DefaultsMode = 'enabled'|'group'|'disabled'
 

@@ -1,18 +1,19 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import * as sass from 'sass'
+import { fileURLToPath } from 'node:url'
+import * as fs from 'node:fs'
+import { transform } from 'lightningcss'
 import { JSDOM } from 'jsdom'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const nodeModules = path.join(here, '../../../node_modules')
-const themeCss = sass.compile(path.join(here, '../src/theme.new.scss'), {
-    // webpack-style `~package/...` imports, as the Vite config resolves them
-    importers: [{ findFileUrl: url => url.startsWith('~') ? pathToFileURL(path.join(nodeModules, url.slice(1))) : null }],
-    quietDeps: true,
-    logger: sass.Logger.silent,
-}).css
+const themeFile = path.join(here, '../src/theme.new.css')
+// jsdom doesn't parse nested rules: flatten them as the build does for its targets
+const themeCss = transform({
+    filename: themeFile,
+    code: fs.readFileSync(themeFile),
+    targets: { chrome: 94 << 16 },
+}).code.toString()
 
 /** The fill the theme's rules give the element `selector` in `html` (jsdom matches the selectors) */
 function themeFill (html, selector) {

@@ -1,0 +1,6 @@
+/* Global styles of the app shell. The theme (plugins/tabby-core/src/theme.new.css,
+   Bootstrap included) is injected separately as #theme-css by the entry. */
+@import './preload.css';
+@import './global.css';
+@import './toasts.css';
+@import '../../../plugins/tabby-core/src/ui/ui.css';

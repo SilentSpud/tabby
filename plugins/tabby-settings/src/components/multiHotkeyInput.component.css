@@ -1,6 +1,6 @@
 multi-hotkey-input.multi-hotkey-input {
     display: flex;
-    // Wrap instead of overflowing the narrow right-hand column (was nowrap)
+    /* Wrap instead of overflowing the narrow right-hand column (was nowrap) */
     flex-wrap: wrap;
     row-gap: 4px;
     min-width: 0;
@@ -41,8 +41,8 @@ multi-hotkey-input.multi-hotkey-input {
     }
 
     .add {
-        // No basis, so "Add..." never wraps alone onto a new line (that
-        // doubled the row height and misaligned the labels)
+        /* No basis, so "Add..." never wraps alone onto a new line (that
+           doubled the row height and misaligned the labels) */
         flex: 1 0 0;
         min-width: 0;
         overflow: hidden;
@@ -56,7 +56,7 @@ multi-hotkey-input.multi-hotkey-input {
             opacity: 1;
         }
 
-        // Its padding alone could still wrap it after a full line of chips
+        /* Its padding alone could still wrap it after a full line of chips */
         &:not(:first-child) {
             padding-left: 0;
             padding-right: 0;

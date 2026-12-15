@@ -1,4 +1,4 @@
-// Scoped copy of selectorModal.component.scss for the Solid port
+/* Scoped copy of selectorModal.component.scss for the Solid port */
 .selector-modal {
     .selector-options {
         max-height: 70vh;

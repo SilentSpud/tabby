@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Button, type TabViewProps } from 'tabby-core'
 import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SearchPanel } from './searchPanel.component'
-import './baseTerminalTab.component.scss'
+import './baseTerminalTab.component.css'
 
 export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any> = BaseTerminalTabComponent<any>> extends TabViewProps<T> {
     /** Extra class on the root element (was the subclass' `:host` styles) */

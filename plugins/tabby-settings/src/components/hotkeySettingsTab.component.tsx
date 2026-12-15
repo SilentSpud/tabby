@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { ConfigService, HotkeysService, PlatformService, tooltip, useService, useTranslate, _, type Hotkey, type HotkeyDescription } from 'tabby-core'
 import { MultiHotkeyInput, type NormalizedHotkey } from './multiHotkeyInput.component'
 import { SearchField, SettingsHeading } from './settingsForm'
-import './hotkeySettingsTab.component.scss'
+import './hotkeySettingsTab.component.css'
 
 _('Search hotkeys')
 
