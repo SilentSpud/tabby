@@ -2,42 +2,21 @@ import * as yaml from 'js-yaml'
 import { lastValueFrom, merge } from 'rxjs'
 import {
     Backend, Inject, Injectable, ConfigService, HostAppService, Logger, LogService, NotificationsService, Optional, Platform, PlatformService,
-    StoredVault, TranslateService, VaultSecret, VaultService, serializeConfig,
+    StoredVault, TranslateService, VaultService, serializeConfig,
 } from 'tabby-core'
 import { ConfigSyncPartProvider } from '../api'
-import { type Config, ConfigSyncApi, ConfigSyncHTTPError } from './configSyncApi'
+import { type Config, ConfigSyncApi, type ConfigSyncHTTPError } from './configSyncApi'
 import { SyncBaseStore } from './configSyncBase'
-import { type Change, type DiffOptions, applyChanges, deepEqual, diffSettings, isPlainObject, mergeRemote } from '../syncDiff'
+import {
+    ENCRYPTED_PARTS_KEY, OPTIONAL_CONFIG_PARTS, type OpenedDocument, canMergeWhole, changedElsewhere, hasLocalChanges, isRevisionConflict,
+    localChanges, mergeDocuments, mergeOpened, openEncrypted, parseDocument, perSettingBase, perSettingRefusal,
+} from './configSyncStrategy'
+import { type Change, deepEqual, isPlainObject } from '../syncDiff'
 
 export { type Config, ConfigSyncHTTPError, isAllowedSyncHost, syncTokenAccount } from './configSyncApi'
 
-/** Key of the parts' data in an encrypted config's synced document, encrypted like the vault */
-const ENCRYPTED_PARTS_KEY = 'encryptedSyncParts'
-
-/** An encrypted synced document, decrypted for a three-way merge */
-interface OpenedDocument {
-    config: any
-    secrets: (VaultSecret & { id: string })[]
-    parts: Record<string, unknown>
-}
-
-/** A synced document as the server holds it, without the local `configSync` */
-function parseDocument (content: string): any {
-    const data = yaml.load(content)
-    if (!isPlainObject(data)) {
-        return {}
-    }
-    delete data.configSync
-    return data
-}
-
-const OPTIONAL_CONFIG_PARTS = ['hotkeys', 'appearance', 'vault']
-
 /** Saves within this of each other go up as one */
 const UPLOAD_DEBOUNCE_MS = 1000
-
-/** The vault's salt, IV and ciphertext only work together, so it never merges field by field */
-const DIFF_OPTIONS: DiffOptions = { atomic: ['vault'] }
 
 @Injectable({ providedIn: 'root' })
 export class ConfigSyncService {
@@ -283,9 +262,7 @@ export class ConfigSyncService {
         if (this.wholeDocumentHosts.has(this.config.store.configSync.host)) {
             return null
         }
-        const base = await this.loadBase()
-        // The server can't merge ciphertext
-        return base && !base.encrypted ? base : null
+        return perSettingBase(await this.loadBase())
     }
 
     /**
@@ -293,7 +270,7 @@ export class ConfigSyncService {
      * server, an encrypted remote copy); the remote changes that arrive with the answer are merged in.
      */
     private async uploadChanges (id: number, base: any, data: any): Promise<boolean> {
-        const changes = diffSettings(base, data, DIFF_OPTIONS)
+        const changes = localChanges(base, data)
         if (!changes.length) {
             return true
         }
@@ -301,22 +278,22 @@ export class ConfigSyncService {
         try {
             result = await this.updateSettings(id, changes)
         } catch (error) {
-            if (!(error instanceof ConfigSyncHTTPError) || ![404, 405, 409].includes(error.status)) {
+            const refusal = perSettingRefusal(error)
+            if (!refusal) {
                 this.logger.error('Upload failed:', error)
                 throw error
             }
-            if (error.status !== 409) {
+            if (refusal === 'endpoint') {
                 // A missing config is a 404 too, and that one is no reason to switch
                 await this.getConfig(id)
                 this.wholeDocumentHosts.add(this.config.store.configSync.host)
             }
-            this.logger.info(`Per-setting sync refused (${error.status}), uploading the whole config`)
+            this.logger.info(`Per-setting sync refused (${(error as ConfigSyncHTTPError).status}), uploading the whole config`)
             return false
         }
         const remote = parseDocument(result.content)
-        const expected = applyChanges(base, changes)
-        if (!deepEqual(expected, remote)) {
-            // Other clients' changes landed since the base
+        const expected = changedElsewhere(base, changes, remote)
+        if (expected) {
             await this.mergeIntoLocal(expected, await this.readLocalDocument(expected), remote)
         }
         this.revision = { id, at: result.modified_at }
@@ -340,8 +317,8 @@ export class ConfigSyncService {
 
     /** Merges what `remote` changed since `base` into the local config and the parts */
     private async mergeIntoLocal (base: any, local: any, remote: any): Promise<void> {
-        const { merged } = mergeRemote(base, local, remote, DIFF_OPTIONS)
-        if (deepEqual(merged, local)) {
+        const merged = mergeDocuments(base, local, remote)
+        if (!merged) {
             return
         }
         const parts = await this.takePartsFromDownload(merged)
@@ -385,7 +362,7 @@ export class ConfigSyncService {
             this.logger.debug('Config uploaded')
             return true
         } catch (error) {
-            if (!(error instanceof ConfigSyncHTTPError) || error.status !== 412) {
+            if (!isRevisionConflict(error)) {
                 this.logger.error('Upload failed:', error)
                 throw error
             }
@@ -408,7 +385,7 @@ export class ConfigSyncService {
         const remote = parseDocument(config.content)
         const base = await this.loadBase()
         const local = await this.readConfigDataForSync()
-        if (!base || !!base.encrypted !== !!remote.encrypted || !!local.encrypted !== !!remote.encrypted) {
+        if (!canMergeWhole(base, local, remote)) {
             return null
         }
         let pending: boolean
@@ -416,7 +393,8 @@ export class ConfigSyncService {
             await this.addPartsForUpload(local, remote)
             let opened: OpenedDocument[]
             try {
-                opened = [await this.openEncrypted(base), await this.openEncrypted(local), await this.openEncrypted(remote)]
+                const decrypt = (stored: StoredVault) => this.vault.decrypt(stored)
+                opened = [await openEncrypted(base, decrypt), await openEncrypted(local, decrypt), await openEncrypted(remote, decrypt)]
             } catch (error) {
                 // Encrypted with another passphrase
                 this.logger.warn('Could not decrypt the synced config to merge it:', error)
@@ -425,7 +403,7 @@ export class ConfigSyncService {
             pending = await this.mergeEncrypted(opened[0], opened[1], opened[2])
         } else {
             await this.mergeIntoLocal(base, await this.readLocalDocument(base), remote)
-            pending = diffSettings(remote, await this.readLocalDocument(remote), DIFF_OPTIONS).length > 0
+            pending = hasLocalChanges(remote, await this.readLocalDocument(remote))
         }
         this.revision = { id: config.id, at: config.modified_at }
         this.lastRemoteChange = new Date(config.modified_at)
@@ -433,23 +411,11 @@ export class ConfigSyncService {
         return pending
     }
 
-    /** An encrypted document's settings, secrets and parts; a secret's type and key are its id, so secrets merge one by one */
-    private async openEncrypted (doc: any): Promise<OpenedDocument> {
-        const vault = await this.vault.decrypt(doc.vault)
-        const parts = doc[ENCRYPTED_PARTS_KEY] ? await this.vault.decrypt(doc[ENCRYPTED_PARTS_KEY]) : null
-        return {
-            config: vault.config ?? {},
-            secrets: (vault.secrets ?? []).map(secret => ({ ...secret, id: JSON.stringify([secret.type, secret.key]) })),
-            parts: parts?.config ?? {},
-        }
-    }
-
     /** Writes what `remote` changed since `base` into the local config, vault and parts; resolves whether `remote` lacks something */
     private async mergeEncrypted (base: OpenedDocument, local: OpenedDocument, remote: OpenedDocument): Promise<boolean> {
-        const { merged } = mergeRemote(base, local, remote)
-        if (!deepEqual(merged, local)) {
-            const secrets = merged.secrets.map(({ id: _id, ...secret }) => secret)
-            const stored = await this.vault.encrypt({ config: merged.config, secrets })
+        const { merged, vault, pending } = mergeOpened(base, local, remote)
+        if (vault) {
+            const stored = await this.vault.encrypt(vault)
             const localData = yaml.load(this.config.readRaw()) as any
             await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
             for (const part of this.parts) {
@@ -458,7 +424,7 @@ export class ConfigSyncService {
                 }
             }
         }
-        return !deepEqual(merged, remote)
+        return pending
     }
 
     /**
