@@ -6,7 +6,6 @@ import {
     ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, Injectable,
     Injector, Version, stringToBytes, bytesEqual, bytesToString, ModalService, showConfirmModal, RecoveryToken, TabTransfer,
 } from 'tabby-core'
-import bellSound from '../bell.ogg?url'
 
 import { BaseSession } from '../session'
 import { TerminalNotification } from '../middleware/oscProcessing'
@@ -22,12 +21,10 @@ import { ClipboardWriteAnswer, ClipboardWriteGate, clipboardPreview } from '../c
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
 import { StaleConfig } from './staleConfig'
 import { hotkeyInput, isInputHotkey } from './terminalHotkeys'
+import { REPORTED_PROGRESS_TIMEOUT, ReportedProgress, outputProgress } from './terminalProgress'
+import { ClosableNotifications } from './terminalNotifications'
 import { TerminalMouse } from './terminalMouse'
-
-/** Progress reported via OSC 9;4 is removed if the program doesn't update it for this long */
-const REPORTED_PROGRESS_TIMEOUT = 15000
-/** Most OSC 99 notifications kept around so that the program can close them */
-const MAX_CLOSABLE_NOTIFICATIONS = 16
+import { TerminalBell } from './terminalBell'
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
 const OSC_FOCUS_IN = stringToBytes('\x1b[I')
@@ -122,13 +119,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected binaryOutput = new Subject<Uint8Array>()
     protected sessionChanged = new Subject<BaseSession|null>()
     protected recentInputs = ''
-    private bellPlayer: HTMLAudioElement
+    private bell: TerminalBell
     private staleConfig = new StaleConfig(() => this.configure(), () => this.visibility.value)
     private mouse: TerminalMouse
-    /** When the program last reported progress via OSC 9;4, which takes over from output-based detection */
-    private progressReportedAt = 0
-    /** Shown OSC 99 notifications by ID */
-    private closableNotifications = new Map<string, Notification>()
+    private reportedProgress = new ReportedProgress()
+    private closableNotifications = new ClosableNotifications()
     /** Decides on OSC 52 clipboard writes (`terminal.clipboardWrite`) */
     private clipboardWriteGate = new ClipboardWriteGate({
         mode: () => this.config.store.terminal.clipboardWrite,
@@ -312,9 +307,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             }
         })
 
-        this.bellPlayer = document.createElement('audio')
-        this.bellPlayer.src = bellSound
-        this.bellPlayer.preload = 'auto'
+        this.bell = new TerminalBell(this.config, this.hostWindow)
         this.mouse = new TerminalMouse({
             config: this.config,
             cancelMultifocus: () => this.multifocus.cancel(),
@@ -412,15 +405,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.frontend.bell$.subscribe(() => {
-            if (this.config.store.terminal.bell === 'visual') {
-                this.frontend?.visualBell()
-            }
-            if (this.config.store.terminal.bell === 'audible') {
-                this.bellPlayer.play().catch(() => null)
-            }
-            if (this.config.store.terminal.bellFlashFrame) {
-                this.hostWindow.flashFrame()
-            }
+            this.bell.ring(() => this.frontend?.visualBell())
             if (!this.hasFocus) {
                 this.displayActivity()
             }
@@ -591,15 +576,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             throw new Error('Frontend not ready')
         }
 
-        if (this.config.store.terminal.detectProgress && Date.now() - this.progressReportedAt > REPORTED_PROGRESS_TIMEOUT) {
-            const percentageMatch = /(^|[^\d])(\d+(\.\d+)?)%([^\d]|$)/.exec(data)
-            if (!this.alternateScreenActive && percentageMatch) {
-                const percentage = percentageMatch[3] ? parseFloat(percentageMatch[2]) : parseInt(percentageMatch[2])
-                if (percentage > 0 && percentage <= 100) {
-                    this.setProgress(percentage)
-                }
-            } else {
-                this.setProgress(null)
+        if (this.config.store.terminal.detectProgress && this.reportedProgress.detectingFromOutput) {
+            const progress = outputProgress(data, this.alternateScreenActive)
+            if (progress !== undefined) {
+                this.setProgress(progress)
             }
         }
 
@@ -927,12 +907,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.attachSessionHandler(this.session.oscProcessor.notificationCloseRequested$, id => {
-            this.closableNotifications.get(id)?.close()
-            this.closableNotifications.delete(id)
+            this.closableNotifications.close(id)
         })
 
         this.attachSessionHandler(this.session.oscProcessor.progressReported$, progress => {
-            this.progressReportedAt = progress ? Date.now() : 0
+            this.reportedProgress.reported(progress)
             this.setProgress(progress && (progress.value ?? 'indeterminate'), REPORTED_PROGRESS_TIMEOUT)
         })
     }
@@ -995,16 +974,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         if (id) {
-            this.closableNotifications.delete(id)
-            this.closableNotifications.set(id, shown)
-            shown.addEventListener('close', () => {
-                if (this.closableNotifications.get(id) === shown) {
-                    this.closableNotifications.delete(id)
-                }
-            })
-            if (this.closableNotifications.size > MAX_CLOSABLE_NOTIFICATIONS) {
-                this.closableNotifications.delete(this.closableNotifications.keys().next().value!)
-            }
+            this.closableNotifications.add(id, shown)
         }
     }
 
