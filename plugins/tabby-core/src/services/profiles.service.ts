@@ -127,7 +127,8 @@ export class ProfilesService {
     * arg: clone (default: false) -> return deepclone Array
     */
     async getProfiles (options?: { includeBuiltin?: boolean, clone?: boolean }): Promise<PartialProfile<Profile>[]> {
-        let list = this.config.store.profiles ?? []
+        // A copy: sorting `config.store.profiles` itself would reorder the saved config
+        let list = [...this.config.store.profiles ?? []]
         if (options?.includeBuiltin ?? true) {
             const lists = await Promise.all(this.config.enabledServices(this.profileProviders).map(x => x.getBuiltinProfiles()))
             list = [

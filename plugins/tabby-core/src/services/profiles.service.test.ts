@@ -82,3 +82,17 @@ describe('ProfilesService.newTabParametersForProfile', () => {
         }
     })
 })
+
+describe('ProfilesService.getProfiles', () => {
+    it('sorts a copy, leaving the stored profiles in their order', async () => {
+        const stored = [
+            { id: 'ssh:custom:b', type: 'ssh', name: 'B', options: {} },
+            { id: 'ssh:custom:a', type: 'ssh', name: 'A', options: {} },
+        ]
+        const { service, store } = profiles(stored)
+        const list = await service.getProfiles({ includeBuiltin: false })
+        expect(list.map(p => p.name)).toEqual(['A', 'B'])
+        expect(list).not.toBe(store.profiles)
+        expect(store.profiles.map((p: any) => p.name)).toEqual(['B', 'A'])
+    })
+})
