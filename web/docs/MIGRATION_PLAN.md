@@ -41,6 +41,7 @@ This is a fork-only change. It cannot be offered upstream as-is, and it retires 
 | `/api/1/user` | GET, PUT | session/token | `{id, username, active_config, custom_connection_gateway, custom_connection_gateway_token, config_sync_token, is_pro, is_sponsor, github_username}`; 403 `{"detail": …}` when anonymous |
 | `/api/1/configs` | GET, POST | session/token | Owner-scoped list / create. `name` optional, defaults to `Unnamed config (YYYY-MM-DD)` |
 | `/api/1/configs/<id>` | GET, PUT, PATCH, DELETE | session/token | Owner-scoped. Fields: `id, user, name, content, last_used_with_version, created_at, modified_at` |
+| `/api/1/configs/<id>/settings` | PATCH | session/token | Not in Django: added by the Rust server for per-setting sync (`../../docs/config-sync.md`). Owner-scoped |
 | `/api/1/versions` | GET | – | `[{version, plugins}]` from `APP_DIST_STORAGE` directories, excluding `tabby-web-container`/`tabby-web-demo`; cached 60 s |
 | `/api/1/gateways/choose` | POST | – | Shuffle enabled gateways, open mTLS websocket to `wss://host:admin_port`, send `{"_":"authorize-client","token":<hex32>}`, return gateway fields + `url` + `auth_token`; 503 `no_gateways` when none answer |
 | `/admin/` | – | staff | Django admin: users (incl. custom gateway fields, `force_pro`), configs, gateways |

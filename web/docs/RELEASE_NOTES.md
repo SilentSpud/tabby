@@ -115,6 +115,14 @@ OAuth callback URLs and existing sync tokens stay the same. Read the
 `add-version` checks the version is semver, downloads the packages concurrently, and refuses archive entries that
 would escape the target directory.
 
+### Per-setting config sync
+
+`PATCH /api/1/configs/<id>/settings` applies single setting changes to the stored config, so desktop apps that
+change different settings at the same time merge instead of overwriting each other. Configs it changes are stored
+as JSON (which is YAML, so every client reads them). Encrypted configs are refused with 409 and keep syncing as
+whole documents, as do apps that don't use the endpoint. Protocol and fallbacks:
+[`docs/config-sync.md`](../../docs/config-sync.md) in the monorepo.
+
 ### New UI
 
 The Leptos UI keeps the dark, terminal-first look and is rendered on the server, so the warnings and login
