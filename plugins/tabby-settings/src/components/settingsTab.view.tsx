@@ -90,7 +90,7 @@ function ApplicationSettings (props: { tab: SettingsTabComponent }): JSX.Element
             <div class='tw:col-span-12 tw:md:col-span-6'>
                 <div class='logo-area'>
                     <div class='tabby-logo tw:mt-4' />
-                    <h1 class='tabby-title'>Tabby<sup>α</sup></h1>
+                    <h1 class='tabby-title'>Tabby<sup>β</sup></h1>
                     <div class='tw:text-muted-foreground'>{tab.homeBase.appVersion}</div>
 
                     <Show when={!tab.updateAvailable && notWeb()}>

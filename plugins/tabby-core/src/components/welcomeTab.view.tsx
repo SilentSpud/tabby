@@ -23,7 +23,7 @@ export function WelcomeTabView (props: TabViewProps<WelcomeTabComponent>): JSX.E
     return <div class='welcome-page-content tw:container tw:mx-auto tw:px-3 tw:my-4'>
         <div class='tw:mb-4'>
             <div class='tabby-logo' />
-            <h1 class='tabby-title'>Tabby<sup>α</sup></h1>
+            <h1 class='tabby-title'>Tabby<sup>β</sup></h1>
         </div>
 
         <div class='tw:text-center tw:mb-4'>{t('Thank you for downloading Tabby!')}</div>

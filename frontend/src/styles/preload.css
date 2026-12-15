@@ -1,4 +1,6 @@
 /* Ported from app/src/preload.scss */
+/* The title's font, here so the splash has it before the entry runs */
+@import 'source-sans-pro/source-sans-pro.css';
 
 app-root {
   background: #1D272D;

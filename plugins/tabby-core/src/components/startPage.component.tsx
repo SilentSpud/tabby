@@ -29,7 +29,7 @@ export function StartPage (props: { class?: string }): JSX.Element {
     return <start-page class={props.class}>
         <div class='tw:my-auto'>
             <div class='tabby-logo' />
-            <h1 class='tabby-title'>Tabby<sup>α</sup></h1>
+            <h1 class='tabby-title'>Tabby<sup>β</sup></h1>
 
             <List class='tw:mb-6'>
                 <For each={commands()}>{command =>
