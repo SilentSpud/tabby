@@ -1,0 +1,30 @@
+.color-scheme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0.75rem;
+    padding: 3px;
+
+    .sample {
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.4;
+
+        .sample-line {
+            white-space: pre;
+            overflow: hidden;
+            margin-bottom: 4px;
+        }
+
+        .swatches {
+            display: flex;
+            gap: 2px;
+            margin-top: 2px;
+
+            span {
+                flex: 1;
+                height: 8px;
+                border-radius: 1px;
+            }
+        }
+    }
+}

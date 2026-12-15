@@ -1,13 +1,12 @@
-import { For, Show, createSignal } from 'solid-js'
+import { For, Show, createMemo, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Badge, Button, ColorPicker, ConfigService, deepEqual, Input, InputGroup, InputGroupText, Label, List, ListItem, PlatformService, Separator, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
+import { Badge, Button, ColorPicker, ConfigService, deepEqual, Input, InputGroup, InputGroupText, Label, PlatformService, Separator, TerminalColorScheme, TranslateService, useService, useTranslate } from 'tabby-core'
+import { ColorSchemeGrid } from './colorSchemeGrid.component'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 import { useStockColorSchemes } from './colorSchemeSelector.component'
 import './colorSchemeSettingsForMode.component.css'
 
 export type ColorSchemeConfigKey = 'colorScheme' | 'lightColorScheme'
-
-const COLOR_INDEXES = [...new Array(16).keys()]
 
 type SchemeColorField = 'foreground' | 'background' | 'cursor' | 'cursorAccent' | 'selection' | 'selectionForeground'
 
@@ -44,6 +43,10 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
     const current = (): TerminalColorScheme => config.store.terminal[props.configKey]
     const custom = (): TerminalColorScheme[] => config.store.terminal.customColorSchemes
     const all = () => [...custom(), ...stock()]
+    const visible = createMemo(() => {
+        const query = filter().toLowerCase()
+        return query ? all().filter(x => x.name.toLowerCase().includes(query)) : all()
+    })
     const findMatching = (schemes: TerminalColorScheme[]) => schemes.find(x => deepEqual(x, current())) ?? null
     const currentCustom = () => findMatching(custom())
     const currentStock = () => findMatching(stock())
@@ -179,41 +182,16 @@ export function ColorSchemeSettingsForMode (props: { configKey: ColorSchemeConfi
         </div>
 
         <div class='body'>
-            <List class='tw:mb-4'>
-                <For each={all()}>{scheme =>
-                    <ListItem
-                        action
-                        active={selected() === scheme}
-                        class='color-scheme-item tw:flex-col tw:items-stretch tw:gap-0'
-                        hidden={!!filter() && !scheme.name.toLowerCase().includes(filter().toLowerCase())}
-                        onClick={() => selectScheme(scheme)}
-                    >
-                        <div class='tw:flex tw:w-full tw:items-center'>
-                            <i class={['nf', 'nf-fw', { 'nf-fa-check': selected() === scheme }]} />
-                            <div class='tw:ms-2' />
-                            <div class='tw:me-auto'>
-                                <span>{scheme.name}</span>
-                                <Show when={custom().includes(scheme)}>
-                                    <Badge variant='info' class='tw:ms-2'>{t('Custom')}</Badge>
-                                </Show>
-                            </div>
-                            <div>
-                                <div class='tw:flex'>
-                                    <For each={COLOR_INDEXES.slice(0, 8)}>{index =>
-                                        <div class='swatch' style={{ 'background-color': scheme.colors[index] }} />
-                                    }</For>
-                                </div>
-                                <div class='tw:flex'>
-                                    <For each={COLOR_INDEXES.slice(8, 16)}>{index =>
-                                        <div class='swatch' style={{ 'background-color': scheme.colors[index] }} />
-                                    }</For>
-                                </div>
-                            </div>
-                        </div>
-                        <ColorSchemePreview scheme={scheme} />
-                    </ListItem>
-                }</For>
-            </List>
+            <ColorSchemeGrid
+                class='tw:mb-4'
+                label={t('Color schemes')}
+                schemes={visible()}
+                isSelected={scheme => selected() === scheme}
+                onSelect={selectScheme}
+                badge={scheme => <Show when={custom().includes(scheme)}>
+                    <Badge variant='info'>{t('Custom')}</Badge>
+                </Show>}
+            />
         </div>
     </div>
 }
