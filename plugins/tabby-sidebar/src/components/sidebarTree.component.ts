@@ -574,7 +574,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
         })
 
-        // Back on screen: catch up at once rather than on the next tick, since
+        // Every change re-renders: the command palette switches the mode without
+        // going through the controller. Back on screen, catch up at once since
         // the poll below has been skipping its work the whole time.
         this.visibilitySubscription = this.visibility.changed.subscribe(hidden => {
             if (!hidden) {
@@ -582,6 +583,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.refreshActiveSessions()
                 this.watchSplitFocus()
             }
+            this.$changed()
         })
 
         this.refreshProfileStatuses()

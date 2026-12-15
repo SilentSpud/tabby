@@ -20,6 +20,8 @@ import { SidebarTreeView } from './sidebarTree.view'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { SidebarPlusMountService } from '../mount.service'
 import { SSHTunnelSessionsService } from '../host'
+import { SidebarPlusVisibilityService } from '../visibility.service'
+import { SidebarPlusCommandProvider } from '../commands'
 
 /** Seeded tree: Prod (web-1, db-1) > Nested (deep-1); Staging (stage-1). */
 function seedGroups (): any[] {
@@ -300,6 +302,30 @@ describe('collapsing', () => {
         hotkeys.hotkey$.next('sidebar-plus-collapse-sidebar')
         await ready()
         expect(document.querySelector('.sidebar-plus-rail')).toBeTruthy()
+    })
+
+    it('follows the command palette, each entry doing what its label says', async () => {
+        const { config } = setup()
+        await ready()
+        const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
+        const rail = () => document.querySelector('.sidebar-plus-rail')
+        const visibility = mounted!.injector.get(SidebarPlusVisibilityService)
+        const palette = new SidebarPlusCommandProvider(visibility, config as any, { t: (s: string) => s } as any)
+        const run = async (id: string) => {
+            const command = (await palette.provide()).find(c => c.id === id)!
+            await command.run!()
+            await ready()
+            return command.label
+        }
+        expect(await run('sidebar-plus:collapse')).toBe('Collapse the sidebar')
+        expect(host().hidden).toBe(true)
+        expect(rail()).toBeTruthy()
+        // Collapsed: hiding hides rather than toggling back to shown
+        expect(await run('sidebar-plus:toggle')).toBe('Hide the sidebar')
+        expect(visibility.mode).toBe('hidden')
+        expect(rail()).toBeNull()
+        expect(await run('sidebar-plus:toggle')).toBe('Show the sidebar')
+        expect(host().hidden).toBe(false)
     })
 })
 
