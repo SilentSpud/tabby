@@ -3,12 +3,12 @@ import {
     confirmDiff, posixPath, type TabCloseResult,
 } from 'tabby-core'
 import type { SFTPSession } from '../session/sftp'
-import { writeRemoteText } from '../sftpEdit'
+import { readCurrentText, writeRemoteText } from '../sftpEdit'
 import { SFTPFileEditorTabView } from './sftpFileEditorTab.view'
 
 /**
  * A remote file opened for editing from the SFTP panel ("Edit in Tabby"). Saving shows a diff
- * against what was last loaded or saved, then writes the file back over SFTP.
+ * against what was last loaded or saved, checks the server's copy is still that, then writes it.
  * Inputs: `sftp`, `path`, `savedContent`.
  */
 @Injectable()
@@ -79,7 +79,7 @@ export class SFTPFileEditorTabComponent extends BaseTabComponent {
                 modified: edited,
                 filename: this.filename,
             })
-            if (!confirmed) {
+            if (!confirmed || !await this.resolveConflict()) {
                 return false
             }
             await writeRemoteText(this.sftp, this.path, edited)
@@ -93,6 +93,36 @@ export class SFTPFileEditorTabComponent extends BaseTabComponent {
             this._saving = false
             this.changed.bump()
         }
+    }
+
+    /** True to go on writing: the server's copy is what was loaded, or the user chose to overwrite it */
+    private async resolveConflict (): Promise<boolean> {
+        const remote = await readCurrentText(this.sftp, this.path)
+        if (remote === this._savedContent) {
+            return true
+        }
+        const buttons = [this.translate.instant('Overwrite'), this.translate.instant('Cancel')]
+        if (remote !== null) {
+            buttons.splice(1, 0, this.translate.instant('Reload'))
+        }
+        const response = (await this.platform.showMessageBox({
+            type: 'warning',
+            message: this.translate.instant('{name} has changed on the server', { name: this.filename }),
+            detail: remote === null
+                ? this.translate.instant('It was removed or is no longer a text file. Overwrite it with your version?')
+                : this.translate.instant('Overwrite it with your version, or reload it and lose your changes?'),
+            buttons,
+            defaultId: buttons.length - 1,
+            cancelId: buttons.length - 1,
+        })).response
+        if (response === 0) {
+            return true
+        }
+        if (remote !== null && response === 1) {
+            this._content = remote
+            this.savedContent = remote
+        }
+        return false
     }
 
     async canClose (): Promise<TabCloseResult> {

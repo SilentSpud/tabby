@@ -168,6 +168,42 @@ describe('SFTP file editor tab', () => {
         expect(tab.dirty).toBe(true)
     })
 
+    it('asks before overwriting a file changed on the server', async () => {
+        const read = (files: Map<string, { data: Uint8Array }>) => new TextDecoder().decode(files.get('/srv/run.sh')!.data)
+
+        const overwrite = editorTab(true, 0)
+        overwrite.files.get('/srv/run.sh')!.data = text('echo remote\n')
+        overwrite.tab.content = 'echo mine\n'
+        expect(await overwrite.tab.save()).toBe(true)
+        expect(overwrite.boxes[0]).toMatchObject({ message: 'run.sh has changed on the server', buttons: ['Overwrite', 'Reload', 'Cancel'], cancelId: 2 })
+        expect(read(overwrite.files)).toBe('echo mine\n')
+
+        const reload = editorTab(true, 1)
+        reload.files.get('/srv/run.sh')!.data = text('echo remote\n')
+        reload.tab.content = 'echo mine\n'
+        expect(await reload.tab.save()).toBe(false)
+        expect(read(reload.files)).toBe('echo remote\n')
+        expect(reload.tab.content).toBe('echo remote\n')
+        expect(reload.tab.dirty).toBe(false)
+
+        const cancel = editorTab(true, 2)
+        cancel.files.get('/srv/run.sh')!.data = text('echo remote\n')
+        cancel.tab.content = 'echo mine\n'
+        expect(await cancel.tab.save()).toBe(false)
+        expect(read(cancel.files)).toBe('echo remote\n')
+        expect(cancel.tab.content).toBe('echo mine\n')
+    })
+
+    it('offers no reload for a file removed from the server', async () => {
+        const { tab, files, boxes } = editorTab(true, 1)
+        files.delete('/srv/run.sh')
+        tab.content = 'echo mine\n'
+        expect(await tab.save()).toBe(false)
+        expect(boxes[0].buttons).toEqual(['Overwrite', 'Cancel'])
+        expect(files.has('/srv/run.sh')).toBe(false)
+        expect(tab.content).toBe('echo mine\n')
+    })
+
     it('asks before closing with unsaved changes', async () => {
         const discard = editorTab(true, 1)
         discard.tab.content = 'x'

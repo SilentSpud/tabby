@@ -81,7 +81,7 @@ export function decodeText (name: string, bytes: Uint8Array): string {
     }
 }
 
-type EditSession = Pick<SFTPSession, 'transport'|'download'|'upload'|'realpath'|'writeFile'>
+type EditSession = Pick<SFTPSession, 'transport'|'stat'|'download'|'upload'|'realpath'|'writeFile'>
 
 export async function readRemoteText (sftp: EditSession, path: string, size: number): Promise<string> {
     const name = posixPath.basename(path)
@@ -91,6 +91,22 @@ export async function readRemoteText (sftp: EditSession, path: string, size: num
     const download = new MemoryDownload(name, size)
     await sftp.download(path, download)
     return decodeText(name, download.bytes())
+}
+
+/** The file's text as the server has it now; null when it is gone or no longer editable text */
+export async function readCurrentText (sftp: EditSession, path: string): Promise<string|null> {
+    const file = await sftp.stat(path).catch(() => null)
+    if (!file || file.isDirectory) {
+        return null
+    }
+    try {
+        return await readRemoteText(sftp, path, file.size)
+    } catch (error) {
+        if (error instanceof SFTPEditError) {
+            return null
+        }
+        throw error
+    }
 }
 
 /**
