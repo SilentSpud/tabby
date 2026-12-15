@@ -240,7 +240,7 @@ describe('sidebar tree view', () => {
         row.click()
         await ready()
         expect(profiles.launchProfile).not.toHaveBeenCalled()
-        expect(ctrl().selectedProfileIds.has('p-db')).toBe(true)
+        expect(ctrl().selection.ids().has('p-db')).toBe(true)
         expect(profileRow('p-db')!.classList.contains('selected')).toBe(true)
 
         profileRow('p-db')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))

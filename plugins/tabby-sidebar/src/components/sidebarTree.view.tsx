@@ -178,7 +178,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         const status = () => ctrl.sessions.statusOf(profile)
         return <TreeItem value={profileValue(group, profile)} label={profile.name ?? ''}><TreeItemLabel
             class={cn('tree-item', {
-                selected: ctrl.isProfileSelected(profile),
+                selected: ctrl.selection.isSelected(profile),
                 'keyboard-active': profile.id === ctrl.keyboardProfileId && group.id === ctrl.keyboardGroupId,
                 'drag-hidden': ctrl.isHiddenWhileDragging(profile),
             })}
@@ -188,14 +188,14 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 previewClass: 'sidebar-plus-drag-preview',
                 preview: () => dragPreview(
                     'profile-drag-preview', profile.icon, profile.color, profile.name ?? '',
-                    ctrl.selectedProfileIds.size > 1 && ctrl.isProfileSelected(profile) ? ctrl.selectedProfileIds.size - 1 : undefined,
+                    ctrl.selection.size > 1 && ctrl.selection.isSelected(profile) ? ctrl.selection.size - 1 : undefined,
                 ),
                 onDragStart: () => ctrl.onProfileDragStarted(profile),
                 onDragEnd: () => ctrl.onProfileDragEnded(),
             })}
             data-profile-row='1'
             data-profile-id={profile.id}
-            onClick={e => ctrl.onProfileClick(profile, group, e)}
+            onClick={e => ctrl.selection.click(profile, group, e)}
             onDblClick={() => void ctrl.launchProfile(profile)}
             onContextMenu={e => ctrl.onProfileContextMenu(e, profile)}
             style={{ 'padding-left': px((rowProps.depth + 2) * ctrl.settings.indentStep) }}
@@ -312,7 +312,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const MoveSelectionHere = (p: { group: Group }): JSX.Element =>
         <ContextMenuItem onSelect={() => void ctrl.moveSelectionToGroup(p.group)}>
             <MenuIcon class='nf-fa-arrow_right_to_bracket' />
-            {t('Move the selection here ({count})', { count: ctrl.selectedProfileIds.size })}
+            {t('Move the selection here ({count})', { count: ctrl.selection.size })}
         </ContextMenuItem>
 
     const TemplateItem = (p: { entry: SidebarPlusTreeComponent['profileTemplates'][number] }): JSX.Element =>
@@ -684,12 +684,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <div class='tw:flex tw:justify-end tw:mb-1'>{collapseButton()}</div>
             </Show>
 
-            <Show when={(ctrl.selectionActive || ctrl.selectionNotice)}>
+            <Show when={(ctrl.selection.active || ctrl.selection.notice())}>
                 <div class='selection-bar'>
-                    <Show when={ctrl.selectionNotice} fallback={<>
+                    <Show when={ctrl.selection.notice()} fallback={<>
                         <div class='tw:flex tw:items-center'>
-                            <span class='tw:me-auto'>{t('{count, plural, one {# profile selected} other {# profiles selected}}', { count: ctrl.selectedProfileIds.size })}</span>
-                            <Button variant='ghost' size='icon-sm' class='selection-clear' onClick={() => ctrl.clearSelection()} title={t('Clear the selection')} aria-label={t('Clear the selection')}>
+                            <span class='tw:me-auto'>{t('{count, plural, one {# profile selected} other {# profiles selected}}', { count: ctrl.selection.size })}</span>
+                            <Button variant='ghost' size='icon-sm' class='selection-clear' onClick={() => ctrl.selection.clear()} title={t('Clear the selection')} aria-label={t('Clear the selection')}>
                                 <div class='nf nf-fw nf-fa-xmark' />
                             </Button>
                         </div>
@@ -697,7 +697,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </>}>
                         <div class='tw:flex tw:items-center'>
                             <div class='nf nf-fw nf-fa-check tw:me-2' />
-                            <span class='tw:me-auto'>{ctrl.selectionNotice}</span>
+                            <span class='tw:me-auto'>{ctrl.selection.notice()}</span>
                         </div>
                     </Show>
                 </div>
@@ -955,7 +955,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <Show when={ctrl.canLaunchSelection}>
                     <ContextMenuItem onSelect={() => void ctrl.launchSelectedProfiles()}>
                         <MenuIcon class='nf-fa-play' />
-                        {t('Open selected ({count})', { count: ctrl.selectedProfileIds.size })}
+                        {t('Open selected ({count})', { count: ctrl.selection.size })}
                     </ContextMenuItem>
                 </Show>
                 <ContextMenuItem onSelect={() => void ctrl.launchProfileFromMenu(profile)}>

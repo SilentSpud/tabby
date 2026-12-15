@@ -64,6 +64,7 @@ import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import { SidebarSettings } from './tree/settings'
 import { ActiveSessionsModel } from './tree/activeSessions'
 import { RecentProfilesModel } from './tree/recentProfiles'
+import { SelectionModel } from './tree/selection'
 import { CollapsableProfileGroup, ProfileBackedTab } from './tree/types'
 
 /**
@@ -371,9 +372,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.hotkeySubscription?.unsubscribe()
         this.visibilitySubscription?.unsubscribe()
         this.quickConnectSubscription?.unsubscribe()
-        if (this.selectionNoticeTimer) {
-            clearTimeout(this.selectionNoticeTimer)
-        }
+        this.selection.dispose()
     }
 
     /**
@@ -765,7 +764,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     /** "Open selected" shows only on a selected row's menu: right-clicking outside the selection clears it. */
     get canLaunchSelection (): boolean {
-        return this.selectedProfileIds.size > 1 && !!this.contextMenuProfile && this.isProfileSelected(this.contextMenuProfile)
+        return this.selection.ids().size > 1 && !!this.contextMenuProfile && this.selection.isSelected(this.contextMenuProfile)
     }
 
     /** Launches every selected profile in tree order, each in its own tab — the multi-select twin of launchGroupSessions(). */
@@ -775,13 +774,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const profiles: PartialProfile<Profile>[] = []
         for (const group of this.profileGroups) {
             for (const profile of group.profiles ?? []) {
-                if (profile.id && this.selectedProfileIds.has(profile.id) && !seen.has(profile.id)) {
+                if (profile.id && this.selection.ids().has(profile.id) && !seen.has(profile.id)) {
                     seen.add(profile.id)
                     profiles.push(profile)
                 }
             }
         }
-        this.clearSelection()
+        this.selection.clear()
         await Promise.all(profiles.map(profile => this.launchProfile(profile)))
     }
 
@@ -2042,154 +2041,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     }
 
     ////// MULTI-SELECTION (profiles only, never groups) //////
-    /**
-     * Ephemeral and never persisted — and deliberately a set of *ids* rather
-     * than of profile objects. Every config.save() fires config.changed$ →
-     * loadTreeItems(), which structuredClone()s the whole tree and hands back
-     * brand-new profile objects; a set of references would therefore empty
-     * itself silently the first time the user pinned a favorite mid-selection.
-     */
-    selectedProfileIds = new Set<string>()
-    /** Where a Shift+click extends *from*. Carries its group id because extending only ever happens within one container — see extendSelectionTo(). */
-    private selectionAnchor: { groupId: string, profileId: string }|null = null
+    readonly selection = new SelectionModel()
 
-    /**
-     * Transient confirmation shown in the selection bar *after* the selection
-     * itself is gone. Without it the bar vanishes the instant a move lands,
-     * which reads as "did that do anything?" — the tree has already
-     * re-rendered elsewhere, so nothing on screen acknowledges the action.
-     */
-    selectionNotice: string|null = null
-    private selectionNoticeTimer: ReturnType<typeof setTimeout>|null = null
 
-    get selectionActive (): boolean {
-        return this.selectedProfileIds.size > 0
-    }
-
-    /**
-     * Wrapped in zone.run() because every caller reaches this *after*
-     * `await config.save()`, and that continuation does not resume inside
-     * Angular's zone — the field was being set correctly and the view simply
-     * never repainted, so the confirmation was invisible from the first
-     * version (reported in manual testing: "pas de notification"). Tabby's own
-     * `notifications.notice()` was unaffected, which is what made the failure
-     * look selective.
-     *
-     * Running inside the zone also means the setTimeout below is Zone-patched,
-     * so its expiry triggers a change detection pass of its own and the
-     * confirmation disappears on time without further help.
-     */
-    private showSelectionNotice (text: string): void {
-        this.zone.run(() => {
-            this.selectionNotice = text
-            if (this.selectionNoticeTimer) {
-                clearTimeout(this.selectionNoticeTimer)
-            }
-            this.selectionNoticeTimer = setTimeout(() => {
-                this.selectionNotice = null
-                this.selectionNoticeTimer = null
-            }, 3000)
-        })
-    }
-
-    isProfileSelected (profile: PartialProfile<Profile>): boolean {
-        return !!profile.id && this.selectedProfileIds.has(profile.id)
-    }
-
-    clearSelection (): void {
-        if (!this.selectedProfileIds.size) {
-            return
-        }
-        this.selectedProfileIds = new Set()
-        this.selectionAnchor = null
-    }
-
-    /**
-     * Left-click on a profile row, with the modifier semantics of any OS file
-     * manager: a plain click selects that row alone, Ctrl/Cmd toggles one row
-     * in or out, Shift extends from the anchor. Double-click still launches the
-     * profile, so selecting costs nothing.
-     *
-     * The tick boxes this replaced were dropped at the user's request after
-     * manual testing — the row highlight plus the selection bar carry the state
-     * on their own, and the row contents no longer pay a permanent indent for a
-     * control that was only visible on hover.
-     *
-     * preventDefault() because the row is an `<a href="#">` — without it every
-     * click pushes a history entry.
-     */
-    onProfileClick (profile: PartialProfile<Profile>, group: PartialProfileGroup<ProfileGroup>, event: MouseEvent): void {
-        event.preventDefault()
-        if (!profile.id) {
-            return
-        }
-        if (event.shiftKey) {
-            this.extendSelectionTo(profile, group)
-        } else if (event.ctrlKey || event.metaKey) {
-            this.toggleProfileSelection(profile, group)
-        } else if (this.selectedProfileIds.size === 1 && this.selectedProfileIds.has(profile.id)) {
-            // Clicking the only selected row again clears it, so a selection
-            // can always be undone with the same gesture that made it.
-            this.clearSelection()
-        } else {
-            this.selectedProfileIds = new Set([profile.id])
-            this.selectionAnchor = { groupId: group.id, profileId: profile.id }
-        }
-    }
-
-    toggleProfileSelection (profile: PartialProfile<Profile>, group: PartialProfileGroup<ProfileGroup>): void {
-        if (!profile.id) {
-            return
-        }
-        // Reassigned rather than mutated in place: cheap here, and it keeps the
-        // field honest for any future OnPush-style change detection.
-        const selected = new Set(this.selectedProfileIds)
-        if (selected.has(profile.id)) {
-            selected.delete(profile.id)
-        } else {
-            selected.add(profile.id)
-        }
-        this.selectedProfileIds = selected
-        this.selectionAnchor = { groupId: group.id, profileId: profile.id }
-    }
-
-    /**
-     * Extends the selection **within the anchor's own container only**.
-     * "Everything between A and B in display order" has no honest answer
-     * across containers here: applyFavorites() prepends a synthetic "Épinglés"
-     * group rendering the very same profile ids a second time, a collapsed
-     * folder renders none of its rows at all, and the filter mode replaces the
-     * whole tree with one synthetic 'search' group. Anchored in a different
-     * group, this degrades to a plain toggle instead of guessing.
-     */
-    private extendSelectionTo (profile: PartialProfile<Profile>, group: PartialProfileGroup<ProfileGroup>): void {
-        const anchor = this.selectionAnchor
-        if (!anchor || anchor.groupId !== group.id) {
-            this.toggleProfileSelection(profile, group)
-            return
-        }
-        const profiles = group.profiles ?? []
-        const from = profiles.findIndex(p => p.id === anchor.profileId)
-        const to = profiles.findIndex(p => p.id === profile.id)
-        if (from === -1 || to === -1) {
-            this.toggleProfileSelection(profile, group)
-            return
-        }
-        const selected = new Set(this.selectedProfileIds)
-        for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
-            const id = profiles[i].id
-            if (id) {
-                selected.add(id)
-            }
-        }
-        this.selectedProfileIds = selected
-        // Anchor left untouched on purpose: a second Shift+click should
-        // re-extend from the same origin, not from the previous endpoint.
-    }
-
-    /** Whether "Déplacer la sélection ici" should show on this folder's menu — same target rule as onProfileDrop(). */
+    /** Whether "Move the selection here" should show on this folder's menu — same target rule as onProfileDrop(). */
     canMoveSelectionTo (group: PartialProfileGroup<ProfileGroup>): boolean {
-        return this.selectionActive && (!!group.editable || group.id === 'ungrouped')
+        return this.selection.active && (!!group.editable || group.id === 'ungrouped')
     }
 
     /**
@@ -2224,13 +2081,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 continue
             }
             for (const profile of group.profiles ?? []) {
-                if (profile.id && this.selectedProfileIds.has(profile.id)) {
+                if (profile.id && this.selection.ids().has(profile.id)) {
                     moves.push({ profile, sourceGroupId: group.id })
                 }
             }
         }
         if (!moves.length) {
-            this.clearSelection()
+            this.selection.clear()
             return
         }
 
@@ -2269,8 +2126,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
         await this.config.save()
         const where = targetGroup.name || this.translate.instant('No group')
-        this.clearSelection()
-        this.showSelectionNotice(
+        this.selection.clear()
+        this.selection.showNotice(
             moves.length > 1
                 ? this.translate.instant('{count} profiles moved to "{where}"', { count: moves.length, where })
                 : this.translate.instant('Profile moved to "{where}"', { where }),
@@ -2285,8 +2142,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * on — reported as confusing in manual testing.
      */
     onProfileDragStarted (profile: PartialProfile<Profile>): void {
-        if (!this.isProfileSelected(profile)) {
-            this.clearSelection()
+        if (!this.selection.isSelected(profile)) {
+            this.selection.clear()
         }
         this.draggedProfileId = profile.id ?? null
         this.hoveredProfileId = null
@@ -2343,9 +2200,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     isHiddenWhileDragging (profile: PartialProfile<Profile>): boolean {
         return !!this.draggedProfileId &&
-            this.selectedProfileIds.size > 1 &&
+            this.selection.ids().size > 1 &&
             profile.id !== this.draggedProfileId &&
-            this.isProfileSelected(profile)
+            this.selection.isSelected(profile)
     }
 
     /**
@@ -2443,8 +2300,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const draggedProfile = event.previousContainer.data[event.previousIndex]
         if (
             event.previousContainer !== event.container &&
-            this.selectedProfileIds.size > 1 &&
-            this.isProfileSelected(draggedProfile)
+            this.selection.ids().size > 1 &&
+            this.selection.isSelected(draggedProfile)
         ) {
             await this.moveSelectionToGroup(targetGroup, this.hoveredProfileId)
             return
@@ -2459,8 +2316,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // row used to take CDK's own moveItemInArray() path instead, which
             // dropped it *above* the row aimed at — the same mismatch already
             // fixed for multi-selections.
-            const movingIds = this.selectedProfileIds.size > 1 && this.isProfileSelected(draggedProfile)
-                ? this.selectedProfileIds
+            const movingIds = this.selection.ids().size > 1 && this.selection.isSelected(draggedProfile)
+                ? this.selection.ids()
                 : new Set(draggedProfile.id ? [draggedProfile.id] : [])
             SidebarPlusTreeComponent.moveSelectionWithinArray(
                 event.container.data,
@@ -3422,7 +3279,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // so clicking it must not be what destroys it. Its own ✕ clears
         // explicitly.
         if (!target.closest('[data-profile-row], .selection-bar')) {
-            this.clearSelection()
+            this.selection.clear()
         }
     }
 
@@ -3520,8 +3377,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // OS-standard, and spelled out in the roadmap: right-clicking *outside*
         // the current selection drops it and opens the plain single-profile
         // menu. Right-clicking inside it leaves the selection alone.
-        if (!this.isProfileSelected(profile)) {
-            this.clearSelection()
+        if (!this.selection.isSelected(profile)) {
+            this.selection.clear()
         }
         this.contextMenuGroup = null
         this.contextMenuProfile = profile
