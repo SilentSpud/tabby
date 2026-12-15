@@ -66,7 +66,6 @@ import { formatTunnel, tunnelKey } from '../tunnels'
 import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
-import { clampInViewport } from '../viewport'
 import { formatSpeed, sessionKeyOf, SidebarPlusTransfersService } from '../transfersRegistry.service'
 
 interface CollapsableProfileGroup extends ProfileGroup {
@@ -184,8 +183,7 @@ interface TunnelSessionRow {
  * The sidebar's logic: what the Angular component was, minus Angular. The
  * view is `sidebarTree.view.tsx`, which reads this controller's fields
  * directly (see ReactiveController for how that stays reactive), hands it
- * its DOM elements, and calls `ngOnInit()`/`ngOnDestroy()`/
- * `ngAfterViewChecked()` at the matching moments.
+ * its DOM elements, and calls `ngOnInit()`/`ngOnDestroy()` at the matching moments.
  */
 /** A recent launch: a profile id, or a quick connect's own profile */
 type RecentEntry = string | PartialProfile<Profile>
@@ -253,10 +251,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * that removed the first one, both matched by the same
      * `document.querySelector()` in clampContextMenuPosition() — turned out
      * unreliable (the same class of ambiguity as piège #30, just never
-     * exercised by any earlier feature the way this one does). See
-     * openWorkspaceMenuFromSwitcher() below for how list mode manages a
-     * workspace instead (each row's "⋯" button, fixed anchor, list kept
-     * open underneath — not a right-click).
+     * exercised by any earlier feature the way this one does). List mode
+     * manages a workspace through its menu's Manage submenu instead.
      */
     get workspaceSelectorMode (): 'tabs'|'dropdown' {
         return this.config.store.sidebarPlus?.workspaceSelectorMode ?? 'tabs'
@@ -422,21 +418,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         'menu'|'createGroup'|'createProfile'|'confirmDeleteProfile'|'rename'|
         'workspaceMenu'|'createWorkspace'|'renameWorkspace'|'confirmDeleteWorkspace'|'workspaceColor'
         = 'menu'
-    /** Set whenever a form popup opens — checked once in ngAfterViewChecked() to clamp it back on-screen after it renders at its real size. */
-    private menuPositionDirty = false
 
-    ////// WORKSPACE SWITCHER (list mode) //////
-    // Deliberately NOT a contextMenuMode value: the modes are mutually
-    // exclusive, so as one the switcher died the moment any popup it spawned
-    // opened (the "⋯" menu, rename, colour…) — every step of a manage flow
-    // dismissed the panel underneath it, which is exactly what the user
-    // rejected in testing (2026-08-07, "au moindre clic le panneau précédent
-    // disparaît"). As its own flag it stays put while the ordinary
-    // contextMenuMode machinery opens and closes popups NEXT to it, and
-    // closeContextMenu() landing back on 'menu' leaves the list on screen.
+    /** The switcher menu of 'dropdown' mode (workspaceSelectorMode), a Kobalte menu */
     workspaceSwitcherOpen = false
-    workspaceSwitcherX = 0
-    workspaceSwitcherY = 0
 
     newGroupName = ''
     renameValue = ''
@@ -658,85 +642,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.quickConnectSubscription?.unsubscribe()
         if (this.selectionNoticeTimer) {
             clearTimeout(this.selectionNoticeTimer)
-        }
-    }
-
-    ngAfterViewChecked (): void {
-        if (!this.menuPositionDirty) {
-            return
-        }
-        this.menuPositionDirty = false
-        // Deferred by one turn of the event loop instead of measuring right
-        // here. When a menu item swaps one popup for another (mode 'menu' →
-        // 'createGroup'), both *ngIf branches flip in the SAME change
-        // detection pass, and the DOM read from ngAfterViewChecked still
-        // contains the OUTGOING element: the clamp then measures the old
-        // menu's height instead of the new popup's and concludes there is
-        // nothing to correct. Measured 2026-07-29 on the real bug:
-        // `mode=createGroup elt=group-context-menu h=74` while the popup that
-        // actually rendered was 109px tall — off-screen by exactly the 35px
-        // difference. Opening a menu by right-click was unaffected only
-        // because the previous popup had been destroyed in an earlier pass,
-        // leaving the DOM already consistent.
-        //
-        // setTimeout is patched by Zone.js, so the callback runs inside
-        // Angular and the corrected contextMenuX/Y are picked up by the pass
-        // it schedules. No loop: menuPositionDirty is already false and the
-        // clamp never sets it back.
-        setTimeout(() => {
-            this.clampContextMenuPosition()
-            this.focusOpenedPopupField()
-        })
-    }
-
-    /** Set by the rename and new folder prompts, read once after they render. */
-    private focusPopupField = false
-
-    /**
-     * Puts the cursor in the field of the popup that just opened, so it can be
-     * typed in and confirmed by Enter without a click. The rename text is
-     * selected, ready to be replaced.
-     */
-    private focusOpenedPopupField (): void {
-        if (!this.focusPopupField) {
-            return
-        }
-        this.focusPopupField = false
-        const field = document.querySelector<HTMLInputElement>('.sidebar-plus-tree-host .create-popup input')
-        field?.focus()
-        field?.select()
-    }
-
-    /** Keeps whichever context menu/popup is currently open fully within the viewport — a right-click near the bottom/right edge of a tall sidebar would otherwise render partially under the taskbar or off-screen and be unusable. */
-    private clampContextMenuPosition (): void {
-        // Menus place themselves (Kobalte); only the form popups need this
-        const menu = document.querySelector<HTMLElement>('.create-popup')
-        if (!menu) {
-            return
-        }
-        const { x, y } = clampInViewport(menu, this.contextMenuX, this.contextMenuY)
-        if (x !== this.contextMenuX || y !== this.contextMenuY) {
-            this.contextMenuX = x
-            this.contextMenuY = y
-            // Written straight onto the element as well as onto the bound
-            // fields. This runs in ngAfterViewChecked, i.e. *after* Angular
-            // has already rendered [style.left.px]/[style.top.px] for this
-            // pass, so updating the fields alone only reaches the DOM if some
-            // later event happens to schedule another change-detection pass.
-            //
-            // That is exactly why the bug looked selective: a right-click menu
-            // is opened on `contextmenu`, which is followed by `mouseup` —
-            // that extra event ran another pass and the corrected position
-            // landed by luck. A popup opened from a menu item (new folder,
-            // rename, delete confirmation) is opened on `click`,
-            // the LAST event of its sequence, so nothing ever repainted it and
-            // it stayed wherever it first rendered, off-screen included.
-            // Assigning the style here makes the clamp land on the same frame
-            // the popup appears, for every popup, whatever opened it.
-            // detectChanges() would also work but risks a loop from inside
-            // ngAfterViewChecked.
-            menu.style.left = `${x}px`
-            menu.style.top = `${y}px`
         }
     }
 
@@ -1583,9 +1488,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         window.localStorage.sidebarPlusActiveWorkspace = id
         this.showHiddenPanel = false
         this.closeContextMenu()
-        // Picking a workspace is the switcher's terminal action — unlike the
-        // manage flows, which keep the list open underneath (see the field's
-        // own comment). No-op when the pick came from a tab.
         this.workspaceSwitcherOpen = false
         this.refreshTree()
     }
@@ -1638,21 +1540,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Opens the Renommer/Icône/Couleur/Copier/Supprimer menu for one
      * workspace, anchored at `event.clientX/Y`. One call site in the .pug: a
      * tab's own `(contextmenu)` in tabs mode, where at-the-cursor is the OS
-     * convention. List mode goes through openWorkspaceMenuFromSwitcher()
-     * below instead — same menu, fixed anchor.
-     *
-     * List mode does *not* wire this to a row's `(contextmenu)` either —
-     * tried and reported unreliable in testing (2026-08-07), reverted
-     * without a live repro to confirm the exact mechanism. The prime
-     * suspect: the row that received the `contextmenu` event sat inside the
-     * switcher popup, which (as a contextMenuMode value at the time) was
-     * torn down by the very mutation its own handler made; the incoming
-     * workspaceMenu popup shares the plain `.group-context-menu` class that
-     * `document.querySelector()` in clampContextMenuPosition() matches on.
-     * Same *kind* of outgoing-vs-incoming ambiguity as piège #30. The
-     * switcher no longer being a mode removes the teardown half of that
-     * race, but the right-click stays unwired: the "⋯" button is the one
-     * documented entry, and it is a plain click with nothing to race.
+     * convention. List mode offers the same actions in the switcher menu's
+     * Manage submenu (targetWorkspaceFromSwitcher()).
      */
     onWorkspaceTabContextMenu (event: MouseEvent, workspace: SidebarWorkspace): void {
         event.preventDefault()
@@ -1674,80 +1563,27 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.newWorkspaceName = ''
         this.contextMenuX = event.clientX
         this.contextMenuY = event.clientY
-        this.menuPositionDirty = true
     }
 
     /**
-     * Toggles the workspace list popup that stands in for `.workspace-bar`
-     * in 'dropdown' mode (see workspaceSelectorMode). Anchored to the compact
-     * bar itself, never to the click position: the popup replaces the tab
-     * strip, so it belongs under the control that opened it, and reopening it
-     * must land in the same place every time (user request, 2026-08-07 —
-     * fixed positions, not wherever the mouse happened to be).
-     *
-     * Left-click on an entry calls selectWorkspace(), which closes the popup
-     * as its terminal action. Managing a workspace (Renommer/Icône/Couleur/
-     * Copier/Supprimer) goes through each row's own "⋯" button, wired to
-     * openWorkspaceMenuFromSwitcher() — which opens NEXT to this popup and
-     * leaves it on screen underneath.
+     * Points the popups at a workspace picked from the switcher menu ('dropdown'
+     * mode), or at a new one when `workspace` is null. They open under the
+     * switcher bar rather than where the menu was.
      */
-    openWorkspaceSwitcher (event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        if (this.workspaceSwitcherOpen) {
-            this.workspaceSwitcherOpen = false
-            return
-        }
-        const bar = (event.currentTarget as HTMLElement).getBoundingClientRect()
-        this.workspaceSwitcherX = Math.round(bar.left)
-        this.workspaceSwitcherY = Math.round(bar.bottom + 2)
-        this.workspaceSwitcherOpen = true
-    }
-
-    /**
-     * Where popups spawned FROM the switcher anchor: flush against its right
-     * edge, level with its top. One fixed spot for every "⋯" row and for
-     * "Nouveau workspace...", so a manage flow reads as a stable second
-     * column next to the list instead of hopping to wherever each click
-     * landed. The sub-popups a manage flow then opens (rename, colour,
-     * delete…) never touch contextMenuX/Y, so they inherit the same spot.
-     * Falls back to the switcher's own anchor if the popup is somehow not in
-     * the DOM; ngAfterViewChecked's clamp pulls it back on-screen when the
-     * right edge has no room.
-     */
-    private switcherPopupAnchor (): { x: number, y: number } {
-        const popup = document.querySelector<HTMLElement>('.workspace-switcher-menu')
-        const rect = popup?.getBoundingClientRect()
-        return rect
-            ? { x: Math.round(rect.right + 4), y: Math.round(rect.top) }
-            : { x: this.workspaceSwitcherX, y: this.workspaceSwitcherY }
-    }
-
-    /** The switcher-side twin of onWorkspaceTabContextMenu(): same menu, fixed anchor beside the list, list kept open underneath. */
-    openWorkspaceMenuFromSwitcher (event: MouseEvent, workspace: SidebarWorkspace): void {
-        event.preventDefault()
-        event.stopPropagation()
+    targetWorkspaceFromSwitcher (workspace: SidebarWorkspace|null, anchor: { x: number, y: number }): void {
         this.contextMenuGroup = null
         this.contextMenuProfile = null
         this.contextMenuRoot = false
         this.contextMenuWorkspace = workspace
-        this.contextMenuMode = 'workspaceMenu'
-        const anchor = this.switcherPopupAnchor()
         this.contextMenuX = anchor.x
         this.contextMenuY = anchor.y
     }
 
-    /** The switcher-side twin of openCreateWorkspacePrompt(), same fixed anchor as the manage menu. */
-    openCreateWorkspaceFromSwitcher (event: MouseEvent): void {
-        event.preventDefault()
-        event.stopPropagation()
-        this.contextMenuWorkspace = null
+    /** The switcher-side twin of openCreateWorkspacePrompt() */
+    openCreateWorkspaceFromSwitcher (anchor: { x: number, y: number }): void {
+        this.targetWorkspaceFromSwitcher(null, anchor)
         this.contextMenuMode = 'createWorkspace'
         this.newWorkspaceName = ''
-        const anchor = this.switcherPopupAnchor()
-        this.contextMenuX = anchor.x
-        this.contextMenuY = anchor.y
-        this.menuPositionDirty = true
     }
 
     async createWorkspace (): Promise<void> {
@@ -1830,7 +1666,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     openRenameWorkspacePrompt (): void {
         this.renameWorkspaceValue = this.contextMenuWorkspace?.name ?? ''
         this.contextMenuMode = 'renameWorkspace'
-        this.menuPositionDirty = true
     }
 
     async confirmRenameWorkspace (): Promise<void> {
@@ -1851,7 +1686,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     confirmDeleteWorkspacePrompt (): void {
         this.contextMenuMode = 'confirmDeleteWorkspace'
-        this.menuPositionDirty = true
     }
 
     async deleteWorkspace (): Promise<void> {
@@ -3354,9 +3188,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** Which tunnel row has its technical details unfolded, by index — clicking a row toggles it. */
     expandedTunnelIndex: number|null = null
 
-    toggleTunnelDetails (index: number, event: MouseEvent): void {
-        event.preventDefault()
-        this.expandedTunnelIndex = this.expandedTunnelIndex === index ? null : index
+    setTunnelDetailsOpen (index: number, open: boolean): void {
+        this.expandedTunnelIndex = open ? index : this.expandedTunnelIndex === index ? null : this.expandedTunnelIndex
     }
 
     /** Backs the chain badge in the tree — number of live forwards across every open session of this profile. */
@@ -4907,6 +4740,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.contextMenuY = event.clientY
     }
 
+    /** The menus, form popups and confirmations whose clicks must not close them */
+    static readonly POPUP_SELECTOR = '.tabby-context-menu, .tabby-dropdown-menu, .sidebar-plus-popup, .tabby-alert-dialog, .tabby-alert-dialog-backdrop'
+
     closeContextMenu (): void {
         this.contextMenuGroup = null
         this.contextMenuProfile = null
@@ -4923,17 +4759,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     // ancestor .group-context-menu has a stopPropagation click binding).
     onDocumentClick (event: MouseEvent): void {
         const target = event.target as HTMLElement
-        // The switcher survives clicks inside ANY popup — the "⋯" menu and
-        // its sub-popups all render beside it and act on it, so a click in
-        // them is part of the same interaction. It dies only on a truly
-        // outside click, checked here BEFORE the popup guard below returns
-        // early. The compact bar is excluded so its own toggle stays the one
-        // in charge of open/close (piège #15: its stopPropagation() cannot be
-        // trusted to keep this HostListener from firing).
-        if (!target.closest('.workspace-switcher-menu, .workspace-bar-compact, .tabby-context-menu, .create-popup')) {
-            this.workspaceSwitcherOpen = false
-        }
-        if (target.closest('.workspace-switcher-menu, .tabby-context-menu, .create-popup')) {
+        if (target.closest(SidebarPlusTreeComponent.POPUP_SELECTOR)) {
             return
         }
         this.closeContextMenu()
@@ -4957,8 +4783,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     openRenamePrompt (): void {
         this.renameValue = this.contextMenuProfile?.name ?? this.contextMenuGroup?.name ?? ''
         this.contextMenuMode = 'rename'
-        this.menuPositionDirty = true
-        this.focusPopupField = true
     }
 
     async confirmRename (): Promise<void> {
@@ -4986,8 +4810,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     openCreateGroupPrompt (): void {
         this.contextMenuMode = 'createGroup'
         this.newGroupName = ''
-        this.menuPositionDirty = true
-        this.focusPopupField = true
     }
 
     async createGroup (): Promise<void> {
@@ -5004,7 +4826,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     async openCreateProfilePicker (): Promise<void> {
         this.contextMenuMode = 'createProfile'
         this.builtinTemplatesExpanded = false
-        this.menuPositionDirty = true
         const perProvider = await Promise.all(this.profileProviders.map(async provider => ({
             provider,
             builtins: await provider.getBuiltinProfiles(),
@@ -5013,14 +4834,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             builtins.filter(p => p.isTemplate).map(template => ({ provider, template })))
         this.builtinProfileTemplates = perProvider.flatMap(({ provider, builtins }) =>
             builtins.filter(p => SidebarPlusTreeComponent.isBuiltinFolderProfile(p)).map(template => ({ provider, template })))
-        // The list grew after the await above — re-clamp now that the popup has its real, final size.
-        this.menuPositionDirty = true
-    }
-
-    toggleBuiltinTemplates (): void {
-        this.builtinTemplatesExpanded = !this.builtinTemplatesExpanded
-        // The popup grew or shrank: re-clamp it to the window
-        this.menuPositionDirty = true
     }
 
     async pickProfileTemplate (entry: { provider: ProfileProvider<Profile>, template: PartialProfile<Profile> }): Promise<void> {
@@ -5123,7 +4936,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     openWorkspaceColorPicker (): void {
         this.contextMenuMode = 'workspaceColor'
-        this.menuPositionDirty = true
     }
 
     async applyWorkspaceColor (color: string): Promise<void> {
@@ -5863,7 +5675,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     ////// PROFILE DELETION (context menu) //////
     confirmDeleteProfile (): void {
         this.contextMenuMode = 'confirmDeleteProfile'
-        this.menuPositionDirty = true
     }
 
     async deleteProfile (profile: PartialProfile<Profile>): Promise<void> {

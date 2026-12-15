@@ -1,6 +1,6 @@
 import './tunnelsModal.component.css'
 import { createSignal, For, Show, createStore, snapshot } from 'solid-js'
-import { Button, ConfigService, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, NotificationsService, Separator, PartialProfile, Profile, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
+import { Button, ConfigService, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, NotificationsService, NumberInput, Separator, PartialProfile, Profile, ProfilesService, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { ForwardedPortConfig, PortForwardType } from '../host'
 import { formatTunnel } from '../tunnels'
 import { SidebarPlusI18nService } from '../i18n'
@@ -179,7 +179,6 @@ export function TunnelsModal (props: TunnelsModalProps) {
     }
 
     const close = () => modal.dismiss()
-    const numberOrNull = (v: string) => v.trim() === '' ? null : Number(v)
     const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Enter') {
             void addProfileTunnel()
@@ -203,13 +202,14 @@ export function TunnelsModal (props: TunnelsModalProps) {
                 >
                     <span class='tw:me-auto no-wrap'>{formatTunnel(fw)}</span>
                     <Show when={!isLive(fw)} fallback={
-                        <div class='action disabled' title={t('This tunnel is currently mounted on the open session. Deleting it here would remove its configuration without cutting the tunnel, which would keep running until the session closes. Close the session to be able to delete it.')}>
+                        // aria-disabled rather than disabled, so the title explaining why still shows
+                        <Button variant='ghost' size='icon-sm' class='action disabled' aria-disabled='true' title={t('This tunnel is currently mounted on the open session. Deleting it here would remove its configuration without cutting the tunnel, which would keep running until the session closes. Close the session to be able to delete it.')}>
                             <div class='nf nf-fw nf-fa-lock' />
-                        </div>
+                        </Button>
                     }>
-                        <div class='action' title={t('Delete this tunnel')} onClick={() => removeProfileTunnel(i())}>
+                        <Button variant='ghost' size='icon-sm' class='action' title={t('Delete this tunnel')} aria-label={t('Delete this tunnel')} onClick={() => removeProfileTunnel(i())}>
                             <div class='nf nf-fw nf-fa-trash' />
-                        </div>
+                        </Button>
                     </Show>
                 </div>
             }</For>
@@ -219,11 +219,14 @@ export function TunnelsModal (props: TunnelsModalProps) {
                     onChange={e => setDraft(d => { d.type = tunnelTypes[e.currentTarget.selectedIndex] })}>
                     <For each={tunnelTypes}>{type => <option value={type} selected={draft.type === type}>{type}</option>}</For>
                 </NativeSelect>
-                <Input class='tw:h-7 tw:px-2' type='number'
-                    value={draft.port ?? ''}
-                    placeholder={t('Listening port')}
-                    onInput={e => setDraft(d => { d.port = numberOrNull(e.currentTarget.value) })}
-                    onKeyDown={onKey} />
+                {/* NumberInput takes no key handler of its own */}
+                <div class='tunnel-port' onKeyDown={onKey}>
+                    <NumberInput
+                        value={draft.port}
+                        placeholder={t('Listening port')}
+                        aria-label={t('Listening port')}
+                        onChange={v => setDraft(d => { d.port = v })} />
+                </div>
             </div>
             <Show when={!isDynamicDraft()}>
                 <div class='tw:flex tw:gap-1 tw:mb-1'>
@@ -231,11 +234,13 @@ export function TunnelsModal (props: TunnelsModalProps) {
                         value={draft.targetAddress}
                         placeholder={t('Target host')}
                         onInput={e => setDraft(d => { d.targetAddress = e.currentTarget.value })} />
-                    <Input class='tw:h-7 tw:px-2' type='number'
-                        value={draft.targetPort ?? ''}
-                        placeholder={t('Target port')}
-                        onInput={e => setDraft(d => { d.targetPort = numberOrNull(e.currentTarget.value) })}
-                        onKeyDown={onKey} />
+                    <div class='tunnel-port' onKeyDown={onKey}>
+                        <NumberInput
+                            value={draft.targetPort}
+                            placeholder={t('Target port')}
+                            aria-label={t('Target port')}
+                            onChange={v => setDraft(d => { d.targetPort = v })} />
+                    </div>
                 </div>
             </Show>
             <Input class='tw:h-7 tw:px-2 tw:mb-1'

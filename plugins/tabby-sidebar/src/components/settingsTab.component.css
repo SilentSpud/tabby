@@ -343,8 +343,8 @@
     }
 
     /* Kept narrow: a number of seconds needs three characters, not a full row. */
-    input.settings-field[type='number'] {
-        width: 6rem;
+    .settings-number {
+        width: 7rem;
     }
 
     select.settings-field {

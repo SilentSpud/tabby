@@ -22,16 +22,22 @@
         overflow-y: auto;
         margin-bottom: .4rem;
 
+        /* Anchors the variant dots, which are buttons of their own beside the tile's */
+        .icon-picker-tile {
+            position: relative;
+        }
+
         .icon-picker-item {
-            position: relative; /* anchors .icon-picker-variant-dots below */
             display: flex;
             align-items: center;
             justify-content: center;
             width: 32px;
             height: 32px;
+            padding: 0;
+            border: 0;
             border-radius: .25rem;
+            background: none;
             color: inherit;
-            text-decoration: none;
             cursor: pointer;
 
             &:hover {
@@ -42,44 +48,45 @@
                 width: 18px;
                 height: 18px;
             }
+        }
 
-            /* dashboard-icons entries with more than one rendering (see
-               icons.ts PickerIcon.variants) only — a row of tiny dots in the
-               tile's corner, each its own click target picking that variant
-               instead of the tile's default. Deliberately not on the right
-               click: that gesture is already the tile's own favorite-toggle
-               (onIconContextMenu), and both live comfortably on one tile
-               without conflicting — the dots are a plain (click), the
-               favorite toggle a (contextmenu), never the same event. */
-            .icon-picker-variant-dots {
-                position: absolute;
-                right: 1px;
-                bottom: 1px;
-                display: flex;
-                gap: 1px;
+        /* dashboard-icons entries with more than one rendering (see
+           icons.ts PickerIcon.variants) only — a row of tiny dots in the
+           tile's corner, each its own click target picking that variant
+           instead of the tile's default. Deliberately not on the right
+           click: that gesture is already the tile's own favorite-toggle
+           (onIconContextMenu), and both live comfortably on one tile
+           without conflicting — the dots are a plain (click), the
+           favorite toggle a (contextmenu), never the same event. */
+        .icon-picker-variant-dots {
+            position: absolute;
+            right: 1px;
+            bottom: 1px;
+            display: flex;
+            gap: 1px;
 
-                .icon-picker-variant-dot {
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 50%;
-                    border: 1px solid var(--theme-bg);
-                    cursor: pointer;
+            .icon-picker-variant-dot {
+                width: 6px;
+                height: 6px;
+                padding: 0;
+                border-radius: 50%;
+                border: 1px solid var(--theme-bg);
+                cursor: pointer;
 
-                    &.variant-light {
-                        background-color: #fff;
-                    }
+                &.variant-light {
+                    background-color: #fff;
+                }
 
-                    &.variant-dark {
-                        background-color: #000;
-                    }
+                &.variant-dark {
+                    background-color: #000;
+                }
 
-                    &.variant-default {
-                        background-color: var(--theme-primary);
-                    }
+                &.variant-default {
+                    background-color: var(--theme-primary);
+                }
 
-                    &:hover {
-                        transform: scale(1.6);
-                    }
+                &:hover {
+                    transform: scale(1.6);
                 }
             }
         }

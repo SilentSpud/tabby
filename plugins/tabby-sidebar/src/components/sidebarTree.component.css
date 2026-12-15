@@ -13,6 +13,18 @@
     border-right: 1px solid var(--theme-secondary);
 }
 
+/* Rows, tabs and headers that are buttons: no UA button look. Zero specificity, so each one's own rule wins */
+:where(.sidebar-plus-plain) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
 /* The toggle hotkey's hidden state (SidebarPlusVisibilityService). Needed
    because the browser's own `[hidden] { display: none }` is a user-agent rule,
    which any author rule wins over — the `display: flex` just above included. */
@@ -46,10 +58,9 @@
    modals, the SSH password prompt — not just this sidebar's.
 
    The tag selector is enough: every input this plugin renders is a descendant
-   of <sidebar-plus-tree>. The floating popups (.create-popup,
-   .group-context-menu) are `position: fixed`, which changes their containing
-   block but never reparents them; only CDK's drag preview/placeholder are
-   moved out to <body>, and those contain no input. */
+   of <sidebar-plus-tree>, the form popover included (it renders in place, in
+   the top layer); only the drag preview is moved out to <body>, and it holds
+   no input. */
 .sidebar-plus-tree-host input {
     border: 1px solid var(--theme-secondary);
 }
@@ -67,6 +78,7 @@
     .active-sessions-header {
         display: flex;
         align-items: center;
+        width: 100%;
         padding: .15rem .25rem;
         border-radius: .2rem;
         font-size: .9rem;
@@ -86,11 +98,9 @@
     }
 
     .active-sessions-count {
-        font-size: .8rem;
-        font-weight: 400;
         padding: 0 .4rem;
+        font-weight: 400;
         border-radius: .5rem;
-        background-color: var(--theme-secondary);
     }
 }
 
@@ -118,6 +128,7 @@
     .active-session {
         display: flex;
         align-items: center;
+        width: 100%;
         position: relative;
         overflow: hidden;
         padding: .25rem;
@@ -195,6 +206,25 @@
         .profile-icon {
             width: 15px;
             height: 15px;
+        }
+
+        /* A tunnels-only connection: the row's own button beside its disconnect button */
+        .row-main {
+            display: flex;
+            flex: 1 1 auto;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .action {
+            width: 1.25rem;
+            height: 1.25rem;
+            font-size: .6rem;
+            opacity: .55;
+
+            &:hover {
+                opacity: 1;
+            }
         }
     }
 }
@@ -352,73 +382,29 @@
     }
 }
 
-/* .workspace-color-dot's real rule lives nested under .workspace-bar
-   .workspace-tab above — reusing the bare class name here would inherit
-   nothing at all (piège #56: a selector that is descendant of another
-   component/context gives the illusion of sharing while silently applying no
-   style). Both contexts below want the dot laid out inline next to the name
-   instead of .workspace-tab's absolutely-positioned corner badge — .workspace-
-   bar-compact has a chevron after the name, and .workspace-switcher-menu's
-   rows are a vertical list, neither of which has a "corner" to pin a badge to. */
+/* Laid out inline beside the name: the compact bar ends in a chevron and the
+   switcher's rows are a list, neither has a corner to pin the tabs' dot to. */
 .workspace-bar-compact .workspace-color-dot,
 .workspace-switcher-menu .workspace-color-dot {
-    position: static;
     flex: 0 0 auto;
     width: 6px;
     height: 6px;
-    margin-left: .3rem;
     border-radius: 50%;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
 }
 
-/* The popup opened by .workspace-bar-compact — same box as any other
-   .group-context-menu, just capped and scrollable: unlike the fixed-length
-   menus elsewhere in this file, its row count is the user's own workspace
-   count, and clampInViewport() only ever repositions a popup, it never
-   shrinks one. */
+.workspace-bar-compact .workspace-color-dot {
+    margin-left: .3rem;
+}
+
+/* Its row count is the user's own workspace count */
 .workspace-switcher-menu {
     max-height: 320px;
-    overflow-y: auto;
 
-    /* No dedicated "current workspace" treatment exists yet on
-       .group-context-menu-item elsewhere in this file — an inset bar rather
-       than a filled background, so it stays legible layered under the
-       existing :hover background instead of one flat color overriding
-       another. */
-    .group-context-menu-item.active {
-        box-shadow: inset 2px 0 0 var(--theme-primary);
-        font-weight: 600;
-    }
-
-    /* The "⋯" management entry point — see onWorkspaceTabContextMenu()'s own
-       comment for why it, not a right-click on the row, is the one wired to
-       it in this popup. Dimmed at rest (present but clearly secondary to the
-       row's own click-to-select) and brought up to full opacity only once
-       the *row* is hovered, not the button itself — discoverable by moving
-       the mouse onto the row at all, not by having to find the button first. */
-    .group-context-menu-item-btn {
+    .profile-icon {
         flex: 0 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 20px;
-        height: 20px;
-        margin-left: .3rem;
-        border-radius: .2rem;
-        opacity: .35;
-        color: inherit;
-        text-decoration: none;
-        cursor: pointer;
-
-        &:hover {
-            opacity: 1;
-            background-color: var(--theme-primary);
-            color: var(--theme-bg);
-        }
-    }
-
-    .group-context-menu-item:hover .group-context-menu-item-btn {
-        opacity: .75;
+        width: 15px;
+        height: 15px;
     }
 }
 
@@ -654,9 +640,7 @@
             background: var(--theme-secondary);
 
             .action {
-                display: flex;
-                justify-content: center;
-                align-items: center;
+                width: auto;
                 height: 100%;
                 font-size: .6rem;
                 background-color: var(--theme-bg-more-2);
@@ -812,88 +796,7 @@
     }
 }
 
-.group-context-menu {
-    position: fixed;
-    z-index: 100;
-    min-width: 140px;
-    padding: .25rem;
-    border-radius: .3rem;
-    /* Deliberately --theme-bg (the base app/terminal background), not
-       --theme-bg-more-2 like the sidebar itself (line ~10 above) — using
-       the same shade as the sidebar made every floating menu/popup blend
-       straight into it, hard to visually pick out on right-click. */
-    background-color: var(--theme-bg);
-    border: 1px solid var(--theme-secondary);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
-
-    .group-context-menu-item {
-        display: flex;
-        align-items: center;
-        padding: .35rem .5rem;
-        border-radius: .2rem;
-        color: inherit;
-        text-decoration: none;
-        cursor: pointer;
-
-        &:hover {
-            background-color: var(--theme-secondary);
-        }
-
-        /* A workspace's icon, sized like the .nf glyphs so the labels align */
-        .profile-icon {
-            flex: 0 0 auto;
-            width: 15px;
-            height: 15px;
-        }
-    }
-}
-
-/* Shared box styling for the small floating popups anchored at
-   contextMenuX/Y (create-group, create-profile, rename...) — the header
-   (title + close button) is identical across all of them. The icon picker
-   and the tunnels editor used to be two more of these; both are centred
-   modals now (iconPickerModal.component.*, tunnelsModal.component.*), which
-   is why this rule no longer mentions them. */
-.create-popup {
-    position: fixed;
-    z-index: 100;
-    width: 260px;
-    padding: .5rem;
-    border-radius: .3rem;
-    /* Bounded, and scrolls inside itself past that. */
-    max-height: calc(100vh - 1.5rem);
-    overflow-y: auto;
-    /* Same reasoning as .group-context-menu above: --theme-bg, not the
-       sidebar's --theme-bg-more-2, so these floating popups stand out too. */
-    background-color: var(--theme-bg);
-    border: 1px solid var(--theme-secondary);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
-
-    .icon-picker-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: .4rem;
-        font-size: .85rem;
-
-        .icon-picker-close {
-            color: inherit;
-            text-decoration: none;
-            font-size: 1.1rem;
-            line-height: 1;
-            opacity: .6;
-
-            &:hover {
-                opacity: 1;
-            }
-        }
-    }
-}
-
-/* Workspace color picker — same swatch-grid idea as the icon picker's own
-   grid (now in iconPickerModal.component.css), but the tiles are plain
-   color circles (no profile-icon glyph) and live inside a .create-popup —
-   it has no search box or favorites/recent sections to make room for. */
+/* Workspace color picker: plain colour circles in the form popover */
 .color-picker-grid {
     display: flex;
     flex-wrap: wrap;
@@ -903,6 +806,7 @@
     .color-picker-item {
         width: 22px;
         height: 22px;
+        padding: 0;
         border-radius: 50%;
         cursor: pointer;
         border: 2px solid transparent;
@@ -971,6 +875,18 @@
             background-color: var(--theme-secondary);
         }
 
+        /* The collapsible's trigger: the row but its buttons */
+        .row-main {
+            display: flex;
+            flex: 1 1 auto;
+            align-items: center;
+            gap: 0;
+            min-width: 0;
+            overflow: hidden;
+            font: inherit;
+            text-align: start;
+        }
+
         .tunnel-icon {
             font-size: .6rem;
             opacity: .6;
@@ -1027,9 +943,8 @@
             margin-left: .35rem;
 
             .action {
-                display: flex;
-                justify-content: center;
-                align-items: center;
+                width: auto;
+                height: auto;
                 font-size: .6rem;
                 opacity: .55;
                 border-radius: .2rem;
@@ -1059,6 +974,7 @@
     .recent-profile {
         display: flex;
         align-items: center;
+        width: 100%;
         padding: .25rem;
         line-height: 1.25rem;
         border-radius: .3rem;
@@ -1083,9 +999,13 @@
 }
 
 .tunnel-badge {
-    font-size: .6rem;
+    flex: 0 0 auto;
+    padding: 0 .2rem;
+    font-size: .55rem;
+    line-height: 13px;
     opacity: .75;
     color: var(--theme-primary);
+    border-color: color-mix(in srgb, currentColor 50%, transparent);
 
     /* Configured but not mounted: present enough to warn, quiet enough not to
        be mistaken for a running tunnel. */
@@ -1119,10 +1039,8 @@
     border-left: 2px solid var(--theme-primary);
 
     .selection-clear {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
+        width: 1.25rem;
+        height: 1.25rem;
         opacity: .7;
         font-size: .7rem;
 
@@ -1164,13 +1082,9 @@
 
         .action {
             display: none;
-            align-items: center;
-            justify-content: center;
             width: 22px;
             height: 22px;
             font-size: .7rem;
-            color: inherit;
-            text-decoration: none;
             border-radius: .2rem;
             background-color: var(--theme-bg-more-2);
 
@@ -1182,7 +1096,7 @@
     }
 }
 
-.create-popup {
+.sidebar-plus-popup {
     .create-profile-list {
         max-height: 250px;
         overflow-y: auto;
@@ -1194,11 +1108,11 @@
         .create-profile-item {
             display: flex;
             align-items: center;
+            gap: 0;
+            width: 100%;
             padding: .35rem .25rem;
             border-radius: .2rem;
-            color: inherit;
-            text-decoration: none;
-            cursor: pointer;
+            font: inherit;
 
             &:hover {
                 background-color: var(--theme-secondary);

@@ -293,7 +293,57 @@ describe('context menus', () => {
         expect(menu()).toBeNull()
         expect(ctrl().isRenameMode).toBe(true)
         expect(ctrl().contextMenuProfile?.id).toBe('p-web')
-        expect(document.querySelector<HTMLInputElement>('.create-popup input')?.value).toBe('web-1')
+        expect(document.querySelector<HTMLInputElement>('.sidebar-plus-popup input')?.value).toBe('web-1')
+    })
+
+    it('deleting a profile asks first, in a dialog', async () => {
+        const profiles: any = profilesStub()
+        profiles.deleteProfile = vi.fn(async () => undefined)
+        const { ctrl } = setup(configStub(), profiles)
+        await ready()
+        rightClick(profileRow('p-db')!)
+        await ready()
+        click(menuItem('Delete')!)
+        await ready()
+        const dialog = document.querySelector<HTMLElement>('.tabby-alert-dialog')!
+        expect(dialog.textContent).toContain('Delete "db-1"?')
+        expect(profiles.deleteProfile).not.toHaveBeenCalled()
+
+        const confirm = [...dialog.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Delete')!
+        confirm.click()
+        await ready()
+        expect(profiles.deleteProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-db' }))
+        expect(ctrl().isConfirmDeleteProfileMode).toBe(false)
+    })
+
+    it('the workspace switcher selects a workspace and manages one through a submenu', async () => {
+        const config = configStub({
+            showWorkspaces: true,
+            workspaceSelectorMode: 'dropdown',
+            workspaces: [{ id: 'ws-a', name: 'Alpha' }, { id: 'ws-b', name: 'Beta' }],
+        })
+        const { ctrl } = setup(config)
+        await ready()
+        const bar = document.querySelector<HTMLElement>('.workspace-bar-compact')!
+        click(bar)
+        await ready()
+        const item = (text: string) => [...document.querySelectorAll<HTMLElement>('.workspace-switcher-menu [role=menuitem]')].find(x => x.textContent?.trim() === text)
+        click(item('Beta')!)
+        await ready()
+        expect(ctrl().activeWorkspaceId).toBe('ws-b')
+        expect(document.querySelector('.workspace-switcher-menu')).toBeNull()
+
+        click(bar)
+        await ready()
+        click(menuItem('Manage')!)
+        await ready()
+        click(menuItem('Alpha')!)
+        await ready()
+        click(menuItem('Rename...')!)
+        await ready()
+        expect(ctrl().isRenameWorkspaceMode).toBe(true)
+        expect(ctrl().contextMenuWorkspace?.id).toBe('ws-a')
+        expect(document.querySelector<HTMLInputElement>('.sidebar-plus-popup input')?.value).toBe('Alpha')
     })
 
     it('runs the selected action and closes', async () => {

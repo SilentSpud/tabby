@@ -1,6 +1,9 @@
 import { For, Match, Show, Switch } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, Input, NativeSelect, Nav, Textarea, Toggle, useInjector, Injectable, ModalService, ConfigService } from 'tabby-core'
+import {
+    Badge, Button, Collapsible, CollapsibleContent, Input, cn, Kbd, KbdGroup, NativeSelect, Nav, NumberInput, Textarea, Toggle,
+    useInjector, Injectable, ModalService, ConfigService,
+} from 'tabby-core'
 import './settingsTab.component.css'
 import './settingsNav.css'
 import { ConfirmModal } from './confirmModal.component'
@@ -455,12 +458,6 @@ function Select (props: { id?: string, value: string, options: [string, string][
     </NativeSelect>
 }
 
-function NumberInput (props: { id?: string, value: number, onChange: (value: string) => void }): JSX.Element {
-    return <Input id={props.id} class='settings-field' type='number' min='0' step='1'
-        value={props.value}
-        onChange={e => props.onChange(e.currentTarget.value)} />
-}
-
 /** One feature card: its block switch, and the options it owns while it is on. */
 function FeatureCard (props: {
     title: JSX.Element, hint: string, description: JSX.Element,
@@ -472,9 +469,9 @@ function FeatureCard (props: {
             extra={<Show when={props.warning}><div class='description feature-warning'>{props.warning}</div></Show>}>
             <Toggle checked={props.on} disabled={props.disabled} onChange={props.onChange} />
         </FormLine>
-        <Show when={props.on && props.children}>
-            <div class={['feature-card-body', props.bodyClass]}>{props.children}</div>
-        </Show>
+        <Collapsible open={props.on}>
+            <CollapsibleContent class={cn('feature-card-body', props.bodyClass)}>{props.children}</CollapsibleContent>
+        </Collapsible>
     </div>
 }
 
@@ -515,7 +512,7 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
             <FeatureCard title={c.lblActiveToggle} hint={c.lblActiveToggleHint} description={c.lblActiveToggleDesc} on={c.blockOn('showActiveToggle')} onChange={v => c.setBlock('showActiveToggle', v)} />
         </Match>
         <Match when={props.card === 'filter'}>
-            <FeatureCard title={c.lblFilterBar} hint={c.lblFilterBarHint} description={<>{c.lblFilterBarDesc} <kbd>Ctrl+F</kbd>.</>} on={c.blockOn('showFilter')} onChange={v => c.setBlock('showFilter', v)}>
+            <FeatureCard title={c.lblFilterBar} hint={c.lblFilterBarHint} description={<>{c.lblFilterBarDesc} <KbdGroup><Kbd>Ctrl</Kbd><Kbd>F</Kbd></KbdGroup>.</>} on={c.blockOn('showFilter')} onChange={v => c.setBlock('showFilter', v)}>
                 <FormLine title={c.lblSplitSide} hint={c.lblSplitSideHint} description={c.lblSplitSideDesc}>
                     <Select id='sidebar-plus-search-split-side' value={c.searchSplitSide}
                         options={[['r', c.lblSideRight], ['b', c.lblSideBelow], ['l', c.lblSideLeft], ['t', c.lblSideAbove]]}
@@ -546,7 +543,8 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
                 on={c.blockOn('showActiveSessions', 'ssh-tab')} onChange={v => c.setBlock('showActiveSessions', v)}
                 disabled={!c.hostHas('ssh-tab')} warning={c.hostHas('ssh-tab') ? null : c.lblUnavailable}>
                 <FormLine title={c.lblPing} hint={c.lblPingHint} description={c.lblPingDesc}>
-                    <NumberInput id='sidebar-plus-ping-interval' value={c.pingIntervalSeconds} onChange={v => c.setPingIntervalSeconds(v)} />
+                    <NumberInput id='sidebar-plus-ping-interval' class='settings-number' min={0} step={1}
+                        value={c.pingIntervalSeconds} onChange={v => void c.setPingIntervalSeconds(v ?? 0)} />
                 </FormLine>
             </FeatureCard>
         </Match>
@@ -622,10 +620,10 @@ function SnippetLibrary (props: { ctrl: Ctrl }): JSX.Element {
                         <Show when={c.variablesOf(s).length}>
                             <div class='snippet-item-vars'>
                                 <For each={c.variablesOf(s)}>{v =>
-                                    <span class={['snippet-var-chip', { required: v.required }]}>
+                                    <Badge variant='outline' class={v.required ? 'snippet-var-chip required' : 'snippet-var-chip'}>
                                         {v.name}
                                         <Show when={v.required}><span>{' *'}</span></Show>
-                                    </span>
+                                    </Badge>
                                 }</For>
                             </div>
                         </Show>

@@ -26,7 +26,8 @@
         }
 
         .action {
-            cursor: pointer;
+            width: 1.5rem;
+            height: 1.5rem;
             font-size: .75rem;
             opacity: .6;
 
@@ -45,6 +46,7 @@
                 &:hover {
                     opacity: .35;
                     color: inherit;
+                    background: none;
                 }
             }
         }
@@ -53,6 +55,16 @@
     .tunnel-type {
         flex: 0 0 auto;
         width: 110px;
+    }
+
+    /* Level with the h-7 fields beside it; NumberInput sizes only its root */
+    .tunnel-port {
+        flex: 1 1 0;
+        min-width: 0;
+
+        input {
+            height: 1.75rem;
+        }
     }
 
     .tunnel-hint {

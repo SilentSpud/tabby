@@ -2,7 +2,7 @@ import './transfers.component.css'
 import '../jsxTags'
 import { createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { ModalService, useService } from 'tabby-core'
+import { Badge, Button, ModalService, useService } from 'tabby-core'
 import { SidebarPlusTransfersService, TransferEntry } from '../transfersRegistry.service'
 import { SidebarPlusI18nService } from '../i18n'
 import { ConfirmModal } from './confirmModal.component'
@@ -33,8 +33,7 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
     const modals = useService(ModalService)
     const i18n = useService(SidebarPlusI18nService)
     const t = (key: string, params?: Record<string, any>) => i18n.t(key, params)
-    const toggle = (event: MouseEvent) => {
-        event.preventDefault()
+    const toggle = () => {
         if (props.onToggle) {
             props.onToggle()
         } else {
@@ -71,8 +70,7 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
     }
 
     /** Asks before clearing when something is still running, because clearing cancels it. */
-    const clear = async (event: MouseEvent) => {
-        event.preventDefault()
+    const clear = async () => {
         const active = transfers.activeCount
         if (active > 0) {
             const message = active === 1
@@ -88,14 +86,27 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
     return <sidebar-plus-transfers>
         <Show when={transfers.entries.length}>
             <div class='sidebar-plus-transfers'>
-                <a class='transfers-header' href='#' onClick={toggle}>
-                    <div class={['nf nf-fw tw:me-1', { 'nf-fa-chevron_down': !collapsed(), 'nf-fa-chevron_right': collapsed() }]} />
-                    <span>{t('Transfers')}</span>
-                    <span class={['transfers-count', { active: transfers.activeCount > 0 }]} title={transfers.summaryTitle}>{transfers.summary}</span>
-                    <div class='transfer-clear tw:ms-auto' onClick={clear} title={t('Clear the list — running transfers will be cancelled')}>
+                <div class='transfers-header'>
+                    <button type='button' class='transfers-toggle' aria-expanded={collapsed() ? 'false' : 'true'} onClick={toggle}>
+                        <div class={['nf nf-fw tw:me-1', { 'nf-fa-chevron_down': !collapsed(), 'nf-fa-chevron_right': collapsed() }]} />
+                        <span>{t('Transfers')}</span>
+                        <Badge
+                            variant={transfers.activeCount > 0 ? 'default' : 'secondary'}
+                            class='transfers-count'
+                            title={transfers.summaryTitle}
+                        >{transfers.summary}</Badge>
+                    </button>
+                    <Button
+                        variant='ghost'
+                        size='icon-sm'
+                        class='transfer-clear'
+                        onClick={() => void clear()}
+                        title={t('Clear the list — running transfers will be cancelled')}
+                        aria-label={t('Clear the list — running transfers will be cancelled')}
+                    >
                         <div class='nf nf-fw nf-fa-broom' />
-                    </div>
-                </a>
+                    </Button>
+                </div>
                 <Show when={!collapsed()}>
                     <div class='transfers-list live-block-list'>
                         <For each={transfers.entries}>{entry => {
@@ -137,17 +148,20 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                                 </Show>
                                 <span class='transfer-time' title={t('Elapsed time')}>{e().elapsedLabel}</span>
                                 <Show when={(e().state === 'failed' || e().state === 'cancelled') && e().transfer.resume}>
-                                    <div class='transfer-resume' onClick={ev => resume(entry, ev)} title={t('Resume this download')}>
+                                    <Button variant='ghost' size='icon-sm' class='transfer-resume' onClick={ev => resume(entry, ev)} title={t('Resume this download')} aria-label={t('Resume this download')}>
                                         <div class='nf nf-fw nf-fa-rotate_right' />
-                                    </div>
+                                    </Button>
                                 </Show>
-                                <div
+                                <Button
+                                    variant='ghost'
+                                    size='icon-sm'
                                     class='transfer-remove'
-                                    onClick={ev => remove(entry, ev)}
+                                    onClick={ev => void remove(entry, ev)}
                                     title={e().state === 'active' ? t('Cancel this transfer and remove it') : t('Remove from the list')}
+                                    aria-label={e().state === 'active' ? t('Cancel this transfer and remove it') : t('Remove from the list')}
                                 >
                                     <div class='nf nf-fw nf-fa-trash' />
-                                </div>
+                                </Button>
                                 <div class='transfer-progress'>
                                     <div class='transfer-progress-fill' style={{ width: `${e().percent}%` }} />
                                 </div>

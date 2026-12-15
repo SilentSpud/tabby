@@ -141,7 +141,7 @@ describe('sidebar modals', () => {
         await settle()
         expect(document.querySelectorAll('.tunnel-row').length).toBe(1)
         expect(document.querySelector('.tunnel-row .action.disabled')).toBeTruthy()
-        const [port, , targetPort] = [...document.querySelectorAll<HTMLInputElement>('.tunnels-modal input')]
+        const [port, , targetPort] = [...document.querySelectorAll<HTMLInputElement>('.tunnels-modal input:not([type=hidden])')]
         typeInto(port, '8080')
         typeInto(targetPort, '80')
         button('Add the tunnel').click()

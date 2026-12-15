@@ -150,24 +150,26 @@ export function IconPickerModal (props: IconPickerModalProps) {
     const close = () => modal.dismiss()
 
     const Tile = (p: { icon: string, title: string, variants?: PickerIcon['variants'] }) =>
-        <a class='icon-picker-item' href='#' title={p.title}
-            onClick={e => { e.preventDefault(); void applyIcon(p.icon) }}
-            onContextMenu={e => onIconContextMenu(e, p.icon)}>
-            <ProfileIcon icon={p.icon} />
+        <div class='icon-picker-tile' onContextMenu={e => onIconContextMenu(e, p.icon)}>
+            <button type='button' class='icon-picker-item' title={p.title} aria-label={p.title} onClick={() => void applyIcon(p.icon)}>
+                <ProfileIcon icon={p.icon} />
+            </button>
             <Show when={p.variants}>
                 <div class='icon-picker-variant-dots'>
-                    <For each={p.variants}>{v =>
-                        <a class={['icon-picker-variant-dot', {
+                    <For each={p.variants}>{v => {
+                        const label = () => v.key === 'light' ? t('Light variant') : v.key === 'dark' ? t('Dark variant') : t('Default variant')
+                        return <button type='button' class={['icon-picker-variant-dot', {
                             'variant-light': v.key === 'light',
                             'variant-dark': v.key === 'dark',
                             'variant-default': v.key === 'default',
-                        }]} href='#'
-                        title={v.key === 'light' ? t('Light variant') : v.key === 'dark' ? t('Dark variant') : t('Default variant')}
+                        }]}
+                        title={label()}
+                        aria-label={label()}
                         onClick={e => selectIconVariant(v.value, e)} />
-                    }</For>
+                    }}</For>
                 </div>
             </Show>
-        </a>
+        </div>
 
     return <>
         <ModalHeader>
@@ -176,7 +178,7 @@ export function IconPickerModal (props: IconPickerModalProps) {
         </ModalHeader>
         <ModalBody class='icon-picker-modal'>
             <Show when={props.workspace?.icon}>
-                <a class='tw:block tw:mb-1 tw:text-sm tw:text-primary tw:underline' href='#' onClick={e => { e.preventDefault(); void clearWorkspaceIcon() }}>{t('Remove the icon')}</a>
+                <Button variant='link' size='sm' class='tw:mb-1 tw:px-0' onClick={() => void clearWorkspaceIcon()}>{t('Remove the icon')}</Button>
             </Show>
             <Show when={!iconQuery()}>
                 <div class='tw:text-muted-foreground tw:text-sm'>{t('Favorites')}</div>
@@ -205,7 +207,7 @@ export function IconPickerModal (props: IconPickerModalProps) {
             </Show>
             <Separator class='tw:my-4' />
             <div class='icon-picker-custom'>
-                <a class='tw:text-sm tw:text-primary tw:underline' href='#' onClick={e => { e.preventDefault(); setShowCustomSvgInput(!showCustomSvgInput()) }}>{t('Import from an SVG...')}</a>
+                <Button variant='link' size='sm' class='tw:px-0' aria-expanded={showCustomSvgInput() ? 'true' : 'false'} onClick={() => setShowCustomSvgInput(!showCustomSvgInput())}>{t('Import from an SVG...')}</Button>
                 <Show when={showCustomSvgInput()}>
                     <Textarea class='tw:mt-1 tw:min-h-0 tw:px-2 tw:py-1' rows='3'
                         value={customSvgText()}

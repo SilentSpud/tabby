@@ -1,6 +1,6 @@
 import './snippetsModal.component.css'
 import { createSignal, For, Show } from 'solid-js'
-import { Button, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, cn, useActiveModal, useService, useTranslate } from 'tabby-core'
+import { Badge, Button, Input, Label, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, NativeSelect, NumberInput, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, cn, useActiveModal, useService, useTranslate } from 'tabby-core'
 import { SidebarSnippet } from '../configProvider'
 import { SidebarPlusSnippetsService, SnippetVariableRow } from '../snippets.service'
 
@@ -97,16 +97,12 @@ export function SnippetsModal (props: SnippetsModalProps) {
     const setOverride = (snippetId: string, key: 'autoLaunch'|'execute', choice: string) =>
         snippets.writeOverride(ownerId, snippetId, key, choice === 'inherit' ? undefined : choice === 'yes')
     const resolvedFor = (snippetId: string, key: 'autoLaunch'|'execute'): boolean => snippets.resolveSetting(key, chain, snippetId)
-    const overrideDelay = (snippetId: string): string => {
-        const value = snippets.overrideOf(ownerId, snippetId).launchDelayMs
-        return value === undefined ? '' : String(value)
-    }
-    const clampDelay = (raw: string): number|undefined => {
-        const trimmed = raw.trim()
-        return trimmed ? Math.min(60000, Math.max(0, Math.round(Number(trimmed) || 0))) : undefined
-    }
-    const setOverrideDelay = (snippetId: string, raw: string) =>
-        snippets.writeOverride(ownerId, snippetId, 'launchDelayMs', clampDelay(raw))
+    const overrideDelay = (snippetId: string): number|null => snippets.overrideOf(ownerId, snippetId).launchDelayMs ?? null
+    /** An empty field follows the inherited delay */
+    const clampDelay = (value: number|null): number|undefined =>
+        value === null ? undefined : Math.min(60000, Math.max(0, Math.round(value)))
+    const setOverrideDelay = (snippetId: string, value: number|null) =>
+        snippets.writeOverride(ownerId, snippetId, 'launchDelayMs', clampDelay(value))
 
     const setting = (key: 'autoLaunch'|'execute'): Choice => {
         const value = snippets.settingsOf(ownerId)[key]
@@ -120,10 +116,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
         const own = setting('autoLaunch')
         return own === 'yes' || (own === 'inherit' && inherited('autoLaunch'))
     }
-    const delay = (): string => {
-        const value = snippets.settingsOf(ownerId).launchDelayMs
-        return value === undefined ? '' : String(value)
-    }
+    const delay = (): number|null => snippets.settingsOf(ownerId).launchDelayMs ?? null
     const inheritedDelay = (): number => snippets.resolveDelay(chain.slice(1))
 
     const ChoiceSelect = (p: { value: Choice, onChange: (v: string) => void, inheritLabel: string }) =>
@@ -164,7 +157,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                         >
                             <div class='nf nf-fw nf-fa-sliders' />
                             <Show when={missingCount(s())}>
-                                <span class='snippet-tune-badge'>{missingCount(s())}</span>
+                                <Badge variant='warning' class='snippet-tune-badge'>{missingCount(s())}</Badge>
                             </Show>
                         </Button>
                         <Button variant='secondary' size='sm' title={t('Remove from here: stays in the library')}
@@ -176,10 +169,10 @@ export function SnippetsModal (props: SnippetsModalProps) {
                                 <div class='snippets-modal-label'>{t('Variables')}</div>
                                 <For each={variablesOf(s())} keyed={v => v.name}>{v =>
                                     <div class={['snippet-var', { unanswered: v().unanswered }]}>
-                                        <label class='snippet-var-label'>
+                                        <Label class='snippet-var-label'>
                                             {v().name}
                                             <span class='snippet-var-required'>{v().required ? '*' : ''}</span>
-                                        </label>
+                                        </Label>
                                         <div class='snippet-var-field'>
                                             <Input
                                                 class={cn(SMALL_FIELD, !v().own && 'inherited-value')}
@@ -207,7 +200,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                                 <div class='snippets-modal-label'>{t('Behaviour')}</div>
                             </Show>
                             <div class='snippet-setting'>
-                                <label>{t('On click')}</label>
+                                <Label>{t('On click')}</Label>
                                 <ChoiceSelect
                                     value={override(s().id, 'execute')}
                                     onChange={v => setOverride(s().id, 'execute', v)}
@@ -215,7 +208,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                                 />
                             </div>
                             <div class='snippet-setting'>
-                                <label>{t('Without a session')}</label>
+                                <Label>{t('Without a session')}</Label>
                                 <LaunchSelect
                                     value={override(s().id, 'autoLaunch')}
                                     onChange={v => setOverride(s().id, 'autoLaunch', v)}
@@ -224,11 +217,12 @@ export function SnippetsModal (props: SnippetsModalProps) {
                             </div>
                             <Show when={resolvedFor(s().id, 'autoLaunch')}>
                                 <div class='snippet-setting'>
-                                    <label>{t('Wait')}</label>
-                                    <Input class={cn(SMALL_FIELD, 'snippet-setting-field')} type='number' min='0' max='60000' step='500'
+                                    <Label>{t('Wait')}</Label>
+                                    <NumberInput class='snippet-setting-field snippet-delay' min={0} max={60000} step={500}
                                         value={overrideDelay(s().id)}
                                         placeholder={t('follow')}
-                                        onChange={e => setOverrideDelay(s().id, e.currentTarget.value)} />
+                                        aria-label={t('Wait')}
+                                        onChange={v => setOverrideDelay(s().id, v)} />
                                 </div>
                             </Show>
                         </div>
@@ -274,7 +268,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
             <div class='snippets-modal-section'>
                 <div class='snippets-modal-label'>{t('Behaviour')}</div>
                 <div class='snippet-setting'>
-                    <label>{t('On click')}</label>
+                    <Label>{t('On click')}</Label>
                     <ChoiceSelect
                         value={setting('execute')}
                         onChange={v => setSetting('execute', v)}
@@ -282,7 +276,7 @@ export function SnippetsModal (props: SnippetsModalProps) {
                     />
                 </div>
                 <div class='snippet-setting'>
-                    <label>{t('Without a session')}</label>
+                    <Label>{t('Without a session')}</Label>
                     <LaunchSelect
                         value={setting('autoLaunch')}
                         onChange={v => setSetting('autoLaunch', v)}
@@ -291,12 +285,13 @@ export function SnippetsModal (props: SnippetsModalProps) {
                 </div>
                 <Show when={autoLaunchOn()}>
                     <div class='snippet-setting'>
-                        <label>{t('Wait')}</label>
-                        <Input class={cn(SMALL_FIELD, 'snippet-setting-field', !delay() && 'inherited-value')}
-                            type='number' min='0' max='60000' step='500'
+                        <Label>{t('Wait')}</Label>
+                        <NumberInput class={cn('snippet-setting-field snippet-delay', delay() === null && 'inherited-value')}
+                            min={0} max={60000} step={500}
                             value={delay()}
                             placeholder={`${inheritedDelay()} ms`}
-                            onChange={e => snippets.writeSetting(ownerId, 'launchDelayMs', clampDelay(e.currentTarget.value))} />
+                            aria-label={t('Wait')}
+                            onChange={v => snippets.writeSetting(ownerId, 'launchDelayMs', clampDelay(v))} />
                     </div>
                 </Show>
                 <Show when={!profile}>
