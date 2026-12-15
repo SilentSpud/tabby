@@ -2,6 +2,7 @@ import { Injectable, TranslateService, type ViewComponent } from 'tabby-core'
 import { SettingsTabProvider } from './api'
 import { HotkeySettingsTab } from './components/hotkeySettingsTab.component'
 import { WindowSettingsTab } from './components/windowSettingsTab.component'
+import { TabsSettingsTab } from './components/tabsSettingsTab.component'
 import { VaultSettingsTab } from './components/vaultSettingsTab.component'
 import { ConfigSyncSettingsTab } from './components/configSyncSettingsTab.component'
 import { ProfilesSettingsTab } from './components/profilesSettingsTab.component'
@@ -32,6 +33,21 @@ export class WindowSettingsTabProvider extends SettingsTabProvider {
 
     getComponentType (): ViewComponent<any> {
         return WindowSettingsTab
+    }
+}
+
+
+/** @hidden */
+@Injectable()
+export class TabsSettingsTabProvider extends SettingsTabProvider {
+    id = 'tabs'
+    icon = 'nf-md-tab'
+    title = this.translate.instant('Tabs')
+
+    constructor (private translate: TranslateService) { super() }
+
+    getComponentType (): ViewComponent<any> {
+        return TabsSettingsTab
     }
 }
 

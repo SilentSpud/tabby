@@ -17,7 +17,8 @@ function click (el: Element) {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
 }
 
-const toggles = () => [...document.querySelectorAll('button[aria-haspopup]')]
+// NativeSelect's triggers open a listbox; the mode dropdowns open menus
+const toggles = () => [...document.querySelectorAll('button[aria-haspopup]:not([aria-haspopup=listbox])')]
 
 describe('StreamProcessingSettings (worked example 2)', () => {
     function setup () {

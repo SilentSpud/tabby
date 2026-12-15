@@ -334,7 +334,6 @@ const zh_CN: Record<string, string> = {
     'Off, the search looks for the exact text, whatever the case.': '关闭时，搜索查找完全一致的文本，不区分大小写。',
     'Also finds the letters in order, even far apart.': '也会匹配按顺序出现的字母，即使相隔很远。',
     'Profile list': '配置文件列表',
-    'SSH connections': 'SSH 连接',
     'Otherwise the results stay, to open several connections in a row.': '否则结果保留，便于连续打开多个连接。',
     'A library of commands attached to profiles and folders.': '附加到配置和文件夹的命令库。',
     'The "Snippets" entry of the right click and its dedicated tab.': '右键菜单中的“片段”项及其专属标签页。',

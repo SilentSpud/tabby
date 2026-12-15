@@ -334,7 +334,6 @@ const de_DE: Record<string, string> = {
     'Off, the search looks for the exact text, whatever the case.': 'Aus: Die Suche sucht den genauen Text, ohne Groß- und Kleinschreibung zu beachten.',
     'Also finds the letters in order, even far apart.': 'Findet auch die Buchstaben in ihrer Reihenfolge, selbst weit auseinander.',
     'Profile list': 'Profilliste',
-    'SSH connections': 'SSH-Verbindungen',
     'Otherwise the results stay, to open several connections in a row.': 'Sonst bleiben die Ergebnisse stehen, um mehrere Verbindungen nacheinander zu öffnen.',
     'A library of commands attached to profiles and folders.': 'Bibliothek von Befehlen, die an Profile und Ordner angehängt sind.',
     'The "Snippets" entry of the right click and its dedicated tab.': 'Eintrag „Snippets…“ im Rechtsklickmenü und eigener Tab.',
