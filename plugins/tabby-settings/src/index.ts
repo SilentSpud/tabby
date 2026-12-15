@@ -3,12 +3,14 @@
  * `definePlugin()` module (was the Angular `SettingsModule`).
  */
 import corePlugin, {
-    definePlugin, HotkeyProvider, ConfigProvider, HotkeysService, CommandProvider, SETTINGS_TAB,
+    definePlugin, AppService, ConfigService, HotkeyProvider, ConfigProvider, HotkeysService, CommandProvider, SETTINGS_TAB,
 } from 'tabby-core'
+import { lastValueFrom } from 'rxjs'
 
 import { SettingsTabComponent } from './components/settingsTab.component'
 import { ReleaseNotesComponent } from './components/releaseNotesTab.component'
 import { ConfigSyncService } from './services/configSync.service'
+import { importElectronConfig } from './components/electronImportModal.component'
 
 import { SettingsTabProvider } from './api'
 import { SettingsCommandProvider } from './commands'
@@ -33,6 +35,13 @@ export default definePlugin({
     bootstrap (injector) {
         // Was the SettingsModule constructor
         injector.get(ConfigSyncService)
+        // Once the window is up, offer upstream Tabby's settings a single time
+        lastValueFrom(injector.get(AppService).ready$).then(async () => {
+            await lastValueFrom(injector.get(ConfigService).ready$)
+            if (!injector.get(ConfigService).store.electronImportOffered) {
+                await importElectronConfig(injector, true)
+            }
+        }).catch(error => console.warn('The Electron config import failed:', error))
         const commands = injector.get(SettingsCommandProvider)
         injector.get(HotkeysService).hotkey$.subscribe(hotkey => {
             if (hotkey.startsWith('settings-tab.')) {
@@ -54,3 +63,4 @@ export { MultiHotkeyInput } from './components/multiHotkeyInput.component'
 export { HotkeyInputModal } from './components/hotkeyInputModal.component'
 export { SetVaultPassphraseModal } from './components/setVaultPassphraseModal.component'
 export { FormLine, RadioButtons, createConfigSaver } from './components/settingsForm'
+export { importElectronConfig } from './components/electronImportModal.component'

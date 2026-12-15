@@ -2,9 +2,10 @@ import { For, Show, createSignal, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, List, ListButton, NativeSelect, NumberInput, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toggle, iconClass, useTranslate,
-    useSubscription, type TabViewProps,
+    Backend, Button, List, ListButton, NativeSelect, NumberInput, Platform, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Toggle, iconClass, useTranslate,
+    useInjector, useSubscription, type TabViewProps,
 } from 'tabby-core'
+import { importElectronConfig } from './electronImportModal.component'
 import type { SettingsTabProvider } from '../api'
 import type { SettingsTabComponent } from './settingsTab.component'
 import { isValidYAML } from './settingsTab.component'
@@ -214,6 +215,8 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
     const tab = props.tab
     const [content, setContent] = createSignal(untrack(() => tab.readConfigFile()))
     const [showDefaults, setShowDefaults] = createSignal(false)
+    const injector = useInjector()
+    const electronImportAvailable = !!injector.get(Backend).config.readElectron
     const valid = () => isValidYAML(content())
     // Was `onConfigChange` in the Angular constructor: reload when the config changes on disk or in the UI
     useSubscription(tab.config.changed$, () => setContent(tab.readConfigFile()))
@@ -246,6 +249,12 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
                 <Button data-testid='save-config-file' onClick={() => tab.saveConfigFile(content())}>
                     <i class='nf nf-fa-check' />
                     <span>{t('Save and apply')}</span>
+                </Button>
+            </Show>
+            <Show when={electronImportAvailable}>
+                <Button variant='secondary' class='tw:ms-4' onClick={() => void importElectronConfig(injector)}>
+                    <i class='nf nf-fa-file_import' />
+                    <span>{t('Import from Tabby (Electron)…')}</span>
                 </Button>
             </Show>
             <Button variant='secondary' class='tw:ms-auto' onClick={() => setShowDefaults(!showDefaults())}>{t('Show defaults')}</Button>

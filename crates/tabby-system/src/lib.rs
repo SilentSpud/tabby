@@ -36,7 +36,7 @@ pub use paths::AppPaths;
 /// This crate's commands, for `tabby_stream::CommandRouter`.
 pub fn command_set<R: tauri::Runtime>() -> tabby_stream::CommandSet<R> {
     tabby_stream::command_set!(commands;
-        config_path, config_dir, config_read, config_write,
+        config_path, config_dir, config_read, config_read_electron, config_write,
         keychain_get, keychain_set, keychain_delete,
         vault_biometric_status, vault_biometric_enroll, vault_biometric_unlock, vault_biometric_disable,
         vault_session_decrypt, vault_session_encrypt, vault_session_end,

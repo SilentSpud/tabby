@@ -33,6 +33,10 @@ pub struct AppPaths {
     pub user_plugins_dir: PathBuf,
     /// Running in portable mode.
     pub portable: bool,
+    /// Upstream Tabby's (Electron) config, offered for import; none when portable or when
+    /// `TABBY_CONFIG_DIRECTORY` points both apps at the same folder.
+    #[serde(skip)]
+    pub electron_config_path: Option<PathBuf>,
 }
 
 /// Inputs for [`AppPaths::resolve_with`], separated out for testing.
@@ -85,8 +89,12 @@ impl AppPaths {
             .config_dir_env
             .clone()
             .unwrap_or_else(|| user_data_dir.clone());
+        let electron_config_path = (!portable && inputs.config_dir_env.is_none())
+            .then(|| inputs.app_data_dir.as_ref().map(|d| d.join("tabby").join("config.yaml")))
+            .flatten();
         Self {
             config_path: config_dir.join("config.yaml"),
+            electron_config_path,
             user_plugins_dir: user_data_dir.join("plugins"),
             config_dir,
             user_data_dir,
@@ -133,6 +141,7 @@ mod tests {
         assert_eq!(p.config_path, tmp.path().join("appdata/tabby-rs/config.yaml"));
         assert_eq!(p.user_plugins_dir, tmp.path().join("appdata/tabby-rs/plugins"));
         assert!(!p.portable);
+        assert_eq!(p.electron_config_path, Some(tmp.path().join("appdata/tabby/config.yaml")));
     }
 
     #[test]
@@ -145,6 +154,7 @@ mod tests {
             config_dir_env: None,
         });
         assert!(p.portable);
+        assert_eq!(p.electron_config_path, None);
         assert_eq!(p.config_dir, tmp.path().join("bin/data"));
         assert_eq!(p.user_plugins_dir, tmp.path().join("bin/data/plugins"));
     }

@@ -440,6 +440,7 @@ class TauriConfigAPI implements ConfigAPI {
     path (): Promise<string> { return call(this.ipc, 'config_path') }
     dir (): Promise<string> { return call(this.ipc, 'config_dir') }
     async read (): Promise<string> { return await call<string|null>(this.ipc, 'config_read') ?? '' }
+    async readElectron (): Promise<string|null> { return await call<string|null>(this.ipc, 'config_read_electron') ?? null }
     async write (content: string): Promise<void> { await call(this.ipc, 'config_write', { content }) }
 }
 

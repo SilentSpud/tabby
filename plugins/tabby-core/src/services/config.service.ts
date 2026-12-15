@@ -372,6 +372,11 @@ export class ConfigService {
         this.emitChange()
     }
 
+    /** Brings a config from an older or upstream version (an import's source) up to this one's format */
+    migrateForeign (config: Record<string, any>): void {
+        this.migrate(config)
+    }
+
     requestRestart (): void {
         this.restartRequested = true
     }

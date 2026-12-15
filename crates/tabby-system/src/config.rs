@@ -103,6 +103,18 @@ impl ConfigState {
         &self.paths
     }
 
+    /// Upstream Tabby's (Electron) config text, for the import dialog; `None` if there is none.
+    pub fn read_electron(&self) -> Result<Option<String>> {
+        let Some(path) = &self.paths.electron_config_path else {
+            return Ok(None);
+        };
+        match std::fs::read_to_string(path) {
+            Ok(s) => Ok(Some(s)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Error::from(e).context(path.display())),
+        }
+    }
+
     /// The raw config text, or an empty string if there is no config file.
     pub fn read_raw(&self) -> Result<String> {
         match std::fs::read_to_string(&self.paths.config_path) {
@@ -273,6 +285,25 @@ mod tests {
         state.write_raw("legacy: false\n").unwrap();
         let state = ConfigState::load(p).unwrap();
         assert_eq!(state.get_bool("legacy"), Some(false));
+    }
+
+    fn electron_paths(dir: &Path) -> AppPaths {
+        AppPaths::resolve_with(&PathInputs {
+            exe_dir: None,
+            app_data_dir: Some(dir.to_path_buf()),
+            config_dir_env: None,
+        })
+    }
+
+    #[test]
+    fn reads_the_electron_config_without_touching_its_own() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = ConfigState::load(electron_paths(tmp.path())).unwrap();
+        assert_eq!(state.read_electron().unwrap(), None);
+        std::fs::create_dir_all(tmp.path().join("tabby")).unwrap();
+        std::fs::write(tmp.path().join("tabby/config.yaml"), "profiles: []\n").unwrap();
+        assert_eq!(state.read_electron().unwrap().as_deref(), Some("profiles: []\n"));
+        assert_eq!(state.read_raw().unwrap(), "");
     }
 
     #[cfg(unix)]

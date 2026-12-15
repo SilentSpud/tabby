@@ -3,6 +3,8 @@ import { ConfigProvider, Platform } from 'tabby-core'
 /** @hidden */
 export class SettingsConfigProvider extends ConfigProvider {
     defaults = {
+        /** The first-start offer to import upstream Tabby's (Electron) config was answered */
+        electronImportOffered: false,
         configSync: {
             host: null,
             token: null,

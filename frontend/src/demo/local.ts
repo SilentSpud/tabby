@@ -146,6 +146,8 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
             }
             return config
         },
+        // Set this key to an Electron config's YAML to try the import dialog
+        config_read_electron: () => localStorage.getItem('tabby.demo.electron-config'),
         config_write: ({ content }) => {
             localStorage.setItem(CONFIG_KEY, content)
         },
