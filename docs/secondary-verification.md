@@ -41,8 +41,10 @@ types for rules: `totp` (an `otpauth://totp/` URI) and `secret`, both keyed `{ i
   prefilled in the panel: one-time codes, and prompts that don't echo.
 
 A prompt is text the remote side prints, so a rule hands its secret to anything that prints a
-matching prompt on a matching connection within the window. Keep terminal rules narrow: name the
-host and keep the window short.
+matching prompt on a matching connection within the window. So a rule answering from the vault
+answers nothing until it picks profiles or names a host (wildcards alone don't count), and new
+rules only answer SSH login prompts until the terminal is ticked. Keep terminal rules narrow: name
+the host and keep the window short.
 
 ## Authenticator secrets saved before rules
 
