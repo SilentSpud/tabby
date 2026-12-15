@@ -99,7 +99,7 @@ async function webglFrontend ({ attached = true } = {}) {
     Object.assign(frontend, { xterm: terminal, redraw })
     const attach = () => {
         Object.assign(frontend, { element: host, opened: true })
-        frontend['attachWebGLAddon']()
+        frontend['renderer'].attach()
     }
     if (attached) {
         attach()
@@ -109,7 +109,7 @@ async function webglFrontend ({ attached = true } = {}) {
         frontend,
         redraw,
         addon: () => fake.addons[fake.addons.length - 1],
-        live: () => !!frontend['webGLAddon'],
+        live: () => frontend['renderer'].attached,
         // Hidden tabs are parked at left: -1000%, still with an offsetParent
         park: () => { left = -8000 },
         show: () => { left = 0 },
@@ -126,7 +126,7 @@ describe('XTermWebGLFrontend renderer lifecycle', () => {
         expect(first.gl.lost).toBe(true)
         expect([first.canvas.width, first.canvas.height]).toEqual([0, 0])
         // Our own loseContext() must not be taken for a GPU loss
-        expect(frontend['pendingRendererRecovery']).toBe(false)
+        expect(frontend['renderer'].recoveryPending).toBe(false)
 
         frontend.reactivate()
         expect(live()).toBe(true)
@@ -201,7 +201,7 @@ describe('XTermWebGLFrontend renderer lifecycle', () => {
         attach()
         const first = addon()
         // What the window focus subscription runs
-        frontend['recoverRenderer']()
+        frontend['renderer'].recover()
         expect(fake.addons).toHaveLength(1)
         expect(addon()).toBe(first)
         expect(first.disposed).toBe(false)

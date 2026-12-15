@@ -380,7 +380,7 @@ async function measureSwitch (injector: Injector, env: ProbeEnv): Promise<Record
     for (let i = 0; i < count; i++) {
         tabs.push(await openShell(terminal, `switch-${i}`))
     }
-    const withRenderer = () => tabs.filter(t => !!(t.frontend as any)?.webGLAddon).length
+    const withRenderer = () => tabs.filter(t => !!(t.frontend as any)?.renderer?.attached).length
     const cold: number[] = []
     const warm: number[] = []
     let timeouts = 0

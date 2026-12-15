@@ -287,7 +287,7 @@ describe('XTermFrontend.saveState', () => {
         await write('hello\r\n')
         const first = frontend.saveState()
         expect(first).toContain('hello')
-        const serialize = vi.spyOn(frontend['serializeAddon'], 'serialize')
+        const serialize = vi.spyOn(frontend['addons'].serialize, 'serialize')
         expect(frontend.saveState()).toBe(first)
         expect(serialize).not.toHaveBeenCalled()
 

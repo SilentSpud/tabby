@@ -31,7 +31,7 @@ function rendererOf (tab: BaseTerminalTabComponent<any>): Record<string, unknown
     const content = tab.content?.nativeElement
     return {
         frontendClass: frontend instanceof XTermWebGLFrontend ? 'XTermWebGLFrontend' : frontend?.constructor?.name,
-        webglAddonActive: !!frontend?.webGLAddon,
+        webglAddonActive: !!frontend?.renderer?.attached,
         canvases: content?.querySelectorAll('canvas').length ?? 0,
         domRows: content?.querySelectorAll('.xterm-rows > div').length ?? 0,
         webgl2Available: !!document.createElement('canvas').getContext('webgl2'),

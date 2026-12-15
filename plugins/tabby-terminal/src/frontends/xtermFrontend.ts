@@ -7,7 +7,6 @@ import {
 } from 'tabby-core'
 import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
-import { SerializeAddon } from '@xterm/addon-serialize'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { installKeyboardHandling } from './xtermKeyboard'
@@ -85,11 +84,6 @@ export class XTermFrontend extends Frontend {
     private platformService: PlatformService
     private hostApp: HostAppService
     private themes: ThemesService
-
-    // The frontend tests reach into these by name
-    private get serializeAddon (): SerializeAddon { return this.addons.serialize }
-    private get webGLAddon (): boolean { return this.renderer.attached }
-    private get pendingRendererRecovery (): boolean { return this.renderer.recoveryPending }
 
     private isAttachActive (): boolean {
         return !this.disposed && this.opened
@@ -292,7 +286,7 @@ export class XTermFrontend extends Frontend {
         this.configureColors(profile.terminalColorScheme)
 
         if (this.enableWebGL) {
-            this.attachWebGLAddon()
+            this.renderer.attach()
             this.platformService.displayMetricsChanged$.pipe(
                 takeUntil(this.destroyed$),
             ).subscribe(() => {
@@ -318,7 +312,7 @@ export class XTermFrontend extends Frontend {
         // retry recovery once the window is focused again and WebGL is usable.
         fromEvent(window, 'focus').pipe(
             takeUntil(this.destroyed$),
-        ).subscribe(() => this.recoverRenderer())
+        ).subscribe(() => this.renderer.recover())
 
         this.resizeHandler()
 
@@ -721,9 +715,9 @@ export class XTermFrontend extends Frontend {
         }
         if (options?.live) {
             // Another window carries on from this exact state: everything, as it is now
-            return this.serializeAddon.serialize({ scrollback: this.xterm.options.scrollback })
+            return this.addons.serialize.serialize({ scrollback: this.xterm.options.scrollback })
         }
-        this.savedStateCache ??= flattenString(this.serializeAddon.serialize({
+        this.savedStateCache ??= flattenString(this.addons.serialize.serialize({
             excludeAltBuffer: true,
             excludeModes: true,
             scrollback: 1000,
@@ -800,7 +794,7 @@ export class XTermFrontend extends Frontend {
      * context, and WebView2 and WebKit keep only about 16 live ones before evicting the oldest.
      */
     deactivate (): void {
-        if (!this.isAttachActive() || !this.webGLAddon) {
+        if (!this.isAttachActive() || !this.renderer.attached) {
             return
         }
         this.renderer.hide()
@@ -836,7 +830,7 @@ export class XTermFrontend extends Frontend {
 
         const started = performance.now()
         unloaded.recoveryState = this.saveState()
-        unloaded.snapshot = captureSnapshot(this.xterm, this.serializeAddon)
+        unloaded.snapshot = captureSnapshot(this.xterm, this.addons.serialize)
         unloaded.pinned = this.pinnedToBottom
         unloaded.viewportY = this.xterm.buffer.active.viewportY
         unloaded.geometry = measureGeometry(this.xterm, this.xtermCore)
@@ -1004,16 +998,6 @@ export class XTermFrontend extends Frontend {
         }
     }
 
-    private attachWebGLAddon (): void {
-        this.renderer.attach()
-    }
-
-    private recoverRenderer (): void {
-        if (this.pendingRendererRecovery) {
-            this.renderer.recover()
-        }
-    }
-
     private redraw (): void {
         const renderService = this.xtermCore._renderService
         renderService?.clear()
@@ -1025,7 +1009,7 @@ export class XTermFrontend extends Frontend {
     }
 
     private getSelectionAsHTML (): string {
-        return this.serializeAddon.serializeAsHTML({ includeGlobalBackground: true, onlySelection: true  })
+        return this.addons.serialize.serializeAsHTML({ includeGlobalBackground: true, onlySelection: true  })
     }
 
     override programExited (): void {
