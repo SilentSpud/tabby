@@ -5,7 +5,6 @@ import { SSHProfile } from '../api'
 const VAULT_SECRET_TYPE_PASSWORD = 'ssh:password'
 const VAULT_SECRET_TYPE_PASSPHRASE = 'ssh:key-passphrase'
 const VAULT_SECRET_TYPE_SOCKS_PASSWORD = 'ssh:socks-password'
-export const VAULT_SECRET_TYPE_OTP = VAULT_SECRET_TYPE_SSH_OTP
 
 @Injectable({ providedIn: 'root' })
 export class PasswordStorageService {
@@ -71,22 +70,32 @@ export class PasswordStorageService {
             throw new Error('Enable the vault to store authenticator secrets')
         }
         const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
-        await this.vault.addSecret({ type: VAULT_SECRET_TYPE_OTP, key, value: formatOtpSecret(secret) })
+        await this.vault.addSecret({ type: VAULT_SECRET_TYPE_SSH_OTP, key, value: formatOtpSecret(secret) })
     }
 
     async deleteOtpSecret (profile: SSHProfile, username?: string): Promise<void> {
         if (this.vault.isEnabled()) {
             const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
-            await this.vault.removeSecret(VAULT_SECRET_TYPE_OTP, key)
+            await this.vault.removeSecret(VAULT_SECRET_TYPE_SSH_OTP, key)
         }
     }
 
+    /** Whether a secret is stored, even one that no longer parses */
+    async hasOtpSecret (profile: SSHProfile, username?: string): Promise<boolean> {
+        if (!this.vault.isEnabled()) {
+            return false
+        }
+        const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
+        return !!(await this.vault.getSecret(VAULT_SECRET_TYPE_SSH_OTP, key))?.value
+    }
+
+    /** @deprecated Use `hasOtpSecret()`: secondary verification reads the secret from the vault itself */
     async loadOtpSecret (profile: SSHProfile, username?: string): Promise<OtpSecret|null> {
         if (!this.vault.isEnabled()) {
             return null
         }
         const key = this.getVaultKeyForConnection(profile, username ?? profile.options.user)
-        const value = (await this.vault.getSecret(VAULT_SECRET_TYPE_OTP, key))?.value
+        const value = (await this.vault.getSecret(VAULT_SECRET_TYPE_SSH_OTP, key))?.value
         return value ? parseOtpSecret(value) : null
     }
 

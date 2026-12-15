@@ -25,7 +25,6 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
     static view: TabView = SSHTabView as TabView
     static hostTag = 'ssh-tab'
 
-    Platform = Platform
     sshSession: SSHSession|null = null
     session: SSHShellSession|SSHMoshSession|null = null
     sftpPath = '/'

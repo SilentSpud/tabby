@@ -94,7 +94,6 @@ function create ({ serverMethods = ['password', 'keyboard-interactive'], ...opti
             loadPassword: () => at('load the password', null),
             savePassword: () => at('save the password'),
             deletePassword: () => at('delete the password'),
-            loadOtpSecret: async () => null,
         }],
         [SecondaryVerificationService, new SecondaryVerificationService(
             { store: { secondaryVerification: { rules: [] } } } as any, { isEnabled: () => false } as any, {} as any, {} as any,

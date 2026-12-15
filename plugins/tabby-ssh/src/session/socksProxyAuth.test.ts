@@ -117,7 +117,6 @@ describe('SSHSession through a SOCKS proxy with a password', () => {
                 loadPassword: async () => null,
                 savePassword: async () => null,
                 deletePassword: async () => null,
-                loadOtpSecret: async () => null,
             }],
             [SSHKnownHostsService, { getFor: () => null }],
             [TranslateService, { instant: (x: string) => x }],

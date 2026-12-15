@@ -133,9 +133,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
             passwordStorage.loadPassword(props.profile).then(saved => {
                 setHasSavedPassword(saved != null)
             }, e => console.error('Could not check for saved password', e))
-            passwordStorage.loadOtpSecret(props.profile).then(saved => {
-                setHasOtpSecret(saved != null)
-            }, e => console.error('Could not check for an authenticator secret', e))
+            passwordStorage.hasOtpSecret(props.profile).then(setHasOtpSecret, e => console.error('Could not check for an authenticator secret', e))
         }
     })
 
@@ -676,6 +674,3 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
         </Nav>
     </div>
 }
-
-/** @deprecated Angular-era name */
-export const SSHProfileSettingsComponent = SSHProfileSettings
