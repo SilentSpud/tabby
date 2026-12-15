@@ -3,7 +3,7 @@ import { TranslateService } from '../ui/i18n'
 import { ModalRef, ModalService } from '../ui/modal'
 import { CommandPalette, CommandPaletteProps, CommandPaletteResult } from '../components/commandPalette.component.tsx'
 import type { CommandPaletteItem } from '../commandPalette/model'
-import { QuickConnectProfileProvider, type PartialProfile, type Profile } from '../api/profileProvider'
+import type { PartialProfile, Profile } from '../api/profileProvider'
 import { AppService } from './app.service'
 import { CommandService } from './commands.service'
 import { ConfigService } from './config.service'
@@ -66,7 +66,7 @@ export class CommandPaletteService {
         const props: CommandPaletteProps = {
             items,
             recentIds: this.getRecentIds(),
-            providerIds: this.quickConnectProviders().map(x => x.id),
+            providerIds: this.profiles.getQuickConnectOffers().map(x => x.provider.id),
             initialQuery,
         }
         const vibrant = !!this.config.store.appearance?.vibrancy
@@ -153,10 +153,6 @@ export class CommandPaletteService {
             }))
     }
 
-    private quickConnectProviders (): QuickConnectProfileProvider<any>[] {
-        return this.profiles.getProviders().filter(x => x instanceof QuickConnectProfileProvider)
-    }
-
     private async getProfileItems (): Promise<CommandPaletteItem[]> {
         // The same profiles the profile selector offers
         let profiles = (await this.profiles.getProfiles()).filter(x => !x.isTemplate && x.id && !this.config.store.profileBlacklist.includes(x.id))
@@ -179,19 +175,19 @@ export class CommandPaletteService {
                 run: () => this.launch(profile),
             }
         })
-        for (const provider of this.quickConnectProviders()) {
+        for (const offer of this.profiles.getQuickConnectOffers()) {
             items.push({
-                id: `quick-connect:${provider.id}`,
+                id: `quick-connect:${offer.provider.id}`,
                 kind: 'quick-connect',
                 label: this.translate.instant('Connect to "%s"...'),
-                category: provider.name,
+                category: offer.provider.name,
                 icon: 'nf nf-fa-arrow_right',
-                providerId: provider.id,
+                providerId: offer.provider.id,
                 transient: true,
                 run: async query => {
-                    const profile = this.profiles.quickConnectWith(provider, query)
-                    if (profile) {
-                        await this.launch(profile)
+                    const route = offer.route(query)
+                    if (route) {
+                        await this.launch(route.profile)
                     }
                 },
             })

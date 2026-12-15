@@ -2,7 +2,6 @@ import { Injectable } from './di'
 import { HostAppService } from './api/hostApp'
 import { CLIHandler, CLIEvent } from './api/cli'
 import { HostWindowService } from './api/hostWindow'
-import { QuickConnectProfileProvider } from './api/profileProvider'
 import type { PartialProfile, Profile } from './api/profileProvider'
 import { ProfilesService } from './services/profiles.service'
 import { LinkConfirmationService } from './services/linkConfirmation.service'
@@ -82,19 +81,17 @@ export class ProfileCLIHandler extends CLIHandler {
     }
 
     private parseQuickConnect (providerId: string, query: string): PartialProfile<Profile>|null {
-        const quickConnectProviders = this.profiles.getProviders()
-            .filter((x): x is QuickConnectProfileProvider<any> => x instanceof QuickConnectProfileProvider)
-        const provider = quickConnectProviders.find(x => x.id === providerId)
-        if(!provider) {
-            const available = quickConnectProviders.map(x => x.id).join(', ')
+        const offers = this.profiles.getQuickConnectOffers()
+        if (!offers.some(x => x.provider.id === providerId)) {
+            const available = offers.map(x => x.provider.id).join(', ')
             console.error(`Requested provider "${providerId}" not found. Available providers: ${available}`)
             return null
         }
-        const profile = this.profiles.quickConnectWith(provider, query)
-        if(!profile) {
+        const route = this.profiles.routeQuickConnect(query, providerId)
+        if (!route) {
             console.error(`Could not parse quick connect query "${query}"`)
         }
-        return profile
+        return route?.profile ?? null
     }
 }
 
