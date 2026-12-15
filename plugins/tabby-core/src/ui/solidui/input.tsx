@@ -24,14 +24,6 @@ export function Textarea (props: TextareaProps): JSX.Element {
     return <textarea {...rest} class={cn(field, 'tw:min-h-20 tw:py-2', props.class)} />
 }
 
-export type NativeSelectProps = JSX.SelectHTMLAttributes<HTMLSelectElement> & { class?: string }
-
-/** A `<select>` styled as SolidUI's Select trigger; native for long lists and keyboard search */
-export function NativeSelect (props: NativeSelectProps): JSX.Element {
-    const rest = omit(props, 'class')
-    return <select {...rest} class={cn(field, 'sui-select tw:h-8 tw:py-1 tw:pe-8 tw:cursor-pointer tw:appearance-none', props.class)} />
-}
-
 export type LabelProps = JSX.LabelHTMLAttributes<HTMLLabelElement> & { class?: string }
 
 export function Label (props: LabelProps): JSX.Element {
