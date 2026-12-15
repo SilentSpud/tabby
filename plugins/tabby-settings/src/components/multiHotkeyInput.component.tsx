@@ -1,8 +1,9 @@
 import { For } from 'solid-js'
 import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Button, Kbd, KbdGroup, ModalService, cn, useService, useTranslate, type Hotkey } from 'tabby-core'
+import { Button, ModalService, cn, useService, useTranslate, type Hotkey } from 'tabby-core'
 import { HotkeyInputModal } from './hotkeyInputModal.component'
+import { HotkeyKbd } from './hotkeyKbd.component'
 import './multiHotkeyInput.component.css'
 
 const Host = dynamic(() => 'multi-hotkey-input')
@@ -61,11 +62,7 @@ export function MultiHotkeyInput (props: MultiHotkeyInputProps): JSX.Element {
                     'tw:flex tw:h-6 tw:cursor-pointer tw:items-center tw:rounded-s-md tw:border-0 tw:bg-transparent tw:px-0.5 tw:focus-visible:outline-2 tw:focus-visible:outline-ring',
                     hotkey.isDuplicate ? 'tw:hover:bg-destructive/25' : 'tw:hover:bg-accent',
                 )}>
-                    <KbdGroup>
-                        <For each={hotkey.strokes}>{stroke =>
-                            <Kbd class={cn('stroke', hotkey.isDuplicate && 'tw:text-destructive')}>{stroke}</Kbd>
-                        }</For>
-                    </KbdGroup>
+                    <HotkeyKbd strokes={hotkey.strokes} class='tw:gap-1.5' keyClass={cn(hotkey.isDuplicate && 'tw:text-destructive')} />
                 </button>
                 <Button variant='ghost' size='icon-sm' class='remove tw:size-6 tw:rounded-s-none' aria-label={t('Remove')}
                     onClick={() => removeItem(i())}>
