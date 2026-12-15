@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
@@ -507,25 +507,45 @@ describe('config sync', () => {
         expect(server.patches()).toHaveLength(3)
     })
 
-    it('downloads instead of retrying when the remote changed since the last sync', async () => {
+    it('asks which copy to keep when the remote changed since a sync it has no base for', async () => {
         const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
         const server = mockSyncServer(injector)
         const sync = injector.get(ConfigSyncService)
         const notices: string[] = []
         injector.get(NotificationsService).info = (text: string) => { notices.push(text) }
+        const answers = [2, 1]
+        const ask = vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockImplementation(async () => ({ response: answers.shift()! }))
         sync.setConfig({ ...server.remote })
         // Another client uploads in between
         Object.assign(server.remote, { content: 'remote: 2\n', modified_at: '2026-12-01T00:05:00Z' })
 
+        // Cancelled: nothing changes on either side
         expect(await sync.upload()).toBe(false)
-        expect(server.patches()).toHaveLength(1)
+        expect(storedConfig().remote).toBeUndefined()
+        expect(server.remote.content).toBe('remote: 2\n')
+
+        expect(await sync.upload()).toBe(false)
+        expect(ask).toHaveBeenCalledTimes(2)
+        expect(server.patches()).toHaveLength(2)
         expect(storedConfig().remote).toBe(2)
         expect(storedConfig().configSync.configID).toBe(7)
         expect(notices).toEqual(['The synced config was changed elsewhere and has been downloaded'])
 
         // The downloaded revision is the one the next upload expects
         expect(await sync.upload()).toBe(true)
+        expect(server.patches()[2].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:05:00Z')
+    })
+
+    it('keeps the local config when told to, overwriting the remote one', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        const sync = injector.get(ConfigSyncService)
+        vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        sync.setConfig({ ...server.remote })
+        Object.assign(server.remote, { content: 'remote: 2\n', modified_at: '2026-12-01T00:05:00Z' })
+        expect(await sync.upload()).toBe(true)
         expect(server.patches()[1].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:05:00Z')
+        expect(yaml.load(server.remote.content)).not.toHaveProperty('remote')
     })
 
     it('expects the revision it just read when none is known yet', async () => {
@@ -761,6 +781,55 @@ describe('config sync', () => {
         expect(server.settingPatches()).toHaveLength(1)
         expect(server.patches()).toHaveLength(2)
         expect(yaml.load(server.remote.content)).toMatchObject({ terminal: { fontSize: 15 } })
+    })
+
+    it('merges a whole document with the base when both sides changed', async () => {
+        const { injector, server, sync } = await startSyncing()
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        expect(await sync.upload()).toBe(true)
+        const both = { appearance: { theme: 'light' }, terminal: { fontSize: 15 } }
+        expect(storedConfig()).toMatchObject(both)
+        expect(yaml.load(server.remote.content)).toMatchObject(both)
+    })
+
+    it('merges an encrypted config, its secrets and parts with the base when both sides changed', async () => {
+        const { injector, server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        const vault = injector.get(VaultService)
+        const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+        const open = (stored: any) => JSON.parse(stored.sealed)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        const config = injector.get(ConfigService)
+        vault.store = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'a' }, value: '1' }] })
+        config.store.vault = vault.store
+        config.store.encrypted = true
+        await config.save()
+        expect(await sync.upload()).toBe(true)
+        expect(yaml.load(server.remote.content)).toMatchObject({ encrypted: true })
+
+        // Another machine changes a setting, a secret and the part
+        const remoteDoc = yaml.load(server.remote.content) as any
+        const remoteVault = open(remoteDoc.vault)
+        remoteVault.config.appearance = { ...remoteVault.config.appearance, theme: 'light' }
+        remoteVault.secrets.push({ type: 'ssh:password', key: { host: 'b' }, value: '2' })
+        remoteDoc.vault = seal(remoteVault)
+        remoteDoc.encryptedSyncParts = seal({ config: { fakePart: ['remote'] }, secrets: [] })
+        Object.assign(server.remote, { content: JSON.stringify(remoteDoc), modified_at: '2026-12-06T00:00:00Z' })
+
+        config.store.terminal.fontSize = 17
+        await config.save()
+        expect(await sync.upload()).toBe(true)
+        expect(config.store.appearance.theme).toBe('light')
+        expect(config.store.terminal.fontSize).toBe(17)
+        expect(open(config.store.vault).secrets.map((s: any) => s.key.host)).toEqual(['a', 'b'])
+        expect(part.written).toEqual([['remote']])
+        const uploaded = open((yaml.load(server.remote.content) as any).vault)
+        expect(uploaded.config).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 17 } })
+        expect(uploaded.secrets).toHaveLength(2)
     })
 
     it('starts over with a whole document when another config is picked', async () => {

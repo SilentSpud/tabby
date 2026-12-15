@@ -2,7 +2,7 @@ import * as yaml from 'js-yaml'
 import { lastValueFrom, merge } from 'rxjs'
 import {
     Backend, Inject, Injectable, ConfigService, HostAppService, Logger, LogService, NotificationsService, Optional, Platform, PlatformService,
-    StoredVault, TranslateService, VaultService, serializeConfig,
+    StoredVault, TranslateService, VaultSecret, VaultService, serializeConfig,
 } from 'tabby-core'
 import { ConfigSyncPartProvider } from '../api'
 import { type Change, type DiffOptions, applyChanges, deepEqual, diffSettings, isPlainObject, mergeRemote } from '../syncDiff'
@@ -17,6 +17,13 @@ interface SyncBase {
     host: string
     configID: number
     document: any
+}
+
+/** An encrypted synced document, decrypted for a three-way merge */
+interface OpenedDocument {
+    config: any
+    secrets: (VaultSecret & { id: string })[]
+    parts: Record<string, unknown>
 }
 
 function joinPath (dir: string, name: string): string {
@@ -211,7 +218,12 @@ export class ConfigSyncService {
             const base = await this.perSettingBase()
             const local = base && !remote.encrypted ? await this.readLocalDocument(base) : null
             if (!base || !local || local.encrypted) {
-                await this.downloadWhole(config)
+                const pending = await this.mergeWhole(config)
+                if (pending === null) {
+                    await this.downloadWhole(config)
+                } else if (pending) {
+                    await this.uploadWhole(id, true)
+                }
                 return
             }
             await this.mergeIntoLocal(base, local, remote)
@@ -311,7 +323,8 @@ export class ConfigSyncService {
         }
     }
 
-    private async uploadWhole (id: number): Promise<boolean> {
+    /** `merged`: the local config already holds the remote changes that made the last try fail */
+    private async uploadWhole (id: number, merged = false): Promise<boolean> {
         try {
             const data = await this.readConfigDataForSync()
             const remote = await this.getConfig(id)
@@ -335,16 +348,105 @@ export class ConfigSyncService {
             this.logger.debug('Config uploaded')
             return true
         } catch (error) {
-            if (error instanceof ConfigSyncHTTPError && error.status === 412) {
-                // Retrying would overwrite the other client's change; take it like any remote change
-                this.logger.info('Remote config changed since the last sync, downloading')
-                await this.downloadWhole(await this.getConfig(id))
-                this.notifications.info(this.translate.instant('The synced config was changed elsewhere and has been downloaded'))
-                return false
+            if (!(error instanceof ConfigSyncHTTPError) || error.status !== 412) {
+                this.logger.error('Upload failed:', error)
+                throw error
             }
-            this.logger.error('Upload failed:', error)
-            throw error
         }
+        // Retrying as is would overwrite the other client's change
+        const remote = await this.getConfig(id)
+        if (!merged && await this.mergeWhole(remote) !== null) {
+            this.logger.info('Remote config changed since the last sync, merged')
+            return this.uploadWhole(id, true)
+        }
+        return this.askOnConflict(remote)
+    }
+
+    /**
+     * Three-way merges a document the server can't merge (encrypted, or from a whole-document host) into
+     * the local config. Resolves whether the local config has changes the remote lacks, or `null` without
+     * a base both sides can be compared with.
+     */
+    private async mergeWhole (config: Config): Promise<boolean|null> {
+        const remote = parseDocument(config.content)
+        const base = await this.loadBase()
+        const local = await this.readConfigDataForSync()
+        if (!base || !!base.encrypted !== !!remote.encrypted || !!local.encrypted !== !!remote.encrypted) {
+            return null
+        }
+        let pending: boolean
+        if (remote.encrypted) {
+            await this.addPartsForUpload(local, remote)
+            let opened: OpenedDocument[]
+            try {
+                opened = [await this.openEncrypted(base), await this.openEncrypted(local), await this.openEncrypted(remote)]
+            } catch (error) {
+                // Encrypted with another passphrase
+                this.logger.warn('Could not decrypt the synced config to merge it:', error)
+                return null
+            }
+            pending = await this.mergeEncrypted(opened[0], opened[1], opened[2])
+        } else {
+            await this.mergeIntoLocal(base, await this.readLocalDocument(base), remote)
+            pending = diffSettings(remote, await this.readLocalDocument(remote), DIFF_OPTIONS).length > 0
+        }
+        this.revision = { id: config.id, at: config.modified_at }
+        this.lastRemoteChange = new Date(config.modified_at)
+        await this.saveBase(remote)
+        return pending
+    }
+
+    /** An encrypted document's settings, secrets and parts; a secret's type and key are its id, so secrets merge one by one */
+    private async openEncrypted (doc: any): Promise<OpenedDocument> {
+        const vault = await this.vault.decrypt(doc.vault)
+        const parts = doc[ENCRYPTED_PARTS_KEY] ? await this.vault.decrypt(doc[ENCRYPTED_PARTS_KEY]) : null
+        return {
+            config: vault.config ?? {},
+            secrets: (vault.secrets ?? []).map(secret => ({ ...secret, id: JSON.stringify([secret.type, secret.key]) })),
+            parts: parts?.config ?? {},
+        }
+    }
+
+    /** Writes what `remote` changed since `base` into the local config, vault and parts; resolves whether `remote` lacks something */
+    private async mergeEncrypted (base: OpenedDocument, local: OpenedDocument, remote: OpenedDocument): Promise<boolean> {
+        const { merged } = mergeRemote(base, local, remote)
+        if (!deepEqual(merged, local)) {
+            const secrets = merged.secrets.map(({ id: _id, ...secret }) => secret)
+            const stored = await this.vault.encrypt({ config: merged.config, secrets })
+            const localData = yaml.load(this.config.readRaw()) as any
+            await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
+            for (const part of this.parts) {
+                if (part.key in merged.parts && !deepEqual(merged.parts[part.key], local.parts[part.key])) {
+                    await part.write(merged.parts[part.key]).catch(error => this.logger.error(`Could not apply the synced ${part.key}:`, error))
+                }
+            }
+        }
+        return !deepEqual(merged, remote)
+    }
+
+    /** Both sides changed and there's nothing to merge them with: the local config stays unless the user picks the remote one */
+    private async askOnConflict (config: Config): Promise<boolean> {
+        const t = (key: string) => this.translate.instant(key)
+        const { response } = await this.platform.showMessageBox({
+            type: 'warning',
+            message: t('The synced config was changed elsewhere'),
+            detail: t('There is no earlier sync to merge the changes with. Keep this config and overwrite the synced one, or replace this one with it?'),
+            buttons: [t('Keep this config'), t('Use the synced config'), t('Cancel')],
+            defaultId: 0,
+            cancelId: 2,
+        })
+        if (response === 0) {
+            this.revision = { id: config.id, at: config.modified_at }
+            return this.uploadWhole(config.id, true)
+        }
+        if (response === 1) {
+            await this.downloadWhole(config)
+            this.notifications.info(t('The synced config was changed elsewhere and has been downloaded'))
+        } else {
+            // Not asked again until the remote copy changes or there is a local edit
+            this.lastRemoteChange = new Date(config.modified_at)
+        }
+        return false
     }
 
     private async downloadWhole (config: Config): Promise<void> {
