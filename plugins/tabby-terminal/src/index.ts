@@ -130,6 +130,10 @@ export { StreamProcessingSettings, StreamProcessingSettings as StreamProcessingS
 export type { StreamProcessingSettingsProps } from './components/streamProcessingSettings.component'
 export { InputProcessingSettings, InputProcessingSettings as InputProcessingSettingsComponent }
 export type { InputProcessingSettingsProps } from './components/inputProcessingSettings.component'
+export { RuleList } from './components/ruleList.component'
+export type { RuleListProps } from './components/ruleList.component'
+export { ProfileMultiSelect } from './components/profileMultiSelect.component'
+export type { ProfileMultiSelectProps } from './components/profileMultiSelect.component'
 export { ColorSchemeSelector, ColorSchemeSelector as ColorSchemeSelectorComponent }
 export type { ColorSchemeSelectorProps } from './components/colorSchemeSelector.component'
 export { ColorSchemePreview, ColorSchemePreview as ColorSchemePreviewComponent }

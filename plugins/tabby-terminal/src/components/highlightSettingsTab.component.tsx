@@ -1,10 +1,12 @@
-import { For, Show, createSignal, untrack } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PartialProfile, PlatformService, Profile, ProfilesService, Toggle,
+    Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PlatformService,
     NativeSelect, TranslateService, _, buttonVariants, cn, moveItemInArray, useService, useTranslate,
 } from 'tabby-core'
 import { ToggleLine } from './settingsForm'
+import { RuleList } from './ruleList.component'
+import { ProfileMultiSelect } from './profileMultiSelect.component'
 import './highlightSettingsTab.component.css'
 import {
     AnyHighlightRule, HighlightRule, TABLE_CONDITION_OPS, TableCondition, TableConditionOp, TableHighlightRule, compileRule, compileTableColumn,
@@ -59,59 +61,6 @@ function StyleControls (props: { style: RuleStyle, update: (fn: (style: RuleStyl
     </InputGroupText>
 }
 
-interface RuleActionsProps {
-    profiles: PartialProfile<Profile>[]
-    selected: string[]
-    profileLabel: (p: PartialProfile<Profile>) => string
-    onAllProfiles: () => void
-    onToggleProfile: (id: string) => void
-    first: boolean
-    last: boolean
-    onMove: (delta: number) => void
-    onDelete: () => void
-}
-
-/** The profile filter, reordering and delete buttons at the end of a rule's row */
-function RuleActions (props: RuleActionsProps): JSX.Element {
-    const t = useTranslate()
-    return <>
-        <Dropdown placement='bottom-end'>
-            <Dropdown.Toggle
-                class={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), !!props.selected.length && 'tw:text-info')}
-                title={props.selected.length ? t('Only some profiles') : t('All profiles')}
-                aria-label={t('Profiles')}
-            >
-                <i class='nf nf-fw nf-fa-filter' />
-            </Dropdown.Toggle>
-            <Dropdown.Menu class='highlight-rule-profiles'>
-                <Dropdown.Item active={!props.selected.length} onSelect={() => props.onAllProfiles()}>
-                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !props.selected.length }]} />
-                    <span>{t('All profiles')}</span>
-                </Dropdown.Item>
-                <For each={props.profiles}>{profile =>
-                    <Dropdown.Item
-                        active={props.selected.includes(profile.id!)}
-                        keepOpen
-                        onSelect={() => props.onToggleProfile(profile.id!)}
-                    >
-                        <i class={['nf', 'nf-fw', { 'nf-fa-check': props.selected.includes(profile.id!) }]} />
-                        <span>{props.profileLabel(profile)}</span>
-                    </Dropdown.Item>
-                }</For>
-            </Dropdown.Menu>
-        </Dropdown>
-        <Button variant='ghost' size='icon-sm' title={t('Move up')} aria-label={t('Move up')} disabled={props.first} onClick={() => props.onMove(-1)}>
-            <i class='nf nf-fw nf-fa-arrow_up' />
-        </Button>
-        <Button variant='ghost' size='icon-sm' title={t('Move down')} aria-label={t('Move down')} disabled={props.last} onClick={() => props.onMove(1)}>
-            <i class='nf nf-fw nf-fa-arrow_down' />
-        </Button>
-        <Button variant='ghost' size='icon-sm' title={t('Delete')} aria-label={t('Delete')} onClick={() => props.onDelete()}>
-            <i class='nf nf-fw nf-fa-trash_can' />
-        </Button>
-    </>
-}
-
 /** Settings > Highlighting: keyword rules coloured in terminal output */
 export function HighlightSettingsTab (): JSX.Element {
     const t = useTranslate()
@@ -119,7 +68,6 @@ export function HighlightSettingsTab (): JSX.Element {
     const platform = useService(PlatformService)
     const translate = useService(TranslateService)
     const notifications = useService(NotificationsService)
-    const profilesService = useService(ProfilesService)
     const rulesService = useService(HighlightRulesService)
 
     const settings = () => config.store.terminal.highlight
@@ -145,10 +93,6 @@ export function HighlightSettingsTab (): JSX.Element {
     const updateCondition = (index: number, c: number, fn: (condition: TableCondition) => void) =>
         updateRule<TableHighlightRule>(index, rule => fn(rule.conditions[c]))
 
-    const [profiles, setProfiles] = createSignal<PartialProfile<Profile>[]>([])
-    untrack(() => profilesService.getProfiles().then(list => setProfiles(list.filter(p => !p.isTemplate))))
-    const profileLabel = (p: PartialProfile<Profile>) => p.group ? `${profilesService.resolveProfileGroupName(p.group)} / ${p.name}` : p.name
-
     const addRule = (rule?: AnyHighlightRule) => {
         stored().push(rule ?? { pattern: '', regex: false, caseSensitive: false, foreground: null, background: '#c62828' })
         save()
@@ -158,11 +102,9 @@ export function HighlightSettingsTab (): JSX.Element {
         stored().push(...EXAMPLE_RULES.map(r => ({ ...r })))
         save()
     }
-    const moveRule = (index: number, delta: number) => {
-        if (index + delta >= 0 && index + delta < stored().length) {
-            moveItemInArray(stored(), index, index + delta)
-            save()
-        }
+    const moveRule = (from: number, to: number) => {
+        moveItemInArray(stored(), from, to)
+        save()
     }
     const [selected, setSelected] = createSignal<ReadonlySet<AnyHighlightRule>>(new Set())
     const isSelected = (index: number) => selected().has(stored()[index])
@@ -245,24 +187,11 @@ export function HighlightSettingsTab (): JSX.Element {
         }
     }
 
-    const deleteRule = async (index: number) => {
-        if ((await platform.showMessageBox({
-            type: 'warning',
-            message: translate.instant('Delete this rule?'),
-            detail: describeRule(stored()[index]),
-            buttons: [translate.instant('Delete'), translate.instant('Keep')],
-            defaultId: 0,
-            cancelId: 1,
-        })).response === 0) {
-            stored().splice(index, 1)
-            save()
-        }
+    const deleteRule = (index: number) => {
+        stored().splice(index, 1)
+        save()
     }
     const describeRule = (rule: AnyHighlightRule) => isTableRule(rule) ? translate.instant('Table column {column}', { column: rule.column }) : rule.pattern
-    const toggleProfile = (index: number, id: string) => updateRule<AnyHighlightRule>(index, rule => {
-        const list = rule.profiles ?? []
-        rule.profiles = list.includes(id) ? list.filter(x => x !== id) : [...list, id]
-    })
 
     const problem = (rule: HighlightRule) => {
         if (!rule.pattern) {
@@ -287,61 +216,79 @@ export function HighlightSettingsTab (): JSX.Element {
         return Number.isFinite(value) ? value : undefined
     }
 
-    const tableRuleRow = (rule: () => TableHighlightRule, index: number) => <>
-        <InputGroup class='highlight-row tw:min-h-8 tw:[&>*]:h-8'>
-            <InputGroupText class='tw:gap-3'>
-                <Checkbox
-                    aria-label={t('Select for export')}
-                    checked={isSelected(index)}
-                    onChange={v => setRuleSelected(index, v)}
-                />
-                <Toggle
-                    aria-label={t('Enabled')}
-                    checked={rule().enabled !== false}
-                    onChange={v => updateRule<TableHighlightRule>(index, r => { r.enabled = v })}
-                />
-            </InputGroupText>
-            <InputGroupText class='tw:px-2' title={t('Table column')}>
-                <i class='nf nf-fw nf-fa-table_columns' aria-hidden='true' />
-            </InputGroupText>
-            <Input
-                class={cn('highlight-pattern tw:font-mono', !!columnProblem(rule()) && 'tw:border-destructive')}
-                placeholder={t('Column header (regular expression)')}
-                aria-label={t('Column header')}
-                value={rule().column}
-                onInput={e => {
-                    const value = e.currentTarget.value
-                    updateRule<TableHighlightRule>(index, r => { r.column = value })
-                }}
-            />
-            <InputGroupText class='tw:gap-0 tw:px-0.5'>
-                <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    class={cn(!!rule().caseSensitive && 'tw:text-info')}
-                    title={t('Case sensitive')}
-                    aria-label={t('Case sensitive')}
-                    aria-pressed={rule().caseSensitive ? 'true' : 'false'}
-                    onClick={() => updateRule<TableHighlightRule>(index, r => { r.caseSensitive = !r.caseSensitive })}
-                >
-                    <span class='tw:font-mono tw:text-xs' aria-hidden='true'>Aa</span>
-                </Button>
-                <RuleActions
-                    profiles={profiles()}
-                    selected={rule().profiles ?? []}
-                    profileLabel={profileLabel}
-                    onAllProfiles={() => updateRule<TableHighlightRule>(index, r => { r.profiles = [] })}
-                    onToggleProfile={id => toggleProfile(index, id)}
-                    first={index === 0}
-                    last={index === rules().length - 1}
-                    onMove={delta => moveRule(index, delta)}
-                    onDelete={() => deleteRule(index)}
-                />
-            </InputGroupText>
-        </InputGroup>
-        <Show when={columnProblem(rule())}>
-            {message => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>}
-        </Show>
+    const problemLine = (message: () => string) => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>
+    const profilesFilter = (rule: () => AnyHighlightRule, index: number) =>
+        <ProfileMultiSelect compact selected={rule().profiles ?? []} onChange={ids => updateRule<AnyHighlightRule>(index, r => { r.profiles = ids })} />
+
+    const textTitle = (rule: () => HighlightRule, index: number) => <>
+        <Input
+            class={cn('highlight-pattern tw:font-mono', !!problem(rule()) && 'tw:border-destructive')}
+            type='text'
+            placeholder={rule().regex ? t('Regular expression') : t('Text')}
+            aria-label={t('Pattern')}
+            value={rule().pattern}
+            onInput={e => {
+                const value = e.currentTarget.value
+                updateRule(index, r => { r.pattern = value })
+            }}
+        />
+        <StyleControls style={rule()} update={fn => updateRule<HighlightRule>(index, fn)} />
+    </>
+    const textActions = (rule: () => HighlightRule, index: number) => <>
+        <Dropdown placement='bottom-end'>
+            <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })} title={t('Options')} aria-label={t('Options')}>
+                <i class='nf nf-fw nf-fa-gear' />
+            </Dropdown.Toggle>
+            <Dropdown.Menu>
+                <Dropdown.Item active={!rule().regex} onSelect={() => updateRule(index, r => { r.regex = false })}>
+                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !rule().regex }]} />
+                    <span>{t('Plain text')}</span>
+                </Dropdown.Item>
+                <Dropdown.Item active={!!rule().regex} onSelect={() => updateRule(index, r => { r.regex = true })}>
+                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().regex }]} />
+                    <span>{t('Regex')}</span>
+                </Dropdown.Item>
+                <Dropdown.Item active={!!rule().caseSensitive} onSelect={() => updateRule(index, r => { r.caseSensitive = !r.caseSensitive })}>
+                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().caseSensitive }]} />
+                    <span>{t('Case sensitive')}</span>
+                </Dropdown.Item>
+            </Dropdown.Menu>
+        </Dropdown>
+        {profilesFilter(rule, index)}
+    </>
+    const textBody = (rule: () => HighlightRule) => <Show when={problem(rule())}>{problemLine}</Show>
+
+    const tableTitle = (rule: () => TableHighlightRule, index: number) => <>
+        <InputGroupText class='tw:px-2' title={t('Table column')}>
+            <i class='nf nf-fw nf-fa-table_columns' aria-hidden='true' />
+        </InputGroupText>
+        <Input
+            class={cn('highlight-pattern tw:font-mono', !!columnProblem(rule()) && 'tw:border-destructive')}
+            placeholder={t('Column header (regular expression)')}
+            aria-label={t('Column header')}
+            value={rule().column}
+            onInput={e => {
+                const value = e.currentTarget.value
+                updateRule<TableHighlightRule>(index, r => { r.column = value })
+            }}
+        />
+    </>
+    const tableActions = (rule: () => TableHighlightRule, index: number) => <>
+        <Button
+            variant='ghost'
+            size='icon-sm'
+            class={cn(!!rule().caseSensitive && 'tw:text-info')}
+            title={t('Case sensitive')}
+            aria-label={t('Case sensitive')}
+            aria-pressed={rule().caseSensitive ? 'true' : 'false'}
+            onClick={() => updateRule<TableHighlightRule>(index, r => { r.caseSensitive = !r.caseSensitive })}
+        >
+            <span class='tw:font-mono tw:text-xs' aria-hidden='true'>Aa</span>
+        </Button>
+        {profilesFilter(rule, index)}
+    </>
+    const tableBody = (rule: () => TableHighlightRule, index: number) => <>
+        <Show when={columnProblem(rule())}>{problemLine}</Show>
         <div class='highlight-conditions tw:ms-8 tw:mt-1'>
             <For each={rule().conditions} keyed={false}>{(condition, c) =>
                 <div class='highlight-condition tw:mb-1'>
@@ -428,6 +375,15 @@ export function HighlightSettingsTab (): JSX.Element {
         </div>
     </>
 
+    // A row keeps its position when rules move, so its kind can change under it
+    const byKind = (
+        text: (rule: () => HighlightRule, index: number) => JSX.Element,
+        table: (rule: () => TableHighlightRule, index: number) => JSX.Element,
+    ) => (rule: () => AnyHighlightRule, index: number) =>
+        <Show when={!isTableRule(rule())} fallback={table(rule as () => TableHighlightRule, index)}>
+            {text(rule as () => HighlightRule, index)}
+        </Show>
+
     return <div class='highlight-settings-tab content-box'>
         <h3 class='tw:mb-4'>{t('Keyword highlighting')}</h3>
 
@@ -455,78 +411,21 @@ export function HighlightSettingsTab (): JSX.Element {
             </div>}
         </Show>
 
-        <For each={rules()} keyed={false}>{(anyRule, index) =>
-            <div class={['highlight-rule tw:mb-2', { 'highlight-table-rule': isTableRule(anyRule()) }]}>
-                <Show when={!isTableRule(anyRule())} fallback={tableRuleRow(() => anyRule() as TableHighlightRule, index)}>
-                {(() => {
-                    const rule = () => anyRule() as HighlightRule
-                    return <>
-                <InputGroup class='highlight-row tw:min-h-8 tw:[&>*]:h-8'>
-                    <InputGroupText class='tw:gap-3'>
-                        <Checkbox
-                            aria-label={t('Select for export')}
-                            checked={isSelected(index)}
-                            onChange={v => setRuleSelected(index, v)}
-                        />
-                        <Toggle
-                            aria-label={t('Enabled')}
-                            checked={rule().enabled !== false}
-                            onChange={v => updateRule(index, r => { r.enabled = v })}
-                        />
-                    </InputGroupText>
-                    <Input
-                        class={cn('highlight-pattern tw:font-mono', !!problem(rule()) && 'tw:border-destructive')}
-                        type='text'
-                        placeholder={rule().regex ? t('Regular expression') : t('Text')}
-                        aria-label={t('Pattern')}
-                        value={rule().pattern}
-                        onInput={e => {
-                            const value = e.currentTarget.value
-                            updateRule(index, r => { r.pattern = value })
-                        }}
-                    />
-                    <StyleControls style={rule()} update={fn => updateRule<HighlightRule>(index, fn)} />
-                    <InputGroupText class='tw:gap-0 tw:px-0.5'>
-                        <Dropdown placement='bottom-end'>
-                            <Dropdown.Toggle class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })} title={t('Options')} aria-label={t('Options')}>
-                                <i class='nf nf-fw nf-fa-gear' />
-                            </Dropdown.Toggle>
-                            <Dropdown.Menu>
-                                <Dropdown.Item active={!rule().regex} onSelect={() => updateRule(index, r => { r.regex = false })}>
-                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !rule().regex }]} />
-                                    <span>{t('Plain text')}</span>
-                                </Dropdown.Item>
-                                <Dropdown.Item active={!!rule().regex} onSelect={() => updateRule(index, r => { r.regex = true })}>
-                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().regex }]} />
-                                    <span>{t('Regex')}</span>
-                                </Dropdown.Item>
-                                <Dropdown.Item active={!!rule().caseSensitive} onSelect={() => updateRule(index, r => { r.caseSensitive = !r.caseSensitive })}>
-                                    <i class={['nf', 'nf-fw', { 'nf-fa-check': !!rule().caseSensitive }]} />
-                                    <span>{t('Case sensitive')}</span>
-                                </Dropdown.Item>
-                            </Dropdown.Menu>
-                        </Dropdown>
-                        <RuleActions
-                            profiles={profiles()}
-                            selected={rule().profiles ?? []}
-                            profileLabel={profileLabel}
-                            onAllProfiles={() => updateRule(index, r => { r.profiles = [] })}
-                            onToggleProfile={id => toggleProfile(index, id)}
-                            first={index === 0}
-                            last={index === rules().length - 1}
-                            onMove={delta => moveRule(index, delta)}
-                            onDelete={() => deleteRule(index)}
-                        />
-                    </InputGroupText>
-                </InputGroup>
-                <Show when={problem(rule())}>
-                    {message => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>}
-                </Show>
-                    </>
-                })()}
-                </Show>
-            </div>
-        }</For>
+        <RuleList
+            variant='row'
+            rules={rules()}
+            itemClass={rule => cn('highlight-rule', isTableRule(rule) && 'highlight-table-rule')}
+            rowClass='highlight-row'
+            describe={describeRule}
+            onEnabledChange={(index, v) => updateRule<AnyHighlightRule>(index, r => { r.enabled = v })}
+            onMove={moveRule}
+            onDelete={deleteRule}
+            leading={(_rule, index) => <Checkbox aria-label={t('Select for export')} checked={isSelected(index)} onChange={v => setRuleSelected(index, v)} />}
+            title={byKind(textTitle, tableTitle)}
+            actions={byKind(textActions, tableActions)}
+        >
+            {byKind(textBody, tableBody)}
+        </RuleList>
 
         <div class='tw:flex tw:gap-2 tw:mt-2'>
             <Button variant='secondary' onClick={() => addRule()}>
