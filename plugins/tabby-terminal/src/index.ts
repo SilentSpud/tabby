@@ -100,6 +100,8 @@ export type { SaveStateOptions, SearchOptions, SearchState } from './frontends/f
 export { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 export type { ElementRefLike } from './api/baseTerminalTab.component'
 export { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'
+export { ConnectionHotkeyProvider, ConnectionTabRecoveryProvider, RestartSessionCommandProvider, connectionTabProviders } from './api/connectionPlugin'
+export type { ConnectionTabProvidersOptions } from './api/connectionPlugin'
 export type { ResizeEvent, BaseTerminalProfile, ConnectableTerminalProfile } from './api/interfaces'
 export { TerminalStreamProcessor } from './middleware/streamProcessing'
 export type { InputMode, OutputMode, NewlineMode, StreamProcessingOptions } from './middleware/streamProcessing'
@@ -138,6 +140,8 @@ export type { TerminalColorScheme } from 'tabby-core' // was previously defined 
 export { BaseTerminalTabView } from './components/baseTerminalTab.view'
 export type { BaseTerminalTabViewProps } from './components/baseTerminalTab.view'
 export { TerminalToolbar, TerminalToolbar as TerminalToolbarComponent }
+export { ConnectionStatusIcon, ReconnectButton } from './components/connectionToolbar.component'
+export type { ConnectionStatusIconProps, ReconnectButtonProps } from './components/connectionToolbar.component'
 export type { TerminalToolbarProps } from './components/terminalToolbar.component'
 export { SearchPanel, SearchPanel as SearchPanelComponent }
 export { LoginScriptsSettings, LoginScriptsSettings as LoginScriptsSettingsComponent }

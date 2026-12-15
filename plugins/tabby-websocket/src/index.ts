@@ -1,10 +1,7 @@
-import corePlugin, { definePlugin, ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
-import terminalPlugin from 'tabby-terminal'
+import corePlugin, { _, definePlugin, ConfigProvider, ProfileProvider } from 'tabby-core'
+import terminalPlugin, { connectionTabProviders } from 'tabby-terminal'
 
 import { WebSocketConfigProvider } from './config'
-import { RecoveryProvider } from './recoveryProvider'
-import { WebSocketHotkeyProvider } from './hotkeys'
-import { WebSocketCommandProvider } from './commands'
 import { WebSocketProfilesService } from './profiles'
 import { WebSocketTabComponent } from './components/webSocketTab.component'
 
@@ -14,10 +11,8 @@ export default definePlugin({
     imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: ConfigProvider, useClass: WebSocketConfigProvider, multi: true },
-        { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
-        { provide: HotkeyProvider, useClass: WebSocketHotkeyProvider, multi: true },
-        { provide: CommandProvider, useExisting: WebSocketCommandProvider, multi: true },
         { provide: ProfileProvider, useExisting: WebSocketProfilesService, multi: true },
+        ...connectionTabProviders({ type: 'websocket', tab: WebSocketTabComponent, restartLabel: _('Restart current WebSocket session') }),
     ],
 })
 

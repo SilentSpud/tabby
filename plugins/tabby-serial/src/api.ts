@@ -1,3 +1,4 @@
+import colors from 'ansi-colors'
 import stripAnsi from 'strip-ansi'
 import { Backend, BackendStream, Injector, LogService, NotificationsService } from 'tabby-core'
 import { Subject, Observable, Subscription } from 'rxjs'
@@ -73,15 +74,20 @@ export class SerialSession extends BaseSession {
     }
 
     async start (): Promise<void> {
-        if (!this.profile.options.port) {
-            const ports = await this.serialService.listPorts()
-            if (!ports.length) {
-                throw new Error('No serial ports found')
+        try {
+            if (!this.profile.options.port) {
+                const ports = await this.serialService.listPorts()
+                if (!ports.length) {
+                    throw new Error('No serial ports found')
+                }
+                this.profile.options.port = ports[0].name
             }
-            this.profile.options.port = ports[0].name
-        }
 
-        await this.openPort()
+            await this.openPort()
+        } catch (err) {
+            this.emitServiceMessage(colors.bgRed.black(' X ') + ' ' + colors.red(err.message ?? String(err)))
+            throw err
+        }
 
         this.open = true
         setTimeout(() => this.streamProcessor.start())

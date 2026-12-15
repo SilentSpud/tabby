@@ -1,8 +1,10 @@
+import colors from 'ansi-colors'
 import { _, Injectable, Injector, GetRecoveryTokenOptions, ProfilesService, RecoveryToken, TabCloseContext, TabCloseResult } from 'tabby-core'
 import { take } from 'rxjs'
 
 import { ConnectableTerminalProfile } from './interfaces'
 import { BaseTerminalTabComponent } from './baseTerminalTab.component'
+import { BaseSession } from '../session'
 
 
 /**
@@ -38,6 +40,30 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     async initializeSession (): Promise<void> {
         this.reconnectOffered = false
         this.isDisconnectedByHand = false
+    }
+
+    /**
+     * Sets `session` and starts it under the "Connecting" spinner; false when it failed.
+     * The session reports a failure in its own service messages, so this writes nothing.
+     */
+    protected async connectSession (session: BaseSession): Promise<boolean> {
+        this.setSession(session)
+        this.startSpinner(this.translate.instant(_('Connecting')))
+        try {
+            await session.start(undefined)
+            return true
+        } catch (error) {
+            this.logger.warn('Session failed to start:', error)
+            return false
+        } finally {
+            this.stopSpinner()
+        }
+    }
+
+    /** Ends the output of a session that went away: ` BADGE  target: session closed` */
+    protected writeSessionClosed (badge: string, target?: string): void {
+        const prefix = target ? `${target}: ` : ''
+        this.write(`\r\n${colors.black.bgWhite(` ${badge} `)} ${prefix}${this.translate.instant(_('session closed'))}\r\n`)
     }
 
     /**

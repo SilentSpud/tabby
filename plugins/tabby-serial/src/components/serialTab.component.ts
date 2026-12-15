@@ -52,39 +52,28 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         })
     }
 
-    async initializeSession () {
-        super.initializeSession()
+    async initializeSession (): Promise<void> {
+        await super.initializeSession()
 
         const session = new SerialSession(this.injector, this.profile)
-        this.setSession(session)
-
-        this.startSpinner(this.translate.instant(_('Connecting')))
-
-        try {
-            await this.session!.start()
-            this.stopSpinner()
-            session.emitServiceMessage(this.translate.instant(_('Port opened')))
-        } catch (e) {
-            this.stopSpinner()
-            this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+        if (!await this.connectSession(session)) {
             return
         }
-        this.session!.resize(this.size.columns, this.size.rows)
+        session.emitServiceMessage(this.translate.instant(_('Port opened')))
+        session.resize(this.size.columns, this.size.rows)
     }
 
-    protected attachSessionHandlers () {
+    protected attachSessionHandlers (destroyOnSessionClose = false): void {
         this.attachSessionHandler(this.session!.serviceMessage$, msg => {
             this.write(`\r\n${colors.black.bgWhite(' Serial ')} ${msg}\r\n`)
             this.session?.resize(this.size.columns, this.size.rows)
         })
-        super.attachSessionHandlers()
+        super.attachSessionHandlers(destroyOnSessionClose)
     }
 
     protected onSessionDestroyed (): void {
         if (this.frontend) {
-            // Session was closed abruptly
-            this.write('\r\n' + colors.black.bgWhite(' SERIAL ') + ` session closed\r\n`)
-
+            this.writeSessionClosed('SERIAL')
             super.onSessionDestroyed()
         }
     }

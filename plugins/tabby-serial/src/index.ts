@@ -1,10 +1,7 @@
-import corePlugin, { definePlugin, ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
-import terminalPlugin from 'tabby-terminal'
+import corePlugin, { _, definePlugin, ConfigProvider, ProfileProvider } from 'tabby-core'
+import terminalPlugin, { connectionTabProviders } from 'tabby-terminal'
 
 import { SerialConfigProvider } from './config'
-import { RecoveryProvider } from './recoveryProvider'
-import { SerialHotkeyProvider } from './hotkeys'
-import { SerialCommandProvider } from './commands'
 import { SerialProfilesService } from './profiles'
 import { SerialTabComponent } from './components/serialTab.component'
 
@@ -15,9 +12,12 @@ export default definePlugin({
     providers: [
         { provide: ConfigProvider, useClass: SerialConfigProvider, multi: true },
         { provide: ProfileProvider, useExisting: SerialProfilesService, multi: true },
-        { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
-        { provide: HotkeyProvider, useClass: SerialHotkeyProvider, multi: true },
-        { provide: CommandProvider, useExisting: SerialCommandProvider, multi: true },
+        ...connectionTabProviders({
+            type: 'serial',
+            tab: SerialTabComponent,
+            restartLabel: _('Restart current serial session'),
+            hotkeys: [{ id: 'serial', name: _('Show Serial connections') }],
+        }),
     ],
 })
 

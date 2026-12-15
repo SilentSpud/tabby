@@ -1,10 +1,7 @@
-import corePlugin, { definePlugin, ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider, CommandProvider } from 'tabby-core'
-import terminalPlugin from 'tabby-terminal'
+import corePlugin, { _, definePlugin, ConfigProvider, ProfileProvider } from 'tabby-core'
+import terminalPlugin, { connectionTabProviders } from 'tabby-terminal'
 
 import { TelnetConfigProvider } from './config'
-import { RecoveryProvider } from './recoveryProvider'
-import { TelnetHotkeyProvider } from './hotkeys'
-import { TelnetCommandProvider } from './commands'
 import { TelnetProfilesService } from './profiles'
 import { TelnetTabComponent } from './components/telnetTab.component'
 
@@ -14,10 +11,8 @@ export default definePlugin({
     imports: [corePlugin, terminalPlugin],
     providers: [
         { provide: ConfigProvider, useClass: TelnetConfigProvider, multi: true },
-        { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
-        { provide: HotkeyProvider, useClass: TelnetHotkeyProvider, multi: true },
-        { provide: CommandProvider, useExisting: TelnetCommandProvider, multi: true },
         { provide: ProfileProvider, useExisting: TelnetProfilesService, multi: true },
+        ...connectionTabProviders({ type: 'telnet', tab: TelnetTabComponent, restartLabel: _('Restart current Telnet session') }),
     ],
 })
 

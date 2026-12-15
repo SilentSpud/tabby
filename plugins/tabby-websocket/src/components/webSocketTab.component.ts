@@ -1,5 +1,5 @@
 import colors from 'ansi-colors'
-import { _, Injectable, Injector, TabCloseContext, TabCloseResult, TabView } from 'tabby-core'
+import { Injectable, Injector, TabCloseContext, TabCloseResult, TabView } from 'tabby-core'
 import { ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { WebSocketProfile } from '../api'
 import { WebSocketSession } from '../session'
@@ -26,7 +26,7 @@ export class WebSocketTabComponent extends ConnectableTerminalTabComponent<WebSo
 
     protected onSessionDestroyed (): void {
         if (this.frontend) {
-            this.write('\r\n' + colors.black.bgWhite(' WS ') + ` ${describeWebSocketUrl(this.profile.options.url)}: ${this.translate.instant('session closed')}\r\n`)
+            this.writeSessionClosed('WS', describeWebSocketUrl(this.profile.options.url))
             super.onSessionDestroyed()
         }
     }
@@ -35,22 +35,18 @@ export class WebSocketTabComponent extends ConnectableTerminalTabComponent<WebSo
         await super.initializeSession()
 
         const session = new WebSocketSession(this.injector, this.profile)
-        this.setSession(session)
+        // The handshake carries the initial size
         if (this.size) {
             session.resize(this.size.columns, this.size.rows)
         }
+        await this.connectSession(session)
+    }
 
-        this.startSpinner(this.translate.instant(_('Connecting')))
-        this.attachSessionHandler(session.serviceMessage$, msg => {
+    protected attachSessionHandlers (destroyOnSessionClose = false): void {
+        this.attachSessionHandler(this.session!.serviceMessage$, msg => {
             this.write(`\r${colors.black.bgWhite(' WS ')} ${msg}\r\n`)
         })
-        try {
-            await session.start()
-        } catch {
-            // The session has already said why
-        } finally {
-            this.stopSpinner()
-        }
+        super.attachSessionHandlers(destroyOnSessionClose)
     }
 
     async canClose (context?: TabCloseContext): Promise<TabCloseResult> {
