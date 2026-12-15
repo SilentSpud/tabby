@@ -7,26 +7,16 @@ import {
 } from 'tabby-core'
 import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
-import { FitAddon } from '@xterm/addon-fit'
-import type { LigaturesAddon } from '@xterm/addon-ligatures'
-import { ISearchOptions, SearchAddon } from '@xterm/addon-search'
-import { WebglAddon } from '@xterm/addon-webgl'
-import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { SerializeAddon } from '@xterm/addon-serialize'
-import { ImageAddon, type IImageAddonOptions } from '@xterm/addon-image'
-import { WebFontsAddon } from '@xterm/addon-web-fonts'
-import { ProgramStatusAddon } from '@xterm/addon-program-status'
-import { UnicodeGraphemesAddon } from '../vendor/unicode-graphemes/UnicodeGraphemesAddon'
-import { summarizeProgramStatus } from './programStatus'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
-import { disposeWebglAddon } from './webglAddon'
 import { isWindowsIMESyntheticKeyDown } from './windowsIme'
-import { WebglRecoveryBudget } from './webglRecoveryBudget'
+import { WebglRenderer } from './webglRenderer'
+import { XtermAddons } from './xtermAddons'
 import { XtermSnapshot, canSnapshot, captureSnapshot, flattenString, restoreSnapshot } from './xtermSnapshot'
 import { OutputScanner } from './outputScanner'
 import { FlowControl } from './flowControl'
-import { initialXtermOptions, unicodeWidthVersion, windowsPtyOptions, xtermConfigOptions, xtermFontSizeOptions, xtermTheme } from './xtermOptions'
+import { initialXtermOptions, windowsPtyOptions, xtermConfigOptions, xtermFontSizeOptions, xtermTheme } from './xtermOptions'
 import './xterm.css'
 
 // Fcitx5 applies Chinese punctuation during the browser's default text-input
@@ -49,17 +39,6 @@ function isIMETextKey (event: KeyboardEvent): boolean {
         return false
     }
     return LINUX_IME_TEXT_KEY_CODES.has(event.code) || event.code === 'Space' && event.shiftKey
-}
-
-/**
- * Limits for SIXEL and iTerm2 inline images, which come from untrusted program output.
- * Each terminal keeps its own image storage, so it is kept well below the addon's 128 MB default.
- */
-const IMAGE_ADDON_OPTIONS: IImageAddonOptions = {
-    pixelLimit: 4096 * 4096,
-    storageLimit: 32,
-    sixelSizeLimit: 8 * 1024 * 1024,
-    iipSizeLimit: 8 * 1024 * 1024,
 }
 
 /** Output an unloaded terminal buffers before it loads again to parse it (UTF-16 code units) */
@@ -115,18 +94,14 @@ export class XTermFrontend extends Frontend {
     private configuredTheme: ITheme = {}
     private copyOnSelect = false
     private preventNextOnSelectionChangeEvent = false
-    private search!: SearchAddon
-    private searchState: SearchState = { resultCount: 0 }
-    private fitAddon!: FitAddon
-    private serializeAddon!: SerializeAddon
-    private imageAddon?: ImageAddon
-    private webFonts: WebFontsAddon
-    private programStatusAddon?: ProgramStatusAddon
-    private translate: TranslateService
-    private ligaturesAddon?: LigaturesAddon
-    private ligaturesLoading = false
-    private webGLAddon?: WebglAddon
-    private webGLCanvas?: HTMLCanvasElement
+    private addons: XtermAddons
+    private renderer = new WebglRenderer({
+        xterm: () => this.xterm,
+        element: () => this.element,
+        enabled: () => this.enableWebGL,
+        canAttach: () => !this.unloaded,
+        redraw: () => this.redraw(),
+    })
     private opened = false
     /** attach() has finished */
     private attachReady = false
@@ -152,9 +127,8 @@ export class XTermFrontend extends Frontend {
     private writesInFlight = new Set<Promise<void>>()
     private unloaded?: Unloaded
     private reUnloadTimeout?: ReturnType<typeof setTimeout>
-    /** The family configure() last set, and a count of relayouts so only the latest redraws */
+    /** The family configure() last set */
     private fontFamily?: string
-    private webFontsGeneration = 0
     /** unload() was refused for a live program status: retried once the status clears */
     private unloadHeldByStatus = false
     /** Pending output is being replayed: its bells and titles were reported when it arrived */
@@ -164,15 +138,17 @@ export class XTermFrontend extends Frontend {
     /** @hidden */
     unloadStats: UnloadStats = { unloads: 0, loads: 0, lastUnloadMs: 0, lastLoadMs: 0, snapshotSize: 0 }
     private pinnedToBottom = true
-    private pendingRendererRecovery = false
-    private rendererRecoveryBudget = new WebglRecoveryBudget()
-    private rendererReleasedWhileHidden = false
 
     private configService: ConfigService
     private hotkeysService: HotkeysService
     private platformService: PlatformService
     private hostApp: HostAppService
     private themes: ThemesService
+
+    // The frontend tests reach into these by name
+    private get serializeAddon (): SerializeAddon { return this.addons.serialize }
+    private get webGLAddon (): boolean { return this.renderer.attached }
+    private get pendingRendererRecovery (): boolean { return this.renderer.recoveryPending }
 
     private isAttachActive (): boolean {
         return !this.disposed && this.opened
@@ -185,7 +161,7 @@ export class XTermFrontend extends Frontend {
         this.platformService = injector.get(PlatformService)
         this.hostApp = injector.get(HostAppService)
         this.themes = injector.get(ThemesService)
-        this.translate = injector.get(TranslateService)
+        this.addons = new XtermAddons(this.configService, injector.get(TranslateService))
 
         this.createTerminal()
 
@@ -201,7 +177,7 @@ export class XTermFrontend extends Frontend {
                     const savedPinned = this.pinnedToBottom
                     const savedViewportY = this.xterm.buffer.active.viewportY
 
-                    this.fitAddon.fit()
+                    this.addons.fit.fit()
                     // xterm only re-syncs the scroll area when cols/rows change, not cell size
                     this.xtermCore._viewport?.queueSync()
 
@@ -324,42 +300,12 @@ export class XTermFrontend extends Frontend {
             }
         })
 
-        this.fitAddon = new FitAddon()
-        this.serializeAddon = new SerializeAddon()
-        this.search = new SearchAddon()
-        this.xterm.loadAddon(this.fitAddon)
-        this.xterm.loadAddon(this.serializeAddon)
-        this.xterm.loadAddon(new Unicode11Addon())
-        this.xterm.loadAddon(new UnicodeGraphemesAddon())
-        this.applyUnicodeWidth()
-        // Relayout by hand once the font family is set, see attach()
-        this.webFonts = new WebFontsAddon(false)
-        this.xterm.loadAddon(this.webFonts)
-
-        // Loaded only where it is shown: the addon tells programs that ask that their status is visible
-        if (this.configService.store.terminal.programStatus !== false) {
-            this.programStatusAddon = new ProgramStatusAddon()
-            this.xterm.loadAddon(this.programStatusAddon)
-            const describe = (state: string) => ({
-                working: this.translate.instant('Working'),
-                blocked: this.translate.instant('Waiting for you'),
-                error: this.translate.instant('Failed'),
-                done: this.translate.instant('Done'),
-            })[state] ?? state
-            this.programStatusAddon.onChange(records => {
-                const status = summarizeProgramStatus(records, describe)
-                this.programStatus.next(status)
-                if (!status && this.unloadHeldByStatus) {
-                    this.scheduleReUnload()
-                }
-            })
-        }
-
-        this.imageAddon = undefined
-        if (this.configService.store.terminal.sixel) {
-            this.imageAddon = new ImageAddon(IMAGE_ADDON_OPTIONS)
-            this.xterm.loadAddon(this.imageAddon)
-        }
+        this.addons.load(this.xterm, status => {
+            this.programStatus.next(status)
+            if (!status && this.unloadHeldByStatus) {
+                this.scheduleReUnload()
+            }
+        })
 
         const keyboardEventHandler = (name: string, event: KeyboardEvent) => {
             if (this.isAlternateScreenActive()) {
@@ -478,13 +424,6 @@ export class XTermFrontend extends Frontend {
      */
     get xtermReplaced$ (): Observable<Terminal> { return this.xtermReplaced }
 
-    private loadSearchAddon (): void {
-        this.xterm.loadAddon(this.search)
-        this.search.onDidChangeResults(state => {
-            this.searchState = state
-        })
-    }
-
     private isAtBottom (): boolean {
         const buffer = this.xterm.buffer.active
         return buffer.viewportY >= buffer.baseY - 1
@@ -506,8 +445,6 @@ export class XTermFrontend extends Frontend {
         this.xterm.open(host)
         this.opened = true
 
-        // Web fonts (the bundled Nerd Font fallback among them) only download once something asks for
-        // them; xterm measured and drew with a stand-in until then
         this.relayoutWebFonts()
 
         // Work around font loading bugs
@@ -524,7 +461,7 @@ export class XTermFrontend extends Frontend {
             this.platformService.displayMetricsChanged$.pipe(
                 takeUntil(this.destroyed$),
             ).subscribe(() => {
-                this.webGLAddon?.clearTextureAtlas()
+                this.renderer.clearTextureAtlas()
             })
         }
 
@@ -538,7 +475,7 @@ export class XTermFrontend extends Frontend {
         this.ready.complete()
         this.attachReady = true
 
-        this.loadSearchAddon()
+        this.addons.loadSearch(this.xterm)
 
         window.addEventListener('resize', this.resizeHandler)
 
@@ -676,7 +613,7 @@ export class XTermFrontend extends Frontend {
         super.destroy()
         this.xtermReplaced.complete()
         this.unloaded = undefined
-        this.releaseWebGLAddon()
+        this.renderer.release()
         this.xterm.dispose()
     }
 
@@ -901,7 +838,7 @@ export class XTermFrontend extends Frontend {
                 this.relayoutWebFonts()
             }
         }
-        this.applyUnicodeWidth()
+        this.addons.applyUnicodeWidth(this.xterm)
         for (const [key, value] of Object.entries(xtermConfigOptions(config.terminal, this.hostApp.platform))) {
             (this.xterm.options as Record<string, unknown>)[key] = value
         }
@@ -913,20 +850,8 @@ export class XTermFrontend extends Frontend {
 
         this.configureColors(profile.terminalColorScheme)
 
-        if (this.opened && !this.unloaded && config.terminal.ligatures && !this.ligaturesAddon && !this.ligaturesLoading && this.hostApp.platform !== Platform.Web) {
-            // Off by default and ~180 KB (a font parser): loaded only when enabled
-            this.ligaturesLoading = true
-            import('@xterm/addon-ligatures').then(({ LigaturesAddon }) => {
-                if (this.disposed) {
-                    return
-                }
-                this.ligaturesAddon = new LigaturesAddon()
-                this.xterm.loadAddon(this.ligaturesAddon)
-            }).catch(error => {
-                console.error('Could not load the ligatures addon:', error)
-            }).finally(() => {
-                this.ligaturesLoading = false
-            })
+        if (this.opened && !this.unloaded && config.terminal.ligatures && this.hostApp.platform !== Platform.Web) {
+            this.addons.loadLigatures(() => this.xterm, () => this.disposed)
         }
     }
 
@@ -940,25 +865,6 @@ export class XTermFrontend extends Frontend {
         this.resizeHandler()
     }
 
-    private getSearchOptions (searchOptions?: SearchOptions): ISearchOptions {
-        return {
-            ...searchOptions,
-            decorations: {
-                matchOverviewRuler: '#888888',
-                activeMatchColorOverviewRuler: '#ffff00',
-                matchBackground: '#888888',
-                activeMatchBackground: '#ffff00',
-            },
-        }
-    }
-
-    private wrapSearchResult (result: boolean): SearchState {
-        if (!result) {
-            return { resultCount: 0 }
-        }
-        return this.searchState
-    }
-
     findNext (term: string, searchOptions?: SearchOptions): SearchState {
         if (!this.isXtermLoaded()) {
             return { resultCount: 0 }
@@ -966,9 +872,7 @@ export class XTermFrontend extends Frontend {
         if (this.copyOnSelect) {
             this.preventNextOnSelectionChangeEvent = true
         }
-        return this.wrapSearchResult(
-            this.search.findNext(term, this.getSearchOptions(searchOptions)),
-        )
+        return this.addons.findNext(term, searchOptions)
     }
 
     findPrevious (term: string, searchOptions?: SearchOptions): SearchState {
@@ -978,14 +882,12 @@ export class XTermFrontend extends Frontend {
         if (this.copyOnSelect) {
             this.preventNextOnSelectionChangeEvent = true
         }
-        return this.wrapSearchResult(
-            this.search.findPrevious(term, this.getSearchOptions(searchOptions)),
-        )
+        return this.addons.findPrevious(term, searchOptions)
     }
 
     cancelSearch (): void {
         if (this.isXtermLoaded()) {
-            this.search.clearDecorations()
+            this.addons.search.clearDecorations()
         }
         this.focus()
     }
@@ -1074,24 +976,7 @@ export class XTermFrontend extends Frontend {
             })
             return
         }
-        if (this.rendererReleasedWhileHidden) {
-            // Released on purpose, not lost: this spends no recovery budget
-            this.rendererReleasedWhileHidden = false
-            if (this.isAttachActive() && !this.webGLAddon) {
-                this.attachWebGLAddon()
-            }
-            this.redraw()
-        } else if (this.pendingRendererRecovery || this.enableWebGL && !this.webGLAddon) {
-            // An app- or window-level GPU reset can blank the canvas without firing
-            // xterm's per-canvas contextlost event, so pendingRendererRecovery stays
-            // unset. Treat a WebGL frontend that has lost its addon as needing
-            // recovery too, so a shown-but-blank pane always gets its context back
-            // instead of relying on a manual window resize.
-            this.pendingRendererRecovery = true
-            this.recoverRenderer()
-        } else {
-            this.redraw()
-        }
+        this.renderer.show(this.isAttachActive())
     }
 
     /**
@@ -1103,8 +988,7 @@ export class XTermFrontend extends Frontend {
         if (!this.isAttachActive() || !this.webGLAddon) {
             return
         }
-        this.releaseWebGLAddon()
-        this.rendererReleasedWhileHidden = true
+        this.renderer.hide()
     }
 
     /**
@@ -1113,7 +997,7 @@ export class XTermFrontend extends Frontend {
      * with inline images, and before the terminal is attached. Resolves whether it unloaded.
      */
     async unload (): Promise<boolean> {
-        if (this.unloaded || !this.isAttachActive() || !this.attachReady || this.imageAddon?.storageUsage || !canSnapshot(this.xterm)) {
+        if (this.unloaded || !this.isAttachActive() || !this.attachReady || this.addons.image?.storageUsage || !canSnapshot(this.xterm)) {
             return false
         }
         // The records live in the addon, which goes with xterm: keep a shown status up to date
@@ -1156,21 +1040,13 @@ export class XTermFrontend extends Frontend {
             alternateScreen: false,
             mouseTracking: this.xterm.modes.mouseTrackingMode !== 'none',
         })
-        if (this.webGLAddon) {
-            this.releaseWebGLAddon()
-            this.rendererReleasedWhileHidden = true
-        }
-        this.ligaturesAddon = undefined
-        this.searchState = { resultCount: 0 }
+        this.renderer.hide()
         this.savedStateCache = null
         this.xterm.dispose()
         // A disposed xterm keeps its buffer: drop every reference to it, leaving a tiny stand-in
         this.xterm = new Terminal({ cols: unloaded.cols, rows: unloaded.rows, scrollback: 0, allowProposedApi: true })
         this.xtermCore = this.xterm['_core']
-        this.fitAddon = new FitAddon()
-        this.serializeAddon = new SerializeAddon()
-        this.search = new SearchAddon()
-        this.imageAddon = undefined
+        this.addons.reset()
         unloaded.phase = 'unloaded'
         for (const item of unloaded.pending) {
             if (typeof item === 'string') {
@@ -1250,7 +1126,7 @@ export class XTermFrontend extends Frontend {
         this.unloaded = undefined
         if (this.element) {
             xterm.open(this.element)
-            this.loadSearchAddon()
+            this.addons.loadSearch(this.xterm)
             if (this.profile) {
                 this.configure(this.profile)
             }
@@ -1387,85 +1263,13 @@ export class XTermFrontend extends Frontend {
     }
 
     private attachWebGLAddon (): void {
-        const addon = new WebglAddon()
-        // xterm fires this when the GPU drops the canvas context (driver reset,
-        // backgrounded app, too many live contexts). A released addon's loss is ours.
-        addon.onContextLoss(() => {
-            if (addon === this.webGLAddon) {
-                this.onWebGLContextLoss()
-            }
-        })
-        const before = new Set(this.canvases())
-        this.xterm.loadAddon(addon)
-        this.webGLAddon = addon
-        // A tab shown before it was attached asked for recovery; this renderer answers it
-        this.pendingRendererRecovery = false
-        // The renderer's canvas is the new one without an xterm-*-layer class. Holding it lets
-        // release lose its context without getContext() on canvases, which would create one
-        this.webGLCanvas = this.canvases().find(canvas => !before.has(canvas) && !canvas.classList.length)
+        this.renderer.attach()
     }
 
-    private canvases (): HTMLCanvasElement[] {
-        return Array.from(this.xterm.element?.querySelectorAll('canvas') ?? [])
-    }
-
-    /**
-     * Disposes the WebGL addon and frees its GPU context now: dispose() only detaches the
-     * canvas, and its context stays allocated (and counted against the cap) until GC.
-     */
-    private releaseWebGLAddon (): void {
-        const canvas = this.webGLCanvas
-        disposeWebglAddon(this.webGLAddon)
-        this.webGLAddon = undefined
-        this.webGLCanvas = undefined
-        if (!canvas) {
-            return
-        }
-        try {
-            // The canvas's existing context: it was created as webgl2
-            const gl = canvas.getContext('webgl2')
-            if (gl && !gl.isContextLost()) {
-                gl.getExtension('WEBGL_lose_context')?.loseContext()
-            }
-        } catch { }
-        // WebKit keeps the backing store of a detached canvas until it is resized to nothing
-        canvas.width = 0
-        canvas.height = 0
-    }
-
-    private onWebGLContextLoss (): void {
-        this.releaseWebGLAddon()
-        this.pendingRendererRecovery = true
-        this.recoverRenderer()
-    }
-
-    /**
-     * Recreate the WebGL renderer after a lost GPU context. A new context can
-     * only be created on a visible, focused canvas, so this no-ops while the
-     * tab is hidden and is retried on reactivation or window focus.
-     */
     private recoverRenderer (): void {
-        if (!this.pendingRendererRecovery || this.unloaded || this.webGLAddon || !this.canRecoverRenderer()) {
-            return
+        if (this.pendingRendererRecovery) {
+            this.renderer.recover()
         }
-        this.pendingRendererRecovery = false
-        if (this.rendererRecoveryBudget.trySpend()) {
-            this.attachWebGLAddon()
-        }
-        // With the window's budget spent xterm stays on its DOM renderer until attempts age out.
-        this.redraw()
-    }
-
-    private canRecoverRenderer (): boolean {
-        const element = this.element
-        if (!element || element.offsetParent === null || !document.hasFocus()) {
-            return false
-        }
-        // Hidden tabs are parked off-screen, so offsetParent alone doesn't mean shown, and a
-        // context created there may be evicted before the tab is ever seen
-        const rect = element.getBoundingClientRect()
-        return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
-            && rect.left < window.innerWidth && rect.top < window.innerHeight
     }
 
     private redraw (): void {
@@ -1488,10 +1292,10 @@ export class XTermFrontend extends Frontend {
         }
         // After the last output is parsed, so its final report still counts
         if (this.unloaded && this.unloaded.phase !== 'draining') {
-            this.queue(this.unloaded, () => this.programStatusAddon?.processExited())
+            this.queue(this.unloaded, () => this.addons.programStatus?.processExited())
             return
         }
-        this.xterm.write('', () => this.programStatusAddon?.processExited())
+        this.xterm.write('', () => this.addons.programStatus?.processExited())
     }
 
     override programStatusSeen (): void {
@@ -1499,7 +1303,7 @@ export class XTermFrontend extends Frontend {
             // Never unloaded with a status shown; a reload reports its records afresh
             return
         }
-        const addon = this.programStatusAddon
+        const addon = this.addons.programStatus
         for (const record of addon?.records ?? []) {
             if (record.state === 'done') {
                 addon!.clear(record.id)
@@ -1507,28 +1311,11 @@ export class XTermFrontend extends Frontend {
         }
     }
 
-    private applyUnicodeWidth (): void {
-        const version = unicodeWidthVersion(this.configService.store.terminal)
-        if (this.xterm.unicode.activeVersion !== version) {
-            this.xterm.unicode.activeVersion = version
-        }
-    }
-
     private relayoutWebFonts (): void {
-        const generation = ++this.webFontsGeneration
-        this.webFonts.relayout().then(() => {
-            if (this.disposed) {
-                return
-            }
-            // relayout() ends by setting the family it read at the start, which may since have changed
-            if (this.fontFamily && this.xterm.options.fontFamily !== this.fontFamily) {
-                this.xterm.options.fontFamily = this.fontFamily
-            }
-            if (generation === this.webFontsGeneration) {
-                this.webGLAddon?.clearTextureAtlas()
-                this.xterm.refresh(0, this.xterm.rows - 1)
-            }
-        }, () => null)
+        this.addons.relayoutWebFonts(() => this.xterm, () => this.fontFamily, () => this.disposed, () => {
+            this.renderer.clearTextureAtlas()
+            this.xterm.refresh(0, this.xterm.rows - 1)
+        })
     }
 
 }
