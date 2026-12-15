@@ -4,6 +4,7 @@ import { BaseTerminalTabComponent } from '../../api/baseTerminalTab.component'
 import { XTermFrontend } from '../../frontends/xtermFrontend'
 import { Highlighter } from './highlighter'
 import { HighlightConfig, compileRules } from './rules'
+import { HighlightRulesService } from '../../services/highlightRules.service'
 
 /** @hidden */
 @Injectable()
@@ -14,6 +15,7 @@ export class HighlightDecorator extends TerminalDecorator {
         private config: ConfigService,
         private notifications: NotificationsService,
         private translate: TranslateService,
+        private rulesService: HighlightRulesService,
     ) {
         super()
     }
@@ -41,6 +43,7 @@ export class HighlightDecorator extends TerminalDecorator {
         }
         apply()
         this.subscribeUntilDetached(tab, this.config.changed$.subscribe(apply))
+        this.subscribeUntilDetached(tab, this.rulesService.changed$.subscribe(apply))
     }
 
     detach (tab: BaseTerminalTabComponent<any>): void {
@@ -54,7 +57,7 @@ export class HighlightDecorator extends TerminalDecorator {
         return {
             enabled: settings?.enabled ?? true,
             alternateScreen: settings?.alternateScreen ?? true,
-            rules: settings?.rules ?? [],
+            rules: this.rulesService.rules,
         }
     }
 }
