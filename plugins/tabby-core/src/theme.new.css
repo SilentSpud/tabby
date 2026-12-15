@@ -94,12 +94,13 @@ start-page {
     background: var(--theme-bg-more-2);
 }
 
-split-tab-spanner {
-    background: color-mix(in srgb, var(--theme-dark) 10%, transparent);
+/* Drawn like SolidUI's ResizableHandle: a hairline that lights up while hovered or dragged */
+split-tab-spanner::after {
+    background: color-mix(in srgb, var(--theme-dark) 25%, transparent);
+}
 
-    &:hover, &.active {
-        background: color-mix(in srgb, var(--theme-dark) 20%, transparent);
-    }
+split-tab-spanner:hover::after, split-tab-spanner.active::after {
+    background: var(--theme-primary);
 }
 
 window-controls {

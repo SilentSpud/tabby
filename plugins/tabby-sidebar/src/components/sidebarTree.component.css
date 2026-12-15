@@ -805,9 +805,10 @@
     background-color: transparent;
     transition: background-color 100ms ease;
 
+    /* A 2px rule over the border, matching the tab bar's and the split panes' handles */
     &:hover,
     &.resizing {
-        background-color: var(--theme-primary);
+        background: linear-gradient(to right, transparent 2px, var(--theme-primary) 2px 4px, transparent 4px);
     }
 }
 

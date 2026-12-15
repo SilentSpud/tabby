@@ -88,8 +88,9 @@
         touch-action: none;
         transition: 0.1s background-color;
 
+        /* A 2px rule in the middle, like the split spanners and SolidUI's ResizableHandle */
         &:hover, &:focus-visible, .tab-bar-resizing > & {
-            background: var(--theme-secondary);
+            background: linear-gradient(to right, transparent 2px, var(--theme-primary) 2px 4px, transparent 4px);
         }
 
         &:focus-visible {

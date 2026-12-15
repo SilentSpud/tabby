@@ -3,17 +3,39 @@ split-tab-spanner {
     display: block;
     position: absolute;
     z-index: 5;
-    transition: 0.125s background;
+
+    /* The 10px box is the grab area; the visible rule is centred in it */
+    &::after {
+        content: '';
+        position: absolute;
+        transition: 0.125s background, 0.125s inset;
+    }
 
     &.v {
         cursor: ns-resize;
         height: 10px;
         margin-top: -5px;
+
+        &::after {
+            inset: 4.5px 0;
+        }
+
+        &:hover::after, &.active::after {
+            inset: 4px 0;
+        }
     }
 
     &.h {
         cursor: ew-resize;
         width: 10px;
         margin-left: -5px;
+
+        &::after {
+            inset: 0 4.5px;
+        }
+
+        &:hover::after, &.active::after {
+            inset: 0 4px;
+        }
     }
 }
