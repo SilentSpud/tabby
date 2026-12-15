@@ -20,6 +20,8 @@ import { SidebarTreeView } from './sidebarTree.view'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { SidebarPlusMountService } from '../mount.service'
 import { SSHTunnelSessionsService } from '../host'
+import { SidebarPlusVisibilityService } from '../visibility.service'
+import { SidebarPlusCommandProvider } from '../commands'
 
 /** Seeded tree: Prod (web-1, db-1) > Nested (deep-1); Staging (stage-1). */
 function seedGroups (): any[] {
@@ -182,6 +184,28 @@ describe('sidebar tree view', () => {
         expect(rowNames()).toEqual(expect.arrayContaining(['web-1', 'db-1', 'deep-1', 'stage-1']))
     })
 
+    it('rebuilds on a save only when the profiles changed, keeping the unchanged rows', async () => {
+        const { config, profiles } = setup()
+        await ready()
+        expect(profiles.getProfileGroups).toHaveBeenCalledTimes(1)
+        config.changed$.next()
+        await ready()
+        expect(profiles.getProfileGroups).toHaveBeenCalledTimes(1)
+
+        const web = profileRow('p-web')
+        const stage = groupRow('g-stage')
+        const renamed = seedGroups()
+        renamed[0].profiles[1].name = 'db-2'
+        profiles.getProfileGroups.mockImplementation(async () => structuredClone(renamed))
+        config.store.profiles = [{ id: 'p-db', name: 'db-2' }] as any
+        config.changed$.next()
+        await ready()
+        expect(profiles.getProfileGroups).toHaveBeenCalledTimes(2)
+        expect(rowNames()).toContain('db-2')
+        expect(profileRow('p-web')).toBe(web)
+        expect(groupRow('g-stage')).toBe(stage)
+    })
+
     it('collapsing a group hides its profiles and survives a remount', async () => {
         setup()
         await ready()
@@ -300,6 +324,41 @@ describe('collapsing', () => {
         hotkeys.hotkey$.next('sidebar-plus-collapse-sidebar')
         await ready()
         expect(document.querySelector('.sidebar-plus-rail')).toBeTruthy()
+    })
+
+    it('follows the command palette, each entry doing what its label says', async () => {
+        const { config } = setup()
+        await ready()
+        const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
+        const rail = () => document.querySelector('.sidebar-plus-rail')
+        const visibility = mounted!.injector.get(SidebarPlusVisibilityService)
+        const palette = new SidebarPlusCommandProvider(visibility, config as any, { t: (s: string) => s } as any)
+        const run = async (id: string) => {
+            const command = (await palette.provide()).find(c => c.id === id)!
+            await command.run!()
+            await ready()
+            return command.label
+        }
+        expect(await run('sidebar-plus:collapse')).toBe('Collapse the sidebar')
+        expect(host().hidden).toBe(true)
+        expect(rail()).toBeTruthy()
+        // Collapsed: hiding hides rather than toggling back to shown
+        expect(await run('sidebar-plus:toggle')).toBe('Hide the sidebar')
+        expect(visibility.mode).toBe('hidden')
+        expect(rail()).toBeNull()
+        expect(await run('sidebar-plus:toggle')).toBe('Show the sidebar')
+        expect(host().hidden).toBe(false)
+    })
+})
+
+describe('live status poll', () => {
+    it('leaves the sidebar alone on a tick that finds nothing new', async () => {
+        const { ctrl } = setup()
+        await ready()
+        const bump = vi.spyOn(ctrl().$version, 'bump')
+        // Past the first 2s tick
+        await settle(2100)
+        expect(bump).not.toHaveBeenCalled()
     })
 })
 

@@ -1,4 +1,7 @@
 import { loadNerdFontGlyphs } from 'tabby-core'
+import mdiUrl from '@iconify-json/mdi/icons.json?url'
+import tablerUrl from '@iconify-json/tabler/icons.json?url'
+import dashboardIconsUrl from './dashboardIcons.json?url'
 
 /** One searchable icon: `name` is matched against the user's query, `value` is what gets stored as profile/group `icon`. */
 export interface PickerIcon {
@@ -77,42 +80,49 @@ function dashboardIconEntries (data: Record<string, DashboardIconEntry>): Picker
     })
 }
 
-let entriesPromise: Promise<PickerIcon[]>|null = null
+/** `icons`: Nerd Font, MDI and Tabler; `logos`: dashboard-icons, 12 MB on its own, loaded only when chosen */
+export type IconSource = 'icons'|'logos'
+
+const loads = new Map<IconSource, Promise<PickerIcon[]>>()
 
 /**
- * The two Iconify collections are 5 MB of JSON, and dashboard-icons.json
- * another ~12 MB on top — together the vast majority of the built package —
- * for a picker most sessions never open. Imported dynamically so Vite
- * emits them as separate chunks instead of inlining them in the bundle Tabby
- * parses at every startup; they still travel *inside* the package, which they
- * must: `@iconify-json/*` are devDependencies, absent from a user's install,
- * and dashboard-icons has no npm package at all (vendored, see above).
- * dashboard-icons.json gets its own chunk rather than joining "icon-sets":
- * a user who only ever searches Nerd Font/MDI/Tabler names never pays for
- * it, and vice versa is not true the other way around — every entry ends up
- * in the same merged, sorted list regardless of which chunk it came from.
- *
- * The chunks are fetched, decoded and sorted once, on the first icon search,
- * and the promise itself is the cache — concurrent callers share one load
- * rather than racing to build the list twice.
+ * Fetched as plain assets rather than imported as JSON modules: a module stays
+ * in memory for the session, the fetched text is collected once indexed. They
+ * still travel inside the package, since `@iconify-json/*` are devDependencies
+ * and dashboard-icons is vendored (see above).
  */
-export function loadIconEntries (): Promise<PickerIcon[]> {
-    entriesPromise ??= (async () => {
-        const [glyphs, mdi, tabler, dashboardIcons] = await Promise.all([
-            loadNerdFontGlyphs(),
-            import('@iconify-json/mdi/icons.json'),
-            import('@iconify-json/tabler/icons.json'),
-            import('./dashboardIcons.json'),
-        ])
-        // A JSON module reaches us as `{ default: … }` under Vite, but as
-        // the object itself if anything ever loads this through plain CommonJS.
-        const unwrap = (mod: any): any => mod.default ?? mod
-        return [
-            ...glyphs.map(g => ({ name: `nf-${g.name}`, value: `nf nf-${g.name}` })),
-            ...iconifyEntries(unwrap(mdi)),
-            ...iconifyEntries(unwrap(tabler)),
-            ...dashboardIconEntries(unwrap(dashboardIcons)),
-        ].sort((a, b) => a.name.localeCompare(b.name))
-    })()
-    return entriesPromise
+async function fetchJson (url: string): Promise<any> {
+    const response = await fetch(url)
+    if (!response.ok) {
+        throw new Error(`${url}: HTTP ${response.status}`)
+    }
+    return response.json()
+}
+
+async function loadSource (source: IconSource): Promise<PickerIcon[]> {
+    if (source === 'logos') {
+        return dashboardIconEntries(await fetchJson(dashboardIconsUrl))
+    }
+    const [glyphs, mdi, tabler] = await Promise.all([loadNerdFontGlyphs(), fetchJson(mdiUrl), fetchJson(tablerUrl)])
+    return [
+        ...glyphs.map(g => ({ name: `nf-${g.name}`, value: `nf nf-${g.name}` })),
+        ...iconifyEntries(mdi),
+        ...iconifyEntries(tabler),
+    ]
+}
+
+/**
+ * One source's entries, sorted by name; loaded on the first search of it, and
+ * the promise is the cache so concurrent searches share one load. A failed
+ * load is retried by the next search.
+ */
+export function loadIconEntries (source: IconSource): Promise<PickerIcon[]> {
+    let entries = loads.get(source)
+    if (!entries) {
+        // Plain comparison: localeCompare over tens of thousands of names takes seconds
+        entries = loadSource(source).then(list => list.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+        entries.catch(() => loads.delete(source))
+        loads.set(source, entries)
+    }
+    return entries
 }

@@ -24,14 +24,14 @@ export class SidebarPlusCommandProvider extends CommandProvider {
             hotkey: TOGGLE_SIDEBAR_HOTKEY,
             locations: [],
             category,
-            run: async () => this.visibility.toggle(),
+            run: async () => this.visibility.setMode(mode === 'hidden' ? 'shown' : 'hidden'),
         }, {
             id: 'sidebar-plus:collapse',
             label: this.i18n.t(mode === 'collapsed' ? 'Expand the sidebar' : 'Collapse the sidebar'),
             hotkey: COLLAPSE_SIDEBAR_HOTKEY,
             locations: [],
             category,
-            run: async () => this.visibility.toggleCollapsed(),
+            run: async () => this.visibility.setMode(mode === 'collapsed' ? 'shown' : 'collapsed'),
         }]
     }
 }

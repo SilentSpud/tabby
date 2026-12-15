@@ -1,10 +1,13 @@
-import { Inject, Injectable, Injector, Optional } from '../di'
+import { Inject, Injectable, InjectionToken, Injector, Optional } from '../di'
 import { Command, CommandContext, CommandLocation, CommandProvider, MenuItemOptions, SplitTabComponent, TabContextMenuItemProvider, ToolbarButton, ToolbarButtonProvider } from '../api'
 import { AppService } from './app.service'
 import { ConfigService } from './config.service'
 import { HotkeysService } from './hotkeys.service'
 
 const UNCLAIMED_HOTKEY_RECHECK_INTERVAL = 1000
+
+/** `CommandPaletteService`, by a token: importing it here would be a cycle, since it lists this service's commands */
+export const COMMAND_PALETTE = new InjectionToken<{ show (): Promise<void> }>('CommandPaletteService')
 
 @Injectable({ providedIn: 'root' })
 export class CommandService {
@@ -166,9 +169,7 @@ export class CommandService {
 
     /** Opens the command palette (`CommandPaletteService`) */
     async showSelector (): Promise<void> {
-        // Imported late: the palette lists commands, so it depends on this service
-        const { CommandPaletteService } = await import('./commandPalette.service')
-        await this.injector.get(CommandPaletteService).show()
+        await this.injector.get(COMMAND_PALETTE).show()
     }
 
     /**

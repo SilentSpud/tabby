@@ -1,5 +1,5 @@
 import FuzzySearch from 'fuzzy-search'
-import { merge, Subscription, timer } from 'rxjs'
+import { map, merge, Subscription, timer } from 'rxjs'
 import {
     Inject,
     Optional,
@@ -12,6 +12,7 @@ import {
     AppService,
     BaseTabComponent,
     ConfigService,
+    deepEqual,
     HostAppService,
     HostWindowService,
     HotkeysService,
@@ -129,13 +130,9 @@ interface TunnelMemoryEntry {
 }
 
 /**
- * How long a dead session's tunnels stay visible as « en attente de reprise ».
- *
- * Long enough to cover an automatic reconnection and a human clicking
- * "Reconnect" without hurrying; bounded because a session nobody revives is a
- * session that was closed, and its tunnels with it. The SFTP panel's 3 s grace
- * answers a different question (when to *leave* the view) — this one is about
- * how long a line may honestly claim it might come back.
+ * How long a dead session's tunnels stay visible as waiting to come back:
+ * long enough for an automatic reconnection or an unhurried "Reconnect", and
+ * bounded, since a session nobody revives was closed with its tunnels.
  */
 const TUNNEL_LOSS_GRACE_MS = 60_000
 
@@ -191,6 +188,20 @@ type RecentEntry = string | PartialProfile<Profile>
 function recentEntryKey (entry: RecentEntry): string {
     return typeof entry === 'string' ? entry : `quick:${entry.type}:${JSON.stringify(entry.options ?? {})}`
 }
+
+function sameMap<K, V> (a: Map<K, V>, b: Map<K, V>, same: (x: V, y: V) => boolean = Object.is): boolean {
+    if (a.size !== b.size) {
+        return false
+    }
+    for (const [key, value] of a) {
+        if (!b.has(key) || !same(value, b.get(key)!)) {
+            return false
+        }
+    }
+    return true
+}
+
+const sameSet = <T>(a: Set<T>, b: Set<T>): boolean => a.size === b.size && [...a].every(x => b.has(x))
 
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
@@ -280,6 +291,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private hiddenImportedSshProfiles: PartialProfile<Profile>[] = []
     /** Monotonic counter guarding against overlapping loadTreeItems() calls (e.g. a config.changed$ reload racing an explicit workspace switch) — only the most recently *started* call's results are ever committed, see loadTreeItems(). */
     private loadTreeRequestId = 0
+    /** What of the config the tree was last built from, see treeConfigKey() */
+    private builtFromConfig = ''
 
     panelMinWidth = 200
     panelMaxWidth = 600
@@ -304,7 +317,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** The row under the pointer and the tooltip text held still for it — see sessionTooltip(). */
     private hoveredSessionTab: SSHTabComponent|null = null
     private hoveredSessionTooltip = ''
-    /** Per-machine UI state (localStorage, like sftpMode) rather than a `sidebarPlus.*` config key — nothing worth syncing across machines, and it sidesteps piège #16 entirely. */
+    /** Per-machine UI state (localStorage) rather than a `sidebarPlus.*` config key — nothing worth syncing across machines, and it sidesteps piège #16 entirely. */
     activeSessionsCollapsed = window.localStorage.sidebarPlusActiveSessionsCollapsed === 'true'
 
     ////// TRANSFER ACTIVITY ARROWS //////
@@ -321,16 +334,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      * Session display name → the profile that launched it, built by
      * refreshActiveSessions() from the same live SSH tabs it already walks.
      *
-     * The registry's entries carry a `sessionLabel` (G5's plain-field
-     * principle: composed by whoever starts the transfer, the only party that
-     * knows) but no profile id — nothing upstream of it needs one. This is the
-     * join back to a profile row, by the one string both sides compute the
-     * same way: `tab.customTitle || tab.topmostParent?.customTitle ||
-     * profile.name || tab.title`, mirrored in sftpPanel.component.ts's own
-     * `sessionLabel` assignment. A tab renamed *after* a transfer started, or
-     * one that closed before this map's next refresh, is the accepted gap —
-     * the alternative was stamping a profile id at every registration site,
-     * several of which live in sftpBrowser.component.ts (off limits here).
+     * The registry's entries carry a `sessionLabel`, composed by whoever
+     * starts the transfer, but no profile id. This is the join back to a
+     * profile row, by the label a starter is expected to compute the same way:
+     * `tab.customTitle || tab.topmostParent?.customTitle || profile.name ||
+     * tab.title`. A tab renamed after a transfer started is the accepted gap.
      */
     private sessionLabelToProfileId = new Map<string, string>()
     private transfersActivitySubscription: Subscription|null = null
@@ -408,6 +416,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private configSubscription: Subscription|null = null
     /** Focus moves *between panes* of the active split emit nothing on AppService — see watchSplitFocus(). */
     private splitFocusSubscription: Subscription|null = null
+    /** Last key handed to `transfers.setCurrentSession()`, whose every call re-renders the transfers list */
+    private transfersSessionKey: number|null = null
 
     contextMenuGroup: PartialProfileGroup<CollapsableProfileGroup>|null = null
     contextMenuProfile: PartialProfile<Profile>|null = null
@@ -532,6 +542,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     async ngOnInit (): Promise<void> {
         this.refreshTagPills()
+        this.builtFromConfig = this.treeConfigKey()
         await this.loadTreeItems()
         // Kept so ngOnDestroy can drop it. The component *is* destroyed —
         // SidebarPlusMountService unmounts it when `sidebarPlus.enabled` goes
@@ -549,8 +560,13 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // (a host key accepted on the first connection, a favorite) used
             // to swap the results for the whole tree, filter text still in the
             // field. #15 keeps the search open after a launch, which is exactly
-            // when such a save comes.
-            void this.refreshKeepingView()
+            // when such a save comes. Skipped for a save that touched nothing
+            // the tree is built from, since a rebuild clones and lists every profile.
+            const key = this.treeConfigKey()
+            if (key !== this.builtFromConfig) {
+                this.builtFromConfig = key
+                void this.refreshKeepingView()
+            }
             // showTransfers can have just flipped — refreshTransferActivity()
             // reads it directly and clears the map rather than waiting for the
             // next registry event, which may never come if nothing is running.
@@ -574,7 +590,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
         })
 
-        // Back on screen: catch up at once rather than on the next tick, since
+        // Every change re-renders: the command palette switches the mode without
+        // going through the controller. Back on screen, catch up at once since
         // the poll below has been skipping its work the whole time.
         this.visibilitySubscription = this.visibility.changed.subscribe(hidden => {
             if (!hidden) {
@@ -582,6 +599,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.refreshActiveSessions()
                 this.watchSplitFocus()
             }
+            this.$changed()
         })
 
         this.refreshProfileStatuses()
@@ -605,7 +623,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.refreshSessionTransfers()
             })
         })
-        this.statusSubscription = merge(
+        const tabEvents$ = merge(
             this.app.tabsChanged$,
             this.app.tabOpened$,
             this.app.tabClosed$,
@@ -616,20 +634,33 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // a bug.
             this.app.activeTabChange$,
             ...this.tunnelSessions ? [this.tunnelSessions.changed$] : [],
+        )
+        this.statusSubscription = merge(
+            tabEvents$.pipe(map(() => false)),
             // Nothing emits when a session merely *dies* (server-side drop,
             // network loss): the tab lives on showing "Reconnecter" while
             // `sshSession.open` has already flipped. Hence the poll — it is
             // what keeps a dead session from staying listed as live.
-            timer(2000, 2000),
-        ).subscribe(() => {
+            timer(2000, 2000).pipe(map(() => true)),
+        ).subscribe(tick => {
             // Paused while hidden: nothing here is visible, and the latency
             // probe riding on refreshActiveSessions() sends real traffic.
             if (this.visibility.hidden) {
                 return
             }
-            this.refreshProfileStatuses()
-            this.refreshActiveSessions()
-            this.watchSplitFocus()
+            // Quiet, then a render only if the tick found something new: a
+            // call through the proxy would re-render the whole sidebar every 2s.
+            const changed = this.$quiet(() => {
+                const before = this.liveSnapshot()
+                this.refreshProfileStatuses()
+                this.refreshActiveSessions()
+                this.watchSplitFocus()
+                const after = this.liveSnapshot()
+                return !tick || before.length !== after.length || before.some((x, i) => !Object.is(x, after[i]))
+            })
+            if (changed) {
+                this.$changed()
+            }
         })
     }
 
@@ -776,12 +807,17 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         groups.sort((a, b) => (a.id === 'built-in' || !a.editable ? 1 : 0) - (b.id === 'built-in' || !b.editable ? 1 : 0))
         groups.sort((a, b) => (a.id === 'ungrouped' ? 0 : 1) - (b.id === 'ungrouped' ? 0 : 1))
 
-        const profileGroups = groups.map(g => SidebarPlusTreeComponent.intoCollapsable(g, profileGroupCollapsed[g.id] ?? false))
-        const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
-
         if (requestId !== this.loadTreeRequestId) {
             // Superseded by a newer call started while we were awaiting above — discard, the newer call owns the final state.
             return false
+        }
+
+        // Before buildGroupTree(), which rewrites the `children` of the folders reused here
+        const reuse = this.rowReuser()
+        const profileGroups = reuse(groups.map(g => SidebarPlusTreeComponent.intoCollapsable(g, profileGroupCollapsed[g.id] ?? false)))
+        const rootGroups = this.applyFavorites(this.profilesService.buildGroupTree(profileGroups), workspace, profileGroups, hiddenImportedSshProfiles)
+        if (rootGroups[0]?.id === 'favorites') {
+            rootGroups[0] = reuse([rootGroups[0]])[0]
         }
 
         this.workspaces = workspaces
@@ -805,6 +841,50 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.profileGroups = profileGroups
         this.setRootGroups(rootGroups)
         return true
+    }
+
+    /** The config loadTreeItems() reads, so a save that changes none of it can skip the rebuild */
+    private treeConfigKey (): string {
+        const store = this.config.store
+        return JSON.stringify([
+            store.profiles, store.groups, store.sidebarPlus, store.profileBlacklist, store.pluginBlacklist,
+            store.terminal?.showBuiltinProfiles, store.language, this.activeWorkspaceId,
+        ])
+    }
+
+    /**
+     * Swaps the folders and profiles of a fresh build for the ones already on
+     * screen wherever they are unchanged: `<For>` keys rows by identity, so a
+     * new object for every row on each save recreated the whole tree's DOM.
+     * A folder kept takes the new profiles list; its children are rebuilt.
+     */
+    private rowReuser (): (groups: PartialProfileGroup<CollapsableProfileGroup>[]) => PartialProfileGroup<CollapsableProfileGroup>[] {
+        const oldGroups = new Map<string, PartialProfileGroup<CollapsableProfileGroup>>()
+        const oldProfiles = new Map<string, PartialProfile<Profile>>()
+        const index = (groups: PartialProfileGroup<ProfileGroup>[]) => {
+            for (const group of groups as PartialProfileGroup<CollapsableProfileGroup>[]) {
+                oldGroups.set(group.id, group)
+                for (const profile of group.profiles ?? []) {
+                    if (profile.id) {
+                        oldProfiles.set(profile.id, profile)
+                    }
+                }
+                index(group.children ?? [])
+            }
+        }
+        index(this.profileGroups)
+        index(this.baseRootGroups)
+        const own = ({ profiles: _p, children: _c, ...rest }: PartialProfileGroup<CollapsableProfileGroup>) => rest
+        return groups => groups.map(group => {
+            const profiles = group.profiles?.map(profile => {
+                const old = profile.id ? oldProfiles.get(profile.id) : undefined
+                return old && deepEqual(old, profile) ? old : profile
+            })
+            const old = oldGroups.get(group.id)
+            const kept = old && deepEqual(own(old), own(group)) ? old : group
+            kept.profiles = profiles
+            return kept
+        })
     }
 
     /** Tabby's own switch, then the sidebar's: either one takes the folder away. */
@@ -2372,6 +2452,16 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return (profile.id && this.profileStatuses.get(profile.id)) || null
     }
 
+    /** What the poll can change on screen, compared by identity before and after a tick */
+    private liveSnapshot (): unknown[] {
+        return [
+            this.profileStatuses, this.rootGroups, this.activeSessions, this.tunnelSessionRows, this.activeTunnels,
+            this.tunnelCounts, this.liveTunnelKeys, this.profileActivity,
+            // Mutated in place, and the uptime moves with the clock
+            ...this.activeSessions.flatMap(session => [session.transferLabel, this.sessionUptime(session)]),
+        ]
+    }
+
     private refreshProfileStatuses (): void {
         const statuses = new Map<string, ProfileConnectionStatus>()
         for (const tab of getAllOpenTabs(this.app) as unknown as ProfileBackedTab[]) {
@@ -2392,7 +2482,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Swapped in only when it differs. This runs every 2s and on every tab
         // event, and a fresh Map with the same pairs is a change for nothing.
-        if (!SidebarPlusTreeComponent.sameStatuses(this.profileStatuses, statuses)) {
+        if (!sameMap(this.profileStatuses, statuses)) {
             this.profileStatuses = statuses
         }
 
@@ -2489,9 +2579,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (!profile?.id) {
                 continue
             }
-            // Same precedence as sftpPanel.component.ts's own `sessionLabel`
-            // assignment — the string a transfer's `TransferEntry.sessionLabel`
-            // was stamped with at registration, so this map is the join back.
+            // The precedence a transfer's `sessionLabel` is expected to follow, see sessionLabelToProfileId
             const renamedTitle = tab.customTitle || tab.topmostParent?.customTitle
             const sessionName = renamedTitle || profile.name || tab.title || 'Session SSH'
             sessionLabelToProfileId.set(sessionName, profile.id)
@@ -2500,7 +2588,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.refreshTransferActivity()
         // The transfer list marks the rows of any other session. Kept before
         // the early return too, since it does not depend on the blocks below.
-        this.transfers.setCurrentSession(sessionKeyOf(this.resolveFocusedTab()))
+        const sessionKey = sessionKeyOf(this.resolveFocusedTab())
+        if (sessionKey !== this.transfersSessionKey) {
+            this.transfersSessionKey = sessionKey
+            this.transfers.setCurrentSession(sessionKey)
+        }
 
         if (!wantSessions && !wantTunnels) {
             // Neither block is on: this whole scan — every tab of every split,
@@ -2516,8 +2608,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (this.activeTunnels.length) {
                 this.activeTunnels = []
             }
-            this.tunnelCounts = new Map()
-            this.liveTunnelKeys = new Map()
+            if (this.tunnelCounts.size) {
+                this.tunnelCounts = new Map()
+            }
+            if (this.liveTunnelKeys.size) {
+                this.liveTunnelKeys = new Map()
+            }
             // A stale memory would resurrect "waiting" rows the moment the
             // block comes back on, for sessions that may be long gone.
             this.tunnelMemory.clear()
@@ -2602,17 +2698,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             this.tunnelSessionRows = nextTunnelSessionRows
         }
         for (const tab of getAllOpenTabs(this.app)) {
-            // Same narrowing as the SFTP panel, through the same helper: it
-            // only holds while `tabby-ssh` stays out of node_modules
-            // (src/types/tabby-ssh/PROVENANCE.md, piège #34), and isSSHTab()
-            // is where that assumption is checked rather than assumed.
             if (!isSSHTab(tab)) {
                 continue
             }
             openSSHTabs.add(tab)
-            // Both halves of the test matter — see isLiveSSHTab and piège #37.
-            // Shared with the SFTP panel since 2026-08-02: the two had drifted
-            // apart, this list dropping a session the panel went on serving.
+            // Both halves of the test matter, see isLiveSSHTab()
             if (!isLiveSSHTab(tab)) {
                 // The tab still exists but its transport is gone: this is the
                 // very window a reconnection happens in. Its tunnels are shown
@@ -2732,13 +2822,17 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!SidebarPlusTreeComponent.sameTunnels(this.activeTunnels, tunnels)) {
             this.activeTunnels = tunnels
         }
-        this.tunnelCounts = tunnelCounts
-        this.liveTunnelKeys = liveTunnelKeys
+        if (!sameMap(this.tunnelCounts, tunnelCounts)) {
+            this.tunnelCounts = tunnelCounts
+        }
+        if (!sameMap(this.liveTunnelKeys, liveTunnelKeys, sameSet)) {
+            this.liveTunnelKeys = liveTunnelKeys
+        }
         // Only swap the array in when something actually changed. This runs on
         // a 2s timer, and `*ngFor` tracks rows by object identity: reassigning
         // unconditionally would rebuild every row's DOM twice a second, which
-        // drops the `:hover` state the `.actions` overlay depends on — the SFTP
-        // button would blink out from under the cursor and swallow the click.
+        // drops the `:hover` state the `.actions` overlay depends on — its
+        // buttons would blink out from under the cursor and swallow the click.
         if (!SidebarPlusTreeComponent.sameSessions(this.activeSessions, sessions)) {
             this.activeSessions = sessions
         }
@@ -2767,7 +2861,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // seconds would fail `sameSessions()` and rebuild every row's DOM,
         // dropping the `:hover` the action buttons live in. The template reads
         // it through pingState()/pingLabel() instead.
-        this.ping.poll(sessions.map(session => session.tab))
+        // Quiet: the service re-renders itself when a probe answers
+        this.ping.$quiet(() => this.ping.poll(sessions.map(session => session.tab)))
 
         // Refreshes the compact transfer segment on whichever array is now
         // current — see refreshSessionTransfers() for why this mutates the
@@ -2991,19 +3086,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Same reasoning as formatUptimePrecise(): only the day unit is
         // language-bound.
         return this.i18n.t('{d} d {h} h', { d: Math.floor(hours / 24), h: hours % 24 })
-    }
-
-    /** Whether two profile to status maps hold exactly the same pairs. */
-    private static sameStatuses (a: Map<string, ProfileConnectionStatus>, b: Map<string, ProfileConnectionStatus>): boolean {
-        if (a.size !== b.size) {
-            return false
-        }
-        for (const [id, status] of a) {
-            if (b.get(id) !== status) {
-                return false
-            }
-        }
-        return true
     }
 
     private static sameSessions (a: ActiveSession[], b: ActiveSession[]): boolean {
@@ -3272,7 +3354,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
             activity.set(profileId, row)
         }
-        this.profileActivity = activity
+        if (!sameMap(this.profileActivity, activity, (x, y) => x.up === y.up && x.down === y.down)) {
+            this.profileActivity = activity
+        }
     }
 
     toggleActiveTunnels (): void {

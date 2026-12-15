@@ -1,7 +1,7 @@
 import './iconPickerModal.component.css'
 import { createSignal, For, Show } from 'solid-js'
-import { Button, ConfigService, ContextMenuItem, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, PartialProfile, PointContextMenu, PartialProfileGroup, Profile, ProfileGroup, ProfilesService, Separator, Textarea, useActiveModal, useService, useTranslate } from 'tabby-core'
-import { loadIconEntries, PickerIcon } from '../icons'
+import { Button, ConfigService, ContextMenuItem, Input, ToggleGroup, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalTitle, PartialProfile, PointContextMenu, PartialProfileGroup, Profile, ProfileGroup, ProfilesService, Separator, Textarea, useActiveModal, useService, useTranslate } from 'tabby-core'
+import { IconSource, loadIconEntries, PickerIcon } from '../icons'
 import { sanitizeSvgIcon } from '../svgSanitizer'
 import { SidebarPlusNoticesService } from '../notices.service'
 import { SidebarWorkspace } from '../configProvider'
@@ -24,8 +24,8 @@ export interface IconPickerModalProps {
  * workspace.
  *
  * Applies the icon itself, then closes with no value; Close and Escape
- * dismiss. Deliberately loads nothing on open: `loadIconEntries()` (lazy
- * chunks of several MB) is only awaited on the first search.
+ * dismiss. Deliberately loads nothing on open: `loadIconEntries()` (assets
+ * of several MB) is only awaited on the first search of a source.
  */
 export function IconPickerModal (props: IconPickerModalProps) {
     const modal = useActiveModal<void>()
@@ -36,6 +36,7 @@ export function IconPickerModal (props: IconPickerModalProps) {
     const t = useTranslate()
 
     const [iconQuery, setIconQuery] = createSignal('')
+    const [iconSource, setIconSource] = createSignal<IconSource>('icons')
     const [iconMatches, setIconMatches] = createSignal<PickerIcon[]>([])
     const [showCustomSvgInput, setShowCustomSvgInput] = createSignal(false)
     const [customSvgText, setCustomSvgText] = createSignal('')
@@ -73,8 +74,15 @@ export function IconPickerModal (props: IconPickerModalProps) {
             setIconMatches([])
             return
         }
-        const entries = await loadIconEntries()
-        if (iconQuery().trim().toLowerCase() !== q) {
+        const source = iconSource()
+        let entries: PickerIcon[]
+        try {
+            entries = await loadIconEntries(source)
+        } catch (error) {
+            console.error('[tabby-sidebar] Could not load the icons:', error)
+            return
+        }
+        if (iconQuery().trim().toLowerCase() !== q || iconSource() !== source) {
             return
         }
         setIconMatches(entries
@@ -200,6 +208,16 @@ export function IconPickerModal (props: IconPickerModalProps) {
                 value={iconQuery()}
                 placeholder={t('Search (e.g. server, folder, star...)')}
                 onInput={e => void onIconQueryChange(e.currentTarget.value)} />
+            <ToggleGroup
+                class='tw:mb-1'
+                aria-label={t('Icon set')}
+                value={iconSource()}
+                options={[{ value: 'icons' as IconSource, label: t('Icons') }, { value: 'logos' as IconSource, label: t('Service logos') }]}
+                onChange={source => {
+                    setIconSource(source)
+                    void onIconQueryChange(iconQuery())
+                }}
+            />
             <Show when={iconMatches().length}>
                 <div class='icon-picker-grid'>
                     <For each={iconMatches()}>{e => <Tile icon={e.value} title={e.name} variants={e.variants} />}</For>
