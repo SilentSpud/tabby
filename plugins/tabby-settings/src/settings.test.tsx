@@ -794,12 +794,12 @@ describe('config sync', () => {
         expect(yaml.load(server.remote.content)).toMatchObject(both)
     })
 
-    it('merges an encrypted config, its secrets and parts with the base when both sides changed', async () => {
-        const { injector, server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
-        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+    const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+    const open = (stored: any) => JSON.parse(stored.sealed)
+
+    /** Encrypts the config with a vault that only pretends to, holding one secret */
+    async function encryptConfig (injector: Injector): Promise<void> {
         const vault = injector.get(VaultService)
-        const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
-        const open = (stored: any) => JSON.parse(stored.sealed)
         vault.encrypt = async v => seal(v)
         vault.decrypt = async stored => open(stored)
         vault.load = async () => vault.store ? open(vault.store) : null
@@ -808,6 +808,13 @@ describe('config sync', () => {
         config.store.vault = vault.store
         config.store.encrypted = true
         await config.save()
+    }
+
+    it('merges an encrypted config, its secrets and parts with the base when both sides changed', async () => {
+        const { injector, server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        const config = injector.get(ConfigService)
+        await encryptConfig(injector)
         expect(await sync.upload()).toBe(true)
         expect(yaml.load(server.remote.content)).toMatchObject({ encrypted: true })
 
@@ -830,6 +837,35 @@ describe('config sync', () => {
         const uploaded = open((yaml.load(server.remote.content) as any).vault)
         expect(uploaded.config).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 17 } })
         expect(uploaded.secrets).toHaveLength(2)
+    })
+
+    it('removes the plaintext base once it can no longer be used', async () => {
+        const { injector, files, server, sync } = await startSyncing()
+        const config = injector.get(ConfigService)
+        const hasBase = async () => {
+            await (sync as any).enqueue(async () => null)
+            return files.has('/cfg/config.sync-base.yaml')
+        }
+        const change = async (edit: () => void) => {
+            edit()
+            await config.save()
+            return hasBase()
+        }
+        const rebase = async () => {
+            sync.setConfig({ ...server.remote })
+            expect(await sync.upload()).toBe(true)
+            expect(await hasBase()).toBe(true)
+        }
+
+        expect(await change(() => { config.store.terminal.fontSize = 13 })).toBe(true)
+        for (const [key, value] of [['token', 'other'], ['host', 'https://other.example'], ['configID', 8], ['token', '']] as const) {
+            const before = config.store.configSync[key]
+            expect(await change(() => { config.store.configSync[key] = value })).toBe(false)
+            await change(() => { config.store.configSync[key] = before })
+            await rebase()
+        }
+        await encryptConfig(injector)
+        expect(await hasBase()).toBe(false)
     })
 
     it('starts over with a whole document when another config is picked', async () => {

@@ -90,6 +90,8 @@ export class ConfigSyncService {
     private wholeDocumentHosts = new Set<string>()
     /** Syncs run one at a time: each one's base is the one the previous left */
     private queue: Promise<unknown> = Promise.resolve()
+    /** The sync settings the base was made under: it holds the synced settings in plaintext, so it goes when they change */
+    private baseOwner = ''
 
     constructor (
         log: LogService,
@@ -105,8 +107,15 @@ export class ConfigSyncService {
         this.parts = parts ?? []
         this.logger = log.create('configSync')
         lastValueFrom(config.ready$).then(() => {
+            this.baseOwner = this.currentBaseOwner()
+            this.enqueue(() => this.dropUnusableBase())
             this.autoSync()
             merge(config.changed$, ...this.parts.map(p => p.changed$)).subscribe(() => {
+                const owner = this.currentBaseOwner()
+                if (owner !== this.baseOwner) {
+                    this.baseOwner = owner
+                    this.enqueue(() => this.saveBase(null))
+                }
                 if (this.isEnabled() && this.config.store.configSync.auto) {
                     this.upload()
                 }
@@ -166,6 +175,8 @@ export class ConfigSyncService {
 
     setConfig (config: Config): void {
         this.config.store.configSync.configID = config.id
+        // Its base is cleared below, in order with the syncs that follow
+        this.baseOwner = this.currentBaseOwner()
         this.config.save()
         this.lastRemoteChange = new Date(config.modified_at)
         this.revision = { id: config.id, at: config.modified_at }
@@ -527,13 +538,26 @@ export class ConfigSyncService {
         }
         try {
             if (this.base) {
-                // As private as config.yaml: it holds the same settings
+                // As private as config.yaml: it holds the same settings. Windows ignores the mode; the profile folder's ACL applies
                 await this.backend.fs.writeFile(path, serializeConfig(this.base), { mode: 0o600 })
             } else if (await this.backend.fs.exists(path)) {
                 await this.backend.fs.remove(path)
             }
         } catch (error) {
             this.logger.warn('Could not save the sync base:', error)
+        }
+    }
+
+    private currentBaseOwner (): string {
+        const { host, token, configID } = this.config.store.configSync
+        return JSON.stringify([this.isEnabled(), host, token, configID, !!this.config.store.encrypted])
+    }
+
+    /** A base left by a sync since turned off or moved, or a plaintext one under a config encrypted since */
+    private async dropUnusableBase (): Promise<void> {
+        const base = this.isEnabled() ? await this.loadBase() : null
+        if (!base || this.config.store.encrypted && !base.encrypted) {
+            await this.saveBase(null)
         }
     }
 
