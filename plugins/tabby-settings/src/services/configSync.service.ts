@@ -77,8 +77,8 @@ export class ConfigSyncService {
     private lastRemoteChange = new Date(0)
     /** `modified_at` of the remote revision the local config was last synced with */
     private revision: { id: number, at: string }|null = null
-    /** `undefined` until read from its file */
-    private base: SyncBase|null|undefined = undefined
+    /** Only where there is no config directory; otherwise every sync reads the file, which other windows also write */
+    private base: SyncBase|null = null
     /** Hosts without per-setting sync (older or upstream servers), this session */
     private wholeDocumentHosts = new Set<string>()
     /** Syncs run one at a time: each one's base is the one the previous left */
@@ -396,11 +396,11 @@ export class ConfigSyncService {
 
     /** The base for the current host and config, if there is one */
     private async loadBase (): Promise<any|null> {
-        if (this.base === undefined) {
+        const path = await this.basePath()
+        if (path) {
             this.base = null
-            const path = await this.basePath()
             try {
-                if (path && await this.backend.fs.exists(path)) {
+                if (await this.backend.fs.exists(path)) {
                     const stored = yaml.load(await this.backend.fs.readTextFile(path)) as SyncBase|null
                     if (stored && isPlainObject(stored.document)) {
                         this.base = stored

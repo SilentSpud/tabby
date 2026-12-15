@@ -438,10 +438,12 @@ describe('config sync', () => {
 
     /**
      * A sync server holding config 7; `revisions` false acts like a server that predates the header, `settings`
-     * true like one with per-setting changes
+     * true like one with per-setting changes; pass another server's `remote` to share its config
      */
-    function mockSyncServer (injector: Injector, revisions = true, settings = false) {
-        const remote = { id: 7, name: 'c', content: 'remote: 1\n', last_used_with_version: null, created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-01T00:00:00.120000Z' }
+    function mockSyncServer (
+        injector: Injector, revisions = true, settings = false,
+        remote = { id: 7, name: 'c', content: 'remote: 1\n', last_used_with_version: null, created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-01T00:00:00.120000Z' },
+    ) {
         const calls: any[] = []
         let tick = 0
         injector.get(Backend).http = {
@@ -611,8 +613,7 @@ describe('config sync', () => {
     })
 
     /** A config folder in memory, for the sync base file */
-    function fakeConfigDir (injector: Injector): Map<string, string> {
-        const files = new Map<string, string>()
+    function fakeConfigDir (injector: Injector, files = new Map<string, string>()): Map<string, string> {
         const backend = injector.get(Backend)
         backend.config.dir = async () => '/cfg'
         backend.fs = {
@@ -756,6 +757,26 @@ describe('config sync', () => {
         expect(server.settingPatches()).toHaveLength(0)
         expect(server.patches()).toHaveLength(2)
         expect(files.has('/cfg/config.sync-base.yaml')).toBe(true)
+    })
+
+    it('diffs against the base another window left', async () => {
+        const first = await startSyncing([], `${syncedConfig}terminal:\n  fontSize: 12\n`)
+        // A second window: same config file, base file and server
+        const injector = await boot(localStorage.getItem(CONFIG_STORAGE_KEY)!,[{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeConfigDir(injector, first.files)
+        const server = mockSyncServer(injector, true, true, first.server.remote)
+        const sync = injector.get(ConfigSyncService)
+        expect(await sync.upload()).toBe(true)
+
+        editRemote(first.server.remote, [{ path: ['terminal', 'fontSize'], value: 20 }])
+        await first.sync.download()
+        expect(storedConfig().terminal.fontSize).toBe(20)
+        editRemote(first.server.remote, [{ path: ['terminal', 'fontSize'], value: 30 }])
+
+        await editLocal(injector, doc => { doc.appearance = { theme: 'light' } })
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([[{ path: ['appearance'], value: { theme: 'light' } }]])
+        expect(yaml.load(first.server.remote.content)).toMatchObject({ terminal: { fontSize: 30 }, appearance: { theme: 'light' } })
     })
 
     it('does not log the uploaded config', async () => {
