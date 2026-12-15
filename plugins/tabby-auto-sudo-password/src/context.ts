@@ -1,7 +1,7 @@
 import type { Backend } from 'tabby-core'
 import type { SSHProfile } from 'tabby-ssh'
 import type { ChildProcess } from 'tabby-local'
-import { NestingTracker, isPlainSudoInvocation, isRemoteProcess, isSudoProcess } from './commandLine'
+import { NestingTracker, isMultiplexerProcess, isPlainSudoInvocation, isRemoteProcess, isSudoProcess } from './commandLine'
 import { SudoTarget, localHostId, sshHostId } from './target'
 
 /** Where the sudo prompts of one session come from */
@@ -11,10 +11,10 @@ export interface SudoSessionContext {
 
     /**
      * The account and host a sudo prompt asks for. `promptUser` is the user named in the prompt
-     * (empty when the prompt names none). Null when that isn't certain: the password is then
-     * neither offered nor saved.
+     * (empty when the prompt names none); `altScreen` when it was on the alternate screen, which
+     * the profile allows. Null when that isn't certain: the password is then neither offered nor saved.
      */
-    resolve (promptUser: string, commands: NestingTracker): Promise<SudoTarget|null>
+    resolve (promptUser: string, commands: NestingTracker, altScreen?: boolean): Promise<SudoTarget|null>
 
     /** A password saved for exactly this target by other means (the SSH login password) */
     fallbackPassword? (target: SudoTarget): Promise<string|null>
@@ -28,7 +28,8 @@ export interface SSHPasswordSource {
  * An SSH session: the host is the profile's. The prompt is trusted only when the command line
  * just submitted ran sudo itself, and no session on another host (nested ssh, a container shell,
  * a multiplexer) was entered and not seen to end. A prompt without a user name is for the user
- * logged in over SSH.
+ * logged in over SSH. On the alternate screen, where the profile allows it, a multiplexer is the
+ * one session that may have been entered.
  */
 export class SSHSudoContext implements SudoSessionContext {
     readonly tracksCommandLines = true
@@ -39,8 +40,8 @@ export class SSHSudoContext implements SudoSessionContext {
         private loginUser: () => string|null|undefined = () => null,
     ) { }
 
-    async resolve (promptUser: string, commands: NestingTracker): Promise<SudoTarget|null> {
-        if (!commands.sudoRunsHere() || !this.profile.options.host) {
+    async resolve (promptUser: string, commands: NestingTracker, altScreen = false): Promise<SudoTarget|null> {
+        if (!(altScreen ? commands.altScreenRunsHere() : commands.sudoRunsHere()) || !this.profile.options.host) {
             return null
         }
         const user = promptUser || this.loginUser() || this.profile.options.user
@@ -64,7 +65,8 @@ export interface LocalProcessSource {
  * A local shell: the host is this machine. The prompt is trusted only when the shell's own child
  * is sudo, with readable arguments that don't start a shell or a remote command, and no other
  * child could connect the terminal elsewhere (ssh, a container, a multiplexer, another shell).
- * A prompt without a user name is for the user Tabby runs as.
+ * A prompt without a user name is for the user Tabby runs as. On the alternate screen, where the
+ * profile allows it, every child must be a multiplexer's client.
  */
 export class LocalSudoContext implements SudoSessionContext {
     readonly tracksCommandLines = false
@@ -75,19 +77,26 @@ export class LocalSudoContext implements SudoSessionContext {
         private backend: Pick<Backend, 'system'>,
     ) { }
 
-    async resolve (promptUser: string): Promise<SudoTarget|null> {
+    async resolve (promptUser: string, _commands?: NestingTracker, altScreen = false): Promise<SudoTarget|null> {
         let children: ChildProcess[]
         try {
             children = await this.session.getChildProcesses()
         } catch {
             return null
         }
-        const sudo = children.filter(p => isSudoProcess(p.command))
-        if (sudo.length !== 1 || !isPlainSudoInvocation(sudo[0].arguments ?? [])) {
-            return null
-        }
-        if (children.some(p => p !== sudo[0] && isRemoteProcess(p.command))) {
-            return null
+        if (altScreen) {
+            // sudo runs under the multiplexer's server, not this shell: only the client is seen
+            if (!children.length || !children.every(p => isMultiplexerProcess(p.command))) {
+                return null
+            }
+        } else {
+            const sudo = children.filter(p => isSudoProcess(p.command))
+            if (sudo.length !== 1 || !isPlainSudoInvocation(sudo[0].arguments ?? [])) {
+                return null
+            }
+            if (children.some(p => p !== sudo[0] && isRemoteProcess(p.command))) {
+                return null
+            }
         }
         const system = await this.getSystem()
         const user = promptUser || system?.user

@@ -1,4 +1,4 @@
-import { Injectable, Backend, NotificationsService, TranslateService, concatBytes, stringToBytes } from 'tabby-core'
+import { Injectable, Backend, ConfigService, NotificationsService, TranslateService, concatBytes, stringToBytes } from 'tabby-core'
 import { TerminalDecorator, BaseTerminalTabComponent, XTermFrontend, SessionMiddleware, PromptLineMatcher } from 'tabby-terminal'
 import { SSHTabComponent, PasswordStorageService } from 'tabby-ssh'
 import { TerminalTabComponent } from 'tabby-local'
@@ -7,6 +7,7 @@ import { NestingTracker, ScreenLine } from './commandLine'
 import { LocalSudoContext, SSHSudoContext, SudoSessionContext } from './context'
 import { SudoPasswordStorage } from './storage'
 import { SudoTarget, describeTarget } from './target'
+import { matchesAltScreen } from './config'
 
 const PASTE_HINT_LABEL = ' Tabby '
 const PASTE_HINT_TEXT = 'Press Enter to paste saved password'
@@ -51,8 +52,10 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     private pendingTarget: SudoTarget | null = null
     private pasteHint = PASTE_HINT
     private pasteHintLength = PASTE_HINT_LENGTH
+    /** Drawn with the cursor saved and restored: a full-screen program keeps its own cursor position */
+    private pasteHintInPlace = false
     /** Also tells whether a full-screen program runs: Enter there doesn't submit a command line */
-    private promptMatcher = new PromptLineMatcher(matchSudoPrompt)
+    private promptMatcher: PromptLineMatcher<string>
     private promptGeneration = 0
     private closed = false
 
@@ -73,7 +76,12 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
         private context: SudoSessionContext,
         private storage: SudoPasswordStore,
         private askToSave: AskToSave = async () => false,
-    ) { super() }
+        /** Whether prompts on the alternate screen (tmux, screen) count too; read live */
+        private matchAltScreen: () => boolean = () => false,
+    ) {
+        super()
+        this.promptMatcher = new PromptLineMatcher(matchSudoPrompt, () => this.matchAltScreen())
+    }
 
     feedFromSession (data: Uint8Array): void {
         if (data.includes(10) || data.includes(13)) {
@@ -115,6 +123,10 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
     }
 
     private clearPasteHint (): void {
+        if (this.pasteHintInPlace) {
+            this.outputToTerminal.next(stringToBytes(`\x1b7${' '.repeat(this.pasteHintLength)}\x1b8`))
+            return
+        }
         const backspaces = new Uint8Array(this.pasteHintLength).fill(8) // backspace
         const spaces = new Uint8Array(this.pasteHintLength).fill(32) // space
         this.outputToTerminal.next(concatBytes([backspaces, spaces, backspaces]))
@@ -249,7 +261,8 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
             this.rejected.add(this.pastedTarget)
             this.pastedTarget = null
         }
-        const target = this.context.resolve(username, this.commands).catch(() => null)
+        const altScreen = this.promptMatcher.altScreen
+        const target = this.context.resolve(username, this.commands, altScreen).catch(() => null)
         const known = target.then(async resolved => {
             if (!resolved || this.rejected.has(targetKey(resolved))) {
                 return null
@@ -261,7 +274,8 @@ export class AutoSudoPasswordMiddleware extends SessionMiddleware {
             const pw = await known
             const resolved = await target
             if (!this.closed && generation === this.promptGeneration && pw && resolved) {
-                this.outputToTerminal.next(stringToBytes(this.pasteHint))
+                this.pasteHintInPlace = altScreen
+                this.outputToTerminal.next(stringToBytes(altScreen ? `\x1b7${this.pasteHint}\x1b8` : this.pasteHint))
                 this.pendingPasswordToPaste = pw
                 this.pendingTarget = resolved
             }
@@ -290,6 +304,7 @@ export class AutoSudoPasswordDecorator extends TerminalDecorator {
         private backend: Backend,
         private notifications: NotificationsService,
         private translate: TranslateService,
+        private config: ConfigService,
     ) {
         super()
     }
@@ -315,7 +330,10 @@ export class AutoSudoPasswordDecorator extends TerminalDecorator {
         if (!context) {
             return
         }
-        tab.session!.middleware.unshift(new AutoSudoPasswordMiddleware(context, this.storage, this.askToSave))
+        tab.session!.middleware.unshift(new AutoSudoPasswordMiddleware(
+            context, this.storage, this.askToSave,
+            () => matchesAltScreen(this.config.store, tab.profile.id),
+        ))
     }
 
     attach (tab: BaseTerminalTabComponent<any>): void {

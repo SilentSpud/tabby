@@ -186,6 +186,8 @@ export interface CommandAnalysis {
     remote: boolean
     /** It leaves the user in an interactive session there, after which every command runs there */
     entersSession: boolean
+    /** All of that is a terminal multiplexer, which runs on this host */
+    multiplexerOnly: boolean
 }
 
 function basename (token: string): string {
@@ -241,7 +243,8 @@ function sshRunsCommand (args: string[]): boolean {
  */
 export function analyzeCommandLine (line: string): CommandAnalysis {
     const tokens = words(line)
-    const result: CommandAnalysis = { runsSudo: false, remote: false, entersSession: false }
+    const result: CommandAnalysis = { runsSudo: false, remote: false, entersSession: false, multiplexerOnly: false }
+    let elsewhere = false
     for (let i = 0; i < tokens.length; i++) {
         const name = basename(tokens[i])
         const rest = tokens.slice(i + 1)
@@ -250,6 +253,7 @@ export function analyzeCommandLine (line: string): CommandAnalysis {
         }
         if (REMOTE_COMMANDS.has(name)) {
             result.remote = true
+            elsewhere = true
             if (name !== 'ssh' && name !== 'slogin' && name !== 'autossh' || !sshRunsCommand(rest)) {
                 result.entersSession = true
             }
@@ -258,6 +262,7 @@ export function analyzeCommandLine (line: string): CommandAnalysis {
             if (subcommands.has('') || rest.some(x => subcommands.has(x))) {
                 result.remote = true
                 result.entersSession = true
+                elsewhere = true
             }
         } else if (MULTIPLEXERS.has(name)) {
             if (!rest.some(x => MULTIPLEXER_QUERIES.has(x))) {
@@ -266,6 +271,7 @@ export function analyzeCommandLine (line: string): CommandAnalysis {
             }
         }
     }
+    result.multiplexerOnly = result.remote && !elsewhere
     return result
 }
 
@@ -326,6 +332,11 @@ export function isRemoteProcess (command: string): boolean {
     return REMOTE_COMMANDS.has(name) || name in CONTAINER_COMMANDS || MULTIPLEXERS.has(name) || SHELLS.has(name)
 }
 
+/** Whether a process is a terminal multiplexer's client */
+export function isMultiplexerProcess (command: string): boolean {
+    return MULTIPLEXERS.has(basename(command))
+}
+
 /** Lines programs print when the session they opened ends */
 const SESSION_CLOSED = [
     /^Connection to \S+ closed(?: by remote host)?\.$/, // OpenSSH
@@ -343,31 +354,40 @@ const SESSION_CLOSED = [
  * count up until the session is reconnected.
  */
 export class NestingTracker {
-    private depth = 0
+    /** The sessions entered and not seen to end; true for a multiplexer */
+    private sessions: boolean[] = []
     private lastCommand: CommandAnalysis|null = null
 
     /** Whether a session on another host may have been entered and is not known to have ended */
     get nested (): boolean {
-        return this.depth > 0
+        return this.sessions.length > 0
     }
 
     /** A command line was submitted */
     submit (line: string): void {
         this.lastCommand = analyzeCommandLine(line)
         if (this.lastCommand.entersSession) {
-            this.depth++
+            this.sessions.push(this.lastCommand.multiplexerOnly)
         }
     }
 
     /** A line of output ended */
     outputLine (line: string): void {
-        if (this.depth > 0 && SESSION_CLOSED.some(x => x.test(line.trim()))) {
-            this.depth--
+        if (this.sessions.length && SESSION_CLOSED.some(x => x.test(line.trim()))) {
+            this.sessions.pop()
         }
     }
 
     /** Whether a sudo prompt is the session host's: the last command line ran sudo there, directly */
     sudoRunsHere (): boolean {
-        return this.depth === 0 && !!this.lastCommand?.runsSudo && !this.lastCommand.remote
+        return !this.nested && !!this.lastCommand?.runsSudo && !this.lastCommand.remote
+    }
+
+    /**
+     * Whether a sudo prompt on the alternate screen may be the session host's: nothing but a
+     * multiplexer was entered or run. What its panes run isn't seen, so this is only a guess.
+     */
+    altScreenRunsHere (): boolean {
+        return this.sessions.every(x => x) && (!this.lastCommand?.remote || this.lastCommand.multiplexerOnly)
     }
 }
