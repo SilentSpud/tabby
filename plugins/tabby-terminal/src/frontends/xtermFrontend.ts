@@ -3,7 +3,7 @@ import {
     ConfigService, Injector, deepEqual, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
-    binaryStringToBytes, stringToBytes, hostInfo, NERD_FONT_MONO_FAMILY,
+    binaryStringToBytes, stringToBytes, hostInfo, TranslateService,
 } from 'tabby-core'
 import { Frontend, SaveStateOptions, SearchOptions, SearchState } from './frontend'
 import { Terminal, ITheme } from '@xterm/xterm'
@@ -14,6 +14,10 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { ImageAddon, type IImageAddonOptions } from '@xterm/addon-image'
+import { WebFontsAddon } from '@xterm/addon-web-fonts'
+import { ProgramStatusAddon } from '@xterm/addon-program-status'
+import { UnicodeGraphemesAddon } from '../vendor/unicode-graphemes/UnicodeGraphemesAddon'
+import { summarizeProgramStatus } from './programStatus'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
@@ -168,6 +172,9 @@ export class XTermFrontend extends Frontend {
     private fitAddon!: FitAddon
     private serializeAddon!: SerializeAddon
     private imageAddon?: ImageAddon
+    private webFonts: WebFontsAddon
+    private programStatusAddon?: ProgramStatusAddon
+    private translate: TranslateService
     private ligaturesAddon?: LigaturesAddon
     private ligaturesLoading = false
     private webGLAddon?: WebglAddon
@@ -225,6 +232,7 @@ export class XTermFrontend extends Frontend {
         this.platformService = injector.get(PlatformService)
         this.hostApp = injector.get(HostAppService)
         this.themes = injector.get(ThemesService)
+        this.translate = injector.get(TranslateService)
 
         this.createTerminal()
 
@@ -376,7 +384,26 @@ export class XTermFrontend extends Frontend {
         this.xterm.loadAddon(this.fitAddon)
         this.xterm.loadAddon(this.serializeAddon)
         this.xterm.loadAddon(new Unicode11Addon())
-        this.xterm.unicode.activeVersion = '11'
+        this.xterm.loadAddon(new UnicodeGraphemesAddon())
+        this.applyUnicodeWidth()
+        // Relayout by hand once the font family is set, see attach()
+        this.webFonts = new WebFontsAddon(false)
+        this.xterm.loadAddon(this.webFonts)
+
+        // Loaded only where it is shown: the addon tells programs that ask that their status is visible
+        if (this.configService.store.terminal.programStatus !== false) {
+            this.programStatusAddon = new ProgramStatusAddon()
+            this.xterm.loadAddon(this.programStatusAddon)
+            const describe = (state: string) => ({
+                working: this.translate.instant('Working'),
+                blocked: this.translate.instant('Waiting for you'),
+                error: this.translate.instant('Failed'),
+                done: this.translate.instant('Done'),
+            })[state] ?? state
+            this.programStatusAddon.onChange(records => {
+                this.programStatus.next(summarizeProgramStatus(records, describe))
+            })
+        }
 
         this.imageAddon = undefined
         if (this.configService.store.terminal.sixel) {
@@ -529,16 +556,9 @@ export class XTermFrontend extends Frontend {
         this.xterm.open(host)
         this.opened = true
 
-        // The bundled Nerd Font fallback only downloads once something asks for it; glyphs drawn before
-        // then were cached by the WebGL atlas as missing
-        if (this.configService.store.terminal.nerdFontSymbols !== false) {
-            document.fonts?.load(`16px "${NERD_FONT_MONO_FAMILY}"`).then(faces => {
-                if (faces.length && !this.disposed) {
-                    this.webGLAddon?.clearTextureAtlas()
-                    this.xterm.refresh(0, this.xterm.rows - 1)
-                }
-            }, () => null)
-        }
+        // Web fonts (the bundled Nerd Font fallback among them) only download once something asks for
+        // them; xterm measured and drew with a stand-in until then
+        this.relayoutWebFonts()
 
         // Work around font loading bugs
         await new Promise(resolve => setTimeout(resolve, this.hostApp.platform === Platform.Web ? 1000 : 0))
@@ -944,7 +964,14 @@ export class XTermFrontend extends Frontend {
             isMac: this.hostApp.platform === Platform.macOS,
         }
 
-        this.xterm.options.fontFamily = getCSSFontFamily(config)
+        const fontFamily = getCSSFontFamily(config)
+        if (this.xterm.options.fontFamily !== fontFamily) {
+            this.xterm.options.fontFamily = fontFamily
+            if (this.opened) {
+                this.relayoutWebFonts()
+            }
+        }
+        this.applyUnicodeWidth()
         this.xterm.options.cursorStyle = {
             beam: 'bar',
         }[config.terminal.cursor] || config.terminal.cursor
@@ -1516,6 +1543,38 @@ export class XTermFrontend extends Frontend {
     private getSelectionAsHTML (): string {
         return this.serializeAddon.serializeAsHTML({ includeGlobalBackground: true, onlySelection: true  })
     }
+
+    override programExited (): void {
+        // After the last output is parsed, so its final report still counts
+        this.xterm.write('', () => this.programStatusAddon?.processExited())
+    }
+
+    override programStatusSeen (): void {
+        const addon = this.programStatusAddon
+        for (const record of addon?.records ?? []) {
+            if (record.state === 'done') {
+                addon!.clear(record.id)
+            }
+        }
+    }
+
+    /** Grapheme clusters by default; Unicode 11 widths for hosts that count the old way */
+    private applyUnicodeWidth (): void {
+        const version = this.configService.store.terminal.unicodeWidth === '11' ? '11' : '15-graphemes'
+        if (this.xterm.unicode.activeVersion !== version) {
+            this.xterm.unicode.activeVersion = version
+        }
+    }
+
+    private relayoutWebFonts (): void {
+        this.webFonts.relayout().then(() => {
+            if (!this.disposed) {
+                this.webGLAddon?.clearTextureAtlas()
+                this.xterm.refresh(0, this.xterm.rows - 1)
+            }
+        }, () => null)
+    }
+
 }
 
 /** @hidden */

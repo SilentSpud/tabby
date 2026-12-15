@@ -1,4 +1,4 @@
-import type { Injector } from 'tabby-core'
+import type { Injector, TabStatus } from 'tabby-core'
 import { Observable, Subject, AsyncSubject, ReplaySubject, BehaviorSubject } from 'rxjs'
 import { BaseTerminalProfile, ResizeEvent } from '../api/interfaces'
 
@@ -35,6 +35,7 @@ export abstract class Frontend {
     protected dragOver = new Subject<DragEvent>()
     protected drop = new Subject<DragEvent>()
     protected destroyed = new Subject<void>()
+    protected programStatus = new BehaviorSubject<TabStatus|null>(null)
 
     get ready$ (): Observable<void> { return this.ready }
     get title$ (): Observable<string> { return this.title }
@@ -47,6 +48,8 @@ export abstract class Frontend {
     get dragOver$ (): Observable<DragEvent> { return this.dragOver }
     get drop$ (): Observable<DragEvent> { return this.drop }
     get destroyed$ (): Observable<void> { return this.destroyed }
+    /** What the program reports it is doing (OSC 7501), when the frontend shows that */
+    get programStatus$ (): Observable<TabStatus|null> { return this.programStatus }
 
     constructor (protected injector: Injector) { }
 
@@ -68,6 +71,12 @@ export abstract class Frontend {
             o.complete()
         }
     }
+
+    /** The session ended: a program can no longer be working or waiting */
+    programExited (): void { }
+
+    /** The user looked at the tab: drop finished work they have now seen */
+    programStatusSeen (): void { }
 
     abstract attach (host: HTMLElement, profile: BaseTerminalProfile): Promise<void>
     detach (host: HTMLElement): void { } // eslint-disable-line

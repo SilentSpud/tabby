@@ -180,6 +180,22 @@ tab-header {
         display: none;
     }
 
+    .status-indicator {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        z-index: 2;
+        pointer-events: auto;
+
+        &.status-working { background: var(--bs-info, #0dcaf0); animation: tab-status-pulse 1.5s ease-in-out infinite; }
+        &.status-blocked { background: var(--bs-warning, #ffc107); }
+        &.status-error { background: var(--bs-danger, #dc3545); }
+        &.status-done { background: var(--bs-success, #198754); }
+    }
+
     .activity-indicator {
         bottom: 4px;
         left: 10px;
@@ -213,4 +229,12 @@ tab-header {
 tab-header.dnd-preview {
     opacity: 0.85;
     background: var(--theme-bg-more);
+}
+
+@keyframes tab-status-pulse {
+    50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    tab-header .status-indicator.status-working { animation: none; }
 }

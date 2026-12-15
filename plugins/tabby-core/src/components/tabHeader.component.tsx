@@ -144,6 +144,9 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
         <Show when={props.tab.hasActivity}>
             <div class='activity-indicator' />
         </Show>
+        <Show when={props.tab.status}>
+            {status => <div class={['status-indicator', `status-${status().state}`]} title={status().label} />}
+        </Show>
         <div class='current-tab-indicator' />
 
         <Show when={showIndex()}>

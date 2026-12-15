@@ -69,6 +69,24 @@ export function TerminalSettingsTab (): JSX.Element {
                 checked={!!terminal().sixel}
                 onChange={v => { setTerminal('sixel', v); config.requestRestart() }}
             />
+
+            <FormLine title={t('Character widths')} description={t('How many columns emoji and other combined characters take; pick Unicode 11 if a remote program draws them misaligned')}>
+                <ValueSelect
+                    options={[
+                        { value: 'graphemes', label: t('Grapheme clusters (Unicode 18)') },
+                        { value: '11', label: 'Unicode 11' },
+                    ]}
+                    value={terminal().unicodeWidth}
+                    onChange={v => setTerminal('unicodeWidth', v)}
+                />
+            </FormLine>
+
+            <ToggleLine
+                title={t('Show program status on tabs')}
+                description={t('Programs that report what they are doing (OSC 7501) get a dot on their tab: working, waiting for you, failed or done')}
+                checked={terminal().programStatus !== false}
+                onChange={v => { setTerminal('programStatus', v); config.requestRestart() }}
+            />
         </div>
 
         <div class='tw:mt-6'>

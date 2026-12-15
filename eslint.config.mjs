@@ -21,6 +21,8 @@ export default tseslint.config(
             // Tabby Web checks its own TypeScript (web/AGENTS.md)
             'web/**',
             'plugins/tabby-sidebar/src/dashboardIcons.json',
+            // Third-party code kept as released (each folder's README.md)
+            'plugins/*/src/vendor/**',
         ],
     },
 

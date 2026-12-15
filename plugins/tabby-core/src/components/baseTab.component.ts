@@ -30,6 +30,13 @@ export interface GetRecoveryTokenOptions {
  */
 export type TabProgress = number | 'indeterminate' | null
 
+/** What a program in the tab reports it is doing (OSC 7501), shown as a dot on the tab header */
+export interface TabStatus {
+    state: 'working'|'done'|'blocked'|'error'
+    /** Plain text for the tooltip, already stripped of invisible formatting */
+    label: string
+}
+
 /**
  * Abstract base class for tabs: a plain class holding the tab's state and
  * logic. Its visual part is a Solid component named by the static [[view]]
@@ -84,6 +91,10 @@ export abstract class BaseTabComponent extends BaseComponent {
     get hasActivity (): boolean { this.state.track(); return this._hasActivity }
     set hasActivity (value: boolean) { this._hasActivity = value; this.state.bump() }
     private _hasActivity = false
+
+    get status (): TabStatus|null { this.state.track(); return this._status }
+    set status (value: TabStatus|null) { this._status = value; this.state.bump() }
+    private _status: TabStatus|null = null
 
     /**
      * CSS color override for the tab's header

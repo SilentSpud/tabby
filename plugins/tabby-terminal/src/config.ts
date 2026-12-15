@@ -71,6 +71,8 @@ export class TerminalConfigProvider extends ConfigProvider {
             unloadHiddenTabs: false,
             drawBoldTextInBrightColors: true,
             sixel: true,
+            unicodeWidth: 'graphemes',
+            programStatus: true,
             minimumContrastRatio: 4,
             paletteGenerate: false,
             paletteHarmonious: false,

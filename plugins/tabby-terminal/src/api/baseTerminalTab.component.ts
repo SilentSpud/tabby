@@ -348,6 +348,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.focused$.subscribe(() => {
             this.configure()
             this.frontend?.focus()
+            this.frontend?.programStatusSeen()
         })
 
         this.subscribeUntilDestroyed(this.platform.themeChanged$, () => {
@@ -407,6 +408,14 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                 this.displayActivity()
             })
         }, 1000)
+
+        this.frontend.programStatus$.subscribe(status => {
+            this.status = status
+            // A tab in front has been seen as soon as its work is done
+            if (status?.state === 'done' && this.hasFocus) {
+                this.frontend?.programStatusSeen()
+            }
+        })
 
         this.frontend.bell$.subscribe(() => {
             if (this.config.store.terminal.bell === 'visual') {
@@ -1083,6 +1092,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
      * Method called when session is destroyed. Set the session to null
      */
     protected onSessionDestroyed (): void {
+        this.frontend?.programExited()
         this.setSession(null)
     }
 
