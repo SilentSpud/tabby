@@ -16,7 +16,7 @@ import { shouldUseWebGL } from '../frontends/webglSupport'
 import { ResizeEvent, BaseTerminalProfile } from './interfaces'
 import { TerminalDecorator } from './decorator'
 import { MultifocusService } from '../services/multifocus.service'
-import { bracketPaste, getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
+import { getTerminalBackgroundColor } from '../helpers'
 import { TerminalSpinner } from '../spinner'
 import { ClipboardWriteAnswer, ClipboardWriteGate, clipboardPreview } from '../clipboardWrite'
 import { BaseTerminalTabView } from '../components/baseTerminalTab.view'
@@ -26,6 +26,7 @@ import { REPORTED_PROGRESS_TIMEOUT, ReportedProgress, outputProgress } from './t
 import { ClosableNotifications } from './terminalNotifications'
 import { TerminalMouse } from './terminalMouse'
 import { TerminalBell } from './terminalBell'
+import { pasteForTarget, preparePaste } from '../tab/paste'
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
 const OSC_FOCUS_IN = stringToBytes('\x1b[I')
@@ -598,19 +599,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     async paste (): Promise<void> {
         const targets = this.multifocus.getInputTargets(this)
         const sessions = targets.map(tab => tab.session)
-        let data = normalizePasteLineEndings(await this.platform.readClipboard())
-
-        if (this.config.store.terminal.replaceNewlinesWithSpacesOnPaste) {
-            data = data.replace(/[\r\n]+/g, ' ')
-        }
-
-        if (this.config.store.terminal.trimWhitespaceOnPaste && data.indexOf('\r') === data.length - 1) {
-            // Ends with a newline and has no other line breaks
-            data = data.substring(0, data.length - 1)
-        }
-
-        const multiline = data.includes('\r') || data.includes('\n')
-        const warnMultiline = multiline && this.config.store.terminal.warnOnMultilinePaste
+        const terminal = this.config.store.terminal
+        const { data, multiline, warnMultiline } = preparePaste(await this.platform.readClipboard(), {
+            replaceNewlinesWithSpaces: terminal.replaceNewlinesWithSpacesOnPaste,
+            trimWhitespace: terminal.trimWhitespaceOnPaste,
+            warnOnMultiline: terminal.warnOnMultilinePaste,
+        })
         // A broadcast paste always asks: a password copied for one host would otherwise reach every target
         const broadcast = targets.length > 1
         if (broadcast || warnMultiline && targets.some(tab => !tab.alternateScreenActive)) {
@@ -646,17 +640,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
 
         for (const tab of targets) {
-            let tabData = data
-            if (!tab.alternateScreenActive && !warnMultiline && this.config.store.terminal.trimWhitespaceOnPaste) {
-                tabData = tabData.trimEnd()
-                if (!tabData.includes('\r')) {
-                    tabData = tabData.trimStart()
-                }
-            }
-            if (this.config.store.terminal.bracketedPaste && tab.frontend?.supportsBracketedPaste()) {
-                tabData = bracketPaste(tabData)
-            }
-            tab.sendInput(tabData)
+            tab.sendInput(pasteForTarget(data, {
+                alternateScreen: tab.alternateScreenActive,
+                trimWhitespace: terminal.trimWhitespaceOnPaste,
+                warnMultiline,
+                bracketed: terminal.bracketedPaste && !!tab.frontend?.supportsBracketedPaste(),
+            }))
         }
     }
 
