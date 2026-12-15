@@ -1505,6 +1505,7 @@
   "{count, plural, one {# interrupted} other {# interrupted}}": "{count, plural, one {# interrupted} other {# interrupted}}",
   "{count, plural, one {# key path} other {# key paths}}": "{count, plural, one {# key path} other {# key paths}}",
   "{count, plural, one {# login script} other {# login scripts}}": "{count, plural, one {# login script} other {# login scripts}}",
+  "{count, plural, one {# more match} other {# more matches}}; type more to narrow them down": "{count, plural, one {# more match} other {# more matches}}; type more to narrow them down",
   "{count, plural, one {# password} other {# passwords}}": "{count, plural, one {# password} other {# passwords}}",
   "{count, plural, one {# profile of an unsupported type} other {# profiles of an unsupported type}}": "{count, plural, one {# profile of an unsupported type} other {# profiles of an unsupported type}}",
   "{count, plural, one {# profile selected} other {# profiles selected}}": "{count, plural, one {# profile selected} other {# profiles selected}}",

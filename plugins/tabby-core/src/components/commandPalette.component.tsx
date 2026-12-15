@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import { createMemo, createSignal, For, onCleanup, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     buildCommandPaletteSections, flattenCommandPaletteSections, navigateCommandPalette, parseCommandPaletteQuery,
@@ -38,6 +38,9 @@ const SECTION_TITLES: Record<CommandPaletteSection['id'], string> = {
     'quick-connect': _('Quick connect'),
 }
 
+/** Search results rendered at most; the rest are counted */
+export const COMMAND_PALETTE_RESULT_LIMIT = 100
+
 const KIND_LABELS: Record<CommandPaletteItem['kind'], string> = {
     command: _('Command'),
     profile: _('Profile'),
@@ -55,11 +58,11 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
     const [query, setQuery] = createSignal(untrack(() => props.initialQuery ?? ''))
     const [selected, setSelected] = createSignal(0)
     const parsed = createMemo(() => parseCommandPaletteQuery(query(), props.providerIds))
-    const sections = createMemo(() => buildCommandPaletteSections(props.items, parsed(), props.recentIds))
+    const sections = createMemo(() => buildCommandPaletteSections(props.items, parsed(), props.recentIds, COMMAND_PALETTE_RESULT_LIMIT))
     const entries = createMemo(() => flattenCommandPaletteSections(sections()))
-    // Rows are keyed by position, not item id: two providers may well hand out the same id
-    const keys = createMemo(() => new Map(entries().map((entry, index) => [entry, String(index)])))
-    const items = new Map<string, HTMLElement>()
+    // Values are positions, not item ids: two providers may well hand out the same id
+    const keys = createMemo(() => new Map(entries().map((entry, index) => [entry.item, String(index)])))
+    const elements = new Map<CommandPaletteItem, HTMLElement>()
     const highlighted = () => entries().length ? String(selected()) : null
 
     const choose = (entry: CommandPaletteEntry|undefined) => {
@@ -69,7 +72,7 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
     }
     const moveTo = (index: number) => {
         setSelected(index)
-        items.get(String(index))?.scrollIntoView?.({ block: 'nearest' })
+        elements.get(entries()[index]?.item)?.scrollIntoView?.({ block: 'nearest' })
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -98,15 +101,19 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
         }
     }
 
+    // Rows are keyed by item, so a keystroke updates the rows that stay instead of rebuilding them
     const Entry = (p: { entry: CommandPaletteEntry }) => {
         const item = () => p.entry.item
-        const key = () => keys().get(p.entry) ?? ''
+        const key = () => keys().get(item()) ?? ''
         const badge = () => item().category ?? (item().kind === 'command' ? null : t(KIND_LABELS[item().kind]))
+        const row = untrack(item)
+        let element: HTMLElement|undefined
+        onCleanup(() => { if (elements.get(row) === element) { elements.delete(row) } })
         return <CommandItem
             class='command-palette-item tw:py-2'
             value={key()}
             label={p.entry.label}
-            ref={(el: HTMLElement) => { items.set(key(), el) }}
+            ref={(el: HTMLElement) => { element = el; elements.set(row, el) }}
             onSelect={() => choose(p.entry)}
         >
             <ProfileIcon class='command-palette-icon' icon={item().icon ?? (item().kind === 'tab' ? 'nf nf-fa-window_maximize' : null)} color={item().color} />
@@ -154,10 +161,15 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
                 onKeyDown={onKeyDown}
             />
             <CommandList class='command-palette-list'>
-                <For each={sections()}>{section =>
+                <For each={sections()} keyed={section => section.id}>{section =>
                     <CommandGroup class='tw:p-0'>
-                        <CommandGroupLabel class='command-palette-group'>{t(SECTION_TITLES[section.id])}</CommandGroupLabel>
-                        <For each={section.entries}>{entry => <Entry entry={entry} />}</For>
+                        <CommandGroupLabel class='command-palette-group'>{t(SECTION_TITLES[section().id])}</CommandGroupLabel>
+                        <For each={section().entries} keyed={entry => entry.item}>{entry => <Entry entry={entry()} />}</For>
+                        <Show when={section().more}>{more =>
+                            <div class='command-palette-more tw:px-2 tw:py-1.5 tw:text-xs tw:text-muted-foreground'>
+                                {t('{count, plural, one {# more match} other {# more matches}}; type more to narrow them down', { count: more() })}
+                            </div>
+                        }</Show>
                     </CommandGroup>
                 }</For>
                 <CommandEmpty>{t('Nothing matches')}</CommandEmpty>

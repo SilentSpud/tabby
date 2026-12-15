@@ -83,6 +83,17 @@ describe('buildCommandPaletteSections', () => {
     it('ranks recently used matches higher', () => {
         expect(labels('tab', ['command:close-tab'])[0]).toBe('Close tab')
     })
+
+    it('keeps the best matches up to the limit, counts the rest, and still offers quick connect', () => {
+        const [results] = buildCommandPaletteSections(ITEMS, parseCommandPaletteQuery('o', ['ssh']), [], 2)
+        expect(results.entries.map(x => x.label)).toEqual([
+            ...flattenCommandPaletteSections(buildCommandPaletteSections(ITEMS, parseCommandPaletteQuery('o', ['ssh']))).map(x => x.label).slice(0, 2),
+            'Connect to "o"...',
+        ])
+        expect(results.more).toBeGreaterThan(0)
+        expect(buildCommandPaletteSections(ITEMS, parseCommandPaletteQuery('', ['ssh']), [], 2).flatMap(x => x.entries)).toHaveLength(ITEMS.length - 1)
+        expect(buildCommandPaletteSections(ITEMS, parseCommandPaletteQuery('hotkeys', ['ssh']), [], 2)[0].more).toBeUndefined()
+    })
 })
 
 describe('navigateCommandPalette', () => {
