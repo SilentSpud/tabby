@@ -36,7 +36,7 @@ export class TelnetProfilesService extends QuickConnectProfileProvider<TelnetPro
             {
                 id: `telnet:template`,
                 type: 'telnet',
-                name: this.translate.instant('Telnet session'),
+                name: this.translate.instant('Telnet Session'),
                 icon: 'nf nf-fa-network_wired',
                 options: {
                     host: '',
