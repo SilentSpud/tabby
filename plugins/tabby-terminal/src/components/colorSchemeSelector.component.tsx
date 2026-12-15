@@ -1,7 +1,8 @@
-import { For, Show, createSignal, onCleanup } from 'solid-js'
+import { Show, createMemo, createSignal, onCleanup } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, ConfigService, Input, InputGroup, InputGroupText, List, ListItem, TerminalColorScheme, _, useService, useServices, useTranslate } from 'tabby-core'
+import { Button, ConfigService, Input, InputGroup, InputGroupText, TerminalColorScheme, _, useService, useServices, useTranslate } from 'tabby-core'
 import { TerminalColorSchemeProvider } from '../api/colorSchemeProvider'
+import { ColorSchemeGrid } from './colorSchemeGrid.component'
 import { ColorSchemePreview } from './colorSchemePreview.component'
 
 _('Search color schemes')
@@ -45,7 +46,10 @@ export function ColorSchemeSelector (props: ColorSchemeSelectorProps): JSX.Eleme
     const stock = useStockColorSchemes()
     const [filter, setFilter] = createSignal('')
     const all = () => [...config.store.terminal.customColorSchemes, ...stock()] as TerminalColorScheme[]
-    const visible = (scheme: TerminalColorScheme) => !filter() || scheme.name.toLowerCase().includes(filter().toLowerCase())
+    const visible = createMemo(() => {
+        const query = filter().toLowerCase()
+        return query ? all().filter(x => x.name.toLowerCase().includes(query)) : all()
+    })
 
     return <div class={['color-scheme-selector', 'content-box', props.class]} style={{ display: 'block', 'max-height': '100vh', 'overflow-y': 'auto' }}>
         <div class='head'>
@@ -72,23 +76,13 @@ export function ColorSchemeSelector (props: ColorSchemeSelectorProps): JSX.Eleme
         </div>
 
         <div class='body'>
-            <List class='tw:mb-4'>
-                <For each={all()}>{scheme =>
-                    <ListItem
-                        action
-                        class='color-scheme-item tw:flex-col tw:items-stretch tw:gap-0'
-                        hidden={!visible(scheme)}
-                        onClick={() => props.onChange(scheme)}
-                    >
-                        <div class='tw:flex tw:w-full tw:items-center'>
-                            <i class={['nf', 'nf-fw', { 'nf-fa-check': props.value?.name === scheme.name }]} />
-                            <div class='tw:ms-2' />
-                            <div class='tw:me-auto'>{scheme.name}</div>
-                        </div>
-                        <ColorSchemePreview scheme={scheme} />
-                    </ListItem>
-                }</For>
-            </List>
+            <ColorSchemeGrid
+                class='tw:mb-4'
+                label={t('Color schemes')}
+                schemes={visible()}
+                isSelected={scheme => props.value?.name === scheme.name}
+                onSelect={scheme => props.onChange(scheme)}
+            />
         </div>
     </div>
 }
