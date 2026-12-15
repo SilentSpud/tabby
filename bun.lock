@@ -114,7 +114,6 @@
         "rxjs": "^7",
         "solid-js": "^2.0.5",
         "tabby-core": "*",
-        "tabby-settings": "*",
         "tabby-terminal": "*",
       },
     },

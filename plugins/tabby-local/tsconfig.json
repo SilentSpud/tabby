@@ -19,9 +19,6 @@
       "path": "../tabby-core"
     },
     {
-      "path": "../tabby-settings"
-    },
-    {
       "path": "../tabby-terminal"
     }
   ]
