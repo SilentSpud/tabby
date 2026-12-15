@@ -40,6 +40,7 @@ export class WebSocketSession extends BaseSession {
     private streamProcessor: TerminalStreamProcessor
     private columns = 80
     private rows = 24
+    private ended = false
 
     constructor (
         injector: Injector,
@@ -78,7 +79,13 @@ export class WebSocketSession extends BaseSession {
             }
             this.protocol = built.protocol
             shownProtocols = built.shownProtocols
-            connection = this.connection = await openWebSocket(this.backend, { ...built.connect, timeoutMs: CONNECT_TIMEOUT_MS }, this.pageWebSocket)
+            connection = await openWebSocket(this.backend, { ...built.connect, timeoutMs: CONNECT_TIMEOUT_MS }, this.pageWebSocket)
+            // The tab closed while this connected
+            if (this.ended) {
+                connection.close(1000).catch(() => null)
+                return
+            }
+            this.connection = connection
         } catch (err) {
             this.emitServiceMessage(colors.bgRed.black(' X ') + ' ' + this.translate.instant('Connection failed: {error}', { error: this.translate.instant(err.message ?? String(err)) }))
             this.destroy()
@@ -146,6 +153,7 @@ export class WebSocketSession extends BaseSession {
     }
 
     async destroy (): Promise<void> {
+        this.ended = true
         this.streamProcessor.close()
         this.serviceMessage.complete()
         this.kill()

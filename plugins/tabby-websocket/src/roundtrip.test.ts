@@ -194,6 +194,19 @@ describe('WebSocket sessions over a real socket', () => {
         expect(session.open).toBe(false)
     })
 
+    it('closes a socket that connects after the session ended', async () => {
+        let closed = false
+        const { server, port } = await startServer(() => { })
+        servers.push(server)
+        server.on('upgrade', (_req: any, socket: any) => socket.on('close', () => { closed = true }))
+        const { session, messages } = makeSession({ url: `ws://127.0.0.1:${port}` })
+        const started = session.start()
+        session.destroy()
+        await started
+        await until(() => closed)
+        expect(messages).not.toContain('Connected')
+    })
+
     it('fails to start when nothing listens', async () => {
         const { server, port } = await startServer(() => { })
         server.close()
