@@ -163,7 +163,7 @@
   "Clearing the field removes the note.": "Clearing the field removes the note.",
   "Click to choose an icon": "Click to choose an icon",
   "Clickable links": "Clickable links",
-  "Clicking away hides Tabby; the \"Toggle terminal window\" hotkey or the tray brings it back, for a quake-style terminal": "Clicking away hides Tabby; the \"Toggle terminal window\" hotkey or the tray brings it back, for a quake-style terminal",
+  "Clicking away hides Tabby, for a quake-style terminal; the \"Toggle terminal window\" hotkey brings it back. Not while a file dialog is open, and only when the hotkey or the tray can bring it back (the hotkey on Linux)": "Clicking away hides Tabby, for a quake-style terminal; the \"Toggle terminal window\" hotkey brings it back. Not while a file dialog is open, and only when the hotkey or the tray can bring it back (the hotkey on Linux)",
   "Clipboard": "Clipboard",
   "Close": "Close",
   "Close \"{name}\"?": "Close \"{name}\"?",

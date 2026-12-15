@@ -166,7 +166,7 @@ export function WindowSettingsTab (): JSX.Element {
         </Show>
 
         <Show when={!isPlatform(Platform.Web)}>
-            {toggleLine(t('Hide when Tabby loses focus'), t('Clicking away hides Tabby; the "Toggle terminal window" hotkey or the tray brings it back, for a quake-style terminal'),
+            {toggleLine(t('Hide when Tabby loses focus'), t('Clicking away hides Tabby, for a quake-style terminal; the "Toggle terminal window" hotkey brings it back. Not while a file dialog is open, and only when the hotkey or the tray can bring it back (the hotkey on Linux)'),
                 () => store().hideOnBlur, v => { store().hideOnBlur = v }, () => saveConfiguration())}
         </Show>
 
