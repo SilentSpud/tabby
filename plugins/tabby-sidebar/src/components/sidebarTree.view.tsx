@@ -8,8 +8,13 @@ import {
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { configuredTunnelCount } from './tree/activeSessions'
+import * as act from './tree/menuActions'
+import type { MenuMode, ProfileTemplate } from './tree/contextMenu'
+import { copyGroupStructure, pasteGroup } from './tree/shareActions'
+import { openFolderTransfer } from './tree/folderTransfer'
+import { openSnippetsModal } from './tree/snippetActions'
 import { ProfileIcon } from './profileIcon'
-import { dragPreview, toCdkDragDrop } from './dragDrop'
+import { dragPreview } from './dragDrop'
 import { SidebarPlusTransfers, setTransfersCollapsed, transfersCollapsed } from './transfers.component.tsx'
 import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import './sidebarTree.component.css'
@@ -35,9 +40,9 @@ export interface SidebarTreeViewProps {
 }
 
 /**
- * The sidebar (was `sidebarTree.component.pug`). All state and logic is in
- * `SidebarPlusTreeComponent`, a ReactiveController: the view reads its fields
- * and calls its methods, and re-renders after them.
+ * The sidebar (was `sidebarTree.component.pug`). The state is in the
+ * models `SidebarPlusTreeComponent` builds; the view reads their fields
+ * and runs the actions of `tree/`.
  */
 export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const injector = useInjector()
@@ -47,11 +52,6 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     // The controller translates with `instant()`: re-read it when the language changes
     useSubscription(injector.get(TranslateService).onLangChange, () => ctrl.onLanguageChanged())
 
-    /** A plain array reached through the controller, re-read on every change (in-place mutations included). */
-    const list = <T,>(arr: T[]|null|undefined): T[] => {
-        ctrl.$version.track()
-        return arr ? [...arr] : []
-    }
     const px = (n: number) => `${n}px`
 
     // Angular lifecycle
@@ -81,12 +81,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         downInMenu = false
     }
     const onMove = (e: MouseEvent) => {
-        if (ctrl.$quiet(() => ctrl.tracksPointer)) {
+        if (ctrl.tracksPointer) {
             ctrl.onMouseMove(e)
         }
     }
     const onUp = () => {
-        if (ctrl.$quiet(() => ctrl.tracksPointer)) {
+        if (ctrl.tracksPointer) {
             ctrl.stopResize()
         }
     }
@@ -115,7 +115,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
 
     const groupDraggable = (group: Group) => draggable({
         data: group,
-        disabled: () => !ctrl.w(group).editable || ctrl.filtering,
+        disabled: () => !group.editable || ctrl.tree.filtering,
         previewClass: 'sidebar-plus-drag-preview',
         preview: () => dragPreview('group-drag-preview', icon(group), group.color, groupName(group)),
         onDragStart: () => ctrl.drag.groupDragStarted(group as any),
@@ -125,7 +125,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     const groupList = (data: () => Group[], parent: () => string|null) => dropList({
         group: GROUPS_DND,
         data,
-        onDrop: e => void ctrl.onGroupDrop(toCdkDragDrop(e) as any, parent()),
+        onDrop: e => void ctrl.drop.onGroupDrop(e, parent()),
         overClass: 'cdk-drop-list-dragging-over',
     })
 
@@ -145,12 +145,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         walk(ctrl.rootGroups as Group[])
         return out
     }
-    const expanded = () => allGroups().filter(g => !ctrl.w(g).collapsed).map(groupValue)
+    const expanded = () => allGroups().filter(g => !ctrl.tree.isCollapsed(g)).map(groupValue)
     const onExpandedChange = (next: string[]) => {
         const open = new Set(next)
         for (const g of allGroups()) {
-            if (open.has(groupValue(g)) === !!ctrl.w(g).collapsed) {
-                ctrl.toggleGroupCollapse(g as any)
+            if (open.has(groupValue(g)) === untrack(() => ctrl.tree.isCollapsed(g))) {
+                ctrl.toggleGroupCollapse(g)
             }
         }
     }
@@ -179,12 +179,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         return <TreeItem value={profileValue(group, profile)} label={profile.name ?? ''}><TreeItemLabel
             class={cn('tree-item', {
                 selected: ctrl.selection.isSelected(profile),
-                'keyboard-active': profile.id === ctrl.keyboardProfileId && group.id === ctrl.keyboardGroupId,
+                'keyboard-active': ctrl.tree.isHighlighted(group, profile),
                 'drag-hidden': ctrl.drag.isHiddenWhileDragging(profile),
             })}
             ref={draggable({
                 data: profile,
-                disabled: () => ctrl.filtering,
+                disabled: () => ctrl.tree.filtering,
                 previewClass: 'sidebar-plus-drag-preview',
                 preview: () => dragPreview(
                     'profile-drag-preview', profile.icon, profile.color, profile.name ?? '',
@@ -197,23 +197,23 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             data-profile-id={profile.id}
             onClick={e => ctrl.selection.click(profile, group, e)}
             onDblClick={() => void ctrl.launchProfile(profile)}
-            onContextMenu={e => ctrl.onProfileContextMenu(e, profile)}
+            onContextMenu={e => act.openProfileMenu(ctrl, e, profile)}
             style={{ 'padding-left': px((rowProps.depth + 2) * ctrl.settings.indentStep) }}
         >
-            <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={ctrl.w(profile).icon} color={profile.color} /></div>
+            <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={profile.icon} color={profile.color} /></div>
             <span
                 class={['status-dot', 'tw:ms-1', { 'status-dot-connected': status() === 'connected', 'status-dot-error': status() === 'error' }]}
                 title={status() === 'connected' ? t('Connected') : status() === 'error' ? t('Disconnected') : t('No session')}
             />
-            <span class='tw:ms-2 no-wrap item-name' title={ctrl.w(profile).name}>{profile.name}</span>
+            <span class='tw:ms-2 no-wrap item-name' title={profile.name}>{profile.name}</span>
             <Show when={ctrl.annotations.tagPills().get(profile.id ?? '')}>{pills =>
                 <div class='profile-tags tw:ms-1'>
-                    <For each={pills()}>{pill =>
-                        <Badge variant='outline' class='profile-tag' title={pill.text} style={{ '--sidebar-plus-tag-hue': String(pill.hue) }}>{pill.text}</Badge>
+                    <For each={pills()} keyed={pill => pill.text}>{pill =>
+                        <Badge variant='outline' class='profile-tag' title={pill().text} style={{ '--sidebar-plus-tag-hue': String(pill().hue) }}>{pill().text}</Badge>
                     }</For>
                 </div>
             }</Show>
-            <Show when={ctrl.isFavorite(profile)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
+            <Show when={ctrl.workspaces.isFavorite(profile)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
             <Show when={ctrl.annotations.hasNote(profile.id)}>
                 <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.annotations.noteFor(profile.id)} />
             </Show>
@@ -230,10 +230,10 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             {/* Out of the tab order: the tree's arrow keys own focus, Enter launches */}
             <div class='actions'>
                 <RowAction
-                    icon={ctrl.isFavorite(profile) ? 'nf-fa-star' : 'nf-fa-star_o'}
-                    label={ctrl.isFavorite(profile) ? t('Remove from favorites') : t('Add to favorites')}
+                    icon={ctrl.workspaces.isFavorite(profile) ? 'nf-fa-star' : 'nf-fa-star_o'}
+                    label={ctrl.workspaces.isFavorite(profile) ? t('Remove from favorites') : t('Add to favorites')}
                     tabIndex={-1}
-                    onClick={e => ctrl.toggleFavorite(profile, e)}
+                    onClick={e => act.toggleFavorite(ctrl, profile, e)}
                 />
                 <RowAction icon='nf-fa-play' label={t('Launch the session')} tabIndex={-1} onClick={() => void ctrl.launchProfile(profile)} />
             </div>
@@ -244,17 +244,17 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     function GroupNode (nodeProps: { group: Group, depth: number }): JSX.Element {
         const group = nodeProps.group
         const depth = nodeProps.depth
-        return <TreeItem value={groupValue(group)} label={groupName(ctrl.w(group))}>
+        return <TreeItem value={groupValue(group)} label={groupName(group)}>
             <TreeItemLabel
                 class={cn('tree-item', { 'sidebar-plus-nest-target': ctrl.drag.isNestTarget(group as any) })}
                 data-group-id={group.id}
-                onContextMenu={e => ctrl.onGroupContextMenu(e, group as any)}
+                onContextMenu={e => act.openGroupMenu(ctrl, e, group)}
                 style={{ 'padding-left': px(depth * ctrl.settings.indentStep) }}
             >
                 <TreeItemIndicator class='fw-20' />
-                <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={icon(ctrl.w(group))} color={group.color} /></div>
-                <span class='tw:ms-2 tw:me-auto item-name' title={ctrl.w(group).name}>{groupName(ctrl.w(group))}</span>
-                <Show when={ctrl.isFavoriteGroup(group)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
+                <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={icon(group)} color={group.color} /></div>
+                <span class='tw:ms-2 tw:me-auto item-name' title={group.name}>{groupName(group)}</span>
+                <Show when={ctrl.workspaces.isFavoriteGroup(group)}><div class='nf nf-fw nf-fa-star tw:ms-1 favorite-badge' /></Show>
                 <Show when={ctrl.annotations.hasNote(group.id)}>
                     <div class='nf nf-fw nf-fa-note_sticky tw:ms-1 note-badge' title={ctrl.annotations.noteFor(group.id)} />
                 </Show>
@@ -267,13 +267,13 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 ref={dropList({
                     group: PROFILES_DND,
                     data: () => group.profiles ?? [],
-                    onDrop: e => void ctrl.onProfileDrop(toCdkDragDrop(e) as any, group),
+                    onDrop: e => void ctrl.drop.onProfileDrop(e, group),
                     onEnter: () => ctrl.drag.listEntered(group as any),
                     onExit: () => ctrl.drag.listExited(group as any),
                     overClass: 'cdk-drop-list-dragging-over',
                 })}
             >
-                <For each={list(group.profiles)}>{profile =>
+                <For each={ctrl.tree.profilesOf(group)}>{profile =>
                     <ProfileRow profile={profile} group={group} depth={depth} />
                 }</For>
             </div>
@@ -282,7 +282,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 class={dndClasses(GROUPS_DND)}
                 ref={groupList(() => group.children ?? [], () => group.id)}
             >
-                <For each={list(group.children)}>{child =>
+                <For each={ctrl.tree.childrenOf(group)}>{child =>
                     <div ref={groupDraggable(child)}>
                         <GroupNode group={child} depth={depth + 1} />
                     </div>
@@ -294,8 +294,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
 
     // Kobalte closes a menu after its item's onSelect: leave alone the form popup that item may have opened
     const onMenuClose = () => {
-        if (ctrl.isMenuMode || ctrl.isWorkspaceMenuMode) {
-            ctrl.closeContextMenu()
+        if (ctrl.menu.is('menu') || ctrl.menu.is('workspaceMenu')) {
+            ctrl.menu.close()
         }
     }
 
@@ -310,31 +310,31 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     </>
 
     const MoveSelectionHere = (p: { group: Group }): JSX.Element =>
-        <ContextMenuItem onSelect={() => void ctrl.moveSelectionToGroup(p.group)}>
+        <ContextMenuItem onSelect={() => void act.moveSelectionHere(ctrl, p.group)}>
             <MenuIcon class='nf-fa-arrow_right_to_bracket' />
             {t('Move the selection here ({count})', { count: ctrl.selection.size })}
         </ContextMenuItem>
 
-    const TemplateItem = (p: { entry: SidebarPlusTreeComponent['profileTemplates'][number] }): JSX.Element =>
-        <button type='button' class='sidebar-plus-plain create-profile-item' onClick={() => void ctrl.pickProfileTemplate(p.entry)}>
+    const TemplateItem = (p: { entry: ProfileTemplate }): JSX.Element =>
+        <button type='button' class='sidebar-plus-plain create-profile-item' onClick={() => void act.pickProfileTemplate(ctrl, p.entry)}>
             <ProfileIcon class='tw:me-2' icon={p.entry.template.icon} />
             <span>{p.entry.template.name}</span>
         </button>
 
     const NewEntries = (): JSX.Element => <>
-        <ContextMenuItem onSelect={() => ctrl.openCreateGroupPrompt()}>
+        <ContextMenuItem onSelect={() => ctrl.menu.prompt('createGroup')}>
             <MenuIcon class='nf-fa-folder_plus' />{t('New folder...')}
         </ContextMenuItem>
-        <ContextMenuItem onSelect={() => void ctrl.openCreateProfilePicker()}>
+        <ContextMenuItem onSelect={() => void act.openCreateProfilePicker(ctrl)}>
             <MenuIcon class='nf-fa-plus' />{t('New profile...')}
         </ContextMenuItem>
     </>
 
     const RenameAndIcon = (): JSX.Element => <>
-        <ContextMenuItem onSelect={() => ctrl.openRenamePrompt()}>
+        <ContextMenuItem onSelect={() => act.openRename(ctrl)}>
             <MenuIcon class='nf-fa-i_cursor' />{t('Rename...')}
         </ContextMenuItem>
-        <ContextMenuItem onSelect={() => void ctrl.openIconPicker()}>
+        <ContextMenuItem onSelect={() => void act.openIconPicker(ctrl)}>
             <MenuIcon class='nf-fa-icons' />{t('Change the icon...')}
         </ContextMenuItem>
     </>
@@ -346,13 +346,13 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         <ContextMenuSubTrigger><MenuIcon class='nf-fa-ellipsis' />{t('More')}</ContextMenuSubTrigger>
 
     const SnippetsEntry = (): JSX.Element => <Show when={ctrl.settings.showSnippets}>
-        <ContextMenuItem onSelect={() => void ctrl.openSnippetsModal()}>
+        <ContextMenuItem onSelect={() => void openSnippetsModal(ctrl)}>
             <MenuIcon class='nf-fa-terminal' />Snippets...
         </ContextMenuItem>
     </Show>
 
-    const HideEntry = (): JSX.Element => <Show when={ctrl.activeWorkspace}>
-        <ContextMenuItem onSelect={() => void ctrl.hideInActiveWorkspace()}>
+    const HideEntry = (): JSX.Element => <Show when={ctrl.workspaces.active()}>
+        <ContextMenuItem onSelect={() => void act.hideInWorkspace(ctrl)}>
             <MenuIcon class='nf-fa-eye_slash' />{t('Hide in this workspace')}
         </ContextMenuItem>
     </Show>
@@ -364,19 +364,19 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             void action()
         }
         return <>
-            <ContextMenuItem onSelect={run(() => ctrl.openRenameWorkspacePrompt())}>
+            <ContextMenuItem onSelect={run(() => act.openRenameWorkspace(ctrl))}>
                 <MenuIcon class='nf-fa-i_cursor' />{t('Rename...')}
             </ContextMenuItem>
-            <ContextMenuItem onSelect={run(() => ctrl.openIconPicker())}>
+            <ContextMenuItem onSelect={run(() => act.openIconPicker(ctrl))}>
                 <MenuIcon class='nf-fa-icons' />{t('Icon...')}
             </ContextMenuItem>
-            <ContextMenuItem onSelect={run(() => ctrl.openWorkspaceColorPicker())}>
+            <ContextMenuItem onSelect={run(() => ctrl.menu.mode.set('workspaceColor'))}>
                 <MenuIcon class='nf-fa-palette' />{t('Color...')}
             </ContextMenuItem>
-            <ContextMenuItem onSelect={run(() => ctrl.copyWorkspace())}>
+            <ContextMenuItem onSelect={run(() => act.copyWorkspace(ctrl))}>
                 <MenuIcon class='nf-fa-copy' />{t('Copy (JSON)')}
             </ContextMenuItem>
-            <ContextMenuItem variant='destructive' onSelect={run(() => ctrl.confirmDeleteWorkspacePrompt())}>
+            <ContextMenuItem variant='destructive' onSelect={run(() => ctrl.menu.mode.set('confirmDeleteWorkspace'))}>
                 <MenuIcon class='nf-fa-trash' />{t('Delete')}
             </ContextMenuItem>
         </>
@@ -385,7 +385,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     // Kobalte gives focus back to the bar as the menu closes, and focus leaving a popup an item just opened closes it
     const keepFocusForPopup = {
         onCloseAutoFocus: (e: Event) => {
-            if (!ctrl.isMenuMode) {
+            if (!ctrl.menu.is('menu')) {
                 e.preventDefault()
             }
         },
@@ -398,24 +398,26 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         return { x: Math.round(rect?.left ?? 0), y: Math.round(rect?.bottom ?? 0) }
     }
 
-    /** The form popup of the current mode, if any; they share one popover at contextMenuX/Y */
+    const is = (mode: MenuMode) => ctrl.menu.is(mode)
+
+    /** The form popup of the current mode, if any; they share one popover where the menu was */
     const popupTitle = (): string|null => {
-        if (ctrl.isRenameMode) {
+        if (is('rename')) {
             return t('Rename')
         }
-        if (ctrl.isCreateGroupMode) {
+        if (is('createGroup')) {
             return t('New folder')
         }
-        if (ctrl.isCreateProfileMode) {
+        if (is('createProfile')) {
             return t('New Profile')
         }
-        if (ctrl.isCreateWorkspaceMode) {
+        if (is('createWorkspace')) {
             return t('New workspace')
         }
-        if (ctrl.isRenameWorkspaceMode && ctrl.contextMenuWorkspace) {
+        if (is('renameWorkspace') && ctrl.menu.workspace()) {
             return t('Rename the workspace')
         }
-        if (ctrl.isWorkspaceColorMode && ctrl.contextMenuWorkspace) {
+        if (is('workspaceColor') && ctrl.menu.workspace()) {
             return t('Workspace color')
         }
         return null
@@ -424,7 +426,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     // Kept through the dialogs' closing animation, when the controller has already let go of the target
     let deletedProfileName = ''
     const profileToDelete = () => {
-        const profile = ctrl.isConfirmDeleteProfileMode ? ctrl.contextMenuProfile : null
+        const profile = is('confirmDeleteProfile') ? ctrl.menu.profile() : null
         if (profile) {
             deletedProfileName = profile.name ?? ''
         }
@@ -432,7 +434,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
     }
     let deletedWorkspaceName = ''
     const workspaceToDelete = () => {
-        const workspace = ctrl.isConfirmDeleteWorkspaceMode ? ctrl.contextMenuWorkspace : null
+        const workspace = is('confirmDeleteWorkspace') ? ctrl.menu.workspace() : null
         if (workspace) {
             deletedWorkspaceName = workspace.name
         }
@@ -478,11 +480,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
 
     // A drag past a block's minimum collapses it, and one out of collapsed opens it: follow either way
     const onLayoutCommit = (layout: number[]) => {
-        const shown = blockOrder.filter(id => ctrl.$quiet(() => blocks[id].shown()))
+        const shown = blockOrder.filter(id => untrack(() => blocks[id].shown()))
         const height = panelGroup?.clientHeight ?? 0
         shown.forEach((id, i) => {
             const collapsed = panels.isCollapsed(panelId(id))
-            if (collapsed !== ctrl.$quiet(() => blocks[id].collapsed())) {
+            if (collapsed !== untrack(() => blocks[id].collapsed())) {
                 blocks[id].toggle()
             }
             if (!collapsed && height && layout[i + 1] !== undefined) {
@@ -498,8 +500,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             return
         }
         const header = parseFloat(BLOCK_HEADER) * parseFloat(getComputedStyle(document.documentElement).fontSize)
-        const shown = blockOrder.filter(b => ctrl.$quiet(() => blocks[b].shown()))
-        const sizes = shown.map(b => ctrl.$quiet(() => blocks[b].collapsed()) ? header : savedSizes[b] ?? BLOCK_DEFAULT_PX)
+        const shown = blockOrder.filter(b => untrack(() => blocks[b].shown()))
+        const sizes = shown.map(b => untrack(() => blocks[b].collapsed()) ? header : savedSizes[b] ?? BLOCK_DEFAULT_PX)
         const tree = Math.max(0, height - sizes.reduce((a, b) => a + b, 0))
         panels.setLayout([tree, ...sizes].map(px => px / height * 100))
     }
@@ -526,7 +528,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <ResizablePanel
                 id={panelId(p.id)}
                 class='live-block'
-                defaultSize={ctrl.$quiet(() => blocks[p.id].collapsed()) ? BLOCK_HEADER : blockSize(p.id)}
+                defaultSize={untrack(() => blocks[p.id].collapsed()) ? BLOCK_HEADER : blockSize(p.id)}
                 minSize='4rem'
                 collapsible
                 collapsedSize={BLOCK_HEADER}
@@ -574,28 +576,28 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <Show when={ctrl.settings.showActiveToggle || (ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'tabs')}>
                 <div class='workspace-bar tw:flex tw:items-center tw:flex-wrap'>
                     <Show when={ctrl.settings.showActiveToggle}>
-                        <button type='button' class={['sidebar-plus-plain workspace-tab workspace-tab-active-only', { active: ctrl.activeOnly }]} aria-pressed={ctrl.activeOnly ? 'true' : 'false'} onClick={() => ctrl.toggleActiveOnly()} title={t('Only the profiles with an open tab')}>
+                        <button type='button' class={['sidebar-plus-plain workspace-tab workspace-tab-active-only', { active: ctrl.workspaces.activeOnly() }]} aria-pressed={ctrl.workspaces.activeOnly() ? 'true' : 'false'} onClick={() => ctrl.toggleActiveOnly()} title={t('Only the profiles with an open tab')}>
                             <div class='nf nf-fw nf-fa-plug tw:me-1' />
                             <span>{t('Active')}</span>
                         </button>
                     </Show>
                     <Show when={ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'tabs'}>
-                        <button type='button' class={['sidebar-plus-plain workspace-tab', { active: ctrl.activeWorkspaceId === 'all' }]} aria-pressed={ctrl.activeWorkspaceId === 'all' ? 'true' : 'false'} onClick={() => ctrl.selectWorkspace('all')}>{t('All')}</button>
-                        <For each={list(ctrl.workspaces)}>{ws =>
+                        <button type='button' class={['sidebar-plus-plain workspace-tab', { active: ctrl.workspaces.activeId() === 'all' }]} aria-pressed={ctrl.workspaces.activeId() === 'all' ? 'true' : 'false'} onClick={() => act.selectWorkspace(ctrl, 'all')}>{t('All')}</button>
+                        <For each={ctrl.workspaces.rows()} keyed={ws => ws.id}>{ws =>
                             <button
                                 type='button'
-                                class={['sidebar-plus-plain workspace-tab', { active: ctrl.activeWorkspaceId === ws.id }]}
-                                aria-pressed={ctrl.activeWorkspaceId === ws.id ? 'true' : 'false'}
-                                onClick={() => ctrl.selectWorkspace(ws.id)}
-                                onContextMenu={e => ctrl.onWorkspaceTabContextMenu(e, ws)}
-                                title={ctrl.w(ws).name}
+                                class={['sidebar-plus-plain workspace-tab', { active: ctrl.workspaces.activeId() === ws().id }]}
+                                aria-pressed={ctrl.workspaces.activeId() === ws().id ? 'true' : 'false'}
+                                onClick={() => act.selectWorkspace(ctrl, ws().id)}
+                                onContextMenu={e => act.openWorkspaceMenu(ctrl, e, ws())}
+                                title={ws().name}
                             >
-                                <Show when={ctrl.w(ws).icon}><ProfileIcon class='tw:me-1' icon={ws.icon} /></Show>
-                                <span>{ctrl.w(ws).name}</span>
-                                <Show when={ctrl.w(ws).color}><div class='workspace-color-dot' style={{ 'background-color': ws.color }} /></Show>
+                                <Show when={ws().icon}><ProfileIcon class='tw:me-1' icon={ws().icon} /></Show>
+                                <span>{ws().name}</span>
+                                <Show when={ws().color}><div class='workspace-color-dot' style={{ 'background-color': ws().color }} /></Show>
                             </button>
                         }</For>
-                        <button type='button' class='sidebar-plus-plain workspace-tab workspace-tab-add' onClick={e => ctrl.openCreateWorkspacePrompt(e)} title={t('New workspace')} aria-label={t('New workspace')}>
+                        <button type='button' class='sidebar-plus-plain workspace-tab workspace-tab-add' onClick={e => act.openCreateWorkspace(ctrl, e)} title={t('New workspace')} aria-label={t('New workspace')}>
                             <div class='nf nf-fw nf-fa-plus' />
                         </button>
                     </Show>
@@ -603,44 +605,44 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             </Show>
 
             <Show when={ctrl.settings.showWorkspaces && ctrl.settings.workspaceSelectorMode === 'dropdown'}>
-                <Dropdown open={ctrl.workspaceSwitcherOpen} onOpenChange={open => { ctrl.workspaceSwitcherOpen = open }}>
+                <Dropdown open={ctrl.menu.switcherOpen()} onOpenChange={open => ctrl.menu.switcherOpen.set(open)}>
                     <Dropdown.Toggle
                         class='sidebar-plus-plain workspace-bar-compact tw:flex tw:items-center'
                         ref={el => { switcherBar = el }}
-                        title={ctrl.activeWorkspace?.name ?? t('All')}
+                        title={ctrl.workspaces.active()?.name ?? t('All')}
                     >
-                        <Show when={ctrl.activeWorkspace?.icon}><ProfileIcon class='tw:me-1' icon={ctrl.activeWorkspace?.icon} /></Show>
-                        <span class='tw:me-auto no-wrap'>{ctrl.activeWorkspace?.name ?? t('All')}</span>
-                        <Show when={ctrl.activeWorkspace?.color}>
-                            <div class='workspace-color-dot' style={{ 'background-color': ctrl.activeWorkspace?.color }} />
+                        <Show when={ctrl.workspaces.active()?.icon}><ProfileIcon class='tw:me-1' icon={ctrl.workspaces.active()?.icon} /></Show>
+                        <span class='tw:me-auto no-wrap'>{ctrl.workspaces.active()?.name ?? t('All')}</span>
+                        <Show when={ctrl.workspaces.active()?.color}>
+                            <div class='workspace-color-dot' style={{ 'background-color': ctrl.workspaces.active()?.color }} />
                         </Show>
                         <div class='nf nf-fw nf-fa-chevron_down tw:ms-1' />
                     </Dropdown.Toggle>
                     <Dropdown.Menu class='workspace-switcher-menu' {...keepFocusForPopup}>
-                        <Dropdown.Item active={ctrl.activeWorkspaceId === 'all'} onSelect={() => ctrl.selectWorkspace('all')}>{t('All')}</Dropdown.Item>
-                        <For each={list(ctrl.workspaces)}>{ws =>
-                            <Dropdown.Item active={ctrl.activeWorkspaceId === ws.id} onSelect={() => ctrl.selectWorkspace(ws.id)} title={ctrl.w(ws).name} textValue={ws.name}>
-                                <Show when={ctrl.w(ws).icon}><ProfileIcon icon={ws.icon} /></Show>
-                                <span class='tw:me-auto no-wrap'>{ctrl.w(ws).name}</span>
-                                <Show when={ctrl.w(ws).color}><div class='workspace-color-dot' style={{ 'background-color': ws.color }} /></Show>
+                        <Dropdown.Item active={ctrl.workspaces.activeId() === 'all'} onSelect={() => act.selectWorkspace(ctrl, 'all')}>{t('All')}</Dropdown.Item>
+                        <For each={ctrl.workspaces.rows()} keyed={ws => ws.id}>{ws =>
+                            <Dropdown.Item active={ctrl.workspaces.activeId() === ws().id} onSelect={() => act.selectWorkspace(ctrl, ws().id)} title={ws().name} textValue={ws().name}>
+                                <Show when={ws().icon}><ProfileIcon icon={ws().icon} /></Show>
+                                <span class='tw:me-auto no-wrap'>{ws().name}</span>
+                                <Show when={ws().color}><div class='workspace-color-dot' style={{ 'background-color': ws().color }} /></Show>
                             </Dropdown.Item>
                         }</For>
                         <Dropdown.Divider />
-                        <Dropdown.Item onSelect={() => ctrl.openCreateWorkspaceFromSwitcher(switcherAnchor())}>
+                        <Dropdown.Item onSelect={() => act.openCreateWorkspace(ctrl, switcherAnchor())}>
                             <MenuIcon class='nf-fa-plus' />{t('New workspace...')}
                         </Dropdown.Item>
-                        <Show when={ctrl.workspaces.length}>
+                        <Show when={ctrl.workspaces.rows().length}>
                             <ContextMenuSub overlap gutter={4}>
                                 <ManageTrigger />
                                 <ContextMenuSubContent>
-                                    <For each={list(ctrl.workspaces)}>{ws =>
+                                    <For each={ctrl.workspaces.rows()} keyed={ws => ws.id}>{ws =>
                                         <ContextMenuSub overlap gutter={4}>
-                                            <ContextMenuSubTrigger textValue={ws.name}>
-                                                <Show when={ctrl.w(ws).icon} fallback={<MenuIcon class='nf-fa-layer_group' />}><ProfileIcon icon={ws.icon} /></Show>
-                                                <span class='tw:truncate'>{ctrl.w(ws).name}</span>
+                                            <ContextMenuSubTrigger textValue={ws().name}>
+                                                <Show when={ws().icon} fallback={<MenuIcon class='nf-fa-layer_group' />}><ProfileIcon icon={ws().icon} /></Show>
+                                                <span class='tw:truncate'>{ws().name}</span>
                                             </ContextMenuSubTrigger>
                                             <ContextMenuSubContent>
-                                                <WorkspaceActions target={() => ctrl.targetWorkspaceFromSwitcher(ws, switcherAnchor())} />
+                                                <WorkspaceActions target={() => act.targetWorkspace(ctrl, ws(), switcherAnchor())} />
                                             </ContextMenuSubContent>
                                         </ContextMenuSub>
                                     }</For>
@@ -654,28 +656,25 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             <Show when={ctrl.settings.showFilter}>
                 <div class='tw:flex tw:items-center tw:gap-1 tw:mb-1'>
                     <Input
-                        ref={el => ctrl.$quiet(() => { ctrl.filterInput = { nativeElement: el } })}
+                        ref={el => { ctrl.tree.filterInput = el }}
                         class={cn(SMALL_FIELD, 'sidebar-plus-filter')}
-                        value={ctrl.filter}
+                        value={ctrl.tree.filter()}
                         placeholder={t('Filter (Ctrl+F)')}
-                        onInput={e => {
-                            ctrl.filter = e.currentTarget.value
-                            void ctrl.onFilterChange()
-                        }}
+                        onInput={e => void ctrl.tree.setFilter(e.currentTarget.value)}
                         onKeyDown={e => {
-                            ctrl.onFilterKeydown(e)
+                            ctrl.tree.onFilterKeydown(e)
                             if (e.key === 'Escape') {
-                                ctrl.clearFilter()
+                                ctrl.tree.clearFilter()
                             }
                         }}
                     />
-                    <Show when={ctrl.activeWorkspace}>
-                        <Button variant='ghost' size='sm' class={cn('filter-bar-toggle', ctrl.showHiddenPanel && 'active')} onClick={() => { ctrl.showHiddenPanel = !ctrl.showHiddenPanel }} title={t('Hidden items in this workspace')}>
+                    <Show when={ctrl.workspaces.active()}>
+                        <Button variant='ghost' size='sm' class={cn('filter-bar-toggle', ctrl.workspaces.hiddenPanel() && 'active')} onClick={() => ctrl.workspaces.hiddenPanel.set(!ctrl.workspaces.hiddenPanel.peek())} title={t('Hidden items in this workspace')}>
                             <div class='nf nf-fw nf-fa-eye_slash' />
                         </Button>
                     </Show>
-                    <Button variant='ghost' size='sm' class='filter-bar-toggle' disabled={ctrl.filtering} onClick={() => ctrl.toggleCollapseAll()} title={ctrl.anyGroupExpanded ? t('Collapse all') : t('Expand all')}>
-                        <div class={['nf nf-fw ', ctrl.anyGroupExpanded ? 'nf-fa-down_left_and_up_right_to_center' : 'nf-fa-up_right_and_down_left_from_center']} />
+                    <Button variant='ghost' size='sm' class='filter-bar-toggle' disabled={ctrl.tree.filtering} onClick={() => ctrl.toggleCollapseAll()} title={ctrl.tree.anyGroupExpanded ? t('Collapse all') : t('Expand all')}>
+                        <div class={['nf nf-fw ', ctrl.tree.anyGroupExpanded ? 'nf-fa-down_left_and_up_right_to_center' : 'nf-fa-up_right_and_down_left_from_center']} />
                     </Button>
                     {collapseButton()}
                 </div>
@@ -718,33 +717,33 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 }}
             >
             <ResizablePanel id='sidebar-plus-panel-tree' class='tw:flex tw:flex-col' minSize='5rem'>
-            <Show when={ctrl.showHiddenPanel}>
+            <Show when={ctrl.workspaces.hiddenPanel()}>
                 <div class='hidden-items-panel'>
-                    <Show when={!ctrl.hiddenGroupsInWorkspace.length && !ctrl.hiddenProfilesInWorkspace.length}>
+                    <Show when={!ctrl.workspaces.hiddenGroups().length && !ctrl.workspaces.hiddenProfiles().length}>
                         <div class='tw:text-muted-foreground tw:text-sm'>{t('No hidden items in this workspace.')}</div>
                     </Show>
-                    <For each={ctrl.hiddenGroupsInWorkspace}>{g =>
+                    <For each={ctrl.workspaces.hiddenGroups()}>{g =>
                         <div class='hidden-item'>
                             <ProfileIcon class='tw:me-2' icon={icon(g)} color={g.color} />
                             <span class='tw:me-auto no-wrap'>{g.name || t('Ungrouped')}</span>
-                            <RowAction icon='nf-fa-eye' label={t('Show again')} onClick={() => void ctrl.restoreGroupInWorkspace(g)} />
+                            <RowAction icon='nf-fa-eye' label={t('Show again')} onClick={() => void ctrl.workspaces.restoreGroup(g)} />
                         </div>
                     }</For>
-                    <For each={ctrl.hiddenProfilesInWorkspace}>{p =>
+                    <For each={ctrl.workspaces.hiddenProfiles()}>{p =>
                         <div class='hidden-item'>
                             <ProfileIcon class='tw:me-2' icon={p.icon} color={p.color} />
                             <span class='tw:me-auto no-wrap'>{p.name}</span>
-                            <RowAction icon='nf-fa-eye' label={t('Show again')} onClick={() => void ctrl.restoreProfileInWorkspace(p)} />
+                            <RowAction icon='nf-fa-eye' label={t('Show again')} onClick={() => void ctrl.workspaces.restoreProfile(p)} />
                         </div>
                     }</For>
                 </div>
             </Show>
 
-            <Show when={!ctrl.showHiddenPanel}>
+            <Show when={!ctrl.workspaces.hiddenPanel()}>
                 <div
                     class='sidebar-plus-tree tw:h-full'
-                    ref={el => ctrl.$quiet(() => { ctrl.treeScroll = { nativeElement: el } })}
-                    onContextMenu={e => ctrl.onSidebarContextMenu(e)}
+                    ref={el => { ctrl.tree.scroller = el }}
+                    onContextMenu={e => act.openRootMenu(ctrl, e)}
                 >
                     <div
                         id='groups-root'
@@ -759,13 +758,13 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             onAction={onAction}
                             keepMounted
                         >
-                            <For each={list(ctrl.rootGroups as Group[])}>{group =>
+                            <For each={ctrl.rootGroups as Group[]}>{group =>
                                 <div class='root-group' ref={groupDraggable(group)}>
                                     <GroupNode group={group} depth={0} />
                                 </div>
                             }</For>
                         </Tree>
-                        <Show when={ctrl.narrowedToOpen && !ctrl.rootGroups.length}>
+                        <Show when={ctrl.workspaces.narrowedToOpen() && !ctrl.rootGroups.length}>
                             <div class='tw:text-muted-foreground tw:text-sm tw:px-2'>{t('No open session in this view.')}</div>
                         </Show>
                     </div>
@@ -791,7 +790,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                             </span>
                                         </button>
                                         <div class='actions'>
-                                            <RowAction icon='nf-md-power_plug_off' label={t('Disconnect')} onClick={e => void ctrl.disconnectTunnelSession(row.profileId, e)} />
+                                            <RowAction icon='nf-md-power_plug_off' label={t('Disconnect')} onClick={e => void act.disconnectTunnelSession(ctrl, row.profileId, e)} />
                                         </div>
                                     </div>
                                 }</For>
@@ -877,15 +876,15 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
 
         <div class={['grabber', { resizing: ctrl.layout.resizing() }]} onMouseDown={e => ctrl.layout.startResize(e)} />
 
-        <Show keyed when={ctrl.isMenuMode ? ctrl.contextMenuGroup : null}>{group =>
-            <PointContextMenu x={ctrl.contextMenuX} y={ctrl.contextMenuY} onClose={onMenuClose}>
+        <Show keyed when={is('menu') ? ctrl.menu.group() : null}>{group =>
+            <PointContextMenu x={ctrl.menu.x()} y={ctrl.menu.y()} onClose={onMenuClose}>
                 <MenuHeader name={group.name || t('Ungrouped')}><ProfileIcon icon={icon(group)} color={group.color} /></MenuHeader>
                 {/* Reduced menu for 'ungrouped': only "move the selection here" */}
                 <Show when={group.editable} fallback={<MoveSelectionHere group={group} />}>
-                    <Show when={ctrl.canMoveSelectionTo(group)}>
+                    <Show when={ctrl.drop.canMoveSelectionTo(group)}>
                         <MoveSelectionHere group={group} />
                     </Show>
-                    <ContextMenuItem onSelect={() => void ctrl.launchGroupSessions(group)}>
+                    <ContextMenuItem onSelect={() => void act.launchGroup(ctrl, group)}>
                         <MenuIcon class='nf-fa-play' />{t('Launch all sessions')}
                     </ContextMenuItem>
                     <NewEntries />
@@ -894,21 +893,21 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                         <ManageTrigger />
                         <ContextMenuSubContent>
                             <RenameAndIcon />
-                            <ContextMenuItem onSelect={() => void ctrl.openFolderTransfer('move')}>
+                            <ContextMenuItem onSelect={() => void openFolderTransfer(ctrl, 'move')}>
                                 <MenuIcon class='nf-fa-arrow_right' />{t('Move folder...')}
                             </ContextMenuItem>
-                            <ContextMenuItem onSelect={() => void ctrl.openFolderTransfer('copy')}>
+                            <ContextMenuItem onSelect={() => void openFolderTransfer(ctrl, 'copy')}>
                                 <MenuIcon class='nf-fa-copy' />{t('Copy folder...')}
                             </ContextMenuItem>
                             <Show when={ctrl.settings.showNotes}>
-                                <ContextMenuItem onSelect={() => void ctrl.openNoteModal()}>
+                                <ContextMenuItem onSelect={() => void act.openNoteModal(ctrl)}>
                                     <MenuIcon class='nf-fa-note_sticky' />
                                     {ctrl.annotations.hasNote(group.id) ? t('Edit the note...') : t('Add a note...')}
                                 </ContextMenuItem>
                             </Show>
-                            <ContextMenuItem onSelect={() => ctrl.toggleFavoriteGroupFromMenu(group)}>
-                                <MenuIcon class={ctrl.isFavoriteGroup(group) ? 'nf-fa-star' : 'nf-fa-star_o'} />
-                                {ctrl.isFavoriteGroup(group) ? t('Remove from favorites') : t('Add to favorites')}
+                            <ContextMenuItem onSelect={() => act.toggleFavoriteGroupFromMenu(ctrl, group)}>
+                                <MenuIcon class={ctrl.workspaces.isFavoriteGroup(group) ? 'nf-fa-star' : 'nf-fa-star_o'} />
+                                {ctrl.workspaces.isFavoriteGroup(group) ? t('Remove from favorites') : t('Add to favorites')}
                             </ContextMenuItem>
                         </ContextMenuSubContent>
                     </ContextMenuSub>
@@ -916,65 +915,65 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                         <MoreTrigger />
                         <ContextMenuSubContent>
                             <SnippetsEntry />
-                            <ContextMenuItem onSelect={() => void ctrl.copyGroupStructure('secrets')}>
+                            <ContextMenuItem onSelect={() => void copyGroupStructure(ctrl, 'secrets')}>
                                 <MenuIcon class='nf-fa-copy' />{t('Copy the structure (JSON)')}
                             </ContextMenuItem>
-                            <ContextMenuItem onSelect={() => void ctrl.copyGroupStructure('credentials')}>
+                            <ContextMenuItem onSelect={() => void copyGroupStructure(ctrl, 'credentials')}>
                                 <MenuIcon class='nf-fa-user_shield' />{t('Copy without credentials')}
                             </ContextMenuItem>
                             <HideEntry />
                         </ContextMenuSubContent>
                     </ContextMenuSub>
                     <ContextMenuSeparator />
-                    <ContextMenuItem variant='destructive' onSelect={() => void ctrl.deleteGroup(group)}>
+                    <ContextMenuItem variant='destructive' onSelect={() => void act.deleteGroup(ctrl, group)}>
                         <MenuIcon class='nf-fa-trash' />{t('Delete')}
                     </ContextMenuItem>
                 </Show>
             </PointContextMenu>
         }</Show>
 
-        <Show when={ctrl.contextMenuRoot && ctrl.isMenuMode}>
-            <PointContextMenu x={ctrl.contextMenuX} y={ctrl.contextMenuY} onClose={onMenuClose}>
+        <Show when={ctrl.menu.root() && is('menu')}>
+            <PointContextMenu x={ctrl.menu.x()} y={ctrl.menu.y()} onClose={onMenuClose}>
                 <NewEntries />
-                <ContextMenuItem onSelect={() => void ctrl.pasteGroup()}>
+                <ContextMenuItem onSelect={() => void pasteGroup(ctrl)}>
                     <MenuIcon class='nf-fa-paste' />{t('Paste the folder')}
                 </ContextMenuItem>
-                <Show when={!ctrl.filtering}>
+                <Show when={!ctrl.tree.filtering}>
                     <ContextMenuSeparator />
                     <ContextMenuItem onSelect={() => ctrl.toggleCollapseAllFromMenu()}>
-                        <MenuIcon class={ctrl.anyGroupExpanded ? 'nf-fa-down_left_and_up_right_to_center' : 'nf-fa-up_right_and_down_left_from_center'} />
-                        {ctrl.anyGroupExpanded ? t('Collapse all') : t('Expand all')}
+                        <MenuIcon class={ctrl.tree.anyGroupExpanded ? 'nf-fa-down_left_and_up_right_to_center' : 'nf-fa-up_right_and_down_left_from_center'} />
+                        {ctrl.tree.anyGroupExpanded ? t('Collapse all') : t('Expand all')}
                     </ContextMenuItem>
                 </Show>
             </PointContextMenu>
         </Show>
 
-        <Show keyed when={ctrl.isMenuMode ? ctrl.contextMenuProfile : null}>{profile =>
-            <PointContextMenu x={ctrl.contextMenuX} y={ctrl.contextMenuY} onClose={onMenuClose}>
+        <Show keyed when={is('menu') ? ctrl.menu.profile() : null}>{profile =>
+            <PointContextMenu x={ctrl.menu.x()} y={ctrl.menu.y()} onClose={onMenuClose}>
                 <MenuHeader name={profile.name ?? ''}><ProfileIcon icon={profile.icon} color={profile.color} /></MenuHeader>
-                <Show when={ctrl.canLaunchSelection}>
-                    <ContextMenuItem onSelect={() => void ctrl.launchSelectedProfiles()}>
+                <Show when={act.canLaunchSelection(ctrl)}>
+                    <ContextMenuItem onSelect={() => void act.launchSelection(ctrl)}>
                         <MenuIcon class='nf-fa-play' />
                         {t('Open selected ({count})', { count: ctrl.selection.size })}
                     </ContextMenuItem>
                 </Show>
-                <ContextMenuItem onSelect={() => void ctrl.launchProfileFromMenu(profile)}>
+                <ContextMenuItem onSelect={() => void act.launchFromMenu(ctrl, profile)}>
                     <MenuIcon class='nf-fa-play' />{t('Launch the session')}
                 </ContextMenuItem>
-                <Show when={ctrl.contextMenuOpenTab}>
-                    <ContextMenuItem onSelect={() => ctrl.goToOpenTab()}>
+                <Show when={act.openTab(ctrl)}>
+                    <ContextMenuItem onSelect={() => act.goToOpenTab(ctrl)}>
                         <MenuIcon class='nf-fa-arrow_up_right_from_square' />{t('Go to open tab')}
                     </ContextMenuItem>
                 </Show>
-                <Show when={ctrl.contextMenuTunnelSession}>
-                    <ContextMenuItem onSelect={() => void ctrl.disconnectTunnelSession(profile.id)}>
+                <Show when={act.hasTunnelSession(ctrl)}>
+                    <ContextMenuItem onSelect={() => void act.disconnectTunnelSession(ctrl, profile.id)}>
                         <MenuIcon class='nf-md-power_plug_off' />{t('Disconnect')}
                     </ContextMenuItem>
                 </Show>
-                <ContextMenuItem onSelect={() => void ctrl.editProfile(profile)}>
+                <ContextMenuItem onSelect={() => void act.editProfile(ctrl, profile)}>
                     <MenuIcon class='nf-fa-pen' />{t('Edit...')}
                 </ContextMenuItem>
-                <ContextMenuItem onSelect={() => void ctrl.duplicateProfile(profile)}>
+                <ContextMenuItem onSelect={() => void act.duplicateProfile(ctrl, profile)}>
                     <MenuIcon class='nf-fa-copy' />{t('Duplicate')}
                 </ContextMenuItem>
                 <ContextMenuSeparator />
@@ -983,20 +982,20 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     <ContextMenuSubContent>
                         <RenameAndIcon />
                         <Show when={ctrl.settings.showNotes}>
-                            <ContextMenuItem onSelect={() => void ctrl.openNoteModal()}>
+                            <ContextMenuItem onSelect={() => void act.openNoteModal(ctrl)}>
                                 <MenuIcon class='nf-fa-note_sticky' />
                                 {ctrl.annotations.hasNote(profile.id) ? t('Edit the note...') : t('Add a note...')}
                             </ContextMenuItem>
                         </Show>
                         <Show when={ctrl.settings.showTags}>
-                            <ContextMenuItem onSelect={() => void ctrl.openTagsModal()}>
+                            <ContextMenuItem onSelect={() => void act.openTagsModal(ctrl)}>
                                 <MenuIcon class='nf-fa-tags' />
                                 {ctrl.annotations.hasTags(profile.id) ? t('Edit the tags...') : t('Add tags...')}
                             </ContextMenuItem>
                         </Show>
-                        <ContextMenuItem onSelect={() => ctrl.toggleFavoriteFromMenu(profile)}>
-                            <MenuIcon class={ctrl.isFavorite(profile) ? 'nf-fa-star' : 'nf-fa-star_o'} />
-                            {ctrl.isFavorite(profile) ? t('Remove from favorites') : t('Add to favorites')}
+                        <ContextMenuItem onSelect={() => act.toggleFavoriteFromMenu(ctrl, profile)}>
+                            <MenuIcon class={ctrl.workspaces.isFavorite(profile) ? 'nf-fa-star' : 'nf-fa-star_o'} />
+                            {ctrl.workspaces.isFavorite(profile) ? t('Remove from favorites') : t('Add to favorites')}
                         </ContextMenuItem>
                     </ContextMenuSubContent>
                 </ContextMenuSub>
@@ -1004,8 +1003,8 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     <MoreTrigger />
                     <ContextMenuSubContent>
                         <SnippetsEntry />
-                        <Show when={ctrl.isSshProfileMenu}>
-                            <ContextMenuItem onSelect={() => void ctrl.openProfileTunnels()}>
+                        <Show when={act.isSshProfileMenu(ctrl)}>
+                            <ContextMenuItem onSelect={() => void act.openProfileTunnels(ctrl)}>
                                 <MenuIcon class='nf-fa-link' />{t('Profile tunnels...')}
                             </ContextMenuItem>
                         </Show>
@@ -1013,14 +1012,14 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     </ContextMenuSubContent>
                 </ContextMenuSub>
                 <ContextMenuSeparator />
-                <ContextMenuItem variant='destructive' onSelect={() => ctrl.confirmDeleteProfile()}>
+                <ContextMenuItem variant='destructive' onSelect={() => ctrl.menu.mode.set('confirmDeleteProfile')}>
                     <MenuIcon class='nf-fa-trash' />{t('Delete')}
                 </ContextMenuItem>
             </PointContextMenu>
         }</Show>
 
-        <Show keyed when={ctrl.isWorkspaceMenuMode ? ctrl.contextMenuWorkspace : null}>{ws =>
-            <PointContextMenu x={ctrl.contextMenuX} y={ctrl.contextMenuY} onClose={onMenuClose}>
+        <Show keyed when={is('workspaceMenu') ? ctrl.menu.workspace() : null}>{ws =>
+            <PointContextMenu x={ctrl.menu.x()} y={ctrl.menu.y()} onClose={onMenuClose}>
                 <MenuHeader name={ws.name} />
                 <WorkspaceActions />
             </PointContextMenu>
@@ -1029,66 +1028,66 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         <PointPopover
             open={popupTitle() !== null}
             // read again on every position check, outside any tracking scope
-            x={untrack(() => ctrl.contextMenuX)}
-            y={untrack(() => ctrl.contextMenuY)}
+            x={ctrl.menu.x.peek()}
+            y={ctrl.menu.y.peek()}
             title={popupTitle() ?? ''}
             class='sidebar-plus-popup tw:w-64'
-            onClose={() => ctrl.closeContextMenu()}
+            onClose={() => ctrl.menu.close()}
         >
             <Switch>
-                <Match when={ctrl.isRenameMode}>
-                    <Input class={SMALL_FIELD} value={ctrl.renameValue}
-                        onInput={e => { ctrl.renameValue = e.currentTarget.value }}
-                        onKeyDown={e => enter(e, () => void ctrl.confirmRename(), () => ctrl.closeContextMenu())} />
-                    <Button size='sm' class='tw:mt-2' onClick={() => void ctrl.confirmRename()}>{t('Rename')}</Button>
+                <Match when={is('rename')}>
+                    <Input class={SMALL_FIELD} value={ctrl.menu.input()}
+                        onInput={e => ctrl.menu.input.set(e.currentTarget.value)}
+                        onKeyDown={e => enter(e, () => void act.confirmRename(ctrl), () => ctrl.menu.close())} />
+                    <Button size='sm' class='tw:mt-2' onClick={() => void act.confirmRename(ctrl)}>{t('Rename')}</Button>
                 </Match>
-                <Match when={ctrl.isCreateGroupMode}>
-                    <Input class={SMALL_FIELD} value={ctrl.newGroupName} placeholder={t('Folder name')}
-                        onInput={e => { ctrl.newGroupName = e.currentTarget.value }}
-                        onKeyDown={e => enter(e, () => void ctrl.createGroup())} />
-                    <Button size='sm' class='tw:mt-2' onClick={() => void ctrl.createGroup()}>{t('Create')}</Button>
+                <Match when={is('createGroup')}>
+                    <Input class={SMALL_FIELD} value={ctrl.menu.input()} placeholder={t('Folder name')}
+                        onInput={e => ctrl.menu.input.set(e.currentTarget.value)}
+                        onKeyDown={e => enter(e, () => void act.createGroup(ctrl))} />
+                    <Button size='sm' class='tw:mt-2' onClick={() => void act.createGroup(ctrl)}>{t('Create')}</Button>
                 </Match>
-                <Match when={ctrl.isCreateProfileMode}>
+                <Match when={is('createProfile')}>
                     <div class='create-profile-list'>
-                        <For each={ctrl.profileTemplates}>{e => <TemplateItem entry={e} />}</For>
-                        <Show when={ctrl.builtinProfileTemplates.length}>
-                            <Collapsible open={ctrl.builtinTemplatesExpanded} onOpenChange={open => { ctrl.builtinTemplatesExpanded = open }}>
+                        <For each={ctrl.menu.templates()}>{e => <TemplateItem entry={e} />}</For>
+                        <Show when={ctrl.menu.builtinTemplates().length}>
+                            <Collapsible open={ctrl.menu.builtinTemplatesExpanded()} onOpenChange={open => ctrl.menu.builtinTemplatesExpanded.set(open)}>
                                 <CollapsibleTrigger class='create-profile-item'>
                                     <i class='nf nf-fw nf-fa-terminal tw:me-2' />
                                     <span class='tw:flex-1 tw:text-start'>{t('Local session')}</span>
                                     <CollapsibleChevron />
                                 </CollapsibleTrigger>
                                 <CollapsibleContent class='create-profile-sublist'>
-                                    <For each={ctrl.builtinProfileTemplates}>{e => <TemplateItem entry={e} />}</For>
+                                    <For each={ctrl.menu.builtinTemplates()}>{e => <TemplateItem entry={e} />}</For>
                                 </CollapsibleContent>
                             </Collapsible>
                         </Show>
                     </div>
                 </Match>
-                <Match when={ctrl.isCreateWorkspaceMode}>
-                    <Input class={SMALL_FIELD} value={ctrl.newWorkspaceName} placeholder={t('Workspace name')}
-                        onInput={e => { ctrl.newWorkspaceName = e.currentTarget.value }}
-                        onKeyDown={e => enter(e, () => void ctrl.createWorkspace())} />
+                <Match when={is('createWorkspace')}>
+                    <Input class={SMALL_FIELD} value={ctrl.menu.input()} placeholder={t('Workspace name')}
+                        onInput={e => ctrl.menu.input.set(e.currentTarget.value)}
+                        onKeyDown={e => enter(e, () => void act.createWorkspace(ctrl))} />
                     <div class='tw:mt-2 tw:flex tw:flex-wrap tw:gap-1'>
-                        <Button size='sm' onClick={() => void ctrl.createWorkspace()}>{t('Create')}</Button>
-                        <Button variant='secondary' size='sm' onClick={() => void ctrl.importWorkspaceFromClipboard()}>{t('Import from the clipboard')}</Button>
+                        <Button size='sm' onClick={() => void act.createWorkspace(ctrl)}>{t('Create')}</Button>
+                        <Button variant='secondary' size='sm' onClick={() => void act.importWorkspace(ctrl)}>{t('Import from the clipboard')}</Button>
                     </div>
                 </Match>
-                <Match when={ctrl.isRenameWorkspaceMode && ctrl.contextMenuWorkspace}>
-                    <Input class={SMALL_FIELD} value={ctrl.renameWorkspaceValue}
-                        onInput={e => { ctrl.renameWorkspaceValue = e.currentTarget.value }}
-                        onKeyDown={e => enter(e, () => void ctrl.confirmRenameWorkspace(), () => ctrl.closeContextMenu())} />
-                    <Button size='sm' class='tw:mt-2' onClick={() => void ctrl.confirmRenameWorkspace()}>{t('Rename')}</Button>
+                <Match when={is('renameWorkspace') && ctrl.menu.workspace()}>
+                    <Input class={SMALL_FIELD} value={ctrl.menu.input()}
+                        onInput={e => ctrl.menu.input.set(e.currentTarget.value)}
+                        onKeyDown={e => enter(e, () => void act.renameWorkspace(ctrl), () => ctrl.menu.close())} />
+                    <Button size='sm' class='tw:mt-2' onClick={() => void act.renameWorkspace(ctrl)}>{t('Rename')}</Button>
                 </Match>
-                <Match when={ctrl.isWorkspaceColorMode ? ctrl.contextMenuWorkspace : null}>{ws => <>
+                <Match when={is('workspaceColor') ? ctrl.menu.workspace() : null}>{ws => <>
                     <div class='color-picker-grid'>
-                        <For each={ctrl.workspaceColors}>{c =>
+                        <For each={ctrl.workspaces.colors()}>{c =>
                             <button type='button' class={['color-picker-item', { active: ws().color === c.value }]} style={{ 'background-color': c.value }}
-                                aria-pressed={ws().color === c.value ? 'true' : 'false'} onClick={() => void ctrl.applyWorkspaceColor(c.value)} title={c.name} aria-label={c.name} />
+                                aria-pressed={ws().color === c.value ? 'true' : 'false'} onClick={() => void act.setWorkspaceColor(ctrl, c.value)} title={c.name} aria-label={c.name} />
                         }</For>
                     </div>
                     <Show when={ws().color}>
-                        <Button variant='ghost' size='sm' onClick={() => void ctrl.clearWorkspaceColor()}>{t('Remove the color')}</Button>
+                        <Button variant='ghost' size='sm' onClick={() => void act.setWorkspaceColor(ctrl, null)}>{t('Remove the color')}</Button>
                     </Show>
                 </>}</Match>
             </Switch>
@@ -1096,25 +1095,25 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
 
         <ConfirmDialog
             open={!!profileToDelete()}
-            onClose={() => ctrl.closeContextMenu()}
+            onClose={() => ctrl.menu.close()}
             destructive
             title={t('Delete the profile')}
             description={(profileToDelete(), t('Delete "{name}"? This action is irreversible.', { name: deletedProfileName }))}
             confirmLabel={t('Delete')}
             onConfirm={() => {
-                const profile = ctrl.contextMenuProfile
-                return profile ? ctrl.deleteProfile(profile) : undefined
+                const profile = ctrl.menu.profile.peek()
+                return profile ? act.deleteProfile(ctrl, profile) : undefined
             }}
         />
 
         <ConfirmDialog
             open={!!workspaceToDelete()}
-            onClose={() => ctrl.closeContextMenu()}
+            onClose={() => ctrl.menu.close()}
             destructive
             title={t('Delete the workspace')}
             description={(workspaceToDelete(), t('Delete "{name}"? Hidden profiles and folders become visible everywhere else. This action is irreversible.', { name: deletedWorkspaceName }))}
             confirmLabel={t('Delete')}
-            onConfirm={() => ctrl.deleteWorkspace()}
+            onConfirm={() => act.deleteWorkspace(ctrl)}
         />
     </div>
     </>

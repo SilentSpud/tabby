@@ -355,10 +355,15 @@ describe('live status poll', () => {
     it('leaves the sidebar alone on a tick that finds nothing new', async () => {
         const { ctrl } = setup()
         await ready()
-        const bump = vi.spyOn(ctrl().$version, 'bump')
+        const statuses = ctrl().sessions.profileStatuses.peek()
+        const changes: MutationRecord[] = []
+        const observer = new MutationObserver(records => changes.push(...records))
+        observer.observe(document.querySelector('.sidebar-plus-tree-host')!, { subtree: true, childList: true, attributes: true, characterData: true })
         // Past the first 2s tick
         await settle(2100)
-        expect(bump).not.toHaveBeenCalled()
+        observer.disconnect()
+        expect(changes).toEqual([])
+        expect(ctrl().sessions.profileStatuses.peek()).toBe(statuses)
     })
 })
 
@@ -389,8 +394,8 @@ describe('context menus', () => {
         click(menuItem('Rename...')!)
         await ready()
         expect(menu()).toBeNull()
-        expect(ctrl().isRenameMode).toBe(true)
-        expect(ctrl().contextMenuProfile?.id).toBe('p-web')
+        expect(ctrl().menu.is('rename')).toBe(true)
+        expect(ctrl().menu.profile()?.id).toBe('p-web')
         expect(document.querySelector<HTMLInputElement>('.sidebar-plus-popup input')?.value).toBe('web-1')
     })
 
@@ -411,7 +416,7 @@ describe('context menus', () => {
         confirm.click()
         await ready()
         expect(profiles.deleteProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-db' }))
-        expect(ctrl().isConfirmDeleteProfileMode).toBe(false)
+        expect(ctrl().menu.is('confirmDeleteProfile')).toBe(false)
     })
 
     it('the workspace switcher selects a workspace and manages one through a submenu', async () => {
@@ -428,7 +433,7 @@ describe('context menus', () => {
         const item = (text: string) => [...document.querySelectorAll<HTMLElement>('.workspace-switcher-menu [role=menuitem]')].find(x => x.textContent?.trim() === text)
         click(item('Beta')!)
         await ready()
-        expect(ctrl().activeWorkspaceId).toBe('ws-b')
+        expect(ctrl().workspaces.activeId()).toBe('ws-b')
         expect(document.querySelector('.workspace-switcher-menu')).toBeNull()
 
         click(bar)
@@ -439,8 +444,8 @@ describe('context menus', () => {
         await ready()
         click(menuItem('Rename...')!)
         await ready()
-        expect(ctrl().isRenameWorkspaceMode).toBe(true)
-        expect(ctrl().contextMenuWorkspace?.id).toBe('ws-a')
+        expect(ctrl().menu.is('renameWorkspace')).toBe(true)
+        expect(ctrl().menu.workspace()?.id).toBe('ws-a')
         expect(document.querySelector<HTMLInputElement>('.sidebar-plus-popup input')?.value).toBe('Alpha')
     })
 
@@ -453,7 +458,7 @@ describe('context menus', () => {
         await ready()
         expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-db' }))
         expect(menu()).toBeNull()
-        expect(ctrl().contextMenuProfile).toBeNull()
+        expect(ctrl().menu.profile()).toBeNull()
     })
 
     it('the empty space menu offers creation, Escape closes it', async () => {
@@ -468,7 +473,7 @@ describe('context menus', () => {
         menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
         await ready()
         expect(menu()).toBeNull()
-        expect(ctrl().contextMenuRoot).toBe(false)
+        expect(ctrl().menu.root()).toBe(false)
     })
 })
 

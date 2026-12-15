@@ -46,7 +46,6 @@ export interface ActiveSessionsOptions {
     openTunnels: (profile: PartialProfile<Profile>) => void
     /** The set of profiles with an open tab changed (not on a session merely dropping) */
     openProfilesChanged: () => void
-    tabsChanged: () => void
 }
 
 /**
@@ -136,7 +135,6 @@ export class ActiveSessionsModel {
                 this.refresh()
                 if (!tick) {
                     this.tabs.set(0)
-                    this.options.tabsChanged()
                 }
             }),
             // Back on screen: catch up, the poll skipped its work meanwhile
@@ -536,8 +534,8 @@ export class ActiveSessionsModel {
         }
         this.uptimes.set(uptimes)
 
-        // The service decides which sessions are due a probe; it re-renders itself when one answers
-        this.ping.$quiet(() => this.ping.poll(sessions.map(session => session.tab)))
+        // The service decides which sessions are due a probe
+        this.ping.poll(sessions.map(session => session.tab))
     }
 
     /** The pane the user is looking at: `app.activeTab` is the split, not the session inside it */

@@ -15,9 +15,8 @@ import { ConfirmModal } from './confirmModal.component'
  * over the row's bottom edge, so the rows did not grow.
  *
  * Hidden entirely when there is nothing to show, like the active sessions and
- * tunnels blocks above it. Entries are plain objects the registry mutates on
- * its tick; the registry is a ReactiveController, so every read below goes
- * through it (`transfers.w(entry)`) to follow those changes.
+ * tunnels blocks above it. The registry replaces an entry whose figures
+ * moved, so a row is keyed by the entry's id and reads it as an accessor.
  */
 // Shared with the sidebar, whose resizable panel collapses along with the list
 const [transfersCollapsed, setCollapsedSignal] = createSignal(window.localStorage.sidebarPlusTransfersCollapsed === 'true')
@@ -107,8 +106,7 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                 </div>
                 <Show when={!collapsed()}>
                     <div class='transfers-list live-block-list'>
-                        <For each={transfers.entries}>{entry => {
-                            const e = () => transfers.w(entry)
+                        <For each={transfers.entries} keyed={entry => entry.id}>{e => {
                             return <div
                                 class={['transfer-row', {
                                     'transfer-done': e().state === 'done',
@@ -133,7 +131,7 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                                 </Show>
                                 <span class='transfer-time' title={t('Elapsed time')}>{e().elapsedLabel}</span>
                                 <Show when={e().state === 'cancelled' && e().transfer.resume}>
-                                    <Button variant='ghost' size='icon-sm' class='transfer-resume' onClick={ev => resume(entry, ev)} title={t('Resume this download')} aria-label={t('Resume this download')}>
+                                    <Button variant='ghost' size='icon-sm' class='transfer-resume' onClick={ev => resume(e(), ev)} title={t('Resume this download')} aria-label={t('Resume this download')}>
                                         <div class='nf nf-fw nf-fa-rotate_right' />
                                     </Button>
                                 </Show>
@@ -141,7 +139,7 @@ export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JS
                                     variant='ghost'
                                     size='icon-sm'
                                     class='transfer-remove'
-                                    onClick={ev => void remove(entry, ev)}
+                                    onClick={ev => void remove(e(), ev)}
                                     title={e().state === 'active' ? t('Cancel this transfer and remove it') : t('Remove from the list')}
                                     aria-label={e().state === 'active' ? t('Cancel this transfer and remove it') : t('Remove from the list')}
                                 >

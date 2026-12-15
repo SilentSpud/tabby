@@ -1,17 +1,14 @@
 import { filesize } from 'filesize'
 import { Injectable, ConfigService, FileDownload, FileTransfer, PlatformService, TranslateService } from 'tabby-core'
-import { ReactiveController } from './reactive'
-import { changeZone } from './zone'
+import { field } from './components/tree/state'
 
 export type TransferDirection = 'up'|'down'
 export type TransferState = 'active'|'done'|'cancelled'
 
 /**
- * One line of the panel.
- *
- * Every displayed value is a plain field, refreshed on a tick — never a call
- * into the transfer from the template. A getter there would be re-evaluated on
- * every change detection pass, and Tabby runs a great many of them.
+ * One line of the panel, replaced rather than changed: a tick that moves a
+ * figure publishes a new object, which re-renders that line alone. Every
+ * shown value is computed on the tick, never read off the transfer by the view.
  */
 export interface TransferEntry {
     id: number
@@ -88,23 +85,17 @@ function formatDuration (totalSeconds: number): string {
  * localStorage.
  */
 @Injectable({ providedIn: 'root' })
-export class SidebarPlusTransfersService extends ReactiveController {
-    entries: TransferEntry[] = []
-    /** What the header badge shows — a field, not a getter, for the reason given above. */
-    summary = ''
-    /** The full breakdown, on hover: the badge itself only has room for what matters now. */
-    summaryTitle = ''
+export class SidebarPlusTransfersService {
+    private readonly list = field<readonly TransferEntry[]>([])
+    private readonly badge = field({ summary: '', title: '' }, (a, b) => a.summary === b.summary && a.title === b.title)
     private counter = 0
     private timer: ReturnType<typeof setInterval>|null = null
-
-    private zone = changeZone(() => this.$changed())
 
     constructor (
         platform: PlatformService,
         private config: ConfigService,
         private translate: TranslateService,
     ) {
-        super()
         platform.fileTransferStarted$.subscribe(transfer => this.track(transfer))
     }
 
@@ -117,8 +108,22 @@ export class SidebarPlusTransfersService extends ReactiveController {
         return this.config.store.sidebarPlus?.showTransfers ?? true
     }
 
+    get entries (): readonly TransferEntry[] {
+        return this.list()
+    }
+
+    /** What the header badge shows */
+    get summary (): string {
+        return this.badge().summary
+    }
+
+    /** The full breakdown, on hover: the badge itself only has room for what matters now. */
+    get summaryTitle (): string {
+        return this.badge().title
+    }
+
     get activeCount (): number {
-        return this.entries.filter(entry => entry.state === 'active').length
+        return this.list().filter(entry => entry.state === 'active').length
     }
 
     /**
@@ -134,33 +139,30 @@ export class SidebarPlusTransfersService extends ReactiveController {
         if (!this.enabled) {
             return
         }
-        this.zone.run(() => {
-            const size = transfer.getSize()
-            const now = Date.now()
-            const direction: TransferDirection = transfer instanceof FileDownload ? 'down' : 'up'
-            const entry: TransferEntry = {
-                id: this.counter++,
-                transfer,
-                direction,
-                name: transfer.getName(),
-                size,
-                percent: 0,
-                speed: 0,
-                state: 'active',
-                sizeLabel: size > 0 ? String(filesize(size)) : '',
-                speedLabel: '',
-                elapsedLabel: formatDuration(0),
-                etaLabel: '',
-                startedAtMs: now,
-                // A resumed download starts with the bytes the interrupted one wrote
-                lastBytes: transfer.getCompletedBytes(),
-                lastTickAt: now,
-                icon: iconFor(direction, 'active'),
-            }
-            this.entries.unshift(entry)
-            this.refreshSummary()
-            this.startTicking()
-        })
+        const size = transfer.getSize()
+        const now = Date.now()
+        const direction: TransferDirection = transfer instanceof FileDownload ? 'down' : 'up'
+        const entry: TransferEntry = {
+            id: this.counter++,
+            transfer,
+            direction,
+            name: transfer.getName(),
+            size,
+            percent: 0,
+            speed: 0,
+            state: 'active',
+            sizeLabel: size > 0 ? String(filesize(size)) : '',
+            speedLabel: '',
+            elapsedLabel: formatDuration(0),
+            etaLabel: '',
+            startedAtMs: now,
+            // A resumed download starts with the bytes the interrupted one wrote
+            lastBytes: transfer.getCompletedBytes(),
+            lastTickAt: now,
+            icon: iconFor(direction, 'active'),
+        }
+        this.publish([entry, ...this.list.peek()])
+        this.startTicking()
     }
 
     /**
@@ -171,13 +173,14 @@ export class SidebarPlusTransfersService extends ReactiveController {
      * worth acting on — something still in flight — and falls back to the plain
      * total when everything is over, the breakdown moving to the tooltip.
      */
-    private refreshSummary (): void {
-        const active = this.activeCount
-        const done = this.entries.filter(entry => entry.state === 'done').length
-        const cancelled = this.entries.filter(entry => entry.state === 'cancelled').length
-        this.summary = active > 0
+    private publish (entries: readonly TransferEntry[]): void {
+        this.list.set(entries)
+        const active = entries.filter(entry => entry.state === 'active').length
+        const done = entries.filter(entry => entry.state === 'done').length
+        const cancelled = entries.filter(entry => entry.state === 'cancelled').length
+        const summary = active > 0
             ? this.translate.instant('{count} running', { count: active })
-            : String(this.entries.length)
+            : String(entries.length)
         const parts: string[] = []
         if (active > 0) {
             parts.push(this.translate.instant('{count} running', { count: active }))
@@ -188,7 +191,7 @@ export class SidebarPlusTransfersService extends ReactiveController {
         if (cancelled > 0) {
             parts.push(this.translate.instant('{count, plural, one {# cancelled} other {# cancelled}}', { count: cancelled }))
         }
-        this.summaryTitle = parts.join(', ')
+        this.badge.set({ summary, title: parts.join(', ') })
     }
 
     /**
@@ -208,13 +211,14 @@ export class SidebarPlusTransfersService extends ReactiveController {
     private tick (): void {
         let stillRunning = false
         const now = Date.now()
-        for (const entry of this.entries) {
-            if (entry.state !== 'active') {
-                continue
+        this.publish(this.list.peek().map(current => {
+            if (current.state !== 'active') {
+                return current
             }
+            const entry = { ...current }
             if (entry.transfer.isCancelled()) {
                 this.finish(entry, 'cancelled', now)
-                continue
+                return entry
             }
             const completed = entry.transfer.getCompletedBytes()
             entry.percent = entry.size > 0 ? Math.min(100, Math.round(completed / entry.size * 100)) : 0
@@ -225,11 +229,11 @@ export class SidebarPlusTransfersService extends ReactiveController {
             if (entry.transfer.isComplete() || (entry.size > 0 && completed >= entry.size)) {
                 entry.percent = 100
                 this.finish(entry, 'done', now)
-                continue
+                return entry
             }
             stillRunning = true
-        }
-        this.refreshSummary()
+            return entry
+        }))
         if (!stillRunning) {
             this.stopTicking()
         }
@@ -292,22 +296,20 @@ export class SidebarPlusTransfersService extends ReactiveController {
         if (entry.state === 'active') {
             entry.transfer.cancel()
         }
-        this.entries = this.entries.filter(candidate => candidate !== entry)
-        this.refreshSummary()
-        if (!this.activeCount) {
+        this.publish(this.list.peek().filter(candidate => candidate.id !== entry.id))
+        if (!this.list.peek().some(candidate => candidate.state === 'active')) {
             this.stopTicking()
         }
     }
 
     /** Clears the list. Live transfers are cancelled — the caller asks first. */
     clear (): void {
-        for (const entry of this.entries) {
+        for (const entry of this.list.peek()) {
             if (entry.state === 'active') {
                 entry.transfer.cancel()
             }
         }
-        this.entries = []
-        this.refreshSummary()
+        this.publish([])
         this.stopTicking()
     }
 }

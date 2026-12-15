@@ -36,10 +36,10 @@ function setup (tabs: any[] = [], blocks: Partial<Record<'showActiveSessions'|'s
         activeTabChange$: new Subject<void>(),
     }
     const visibility = { hidden: false, changed: new Subject<boolean>() }
-    const ping = { intervalMs: 0, poll: vi.fn(), state: () => 'unknown', latencyMs: () => null, $quiet: (fn: () => void) => fn() }
+    const ping = { intervalMs: 0, poll: vi.fn(), state: () => 'unknown', latencyMs: () => null }
     const notices = { notice: vi.fn() }
     const settings = { showActiveSessions: blocks.showActiveSessions ?? true, showTunnels: blocks.showTunnels ?? true }
-    const options = { openTunnels: vi.fn(), openProfilesChanged: vi.fn(), tabsChanged: vi.fn() }
+    const options = { openTunnels: vi.fn(), openProfilesChanged: vi.fn() }
     const injector = { get: () => null }
     const model = new ActiveSessionsModel(
         app as any, { openExternal: vi.fn() } as any, injector as any, ping as any,
@@ -169,7 +169,7 @@ describe('ActiveSessionsModel', () => {
     it('polls while shown, and only re-reads the tabs while hidden once shown again', () => {
         vi.useFakeTimers()
         const tabs: any[] = []
-        const { model, visibility, options } = setup(tabs)
+        const { model, visibility } = setup(tabs)
         model.start()
         visibility.hidden = true
         tabs.push(sshTab('p-web', 'web-1'))
@@ -178,7 +178,6 @@ describe('ActiveSessionsModel', () => {
         visibility.hidden = false
         visibility.changed.next(false)
         expect(model.activeSessions.peek()).toHaveLength(1)
-        expect(options.tabsChanged).not.toHaveBeenCalled()
         model.dispose()
     })
 
