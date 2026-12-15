@@ -18,7 +18,7 @@
     --color-foreground: var(--theme-fg, var(--bs-body-color));
     --color-card: var(--theme-bg-more, var(--bs-tertiary-bg));
     --color-card-foreground: var(--theme-fg, var(--bs-body-color));
-    --color-popover: var(--theme-bg-more, var(--bs-tertiary-bg));
+    --color-popover: var(--theme-popover-bg, var(--theme-bg-more, var(--bs-tertiary-bg)));
     --color-popover-foreground: var(--theme-fg, var(--bs-body-color));
     --color-muted: var(--theme-bg-more, var(--bs-tertiary-bg));
     --color-muted-foreground: var(--theme-fg-more-2, var(--bs-secondary-color));
