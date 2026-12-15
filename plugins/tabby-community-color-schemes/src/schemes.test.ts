@@ -37,4 +37,16 @@ describe('community colour schemes', () => {
             expect(scheme.colors.length, scheme.name).toBeGreaterThanOrEqual(16)
         }
     })
+
+    it('bundles the Catppuccin flavours', () => {
+        const schemes = loadBundledSchemes()
+        const byName = (name: string) => schemes.find(x => x.name === name)
+        for (const name of ['Catppuccin Latte', 'Catppuccin Frappe', 'Catppuccin Macchiato', 'Catppuccin Mocha']) {
+            expect(byName(name)?.colors, name).toHaveLength(16)
+        }
+        expect(byName('Catppuccin Mocha')).toMatchObject({ background: '#1e1e2e', foreground: '#cdd6f4', cursor: '#f5e0dc' })
+        expect(byName('Catppuccin Latte')).toMatchObject({ background: '#eff1f5', foreground: '#4c4f69', cursor: '#dc8a78' })
+        expect(byName('Catppuccin Frappe')?.colors[1]).toBe('#e78284')
+        expect(byName('Catppuccin Macchiato')?.colors[4]).toBe('#8aadf4')
+    })
 })
