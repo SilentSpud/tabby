@@ -1,6 +1,6 @@
 import { ConfigService, Injectable, NewTabParameters, PartialProfile, Profile, TranslateService, QuickConnectProfileProvider, _ } from 'tabby-core'
 import { WebSocketProfile } from './api'
-import { WebSocketProfileSettingsComponent } from './components/webSocketProfileSettings.component'
+import { WebSocketProfileSettings } from './components/webSocketProfileSettings.component'
 import { WebSocketTabComponent } from './components/webSocketTab.component'
 import { WebSocketCredentialService } from './credentials'
 import { describeWebSocketUrl, isWebSocketUrl } from './url'
@@ -12,7 +12,7 @@ export class WebSocketProfilesService extends QuickConnectProfileProvider<WebSoc
     newProfileTitle = _('New WebSocket Connection')
     supportsQuickConnect = true
     quickConnectSchemes = ['ws', 'wss']
-    settingsComponent = WebSocketProfileSettingsComponent
+    settingsComponent = WebSocketProfileSettings
     configDefaults = {
         options: {
             url: '',

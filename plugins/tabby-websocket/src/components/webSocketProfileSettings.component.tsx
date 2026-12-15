@@ -235,6 +235,3 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
         </Nav>
     </div>
 }
-
-/** @deprecated Angular-era name */
-export const WebSocketProfileSettingsComponent = WebSocketProfileSettings
