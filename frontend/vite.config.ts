@@ -107,7 +107,7 @@ export default defineConfig(_env => ({
         // externalized, Node would load their server builds (and a second solid-js).
         server: {
             deps: {
-                inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
+                inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/, /@ui-sdk\//],
             },
         },
         // @xterm/addon-ligatures ships only `lib/*.mjs` while its `main` names a .js
