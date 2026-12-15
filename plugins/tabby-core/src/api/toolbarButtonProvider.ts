@@ -25,3 +25,6 @@ export interface ToolbarButton {
 export abstract class ToolbarButtonProvider {
     abstract provide (): ToolbarButton[]
 }
+
+/** @deprecated use [[ToolbarButton]] */
+export type IToolbarButton = ToolbarButton

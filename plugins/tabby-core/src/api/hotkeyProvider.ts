@@ -15,3 +15,6 @@ export interface Hotkey {
 export abstract class HotkeyProvider {
     abstract provide (): Promise<HotkeyDescription[]>
 }
+
+/** @deprecated use [[HotkeyDescription]] */
+export type IHotkeyDescription = HotkeyDescription

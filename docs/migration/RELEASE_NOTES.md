@@ -103,6 +103,21 @@ The Electron app's built-in updater does not offer this version: install it your
   `%LOCALAPPDATA%\com.silentspud.tabby\conpty`. Terminals run as administrator use the ConPTY
   built into Windows ([conpty.md](../conpty.md)).
 
+## For plugin authors
+
+- `tabby-core` exports a fixed list of names (`plugins/tabby-core/src/index.ts`) instead of whole
+  modules. Internals that leaked out are gone: the command palette's component, model and fuzzy
+  matching (`CommandPalette`, `fuzzyMatch`, `highlightSegments`, `buildCommandPaletteSections`,
+  `parseCommandPaletteQuery`, `scoreCommandPaletteItem` and their types), `filterSelectorOptions`,
+  and the DI helpers `getConstructorDependencies`, `getInjectableOptions`, `isInjectable`,
+  `flattenPlugins`, `stringifyToken` and `Dependency`. Use `CommandPaletteService` and
+  `SelectorService` instead.
+- Removed aliases: `SelectorModalComponent` and `ProfileIconComponent` (use `SelectorModal` and
+  `ProfileIcon`) and `EnvironmentInjector` (use `Injector`).
+- Deprecated, still exported: `PromptModalComponent` (use `PromptModal`), `IToolbarButton`
+  (`ToolbarButton`), `IHotkeyDescription` (`HotkeyDescription`), `InjectFlags` (an `InjectOptions`
+  object), `@Host()` (`@Self()`) and `wrapPromise()`.
+
 ## Removed
 
 - macOS Touch Bar support.

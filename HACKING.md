@@ -155,7 +155,7 @@ declarations only: add them as dev dependencies to compile against the app's API
 `scripts/typings-check/plugin.tsx` is a minimal example that is compiled against them on every
 `bun run build:typings`.
 
-See `plugins/tabby-core/src/api/index.ts`, `plugins/tabby-settings/src/api.ts`, `plugins/tabby-local/src/api.ts` and `plugins/tabby-terminal/src/api/` for the available extension points.
+See `plugins/tabby-core/src/index.ts` (the full list of names exported by `tabby-core`), `plugins/tabby-core/src/api/index.ts`, `plugins/tabby-settings/src/api.ts`, `plugins/tabby-local/src/api.ts` and `plugins/tabby-terminal/src/api/` for the available extension points. Names marked `@deprecated` there are kept for older plugins.
 
 Declare the Solid version you built against as a peer dependency, e.g.
 `"peerDependencies": { "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" }`: Tabby refuses to load a

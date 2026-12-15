@@ -26,8 +26,3 @@ export {
 export type { PluginDefinition, BootstrapPluginsOptions, BootstrappedApp } from './plugin'
 export { InjectorProvider, useInjector, useService, useServices } from './solid'
 export type { InjectorProviderProps } from './solid'
-
-import { Injector } from './injector'
-/** Angular name kept for ported code; there is only one kind of injector */
-export const EnvironmentInjector = Injector
-export type EnvironmentInjector = Injector
