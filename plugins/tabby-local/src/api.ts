@@ -39,6 +39,9 @@ export interface Shell {
  */
 export abstract class ShellProvider {
     abstract provide (): Promise<Shell[]>
+
+    /** Drops what a caching provider remembers, so the next `provide()` detects again */
+    invalidate (): void { }
 }
 
 
