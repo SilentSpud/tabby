@@ -38,7 +38,7 @@ interface Section<T> {
 }
 
 /**
- * Solid port of SelectorModalComponent (the profile / command selector).
+ * Solid port of SelectorModalComponent (the profile selector).
  * Closes with the chosen option's `result` and then runs its `callback`;
  * Escape dismisses.
  */

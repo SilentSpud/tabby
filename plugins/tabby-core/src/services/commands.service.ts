@@ -1,26 +1,21 @@
-import { Inject, Injectable, Optional } from '../di'
-import { TranslateService } from '../ui/i18n'
+import { Inject, Injectable, Injector, Optional } from '../di'
 import { Command, CommandContext, CommandLocation, CommandProvider, MenuItemOptions, SplitTabComponent, TabContextMenuItemProvider, ToolbarButton, ToolbarButtonProvider } from '../api'
 import { AppService } from './app.service'
 import { ConfigService } from './config.service'
 import { HotkeysService } from './hotkeys.service'
-import { SelectorService } from './selector.service'
-import { firstBy } from 'thenby'
 
 const UNCLAIMED_HOTKEY_RECHECK_INTERVAL = 1000
 
 @Injectable({ providedIn: 'root' })
 export class CommandService {
     private lastCommand = Promise.resolve()
-    private showingSelector = false
     private hotkeyProviders = new Map<string, Set<CommandProvider>>()
     private unclaimedHotkeys = new Map<string, number>()
 
     constructor (
-        private selector: SelectorService,
         private config: ConfigService,
         private app: AppService,
-        private translate: TranslateService,
+        private injector: Injector,
         @Optional() @Inject(TabContextMenuItemProvider) protected contextMenuProviders: TabContextMenuItemProvider[]|null,
         @Optional() @Inject(ToolbarButtonProvider) private toolbarButtonProviders: ToolbarButtonProvider[],
         @Inject(CommandProvider) private commandProviders: CommandProvider[],
@@ -169,28 +164,11 @@ export class CommandService {
         return contexts
     }
 
+    /** Opens the command palette (`CommandPaletteService`) */
     async showSelector (): Promise<void> {
-        if (this.showingSelector || this.selector.active) {
-            return
-        }
-
-        this.showingSelector = true
-        try {
-            const commands = (await this.getCommandsWithContexts(this.getActiveContexts()))
-                .filter(x => x.run)
-                .sort(firstBy(x => x.weight ?? 0))
-
-            await this.selector.show(
-                this.translate.instant('Commands'),
-                commands.map(c => ({
-                    name: c.fullLabel ?? c.label,
-                    callback: c.run,
-                    icon: c.icon,
-                })),
-            )
-        } finally {
-            this.showingSelector = false
-        }
+        // Imported late: the palette lists commands, so it depends on this service
+        const { CommandPaletteService } = await import('./commandPalette.service')
+        await this.injector.get(CommandPaletteService).show()
     }
 
     /**
