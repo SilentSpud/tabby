@@ -28,6 +28,20 @@ const QUICK_CONNECT_ERRORS: Record<QuickConnectTargetError, string> = {
     user: _('This is not a valid user name'),
 }
 
+/** Where a quick connect query goes: [[ProfilesService.routeQuickConnect]] */
+export interface QuickConnectRoute {
+    provider: QuickConnectProfileProvider<any>
+    profile: PartialProfile<Profile>
+}
+
+/** A provider's free-input quick connect entry, as the selector and the palette list it */
+export interface QuickConnectOffer {
+    provider: QuickConnectProfileProvider<any>
+    /** The `defaultQuickConnectProvider` setting's pick */
+    isDefault: boolean
+    route: (query: string) => QuickConnectRoute|null
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProfilesService {
     private profileDefaults = {
@@ -513,21 +527,16 @@ export class ProfilesService {
                     })
                 }
 
-                this.getProviders().forEach(provider => {
-                    if (provider instanceof QuickConnectProfileProvider) {
-                        options.push({
-                            name: this.translate.instant('Quick connect'),
-                            freeInputPattern: this.translate.instant('Connect to "%s"...'),
-                            description: `(${provider.name.toUpperCase()})`,
-                            icon: 'nf nf-fa-arrow_right',
-                            weight: provider.id !== this.config.store.defaultQuickConnectProvider ? 1 : 0,
-                            callback: query => {
-                                const profile = this.quickConnectWith(provider, query)
-                                resolve(profile)
-                            },
-                        })
-                    }
-                })
+                for (const offer of this.getQuickConnectOffers()) {
+                    options.push({
+                        name: this.translate.instant('Quick connect'),
+                        freeInputPattern: this.translate.instant('Connect to "%s"...'),
+                        description: `(${offer.provider.name.toUpperCase()})`,
+                        icon: 'nf nf-fa-arrow_right',
+                        weight: offer.isDefault ? 0 : 1,
+                        callback: query => resolve(offer.route(query)?.profile ?? null),
+                    })
+                }
 
                 await this.selector.show(this.translate.instant('Select profile or enter an address'), options).catch(() => reject())
             } catch (err) {
@@ -543,37 +552,71 @@ export class ProfilesService {
     }
 
     async quickConnect (query: string): Promise<PartialProfile<Profile>|null> {
-        const claimed = this.quickConnectWith(null, query)
-        if (claimed) {
-            return claimed
+        const route = this.routeQuickConnect(query)
+        if (!route) {
+            this.notifications.error(`Could not parse "${query}"`)
         }
-        for (const provider of this.getProviders()) {
-            if (provider instanceof QuickConnectProfileProvider) {
-                const profile = provider.quickConnect(query)
-                if (profile) {
-                    return profile
-                }
-            }
-        }
-        this.notifications.error(`Could not parse "${query}"`)
-        return null
+        return route?.profile ?? null
+    }
+
+    /** One free-input offer per quick connect provider, in registration order */
+    getQuickConnectOffers (): QuickConnectOffer[] {
+        return this.getQuickConnectProviders().map(provider => ({
+            provider,
+            isDefault: provider.id === this.config.store.defaultQuickConnectProvider,
+            route: query => this.routeQuickConnect(query, provider),
+        }))
     }
 
     /**
-     * Parses a quick connect query typed for `provider`. A URL whose scheme another provider
+     * Picks the provider for a quick connect query and parses it. A URL whose scheme a provider
      * claims ([[QuickConnectProfileProvider.quickConnectSchemes]]) goes to that one, so `ws://...`
-     * opens a WebSocket even from the SSH entry. Null `provider`: only a claimed scheme
+     * opens a WebSocket even from the SSH entry. Otherwise `via` (a provider or its id) parses
+     * it; without `via`, the first provider that can. An unknown `via` routes nowhere
      */
-    quickConnectWith (provider: QuickConnectProfileProvider<any>|null, query: string): PartialProfile<Profile>|null {
-        const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(query.trim())?.[1].toLowerCase()
-        if (scheme) {
-            const owner = this.getProviders().find((p): p is QuickConnectProfileProvider<any> =>
-                p instanceof QuickConnectProfileProvider && p.quickConnectSchemes.includes(scheme))
-            if (owner) {
-                return owner.quickConnect(query)
+    routeQuickConnect (query: string, via?: QuickConnectProfileProvider<any>|string): QuickConnectRoute|null {
+        const providers = this.getQuickConnectProviders()
+        const typedFor = typeof via === 'string' ? providers.find(x => x.id === via) : via
+        if (via !== undefined && !typedFor) {
+            return null
+        }
+        const parse = (provider: QuickConnectProfileProvider<any>): QuickConnectRoute|null => {
+            const profile = provider.quickConnect(query)
+            return profile ? { provider, profile } : null
+        }
+        const owner = this.schemeOwner(query)
+        if (owner) {
+            const route = parse(owner)
+            // Typed for a provider, the owner's answer stands; untyped, the others get a go
+            if (route || typedFor) {
+                return route
             }
         }
-        return provider?.quickConnect(query) ?? null
+        if (typedFor) {
+            return parse(typedFor)
+        }
+        for (const provider of providers) {
+            const route = parse(provider)
+            if (route) {
+                return route
+            }
+        }
+        return null
+    }
+
+    /** @deprecated Use [[routeQuickConnect]]. Null `provider`: only a claimed scheme */
+    quickConnectWith (provider: QuickConnectProfileProvider<any>|null, query: string): PartialProfile<Profile>|null {
+        const via = provider ?? this.schemeOwner(query)
+        return via ? this.routeQuickConnect(query, via)?.profile ?? null : null
+    }
+
+    private getQuickConnectProviders (): QuickConnectProfileProvider<any>[] {
+        return this.profileProviders.filter((x): x is QuickConnectProfileProvider<any> => x instanceof QuickConnectProfileProvider)
+    }
+
+    private schemeOwner (query: string): QuickConnectProfileProvider<any>|null {
+        const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(query.trim())?.[1].toLowerCase()
+        return scheme ? this.getQuickConnectProviders().find(p => p.quickConnectSchemes.includes(scheme)) ?? null : null
     }
 
     /*

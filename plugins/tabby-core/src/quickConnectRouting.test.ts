@@ -128,6 +128,19 @@ describe('quick connect routing', () => {
         expect(types(QUERIES.map(q => service.quickConnectWith(null, q)))).toEqual([null, null, null, null, 'websocket', 'websocket', null, null])
     })
 
+    it('ProfilesService.routeQuickConnect: the provider and the profile, by provider or id', () => {
+        const { service } = setup()
+        for (const id of QC_IDS) {
+            const routes = QUERIES.map(q => service.routeQuickConnect(q, id))
+            expect(routes.map(r => r?.provider.id ?? null), id).toEqual(ROUTES[id])
+            expect(types(routes.map(r => r?.profile)), id).toEqual(ROUTES[id])
+        }
+        expect(service.routeQuickConnect('ws://host', 'local')).toBeNull()
+        expect(service.routeQuickConnect('ws://host', 'nope')).toBeNull()
+        expect(service.routeQuickConnect('ws://')?.provider.id).toBe('ssh')
+        expect(service.getQuickConnectOffers().map(x => [x.provider.id, x.isDefault])).toEqual([['ssh', false], ['telnet', true], ['websocket', false], ['serial', false]])
+    })
+
     it('profile selector: one offer per provider, the default one first', async () => {
         const { service, selector, shown } = setup()
         const offers = async () => {

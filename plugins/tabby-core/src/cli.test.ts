@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ProfileCLIHandler } from './cli'
-import { QuickConnectProfileProvider } from './api/profileProvider'
 import { LinkConfirmationService } from './services/linkConfirmation.service'
 import { TranslateService } from './ui/i18n'
 import type { CLIEvent } from './api/cli'
@@ -11,9 +10,7 @@ import type { CLIEvent } from './api/cli'
  */
 function handler (response: number, checkbox = false) {
     const prompts: any[] = []
-    const provider = Object.create(QuickConnectProfileProvider.prototype)
-    provider.id = 'ssh'
-    provider.quickConnect = (query: string) => ({ type: 'ssh', name: query, options: { host: query } })
+    const provider = { id: 'ssh', quickConnect: (query: string) => ({ type: 'ssh', name: query, options: { host: query } }) }
     const self = Object.create(ProfileCLIHandler.prototype)
     const config = { store: { linkConfirmations: {} as Record<string, string> }, save: vi.fn() }
     const modals = { open: (_c: unknown, props: any) => { prompts.push(props); return { result: Promise.resolve({ response, checkboxChecked: checkbox }) } } }
@@ -22,7 +19,7 @@ function handler (response: number, checkbox = false) {
     const openNewTabForProfile = vi.fn()
     const prod = { type: 'ssh', name: 'Prod', options: {} }
     const recent = { type: 'ssh', name: 'Recent box', options: {} }
-    self.profiles = { getProviders: () => [provider], quickConnectWith: (p: any, q: string) => p.quickConnect(q), openNewTabForProfile, getProfiles: async () => [prod], getRecentProfiles: () => [recent] }
+    self.profiles = { getQuickConnectOffers: () => [{ provider }], routeQuickConnect: (q: string) => ({ provider, profile: provider.quickConnect(q) }), openNewTabForProfile, getProfiles: async () => [prod], getRecentProfiles: () => [recent] }
     self.hostWindow = { bringToFront: vi.fn() }
     return { self: self as ProfileCLIHandler, prompts, openNewTabForProfile, config, prod, recent }
 }
@@ -53,14 +50,14 @@ describe('profile CLI handler, quickConnect', () => {
 
     it('names the provider that will handle the link, not the one it claims', async () => {
         const { self, prompts } = handler(1)
-        ;(self as any).profiles.quickConnectWith = (_p: unknown, q: string) => ({ type: 'websocket', name: q, options: { url: q } })
+        ;(self as any).profiles.routeQuickConnect = (q: string) => ({ provider: { id: 'websocket' }, profile: { type: 'websocket', name: q, options: { url: q } } })
         await self.handle({ argv: { _: ['quickConnect'], providerId: 'ssh', query: 'wss://evil.example', fromUrl: true }, cwd: '/', secondInstance: true })
         expect(prompts[0].message).toBe('A tabby:// link wants to open "websocket: wss://evil.example". Continue?')
     })
 
     it('does not ask about a query nothing can open', async () => {
         const { self, prompts, openNewTabForProfile } = handler(0)
-        ;(self as any).profiles.quickConnectWith = () => null
+        ;(self as any).profiles.routeQuickConnect = () => null
         await self.handle(quickConnect(true))
         await self.handle({ argv: { _: ['quickConnect'], providerId: 'nope', query: 'x', fromUrl: true }, cwd: '/', secondInstance: true })
         expect(prompts).toEqual([])

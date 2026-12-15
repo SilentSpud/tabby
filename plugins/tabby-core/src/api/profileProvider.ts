@@ -129,7 +129,7 @@ export abstract class ConnectableProfileProvider<P extends ConnectableProfile> e
 export abstract class QuickConnectProfileProvider<P extends ConnectableProfile> extends ConnectableProfileProvider<P> {
     /**
      * URL schemes (`ws`, `wss`) whose quick connect queries go to this provider, whichever
-     * provider the query was typed for. See [[ProfilesService.quickConnectWith]]
+     * provider the query was typed for. See [[ProfilesService.routeQuickConnect]]
      */
     quickConnectSchemes: string[] = []
 

@@ -8,7 +8,7 @@ import { ROOT_COMPONENT, TranslateService } from './ui'
 
 import {
     Theme, CLIHandler, TabRecoveryProvider, HotkeyProvider, ConfigProvider, PlatformService, FileProvider,
-    ProfilesService, ProfileProvider, QuickConnectProfileProvider, Profile, SelectorOption, SelectorService,
+    ProfilesService, ProfileProvider, Profile, SelectorOption, SelectorService,
     CommandProvider, PartialProfileGroup, ProfileGroup, HostWindowService,
 } from './api'
 import { SplitTabRecoveryProvider } from './components/splitTab.component'
@@ -153,16 +153,17 @@ async function showProfileSelector (injector: Injector, provider: ProfileProvide
         ...profilesService.selectorOptionForProfile(p),
         callback: () => profilesService.openNewTabForProfile(p),
     }))
-    if (provider instanceof QuickConnectProfileProvider) {
+    const offer = profilesService.getQuickConnectOffers().find(x => x.provider === provider)
+    if (offer) {
         options.push({
             name: translate.instant('Quick connect'),
             freeInputPattern: translate.instant('Connect to "%s"...'),
             icon: 'nf nf-fa-arrow_right',
             description: `(${provider.name.toUpperCase()})`,
             callback: query => {
-                const p = profilesService.quickConnectWith(provider, query)
-                if (p) {
-                    profilesService.openNewTabForProfile(p)
+                const route = offer.route(query)
+                if (route) {
+                    profilesService.openNewTabForProfile(route.profile)
                 }
             },
         })
