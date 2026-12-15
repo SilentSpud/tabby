@@ -1,11 +1,12 @@
-import { Show, createSignal, untrack } from 'solid-js'
+import { Show, createSignal, onCleanup, untrack } from 'solid-js'
 import { dynamic } from '@solidjs/web'
+import deepClone from 'clone-deep'
 import type { JSX } from '@solidjs/web'
 import {
-    Button, ConnectableProfileProvider, Input, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, NativeSelect, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus,
+    Button, ConfirmDialog, ConnectableProfileProvider, Input, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, NativeSelect, ProfilesService, QuickConnectProfileProvider, TAB_COLORS, Toggle, Typeahead, Version, autofocus,
     inputClass, useActiveModal, useService, useTranslate,
     type ConfigProxy, type FullyDefined, type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
-    type ProfileProvider, type ProfileSettingsProps,
+    type ProfileProvider, type ProfileSettingsProps, deepEqual,
 } from 'tabby-core'
 import { IconField } from './iconField.component'
 import { FormLine } from './settingsForm'
@@ -48,7 +49,10 @@ export function colorName (value: string): string {
  * (reads fall back to provider and group defaults; reading it in JSX is
  * reactive), `update(fn)` applies `fn` to it and re-renders readers (use it
  * for every write, including in-place array/object edits), and `onSave(hook)`
- * registers a hook that runs right before the modal closes with Save.
+ * registers a hook that runs right before the modal closes with Save, and
+ * `markChanged()` flags an edit held outside the profile until then.
+ *
+ * Escape and outside clicks ask before throwing away a changed profile.
  */
 export function EditProfileModal<P extends Profile> (props: EditProfileModalProps<P>): JSX.Element {
     const t = useTranslate()
@@ -73,6 +77,15 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
         fn(proxy)
         revision.bump()
     }
+    // Cleaned like the live profile is before comparing, so a field set back to its default compares equal
+    const initial = deepClone(partialProfile)
+    ;(profilesService.getConfigProxyForProfile<P>(initial as any, {
+        skipGlobalDefaults: defaultsMode === 'enabled',
+        skipGroupDefaults: defaultsMode === 'group',
+    }) as unknown as ConfigProxy<FullyDefined<P>>).__cleanup()
+    let changedOutside = false
+    const markChanged = () => { changedOutside = true }
+
     const saveHooks = new Set<() => void>()
     const onSave = (hook: () => void) => {
         saveHooks.add(hook)
@@ -82,14 +95,36 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
     const [groups, setGroups] = createSignal<PartialProfileGroup<ProfileGroup>[]>([])
     const [profileGroup, setProfileGroup] = createSignal<PartialProfileGroup<ProfileGroup>|undefined>()
     const [groupText, setGroupText] = createSignal('')
+    let initialGroupText = ''
     if (defaultsMode === 'disabled') {
         profilesService.getProfileGroups().then(list => {
             setGroups(list)
             const group = list.find(g => g.id === partialProfile.group)
             setProfileGroup(group)
-            setGroupText(group?.name ?? '')
+            initialGroupText = group?.name ?? ''
+            setGroupText(initialGroupText)
         })
     }
+
+    const isChanged = () => {
+        // also turns defaults edited in place into profile values
+        proxy.__cleanup()
+        return changedOutside || untrack(groupText) !== initialGroupText || !deepEqual(partialProfile, initial)
+    }
+    const [confirmingDiscard, setConfirmingDiscard] = createSignal(false)
+    let answerDiscard: ((discard: boolean) => void)|null = null
+    const answer = (discard: boolean) => {
+        answerDiscard?.(discard)
+        answerDiscard = null
+    }
+    onCleanup(modal.guardDismiss(() => {
+        if (!isChanged()) {
+            return true
+        }
+        setConfirmingDiscard(true)
+        return new Promise<boolean>(resolve => { answerDiscard = resolve })
+    }))
+    onCleanup(() => answer(false))
 
     const isConnectable = provider instanceof ConnectableProfileProvider
     const canQuickConnect = provider instanceof QuickConnectProfileProvider && defaultsMode === 'disabled'
@@ -201,7 +236,7 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
 
                 <Show when={provider.settingsComponent}>
                     <div class='profile-settings-slot tw:col-span-12 tw:lg:col-span-8'>
-                        <Settings profile={profile()} update={update} onSave={onSave} />
+                        <Settings profile={profile()} update={update} onSave={onSave} markChanged={markChanged} />
                     </div>
                 </Show>
             </div>
@@ -211,5 +246,20 @@ export function EditProfileModal<P extends Profile> (props: EditProfileModalProp
             <Button data-testid='save-profile' onClick={save}>{t('Save')}</Button>
             <Button variant='outline' onClick={() => modal.dismiss()}>{t('Cancel')}</Button>
         </ModalFooter>
+
+        <ConfirmDialog
+            inline
+            open={confirmingDiscard()}
+            onClose={() => {
+                setConfirmingDiscard(false)
+                answer(false)
+            }}
+            destructive
+            title={t('Discard the changes?')}
+            description={t('The changes to this profile have not been saved.')}
+            confirmLabel={t('Discard')}
+            cancelLabel={t('Keep editing')}
+            onConfirm={() => answer(true)}
+        />
     </>
 }
