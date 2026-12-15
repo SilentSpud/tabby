@@ -105,12 +105,6 @@
                 font-size: 0.95em;
             }
         }
-
-        &.two-columns {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            column-gap: 2rem;
-        }
     }
 
     @container (min-width: 900px) {
@@ -120,14 +114,6 @@
 
         .feature-card.wide {
             grid-column: 1 / -1;
-        }
-
-        .feature-card-body.two-columns {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-
-            > .full-row {
-                grid-column: 1 / -1;
-            }
         }
     }
 
