@@ -4,6 +4,7 @@ import { firstValueFrom, toArray } from 'rxjs'
 import { BackendError } from 'tabby-core'
 import * as nodeNet from 'net'
 import { TauriBackend, TauriStream, toUint8Array } from '../src/backend'
+import { ACK_BATCH, ACK_IDLE_DELAY } from '../src/streamClient'
 import { MockBackend } from './mockBackend'
 
 interface Call { cmd: string, args: any, options?: any }
@@ -43,6 +44,7 @@ class MockIPC {
 interface MockChannel { id: number, onmessage: (message: any) => void }
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const bytes = (...values: number[]) => new Uint8Array(values)
 const ab = (...values: number[]) => new Uint8Array(values).buffer
 
@@ -99,18 +101,23 @@ describe('TauriBackend streams', () => {
         assert.deepEqual(events, [{ event: 'cwd', data: { path: '/x' } }])
     })
 
-    it('coalesces acknowledgements per tick', async () => {
+    it('batches acknowledgements until enough are pending or a moment passed', async () => {
         ipc.handlers.pty_spawn = () => ({ id: 3, pid: 1 })
         const pty = await backend.streams.openPty({ command: 'sh', args: [], env: {}, cols: 1, rows: 1 })
         pty.ack(100)
         pty.ack(50)
         pty.ack(0)
-        assert.equal(ipc.callsTo('stream_ack').length, 0)
         await tick()
+        assert.equal(ipc.callsTo('stream_ack').length, 0)
+        await sleep(ACK_IDLE_DELAY + 5)
         assert.deepEqual(ipc.callsTo('stream_ack').map(c => c.args), [{ id: 3, bytes: 150 }])
         pty.ack(10)
+        pty.ack(ACK_BATCH)
+        assert.equal(ipc.callsTo('stream_ack').length, 1)
         await tick()
-        assert.deepEqual(ipc.callsTo('stream_ack').map(c => c.args), [{ id: 3, bytes: 150 }, { id: 3, bytes: 10 }])
+        assert.deepEqual(ipc.callsTo('stream_ack').map(c => c.args), [{ id: 3, bytes: 150 }, { id: 3, bytes: ACK_BATCH + 10 }])
+        await sleep(ACK_IDLE_DELAY + 5)
+        assert.equal(ipc.callsTo('stream_ack').length, 2, 'the batch took the idle timer\'s bytes along')
     })
 
     it('writes raw bytes with the stream id header, and maps resize/kill/close', async () => {
@@ -349,7 +356,7 @@ describe('TauriBackend streams', () => {
 })
 
 describe('TauriBackend over the emulated app commands', () => {
-    it('round-trips a TCP echo with half-close, acknowledging output until closed', async () => {
+    it('round-trips a TCP echo with half-close, acknowledging no output after closed', async () => {
         const app = new MockBackend({ dataDelayMs: 5 })
         const backend = new TauriBackend(app)
         const server = nodeNet.createServer({ allowHalfOpen: true }, socket => {
@@ -377,10 +384,10 @@ describe('TauriBackend over the emulated app commands', () => {
         assert.equal(received.length, payload.length)
         assert.deepEqual(received, payload)
         assert.deepEqual(log, [`end@${payload.length}`, `closed@${payload.length}`])
-        await tick()
+        await sleep(ACK_IDLE_DELAY + 5)
         const acked = app.calls.filter(c => c.cmd === 'stream_ack').reduce((n, c) => n + (c.args as any).bytes, 0)
-        // Acks for output consumed after `closed` are pointless and not sent
-        assert.ok(acked > 0 && acked <= payload.length, String(acked))
+        // Batched acks still pending at `closed` are pointless and not sent
+        assert.ok(acked <= payload.length, String(acked))
         server.close()
     })
 

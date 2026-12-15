@@ -8,12 +8,20 @@
  * - The id is only known once the opening command resolves, but output may arrive before that:
  *   writes, `end`, acks and a `close` requested early wait for {@link StreamClient.attach}.
  * - Writes and `end` are serialized, so they reach Rust in call order.
- * - Acks are coalesced per microtask.
+ * - Acks are batched: sent once {@link ACK_BATCH} bytes are pending, else after {@link ACK_IDLE_DELAY}.
  */
 import { IPCChannel, TauriIPC } from './ipc'
 
 /** Header carrying the stream id for raw-body `stream_write` calls */
 export const STREAM_ID_HEADER = 'x-stream-id'
+
+/**
+ * Each ack is an IPC round trip, as is each data message. Far below the backend's 1 MiB resume
+ * threshold, so a paused stream is always acked back to running
+ */
+export const ACK_BATCH = 256 * 1024
+/** How long a smaller ack waits for more to join it */
+export const ACK_IDLE_DELAY = 20
 
 /** `{event, data, position}` from a stream's event channel */
 export interface StreamEventMessage {
@@ -72,6 +80,7 @@ export class StreamClient {
     private closeRequested = false
     private pendingAck = 0
     private ackScheduled = false
+    private ackTimer?: ReturnType<typeof setTimeout>
     private chain: Promise<unknown>
     private resolveId!: () => void
 
@@ -176,6 +185,7 @@ export class StreamClient {
         this.released = true
         this.held = []
         this.pendingAck = 0
+        this.cancelAckTimer()
     }
 
     /** `stream_ack`: credit for consumed output */
@@ -184,14 +194,29 @@ export class StreamClient {
             return
         }
         this.pendingAck += bytes
+        if (this.pendingAck < ACK_BATCH) {
+            this.ackTimer ??= setTimeout(() => {
+                this.ackTimer = undefined
+                this.flushAck()
+            }, ACK_IDLE_DELAY)
+            return
+        }
         if (this.ackScheduled) {
             return
         }
+        // Acks of the same task still go out together
         this.ackScheduled = true
         queueMicrotask(() => {
             this.ackScheduled = false
             this.flushAck()
         })
+    }
+
+    private cancelAckTimer (): void {
+        if (this.ackTimer !== undefined) {
+            clearTimeout(this.ackTimer)
+            this.ackTimer = undefined
+        }
     }
 
     private enqueue (op: (id: number) => Promise<unknown>): Promise<void> {
@@ -207,6 +232,7 @@ export class StreamClient {
     }
 
     private flushAck (): void {
+        this.cancelAckTimer()
         if (this.id === null || this.isClosed || !this.pendingAck) {
             return
         }
