@@ -38,7 +38,11 @@ function create ({ answer = 0 } = {}) {
             created.push(session)
             return { session, reused: false }
         }),
-        addSession: vi.fn(async () => undefined),
+        addSession: vi.fn(async (_session: FakeSession) => undefined),
+        startSession: vi.fn(async (session: FakeSession) => {
+            await session.start()
+            await multiplexer.addSession(session)
+        }),
     }
     const modalRefs: { props: any, closed: boolean, close: () => void, result: Promise<void> }[] = []
     const modals = {

@@ -141,13 +141,12 @@ export class SSHTunnelSessionsService {
             })
         })
         try {
-            await session.start()
+            // Also offers it to the tabs that jump through this host
+            await this.multiplexer.startSession(session)
         } catch (error) {
             void session.destroy()
             throw error
         }
-        // Tabs that jump through this host can share the connection
-        void this.multiplexer.addSession(session)
         return session
     }
 
