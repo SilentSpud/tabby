@@ -1,5 +1,5 @@
 import { _, Injectable, Injector, Inject, Optional, BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecoveryTokenOptions, TabCloseResult, TabTransfer } from 'tabby-core'
-import { BaseTerminalTabComponent } from 'tabby-terminal'
+import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { LocalProfile, SessionOptions, UACService } from '../api'
 import { Session } from '../session'
 
@@ -63,6 +63,11 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
             ...options,
             width: columns,
             height: rows,
+        }).then(() => {
+            // xterm only reflows wrapped lines the way the ConPTY that actually started does
+            if (this.frontend instanceof XTermFrontend) {
+                this.frontend.setConpty(session.conpty)
+            }
         })
 
         this.setSession(session)
