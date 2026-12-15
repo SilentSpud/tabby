@@ -1,11 +1,11 @@
-import { Injectable, Backend, VaultService } from 'tabby-core'
+import { Injectable, Backend, VaultService, VAULT_SECRET_TYPE_SSH_OTP } from 'tabby-core'
+import { formatOtpSecret, OtpSecret, parseOtpSecret } from 'tabby-terminal'
 import { SSHProfile } from '../api'
-import { formatOtpSecret, OtpSecret, parseOtpSecret } from '../otp'
 
 const VAULT_SECRET_TYPE_PASSWORD = 'ssh:password'
 const VAULT_SECRET_TYPE_PASSPHRASE = 'ssh:key-passphrase'
 const VAULT_SECRET_TYPE_SOCKS_PASSWORD = 'ssh:socks-password'
-export const VAULT_SECRET_TYPE_OTP = 'ssh:otp'
+export const VAULT_SECRET_TYPE_OTP = VAULT_SECRET_TYPE_SSH_OTP
 
 @Injectable({ providedIn: 'root' })
 export class PasswordStorageService {

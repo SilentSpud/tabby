@@ -74,7 +74,9 @@ export { TabTransferService } from '../services/tabTransfer.service'
 export { TabsService } from '../services/tabs.service'
 export type { NewTabParameters, TabComponentType } from '../services/tabs.service'
 export { UpdaterService } from '../services/updater.service'
-export { VaultService, VAULT_SECRET_TYPE_FILE, VaultDecryptionError } from '../services/vault.service'
+export {
+    VaultService, VAULT_SECRET_TYPE_FILE, VAULT_SECRET_TYPE_GENERIC, VAULT_SECRET_TYPE_TOTP, VAULT_SECRET_TYPE_SSH_OTP, VaultDecryptionError, describeVaultSecret,
+} from '../services/vault.service'
 export type { Vault, VaultSecret, VaultFileSecret, StoredVault, StoredVaultV1, StoredVaultV2, VaultSecretKey } from '../services/vault.service'
 export { FileProvidersService } from '../services/fileProviders.service'
 export { LocaleService } from '../services/locale.service'

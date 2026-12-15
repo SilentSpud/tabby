@@ -5,6 +5,7 @@ import { AppearanceSettingsTab } from './components/appearanceSettingsTab.compon
 import { TerminalSettingsTab } from './components/terminalSettingsTab.component'
 import { ColorSchemeSettingsTab } from './components/colorSchemeSettingsTab.component'
 import { HighlightSettingsTab } from './components/highlightSettingsTab.component'
+import { SecondaryVerificationSettingsTab } from './components/secondaryVerificationSettingsTab.component'
 
 /** @hidden */
 @Injectable()
@@ -61,5 +62,19 @@ export class HighlightSettingsTabProvider extends SettingsTabProvider {
 
     getComponentType (): ViewComponent {
         return HighlightSettingsTab
+    }
+}
+
+/** @hidden */
+@Injectable()
+export class SecondaryVerificationSettingsTabProvider extends SettingsTabProvider {
+    id = 'secondary-verification'
+    icon = 'nf-fa-user_shield'
+    title = this.translate.instant('Secondary verification')
+
+    constructor (private translate: TranslateService) { super() }
+
+    getComponentType (): ViewComponent {
+        return SecondaryVerificationSettingsTab
     }
 }

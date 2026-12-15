@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Subject } from 'rxjs'
 import { Backend, ConfigService, FileProvidersService, HostAppService, LogService, ModalService, NotificationsService, Platform, PromptModal, TranslateService, Version } from 'tabby-core'
+import { SecondaryVerificationService } from 'tabby-terminal'
 import * as russh from '../russh'
 import { AutoPrivateKeyLocator, PortForwardType } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -95,6 +96,9 @@ function create ({ serverMethods = ['password', 'keyboard-interactive'], ...opti
             deletePassword: () => at('delete the password'),
             loadOtpSecret: async () => null,
         }],
+        [SecondaryVerificationService, new SecondaryVerificationService(
+            { store: { secondaryVerification: { rules: [] } } } as any, { isEnabled: () => false } as any, {} as any, {} as any,
+        )],
         [SSHKnownHostsService, { getFor: () => null }],
         [TranslateService, { instant: (x: string) => x }],
         [NotificationsService, { error: () => null }],

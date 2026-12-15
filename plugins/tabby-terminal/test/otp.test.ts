@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatOtpSecret, isOtpPrompt, parseOtpSecret, totp } from '../src/otp.ts'
+import { formatOtpSecret, isOtpPrompt, parseOtpSecret, totp } from '../src/features/secondaryVerification/otp.ts'
 
 // RFC 6238 appendix B: the ASCII seeds "1234567890" repeated, 8 digits
 const SEED20 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'

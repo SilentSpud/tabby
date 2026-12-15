@@ -4,11 +4,12 @@ import { firstBy } from 'thenby'
 import {
     Backend, Button, Checkbox, ComboInput, ConfigService, Dropdown, FileProvidersService, FullyDefined, HostAppService, Input, Label, List, ListItem, Nav, NativeSelect, NumberInput, NotificationsService,
     PartialProfile, PathInput, Platform, PlatformService, ProfileSettingsProps, ProfilesService, PromptModal, ModalService, SelectorService, Toggle, ToggleGroup, TranslateService,
-    VaultService, buttonVariants, cn, useService, useTranslate, _,
+    VaultService, buttonVariants, cn, useService, useSubscription, useTranslate, _,
 } from 'tabby-core'
-import { ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings } from 'tabby-terminal'
+import {
+    ColorSchemeSelector, InputProcessingSettings, LoginScriptsSettings, SecondaryVerificationService, parseOtpSecret, targetForProfile,
+} from 'tabby-terminal'
 import { PasswordStorageService } from '../services/passwordStorage.service'
-import { parseOtpSecret } from '../otp'
 import { ForwardedPortConfig, SSHAlgorithmType, SSHProfile } from '../api'
 import { supportedAlgorithms } from '../algorithms'
 import { preferredAlgorithmList, toggleAlgorithm } from '../algorithmPreferences'
@@ -108,6 +109,12 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
     const [hasOtpSecret, setHasOtpSecret] = createSignal(false)
     const vault = useService(VaultService)
     const notifications = useService(NotificationsService)
+    const verification = useService(SecondaryVerificationService)
+    const config = useService(ConfigService)
+    const [configRevision, setConfigRevision] = createSignal(0)
+    useSubscription(config.changed$, () => setConfigRevision(n => n + 1))
+    const verificationRules = () => (configRevision(), verification.rulesForTarget(targetForProfile(props.profile)))
+    const usesSavedOtpSecret = () => verificationRules().some(r => r.answer.kind === 'connection-otp')
     const [jumpHosts, setJumpHosts] = createSignal<PartialProfile<SSHProfile>[]>([])
 
     const getJumpHostLabel = (p: PartialProfile<SSHProfile>) =>
@@ -203,7 +210,6 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
     }
 
     const selector = useService(SelectorService)
-    const config = useService(ConfigService)
     const backend = useService(Backend)
     const [loadingAgentKeys, setLoadingAgentKeys] = createSignal(false)
     const [agentKeyError, setAgentKeyError] = createSignal<string|null>(null)
@@ -474,8 +480,15 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                             <div class='title'>{t('One-time codes')}</div>
                             <Show when={vault.isEnabled()} fallback={<div class='description'>{t('Enable the vault to store an authenticator secret')}</div>}>
                                 <Show when={hasOtpSecret()} fallback={<div class='description'>{t('Store an authenticator (TOTP) secret in the vault to answer one-time code prompts')}</div>}>
-                                    <div class='description'>{t('One-time code prompts are answered from the vault')}</div>
+                                    <Show when={usesSavedOtpSecret()} fallback={<div class='description tw:text-warning'>{t('No enabled secondary verification rule answers with this secret')}</div>}>
+                                        <div class='description'>{t('One-time code prompts are answered from the vault')}</div>
+                                    </Show>
                                 </Show>
+                                <div class='description'>
+                                    <Show when={verificationRules().length} fallback={t('No secondary verification rule applies to this profile')}>
+                                        {t('Secondary verification rules for this profile: {rules}', { rules: verificationRules().map(r => verification.displayName(r)).join(', ') })}
+                                    </Show>
+                                </div>
                             </Show>
                         </div>
                         <Show when={vault.isEnabled()}>

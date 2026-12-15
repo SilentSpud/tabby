@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict'
+import { mock, test } from 'node:test'
+import {
+    BUILTIN_OTP_RULE, SecondaryVerificationRule, VerificationSession, VerificationTarget, globMatches, newRule, promptMatches, ruleMatchesTarget,
+    rulesMatchingPrompt, targetForProfile,
+} from '../src/features/secondaryVerification/rules.ts'
+import { CursorLine } from '../src/features/secondaryVerification/cursorLine.ts'
+import { PROMPT_QUIET_DELAY, SecondaryVerificationMiddleware } from '../src/features/secondaryVerification/middleware.ts'
+
+const encode = (s: string) => new TextEncoder().encode(s)
+const decode = (b: Uint8Array) => new TextDecoder().decode(b)
+
+function rule (fields: Partial<SecondaryVerificationRule> = {}): SecondaryVerificationRule {
+    return { ...newRule(fields.id ?? 'r1'), prompt: 'Passcode', answer: { kind: 'vault', type: 'secret', key: { id: 'x' } }, ...fields }
+}
+
+const sshTarget: VerificationTarget = { type: 'ssh', profileId: 'p1', host: 'bastion.example.com', port: 22, user: 'alice' }
+
+test('prompts match as text (case-insensitive by default) or as a regex', () => {
+    assert.ok(promptMatches(rule(), 'Enter PASSCODE: '))
+    assert.ok(!promptMatches(rule({ caseSensitive: true }), 'Enter PASSCODE: '))
+    assert.ok(!promptMatches(rule({ prompt: 'a.c' }), 'abc'))
+    assert.ok(promptMatches(rule({ prompt: '^Duo .*code:\\s*$', regex: true }), 'Duo passcode: '))
+    assert.ok(!promptMatches(rule({ prompt: '(', regex: true }), '('))
+    assert.ok(!promptMatches(rule({ prompt: '' }), 'anything'))
+    assert.ok(promptMatches(BUILTIN_OTP_RULE, 'Verification code: '))
+    assert.ok(!promptMatches(BUILTIN_OTP_RULE, 'Password: '))
+})
+
+test('globs match whole values, case-insensitively', () => {
+    assert.ok(globMatches('*.example.com', 'Bastion.EXAMPLE.com'))
+    assert.ok(!globMatches('*.example.com', 'example.com.evil.net'))
+    assert.ok(globMatches('host-?', 'host-1'))
+    assert.ok(!globMatches('host-?', 'host-12'))
+    assert.ok(globMatches('a+b(c)', 'a+b(c)'))
+})
+
+test('targets: profile, type, host, port and user', () => {
+    assert.ok(ruleMatchesTarget(rule(), sshTarget))
+    assert.ok(ruleMatchesTarget(rule({ profiles: ['p1'], types: ['ssh'], host: '*.example.com', port: 22, user: 'al*' }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ profiles: ['p2'] }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ types: ['telnet'] }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ host: 'other.example.com' }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ port: 2222 }), sshTarget))
+    assert.ok(!ruleMatchesTarget(rule({ user: 'bob' }), sshTarget))
+    // a rule that names a host never matches a target without one
+    assert.ok(!ruleMatchesTarget(rule({ host: '*' }), { type: 'local' }))
+    // the default port counts when the profile has none
+    assert.ok(ruleMatchesTarget(rule({ port: 23 }), { type: 'telnet', host: 'h' }))
+    // the built-in rule needs a connection's own secret
+    assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, { type: 'ssh', host: 'h' }))
+    assert.ok(ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'ssh', options: { host: 'h', user: 'u' } })))
+    assert.ok(!ruleMatchesTarget(BUILTIN_OTP_RULE, targetForProfile({ type: 'local', options: {} })))
+})
+
+test('targetForProfile keeps the key ssh:otp secrets were saved under', () => {
+    const target = targetForProfile({ type: 'ssh', id: 'p', options: { host: 'h', user: 'u' } })
+    assert.deepEqual(target.connectionKey, { user: 'u', host: 'h', port: undefined })
+    assert.equal(target.port, 22)
+    assert.equal(targetForProfile({ type: 'ssh', options: { host: 'h', user: 'u', port: 2222 } }, 'root').user, 'root')
+    assert.equal(targetForProfile({ type: 'serial', options: { port: '/dev/ttyUSB0' } }).host, '/dev/ttyUSB0')
+})
+
+test('a session fires each rule once, within its window, on a matching prompt and target', () => {
+    let now = 1000
+    const rules = [rule({ id: 'a', windowSeconds: 10 }), rule({ id: 'b', prompt: 'token', channels: ['keyboard-interactive'] })]
+    const session = new VerificationSession(() => rules, 1000, () => now)
+    assert.equal(session.find('Password:', 'terminal', sshTarget), null)
+    assert.equal(session.find('Passcode:', 'terminal', { ...sshTarget, type: 'serial' })?.id, 'a')
+    assert.equal(session.find('token:', 'terminal', sshTarget), null, 'not for this channel')
+    assert.equal(session.find('token:', 'keyboard-interactive', sshTarget)?.id, 'b')
+
+    const a = session.find('Passcode:', 'terminal', sshTarget)!
+    session.markFired(a)
+    assert.equal(session.find('Passcode:', 'terminal', sshTarget), null, 'fired already')
+
+    const later = new VerificationSession(() => rules, 1000, () => now)
+    now = 1000 + 10_001
+    assert.equal(later.find('Passcode:', 'terminal', sshTarget), null, 'past the window')
+    rules[0].enabled = false
+    now = 1000
+    assert.equal(later.find('Passcode:', 'terminal', sshTarget), null, 'disabled')
+})
+
+test('the test field lists enabled rules whose prompt matches', () => {
+    const rules = [rule({ id: 'a' }), rule({ id: 'b', prompt: 'code' }), rule({ id: 'c', enabled: false })]
+    assert.deepEqual(rulesMatchingPrompt(rules, 'Passcode:').map(r => r.id), ['a', 'b'])
+    assert.deepEqual(rulesMatchingPrompt(rules, 'Passcode:', 'keyboard-interactive').map(r => r.id), ['a', 'b'])
+})
+
+test('the cursor line is what follows the last line break, without escapes', () => {
+    const line = new CursorLine()
+    line.push(encode('Passcode: \r\n$ '))
+    assert.equal(line.text(), '$ ')
+    line.push(encode('\r\n\x1b[1mDuo pass'))
+    line.push(encode('code:\x1b[0m '))
+    assert.equal(line.text(), 'Duo passcode: ')
+    line.push(encode('\x1b[?1049h'))
+    assert.equal(line.text(), null)
+    line.push(encode('\x1b[?1049l\r\nPasscode:'))
+    assert.equal(line.text(), 'Passcode:')
+    line.push(new Uint8Array(10000).fill(0x41))
+    assert.equal(line.text(), null)
+})
+
+function setup (rules: SecondaryVerificationRule[], options: { screen?: () => string|null|undefined, answer?: string|null } = {}) {
+    const session = new VerificationSession(() => rules, Date.now())
+    const sent: string[] = []
+    const shown: string[] = []
+    const entered: string[] = []
+    let answers = 0
+    const middleware = new SecondaryVerificationMiddleware({
+        session,
+        target: () => sshTarget,
+        answer: async () => { answers++; return options.answer === undefined ? 's3cret' : options.answer },
+        entered: r => entered.push(r.id),
+        screenLine: options.screen,
+    })
+    middleware.outputToSession$.subscribe(d => sent.push(decode(d)))
+    middleware.outputToTerminal$.subscribe(d => shown.push(decode(d)))
+    return { middleware, sent, shown, entered, answers: () => answers }
+}
+
+async function flushAsync () {
+    for (let i = 0; i < 5; i++) {
+        await Promise.resolve()
+    }
+}
+
+test('terminal: answers a prompt on the cursor line once the output goes quiet, once', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const { middleware, sent, shown, entered } = setup([rule()])
+        middleware.feedFromSession(encode('Welcome\r\nDuo Passcode: '))
+        assert.deepEqual(shown, ['Welcome\r\nDuo Passcode: '])
+        mock.timers.tick(PROMPT_QUIET_DELAY - 1)
+        assert.deepEqual(sent, [])
+        mock.timers.tick(1)
+        await flushAsync()
+        assert.deepEqual(sent, ['s3cret\r'])
+        assert.deepEqual(entered, ['r1'])
+
+        // a wrong answer brings the prompt back: not answered again
+        middleware.feedFromSession(encode('\r\nInvalid passcode\r\nDuo Passcode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(sent, ['s3cret\r'])
+    } finally {
+        mock.timers.reset()
+    }
+})
+
+test('terminal: refuses prompt text that is not on the cursor line', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const { middleware, sent } = setup([rule()])
+        // `cat` of a file holding the prompt: followed by more lines, then the shell prompt
+        middleware.feedFromSession(encode('Passcode:\r\nmore text\r\n$ '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        // the same, arriving in chunks: the next chunk comes before the output goes quiet
+        middleware.feedFromSession(encode('Passcode:'))
+        mock.timers.tick(PROMPT_QUIET_DELAY - 50)
+        middleware.feedFromSession(encode('\r\n$ '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(sent, [])
+    } finally {
+        mock.timers.reset()
+    }
+})
+
+test('terminal: not in the alternate screen, nor when the screen shows another line', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const alt = setup([rule()])
+        alt.middleware.feedFromSession(encode('\x1b[?1049hPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(alt.sent, [])
+
+        const altScreen = setup([rule()], { screen: () => null })
+        altScreen.middleware.feedFromSession(encode('Passcode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(altScreen.sent, [])
+
+        const moved = setup([rule()], { screen: () => 'some other line' })
+        moved.middleware.feedFromSession(encode('Passcode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(moved.sent, [])
+
+        const shown = setup([rule()], { screen: () => 'Passcode:' })
+        shown.middleware.feedFromSession(encode('Passcode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(shown.sent, ['s3cret\r'])
+    } finally {
+        mock.timers.reset()
+    }
+})
+
+test('terminal: typing cancels, and nothing is typed without an answer', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const typed = setup([rule()])
+        typed.middleware.feedFromSession(encode('Passcode: '))
+        typed.middleware.feedFromTerminal(encode('1'))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(typed.sent, ['1'])
+        assert.equal(typed.answers(), 0)
+
+        // a locked vault whose unlock was cancelled: the rule is used up, nothing typed
+        const locked = setup([rule()], { answer: null })
+        locked.middleware.feedFromSession(encode('Passcode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(locked.sent, [])
+        locked.middleware.feedFromSession(encode('\r\nPasscode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.equal(locked.answers(), 1)
+    } finally {
+        mock.timers.reset()
+    }
+})
+
+test('terminal: only rules for the terminal channel', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const { middleware, sent } = setup([rule({ channels: ['keyboard-interactive'] })])
+        middleware.feedFromSession(encode('Passcode: '))
+        mock.timers.tick(PROMPT_QUIET_DELAY)
+        await flushAsync()
+        assert.deepEqual(sent, [])
+    } finally {
+        mock.timers.reset()
+    }
+})

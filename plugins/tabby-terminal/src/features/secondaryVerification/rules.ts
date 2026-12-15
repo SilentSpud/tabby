@@ -1,0 +1,239 @@
+/**
+ * Automatic secondary verification: rules that answer a second-factor prompt (a one-time code,
+ * a bastion's passcode, a second login) from the vault. The rules live in the config and hold
+ * only references to vault entries, never the secrets.
+ */
+import { OTP_PROMPT_PATTERN } from './otp'
+
+/** Marks a translation key; tabby-core's `_`, kept local so the unit tests load this without the app */
+const _ = (key: string): string => key
+
+/** SSH keyboard-interactive prompts, or a prompt printed in the terminal */
+export type VerificationChannel = 'keyboard-interactive'|'terminal'
+
+export const VERIFICATION_CHANNELS: VerificationChannel[] = ['keyboard-interactive', 'terminal']
+
+/** Connection types a rule can be limited to */
+export const VERIFICATION_CONNECTION_TYPES = ['ssh', 'local', 'telnet', 'serial']
+
+/** What answers the prompt */
+export type VerificationAnswerSource =
+    /** The authenticator secret stored for this SSH connection (`ssh:otp`, keyed by user, host and port) */
+    | { kind: 'connection-otp' }
+    /** A vault secret; an authenticator secret answers with its current code */
+    | { kind: 'vault', type: string, key: Record<string, unknown> }
+
+export interface SecondaryVerificationRule {
+    id: string
+    name: string
+    enabled: boolean
+    /** Text the prompt contains, or a regular expression */
+    prompt: string
+    regex: boolean
+    caseSensitive?: boolean
+    /** Seconds after the session started (or the login began) during which the rule may fire */
+    windowSeconds: number
+    channels: VerificationChannel[]
+    /** Profile IDs; empty for any */
+    profiles: string[]
+    /** Connection (profile) types; empty for any */
+    types: string[]
+    /** Glob (`*`, `?`); empty for any */
+    host: string
+    /** Empty for any */
+    port: number|null
+    /** Glob (`*`, `?`); empty for any */
+    user: string
+    answer: VerificationAnswerSource
+}
+
+/** Where a prompt was seen */
+export interface VerificationTarget {
+    type: string
+    profileId?: string|null
+    host?: string|null
+    port?: number|null
+    user?: string|null
+    /** The vault key of this connection's own secrets (as `ssh:otp` stores them) */
+    connectionKey?: Record<string, unknown>|null
+}
+
+export const DEFAULT_WINDOW_SECONDS = 60
+export const BUILTIN_OTP_RULE_ID = 'ssh-authenticator'
+
+/**
+ * Answers one-time code prompts at SSH login from the authenticator secret saved for the
+ * connection, as Tabby did before rules existed. Logins can wait on a host key or a password
+ * prompt first, so its window is longer than a new rule's.
+ */
+export const BUILTIN_OTP_RULE: SecondaryVerificationRule = {
+    id: BUILTIN_OTP_RULE_ID,
+    name: '',
+    enabled: true,
+    prompt: OTP_PROMPT_PATTERN,
+    regex: true,
+    caseSensitive: false,
+    windowSeconds: 300,
+    channels: ['keyboard-interactive'],
+    profiles: [],
+    types: ['ssh'],
+    host: '',
+    port: null,
+    user: '',
+    answer: { kind: 'connection-otp' },
+}
+
+const DEFAULT_PORTS: Record<string, number> = { ssh: 22, telnet: 23 }
+
+/** Longer lines aren't a prompt */
+export const MAX_PROMPT_LENGTH = 1024
+
+export function newRule (id: string): SecondaryVerificationRule {
+    return {
+        id,
+        name: '',
+        enabled: true,
+        prompt: '',
+        regex: false,
+        caseSensitive: false,
+        windowSeconds: DEFAULT_WINDOW_SECONDS,
+        channels: ['keyboard-interactive', 'terminal'],
+        profiles: [],
+        types: [],
+        host: '',
+        port: null,
+        user: '',
+        answer: { kind: 'vault', type: '', key: {} },
+    }
+}
+
+/** The prompt as a RegExp, or an error message (a translation key) */
+export function compilePrompt (rule: Pick<SecondaryVerificationRule, 'prompt'|'regex'|'caseSensitive'>): RegExp|string {
+    if (!rule.prompt) {
+        return _('Enter the prompt to answer')
+    }
+    const flags = rule.caseSensitive ? '' : 'i'
+    if (!rule.regex) {
+        return new RegExp(rule.prompt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags)
+    }
+    try {
+        return new RegExp(rule.prompt, flags)
+    } catch {
+        return _('Not a valid regular expression')
+    }
+}
+
+const compiled = new WeakMap<object, { source: string, regex: boolean, caseSensitive: boolean, result: RegExp|string }>()
+
+export function promptMatches (rule: SecondaryVerificationRule, text: string): boolean {
+    if (!text || text.length > MAX_PROMPT_LENGTH) {
+        return false
+    }
+    let entry = compiled.get(rule)
+    if (entry?.source !== rule.prompt || entry.regex !== rule.regex || entry.caseSensitive !== !!rule.caseSensitive) {
+        entry = { source: rule.prompt, regex: rule.regex, caseSensitive: !!rule.caseSensitive, result: compilePrompt(rule) }
+        compiled.set(rule, entry)
+    }
+    return typeof entry.result !== 'string' && entry.result.test(text)
+}
+
+/** A whole-value, case-insensitive match of `*` and `?` wildcards */
+export function globMatches (glob: string, value: string): boolean {
+    const pattern = glob.trim().split('*').map(part => part.split('?').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.')).join('.*')
+    return new RegExp(`^${pattern}$`, 'i').test(value)
+}
+
+export function ruleMatchesTarget (rule: SecondaryVerificationRule, target: VerificationTarget): boolean {
+    if (rule.profiles?.length && !rule.profiles.includes(target.profileId ?? '')) {
+        return false
+    }
+    if (rule.types?.length && !rule.types.includes(target.type)) {
+        return false
+    }
+    // a rule that names a host or user never matches a target without one
+    if (rule.host?.trim() && !(target.host && globMatches(rule.host, target.host))) {
+        return false
+    }
+    if (rule.port != null && rule.port !== (target.port ?? DEFAULT_PORTS[target.type])) {
+        return false
+    }
+    if (rule.user?.trim() && !(target.user && globMatches(rule.user, target.user))) {
+        return false
+    }
+    if (rule.answer?.kind === 'connection-otp' && !target.connectionKey) {
+        return false
+    }
+    return true
+}
+
+export function windowMs (rule: SecondaryVerificationRule): number {
+    const seconds = Number(rule.windowSeconds)
+    return (Number.isFinite(seconds) && seconds > 0 ? seconds : DEFAULT_WINDOW_SECONDS) * 1000
+}
+
+/** The rules the settings' test field reports for `text`, ignoring targets and time */
+export function rulesMatchingPrompt (rules: SecondaryVerificationRule[], text: string, channel?: VerificationChannel): SecondaryVerificationRule[] {
+    return rules.filter(r => r.enabled && (!channel || r.channels?.includes(channel)) && promptMatches(r, text))
+}
+
+/** The fields of a profile a rule matches against */
+export function targetForProfile (
+    profile: { type: string, id?: string, options?: Record<string, any> },
+    user?: string|null,
+): VerificationTarget {
+    const options = profile.options ?? {}
+    const host = typeof options.host === 'string' ? options.host
+        // a serial profile's `port` is the device
+        : profile.type === 'serial' && typeof options.port === 'string' ? options.port : null
+    const port = typeof options.port === 'number' ? options.port : null
+    user ??= typeof options.user === 'string' ? options.user : null
+    return {
+        type: profile.type,
+        profileId: profile.id ?? null,
+        host,
+        port: port ?? DEFAULT_PORTS[profile.type] ?? null,
+        user,
+        // the key PasswordStorageService saves `ssh:otp` under: the profile's port as it is, unset included
+        connectionKey: profile.type === 'ssh' && host ? { user, host, port: options.port } : null,
+    }
+}
+
+/**
+ * The rules of one session or one login: each fires at most once, and only within its window
+ * from `startedAt`, so a wrong answer can't loop.
+ */
+export class VerificationSession {
+    private fired = new Set<string>()
+
+    constructor (
+        private rules: () => SecondaryVerificationRule[],
+        readonly startedAt: number,
+        private now: () => number = Date.now,
+    ) { }
+
+    /** The first rule that may answer `prompt` now */
+    find (prompt: string, channel: VerificationChannel, target: VerificationTarget): SecondaryVerificationRule|null {
+        const elapsed = this.now() - this.startedAt
+        for (const rule of this.rules()) {
+            if (
+                rule.enabled &&
+                !this.fired.has(rule.id) &&
+                rule.channels?.includes(channel) &&
+                elapsed >= 0 && elapsed <= windowMs(rule) &&
+                ruleMatchesTarget(rule, target) &&
+                promptMatches(rule, prompt)
+            ) {
+                return rule
+            }
+        }
+        return null
+    }
+
+    markFired (rule: SecondaryVerificationRule): void {
+        this.fired.add(rule.id)
+    }
+
+    hasFired (rule: SecondaryVerificationRule): boolean {
+        return this.fired.has(rule.id)
+    }
+}

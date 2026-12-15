@@ -1,9 +1,14 @@
 import { ConfigProvider, Platform } from 'tabby-core'
 import { DefaultColorSchemes } from './colorSchemes'
+import { BUILTIN_OTP_RULE } from './features/secondaryVerification/rules'
 
 /** @hidden */
 export class TerminalConfigProvider extends ConfigProvider {
     defaults = {
+        secondaryVerification: {
+            // the built-in rule keeps the SSH authenticator secrets saved before rules existed answering
+            rules: [BUILTIN_OTP_RULE],
+        },
         hotkeys: {
             'copy-current-path': [],
             'debug-save-state': ['Ctrl-Shift-Alt-1'],

@@ -3,6 +3,7 @@ import { AsyncSubject, Subject, Observable } from 'rxjs'
 import { serializeFunction } from '../utils'
 import { UnlockVaultBiometric, UnlockVaultModal, UnlockVaultProps, UnlockVaultResult } from '../components/unlockVaultModal.component.tsx'
 import { ModalService } from '../ui/modal'
+import type { TranslateService } from '../ui/i18n'
 import { NotificationsService } from './notifications.service'
 import { SelectorService } from './selector.service'
 import { FileProvider } from '../api/fileProvider'
@@ -25,6 +26,43 @@ export interface VaultFileSecret extends VaultSecret {
 }
 
 export const VAULT_SECRET_TYPE_FILE = 'file'
+/** A secret typed at a prompt as it is; key `{ id, description }` */
+export const VAULT_SECRET_TYPE_GENERIC = 'secret'
+/** An authenticator (TOTP) secret as an `otpauth://totp/` URI, answered with its current code; key `{ id, description }` */
+export const VAULT_SECRET_TYPE_TOTP = 'totp'
+/** The authenticator secret of an SSH connection, keyed by user, host and port */
+export const VAULT_SECRET_TYPE_SSH_OTP = 'ssh:otp'
+
+/** Human-readable name of a vault secret; needs only its type and key, not the vault */
+export function describeVaultSecret (translate: TranslateService, secret: Pick<VaultSecret, 'type'|'key'>): string {
+    const key = secret.key as any
+    if (secret.type === 'ssh:password') {
+        return translate.instant('SSH password for {user}@{host}:{port}', key)
+    }
+    if (secret.type === 'ssh:socks-password') {
+        return translate.instant('SOCKS proxy password for {user}@{host}:{port}', key)
+    }
+    if (secret.type === VAULT_SECRET_TYPE_SSH_OTP) {
+        return translate.instant('Authenticator secret for {user}@{host}:{port}', key)
+    }
+    if (secret.type === 'sudo:password') {
+        return translate.instant('sudo password for {user} on {host}', key)
+    }
+    if (secret.type === 'ssh:key-passphrase') {
+        return translate.instant('Passphrase for a private key with hash {hash}...', { hash: String(key.hash ?? '').substring(0, 8) })
+    }
+    if (secret.type === VAULT_SECRET_TYPE_FILE) {
+        return translate.instant('File: {description}', key)
+    }
+    if (secret.type === VAULT_SECRET_TYPE_TOTP) {
+        return translate.instant('Authenticator secret: {description}', key)
+    }
+    // A plugin's secret (and a generic one): listed by the description its key carries, when it has one
+    if (typeof key.description === 'string' && key.description) {
+        return key.description
+    }
+    return translate.instant('Unknown secret of type {type} for {key}', { type: secret.type, key: JSON.stringify(secret.key) })
+}
 
 /**
  * What opened the vault in this window: the typed passphrase, or a native biometric session that

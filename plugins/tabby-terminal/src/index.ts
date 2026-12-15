@@ -11,11 +11,14 @@ import { TerminalDecorator } from './api/decorator'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 import { TerminalContextMenuItemProvider } from './api/contextMenuProvider'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
-import { TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider, HighlightSettingsTabProvider } from './settings'
+import {
+    TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider, HighlightSettingsTabProvider, SecondaryVerificationSettingsTabProvider,
+} from './settings'
 import { DebugDecorator } from './features/debug'
 import { HighlightDecorator } from './features/highlight/decorator'
 import { ZModemDecorator } from './features/zmodem'
 import { TmuxDecorator } from './tmux/decorator'
+import { SecondaryVerificationDecorator } from './features/secondaryVerification/decorator'
 import { TerminalConfigProvider } from './config'
 import { TerminalHotkeyProvider } from './hotkeys'
 import { TerminalCommandProvider } from './commands'
@@ -41,6 +44,7 @@ export const terminalPlugin = definePlugin({
         { provide: SettingsTabProvider, useClass: ColorSchemeSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: TerminalSettingsTabProvider, multi: true },
         { provide: SettingsTabProvider, useClass: HighlightSettingsTabProvider, multi: true },
+        { provide: SettingsTabProvider, useClass: SecondaryVerificationSettingsTabProvider, multi: true },
         { provide: ConfigSyncPartProvider, useClass: HighlightingSyncPartProvider, multi: true },
 
         { provide: ConfigProvider, useClass: TerminalConfigProvider, multi: true },
@@ -49,6 +53,7 @@ export const terminalPlugin = definePlugin({
         { provide: TerminalDecorator, useClass: DebugDecorator, multi: true },
         { provide: TerminalDecorator, useClass: HighlightDecorator, multi: true },
         { provide: TerminalDecorator, useClass: TmuxDecorator, multi: true },
+        { provide: TerminalDecorator, useClass: SecondaryVerificationDecorator, multi: true },
 
         { provide: CommandProvider, useExisting: TerminalCommandProvider, multi: true },
 
@@ -100,6 +105,15 @@ export * from './session'
 export { MultifocusService } from './services/multifocus.service'
 export { HighlightRulesService } from './services/highlightRules.service'
 export { DefaultColorSchemes }
+export { SecondaryVerificationService } from './features/secondaryVerification/service'
+export type { VerificationAnswer } from './features/secondaryVerification/service'
+export {
+    BUILTIN_OTP_RULE, BUILTIN_OTP_RULE_ID, VerificationSession, globMatches, promptMatches, ruleMatchesTarget, rulesMatchingPrompt, targetForProfile,
+} from './features/secondaryVerification/rules'
+export type { SecondaryVerificationRule, VerificationAnswerSource, VerificationChannel, VerificationTarget } from './features/secondaryVerification/rules'
+export { SecondaryVerificationMiddleware } from './features/secondaryVerification/middleware'
+export { OTP_PROMPT_PATTERN, formatOtpSecret, isOtpPrompt, parseOtpSecret, totp } from './features/secondaryVerification/otp'
+export type { OtpAlgorithm, OtpSecret } from './features/secondaryVerification/otp'
 export type { HighlightRule, HighlightConfig, AnyHighlightRule, TableHighlightRule, TableCondition, TableConditionOp } from './features/highlight/rules'
 export type { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
 
