@@ -456,6 +456,44 @@ async fn hold_keeps_a_stream_that_ends_until_attached() {
 }
 
 #[tokio::test]
+async fn held_output_keeps_no_spare_room() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let options = StreamOptions {
+        flush_interval: Duration::from_millis(500),
+        ..StreamOptions::terminal()
+    };
+    let id = open_echo(&registry, &first, options);
+    registry.hold(id).unwrap();
+    let output = registry.output(id).unwrap();
+    output.try_push(b"start".to_vec());
+    for _ in 0..200 {
+        if output.held_ends_with(b"start") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // One batch within the flush interval: a full message, then the rest in a buffer grown
+    // for another full one
+    let piece = 40 * 1024;
+    let pieces = TERMINAL_MAX_CHUNK / piece + 3;
+    let total = pieces * piece;
+    for _ in 0..pieces {
+        output.try_push(vec![b'x'; piece]);
+    }
+    output.try_push(b"end".to_vec());
+    for _ in 0..400 {
+        if output.held_ends_with(b"end") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let sizes = output.held_sizes();
+    assert_eq!(sizes.iter().map(|s| s.0).sum::<usize>(), 5 + total + 3);
+    assert!(sizes.iter().all(|&(len, cap)| cap <= len * 2), "{sizes:?}");
+}
+
+#[tokio::test]
 async fn hold_caps_its_buffer() {
     let registry = StreamRegistry::new();
     let first = MemorySink::new();

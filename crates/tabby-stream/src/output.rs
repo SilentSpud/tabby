@@ -306,6 +306,21 @@ impl StreamOutput {
         matches!(last, Some(HeldItem::Data(d)) if d.ends_with(tail))
     }
 
+    /// `(len, capacity)` of each output the hold buffer keeps.
+    #[cfg(test)]
+    pub(crate) fn held_sizes(&self) -> Vec<(usize, usize)> {
+        let target = self.shared.target.lock();
+        let items = target.held.as_ref().map(|h| h.items.iter());
+        items
+            .into_iter()
+            .flatten()
+            .filter_map(|i| match i {
+                HeldItem::Data(d) => Some((d.len(), d.capacity())),
+                HeldItem::Event(_) => None,
+            })
+            .collect()
+    }
+
     /// Discard the current consumer without holding (a stream that failed to open).
     pub(crate) fn detach_silently(&self) {
         self.shared.target.lock().sink = Arc::new(crate::sink::NullSink);
@@ -327,17 +342,22 @@ impl Pump {
         self.shared.max_chunk.load(Ordering::Relaxed)
     }
 
-    fn send_chunks(&mut self, data: Vec<u8>) {
+    fn send_chunks(&mut self, mut data: Vec<u8>) {
         if data.is_empty() {
             return;
         }
         let id = self.shared.id;
         let max = self.max_chunk();
-        let mut target = self.shared.target.lock();
         if data.len() <= max {
-            target.send_data(id, data);
+            // A batch grown for a full message but sent short would keep that room in flight,
+            // and a hold counts only its length
+            if data.len() < data.capacity() / 2 {
+                data.shrink_to_fit();
+            }
+            self.shared.target.lock().send_data(id, data);
             return;
         }
+        let mut target = self.shared.target.lock();
         // Only a single push larger than a message gets here: copy each byte once
         for chunk in data.chunks(max) {
             target.send_data(id, chunk.to_vec());
