@@ -26,6 +26,7 @@ export const BUILTIN_ONLY_PLUGINS = [
     'tabby-ssh',
     'tabby-serial',
     'tabby-telnet',
+    'tabby-websocket',
     'tabby-community-color-schemes',
     'tabby-plugin-manager',
     'tabby-linkifier',

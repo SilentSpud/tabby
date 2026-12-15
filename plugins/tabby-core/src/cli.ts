@@ -86,7 +86,7 @@ export class ProfileCLIHandler extends CLIHandler {
             console.error(`Requested provider "${providerId}" not found. Available providers: ${available}`)
             return
         }
-        const profile = provider.quickConnect(query)
+        const profile = this.profiles.quickConnectWith(provider, query)
         if(!profile) {
             console.error(`Could not parse quick connect query "${query}"`)
             return

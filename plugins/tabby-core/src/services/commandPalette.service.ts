@@ -189,7 +189,7 @@ export class CommandPaletteService {
                 providerId: provider.id,
                 transient: true,
                 run: async query => {
-                    const profile = provider.quickConnect(query)
+                    const profile = this.profiles.quickConnectWith(provider, query)
                     if (profile) {
                         await this.launch(profile)
                     }

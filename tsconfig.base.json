@@ -38,6 +38,7 @@
       "tabby-tauri": ["./plugins/tabby-tauri/src/index.ts"],
       "tabby-tauri/integrations": ["./plugins/tabby-tauri/src/integrations.ts"],
       "tabby-telnet": ["./plugins/tabby-telnet/src/index.ts"],
+      "tabby-websocket": ["./plugins/tabby-websocket/src/index.ts"],
       "tabby-terminal": ["./plugins/tabby-terminal/src/index.ts"]
     }
   }

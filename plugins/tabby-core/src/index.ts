@@ -109,7 +109,7 @@ async function showProfileSelector (injector: Injector, provider: ProfileProvide
             icon: 'nf nf-fa-arrow_right',
             description: `(${provider.name.toUpperCase()})`,
             callback: query => {
-                const p = provider.quickConnect(query)
+                const p = profilesService.quickConnectWith(provider, query)
                 if (p) {
                     profilesService.openNewTabForProfile(p)
                 }

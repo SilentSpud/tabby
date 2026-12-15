@@ -269,6 +269,20 @@
         "tabby-settings": "*",
       },
     },
+    "plugins/tabby-websocket": {
+      "name": "tabby-websocket",
+      "version": "1.0.231-nightly.0",
+      "dependencies": {
+        "ansi-colors": "^4",
+        "strip-ansi": "^7",
+      },
+      "peerDependencies": {
+        "rxjs": "^7",
+        "tabby-core": "*",
+        "tabby-settings": "*",
+        "tabby-terminal": "*",
+      },
+    },
   },
   "patchedDependencies": {
     "zmodem.js@0.1.10": "patches/zmodem.js@0.1.10.patch",
@@ -1041,6 +1055,8 @@
     "tabby-telnet": ["tabby-telnet@workspace:plugins/tabby-telnet"],
 
     "tabby-terminal": ["tabby-terminal@workspace:plugins/tabby-terminal"],
+
+    "tabby-websocket": ["tabby-websocket@workspace:plugins/tabby-websocket"],
 
     "tailwind-merge": ["tailwind-merge@3.7.3", "", {}, "sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ=="],
 

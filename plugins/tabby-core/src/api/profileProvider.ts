@@ -119,6 +119,11 @@ export abstract class ProfileProvider<P extends Profile> {
 export abstract class ConnectableProfileProvider<P extends ConnectableProfile> extends ProfileProvider<P> {}
 
 export abstract class QuickConnectProfileProvider<P extends ConnectableProfile> extends ConnectableProfileProvider<P> {
+    /**
+     * URL schemes (`ws`, `wss`) whose quick connect queries go to this provider, whichever
+     * provider the query was typed for. See [[ProfilesService.quickConnectWith]]
+     */
+    quickConnectSchemes: string[] = []
 
     abstract quickConnect (query: string): PartialProfile<P>|null
 

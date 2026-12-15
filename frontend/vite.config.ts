@@ -72,6 +72,7 @@ export default defineConfig(_env => ({
             { find: /^tabby-plugin-manager$/, replacement: path.join(repoRoot, 'plugins/tabby-plugin-manager/src/index.ts') },
             { find: /^tabby-ssh$/, replacement: path.join(repoRoot, 'plugins/tabby-ssh/src/index.ts') },
             { find: /^tabby-telnet$/, replacement: path.join(repoRoot, 'plugins/tabby-telnet/src/index.ts') },
+            { find: /^tabby-websocket$/, replacement: path.join(repoRoot, 'plugins/tabby-websocket/src/index.ts') },
             { find: /^tabby-serial$/, replacement: path.join(repoRoot, 'plugins/tabby-serial/src/index.ts') },
             { find: /^tabby-auto-sudo-password$/, replacement: path.join(repoRoot, 'plugins/tabby-auto-sudo-password/src/index.ts') },
             { find: /^tabby-sidebar$/, replacement: path.join(repoRoot, 'plugins/tabby-sidebar/src/index.ts') },

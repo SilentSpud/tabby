@@ -9,6 +9,7 @@ import settingsPlugin from 'tabby-settings'
 import pluginManagerPlugin from 'tabby-plugin-manager'
 import sshPlugin from 'tabby-ssh'
 import telnetPlugin from 'tabby-telnet'
+import webSocketPlugin from 'tabby-websocket'
 import serialPlugin from 'tabby-serial'
 import autoSudoPasswordPlugin from 'tabby-auto-sudo-password'
 import sidebarPlugin from 'tabby-sidebar'
@@ -53,6 +54,7 @@ export function builtinPlugins (platform: PluginDefinition, platformExtras: Plug
         pluginManagerPlugin,
         sshPlugin,
         telnetPlugin,
+        webSocketPlugin,
         serialPlugin,
         autoSudoPasswordPlugin,
         sidebarPlugin,

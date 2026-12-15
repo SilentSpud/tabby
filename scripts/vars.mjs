@@ -23,6 +23,7 @@ export const builtinPlugins = [
     'tabby-sidebar',
     'tabby-serial',
     'tabby-telnet',
+    'tabby-websocket',
     'tabby-local',
     'tabby-tauri',
     'tabby-plugin-manager',

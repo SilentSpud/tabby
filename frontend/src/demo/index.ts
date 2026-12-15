@@ -10,6 +10,7 @@ import { demoConfig } from './config'
 import { CONFIG_KEY, localCommands } from './local'
 import { dropAllConnections, sshCommands } from './ssh'
 import { streamCommands } from './streams'
+import { webSocketCommands } from './webSocket'
 import { installTauriInternals } from './tauri'
 
 const OS_KEY = 'tabby.demo.os'
@@ -75,7 +76,7 @@ export function installDemo (): DemoState {
     // The sidebar keeps its launch trail per machine, outside the config
     localStorage.sidebarPlusRecentProfiles ??= JSON.stringify(['ssh:demo-pi', 'telnet:demo-switch', 'ssh:demo-staging'])
     const { commands } = localCommands(os)
-    installTauriInternals({ ...commands, ...sshCommands, ...streamCommands })
+    installTauriInternals({ ...commands, ...sshCommands, ...streamCommands, ...webSocketCommands })
     document.documentElement.classList.add('tabby-demo')
     return { os, fresh: !localStorage.getItem('tabsRecovery') || !localStorage.getItem(CONFIG_KEY) }
 }
