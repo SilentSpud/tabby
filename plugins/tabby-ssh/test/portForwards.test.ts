@@ -248,3 +248,40 @@ test('a reused connection applies the tab profile forwards without waiting for t
     assert.equal(await tab.setupOneSession({}, tabProfile), session)
     assert.equal(requested, tabProfile)
 })
+
+test('a forwarded-tcpip channel only reaches a remote forward, never a local one', async () => {
+    const connects: any[] = []
+    class Socket {
+        connect (port: number, host: string) { connects.push([host, port]) }
+        on () { /* stub */ }
+    }
+    const colors = { bgRed: { black: (x: string) => x } }
+    const Server = extractClass('../src/session/sshForwarding.ts', 'SSHForwarding', ['handleServerChannels'], ['colors', 'Socket', 'PortForwardType'])(colors, Socket, PortForwardType)
+    const messages: string[] = []
+    const host = {
+        logger, emitServiceMessage: (m: string) => messages.push(m),
+        forwardedPorts: [
+            forward(1000, { targetAddress: '192.168.1.10', targetPort: 445 }),
+            forward(2000, { type: 'Remote', targetAddress: 'localhost', targetPort: 8080 }),
+        ],
+    }
+    const session = Object.assign(new Server(), { host, setupSocketChannelEvents () { /* stub */ } })
+    let open: (event: any) => Promise<void> = async () => { /* set below */ }
+    const closed: number[] = []
+    const ssh = {
+        tcpChannelOpen$: { subscribe: (fn: any) => { open = fn } },
+        x11ChannelOpen$: { subscribe () { /* stub */ } },
+        agentChannelOpen$: { subscribe () { /* stub */ } },
+        activateChannel: async (port: number) => ({ close: () => { closed.push(port) } }),
+    }
+    session.handleServerChannels(ssh)
+    const event = (port: number) => ({ channel: port, clientAddress: 'evil', clientPort: 1, targetAddress: '127.0.0.1', targetPort: port })
+
+    await open(event(1000))
+    assert.deepEqual(connects, [])
+    assert.deepEqual(closed, [1000])
+    assert.match(messages.join('\n'), /Rejected incoming forwarded connection/)
+
+    await open(event(2000))
+    assert.deepEqual(connects, [['localhost', 8080]])
+})

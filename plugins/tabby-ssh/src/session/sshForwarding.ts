@@ -40,7 +40,8 @@ export class SSHForwarding {
 
             const channel = await ssh.activateChannel(event.channel)
 
-            const forward = this.host.forwardedPorts.find(x => x.port === event.targetPort && x.host === event.targetAddress)
+            // Only remote forwards: a server claiming a local forward's address would reach its target here
+            const forward = this.host.forwardedPorts.find(x => x.type === PortForwardType.Remote && x.port === event.targetPort && x.host === event.targetAddress)
             if (!forward) {
                 this.host.emitServiceMessage(colors.bgRed.black(' X ') + ` Rejected incoming forwarded connection for unrecognized port ${event.targetAddress}:${event.targetPort}`)
                 channel.close()
