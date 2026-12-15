@@ -1,7 +1,7 @@
-import { For, Show, createSignal } from 'solid-js'
+import { For, Show, createSignal, onSettled } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Alert, Backend, Button, ConfigService, ConptyProgress, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_SUPPORTED,
+    Alert, Backend, Button, ConfigService, ConptyProgress, ConptyStatus, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_SUPPORTED,
     altKeyName, isWindowsBuild, metaKeyName, useService, useTranslate,
 } from 'tabby-core'
 import { BundledConptyService } from '../services/bundledConpty.service'
@@ -25,21 +25,30 @@ export function TerminalSettingsTab (): JSX.Element {
     const isWeb = hostApp.platform === Platform.Web
     const isConPTYAvailable = isWindowsBuild(WIN_BUILD_CONPTY_SUPPORTED)
     const isBundledConPTYAvailable = isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
-    const hasConptyDownload = !!useService(Backend).conpty
+    const conptyAPI = useService(Backend).conpty
+    const hasConptyDownload = !!conptyAPI
     const bundledConpty = useService(BundledConptyService)
     // Set while the toggle is being turned on: the setting itself only flips once installed
     const [conptyProgress, setConptyProgress] = createSignal<ConptyProgress|null>(null)
-    const toggleBundledConpty = async (value: boolean) => {
-        if (!value) {
-            await bundledConpty.disable()
-            return
-        }
+    const [conptyStatus, setConptyStatus] = createSignal<ConptyStatus|null>(null)
+    const refreshConptyStatus = () => conptyAPI?.status().then(setConptyStatus, () => setConptyStatus(null))
+    onSettled(() => { void refreshConptyStatus() })
+    const installConpty = async () => {
         setConptyProgress({ received: 0, total: 0 })
         try {
             await bundledConpty.enable(setConptyProgress)
         } finally {
             setConptyProgress(null)
+            await refreshConptyStatus()
         }
+    }
+    const toggleBundledConpty = async (value: boolean) => {
+        if (!value) {
+            await bundledConpty.disable()
+            await refreshConptyStatus()
+            return
+        }
+        await installConpty()
     }
 
     const openWSLVolumeMixer = () => {
@@ -290,6 +299,20 @@ export function TerminalSettingsTab (): JSX.Element {
                         checked={!!terminal().useConPTY || !!conptyProgress()}
                         onChange={v => void toggleBundledConpty(v)}
                     />
+                </Show>
+                <Show when={isConPTYAvailable && isBundledConPTYAvailable && conptyStatus()?.supported ? conptyStatus() : null}>
+                    {status => <FormLine
+                        title={t('Download ConPTY {version}', { version: status().version })}
+                        description={status().installed
+                            ? t('ConPTY {version} is already downloaded. It is the version this release of Tabby uses, so there is nothing to download.', { version: status().version })
+                            : t('Downloads {size} MB and turns the bundled ConPTY on', { size: (status().downloadSize / 1024 / 1024).toFixed(1) })}
+                    >
+                        <Button
+                            variant='secondary'
+                            disabled={status().installed || !!conptyProgress()}
+                            onClick={() => void installConpty()}
+                        >{status().installed ? t('Up to date') : t('Download')}</Button>
+                    </FormLine>}
                 </Show>
                 <Show when={conptyProgress()}>
                     {progress => <div class='tw:text-muted-foreground tw:text-sm' role='status'>

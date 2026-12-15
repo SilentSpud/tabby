@@ -221,4 +221,24 @@ describe('TerminalSettingsTab', () => {
         expect(config.store.terminal.useConPTY).toBe(false)
         expect(toggle().checked).toBe(false)
     })
+    it('greys out the download when the pinned version is already downloaded', async () => {
+        const root = await boot()
+        const fake = fakeConpty()
+        vi.spyOn(root.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        mounted = mount(() => <TerminalSettingsTab />, [], windowsInjector(root, fake.api))
+        await settle(10)
+
+        const button = () => [...document.querySelectorAll('button')].find(b => b.textContent === 'Download' || b.textContent === 'Up to date')!
+        expect(button().textContent).toBe('Download')
+        expect(button().disabled).toBe(false)
+        button().click()
+        await settle(10)
+        expect(button().disabled).toBe(true)
+        fake.finish()
+        await settle(10)
+
+        expect(button().textContent).toBe('Up to date')
+        expect(button().disabled).toBe(true)
+        expect(document.body.textContent).toContain('ConPTY 1.25.261109001 is already downloaded')
+    })
 })
