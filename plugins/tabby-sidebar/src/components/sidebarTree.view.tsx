@@ -2,13 +2,14 @@ import { createEffect, For, onCleanup, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     AppChromeService, Button, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent,
-    ContextMenuSubTrigger, Input, PointContextMenu, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, cn, dragState, draggable, dropList, useInjector, useTranslate,
+    ContextMenuSubTrigger, Input, PointContextMenu, Resizable, ResizableHandle, ResizablePanel, createResizableController, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, cn, dragState, draggable, dropList, useInjector, useTranslate,
     type PartialProfile, type PartialProfileGroup, type Profile, type ProfileGroup,
 } from 'tabby-core'
 import { SidebarPlusTreeComponent } from './sidebarTree.component'
 import { ProfileIcon } from './profileIcon'
 import { dragPreview, toCdkDragDrop } from './dragDrop'
-import { SidebarPlusTransfers } from './transfers.component.tsx'
+import { SidebarPlusTransfers, setTransfersCollapsed, transfersCollapsed } from './transfers.component.tsx'
+import { SidebarPlusTransfersService } from '../transfersRegistry.service'
 import './sidebarTree.component.css'
 
 type Group = PartialProfileGroup<ProfileGroup> & { collapsed?: boolean, children?: Group[], profiles?: PartialProfile<Profile>[] }
@@ -19,6 +20,12 @@ const PROFILES_DND = 'sidebar-plus-profiles'
 
 /** Field height of the filter row and the popups, level with their `sm` buttons */
 const SMALL_FIELD = 'tw:h-7 tw:px-2'
+
+/** A collapsed block's panel: its header (1.6rem) and the padding above it */
+const BLOCK_HEADER = '1.85rem'
+const BLOCK_DEFAULT_PX = 140
+const SIZES_KEY = 'sidebarPlusPanelSizes'
+type BlockId = 'sessions' | 'tunnels' | 'recent' | 'transfers'
 
 export interface SidebarTreeViewProps {
     /** Gives the owner the controller (tests, the mount service) */
@@ -368,6 +375,95 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         </div>
     }
 
+    // The tree and the live blocks under it share one resizable column. Each block's
+    // height is saved in pixels, so it survives blocks coming and going.
+    const transfers = injector.get(SidebarPlusTransfersService)
+    const blocks: Record<BlockId, { shown: () => boolean, collapsed: () => boolean, toggle: () => void }> = {
+        sessions: {
+            shown: () => !!(ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)),
+            collapsed: () => ctrl.activeSessionsCollapsed,
+            toggle: () => ctrl.toggleActiveSessions(),
+        },
+        tunnels: {
+            shown: () => !!(ctrl.showTunnels && ctrl.activeTunnels.length),
+            collapsed: () => ctrl.activeTunnelsCollapsed,
+            toggle: () => ctrl.toggleActiveTunnels(),
+        },
+        recent: {
+            shown: () => !!(ctrl.showRecentProfiles && ctrl.recentProfiles.length),
+            collapsed: () => ctrl.recentProfilesCollapsed,
+            toggle: () => ctrl.toggleRecentProfiles(),
+        },
+        transfers: {
+            shown: () => !!(ctrl.showTransfers && transfers.entries.length),
+            collapsed: transfersCollapsed,
+            toggle: () => setTransfersCollapsed(!transfersCollapsed()),
+        },
+    }
+    const blockOrder: BlockId[] = ['sessions', 'tunnels', 'recent', 'transfers']
+    const panelId = (id: BlockId) => `sidebar-plus-panel-${id}`
+    let savedSizes: Partial<Record<BlockId, number>> = {}
+    try {
+        savedSizes = JSON.parse(window.localStorage[SIZES_KEY] ?? '{}')
+    } catch { }
+    const panels = createResizableController()
+    let panelGroup: HTMLElement|undefined
+    let groupObserver: ResizeObserver|undefined
+    onCleanup(() => groupObserver?.disconnect())
+    const blockSize = (id: BlockId) => `${savedSizes[id] ?? BLOCK_DEFAULT_PX}px` as const
+
+    // A drag past a block's minimum collapses it, and one out of collapsed opens it: follow either way
+    const onLayoutCommit = (layout: number[]) => {
+        const shown = blockOrder.filter(id => ctrl.$quiet(() => blocks[id].shown()))
+        const height = panelGroup?.clientHeight ?? 0
+        shown.forEach((id, i) => {
+            const collapsed = panels.isCollapsed(panelId(id))
+            if (collapsed !== ctrl.$quiet(() => blocks[id].collapsed())) {
+                blocks[id].toggle()
+            }
+            if (!collapsed && height && layout[i + 1] !== undefined) {
+                savedSizes[id] = Math.round(layout[i + 1] / 100 * height)
+            }
+        })
+        window.localStorage[SIZES_KEY] = JSON.stringify(savedSizes)
+    }
+    // Every block keeps its height and the tree takes what a collapse frees or an expansion needs
+    const relayout = () => {
+        const height = panelGroup?.clientHeight ?? 0
+        if (!height) {
+            return
+        }
+        const header = parseFloat(BLOCK_HEADER) * parseFloat(getComputedStyle(document.documentElement).fontSize)
+        const shown = blockOrder.filter(b => ctrl.$quiet(() => blocks[b].shown()))
+        const sizes = shown.map(b => ctrl.$quiet(() => blocks[b].collapsed()) ? header : savedSizes[b] ?? BLOCK_DEFAULT_PX)
+        const tree = Math.max(0, height - sizes.reduce((a, b) => a + b, 0))
+        panels.setLayout([tree, ...sizes].map(px => px / height * 100))
+    }
+    const toggleBlock = (id: BlockId) => {
+        blocks[id].toggle()
+        relayout()
+    }
+    // Also once the group is measured, and whenever a block comes or goes
+    createEffect(() => blockOrder.filter(b => blocks[b].shown()).join(), () => {
+        requestAnimationFrame(relayout)
+    })
+
+    function BlockPanel (p: { id: BlockId, children: JSX.Element }): JSX.Element {
+        return <Show when={blocks[p.id].shown()}>
+            <ResizableHandle class='sidebar-plus-handle' />
+            <ResizablePanel
+                id={panelId(p.id)}
+                class='live-block'
+                defaultSize={ctrl.$quiet(() => blocks[p.id].collapsed()) ? BLOCK_HEADER : blockSize(p.id)}
+                minSize='4rem'
+                collapsible
+                collapsedSize={BLOCK_HEADER}
+            >
+                {p.children}
+            </ResizablePanel>
+        </Show>
+    }
+
     const enter = (e: KeyboardEvent, ok: () => void, cancel?: () => void) => {
         if (e.key === 'Enter') {
             ok()
@@ -478,6 +574,21 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
+            <Resizable
+                class='sidebar-plus-panels'
+                orientation='vertical'
+                controller={panels}
+                onLayoutCommit={onLayoutCommit}
+                ref={(el: HTMLDivElement) => {
+                    panelGroup = el
+                    // Blocks keep their pixel height when the window resizes, too
+                    if (typeof ResizeObserver !== 'undefined') {
+                        groupObserver = new ResizeObserver(() => requestAnimationFrame(relayout))
+                        groupObserver.observe(el)
+                    }
+                }}
+            >
+            <ResizablePanel id='sidebar-plus-panel-tree' class='tw:flex tw:flex-col' minSize='5rem'>
             <Show when={ctrl.showHiddenPanel}>
                 <div class='hidden-items-panel'>
                     <Show when={!ctrl.hiddenGroupsInWorkspace.length && !ctrl.hiddenProfilesInWorkspace.length}>
@@ -532,17 +643,18 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 </div>
             </Show>
 
+            </ResizablePanel>
+
             {/* Under the tree: what is open or was just opened, rather than what can be opened */}
-            <div class='live-blocks'>
-                <Show when={ctrl.showActiveSessions && (ctrl.activeSessions.length || ctrl.tunnelSessionRows.length)}>
+                <BlockPanel id='sessions'>
                     <div class='active-sessions'>
-                        <a class='active-sessions-header' onClick={() => ctrl.toggleActiveSessions()} href='#'>
+                        <a class='active-sessions-header' onClick={() => toggleBlock('sessions')} href='#'>
                             <div class={['nf nf-fw tw:me-1', ctrl.activeSessionsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
                             <span class='tw:me-auto'>{t('Active sessions')}</span>
                             <span class='active-sessions-count'>{ctrl.activeSessions.length + ctrl.tunnelSessionRows.length}</span>
                         </a>
                         <Show when={!ctrl.activeSessionsCollapsed}>
-                            <div class='active-sessions-list'>
+                            <div class='active-sessions-list live-block-list'>
                                 <For each={list(ctrl.tunnelSessionRows)}>{row =>
                                     <a class='active-session tunnels-only-session' onClick={e => ctrl.openTunnelSessionTunnels(row, e)} title={row.tooltip} href='#'>
                                         <span class={['status-dot tw:ms-1', { 'status-dot-connected': row.connected }]} />
@@ -581,16 +693,16 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             </div>
                         </Show>
                     </div>
-                </Show>
-                <Show when={ctrl.showTunnels && ctrl.activeTunnels.length}>
+                </BlockPanel>
+                <BlockPanel id='tunnels'>
                     <div class='active-tunnels'>
-                        <a class='active-sessions-header' onClick={() => ctrl.toggleActiveTunnels()} href='#'>
+                        <a class='active-sessions-header' onClick={() => toggleBlock('tunnels')} href='#'>
                             <div class={['nf nf-fw tw:me-1', ctrl.activeTunnelsCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
                             <span class='tw:me-auto'>{t('Active tunnels')}</span>
                             <span class='active-sessions-count'>{ctrl.activeTunnels.length}</span>
                         </a>
                         <Show when={!ctrl.activeTunnelsCollapsed}>
-                            <div>
+                            <div class='live-block-list'>
                                 <For each={list(ctrl.activeTunnels)}>{(tunnel, i) => <>
                                     <a
                                         class={['active-tunnel', { 'tunnel-waiting': tunnel.state === 'waiting', 'tunnel-lost': tunnel.state === 'lost' }]}
@@ -631,16 +743,16 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             </div>
                         </Show>
                     </div>
-                </Show>
-                <Show when={ctrl.showRecentProfiles && ctrl.recentProfiles.length}>
+                </BlockPanel>
+                <BlockPanel id='recent'>
                     <div class='recent-profiles'>
-                        <a class='active-sessions-header' onClick={() => ctrl.toggleRecentProfiles()} href='#'>
+                        <a class='active-sessions-header' onClick={() => toggleBlock('recent')} href='#'>
                             <div class={['nf nf-fw tw:me-1', ctrl.recentProfilesCollapsed ? 'nf-fa-chevron_right' : 'nf-fa-chevron_down']} />
                             <span class='tw:me-auto'>{t('Recently launched')}</span>
                             <span class='active-sessions-count'>{ctrl.recentProfiles.length}</span>
                         </a>
                         <Show when={!ctrl.recentProfilesCollapsed}>
-                            <div>
+                            <div class='live-block-list'>
                                 <For each={ctrl.recentProfiles}>{profile =>
                                     <a class='recent-profile' onClick={e => ctrl.launchRecentProfile(profile, e)} title={profile.name} href='#'>
                                         <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={profile.icon ?? (profile.id ? undefined : 'nf nf-fa-arrow_right')} color={profile.color} /></div>
@@ -650,11 +762,11 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                             </div>
                         </Show>
                     </div>
-                </Show>
-                <Show when={ctrl.showTransfers}>
-                    <SidebarPlusTransfers />
-                </Show>
-            </div>
+                </BlockPanel>
+                <BlockPanel id='transfers'>
+                    <SidebarPlusTransfers onToggle={() => toggleBlock('transfers')} />
+                </BlockPanel>
+            </Resizable>
         </div>
 
         <div class={['grabber', { resizing: ctrl.panelIsResizing }]} onMouseDown={e => ctrl.startResize(e)} />

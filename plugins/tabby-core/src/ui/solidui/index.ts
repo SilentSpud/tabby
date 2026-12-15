@@ -26,5 +26,7 @@ export {
     ContextMenuGroup, ContextMenuEntries, PointContextMenu,
 } from './context-menu'
 export type { ContextMenuItemProps, ContextMenuCheckboxItemProps, ContextMenuEntry, PointContextMenuProps } from './context-menu'
+export { Resizable, ResizablePanel, ResizableHandle, createResizableController } from './resizable'
+export type { ResizableProps, ResizablePanelProps, ResizableHandleProps, ResizableController } from './resizable'
 export { Tree, TreeItem, TreeItemLabel, TreeItemIndicator, TreeGroup } from './tree'
 export type { TreeProps, TreeItemProps, TreeItemLabelProps, TreeItemIndicatorProps, TreeGroupProps } from './tree'

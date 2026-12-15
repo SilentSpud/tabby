@@ -20,19 +20,28 @@ import { ConfirmModal } from './confirmModal.component'
  * its tick; the registry is a ReactiveController, so every read below goes
  * through it (`transfers.w(entry)`) to follow those changes.
  */
-export function SidebarPlusTransfers (): JSX.Element {
+// Shared with the sidebar, whose resizable panel collapses along with the list
+const [transfersCollapsed, setCollapsedSignal] = createSignal(window.localStorage.sidebarPlusTransfersCollapsed === 'true')
+export { transfersCollapsed }
+export function setTransfersCollapsed (next: boolean): void {
+    setCollapsedSignal(next)
+    window.localStorage.sidebarPlusTransfersCollapsed = next ? 'true' : 'false'
+}
+
+export function SidebarPlusTransfers (props: { onToggle?: () => void } = {}): JSX.Element {
     const transfers = useService(SidebarPlusTransfersService)
     const modals = useService(ModalService)
     const i18n = useService(SidebarPlusI18nService)
     const t = (key: string, params?: Record<string, any>) => i18n.t(key, params)
-    const [collapsed, setCollapsed] = createSignal(window.localStorage.sidebarPlusTransfersCollapsed === 'true')
-
     const toggle = (event: MouseEvent) => {
         event.preventDefault()
-        const next = !collapsed()
-        setCollapsed(next)
-        window.localStorage.sidebarPlusTransfersCollapsed = next ? 'true' : 'false'
+        if (props.onToggle) {
+            props.onToggle()
+        } else {
+            setTransfersCollapsed(!transfersCollapsed())
+        }
     }
+    const collapsed = transfersCollapsed
 
     const confirm = (message: string, confirmLabel: string) =>
         modals.open(ConfirmModal, { message, confirmLabel, defaultButton: 'cancel' }).result.catch(() => false)
@@ -88,7 +97,7 @@ export function SidebarPlusTransfers (): JSX.Element {
                     </div>
                 </a>
                 <Show when={!collapsed()}>
-                    <div class='transfers-list'>
+                    <div class='transfers-list live-block-list'>
                         <For each={transfers.entries}>{entry => {
                             const e = () => transfers.w(entry)
                             return <div
