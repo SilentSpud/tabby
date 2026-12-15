@@ -57,8 +57,10 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
     const parsed = createMemo(() => parseCommandPaletteQuery(query(), props.providerIds))
     const sections = createMemo(() => buildCommandPaletteSections(props.items, parsed(), props.recentIds))
     const entries = createMemo(() => flattenCommandPaletteSections(sections()))
+    // Rows are keyed by position, not item id: two providers may well hand out the same id
+    const keys = createMemo(() => new Map(entries().map((entry, index) => [entry, String(index)])))
     const items = new Map<string, HTMLElement>()
-    const highlighted = () => entries()[selected()]?.item.id ?? null
+    const highlighted = () => entries().length ? String(selected()) : null
 
     const choose = (entry: CommandPaletteEntry|undefined) => {
         if (entry) {
@@ -67,10 +69,7 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
     }
     const moveTo = (index: number) => {
         setSelected(index)
-        const id = entries()[index]?.item.id
-        if (id) {
-            items.get(id)?.scrollIntoView?.({ block: 'nearest' })
-        }
+        items.get(String(index))?.scrollIntoView?.({ block: 'nearest' })
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -101,12 +100,13 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
 
     const Entry = (p: { entry: CommandPaletteEntry }) => {
         const item = () => p.entry.item
+        const key = () => keys().get(p.entry) ?? ''
         const badge = () => item().category ?? (item().kind === 'command' ? null : t(KIND_LABELS[item().kind]))
         return <CommandItem
             class='command-palette-item tw:py-2'
-            value={item().id}
+            value={key()}
             label={p.entry.label}
-            ref={(el: HTMLElement) => { items.set(item().id, el) }}
+            ref={(el: HTMLElement) => { items.set(key(), el) }}
             onSelect={() => choose(p.entry)}
         >
             <ProfileIcon class='command-palette-icon' icon={item().icon ?? (item().kind === 'tab' ? 'nf nf-fa-window_maximize' : null)} color={item().color} />
@@ -139,8 +139,8 @@ export function CommandPalette (props: CommandPaletteProps): JSX.Element {
             }}
             value={highlighted()}
             onValueChange={value => {
-                const index = entries().findIndex(x => x.item.id === value)
-                if (index >= 0) {
+                const index = Number(value)
+                if (value !== null && index >= 0 && index < entries().length) {
                     setSelected(index)
                 }
             }}

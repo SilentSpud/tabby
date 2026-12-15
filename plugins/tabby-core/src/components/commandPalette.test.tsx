@@ -120,6 +120,20 @@ describe('CommandPalette', () => {
         await expect(modal.result).resolves.toMatchObject({ item: { id: 'profile:p' } })
     })
 
+    it('keeps two items sharing an id apart', async () => {
+        const twins = [item('command:same', 'command', 'First twin'), item('command:same', 'command', 'Second twin')]
+        const { modal, key } = await open({ items: twins })
+        expect(new Set(options().map(x => x.id)).size).toBe(2)
+        key('ArrowDown')
+        expect(highlightedLabel()).toBe('Second twin')
+        expect(document.querySelectorAll('.command-palette-item[data-highlighted]')).toHaveLength(1)
+        options()[0].dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+        flush()
+        expect(highlightedLabel()).toBe('First twin')
+        key('Enter')
+        await expect(modal.result).resolves.toMatchObject({ item: { label: 'First twin' } })
+    })
+
     it('says when nothing matches', async () => {
         const { type } = await open()
         await type('>zzzz')
