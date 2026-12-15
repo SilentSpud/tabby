@@ -272,7 +272,16 @@ const de_DE: Record<string, string> = {
 
     // settingsTab.component.ts — nav + general page
     'General': 'Allgemein',
-    'Features': 'Funktionen',
+    // settingsTab.component.tsx: page tabs, groups and the Built-in folder
+    'Search': 'Suche',
+    'Appearance': 'Darstellung',
+    'Folders': 'Ordner',
+    'Panels': 'Bereiche',
+    'Profile tools': 'Profilwerkzeuge',
+    'Local session': 'Lokale Sitzung',
+    'Hide the Built-in folder': 'Ordner „Integriert“ ausblenden',
+    'Its profiles stay in the New profile menu, the recent profiles and the active sessions.': 'Seine Profile bleiben im Menü „Neues Profil“, in den letzten Profilen und den aktiven Sitzungen.',
+    'The shells and profiles Tabby provides itself, in the tree and the search.': 'Die Shells und Profile, die Tabby selbst mitbringt, im Baum und in der Suche.',
     'Show the sidebar': 'Sidebar anzeigen',
     'Removes the sidebar without uninstalling anything.': 'Entfernt die Sidebar, ohne etwas zu deinstallieren.',
     'Untick to hide it; this page stays reachable.': 'Abwählen, um sie auszublenden; diese Seite bleibt erreichbar.',
@@ -293,7 +302,6 @@ const de_DE: Record<string, string> = {
     'Shorter profile and folder rows, with a narrower indent.': 'Niedrigere Profil- und Ordnerzeilen mit geringerem Einzug.',
 
     // settingsTab.component.ts — features page
-    'Each block switches on independently. Nothing is deleted by turning one off.': 'Jeder Block lässt sich unabhängig aktivieren. Beim Ausschalten wird nichts gelöscht.',
     'Mirrors the state of Tabby port forwarding.': 'Spiegelt den Stand der Portweiterleitung von Tabby.',
     'Port forwarding panel and badges on the profiles.': 'Panel der Portweiterleitungen und Markierungen an den Profilen.',
     'Unavailable on this version of Tabby. Your setting is kept.': 'In dieser Tabby-Version nicht verfügbar. Ihre Einstellung bleibt erhalten.',
@@ -325,8 +333,6 @@ const de_DE: Record<string, string> = {
     'Approximate search': 'Unscharfe Suche',
     'Off, the search looks for the exact text, whatever the case.': 'Aus: Die Suche sucht den genauen Text, ohne Groß- und Kleinschreibung zu beachten.',
     'Also finds the letters in order, even far apart.': 'Findet auch die Buchstaben in ihrer Reihenfolge, selbst weit auseinander.',
-    'By category': 'Nach Kategorie',
-    'Simple list': 'Einfache Liste',
     'Profile list': 'Profilliste',
     'SSH connections': 'SSH-Verbindungen',
     'Otherwise the results stay, to open several connections in a row.': 'Sonst bleiben die Ergebnisse stehen, um mehrere Verbindungen nacheinander zu öffnen.',

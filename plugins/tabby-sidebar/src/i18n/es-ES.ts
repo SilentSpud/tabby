@@ -277,7 +277,16 @@ const es_ES: Record<string, string> = {
 
     // settingsTab.component.ts — nav + general page
     'General': 'General',
-    'Features': 'Funciones',
+    // settingsTab.component.tsx: page tabs, groups and the Built-in folder
+    'Search': 'Búsqueda',
+    'Appearance': 'Apariencia',
+    'Folders': 'Carpetas',
+    'Panels': 'Paneles',
+    'Profile tools': 'Herramientas de perfiles',
+    'Local session': 'Sesión local',
+    'Hide the Built-in folder': 'Ocultar la carpeta Integrados',
+    'Its profiles stay in the New profile menu, the recent profiles and the active sessions.': 'Sus perfiles siguen en el menú Nuevo perfil, los perfiles recientes y las sesiones activas.',
+    'The shells and profiles Tabby provides itself, in the tree and the search.': 'Los shells y perfiles que Tabby proporciona, en el árbol y la búsqueda.',
     'Show the sidebar': 'Mostrar la barra lateral',
     'Removes the sidebar without uninstalling anything.': 'Quita la barra lateral sin desinstalar nada.',
     'Untick to hide it; this page stays reachable.': 'Desmarque para ocultarla; esta página sigue accesible.',
@@ -298,7 +307,6 @@ const es_ES: Record<string, string> = {
     'Shorter profile and folder rows, with a narrower indent.': 'Filas de perfiles y carpetas más bajas, con menos sangría.',
 
     // settingsTab.component.ts — features page
-    'Each block switches on independently. Nothing is deleted by turning one off.': 'Cada bloque se activa de forma independiente. No se borra nada al apagarlo.',
     'Mirrors the state of Tabby port forwarding.': 'Refleja el estado del reenvío de puertos de Tabby.',
     'Port forwarding panel and badges on the profiles.': 'Panel de redirecciones de puertos e insignias en los perfiles.',
     'Unavailable on this version of Tabby. Your setting is kept.': 'No disponible en esta versión de Tabby. Su ajuste se conserva.',
@@ -330,8 +338,6 @@ const es_ES: Record<string, string> = {
     'Approximate search': 'Búsqueda aproximada',
     'Off, the search looks for the exact text, whatever the case.': 'Desactivada, la búsqueda busca el texto exacto, sin distinguir mayúsculas.',
     'Also finds the letters in order, even far apart.': 'También encuentra las letras en orden, aunque estén separadas.',
-    'By category': 'Por categoría',
-    'Simple list': 'Lista simple',
     'Profile list': 'Lista de perfiles',
     'SSH connections': 'Conexiones SSH',
     'Otherwise the results stay, to open several connections in a row.': 'Si no, los resultados se quedan, para abrir varias conexiones seguidas.',

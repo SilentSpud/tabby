@@ -313,6 +313,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             {t('Move the selection here ({count})', { count: ctrl.selectedProfileIds.size })}
         </ContextMenuItem>
 
+    const TemplateItem = (p: { entry: SidebarPlusTreeComponent['profileTemplates'][number] }): JSX.Element =>
+        <a class='create-profile-item' onClick={() => void ctrl.pickProfileTemplate(p.entry)} href='#'>
+            <ProfileIcon class='tw:me-2' icon={p.entry.template.icon} />
+            <span>{p.entry.template.name}</span>
+        </a>
+
     const NewEntries = (): JSX.Element => <>
         <ContextMenuItem onSelect={() => ctrl.openCreateGroupPrompt()}>
             <MenuIcon class='nf-fa-folder_plus' />{t('New folder...')}
@@ -816,12 +822,20 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         <Show when={ctrl.isCreateProfileMode}>
             <Popup title={t('New profile')}>
                 <div class='create-profile-list'>
-                    <For each={ctrl.profileTemplates}>{e =>
-                        <a class='create-profile-item' onClick={() => void ctrl.pickProfileTemplate(e)} href='#'>
-                            <ProfileIcon class='tw:me-2' icon={e.template.icon} />
-                            <span>{e.template.name}</span>
+                    <For each={ctrl.profileTemplates}>{e => <TemplateItem entry={e} />}</For>
+                    <Show when={ctrl.builtinProfileTemplates.length}>
+                        <a class='create-profile-item' href='#' aria-expanded={ctrl.builtinTemplatesExpanded ? 'true' : 'false'}
+                            onClick={e => { e.preventDefault(); ctrl.toggleBuiltinTemplates() }}>
+                            <i class='nf nf-fw nf-fa-terminal tw:me-2' />
+                            <span class='tw:flex-1'>{t('Local session')}</span>
+                            <i class={['nf nf-fw', ctrl.builtinTemplatesExpanded ? 'nf-fa-chevron_down' : 'nf-fa-chevron_right']} />
                         </a>
-                    }</For>
+                        <Show when={ctrl.builtinTemplatesExpanded}>
+                            <div class='create-profile-sublist'>
+                                <For each={ctrl.builtinProfileTemplates}>{e => <TemplateItem entry={e} />}</For>
+                            </div>
+                        </Show>
+                    </Show>
                 </div>
             </Popup>
         </Show>

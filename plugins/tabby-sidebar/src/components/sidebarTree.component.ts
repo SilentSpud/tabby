@@ -441,6 +441,10 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     newGroupName = ''
     renameValue = ''
     profileTemplates: { provider: ProfileProvider<Profile>, template: PartialProfile<Profile> }[] = []
+    /** The Built-in folder's profiles, offered as starting points beside the templates. */
+    builtinProfileTemplates: { provider: ProfileProvider<Profile>, template: PartialProfile<Profile> }[] = []
+    /** Whether the picker's "Local session" entry is expanded. */
+    builtinTemplatesExpanded = false
 
     // One getter per value of `contextMenuMode`, so the template never has to
     // spell the string out.
@@ -836,7 +840,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
         }
 
-        if (!this.config.store.terminal.showBuiltinProfiles) {
+        if (!this.showBuiltinFolder) {
             groups = groups.filter(g => g.id !== 'built-in')
         }
         groups = groups.filter(g => g.id !== 'ungrouped' || (g.profiles?.length ?? 0) > 0)
@@ -894,6 +898,16 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.profileGroups = profileGroups
         this.setRootGroups(rootGroups)
         return true
+    }
+
+    /** Tabby's own switch, then the sidebar's: either one takes the folder away. */
+    private get showBuiltinFolder (): boolean {
+        return !!this.config.store.terminal.showBuiltinProfiles && !(this.config.store.sidebarPlus?.hideBuiltinFolder ?? false)
+    }
+
+    /** A profile the "Built-in" folder holds: Tabby's own, with no group of its provider's. */
+    static isBuiltinFolderProfile (profile: PartialProfile<Profile>): boolean {
+        return !!profile.isBuiltin && !profile.isTemplate && !profile.group
     }
 
     /** The `hideImportedSsh` setting, off by default. */
@@ -1467,7 +1481,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // global choice to stop seeing those servers in the list, so the
         // search leaves them out too.
         const hideImportedSsh = this.hideImportedSsh
+        const hideBuiltin = !this.showBuiltinFolder
         const searchable = profiles.filter(p => !p.isTemplate
+            && !(hideBuiltin && SidebarPlusTreeComponent.isBuiltinFolderProfile(p))
             && !(hideImportedSsh && SidebarPlusTreeComponent.isImportedSshConfigProfile(p)))
         const matches = this.searchProfiles(searchable, q)
 
@@ -4987,13 +5003,23 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     async openCreateProfilePicker (): Promise<void> {
         this.contextMenuMode = 'createProfile'
+        this.builtinTemplatesExpanded = false
         this.menuPositionDirty = true
         const perProvider = await Promise.all(this.profileProviders.map(async provider => ({
             provider,
-            templates: (await provider.getBuiltinProfiles()).filter(p => p.isTemplate),
+            builtins: await provider.getBuiltinProfiles(),
         })))
-        this.profileTemplates = perProvider.flatMap(({ provider, templates }) => templates.map(template => ({ provider, template })))
+        this.profileTemplates = perProvider.flatMap(({ provider, builtins }) =>
+            builtins.filter(p => p.isTemplate).map(template => ({ provider, template })))
+        this.builtinProfileTemplates = perProvider.flatMap(({ provider, builtins }) =>
+            builtins.filter(p => SidebarPlusTreeComponent.isBuiltinFolderProfile(p)).map(template => ({ provider, template })))
         // The list grew after the await above — re-clamp now that the popup has its real, final size.
+        this.menuPositionDirty = true
+    }
+
+    toggleBuiltinTemplates (): void {
+        this.builtinTemplatesExpanded = !this.builtinTemplatesExpanded
+        // The popup grew or shrank: re-clamp it to the window
         this.menuPositionDirty = true
     }
 
@@ -5003,6 +5029,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         delete base.isTemplate
         delete base.isBuiltin
         delete base.weight
+        // A built-in's fixed id would otherwise survive into the copy
+        delete base.id
         base.group = groupId
         this.closeContextMenu()
 

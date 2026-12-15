@@ -183,7 +183,7 @@ describe('settings page', () => {
     it('renders, switches a block into config.store, and honours requestedSection', async () => {
         const config = configStub({ showNotes: true })
         setup(config)
-        settingsTabRequest.section = 'features'
+        settingsTabRequest.section = 'profiles'
         mounted!.dispose()
         mounted = mount(() => <SidebarPlusSettingsTab />, [
             { provide: ConfigService, useValue: config },
@@ -193,7 +193,7 @@ describe('settings page', () => {
         expect(SidebarPlusSettingsTabComponent.requestedSection).toBeNull()
         const root = mounted.container
         expect(root.querySelector('.content-box.sidebar-plus-wide-page .sidebar-plus-settings')).toBeTruthy()
-        expect(root.querySelector('.tabby-nav-link[data-selected]')!.textContent).toBe('Features')
+        expect(root.querySelector('.tabby-nav-link[data-selected]')!.textContent).toBe('Profile list')
 
         const notesCard = [...root.querySelectorAll('.feature-card')].find(c => c.textContent?.includes('A free-form memo') || c.querySelector('.title')?.textContent?.startsWith('Notes'))!
         expect(notesCard.classList.contains('off')).toBe(false)
@@ -206,10 +206,22 @@ describe('settings page', () => {
         expect(config.save).toHaveBeenCalled()
         expect(notesCard.classList.contains('off')).toBe(true)
 
+        const builtinCard = [...root.querySelectorAll('.feature-card')].find(c => c.querySelector('.title')?.textContent?.startsWith('Hide the Built-in folder'))!
+        const builtinToggle = builtinCard.querySelector<HTMLInputElement>('input[type=checkbox]')!
+        builtinToggle.checked = true
+        builtinToggle.dispatchEvent(new Event('change', { bubbles: true }))
+        await settle()
+        expect(config.store.sidebarPlus.hideBuiltinFolder).toBe(true)
+
         // General page
         click(root.querySelector('.tabby-nav-link')!)
         await settle()
         expect(root.textContent).toContain('Show the sidebar')
+
+        // The snippets switch sits on its own page
+        click([...root.querySelectorAll('.tabby-nav-link')].find(l => l.textContent === 'Snippets')!)
+        await settle()
+        expect(root.querySelector('.feature-card .title')!.textContent).toContain('Snippets')
     })
 })
 

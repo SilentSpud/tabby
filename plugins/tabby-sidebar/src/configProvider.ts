@@ -144,6 +144,10 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // the sidebar only applies to the "Built-in" folder. Taken from
             // the fork of miller806, where it was on by default.
             hideImportedSsh: false,
+            // Drops the "Built-in" folder from the tree and the search; its
+            // profiles stay reachable from the New profile menu. Sidebar-only,
+            // unlike terminal.showBuiltinProfiles, which also empties the selector.
+            hideBuiltinFolder: false,
             // Per-block switches. All default to true: these blocks are what
             // was asked for and built, so defaulting them off would make
             // delivered features vanish on a plugin update.

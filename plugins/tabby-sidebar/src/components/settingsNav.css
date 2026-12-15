@@ -20,6 +20,10 @@
         cursor: pointer;
         transition: color 0.15s ease, background 0.15s ease;
 
+        i.nf {
+            margin-right: 0.4rem;
+        }
+
         &:hover:not([data-selected]) {
             color: rgba(255, 255, 255, 0.85);
             background: rgba(128, 128, 128, 0.14);

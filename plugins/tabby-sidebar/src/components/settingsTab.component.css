@@ -45,33 +45,7 @@
         }
     }
 
-    /* The intro sentence on the left, the layout switch on the right; the
-       switch drops under the sentence when the page is narrow. */
-    .feature-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem 1rem;
-        margin-bottom: 1rem;
-
-        .section-intro {
-            font-size: 0.85em;
-            opacity: 0.7;
-        }
-    }
-
-    .feature-layout-switch button {
-        white-space: nowrap;
-
-        /* The icon keeps its distance from the label: the spacing is part of
-           the button here, not of the markup. */
-        i.nf {
-            margin-right: 0.4rem;
-        }
-    }
-
-    /* One category of the grouped layout: a small title over its own grid. */
+    /* A run of cards within a page: a small title over its own grid. */
     .feature-group {
         margin-bottom: 1.5rem;
     }

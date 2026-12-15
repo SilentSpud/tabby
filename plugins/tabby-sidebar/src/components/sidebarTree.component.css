@@ -1170,6 +1170,10 @@
         max-height: 250px;
         overflow-y: auto;
 
+        .create-profile-sublist {
+            padding-left: 1rem;
+        }
+
         .create-profile-item {
             display: flex;
             align-items: center;

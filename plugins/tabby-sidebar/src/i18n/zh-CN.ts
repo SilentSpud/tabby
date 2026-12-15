@@ -272,7 +272,16 @@ const zh_CN: Record<string, string> = {
 
     // settingsTab.component.ts — nav + general page
     'General': '通用',
-    'Features': '功能',
+    // settingsTab.component.tsx: page tabs, groups and the Built-in folder
+    'Search': '搜索',
+    'Appearance': '外观',
+    'Folders': '文件夹',
+    'Panels': '面板',
+    'Profile tools': '配置文件工具',
+    'Local session': '本地会话',
+    'Hide the Built-in folder': '隐藏“内置”文件夹',
+    'Its profiles stay in the New profile menu, the recent profiles and the active sessions.': '其中的配置文件仍保留在“新建配置文件”菜单、最近的配置文件和活动会话中。',
+    'The shells and profiles Tabby provides itself, in the tree and the search.': 'Tabby 自带的 shell 和配置文件，在树和搜索中。',
     'Show the sidebar': '显示侧边栏',
     'Removes the sidebar without uninstalling anything.': '移除侧边栏但不会卸载任何东西。',
     'Untick to hide it; this page stays reachable.': '取消勾选即可隐藏；此页面仍可访问。',
@@ -293,7 +302,6 @@ const zh_CN: Record<string, string> = {
     'Shorter profile and folder rows, with a narrower indent.': '配置和文件夹行更矮，缩进更窄。',
 
     // settingsTab.component.ts — features page
-    'Each block switches on independently. Nothing is deleted by turning one off.': '每个区块独立开关。关闭某个区块不会删除任何内容。',
     'Mirrors the state of Tabby port forwarding.': '镜像 Tabby 端口转发的状态。',
     'Port forwarding panel and badges on the profiles.': '端口转发面板以及配置上的徽标。',
     'Unavailable on this version of Tabby. Your setting is kept.': '此版本的 Tabby 上不可用。你的设置已保留。',
@@ -325,8 +333,6 @@ const zh_CN: Record<string, string> = {
     'Approximate search': '模糊搜索',
     'Off, the search looks for the exact text, whatever the case.': '关闭时，搜索查找完全一致的文本，不区分大小写。',
     'Also finds the letters in order, even far apart.': '也会匹配按顺序出现的字母，即使相隔很远。',
-    'By category': '按类别',
-    'Simple list': '简单列表',
     'Profile list': '配置文件列表',
     'SSH connections': 'SSH 连接',
     'Otherwise the results stay, to open several connections in a row.': '否则结果保留，便于连续打开多个连接。',

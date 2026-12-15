@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Button, Input, NativeSelect, Nav, Textarea, Toggle, ToggleGroup, useInjector, Injectable, ModalService, ConfigService } from 'tabby-core'
+import { Button, Input, NativeSelect, Nav, Textarea, Toggle, useInjector, Injectable, ModalService, ConfigService } from 'tabby-core'
 import './settingsTab.component.css'
 import './settingsNav.css'
 import { ConfirmModal } from './confirmModal.component'
@@ -11,21 +11,20 @@ import { SidebarPlusI18nService } from '../i18n'
 import { SidebarPlusSnippetsService } from '../snippets.service'
 
 /**
- * The plugin's page in Tabby's settings.
- *
- * Two pages, split by *ownership* rather than by subject (user's rule): every
- * setting sits under the switch of the feature it belongs to, so switching that
- * feature off takes its options away with it. Only what governs the whole
- * plugin — or Tabby itself — stays on the general page.
+ * The plugin's page in Tabby's settings: one tab per part of the sidebar, each
+ * setting under the switch of the feature it belongs to, so switching a feature
+ * off takes its options away with it.
  */
-/** The stored feature layout; grouped unless this machine chose the flat one. */
-function readFeatureLayout (): 'grouped'|'flat' {
-    try {
-        return window.localStorage.sidebarPlusSettingsLayout === 'flat' ? 'flat' : 'grouped'
-    } catch {
-        return 'grouped'
-    }
-}
+export type SettingsSection = 'general'|'profiles'|'search'|'ssh'|'snippets'
+
+/** The tabs, in order, with their icons. */
+const SECTIONS: { id: SettingsSection, icon: string }[] = [
+    { id: 'general', icon: 'nf-fa-sliders' },
+    { id: 'profiles', icon: 'nf-fa-list' },
+    { id: 'search', icon: 'nf-fa-magnifying_glass' },
+    { id: 'ssh', icon: 'nf-fa-network_wired' },
+    { id: 'snippets', icon: 'nf-fa-code' },
+]
 
 /**
  * The settings page's state and logic, as an Angular-free controller (see
@@ -42,29 +41,12 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
      * the page is built only once the tab is shown. Reset on read so it
      * cannot pin the page for every later visit.
      */
-    static requestedSection: 'general'|'features'|'snippets'|null = null
+    static requestedSection: SettingsSection|null = null
 
     /** Which page of this tab is showing. Deliberately not persisted: a reading position, not a preference. */
-    section: 'general'|'features'|'snippets' = 'general'
+    section: SettingsSection = 'general'
 
-    /**
-     * The feature cards, in the order the page shows them. The grouped layout
-     * walks the groups; the flat one walks `featureCards`, the same cards in
-     * the same order with the group titles left out.
-     */
-    readonly featureGroups: { id: 'profiles'|'ssh', icon: string, cards: string[] }[] = [
-        { id: 'profiles', icon: 'nf-fa-list', cards: ['workspaces', 'activeToggle', 'filter', 'recent', 'notes', 'tags', 'snippets'] },
-        { id: 'ssh', icon: 'nf-fa-network_wired', cards: ['sessions', 'tunnels', 'transfers'] },
-    ]
-
-    readonly featureCards: string[] = this.featureGroups.flatMap(g => g.cards)
-
-    /**
-     * How the feature cards are laid out. Per machine, in localStorage, like
-     * the sidebar's width: a way of reading the page, not a setting of the
-     * plugin, so it has no business in the synced config.
-     */
-    featureLayout: 'grouped'|'flat' = readFeatureLayout()
+    readonly sections = SECTIONS
 
     /** The snippet open in the editor, `null` when the list is showing. A blank `id` means it is new. */
     draft: SidebarSnippet|null = null
@@ -82,23 +64,17 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         }
     }
 
-    setSection (section: 'general'|'features'|'snippets'): void {
+    setSection (section: SettingsSection): void {
         this.section = section
     }
 
-    setFeatureLayout (layout: 'grouped'|'flat'): void {
-        this.featureLayout = layout
-        try {
-            window.localStorage.sidebarPlusSettingsLayout = layout
-        } catch {
-            // Storage refused: the choice simply lasts until the page closes.
-        }
-    }
-
-    groupTitle (id: string): string {
+    sectionTitle (id: SettingsSection): string {
         switch (id) {
+            case 'profiles': return this.lblGroupProfiles
+            case 'search': return this.lblSearch
             case 'ssh': return this.lblGroupSsh
-            default: return this.lblGroupProfiles
+            case 'snippets': return 'Snippets'
+            default: return this.lblGeneral
         }
     }
 
@@ -111,7 +87,14 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblPageTitle (): string { return this.i18n.t('Sidebar') }
     get lblPageSubtitle (): string { return this.i18n.t('Every block below can be switched off; the sidebar itself can too.') }
     get lblGeneral (): string { return this.i18n.t('General') }
-    get lblFeatures (): string { return this.i18n.t('Features') }
+    get lblSearch (): string { return this.i18n.t('Search') }
+    get lblAppearance (): string { return this.i18n.t('Appearance') }
+    get lblFolders (): string { return this.i18n.t('Folders') }
+    get lblProfileTools (): string { return this.i18n.t('Profile tools') }
+    get lblPanels (): string { return this.i18n.t('Panels') }
+    get lblHideBuiltin (): string { return this.i18n.t('Hide the Built-in folder') }
+    get lblHideBuiltinHint (): string { return this.i18n.t('Its profiles stay in the New profile menu, the recent profiles and the active sessions.') }
+    get lblHideBuiltinDesc (): string { return this.i18n.t('The shells and profiles Tabby provides itself, in the tree and the search.') }
     get lblShowSidebar (): string { return this.i18n.t('Show the sidebar') }
     get lblShowSidebarHint (): string { return this.i18n.t('Removes the sidebar without uninstalling anything.') }
     get lblShowSidebarDesc (): string { return this.i18n.t('Untick to hide it; this page stays reachable.') }
@@ -130,9 +113,6 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     get lblCompactRows (): string { return this.i18n.t('Compact rows') }
     get lblCompactRowsHint (): string { return this.i18n.t('Icons and the wrapping of long names are kept.') }
     get lblCompactRowsDesc (): string { return this.i18n.t('Shorter profile and folder rows, with a narrower indent.') }
-    get lblFeaturesIntro (): string { return this.i18n.t('Each block switches on independently. Nothing is deleted by turning one off.') }
-    get lblLayoutGrouped (): string { return this.i18n.t('By category') }
-    get lblLayoutFlat (): string { return this.i18n.t('Simple list') }
     get lblGroupProfiles (): string { return this.i18n.t('Profile list') }
     get lblGroupSsh (): string { return this.i18n.t('SSH connections') }
     get lblTunnels (): string { return this.i18n.t('Active tunnels') }
@@ -379,6 +359,15 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
         await this.config.save()
     }
 
+    get hideBuiltinFolder (): boolean {
+        return this.config.store.sidebarPlus?.hideBuiltinFolder ?? false
+    }
+
+    async setHideBuiltinFolder (value: boolean): Promise<void> {
+        this.config.store.sidebarPlus.hideBuiltinFolder = value
+        await this.config.save()
+    }
+
     get hideImportedSsh (): boolean {
         return this.config.store.sidebarPlus?.hideImportedSsh ?? false
     }
@@ -427,12 +416,12 @@ export class SidebarPlusSettingsTabComponent extends ReactiveController {
     }
 }
 
-/** The page to open the settings tab on (`'general'|'features'|'snippets'`), read and reset once by the next page built. */
+/** The page to open the settings tab on, read and reset once by the next page built. */
 export const settingsTabRequest = {
-    get section (): 'general'|'features'|'snippets'|null {
+    get section (): SettingsSection|null {
         return SidebarPlusSettingsTabComponent.requestedSection
     },
-    set section (value: 'general'|'features'|'snippets'|null) {
+    set section (value: SettingsSection|null) {
         SidebarPlusSettingsTabComponent.requestedSection = value
     },
 }
@@ -487,6 +476,27 @@ function FeatureCard (props: {
             <div class={['feature-card-body', props.bodyClass]}>{props.children}</div>
         </Show>
     </div>
+}
+
+/** A card holding a single setting with no options of its own. */
+function SwitchCard (props: { title: JSX.Element, hint: string, description: JSX.Element, children: JSX.Element }): JSX.Element {
+    return <div class='feature-card'>
+        <FormLine class='block-switch' title={props.title} hint={props.hint} description={props.description}>
+            {props.children}
+        </FormLine>
+    </div>
+}
+
+/** A titled run of cards within a page. */
+function CardGroup (props: { ctrl: Ctrl, title?: string, cards: string[] }): JSX.Element {
+    return <section class='feature-group'>
+        <Show when={props.title}>
+            <h4 class='feature-group-title'>{props.title}</h4>
+        </Show>
+        <div class='feature-grid'>
+            <For each={props.cards}>{card => <Card ctrl={props.ctrl} card={card} />}</For>
+        </div>
+    </section>
 }
 
 function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
@@ -544,6 +554,38 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
             <FeatureCard title={c.lblTunnels} hint={c.lblTunnelsHint} description={c.lblTunnelsDesc}
                 on={c.blockOn('showTunnels', 'ssh-tab')} onChange={v => c.setBlock('showTunnels', v)}
                 disabled={!c.hostHas('ssh-tab')} warning={c.hostHas('ssh-tab') ? null : c.lblUnavailable} />
+        </Match>
+        <Match when={props.card === 'hideTransfersMenu'}>
+            <SwitchCard title={c.lblHideTransfersMenu} hint={c.lblHideTransfersMenuHint} description={c.lblHideTransfersMenuDesc}>
+                <Toggle checked={c.hideNativeTransfersMenu} onChange={v => c.setHideNativeTransfersMenu(v)} />
+            </SwitchCard>
+        </Match>
+        <Match when={props.card === 'hideBuiltin'}>
+            <SwitchCard title={c.lblHideBuiltin} hint={c.lblHideBuiltinHint} description={c.lblHideBuiltinDesc}>
+                <Toggle checked={c.hideBuiltinFolder} onChange={v => c.setHideBuiltinFolder(v)} />
+            </SwitchCard>
+        </Match>
+        <Match when={props.card === 'hideImportedSsh'}>
+            <SwitchCard title={c.lblHideImportedSsh} hint={c.lblHideImportedSshHint} description={c.lblHideImportedSshDesc}>
+                <Toggle checked={c.hideImportedSsh} onChange={v => c.setHideImportedSsh(v)} />
+            </SwitchCard>
+        </Match>
+        <Match when={props.card === 'showSidebar'}>
+            <SwitchCard title={c.lblShowSidebar} hint={c.lblShowSidebarHint} description={c.lblShowSidebarDesc}>
+                <Toggle checked={c.enabled} onChange={v => c.setEnabled(v)} />
+            </SwitchCard>
+        </Match>
+        <Match when={props.card === 'wrapNames'}>
+            <SwitchCard title={c.lblWrapNames} hint={c.lblWrapNamesHint} description={c.lblWrapNamesDesc}>
+                <Select id='sidebar-plus-wrap-names' value={c.wrapMode}
+                    options={[['off', c.lblWrapOff], ['two', c.lblWrapTwo], ['all', c.lblWrapAll]]}
+                    onChange={v => c.setWrapMode(v)} />
+            </SwitchCard>
+        </Match>
+        <Match when={props.card === 'compactRows'}>
+            <SwitchCard title={c.lblCompactRows} hint={c.lblCompactRowsHint} description={c.lblCompactRowsDesc}>
+                <Toggle checked={c.compactRows} onChange={v => c.setCompactRows(v)} />
+            </SwitchCard>
         </Match>
         <Match when={props.card === 'transfers'}>
             <FeatureCard title={c.lblTransfers} hint={c.lblTransfersHint} description={c.lblTransfersDesc}
@@ -629,81 +671,40 @@ export function SidebarPlusSettingsTab (): JSX.Element {
         <div class='sidebar-plus-settings'>
             <h3 class='tw:mt-0 tw:mb-1 tw:text-[1.75rem] tw:font-medium tw:leading-tight'>{c.lblPageTitle}</h3>
             <div class='sidebar-plus-settings-subtitle tw:mb-4'>{c.lblPageSubtitle}</div>
-            <Nav value={c.section} onChange={v => c.setSection(v as 'general'|'features'|'snippets')}>
+            <Nav value={c.section} onChange={v => c.setSection(v as SettingsSection)}>
                 <Nav.List class='sidebar-plus-settings-nav'>
-                    <Nav.Link value='general'>{c.lblGeneral}</Nav.Link>
-                    <Nav.Link value='features'>{c.lblFeatures}</Nav.Link>
-                    <Show when={c.blockOn('showSnippets')}><Nav.Link value='snippets'>Snippets</Nav.Link></Show>
+                    <For each={c.sections}>{section =>
+                        <Nav.Link value={section.id}>
+                            <i class={['nf', section.icon]} />{c.sectionTitle(section.id)}
+                        </Nav.Link>
+                    }</For>
                 </Nav.List>
             </Nav>
 
-            <Show when={c.section === 'general'}>
-                <div class='feature-grid'>
-                    <div class='feature-card'>
-                        <FormLine class='block-switch' title={c.lblShowSidebar} hint={c.lblShowSidebarHint} description={c.lblShowSidebarDesc}>
-                            <Toggle checked={c.enabled} onChange={v => c.setEnabled(v)} />
-                        </FormLine>
-                    </div>
-                    <div class='feature-card'>
-                        <FormLine class='block-switch' title={c.lblHideTransfersMenu} hint={c.lblHideTransfersMenuHint} description={c.lblHideTransfersMenuDesc}>
-                            <Toggle checked={c.hideNativeTransfersMenu} onChange={v => c.setHideNativeTransfersMenu(v)} />
-                        </FormLine>
-                    </div>
-                    <div class='feature-card'>
-                        <FormLine class='block-switch' title={c.lblHideImportedSsh} hint={c.lblHideImportedSshHint} description={c.lblHideImportedSshDesc}>
-                            <Toggle checked={c.hideImportedSsh} onChange={v => c.setHideImportedSsh(v)} />
-                        </FormLine>
-                    </div>
-                    <div class='feature-card'>
-                        <FormLine class='block-switch' title={c.lblWrapNames} hint={c.lblWrapNamesHint} description={c.lblWrapNamesDesc}>
-                            <Select id='sidebar-plus-wrap-names' value={c.wrapMode}
-                                options={[['off', c.lblWrapOff], ['two', c.lblWrapTwo], ['all', c.lblWrapAll]]}
-                                onChange={v => c.setWrapMode(v)} />
-                        </FormLine>
-                    </div>
-                    <div class='feature-card'>
-                        <FormLine class='block-switch' title={c.lblCompactRows} hint={c.lblCompactRowsHint} description={c.lblCompactRowsDesc}>
-                            <Toggle checked={c.compactRows} onChange={v => c.setCompactRows(v)} />
-                        </FormLine>
-                    </div>
-                </div>
-            </Show>
-
-            <Show when={c.section === 'features'}>
-                <div class='feature-toolbar'>
-                    <div class='section-intro'>{c.lblFeaturesIntro}</div>
-                    <ToggleGroup
-                        class='feature-layout-switch'
-                        value={c.featureLayout}
-                        onChange={v => c.setFeatureLayout(v)}
-                        options={[
-                            { value: 'grouped', label: <><i class='nf nf-fa-layer_group' />{c.lblLayoutGrouped}</> },
-                            { value: 'flat', label: <><i class='nf nf-fa-table_cells_large' />{c.lblLayoutFlat}</> },
-                        ] as const}
-                    />
-                </div>
-                <Show when={c.featureLayout === 'grouped'} fallback={
-                    <div class='feature-grid'>
-                        <For each={c.featureCards}>{card => <Card ctrl={c} card={card} />}</For>
-                    </div>
-                }>
-                    <For each={c.featureGroups}>{group =>
-                        <section class='feature-group'>
-                            <h4 class='feature-group-title'>
-                                <i class={['nf', group.icon]} />
-                                {c.groupTitle(group.id)}
-                            </h4>
-                            <div class='feature-grid'>
-                                <For each={group.cards}>{card => <Card ctrl={c} card={card} />}</For>
-                            </div>
-                        </section>
-                    }</For>
-                </Show>
-            </Show>
-
-            <Show when={c.section === 'snippets' && c.blockOn('showSnippets')}>
-                <SnippetLibrary ctrl={c} />
-            </Show>
+            <Switch>
+                <Match when={c.section === 'general'}>
+                    <CardGroup ctrl={c} cards={['showSidebar']} />
+                    <CardGroup ctrl={c} title={c.lblAppearance} cards={['wrapNames', 'compactRows']} />
+                </Match>
+                <Match when={c.section === 'profiles'}>
+                    <CardGroup ctrl={c} title={c.lblFolders} cards={['hideBuiltin', 'hideImportedSsh']} />
+                    <CardGroup ctrl={c} title={c.lblPanels} cards={['workspaces', 'activeToggle', 'recent']} />
+                    <CardGroup ctrl={c} title={c.lblProfileTools} cards={['notes', 'tags']} />
+                </Match>
+                <Match when={c.section === 'search'}>
+                    <CardGroup ctrl={c} cards={['filter']} />
+                </Match>
+                <Match when={c.section === 'ssh'}>
+                    <CardGroup ctrl={c} title={c.lblPanels} cards={['sessions', 'tunnels', 'transfers']} />
+                    <CardGroup ctrl={c} title={c.lblGeneral} cards={['hideTransfersMenu']} />
+                </Match>
+                <Match when={c.section === 'snippets'}>
+                    <CardGroup ctrl={c} cards={['snippets']} />
+                    <Show when={c.blockOn('showSnippets')}>
+                        <SnippetLibrary ctrl={c} />
+                    </Show>
+                </Match>
+            </Switch>
         </div>
     </div>
 }
