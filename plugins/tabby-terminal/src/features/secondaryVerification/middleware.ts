@@ -1,6 +1,6 @@
 import { SessionMiddleware } from '../../api/middleware'
 import { CursorLine } from './cursorLine'
-import { SecondaryVerificationRule, VerificationSession, VerificationTarget, promptMatches } from './rules'
+import { SecondaryVerificationRule, VerificationSession, VerificationTarget, promptMatches, windowMs } from './rules'
 
 /**
  * How long the output must stay quiet after a matching prompt: a prompt waits for input, while
@@ -10,6 +10,11 @@ export const PROMPT_QUIET_DELAY = 300
 
 export interface TerminalVerificationContext {
     session: VerificationSession
+    /**
+     * The configured rules. When given, output is only read while an enabled terminal rule's
+     * window is open, and the target is worked out only for a matching prompt
+     */
+    rules? (): SecondaryVerificationRule[]
     target (): VerificationTarget
     /** The answer, unlocking the vault first if needed; null if there is none */
     answer (rule: SecondaryVerificationRule, target: VerificationTarget): Promise<string|null>
@@ -29,16 +34,31 @@ export class SecondaryVerificationMiddleware extends SessionMiddleware {
     private generation = 0
     private timer: ReturnType<typeof setTimeout>|null = null
     private closed = false
+    /** Every terminal rule's window is over: output only passes through from now on */
+    private expired = false
 
     constructor (private context: TerminalVerificationContext) { super() }
 
     feedFromSession (data: Uint8Array): void {
         this.outputToTerminal.next(data)
-        this.line.push(data)
+        if (this.expired) {
+            return
+        }
         this.generation++
         this.cancelPending()
+        const rules = this.terminalRules()
+        if (rules?.length === 0) {
+            // Windows only close: a rule enabled or lengthened later applies to the next session
+            this.expired = true
+            this.line.reset()
+            return
+        }
+        this.line.push(data)
         const text = this.line.text()
-        if (text && this.context.session.find(text, 'terminal', this.context.target())) {
+        if (!text || rules && !rules.some(rule => promptMatches(rule, text))) {
+            return
+        }
+        if (this.context.session.find(text, 'terminal', this.context.target())) {
             const generation = this.generation
             this.timer = setTimeout(() => this.answer(generation), PROMPT_QUIET_DELAY)
         }
@@ -49,6 +69,17 @@ export class SecondaryVerificationMiddleware extends SessionMiddleware {
         this.generation++
         this.cancelPending()
         this.outputToSession.next(data)
+    }
+
+    /** Enabled terminal rules whose window is still open; undefined without `rules()` */
+    private terminalRules (): SecondaryVerificationRule[]|undefined {
+        const elapsed = Date.now() - this.context.session.startedAt
+        return this.context.rules?.().filter(rule =>
+            rule.enabled &&
+            rule.channels?.includes('terminal') &&
+            !this.context.session.hasFired(rule) &&
+            elapsed <= windowMs(rule),
+        )
     }
 
     private cancelPending (): void {

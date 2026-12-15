@@ -13,7 +13,8 @@ const MAX_OSC_LENGTH = 4096
 
 /**
  * Follows output that an unloaded terminal buffers without parsing, for what the tab shows while it
- * is hidden: bells, title changes (OSC 0/2) and a few modes. Not a full VT parser: anything else is
+ * is hidden: bells, title changes (OSC 0/2), program status reports (OSC 7501) and a few modes. Not
+ * a full VT parser: anything else is
  * read when the output is replayed into xterm.
  */
 export class OutputScanner {
@@ -28,10 +29,11 @@ export class OutputScanner {
         }
     }
 
-    /** Scans `data`; returns the bells rung and the last title set */
-    feed (data: string): { bells: number, title?: string } {
+    /** Scans `data`; returns the bells rung, the last title set and whether a program status sequence came */
+    feed (data: string): { bells: number, title?: string, programStatus?: true } {
         let bells = 0
         let title: string|undefined
+        let programStatus: true|undefined
         for (let i = 0; i < data.length; i++) {
             const ch = data.charCodeAt(i)
             switch (this.state) {
@@ -79,7 +81,13 @@ export class OutputScanner {
                 case State.Osc:
                 case State.OscEscape:
                     if (ch === 0x07 || ch === 0x9c || this.state === State.OscEscape && ch === 0x5c) {
-                        title = this.endOsc() ?? title
+                        const separator = this.osc.indexOf(';')
+                        const code = separator < 0 ? this.osc : this.osc.slice(0, separator)
+                        if (code === '0' || code === '2') {
+                            title = this.osc.slice(separator + 1)
+                        } else if (code === '7501') {
+                            programStatus = true
+                        }
                         this.state = State.Ground
                     } else if (ch === 0x1b) {
                         this.state = State.OscEscape
@@ -101,7 +109,7 @@ export class OutputScanner {
                     break
             }
         }
-        return { bells, title }
+        return { bells, title, programStatus }
     }
 
     private startCsi () {
@@ -133,11 +141,5 @@ export class OutputScanner {
             }
         }
         this.modes.mouseTracking = this.mouse.size > 0
-    }
-
-    private endOsc (): string|undefined {
-        const separator = this.osc.indexOf(';')
-        const code = separator < 0 ? this.osc : this.osc.slice(0, separator)
-        return code === '0' || code === '2' ? this.osc.slice(separator + 1) : undefined
     }
 }

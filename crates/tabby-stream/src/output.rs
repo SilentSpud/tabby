@@ -1,6 +1,6 @@
 //! The producer side of a stream: [`StreamOutput`] and the per-stream pump task that coalesces
-//! output into messages of at most [`MAX_CHUNK`] bytes / [`FLUSH_INTERVAL`] and sends them to the
-//! stream's [`StreamSink`].
+//! output into messages of at most [`StreamOptions::max_chunk`] bytes / [`FLUSH_INTERVAL`] and
+//! sends them to the stream's [`StreamSink`].
 
 use crate::flow::{FlowConfig, FlowControl};
 use crate::sink::{StreamEvent, StreamSink};
@@ -14,11 +14,16 @@ use tokio::sync::mpsc;
 
 /// Largest data message sent to the frontend.
 pub const MAX_CHUNK: usize = 64 * 1024;
+/// Largest data message of a terminal stream. Each message of 1 KiB or more costs the webview an
+/// eval and a fetch, so bulk output (`cat` of a big file) goes in fewer, larger messages.
+pub const TERMINAL_MAX_CHUNK: usize = 512 * 1024;
 /// How long output is collected before it's sent.
 pub const FLUSH_INTERVAL: Duration = Duration::from_millis(16);
 /// How long an incomplete trailing UTF-8 sequence is held back before it's sent anyway
 /// (`debounceTime(500)` in `app/lib/pty.ts`).
 pub const UTF8_FLUSH_DELAY: Duration = Duration::from_millis(500);
+/// Coalesced output past this is likely to fill a message, which gets its room at once.
+const BULK: usize = 64 * 1024;
 /// Most output a held stream keeps; streams without credit (SSH) could otherwise grow it unbounded.
 pub const HOLD_LIMIT: usize = 16 * 1024 * 1024;
 
@@ -44,10 +49,11 @@ impl Default for StreamOptions {
 }
 
 impl StreamOptions {
-    /// Defaults for terminal output: UTF-8 aware splitting on.
+    /// Defaults for terminal output: UTF-8 aware splitting on, larger messages.
     pub fn terminal() -> Self {
         Self {
             utf8_split: true,
+            max_chunk: TERMINAL_MAX_CHUNK,
             ..Self::default()
         }
     }
@@ -305,20 +311,19 @@ struct Pump {
 }
 
 impl Pump {
-    fn send_chunks(&mut self, mut data: Vec<u8>) {
+    fn send_chunks(&mut self, data: Vec<u8>) {
         if data.is_empty() {
             return;
         }
         let id = self.shared.id;
         let mut target = self.shared.target.lock();
-        while !data.is_empty() {
-            let rest = if data.len() > self.options.max_chunk {
-                data.split_off(self.options.max_chunk)
-            } else {
-                Vec::new()
-            };
+        if data.len() <= self.options.max_chunk {
             target.send_data(id, data);
-            data = rest;
+            return;
+        }
+        // Only a single push larger than a message gets here: copy each byte once
+        for chunk in data.chunks(self.options.max_chunk) {
+            target.send_data(id, chunk.to_vec());
         }
     }
 
@@ -354,9 +359,19 @@ impl Pump {
     fn handle(&mut self, msg: Msg) -> bool {
         match msg {
             Msg::Data(d) => {
+                let max = self.options.max_chunk;
+                // Send what fits rather than splitting a full buffer afterwards, which copies
+                if !self.buf.is_empty() && self.buf.len() + d.len() > max {
+                    self.flush();
+                }
                 if self.buf.is_empty() {
                     self.buf = d;
                 } else {
+                    let len = self.buf.len() + d.len();
+                    if len > self.buf.capacity() && len >= BULK {
+                        // Grow once to a full message instead of doubling, each step a copy
+                        self.buf.reserve_exact(max - self.buf.len());
+                    }
                     self.buf.extend_from_slice(&d);
                 }
                 true

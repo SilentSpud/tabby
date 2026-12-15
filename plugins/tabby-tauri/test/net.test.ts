@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as nodeNet from 'net'
 import { MockBackend } from './mockBackend'
 import { setIPC } from '../src/ipc'
+import { ACK_IDLE_DELAY } from '../src/streamClient'
 import { Socket, createServer, createSocksServer, createConnection } from '../src/net'
 
 function once<T = any> (emitter: { once (event: string, fn: (...args: any[]) => void): unknown }, event: string): Promise<T> {
@@ -44,10 +45,10 @@ test('telnet-style client: connect, write, receive, remote close', async () => {
     assert.deepEqual([...concat(chunks)], [...Buffer.from('echo:'), 0xff, 0xfb, 0x01])
     assert.ok(socket.readableEnded)
     assert.ok(socket.writableEnded, 'allowHalfOpen=false ends our side on remote end')
-    // Every delivered byte was acknowledged.
-    await new Promise(r => setTimeout(r, 10))
+    // Acks still batched when the stream closed are dropped: a closed stream needs no credit
+    await new Promise(r => setTimeout(r, ACK_IDLE_DELAY + 10))
     const acks = backend.calls.filter(c => c.cmd.endsWith('stream_ack')).reduce((n, c) => n + c.args.bytes, 0)
-    assert.equal(acks, 5 + 3)
+    assert.ok(acks <= 5 + 3, String(acks))
     server.close()
 })
 
@@ -109,7 +110,7 @@ test('paused sockets buffer data and acknowledge only what is consumed', async (
     assert.equal(chunks.length, 0, 'no data while paused')
     assert.equal(backend.calls.filter(c => c.cmd.endsWith('stream_ack')).length, 0)
     socket.resume()
-    await new Promise(r => setTimeout(r, 10))
+    await new Promise(r => setTimeout(r, ACK_IDLE_DELAY + 10))
     assert.equal(concat(chunks).toString(), 'hello')
     assert.equal(backend.calls.filter(c => c.cmd.endsWith('stream_ack')).reduce((n, c) => n + c.args.bytes, 0), 5)
     socket.destroy()

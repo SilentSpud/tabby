@@ -22,9 +22,14 @@ export class SecondaryVerificationDecorator extends TerminalDecorator {
         if (!tab.session || !tab.profile) {
             return
         }
+        // Checked per session, so a reconnect picks up a rule added since
+        if (!this.service.rules.some(rule => rule.enabled && rule.channels?.includes('terminal'))) {
+            return
+        }
         const session = this.service.createSession()
         tab.session.middleware.unshift(new SecondaryVerificationMiddleware({
             session,
+            rules: () => this.service.rules,
             // SSH tabs know the user the login went with, which can differ from the profile's
             target: () => targetForProfile(tab.profile, (tab as { sshSession?: { authUsername?: string|null } }).sshSession?.authUsername),
             answer: async (rule, target) => (await this.service.answer(rule, target))?.value ?? null,
