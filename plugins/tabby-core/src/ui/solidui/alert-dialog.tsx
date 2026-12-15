@@ -102,6 +102,11 @@ export interface ConfirmDialogProps {
     destructive?: boolean
     /** Runs before the dialog closes; a returned Promise keeps it open, pending, until it settles */
     onConfirm: () => unknown
+    /**
+     * Renders in place instead of in a portal on `<body>`. Needed inside a ModalService modal,
+     * which hides what lies outside it from screen readers and from the pointer.
+     */
+    inline?: boolean
 }
 
 /** A controlled yes/no AlertDialog */
@@ -116,7 +121,7 @@ export function ConfirmDialog (props: ConfirmDialogProps): JSX.Element {
             }
         }}
     >
-        <AlertDialogContent>
+        <AlertDialogContent inline={props.inline}>
             <AlertDialogHeader>
                 <AlertDialogTitle>{props.title}</AlertDialogTitle>
                 <Show when={props.description}>
