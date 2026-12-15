@@ -68,6 +68,7 @@ export { LinkConfirmationService, LINK_ACTIONS } from '../services/linkConfirmat
 export type { LinkAction, LinkConfirmation } from '../services/linkConfirmation.service'
 export { ThemesService } from '../services/themes.service'
 export { ProfilesService } from '../services/profiles.service'
+export type { QuickConnectRoute, QuickConnectOffer } from '../services/profiles.service'
 export { ProfileReconnectService } from '../services/profileReconnect.service'
 export { ProfileStartupService, ProfileStartupError, orderByDependencies, PROFILE_EXPECT_TIMEOUT } from '../services/profileStartup.service'
 export type { ProfileStart } from '../services/profileStartup.service'
