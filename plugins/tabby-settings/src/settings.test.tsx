@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
@@ -18,6 +18,8 @@ import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
 import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.service'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
+
+vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
 
 @Injectable()
 class LinuxHostApp extends BrowserHostAppService {
@@ -47,6 +49,12 @@ async function until<T> (fn: () => T|null|undefined|false, what = 'condition'): 
         await new Promise(resolve => setTimeout(resolve, 10))
     }
     throw new Error(`Timed out waiting for ${what}`)
+}
+
+function pressCtrlS (target: HTMLElement): void {
+    for (const type of ['keydown', 'keyup']) {
+        target.dispatchEvent(new KeyboardEvent(type, { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true }))
+    }
 }
 
 function mountApp (injector: Injector): { root: HTMLElement, dispose: () => void } {
@@ -146,28 +154,6 @@ describe('tabby-settings plugin', () => {
         injector.destroy()
     })
 
-    it('edits the raw config file', async () => {
-        const injector = await boot('enableWelcomeTab: false\nlanguage: de-DE\n')
-        const config = injector.get(ConfigService)
-        const { root, dispose } = mountApp(injector)
-        injector.get(SettingsCommandProvider).open('config-file')
-        const textarea = await until(() => root.querySelector<HTMLTextAreaElement>('[data-testid="config-file"]'), 'editor')
-        expect(textarea.value).toContain('language: de-DE')
-        textarea.value = textarea.value.replace('de-DE', 'fr-FR')
-        textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
-        flush()
-        root.querySelector<HTMLButtonElement>('[data-testid="save-config-file"]')!.click()
-        await until(() => config.store.language === 'fr-FR', 'config reloaded')
-        expect(storedConfig().language).toBe('fr-FR')
-
-        textarea.value = 'a: [b'
-        textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
-        flush()
-        expect(root.querySelector('[data-testid="save-config-file"]')).toBeNull()
-        dispose()
-        injector.destroy()
-    })
-
     it('records a hotkey through the hotkey input modal', async () => {
         const injector = await boot()
         const { root, dispose } = mountApp(injector)
@@ -184,6 +170,55 @@ describe('tabby-settings plugin', () => {
         const saved = await until(() => storedConfig()?.hotkeys?.settings, 'saved hotkeys')
         expect(saved).toHaveLength(2)
         expect(saved[1]).toMatch(/Ctrl-K/i)
+        dispose()
+        injector.destroy()
+    })
+
+    it('edits the raw config file after confirming the diff', async () => {
+        const injector = await boot('enableWelcomeTab: false\nlanguage: de-DE\n')
+        const config = injector.get(ConfigService)
+        const notice = vi.spyOn(injector.get(NotificationsService), 'notice')
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('config-file')
+        const editor = await until(() => root.querySelector<HTMLTextAreaElement>('[data-testid="config-file"] textarea'), 'editor')
+        expect(editor.value).toContain('language: de-DE')
+        expect(editor.dataset.language).toBe('yaml')
+        const saveButton = () => root.querySelector<HTMLButtonElement>('[data-testid="save-config-file"]')
+
+        // Nothing to save: greyed out, and both the click and Ctrl+S say why
+        expect(saveButton()!.disabled).toBe(true)
+        root.querySelector<HTMLElement>('[data-testid="save-config-file-wrapper"]')!.click()
+        pressCtrlS(editor)
+        expect(notice).toHaveBeenCalledTimes(2)
+        expect(notice).toHaveBeenLastCalledWith('There are no changes to save')
+
+        editor.value = editor.value.replace('de-DE', 'fr-FR')
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        flush()
+        expect(saveButton()!.disabled).toBe(false)
+
+        // Cancel leaves the file alone
+        saveButton()!.click()
+        const diff = await until(() => document.querySelector<HTMLElement>('[data-testid="diff-confirm-editor"] .fake-diff-editor'), 'diff')
+        expect(diff.dataset.original).toContain('language: de-DE')
+        expect(diff.dataset.modified).toContain('language: fr-FR')
+        document.querySelector<HTMLButtonElement>('[data-testid="diff-cancel"]')!.click()
+        await until(() => !document.querySelector('[data-testid="diff-confirm-editor"]'), 'diff closed')
+        expect(config.store.language).toBe('de-DE')
+        await until(() => saveButton()?.disabled === false, 'save enabled again')
+
+        pressCtrlS(editor)
+        await until(() => document.querySelector('[data-testid="diff-confirm"]'), 'diff again')
+        document.querySelector<HTMLButtonElement>('[data-testid="diff-confirm"]')!.click()
+        await until(() => config.store.language === 'fr-FR', 'config reloaded')
+        expect(storedConfig().language).toBe('fr-FR')
+        await until(() => saveButton()?.disabled, 'saved state')
+        expect(notice).toHaveBeenCalledTimes(2)
+
+        editor.value = 'a: [b'
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        flush()
+        expect(saveButton()).toBeNull()
         dispose()
         injector.destroy()
     })
