@@ -51,6 +51,13 @@ pub fn config_read(config: State<'_, ConfigState>) -> Result<String> {
     config.read_raw()
 }
 
+/// Upstream Tabby's (Electron) config YAML, `null` if there is none. Read only: the settings
+/// plugin parses it and the user picks what to import.
+#[tauri::command]
+pub fn config_read_electron(config: State<'_, ConfigState>) -> Result<Option<String>> {
+    config.read_electron()
+}
+
 /// Save the config atomically (plus `config.yaml.backup`) and send `host:config-change` with
 /// the new text to every other window.
 ///

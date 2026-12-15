@@ -229,6 +229,8 @@ export interface ConfigAPI {
     dir (): Promise<string>
     /** `config_read()`: empty string if the file doesn't exist */
     read (): Promise<string>
+    /** `config_read_electron()`: upstream Tabby's (Electron) config YAML, `null` if there is none; desktop only */
+    readElectron? (): Promise<string|null>
     /** `config_write(content)`: atomic */
     write (content: string): Promise<void>
 }

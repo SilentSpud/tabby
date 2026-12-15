@@ -305,7 +305,7 @@ mod tests {
             "drag_out_start",
             "ssh_connect", "ssh_client_hold", "ssh_client_attach", "ssh_channel_activate", "ssh_agent_connect", "sftp_start",
             "pty_spawn", "pty_get_cwd", "pty_has_children", "pty_get_pid",
-            "config_path", "config_read", "config_write", "config_dir",
+            "config_path", "config_read", "config_read_electron", "config_write", "config_dir",
             "keychain_get", "keychain_set", "keychain_delete",
             "vault_biometric_status", "vault_biometric_enroll", "vault_biometric_unlock", "vault_biometric_disable",
             "vault_session_decrypt", "vault_session_encrypt", "vault_session_end",

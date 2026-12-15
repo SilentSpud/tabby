@@ -17,8 +17,10 @@ What you should notice:
   less memory use.
 - **Faster startup.**
 - **Its own settings folder.** This Tabby keeps `config.yaml`, plugins and logs in a `tabby-rs`
-  folder, apart from the Electron app's `tabby` folder. To bring your profiles, hotkeys, color
-  schemes and vault over, copy `config.yaml` from the old folder into the new one:
+  folder, apart from the Electron app's `tabby` folder. On first start it finds the Electron app's
+  `config.yaml` and asks which profiles and settings to bring over (an encrypted config asks for
+  its vault passphrase first). Settings → Config file → Import from Tabby (Electron) asks again
+  later. The folders:
   - Windows: `%APPDATA%\tabby-rs` (was `%APPDATA%\tabby`)
   - macOS: `~/Library/Application Support/tabby-rs` (was `.../tabby`)
   - Linux: `~/.config/tabby-rs` or `$XDG_CONFIG_HOME/tabby-rs` (was `~/.config/tabby`)
