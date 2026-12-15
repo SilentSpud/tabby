@@ -7,6 +7,10 @@ import {
 import { ToggleLine } from './settingsForm'
 import { HighlightRule, compileRule } from '../features/highlight/rules'
 import { HighlightRulesService } from '../services/highlightRules.service'
+import { HIGHLIGHT_RULES_FILE, RulesDocumentError, mergeRules, parseRulesDocument, serializeRules } from '../features/highlight/storage'
+
+/** Larger files are not rule lists someone meant to import */
+const MAX_IMPORT_SIZE = 1024 * 1024
 
 /** Log levels, offered while the list is empty */
 export const EXAMPLE_RULES: HighlightRule[] = [
@@ -65,6 +69,87 @@ export function HighlightSettingsTab (): JSX.Element {
             save()
         }
     }
+    const [selected, setSelected] = createSignal<ReadonlySet<HighlightRule>>(new Set())
+    const isSelected = (index: number) => selected().has(stored()[index])
+    const setRuleSelected = (index: number, value: boolean) => {
+        const next = new Set([...selected()].filter(r => stored().includes(r)))
+        if (value) {
+            next.add(stored()[index])
+        } else {
+            next.delete(stored()[index])
+        }
+        setSelected(next)
+    }
+    const selectedCount = () => (revision(), stored().filter(r => selected().has(r)).length)
+
+    const exportRules = async () => {
+        const chosen = stored().filter(r => selected().has(r))
+        const data = new TextEncoder().encode(serializeRules(chosen.length ? chosen : stored()))
+        const download = await platform.startDownload(HIGHLIGHT_RULES_FILE, 0o644, data.length)
+        if (download) {
+            await download.write(data)
+            download.close()
+        }
+    }
+
+    const importRules = async () => {
+        const [upload] = await platform.startUpload()
+        if (!upload) {
+            return
+        }
+        const name = upload.getName()
+        const fail = (detail: string) => notifications.error(translate.instant('Could not import {name}', { name }), detail)
+        if (upload.getSize() > MAX_IMPORT_SIZE) {
+            upload.cancel()
+            fail(translate.instant('The file is too large to be a list of rules'))
+            return
+        }
+        let parsed: ReturnType<typeof parseRulesDocument>
+        try {
+            parsed = parseRulesDocument(new TextDecoder().decode(await upload.readAll()))
+        } catch (error) {
+            if (error instanceof RulesDocumentError) {
+                fail(translate.instant(error.problem.message, error.problem.params))
+                return
+            }
+            throw error
+        }
+        const problems = parsed.problems.map(p => translate.instant('Rule {index}: {problem}', {
+            index: p.index,
+            problem: translate.instant(p.message, p.params),
+        })).join('\n')
+        if (!parsed.rules.length) {
+            fail(problems || translate.instant('The file has no rules'))
+            return
+        }
+
+        let mode: 'skip'|'replace' = 'skip'
+        const duplicates = mergeRules(stored(), parsed.rules).duplicates.length
+        if (duplicates) {
+            const response = (await platform.showMessageBox({
+                type: 'warning',
+                message: translate.instant('{count, plural, one {# imported rule matches} other {# imported rules match}} an existing one', { count: duplicates }),
+                detail: translate.instant('Rules match when they have the same pattern and options. Replacing takes the imported colors and profiles.'),
+                buttons: [translate.instant('Skip them'), translate.instant('Replace existing'), translate.instant('Cancel')],
+                defaultId: 0,
+                cancelId: 2,
+            })).response
+            if (response === 2) {
+                return
+            }
+            mode = response === 1 ? 'replace' : 'skip'
+        }
+        const merged = mergeRules(stored(), parsed.rules, mode)
+        await rulesService.setRules(merged.rules)
+        setRevision(n => n + 1)
+        const summary = translate.instant('{count, plural, one {Imported # rule} other {Imported # rules}}', { count: merged.added.length + (mode === 'replace' ? merged.duplicates.length : 0) })
+        if (problems) {
+            notifications.error(summary, translate.instant('Some rules were skipped:') + '\n' + problems)
+        } else {
+            notifications.info(summary)
+        }
+    }
+
     const deleteRule = async (index: number) => {
         if ((await platform.showMessageBox({
             type: 'warning',
@@ -121,7 +206,12 @@ export function HighlightSettingsTab (): JSX.Element {
         <For each={rules()} keyed={false}>{(rule, index) =>
             <div class='highlight-rule tw:mb-2'>
                 <InputGroup>
-                    <InputGroupText>
+                    <InputGroupText class='tw:gap-3'>
+                        <Checkbox
+                            aria-label={t('Select for export')}
+                            checked={isSelected(index)}
+                            onChange={v => setRuleSelected(index, v)}
+                        />
                         <Toggle
                             aria-label={t('Enabled')}
                             checked={rule().enabled !== false}
@@ -252,6 +342,15 @@ export function HighlightSettingsTab (): JSX.Element {
                     <span>{t('Add log level examples')}</span>
                 </Button>
             </Show>
+            <div class='tw:flex-1' />
+            <Button variant='secondary' onClick={() => importRules()}>
+                <i class='nf nf-fa-file_import' />
+                <span>{t('Import')}</span>
+            </Button>
+            <Button variant='secondary' disabled={!rules().length} onClick={() => exportRules()}>
+                <i class='nf nf-fa-file_export' />
+                <span>{selectedCount() ? t('Export {count} selected', { count: selectedCount() }) : t('Export all')}</span>
+            </Button>
         </div>
     </div>
 }

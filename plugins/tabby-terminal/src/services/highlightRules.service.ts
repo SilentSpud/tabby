@@ -202,7 +202,7 @@ export class HighlightRulesService {
                 valid.push(rule)
             }
         }
-        const merged = mergeRules(this.fileRules, valid, true)
+        const merged = mergeRules(this.fileRules, valid, 'exact')
         this.fileRules = merged.rules
         this.unparsed = [...this.unparsed, ...invalid]
         await this.writeFile()
