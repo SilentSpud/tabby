@@ -1,7 +1,8 @@
 /**
  * What goes inside the WebSocket messages, per profile mode. Pure, so each mode is tested alone.
  */
-import { concatBytes, stringToBytes } from 'tabby-core'
+import { _, concatBytes, stringToBytes } from 'tabby-core'
+import { withQueryParam } from './url'
 
 export type WebSocketProtocolMode = 'raw'|'ttyd'|'k8s'
 /** Raw mode: how keystrokes are sent (xterm.js's attach addon sends text) */
@@ -174,16 +175,121 @@ export function base64 (data: Uint8Array, url = false): string {
     return url ? encoded.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : encoded
 }
 
+/** Raw mode: where the saved credential goes */
+export type WebSocketAuthPlacement = 'none'|'query'|'subprotocol'|'bearer'|'basic'
+
+/** Thrown for a profile the transport can't carry out; the message is untranslated */
+export class WebSocketOptionsError extends Error { }
+
+export interface WebSocketModeOptions {
+    auth?: WebSocketAuthPlacement
+    /** Query parameter for `auth: 'query'` */
+    authParam?: string|null
+    inputFrames?: WebSocketInputFrames
+}
+
+/** What a mode's credential adds to the upgrade request */
+export interface WebSocketUpgrade {
+    url: string
+    subprotocols: string[]
+    headers: [string, string][]
+}
+
+export interface WebSocketModeTemplate {
+    id: string
+    /** Untranslated */
+    name: string
+    icon: string
+    url: string
+}
+
+export interface WebSocketMode {
+    /** Untranslated, as are the other texts */
+    label: string
+    hint: string
+    credentialLabel: string
+    credentialPrompt: string
+    credentialHint: string
+    /** Shown under the credential when the page transport is used */
+    credentialBrowserHint?: string
+    template: WebSocketModeTemplate
+    usesCredential (options: WebSocketModeOptions): boolean
+    /** Adds the credential to the request, where the protocol object doesn't carry it */
+    applyAuth (upgrade: WebSocketUpgrade, options: WebSocketModeOptions, credential: string, nativeTransport: boolean): void
+    /** Offered subprotocols that carry no credential, so the negotiated one may be shown */
+    shownProtocols (protocol: WebSocketProtocol, configured: string[]): string[]
+    create (options: { subprotocols?: string[], inputFrames?: WebSocketInputFrames, credential?: string|null }): WebSocketProtocol
+}
+
+const basicAuth = (credential: string) => `Basic ${base64(new TextEncoder().encode(credential))}`
+
+export const MODES: Record<WebSocketProtocolMode, WebSocketMode> = {
+    raw: {
+        label: _('Raw (xterm.js attach)'),
+        hint: _('Every message is terminal data; there is no resize message'),
+        credentialLabel: _('Token'),
+        credentialPrompt: _('Token'),
+        credentialHint: _('Kept in the keychain or vault, never in the config'),
+        template: { id: 'websocket:template', name: _('WebSocket terminal'), icon: 'nf nf-md-web', url: 'ws://' },
+        usesCredential: options => (options.auth ?? 'none') !== 'none',
+        applyAuth: (upgrade, options, credential, nativeTransport) => {
+            const auth = options.auth ?? 'none'
+            if (auth === 'query') {
+                upgrade.url = withQueryParam(upgrade.url, options.authParam?.trim() || 'token', credential)
+            } else if (auth === 'subprotocol') {
+                upgrade.subprotocols.push(credential)
+            } else if (auth === 'bearer' || auth === 'basic') {
+                if (!nativeTransport) {
+                    throw new WebSocketOptionsError(_('An Authorization header needs the desktop app; send the credential in the query string or as a subprotocol instead'))
+                }
+                upgrade.headers.push(['Authorization', auth === 'bearer' ? `Bearer ${credential}` : basicAuth(credential)])
+            }
+        },
+        shownProtocols: (_protocol, configured) => configured,
+        create: options => new RawProtocol(options.subprotocols ?? [], options.inputFrames ?? 'text'),
+    },
+    ttyd: {
+        label: _('ttyd'),
+        hint: _('Point it at ttyd\'s /ws endpoint'),
+        credentialLabel: _('ttyd credential'),
+        credentialPrompt: _('ttyd credential (user:password)'),
+        credentialHint: _('For ttyd -c: user:password, kept in the keychain or vault'),
+        credentialBrowserHint: _('ttyd also checks the credential as a Basic auth header, which a browser can\'t send: use the desktop app, or a proxy in front of ttyd that does the authentication'),
+        template: { id: 'websocket:ttyd-template', name: _('ttyd'), icon: 'nf nf-md-web', url: 'ws://localhost:7681/ws' },
+        usesCredential: () => true,
+        // ttyd -c checks Basic auth on the upgrade too, which only the native transport can send
+        applyAuth: (upgrade, _options, credential, nativeTransport) => {
+            if (nativeTransport) {
+                upgrade.headers.push(['Authorization', basicAuth(credential)])
+            }
+        },
+        shownProtocols: protocol => protocol.subprotocols,
+        create: options => new TtydProtocol(options.credential ?? null),
+    },
+    k8s: {
+        label: _('Kubernetes exec / attach'),
+        hint: _('An exec or attach URL of the API server, with tty=true'),
+        credentialLabel: _('Token'),
+        credentialPrompt: _('Token'),
+        credentialHint: _('Kept in the keychain or vault, never in the config'),
+        template: {
+            id: 'websocket:k8s-template',
+            name: _('Kubernetes exec'),
+            icon: 'nf nf-md-kubernetes',
+            url: 'wss://kubernetes:6443/api/v1/namespaces/default/pods/POD/exec?command=sh&stdin=true&stdout=true&tty=true',
+        },
+        usesCredential: () => true,
+        // The token rides in a subprotocol, which the protocol object adds
+        applyAuth: () => undefined,
+        shownProtocols: () => [...K8S_SUBPROTOCOLS],
+        create: options => new KubernetesProtocol(options.credential ?? null),
+    },
+}
+
 export function createProtocol (mode: WebSocketProtocolMode, options: {
     subprotocols?: string[]
     inputFrames?: WebSocketInputFrames
     credential?: string|null
 }): WebSocketProtocol {
-    if (mode === 'ttyd') {
-        return new TtydProtocol(options.credential ?? null)
-    }
-    if (mode === 'k8s') {
-        return new KubernetesProtocol(options.credential ?? null)
-    }
-    return new RawProtocol(options.subprotocols ?? [], options.inputFrames ?? 'text')
+    return (MODES[mode] ?? MODES.raw).create(options)
 }

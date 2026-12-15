@@ -1,12 +1,12 @@
-import { createSignal, Show, untrack } from 'solid-js'
+import { createSignal, For, Show, untrack } from 'solid-js'
 import {
     Backend, Button, Checkbox, Input, Label, ModalService, NativeSelect, Nav, NumberInput, ProfileSettingsProps, PromptModal,
     Textarea, useService, useTranslate,
 } from 'tabby-core'
 import { InputProcessingSettings, LoginScriptsSettings, StreamProcessingSettings } from 'tabby-terminal'
-import { usesCredential, type WebSocketAuthPlacement, type WebSocketProfile } from '../api'
+import { modeOf, usesCredential, type WebSocketAuthPlacement, type WebSocketProfile } from '../api'
 import { WebSocketCredentialService } from '../credentials'
-import type { WebSocketInputFrames, WebSocketProtocolMode } from '../protocols'
+import { MODES, type WebSocketInputFrames, type WebSocketProtocolMode } from '../protocols'
 import { hasNativeWebSockets } from '../transport'
 import { validateWebSocketUrl } from '../url'
 
@@ -24,6 +24,7 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
     const options = () => props.profile.options
     const update = (fn: (o: WebSocketProfile['options']) => void) => props.update(p => fn(p.options))
     const mode = () => options().mode ?? 'raw'
+    const modeInfo = () => modeOf(options())
     const urlError = () => validateWebSocketUrl(options().url ?? '')
 
     const [hasCredential, setHasCredential] = createSignal(false)
@@ -38,7 +39,7 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
 
     const setCredential = async () => {
         const result = await modals.open(PromptModal, {
-            prompt: mode() === 'ttyd' ? t('ttyd credential (user:password)') : t('Token'),
+            prompt: t(modeInfo().credentialPrompt),
             password: true,
         }).result.catch(() => null) as { value?: unknown }|null
         if (typeof result?.value !== 'string' || !result.value) {
@@ -86,15 +87,11 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
                         const value = e.currentTarget.value as WebSocketProtocolMode
                         update(o => { o.mode = value })
                     }}>
-                        <option value='raw' selected={mode() === 'raw'}>{t('Raw (xterm.js attach)')}</option>
-                        <option value='ttyd' selected={mode() === 'ttyd'}>ttyd</option>
-                        <option value='k8s' selected={mode() === 'k8s'}>{t('Kubernetes exec / attach')}</option>
+                        <For each={Object.keys(MODES) as WebSocketProtocolMode[]}>
+                            {m => <option value={m} selected={mode() === m}>{t(MODES[m].label)}</option>}
+                        </For>
                     </NativeSelect>
-                    <small class={hint}>
-                        <Show when={mode() === 'raw'}>{t('Every message is terminal data; there is no resize message')}</Show>
-                        <Show when={mode() === 'ttyd'}>{t('Point it at ttyd\'s /ws endpoint')}</Show>
-                        <Show when={mode() === 'k8s'}>{t('An exec or attach URL of the API server, with tty=true')}</Show>
-                    </small>
+                    <small class={hint}>{t(modeInfo().hint)}</small>
                 </div>
 
                 <Show when={mode() === 'raw'}>
@@ -159,11 +156,9 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
                 <Show when={usesCredential(options())}>
                     <div class='form-line'>
                         <div class='header'>
-                            <div class='title'>{mode() === 'ttyd' ? t('ttyd credential') : t('Token')}</div>
+                            <div class='title'>{t(modeInfo().credentialLabel)}</div>
                             <div class='description'>
-                                <Show when={hasCredential()} fallback={mode() === 'ttyd'
-                                    ? t('For ttyd -c: user:password, kept in the keychain or vault')
-                                    : t('Kept in the keychain or vault, never in the config')}>
+                                <Show when={hasCredential()} fallback={t(modeInfo().credentialHint)}>
                                     {t('There is a saved credential for this URL')}
                                 </Show>
                             </div>
@@ -180,8 +175,8 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
                             </Button>
                         </Show>
                     </div>
-                    <Show when={mode() === 'ttyd' && !native}>
-                        <small class={hint}>{t('ttyd also checks the credential as a Basic auth header, which a browser can\'t send: use the desktop app, or a proxy in front of ttyd that does the authentication')}</small>
+                    <Show when={!native && modeInfo().credentialBrowserHint}>
+                        {browserHint => <small class={hint}>{t(browserHint())}</small>}
                     </Show>
                 </Show>
 
