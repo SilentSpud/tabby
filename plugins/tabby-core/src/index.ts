@@ -20,7 +20,8 @@ import { ConfigService } from './services/config.service'
 import { VaultFileProvider } from './services/vault.service'
 import { HotkeysService } from './services/hotkeys.service'
 import { LocaleService } from './services/locale.service'
-import { CommandService } from './services/commands.service'
+import { COMMAND_PALETTE, CommandService } from './services/commands.service'
+import { CommandPaletteService } from './services/commandPalette.service'
 import { ThemesService } from './services/themes.service'
 import { ProfileReconnectService } from './services/profileReconnect.service'
 import { LogService } from './services/log.service'
@@ -85,6 +86,7 @@ const PROVIDERS: Provider[] = [
     { provide: FileProvider, useClass: VaultFileProvider, multi: true },
     { provide: ProfileProvider, useExisting: SplitLayoutProfilesService, multi: true },
     { provide: CommandProvider, useExisting: CoreCommandProvider, multi: true },
+    { provide: COMMAND_PALETTE, useExisting: CommandPaletteService },
     { provide: CommandProvider, useExisting: TaskCompletionCommandProvider, multi: true },
     { provide: ROOT_COMPONENT, useValue: AppRoot },
 ]
