@@ -410,7 +410,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             return t('New folder')
         }
         if (ctrl.isCreateProfileMode) {
-            return t('New profile')
+            return t('New Profile')
         }
         if (ctrl.isCreateWorkspaceMode) {
             return t('New workspace')
