@@ -10,6 +10,7 @@ import {
 import { BaseSession } from '../session'
 import { TerminalNotification } from '../middleware/oscProcessing'
 import { Frontend } from '../frontends/frontend'
+import { OutputBacklog } from '../frontends/flowControl'
 import { XTermFrontend, XTermWebGLFrontend } from '../frontends/xtermFrontend'
 import { shouldUseWebGL } from '../frontends/webglSupport'
 import { ResizeEvent, BaseTerminalProfile } from './interfaces'
@@ -157,6 +158,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }, 1000)
 
     private frontendWriteLock = Promise.resolve()
+    private outputBacklog: OutputBacklog|null = null
 
     private _zoom = 0
     private _showSearchPanel = false
@@ -872,11 +874,13 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             throw new Error('Session not set')
         }
 
-        // this.session.output$.bufferTime(10).subscribe((datas) => {
+        const session = this.session
+        const backlog = new OutputBacklog(on => session.setTerminalBackpressure(on))
+        this.outputBacklog = backlog
         this.attachSessionHandler(this.session.output$, data => {
             if (this.enablePassthrough) {
                 this.output.next(data)
-                this.write(data)
+                backlog.track(data.length, this.write(data))
             }
         })
 
@@ -1007,6 +1011,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     protected detachSessionHandlers (): void {
         this.sessionHandlers.cancelAll()
+        this.outputBacklog?.dispose()
+        this.outputBacklog = null
     }
 
     protected startSpinner (text?: string): void {
