@@ -183,4 +183,37 @@ describe('mergeRemote', () => {
         expect(local).toEqual(base)
         expect(remote.extra.x).toBe(1)
     })
+
+    it('merges large lists in linear time, as one change at a time would', () => {
+        const profile = (i: number) => ({ id: `p${i}`, name: `P${i}`, options: { host: `h${i}`, port: 22 } })
+        const big = { profiles: Array.from({ length: 2000 }, (_, i) => profile(i)), terminal: { fontSize: 12 } }
+        const remote = structuredClone(big)
+        for (let i = 0; i < 800; i++) {
+            remote.profiles[i * 2].name = `R${i}`
+        }
+        remote.profiles.splice(1, 100)
+        remote.profiles.push(...Array.from({ length: 100 }, (_, i) => profile(5000 + i)))
+        const local = structuredClone(big)
+        local.terminal.fontSize = 14
+        local.profiles[0].name = 'L0'
+        local.profiles[3].options.port = 2222
+
+        const started = performance.now()
+        const result = mergeRemote(big, local, remote)
+        const elapsed = performance.now() - started
+
+        // The merge as it was: a copy of the document per remote change
+        const localPaths = diffSettings(big, local).map(c => c.path)
+        let expected: any = structuredClone(local)
+        for (const change of diffSettings(big, remote)) {
+            if (!localPaths.some(path => path.every((seg, i) => i >= change.path.length || JSON.stringify(seg) === JSON.stringify(change.path[i])))) {
+                expected = applyChanges(expected, [change])
+            }
+        }
+        expect(result.merged).toEqual(expected)
+        expect(result.merged.profiles[0].name).toBe('L0')
+        // Removed remotely, edited locally: kept
+        expect(result.merged.profiles.find(p => p.id === 'p3')?.options.port).toBe(2222)
+        expect(elapsed).toBeLessThan(150)
+    })
 })
