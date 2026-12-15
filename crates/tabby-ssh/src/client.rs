@@ -3,47 +3,39 @@
 //! wraps it in commands and the integration tests drive it directly.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse, Msg};
+use russh::Channel;
+use russh::client::{self, AuthResult, Msg};
 use russh::keys::agent::client::AgentClient;
-use russh::keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::{Channel, MethodSet};
+use russh::keys::{HashAlg, PrivateKey};
 use russh_sftp::client::SftpSession;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tokio::net::TcpStream;
 use tokio::sync::{Notify, RwLock, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{self, AgentSpec};
-use crate::algorithms::{self, PreferredConfig};
+use crate::algorithms;
 use crate::channel::SshChannel;
 use crate::error::{Error, Result};
 use crate::forward::{self, BridgeTarget, ForwardKind, ForwardStarted};
 use crate::keys::{self, PublicKeyInfo};
+use crate::session::{
+    self, Handler, HandlerEvents, ServerChannel, best_rsa_hash, secs, with_connect_timeout,
+};
+pub use crate::session::{
+    AuthResultInfo, ConnectConfig, KbdiState, PENDING_CHANNEL_TIMEOUT, ParsedKey, PromptInfo,
+};
 use crate::sftp::{self, FileSlot, SftpDirEntry, SftpMetadata};
 use crate::transport::{self, BoxedDuplex, TransportSpec};
 use tabby_stream::{IoOptions, StreamRegistry, StreamSink};
 
 /// Receives JSON events (client and SFTP events; the app adapts a `tauri::ipc::Channel`).
 pub type EventSink<E> = Arc<dyn Fn(E) + Send + Sync>;
-
-/// A channel the server opened (or we opened) that the frontend has not yet
-/// activated is closed after this long: russh buffers its data meanwhile, and a
-/// full buffer would stall the whole connection.
-pub const PENDING_CHANNEL_TIMEOUT: Duration = Duration::from_secs(60);
-
-/// `Config` of the npm `SSHClient.connect`.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConnectConfig {
-    pub preferred: Option<PreferredConfig>,
-    pub connection_timeout_seconds: Option<f64>,
-    pub keepalive_interval_seconds: Option<f64>,
-    pub keepalive_count_max: Option<usize>,
-}
 
 /// Per-client events (`onEvent` of `ssh_connect`).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -89,107 +81,6 @@ pub struct ClientEventEnvelope {
     pub client_id: u32,
     #[serde(flatten)]
     pub event: ClientEvent,
-}
-
-/// `SshAuthResult` of the npm binding.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct AuthResultInfo {
-    pub success: bool,
-    pub partial_success: bool,
-    pub remaining_methods: Vec<String>,
-}
-
-fn methods(set: &MethodSet) -> Vec<String> {
-    set.iter().map(String::from).collect()
-}
-
-impl From<AuthResult> for AuthResultInfo {
-    fn from(r: AuthResult) -> Self {
-        match r {
-            AuthResult::Success => Self {
-                success: true,
-                partial_success: false,
-                remaining_methods: vec![],
-            },
-            AuthResult::Failure {
-                remaining_methods,
-                partial_success,
-            } => Self {
-                success: false,
-                partial_success,
-                remaining_methods: methods(&remaining_methods),
-            },
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct PromptInfo {
-    pub prompt: String,
-    pub echo: bool,
-}
-
-/// `KeyboardInteractiveAuthenticationState` of the npm binding.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct KbdiState {
-    /// `success`, `failure` or `infoRequest`
-    pub state: &'static str,
-    pub partial_success: bool,
-    pub name: Option<String>,
-    pub instructions: Option<String>,
-    pub prompts: Vec<PromptInfo>,
-    pub remaining_methods: Vec<String>,
-}
-
-impl From<KeyboardInteractiveAuthResponse> for KbdiState {
-    fn from(r: KeyboardInteractiveAuthResponse) -> Self {
-        let mut s = Self {
-            state: "success",
-            partial_success: false,
-            name: None,
-            instructions: None,
-            prompts: vec![],
-            remaining_methods: vec![],
-        };
-        match r {
-            KeyboardInteractiveAuthResponse::Success => {}
-            KeyboardInteractiveAuthResponse::Failure {
-                remaining_methods,
-                partial_success,
-            } => {
-                s.state = "failure";
-                s.partial_success = partial_success;
-                s.remaining_methods = methods(&remaining_methods);
-            }
-            KeyboardInteractiveAuthResponse::InfoRequest {
-                name,
-                instructions,
-                prompts,
-            } => {
-                s.state = "infoRequest";
-                s.name = Some(name);
-                s.instructions = Some(instructions);
-                s.prompts = prompts
-                    .into_iter()
-                    .map(|p| PromptInfo {
-                        prompt: p.prompt,
-                        echo: p.echo,
-                    })
-                    .collect();
-            }
-        }
-        s
-    }
-}
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ParsedKey {
-    pub key_id: u32,
-    pub algorithm: String,
-    pub public_key: PublicKeyInfo,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -242,99 +133,66 @@ impl ClientShared {
     }
 }
 
-pub struct ClientHandler {
-    shared: Arc<ClientShared>,
-}
+impl HandlerEvents for Arc<ClientShared> {
+    const SERVER_CHANNELS: bool = true;
 
-impl client::Handler for ClientHandler {
-    type Error = Error;
+    fn kex_reached(&self) {
+        self.kex_reached.notify_one();
+    }
 
-    async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool> {
-        self.shared.kex_reached.notify_one();
-        let Some(m) = self.shared.manager.upgrade() else {
-            return Ok(false);
-        };
-        let (request_id, rx) = m.register_reply();
-        self.shared.emit(ClientEvent::HostKey {
-            request_id,
-            key: PublicKeyInfo::new(&key.public_key()),
+    fn host_key(&self, key: PublicKeyInfo) -> impl Future<Output = bool> + Send {
+        let rx = self.manager.upgrade().map(|m| {
+            let (request_id, rx) = m.register_reply();
+            self.emit(ClientEvent::HostKey { request_id, key });
+            rx
         });
-        Ok(matches!(rx.await, Ok(v) if v.as_bool() == Some(true)))
-    }
-
-    async fn auth_banner(&mut self, banner: &str, _session: &mut client::Session) -> Result<()> {
-        self.shared.emit(ClientEvent::Banner {
-            message: banner.to_string(),
-        });
-        Ok(())
-    }
-
-    async fn server_channel_open_forwarded_tcpip(
-        &mut self,
-        channel: Channel<Msg>,
-        connected_address: &str,
-        connected_port: u32,
-        originator_address: &str,
-        originator_port: u32,
-        reply: client::ChannelOpenHandle,
-        _session: &mut client::Session,
-    ) -> Result<()> {
-        reply.accept().await;
-        if let Some(id) = self.shared.add_pending(channel) {
-            self.shared.emit(ClientEvent::TcpChannelOpen {
-                channel: id,
-                target_address: connected_address.to_string(),
-                target_port: connected_port,
-                client_address: originator_address.to_string(),
-                client_port: originator_port,
-            });
-        }
-        Ok(())
-    }
-
-    async fn server_channel_open_x11(
-        &mut self,
-        channel: Channel<Msg>,
-        originator_address: &str,
-        originator_port: u32,
-        reply: client::ChannelOpenHandle,
-        _session: &mut client::Session,
-    ) -> Result<()> {
-        reply.accept().await;
-        if let Some(id) = self.shared.add_pending(channel) {
-            self.shared.emit(ClientEvent::X11ChannelOpen {
-                channel: id,
-                client_address: originator_address.to_string(),
-                client_port: originator_port,
-            });
-        }
-        Ok(())
-    }
-
-    async fn server_channel_open_agent_forward(
-        &mut self,
-        channel: Channel<Msg>,
-        reply: client::ChannelOpenHandle,
-        _session: &mut client::Session,
-    ) -> Result<()> {
-        reply.accept().await;
-        if let Some(id) = self.shared.add_pending(channel) {
-            self.shared.emit(ClientEvent::AgentChannelOpen { channel: id });
-        }
-        Ok(())
-    }
-
-    async fn disconnected(&mut self, reason: DisconnectReason<Self::Error>) -> Result<()> {
-        let reason = match reason {
-            DisconnectReason::ReceivedDisconnect(info) => {
-                Some(format!("{:?}: {}", info.reason_code, info.message))
+        async move {
+            match rx {
+                Some(rx) => matches!(rx.await, Ok(v) if v.as_bool() == Some(true)),
+                None => false,
             }
-            DisconnectReason::Error(e) => Some(e.message),
+        }
+    }
+
+    fn banner(&self, message: String) {
+        self.emit(ClientEvent::Banner { message });
+    }
+
+    fn server_channel(&self, channel: Channel<Msg>, kind: ServerChannel) {
+        let Some(id) = self.add_pending(channel) else {
+            return;
         };
-        self.shared.emit_disconnect(reason);
-        Ok(())
+        self.emit(match kind {
+            ServerChannel::ForwardedTcpip {
+                target_address,
+                target_port,
+                client_address,
+                client_port,
+            } => ClientEvent::TcpChannelOpen {
+                channel: id,
+                target_address,
+                target_port,
+                client_address,
+                client_port,
+            },
+            ServerChannel::X11 {
+                client_address,
+                client_port,
+            } => ClientEvent::X11ChannelOpen {
+                channel: id,
+                client_address,
+                client_port,
+            },
+            ServerChannel::Agent => ClientEvent::AgentChannelOpen { channel: id },
+        });
+    }
+
+    fn disconnected(&self, reason: Option<String>) {
+        self.emit_disconnect(reason);
     }
 }
+
+type ClientHandler = Handler<Arc<ClientShared>>;
 
 struct Client {
     shared: Arc<ClientShared>,
@@ -491,11 +349,6 @@ fn closed_error() -> Error {
     Error::new("closed", "The connection is closed")
 }
 
-fn secs(v: Option<f64>) -> Option<Duration> {
-    v.filter(|s| s.is_finite() && *s > 0.0)
-        .map(Duration::from_secs_f64)
-}
-
 impl SshManager {
     /// A manager with its own stream registry (tests).
     pub fn new() -> Self {
@@ -521,14 +374,10 @@ impl SshManager {
 
     pub fn key_parse(&self, data: &str, passphrase: Option<&str>) -> Result<ParsedKey> {
         let key = keys::parse_private_key(data, passphrase)?;
-        let public_key = PublicKeyInfo::new(key.public_key());
         let key_id = self.inner.id();
+        let parsed = ParsedKey::new(key_id, &key);
         self.inner.keys.lock().unwrap().insert(key_id, Arc::new(key));
-        Ok(ParsedKey {
-            key_id,
-            algorithm: public_key.algorithm.clone(),
-            public_key,
-        })
+        Ok(parsed)
     }
 
     pub fn key_free(&self, key_id: u32) {
@@ -560,9 +409,7 @@ impl SshManager {
             window_size: sftp::CHANNEL_WINDOW,
             ..Default::default()
         });
-        let handler = ClientHandler {
-            shared: shared.clone(),
-        };
+        let handler: ClientHandler = Handler(shared.clone());
         let inner = self.inner.clone();
         let connect = async move {
             let mut peer = None;
@@ -580,22 +427,13 @@ impl SshManager {
             };
             Ok::<_, Error>((client::connect_stream(ssh_config, stream, handler).await?, peer))
         };
-        let (handle, peer) = match secs(config.connection_timeout_seconds) {
-            None => connect.await?,
-            Some(timeout) => {
-                let timer = async {
-                    tokio::select! {
-                        _ = tokio::time::sleep(timeout) => {}
-                        // Stop counting once the server has shown its host key.
-                        _ = shared.kex_reached.notified() => std::future::pending().await,
-                    }
-                };
-                tokio::select! {
-                    r = connect => r?,
-                    _ = timer => return Err(Error::new("timeout", "Connection timed out")),
-                }
-            }
-        };
+        let (handle, peer) = with_connect_timeout(
+            connect,
+            secs(config.connection_timeout_seconds),
+            &shared.kex_reached,
+            tokio::time::sleep,
+        )
+        .await?;
         self.inner.clients.lock().unwrap().insert(
             id,
             Arc::new(Client {
@@ -688,8 +526,7 @@ impl SshManager {
 
     pub async fn auth_none(&self, client_id: u32, username: &str) -> Result<AuthResultInfo> {
         let c = self.inner.client(client_id)?;
-        let mut h = c.handle.write().await;
-        Ok(h.authenticate_none(username).await?.into())
+        session::auth_none(&mut *c.handle.write().await, username).await
     }
 
     pub async fn auth_password(
@@ -699,8 +536,7 @@ impl SshManager {
         password: &str,
     ) -> Result<AuthResultInfo> {
         let c = self.inner.client(client_id)?;
-        let mut h = c.handle.write().await;
-        Ok(h.authenticate_password(username, password).await?.into())
+        session::auth_password(&mut *c.handle.write().await, username, password).await
     }
 
     pub async fn auth_publickey(
@@ -719,16 +555,7 @@ impl SshManager {
             .cloned()
             .ok_or_else(|| Error::not_found("key", key_id))?;
         let c = self.inner.client(client_id)?;
-        let mut h = c.handle.write().await;
-        let hash = match hash_algorithm {
-            Some(name) => keys::hash_alg(Some(name))?,
-            None if key.algorithm().is_rsa() => best_rsa_hash(&h).await,
-            None => None,
-        };
-        Ok(h
-            .authenticate_publickey(username, PrivateKeyWithHashAlg::new(key, hash))
-            .await?
-            .into())
+        session::auth_publickey(&mut *c.handle.write().await, username, key, hash_algorithm).await
     }
 
     /// `authenticateWithAgent` / `authenticateWithAgentIdentity` (`public_key` is
@@ -798,11 +625,7 @@ impl SshManager {
         username: &str,
     ) -> Result<KbdiState> {
         let c = self.inner.client(client_id)?;
-        let mut h = c.handle.write().await;
-        Ok(h
-            .authenticate_keyboard_interactive_start(username, None::<String>)
-            .await?
-            .into())
+        session::auth_keyboard_interactive_start(&mut *c.handle.write().await, username).await
     }
 
     pub async fn auth_keyboard_interactive_respond(
@@ -811,11 +634,7 @@ impl SshManager {
         responses: Vec<String>,
     ) -> Result<KbdiState> {
         let c = self.inner.client(client_id)?;
-        let mut h = c.handle.write().await;
-        Ok(h
-            .authenticate_keyboard_interactive_respond(responses)
-            .await?
-            .into())
+        session::auth_keyboard_interactive_respond(&mut *c.handle.write().await, responses).await
     }
 
     // ---- channels ---------------------------------------------------------
@@ -1119,14 +938,6 @@ impl SshManager {
             f.close().await?;
         }
         Ok(())
-    }
-}
-
-async fn best_rsa_hash(h: &client::Handle<ClientHandler>) -> Option<HashAlg> {
-    match h.best_supported_rsa_hash().await {
-        Ok(Some(hash)) => hash,
-        // No server-sig-algs: every current server accepts rsa-sha2-256.
-        _ => Some(HashAlg::Sha256),
     }
 }
 

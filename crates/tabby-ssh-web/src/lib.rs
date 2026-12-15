@@ -14,8 +14,12 @@ mod rt;
 // Shared with the desktop crate, which keeps their tests
 #[path = "../../tabby-ssh/src/algorithms.rs"]
 pub mod algorithms;
+#[path = "../../tabby-ssh/src/channel_core.rs"]
+pub mod channel_core;
 #[path = "../../tabby-ssh/src/keys.rs"]
 pub mod keys;
+#[path = "../../tabby-ssh/src/session.rs"]
+pub mod session;
 #[path = "../../tabby-ssh/src/sftp.rs"]
 pub mod sftp;
 #[path = "../../tabby-ssh/src/tunnel.rs"]

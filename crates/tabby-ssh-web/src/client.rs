@@ -12,27 +12,29 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
+use std::future::Future;
+
 use futures::future::LocalBoxFuture;
-use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse, Msg};
-use russh::keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::{Channel, ChannelOpenFailure, MethodSet};
+use russh::Channel;
+use russh::client::{self, Msg};
+use russh::keys::PrivateKey;
 use russh_sftp::client::SftpSession;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::sync::{Notify, RwLock, mpsc, oneshot};
 
-use crate::algorithms::{self, PreferredConfig};
+use crate::algorithms;
 use crate::channel::{Output, WebChannel};
 use crate::error::{Error, Result};
 use crate::keys::{self, PublicKeyInfo};
 use crate::rt;
+use crate::session::{
+    self, ConnectConfig, HandlerEvents, PENDING_CHANNEL_TIMEOUT, ParsedKey, ServerChannel, secs,
+    with_connect_timeout,
+};
 use crate::sftp::{self, FileSlot};
 use crate::tunnel::{BoxedDuplex, TransportSpec, http_connect, socks5_connect, split_host_port};
 
-/// A channel nobody activated is closed after this long, as on the desktop: russh buffers its
-/// data meanwhile.
-pub const PENDING_CHANNEL_TIMEOUT: Duration = Duration::from_secs(60);
 /// Most `ssh_ping` waits for its reply when the caller gives no limit.
 pub const PING_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -63,71 +65,6 @@ impl Reply {
     }
 }
 
-/// `Config` of the npm `SSHClient.connect`.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ConnectConfig {
-    preferred: Option<PreferredConfig>,
-    connection_timeout_seconds: Option<f64>,
-    keepalive_interval_seconds: Option<f64>,
-    keepalive_count_max: Option<usize>,
-}
-
-fn secs(v: Option<f64>) -> Option<Duration> {
-    v.filter(|s| s.is_finite() && *s > 0.0)
-        .map(Duration::from_secs_f64)
-}
-
-fn methods(set: &MethodSet) -> Vec<String> {
-    set.iter().map(String::from).collect()
-}
-
-fn auth_result(r: AuthResult) -> Value {
-    match r {
-        AuthResult::Success => {
-            json!({ "success": true, "partialSuccess": false, "remainingMethods": [] })
-        }
-        AuthResult::Failure {
-            remaining_methods,
-            partial_success,
-        } => json!({
-            "success": false,
-            "partialSuccess": partial_success,
-            "remainingMethods": methods(&remaining_methods),
-        }),
-    }
-}
-
-/// `KeyboardInteractiveAuthenticationState` of the npm binding, as the desktop sends it.
-fn kbdi_state(r: KeyboardInteractiveAuthResponse) -> Value {
-    match r {
-        KeyboardInteractiveAuthResponse::Success => json!({
-            "state": "success", "partialSuccess": false, "prompts": [], "remainingMethods": [],
-        }),
-        KeyboardInteractiveAuthResponse::Failure {
-            remaining_methods,
-            partial_success,
-        } => json!({
-            "state": "failure",
-            "partialSuccess": partial_success,
-            "prompts": [],
-            "remainingMethods": methods(&remaining_methods),
-        }),
-        KeyboardInteractiveAuthResponse::InfoRequest {
-            name,
-            instructions,
-            prompts,
-        } => json!({
-            "state": "infoRequest",
-            "partialSuccess": false,
-            "name": name,
-            "instructions": instructions,
-            "prompts": prompts.into_iter().map(|p| json!({ "prompt": p.prompt, "echo": p.echo })).collect::<Vec<_>>(),
-            "remainingMethods": [],
-        }),
-    }
-}
-
 /// What the russh handler (which must be `Send`) passes to the page's side.
 enum HandlerEvent {
     HostKey(PublicKeyInfo, oneshot::Sender<bool>),
@@ -135,86 +72,38 @@ enum HandlerEvent {
     Disconnected(Option<String>),
 }
 
-pub struct Handler {
+struct Events {
     events: mpsc::UnboundedSender<HandlerEvent>,
-    /// Signalled when the host key arrives: the connection timeout stops while the user looks
-    /// at the host key prompt.
     kex_reached: Arc<Notify>,
 }
 
-impl client::Handler for Handler {
-    type Error = Error;
+// Nothing that needs a local socket is offered, so the server has no reason to open channels
+// to us; they are refused rather than left dangling.
+impl HandlerEvents for Events {
+    const SERVER_CHANNELS: bool = false;
 
-    async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool> {
+    fn kex_reached(&self) {
         self.kex_reached.notify_one();
+    }
+
+    fn host_key(&self, key: PublicKeyInfo) -> impl Future<Output = bool> + Send {
         let (tx, rx) = oneshot::channel();
-        let info = PublicKeyInfo::new(&key.public_key());
-        if self.events.send(HandlerEvent::HostKey(info, tx)).is_err() {
-            return Ok(false);
-        }
-        Ok(rx.await.unwrap_or(false))
+        let sent = self.events.send(HandlerEvent::HostKey(key, tx)).is_ok();
+        async move { sent && rx.await.unwrap_or(false) }
     }
 
-    async fn auth_banner(&mut self, banner: &str, _session: &mut client::Session) -> Result<()> {
-        let _ = self.events.send(HandlerEvent::Banner(banner.to_string()));
-        Ok(())
+    fn banner(&self, message: String) {
+        let _ = self.events.send(HandlerEvent::Banner(message));
     }
 
-    // Nothing that needs a local socket is offered, so the server has no reason to open
-    // channels to us; refuse them rather than leave them dangling.
-    async fn server_channel_open_forwarded_tcpip(
-        &mut self,
-        _channel: Channel<Msg>,
-        _connected_address: &str,
-        _connected_port: u32,
-        _originator_address: &str,
-        _originator_port: u32,
-        reply: client::ChannelOpenHandle,
-        _session: &mut client::Session,
-    ) -> Result<()> {
-        reply
-            .reject(ChannelOpenFailure::AdministrativelyProhibited)
-            .await;
-        Ok(())
-    }
+    fn server_channel(&self, _channel: Channel<Msg>, _kind: ServerChannel) {}
 
-    async fn server_channel_open_x11(
-        &mut self,
-        _channel: Channel<Msg>,
-        _originator_address: &str,
-        _originator_port: u32,
-        reply: client::ChannelOpenHandle,
-        _session: &mut client::Session,
-    ) -> Result<()> {
-        reply
-            .reject(ChannelOpenFailure::AdministrativelyProhibited)
-            .await;
-        Ok(())
-    }
-
-    async fn server_channel_open_agent_forward(
-        &mut self,
-        _channel: Channel<Msg>,
-        reply: client::ChannelOpenHandle,
-        _session: &mut client::Session,
-    ) -> Result<()> {
-        reply
-            .reject(ChannelOpenFailure::AdministrativelyProhibited)
-            .await;
-        Ok(())
-    }
-
-    async fn disconnected(&mut self, reason: DisconnectReason<Self::Error>) -> Result<()> {
-        let reason = match reason {
-            DisconnectReason::ReceivedDisconnect(info) => {
-                Some(format!("{:?}: {}", info.reason_code, info.message))
-            }
-            DisconnectReason::Error(e) => Some(e.message),
-        };
+    fn disconnected(&self, reason: Option<String>) {
         let _ = self.events.send(HandlerEvent::Disconnected(reason));
-        Ok(())
     }
 }
+
+type Handler = session::Handler<Events>;
 
 struct ClientShared {
     id: u32,
@@ -357,26 +246,19 @@ impl WebSsh {
             }
             "ssh_auth_none" => {
                 let c = self.client(arg(a, "clientId")?)?;
-                let r = c
-                    .handle
-                    .write()
-                    .await
-                    .authenticate_none(arg::<String>(a, "username")?)
-                    .await?;
-                Ok(Reply::Json(auth_result(r)))
+                let mut h = c.handle.write().await;
+                Reply::json(session::auth_none(&mut h, &arg::<String>(a, "username")?).await?)
             }
             "ssh_auth_password" => {
                 let c = self.client(arg(a, "clientId")?)?;
-                let r = c
-                    .handle
-                    .write()
-                    .await
-                    .authenticate_password(
-                        arg::<String>(a, "username")?,
-                        arg::<String>(a, "password")?,
-                    )
-                    .await?;
-                Ok(Reply::Json(auth_result(r)))
+                let mut h = c.handle.write().await;
+                let r = session::auth_password(
+                    &mut h,
+                    &arg::<String>(a, "username")?,
+                    &arg::<String>(a, "password")?,
+                )
+                .await?;
+                Reply::json(r)
             }
             "ssh_auth_publickey" => {
                 let r = self
@@ -387,30 +269,27 @@ impl WebSsh {
                         arg::<Option<String>>(a, "hashAlgorithm")?,
                     )
                     .await?;
-                Ok(Reply::Json(auth_result(r)))
+                Reply::json(r)
             }
             "ssh_auth_keyboard_interactive_start" => {
                 let c = self.client(arg(a, "clientId")?)?;
-                let r = c
-                    .handle
-                    .write()
-                    .await
-                    .authenticate_keyboard_interactive_start(
-                        arg::<String>(a, "username")?,
-                        None::<String>,
-                    )
-                    .await?;
-                Ok(Reply::Json(kbdi_state(r)))
+                let mut h = c.handle.write().await;
+                let r = session::auth_keyboard_interactive_start(
+                    &mut h,
+                    &arg::<String>(a, "username")?,
+                )
+                .await?;
+                Reply::json(r)
             }
             "ssh_auth_keyboard_interactive_respond" => {
                 let c = self.client(arg(a, "clientId")?)?;
-                let r = c
-                    .handle
-                    .write()
-                    .await
-                    .authenticate_keyboard_interactive_respond(arg::<Vec<String>>(a, "responses")?)
-                    .await?;
-                Ok(Reply::Json(kbdi_state(r)))
+                let mut h = c.handle.write().await;
+                let r = session::auth_keyboard_interactive_respond(
+                    &mut h,
+                    arg::<Vec<String>>(a, "responses")?,
+                )
+                .await?;
+                Reply::json(r)
             }
             "ssh_auth_agent" | "ssh_agent_connect" | "ssh_agent_identities" => Err(Error::unsupported("An SSH agent")),
             "ssh_open_session_channel" => {
@@ -666,14 +545,12 @@ impl WebSsh {
 
     // ---- keys -------------------------------------------------------------
 
-    fn key_parse(&self, data: &str, passphrase: Option<String>) -> Result<Value> {
+    fn key_parse(&self, data: &str, passphrase: Option<String>) -> Result<ParsedKey> {
         let key = keys::parse_private_key(data, passphrase.as_deref())?;
-        let public_key = PublicKeyInfo::new(key.public_key());
         let key_id = self.id();
+        let parsed = ParsedKey::new(key_id, &key);
         self.state.borrow_mut().keys.insert(key_id, Arc::new(key));
-        Ok(
-            json!({ "keyId": key_id, "algorithm": public_key.algorithm.clone(), "publicKey": public_key }),
-        )
+        Ok(parsed)
     }
 
     async fn auth_publickey(
@@ -682,7 +559,7 @@ impl WebSsh {
         username: &str,
         key_id: u32,
         hash_algorithm: Option<String>,
-    ) -> Result<AuthResult> {
+    ) -> Result<session::AuthResultInfo> {
         let key = self
             .state
             .borrow()
@@ -692,19 +569,7 @@ impl WebSsh {
             .ok_or_else(|| Error::not_found("key", key_id))?;
         let c = self.client(client_id)?;
         let mut h = c.handle.write().await;
-        let hash = match hash_algorithm.as_deref() {
-            Some(name) => keys::hash_alg(Some(name))?,
-            None if key.algorithm().is_rsa() => match h.best_supported_rsa_hash().await {
-                Ok(Some(hash)) => hash,
-                // No server-sig-algs: every current server accepts rsa-sha2-256.
-                _ => Some(HashAlg::Sha256),
-            },
-            None => None,
-        };
-        Ok(
-            h.authenticate_publickey(username, PrivateKeyWithHashAlg::new(key, hash))
-                .await?,
-        )
+        session::auth_publickey(&mut h, username, key, hash_algorithm.as_deref()).await
     }
 
     // ---- connection -------------------------------------------------------
@@ -757,10 +622,10 @@ impl WebSsh {
         });
         let (tx, rx) = mpsc::unbounded_channel();
         let kex_reached = Arc::new(Notify::new());
-        let handler = Handler {
+        let handler = session::Handler(Events {
             events: tx,
             kex_reached: kex_reached.clone(),
-        };
+        });
         rt::spawn(Self::forward_events(self.me.clone(), shared.clone(), rx));
 
         // Keepalives are ours (see `keepalive`): russh's own need tokio's timer.
@@ -773,22 +638,13 @@ impl WebSsh {
             let stream = self.open_transport(transport).await?;
             client::connect_stream(ssh_config, stream, handler).await
         };
-        let handle = match secs(config.connection_timeout_seconds) {
-            None => connect.await?,
-            Some(timeout) => {
-                let timer = async {
-                    tokio::select! {
-                        _ = rt::sleep(timeout) => {}
-                        // Stop counting once the server has shown its host key.
-                        _ = kex_reached.notified() => std::future::pending::<()>().await,
-                    }
-                };
-                tokio::select! {
-                    r = connect => r?,
-                    _ = timer => return Err(Error::new("timeout", "Connection timed out")),
-                }
-            }
-        };
+        let handle = with_connect_timeout(
+            connect,
+            secs(config.connection_timeout_seconds),
+            &kex_reached,
+            rt::sleep,
+        )
+        .await?;
         if shared.disconnected.get() {
             return Err(Error::closed("The server closed the connection"));
         }
@@ -1089,31 +945,6 @@ impl WebSsh {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn kbdi_states_match_the_desktop_shape() {
-        let v = kbdi_state(KeyboardInteractiveAuthResponse::InfoRequest {
-            name: "n".into(),
-            instructions: "i".into(),
-            prompts: vec![russh::client::Prompt {
-                prompt: "Code: ".into(),
-                echo: false,
-            }],
-        });
-        assert_eq!(v["state"], "infoRequest");
-        assert_eq!(
-            v["prompts"][0],
-            json!({ "prompt": "Code: ", "echo": false })
-        );
-        let v = auth_result(AuthResult::Failure {
-            remaining_methods: MethodSet::empty(),
-            partial_success: true,
-        });
-        assert_eq!(
-            v,
-            json!({ "success": false, "partialSuccess": true, "remainingMethods": [] })
-        );
-    }
 
     #[test]
     fn transport_specs_from_the_shim() {
