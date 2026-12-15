@@ -1,9 +1,10 @@
-import { For, Show } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
-    Alert, Button, ConfigService, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_SUPPORTED,
+    Alert, Backend, Button, ConfigService, ConptyProgress, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_SUPPORTED,
     altKeyName, isWindowsBuild, metaKeyName, useService, useTranslate,
 } from 'tabby-core'
+import { BundledConptyService } from '../services/bundledConpty.service'
 import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
 
 /** Settings > Terminal (was `TerminalSettingsTabComponent`) */
@@ -24,6 +25,22 @@ export function TerminalSettingsTab (): JSX.Element {
     const isWeb = hostApp.platform === Platform.Web
     const isConPTYAvailable = isWindowsBuild(WIN_BUILD_CONPTY_SUPPORTED)
     const isBundledConPTYAvailable = isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
+    const hasConptyDownload = !!useService(Backend).conpty
+    const bundledConpty = useService(BundledConptyService)
+    // Set while the toggle is being turned on: the setting itself only flips once installed
+    const [conptyProgress, setConptyProgress] = createSignal<ConptyProgress|null>(null)
+    const toggleBundledConpty = async (value: boolean) => {
+        if (!value) {
+            await bundledConpty.disable()
+            return
+        }
+        setConptyProgress({ received: 0, total: 0 })
+        try {
+            await bundledConpty.enable(setConptyProgress)
+        } finally {
+            setConptyProgress(null)
+        }
+    }
 
     const openWSLVolumeMixer = () => {
         platform.openPath('sndvol.exe')
@@ -270,8 +287,20 @@ export function TerminalSettingsTab (): JSX.Element {
         <Show when={hostApp.platform === Platform.Windows}>
             <div class='tw:mt-6'>
                 <h3>{t('Windows')}</h3>
-                <Show when={isConPTYAvailable}>
-                    {toggle('useConPTY', t('Use bundled ConPTY'), t('Uses the newer ConPTY from Windows Terminal'))}
+                <Show when={isConPTYAvailable && hasConptyDownload}>
+                    <ToggleLine
+                        title={t('Use bundled ConPTY')}
+                        description={t('Downloads the newer ConPTY from Windows Terminal (Microsoft, via nuget.org) for your user')}
+                        checked={!!terminal().useConPTY || !!conptyProgress()}
+                        onChange={v => void toggleBundledConpty(v)}
+                    />
+                </Show>
+                <Show when={conptyProgress()}>
+                    {progress => <div class='tw:text-muted-foreground tw:text-sm' role='status'>
+                        {progress().total
+                            ? t('Downloading ConPTY: {percent}%', { percent: Math.floor(progress().received * 100 / progress().total) })
+                            : t('Downloading ConPTY')}
+                    </div>}
                 </Show>
                 <Show when={terminal().useConPTY && isConPTYAvailable && !isBundledConPTYAvailable}>
                     <Alert variant='info'>

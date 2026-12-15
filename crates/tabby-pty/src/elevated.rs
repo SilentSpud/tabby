@@ -898,6 +898,7 @@ mod tests {
                 cols: Some(120),
                 rows: Some(40),
                 elevated: false,
+                conpty_dll: None,
             },
         };
         write_message(&mut buf, &spawn).unwrap();
@@ -921,6 +922,18 @@ mod tests {
             String::from_utf8_lossy(&buf),
             "{\"type\":\"exit\",\"code\":3}\n"
         );
+    }
+
+    #[test]
+    fn never_sends_the_downloaded_conpty_to_the_host() {
+        let options = SpawnOptions {
+            command: "cmd.exe".into(),
+            conpty_dll: Some(r"C:\Users\me\AppData\Local\conpty".into()),
+            ..Default::default()
+        };
+        let mut buf = Vec::new();
+        write_message(&mut buf, &ToHost::Spawn { options }).unwrap();
+        assert!(!String::from_utf8(buf).unwrap().contains("conpty"));
     }
 
     #[test]

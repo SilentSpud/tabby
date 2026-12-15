@@ -326,7 +326,7 @@ export class XTermFrontend extends Frontend {
             allowProposedApi: true,
             overviewRuler: { width: 8 },
             windowsPty: hostInfo.platform === 'win32' ? {
-                backend: this.configService.store.terminal.useConPTY ? 'conpty' : 'winpty',
+                backend: 'conpty',
                 buildNumber: this.configService.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
                     ? WIN_BUILD_CONPTY_REFLOW_SUPPORTED
                     : getWindows10Build(),

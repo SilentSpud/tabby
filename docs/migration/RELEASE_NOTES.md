@@ -97,6 +97,11 @@ The Electron app's built-in updater does not offer this version: install it your
   configs, and older or upstream servers, still sync whole documents ([config-sync.md](../config-sync.md)).
 - **Logs:** the web view's log is `log.txt` in the config folder and starts over above 5 MiB instead
   of rotating; native logs are in `logs/`.
+- **Windows: "Use bundled ConPTY"** is now off by default and downloads the newer ConPTY from
+  Windows Terminal (Microsoft's NuGet package, about 1.7 MB) when you turn it on, after asking. It
+  is checked against a pinned checksum and stored per user in
+  `%LOCALAPPDATA%\com.silentspud.tabby\conpty`. Terminals run as administrator use the ConPTY
+  built into Windows ([conpty.md](../conpty.md)).
 
 ## Removed
 

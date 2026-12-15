@@ -1,50 +1,62 @@
 //! `pty_*` commands (CONTRACTS 2.2). Writing, resizing, acking and killing use the generic
 //! `stream_*` commands from tabby-stream.
 
+use crate::conpty::{self, Choice};
 use crate::process::ProcessInfo;
 use crate::pty::{spawn, PtyStream, SpawnOptions, Spawned};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tabby_stream::{ChannelSink, Result, StreamEvent, StreamRegistry};
+use tabby_stream::{ChannelSink, Error, Result, StreamEvent, StreamRegistry};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::State;
+use tauri::{AppHandle, Manager, Runtime, State};
 
 fn pty(registry: &StreamRegistry, id: u32) -> Result<Arc<PtyStream>> {
     registry.get_as::<PtyStream>(id)
 }
 
-/// `pty_spawn({command, args, cwd, env, cols, rows, elevated, onData, onEvent}) -> {id, pid}`.
+/// `pty_spawn({command, args, cwd, env, cols, rows, useConptyDll, elevated, onData, onEvent}) -> {id, pid}`.
 ///
 /// `env` is the complete environment of the new process; omit it to inherit the app's.
-/// `elevated` (Windows) runs it as administrator, after the UAC prompt.
+/// `useConptyDll` (Windows) uses the downloaded ConPTY when it is installed, else the system's.
+/// `elevated` (Windows) runs it as administrator, after the UAC prompt, always on the system's.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub async fn pty_spawn(
+pub async fn pty_spawn<R: Runtime>(
+    app: AppHandle<R>,
     command: String,
     args: Option<Vec<String>>,
     cwd: Option<String>,
     env: Option<HashMap<String, String>>,
     cols: Option<u16>,
     rows: Option<u16>,
+    use_conpty_dll: Option<bool>,
     elevated: Option<bool>,
     on_data: Channel<InvokeResponseBody>,
     on_event: Channel<StreamEvent>,
     registry: State<'_, StreamRegistry>,
 ) -> Result<Spawned> {
-    let options = SpawnOptions {
+    let elevated = elevated.unwrap_or(false);
+    let mut options = SpawnOptions {
         command,
         args: args.unwrap_or_default(),
         cwd,
         env,
         cols,
         rows,
-        elevated: elevated.unwrap_or(false),
+        elevated,
+        conpty_dll: None,
     };
+    let wants_dll = use_conpty_dll.unwrap_or(false) && !elevated;
+    let base = wants_dll.then(|| local_data_dir(&app).ok()).flatten();
     let registry = registry.inner().clone();
     let sink = ChannelSink::new(on_data, on_event).boxed();
-    // Spawning can block (fork/exec, ConPTY setup); keep it off the async workers.
+    // Spawning can block (fork/exec, ConPTY setup, hashing the DLL); keep it off the async workers.
     tabby_stream::blocking(move || {
+        if let Choice::Bundled(dir) = conpty::choose_for_spawn(wants_dll, base.as_deref()) {
+            options.conpty_dll = Some(dir);
+        }
         let (id, stream) = spawn(&registry, sink, options)?;
         Ok(Spawned {
             id,
@@ -89,4 +101,63 @@ pub fn pty_graceful_kill(
     registry: State<'_, StreamRegistry>,
 ) -> Result<()> {
     pty(&registry, id)?.graceful_kill(Duration::from_millis(timeout_ms.unwrap_or(500)))
+}
+
+fn local_data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf> {
+    app.path().app_local_data_dir().map_err(Into::into)
+}
+
+/// One install or housekeeping pass at a time, across windows.
+static CONPTY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// `conpty_status() -> {supported, installed, version, path, previous, downloadSize, source}`
+/// for the downloaded ConPTY. Also clears partial downloads and finishes a deferred `conpty_remove`.
+#[tauri::command]
+pub async fn conpty_status<R: Runtime>(app: AppHandle<R>) -> Result<conpty::Status> {
+    let base = local_data_dir(&app)?;
+    let _guard = CONPTY_LOCK.lock().await;
+    tabby_stream::blocking(move || {
+        if cfg!(windows) {
+            conpty::housekeeping(&base, &conpty::PINNED, false);
+        }
+        Ok(conpty::status(&base, &conpty::PINNED))
+    })
+    .await
+}
+
+/// `conpty_install({onProgress}) -> status`: downloads the pinned package from nuget.org,
+/// verifies it and installs its conpty.dll and OpenConsole.exe for this architecture.
+#[tauri::command]
+pub async fn conpty_install<R: Runtime>(
+    app: AppHandle<R>,
+    on_progress: Channel<conpty::Progress>,
+) -> Result<conpty::Status> {
+    let arch = conpty::current_arch()
+        .filter(|_| cfg!(windows))
+        .ok_or_else(|| Error::unsupported("the downloaded ConPTY is only for Windows on x64 or arm64"))?;
+    let base = local_data_dir(&app)?;
+    let _guard = CONPTY_LOCK.lock().await;
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("Tabby/", env!("CARGO_PKG_VERSION")))
+        .https_only(true)
+        .connect_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| Error::new("network", e.to_string()))?;
+    conpty::install(&client, &base, &conpty::PINNED, arch, |p| {
+        let _ = on_progress.send(p);
+    })
+    .await?;
+    tabby_stream::blocking(move || Ok(conpty::status(&base, &conpty::PINNED))).await
+}
+
+/// `conpty_remove() -> {pendingRestart}`: deletes every downloaded ConPTY. A DLL in use stays
+/// until Tabby exits, and is removed by the next `conpty_status`.
+#[tauri::command]
+pub async fn conpty_remove<R: Runtime>(app: AppHandle<R>) -> Result<conpty::Removed> {
+    if !cfg!(windows) {
+        return Err(Error::unsupported("the downloaded ConPTY is only for Windows"));
+    }
+    let base = local_data_dir(&app)?;
+    let _guard = CONPTY_LOCK.lock().await;
+    tabby_stream::blocking(move || conpty::remove(&base)).await
 }

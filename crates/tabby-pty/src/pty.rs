@@ -3,7 +3,7 @@
 use crate::elevated::Control;
 use crate::{flatpak, process};
 use parking_lot::{Condvar, Mutex};
-use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -39,6 +39,10 @@ pub struct SpawnOptions {
     /// elevated host mode (see [`crate::elevated`]).
     #[serde(default)]
     pub elevated: bool,
+    /// Windows: the verified install of the downloaded ConPTY to use (see [`crate::conpty`]).
+    /// Never sent to the elevated host, which must not load a DLL from a user-writable dir.
+    #[serde(skip)]
+    pub conpty_dll: Option<std::path::PathBuf>,
 }
 
 /// Result of `pty_spawn`.
@@ -321,7 +325,7 @@ pub fn spawn(
     }
     let cmd = command_builder(&options)?;
     let on_host = runs_on_host(&options);
-    let pair = native_pty_system()
+    let pair = crate::conpty::pty_system(options.conpty_dll.as_deref())
         .openpty(initial_size(&options))
         .map_err(|e| Error::new("spawnFailed", e.to_string()))?;
 
