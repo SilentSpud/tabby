@@ -847,7 +847,6 @@
   "Set to 0 to disable recent profiles": "Set to 0 to disable recent profiles",
   "Sets the SSH agent's named pipe path.": "Sets the SSH agent's named pipe path.",
   "Settings": "Settings",
-  "Shell": "Shell",
   "Shell does not support current path detection": "Shell does not support current path detection",
   "Shell integration": "Shell integration",
   "Show": "Show",

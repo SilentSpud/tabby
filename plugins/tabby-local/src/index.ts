@@ -4,12 +4,10 @@
  */
 import corePlugin, { TabRecoveryProvider, ConfigProvider, HotkeyProvider, CLIHandler, ProfileProvider, CommandProvider, definePlugin } from 'tabby-core'
 import terminalPlugin from 'tabby-terminal'
-import { SettingsTabProvider } from 'tabby-settings'
 
 import { TerminalTabComponent } from './components/terminalTab.component'
 import { TerminalService } from './services/terminal.service'
 import { RecoveryProvider } from './recoveryProvider'
-import { ShellSettingsTabProvider } from './settings'
 import { TerminalConfigProvider } from './config'
 import { LocalTerminalHotkeyProvider } from './hotkeys'
 import { AutoOpenTabCLIHandler, OpenPathCLIHandler, TerminalCLIHandler } from './cli'
@@ -23,8 +21,6 @@ export const localPlugin = definePlugin({
     id: 'tabby-local',
     imports: [corePlugin, terminalPlugin],
     providers: [
-        { provide: SettingsTabProvider, useClass: ShellSettingsTabProvider, multi: true },
-
         { provide: CommandProvider, useExisting: LocalCommandProvider, multi: true },
         { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
         { provide: ConfigProvider, useClass: TerminalConfigProvider, multi: true },

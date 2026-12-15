@@ -1,6 +1,9 @@
 import { For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Alert, Button, ConfigService, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, altKeyName, metaKeyName, useService, useTranslate } from 'tabby-core'
+import {
+    Alert, Button, ConfigService, HostAppService, Input, List, NumberInput, ListItem, Platform, PlatformService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_SUPPORTED,
+    altKeyName, isWindowsBuild, metaKeyName, useService, useTranslate,
+} from 'tabby-core'
 import { FormLine, RadioGroup, ToggleLine, ValueSelect } from './settingsForm'
 
 /** Settings > Terminal (was `TerminalSettingsTabComponent`) */
@@ -19,6 +22,8 @@ export function TerminalSettingsTab (): JSX.Element {
         <ToggleLine title={title} description={description} checked={!!terminal()[key]} onChange={v => setTerminal(key, v)} />
 
     const isWeb = hostApp.platform === Platform.Web
+    const isConPTYAvailable = isWindowsBuild(WIN_BUILD_CONPTY_SUPPORTED)
+    const isBundledConPTYAvailable = isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
 
     const openWSLVolumeMixer = () => {
         platform.openPath('sndvol.exe')
@@ -247,6 +252,14 @@ export function TerminalSettingsTab (): JSX.Element {
         <Show when={hostApp.platform === Platform.Windows}>
             <div class='tw:mt-6'>
                 <h3>{t('Windows')}</h3>
+                <Show when={isConPTYAvailable}>
+                    {toggle('useConPTY', t('Use bundled ConPTY'), t('Uses the newer ConPTY from Windows Terminal'))}
+                </Show>
+                <Show when={terminal().useConPTY && isConPTYAvailable && !isBundledConPTYAvailable}>
+                    <Alert variant='info'>
+                        <div class='tw:me-auto'>{t('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')}</div>
+                    </Alert>
+                </Show>
                 {toggle('setComSpec', t('Set Tabby as %COMSPEC%'), t('Allows opening .bat files in tabs, but breaks some shells'))}
                 {toggle('windowsRefreshEnvironment', t('Refresh environment variables from registry'), t('Reload PATH and other variables from the Windows registry for each new session'))}
             </div>
