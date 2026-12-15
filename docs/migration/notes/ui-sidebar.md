@@ -13,15 +13,15 @@ Branch `migration/ws-ui-sidebar`. Scope: tabby-better-sidebar on Solid + tabby-c
   (`'start'`: sidebar, `'end'`: right-hand SFTP dock). Registered in `frontend/src/builtins.ts`.
 - **Pattern**: the big Angular components became Angular-free controllers with the same names
   and logic (`sidebarTree.component.ts`, `sftpPanel.component.ts`, `sftpBrowser.component.ts`,
-  `settingsTab.component.tsx`'s controller) on `ReactiveController` (`src/reactive.ts`: a Proxy
-  that tracks every read and schedules a re-render after writes and method calls; `$quiet()`
-  for calls from effects). Views are Solid: `sidebarTree.view.tsx`, `sftpPanel.view.tsx`,
-  `sftpBrowser.view.tsx`, `sftpDock.component.tsx`, `transfers.component.tsx`, all modals
-  (`*Modal.component.tsx`, through `ModalService.open(Comp, props)`), `hostPanel`, `settingsTab`.
-  `zone.ts` is the NgZone stand-in (`run` = work then re-render).
-- **Drag and drop**: CDK replaced by tabby-core's `dropList`/`draggable`; `components/dragDrop.ts`
-  adapts drops to the `CdkDragDrop` shape the controller's handlers read, and the CDK class
-  names the SCSS uses are set from `dragState()`.
+  `settingsTab.component.tsx`'s controller), first on a `ReactiveController` Proxy and version counter,
+  since replaced by Solid signal fields (`components/tree/state.ts`' `field()`). The tree controller is
+  now a thin shell over `components/tree/*`: `TreeModel` (build, search, folds), `WorkspacesModel`,
+  `TreeDrop`, and plain action modules for the context menu, sharing, folder transfer and snippets.
+  Views are Solid: `sidebarTree.view.tsx`, `sftpPanel.view.tsx`, `sftpBrowser.view.tsx`,
+  `sftpDock.component.tsx`, `transfers.component.tsx`, all modals (`*Modal.component.tsx`, through
+  `ModalService.open(Comp, props)`), `hostPanel`, `settingsTab`.
+- **Drag and drop**: CDK replaced by tabby-core's `dropList`/`draggable`; `TreeDrop` reads the drops
+  directly, and the CDK class names the SCSS uses are set from `dragState()`.
 - **Chrome**: no DOM insertion. `mount.service.tsx` decides `treeOn`/`dockOn` and sets
   `AppChromeService.hideNativeTransfers`; the tree claims `'top-left'` while it leaves room for
   the macOS lights, the dock claims `'top-right'` while open with a thin frame and top tabs
