@@ -20,7 +20,8 @@ import * as russh from '../russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 import { bridgeSocketToChannel } from './socketChannel'
 import { parseProxyCommand } from './proxyCommand'
-import { isOtpPrompt, totp } from '../otp'
+import { SecondaryVerificationService, isOtpPrompt, targetForProfile } from 'tabby-terminal'
+import { planKeyboardInteractiveAnswers, refreshPrefilledCodes } from './keyboardInteractiveAnswers'
 import { sanitizeServerText } from '../serverText'
 import { resolveAgentSpec } from './agentSpec'
 
@@ -144,6 +145,7 @@ export class SSHSession {
     private willDestroy = new Subject<void>()
 
     private passwordStorage: PasswordStorageService
+    private secondaryVerification: SecondaryVerificationService
     private modals: ModalService
     private hostApp: HostAppService
     private notifications: NotificationsService
@@ -168,6 +170,7 @@ export class SSHSession {
         this.logger = injector.get(LogService).create(`ssh-${profile.options.host}-${profile.options.port}`)
 
         this.passwordStorage = injector.get(PasswordStorageService)
+        this.secondaryVerification = injector.get(SecondaryVerificationService)
         this.modals = injector.get(ModalService)
         this.hostApp = injector.get(HostAppService)
         this.notifications = injector.get(NotificationsService)
@@ -866,8 +869,8 @@ export class SSHSession {
         // The password last sent with the `password` method, offered again to keyboard-interactive
         let lastPassword: string|null = null
         let passwordFallbackAdded = false
-        // Each stored factor is answered automatically once per login, so a wrong one can't loop
-        let otpAnsweredAutomatically = false
+        // Each rule and the saved password answer automatically once per login, so a wrong one can't loop
+        const verification = this.secondaryVerification.createSession()
         let passwordAnsweredAutomatically = false
 
         const updateAuthPlan = (failure: russh.AuthFailure) => {
@@ -968,10 +971,6 @@ export class SSHSession {
                 }
             }
             if (method.type === 'keyboard-interactive') {
-                const otpSecret = await this.passwordStorage.loadOtpSecret(this.profile, this.authUsername).catch(error => {
-                    this.logger.warn('Could not load the authenticator secret:', error)
-                    return null
-                })
                 let state: russh.AuthenticatedSSHClient|russh.KeyboardInteractiveAuthenticationState = await this.ssh.startKeyboardInteractiveAuthentication(this.authUsername)
 
                 while (true) {
@@ -995,32 +994,32 @@ export class SSHSession {
                             state.prompts(),
                         )
 
-                        const otpCode = otpSecret ? await totp(otpSecret) : null
-                        const sources = prompt.prompts.map((_p, i) => {
-                            if (prompt.isAnOtpPrompt(i) && otpCode != null) {
-                                prompt.responses[i] = otpCode
-                                return 'otp'
-                            }
-                            if (prompt.isAPasswordPrompt(i) && method.savedPassword != null) {
-                                prompt.responses[i] = method.savedPassword
-                                return 'password'
-                            }
-                            return null
-                        })
-                        const answerAutomatically = sources.every(x => x === 'otp' || x === 'password') &&
-                            !(sources.includes('otp') && otpAnsweredAutomatically) &&
-                            !(sources.includes('password') && passwordAnsweredAutomatically)
+                        const target = targetForProfile(this.profile, this.authUsername)
+                        const plan = await planKeyboardInteractiveAnswers(
+                            prompt.prompts.map((p, i) => ({ prompt: p.prompt, echo: p.echo, isPassword: prompt.isAPasswordPrompt(i) })),
+                            {
+                                findRule: text => verification.find(text, 'keyboard-interactive', target),
+                                answer: rule => this.secondaryVerification.answer(rule, target),
+                                savedPassword: method.savedPassword ?? null,
+                                passwordAnswered: passwordAnsweredAutomatically,
+                            },
+                        )
+                        plan.responses.forEach((r, i) => { prompt.responses[i] = r })
 
-                        if (answerAutomatically) {
-                            otpAnsweredAutomatically ||= sources.includes('otp')
-                            passwordAnsweredAutomatically ||= sources.includes('password')
+                        if (plan.automatic) {
                             prompt.prompts.forEach((p, i) => {
-                                const how = sources[i] === 'otp'
-                                    ? _('(code from the vault)')
-                                    : method.typedPassword ? _('(the password sent above)') : _('(saved password)')
-                                this.emitServiceMessage(`${sanitizeServerText(p.prompt.trim())} ${this.translate.instant(how)}`)
+                                const source = plan.sources[i]!
+                                let how: string
+                                if (source.kind === 'rule') {
+                                    verification.markFired(source.rule)
+                                    how = this.translate.instant(_('(answered by the rule "{rule}")'), { rule: this.secondaryVerification.displayName(source.rule) })
+                                } else {
+                                    passwordAnsweredAutomatically = true
+                                    how = this.translate.instant(method.typedPassword ? _('(the password sent above)') : _('(saved password)'))
+                                }
+                                this.emitServiceMessage(`${sanitizeServerText(p.prompt.trim())} ${how}`)
                             })
-                            responses = [...prompt.responses]
+                            responses = [...plan.responses]
                         } else {
                             this.emitKeyboardInteractivePrompt(prompt)
 
@@ -1033,11 +1032,8 @@ export class SSHSession {
                             } finally {
                                 destroySubscription.unsubscribe()
                             }
-                            if (otpSecret && otpCode != null) {
-                                // The panel may have sat open past the code's period
-                                const fresh = await totp(otpSecret)
-                                responses = responses.map((r, i) => prompt.isAnOtpPrompt(i) && r === otpCode ? fresh : r)
-                            }
+                            // The panel may have sat open past a code's period
+                            responses = await refreshPrefilledCodes(plan, responses)
                         }
                     }
 

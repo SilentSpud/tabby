@@ -2,40 +2,12 @@ import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     BackendError, Button, ConfigService, Dropdown, List, ListItem, ModalService, NotificationsService, PlatformService, PromptModal, Toggle,
-    TranslateService, VaultService, VAULT_SECRET_TYPE_FILE, base64ToBytes, buttonVariants, bytesToBase64, useService, useSubscription,
+    TranslateService, VaultService, VAULT_SECRET_TYPE_FILE, describeVaultSecret, base64ToBytes, buttonVariants, bytesToBase64, useService, useSubscription,
     useTranslate, type PromptResult, type Vault, type VaultBiometricStatus, type VaultFileSecret, type VaultSecret,
 } from 'tabby-core'
 import { SetVaultPassphraseModal } from './setVaultPassphraseModal.component'
 import { ShowSecretModal } from './showSecretModal.component'
 import { FormLine, SearchField, SettingsHeading } from './settingsForm'
-
-/** Human-readable name of a vault secret */
-function getSecretLabel (translate: TranslateService, secret: VaultSecret): string {
-    const key = secret.key as any
-    if (secret.type === 'ssh:password') {
-        return translate.instant('SSH password for {user}@{host}:{port}', key)
-    }
-    if (secret.type === 'ssh:socks-password') {
-        return translate.instant('SOCKS proxy password for {user}@{host}:{port}', key)
-    }
-    if (secret.type === 'ssh:otp') {
-        return translate.instant('Authenticator secret for {user}@{host}:{port}', key)
-    }
-    if (secret.type === 'sudo:password') {
-        return translate.instant('sudo password for {user} on {host}', key)
-    }
-    if (secret.type === 'ssh:key-passphrase') {
-        return translate.instant('Passphrase for a private key with hash {hash}...', { hash: key.hash.substring(0, 8) })
-    }
-    if (secret.type === VAULT_SECRET_TYPE_FILE) {
-        return translate.instant('File: {description}', key)
-    }
-    // A plugin's secret: listed by the description its key carries, when it has one
-    if (typeof key.description === 'string' && key.description) {
-        return key.description
-    }
-    return translate.instant('Unknown secret of type {type} for {key}', { type: secret.type, key: JSON.stringify(secret.key) })
-}
 
 /** "Vault" settings page (was `VaultSettingsTabComponent`) */
 export function VaultSettingsTab (): JSX.Element {
@@ -61,7 +33,7 @@ export function VaultSettingsTab (): JSX.Element {
     refreshBiometric()
     useSubscription(vault.contentChanged$, () => { refreshBiometric() })
 
-    const label = (secret: VaultSecret) => getSecretLabel(translate, secret)
+    const label = (secret: VaultSecret) => describeVaultSecret(translate, secret)
     const filteredSecrets = () => {
         const term = searchTerm().toLowerCase()
         return contents()?.secrets.filter(secret => label(secret).toLowerCase().includes(term)) ?? []
