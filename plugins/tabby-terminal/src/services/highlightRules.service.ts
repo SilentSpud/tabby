@@ -1,6 +1,6 @@
 import { Observable, Subject, lastValueFrom } from 'rxjs'
 import { Backend, ConfigService, _, Inject, Injectable, LogService, Logger, Optional, Version } from 'tabby-core'
-import { HighlightRule } from '../features/highlight/rules'
+import { AnyHighlightRule } from '../features/highlight/rules'
 import {
     HIGHLIGHT_RULES_FILE, RuleProblem, isRuleProblem, RulesDocumentError, joinConfigPath, mergeRules, parseRulesDocument, serializeRules, validateRule,
 } from '../features/highlight/storage'
@@ -20,7 +20,7 @@ export class HighlightRulesService {
 
     private mode: 'pending'|'file'|'config' = 'pending'
     private path: string|null = null
-    private fileRules: HighlightRule[] = []
+    private fileRules: AnyHighlightRule[] = []
     /** Entries of the file that aren't valid rules; written back as they were */
     private unparsed: unknown[] = []
     private lastText: string|null = null
@@ -43,7 +43,7 @@ export class HighlightRulesService {
     get changed$ (): Observable<void> { return this.changed }
 
     /** The rules in priority order. Edit them in place, then call {@link save} (reactive) */
-    get rules (): HighlightRule[] {
+    get rules (): AnyHighlightRule[] {
         this.version.track()
         if (this.mode === 'file') {
             return this.fileRules
@@ -64,7 +64,7 @@ export class HighlightRulesService {
     }
 
     /** Replaces the whole list */
-    async setRules (rules: HighlightRule[]): Promise<void> {
+    async setRules (rules: AnyHighlightRule[]): Promise<void> {
         await this.ready
         if (this.mode === 'file') {
             this.fileRules = rules
@@ -192,7 +192,7 @@ export class HighlightRulesService {
         if (this.mode !== 'file' || this.problem || !Array.isArray(legacy) || !legacy.length) {
             return
         }
-        const valid: HighlightRule[] = []
+        const valid: AnyHighlightRule[] = []
         const invalid: unknown[] = []
         for (const raw of legacy) {
             const rule = validateRule(raw)

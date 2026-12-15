@@ -3,7 +3,7 @@ import { TerminalDecorator } from '../../api/decorator'
 import { BaseTerminalTabComponent } from '../../api/baseTerminalTab.component'
 import { XTermFrontend } from '../../frontends/xtermFrontend'
 import { Highlighter } from './highlighter'
-import { HighlightConfig, compileRules } from './rules'
+import { HighlightConfig, compileRules, compileTableRules, isTableRule } from './rules'
 import { HighlightRulesService } from '../../services/highlightRules.service'
 
 /** @hidden */
@@ -25,7 +25,8 @@ export class HighlightDecorator extends TerminalDecorator {
             return
         }
         const highlighter = new Highlighter(tab.frontend.xterm, rule => {
-            const pattern = this.settings().rules[rule.index]?.pattern ?? ''
+            const source = this.settings().rules[rule.index]
+            const pattern = !source ? '' : isTableRule(source) ? source.column : source.pattern
             this.notifications.error(this.translate.instant('A highlighting rule was too slow and was turned off for this tab'), pattern)
         })
         this.highlighters.set(tab, highlighter)
@@ -34,11 +35,16 @@ export class HighlightDecorator extends TerminalDecorator {
         const apply = () => {
             const settings = this.settings()
             const rules = settings.enabled ? compileRules(settings.rules, tab.profile.id) : []
+            const tableRules = settings.enabled ? compileTableRules(settings.rules, tab.profile.id) : []
             // Config changes elsewhere shouldn't drop and rescan the decorations
-            const key = JSON.stringify([rules.map(r => [r.index, r.regex.source, r.regex.flags, r.foreground, r.background]), settings.alternateScreen])
+            const key = JSON.stringify([
+                rules.map(r => [r.index, r.regex.source, r.regex.flags, r.foreground, r.background]),
+                tableRules.map(r => [r.index, r.source]),
+                settings.alternateScreen,
+            ])
             if (key !== applied) {
                 applied = key
-                highlighter.setRules(rules, settings.alternateScreen)
+                highlighter.setRules(rules, settings.alternateScreen, tableRules)
             }
         }
         apply()

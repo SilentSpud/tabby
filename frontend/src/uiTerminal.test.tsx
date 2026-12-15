@@ -98,6 +98,50 @@ describe('settings components', () => {
         expect(root.querySelector('.highlight-rule .tw\\:text-destructive')?.textContent).toContain('Nested repetition')
     })
 
+    it('HighlightSettingsTab edits table rules and their conditions', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        const root = mount(injector, () => <HighlightSettingsTab />)
+        const settle = async () => {
+            await new Promise(resolve => setTimeout(resolve, 10))
+            flush()
+        }
+        const button = (text: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.includes(text))!
+        button('New table rule').click()
+        await settle()
+        const rule = () => config.store.terminal.highlight.rules[0]
+        expect(rule()).toMatchObject({ type: 'table', column: '', conditions: [{ op: '>', value: 80 }] })
+
+        input(root.querySelector<HTMLInputElement>('.highlight-table-rule input[aria-label="Column header"]')!, '^Temp')
+        await settle()
+        expect(rule().column).toBe('^Temp')
+
+        button('Add condition').click()
+        await settle()
+        expect(rule().conditions).toHaveLength(2)
+        const op = root.querySelectorAll<HTMLSelectElement>('.highlight-condition select')[1]
+        op.selectedIndex = 5
+        op.dispatchEvent(new Event('change', { bubbles: true }))
+        await settle()
+        expect(rule().conditions[1]).toMatchObject({ op: 'between', value: 0, max: 10 })
+        const to = root.querySelectorAll<HTMLInputElement>('.highlight-condition')[1].querySelector<HTMLInputElement>('input[aria-label="To"]')!
+        input(to, '95')
+        await settle()
+        expect(rule().conditions[1].max).toBe(95)
+
+        op.selectedIndex = 0
+        op.dispatchEvent(new Event('change', { bubbles: true }))
+        await settle()
+        const pattern = root.querySelectorAll('.highlight-condition')[1].querySelector<HTMLInputElement>('input[aria-label="Pattern"]')!
+        input(pattern, '(a+)+')
+        await settle()
+        expect(root.querySelectorAll('.highlight-condition')[1].textContent).toContain('Nested repetition')
+
+        root.querySelectorAll<HTMLButtonElement>('button[aria-label="Delete condition"]')[0].click()
+        await settle()
+        expect(rule().conditions.map((c: any) => c.op)).toEqual(['regex'])
+    })
+
     it('HighlightSettingsTab imports and exports rules', async () => {
         const injector = await boot()
         const config = injector.get(ConfigService)

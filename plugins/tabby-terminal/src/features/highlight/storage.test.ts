@@ -127,11 +127,11 @@ describe('HighlightRulesService', () => {
             [{ pattern: 'from-config', background: '#ff0000' }, { pattern: 'from-file' }, { bogus: 1 }],
         )
         await service.ready
-        expect(service.rules.map(r => r.pattern)).toEqual(['from-file', 'from-config'])
+        expect(service.rules.map(r => (r as HighlightRule).pattern)).toEqual(['from-file', 'from-config'])
         expect(config.store.terminal.highlight.rules).toEqual([])
         expect(config.saves).toBe(1)
         const onDisk = parseRulesDocument(files[PATH])
-        expect(onDisk.rules.map(r => r.pattern)).toEqual(['from-file', 'from-config'])
+        expect(onDisk.rules.map(r => (r as HighlightRule).pattern)).toEqual(['from-file', 'from-config'])
         // Not a valid rule, but not lost either
         expect(onDisk.problems.map(p => p.raw)).toEqual([{ bogus: 1 }])
     })
@@ -158,7 +158,7 @@ describe('HighlightRulesService', () => {
         config.store.terminal.highlight.rules = [{ pattern: 'synced' }]
         config.changed$.next()
         await service.save()
-        expect(service.rules.map(r => r.pattern)).toEqual(['synced'])
+        expect(service.rules.map(r => (r as HighlightRule).pattern)).toEqual(['synced'])
         expect(config.store.terminal.highlight.rules).toEqual([])
     })
 
