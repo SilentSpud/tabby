@@ -1,5 +1,5 @@
 import FuzzySearch from 'fuzzy-search'
-import { merge, Subscription, timer } from 'rxjs'
+import { map, merge, Subscription, timer } from 'rxjs'
 import {
     Inject,
     Optional,
@@ -191,6 +191,20 @@ type RecentEntry = string | PartialProfile<Profile>
 function recentEntryKey (entry: RecentEntry): string {
     return typeof entry === 'string' ? entry : `quick:${entry.type}:${JSON.stringify(entry.options ?? {})}`
 }
+
+function sameMap<K, V> (a: Map<K, V>, b: Map<K, V>, same: (x: V, y: V) => boolean = Object.is): boolean {
+    if (a.size !== b.size) {
+        return false
+    }
+    for (const [key, value] of a) {
+        if (!b.has(key) || !same(value, b.get(key)!)) {
+            return false
+        }
+    }
+    return true
+}
+
+const sameSet = <T>(a: Set<T>, b: Set<T>): boolean => a.size === b.size && [...a].every(x => b.has(x))
 
 @Injectable()
 export class SidebarPlusTreeComponent extends ReactiveController {
@@ -408,6 +422,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private configSubscription: Subscription|null = null
     /** Focus moves *between panes* of the active split emit nothing on AppService — see watchSplitFocus(). */
     private splitFocusSubscription: Subscription|null = null
+    /** Last key handed to `transfers.setCurrentSession()`, whose every call re-renders the transfers list */
+    private transfersSessionKey: number|null = null
 
     contextMenuGroup: PartialProfileGroup<CollapsableProfileGroup>|null = null
     contextMenuProfile: PartialProfile<Profile>|null = null
@@ -607,7 +623,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.refreshSessionTransfers()
             })
         })
-        this.statusSubscription = merge(
+        const tabEvents$ = merge(
             this.app.tabsChanged$,
             this.app.tabOpened$,
             this.app.tabClosed$,
@@ -618,20 +634,33 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             // a bug.
             this.app.activeTabChange$,
             ...this.tunnelSessions ? [this.tunnelSessions.changed$] : [],
+        )
+        this.statusSubscription = merge(
+            tabEvents$.pipe(map(() => false)),
             // Nothing emits when a session merely *dies* (server-side drop,
             // network loss): the tab lives on showing "Reconnecter" while
             // `sshSession.open` has already flipped. Hence the poll — it is
             // what keeps a dead session from staying listed as live.
-            timer(2000, 2000),
-        ).subscribe(() => {
+            timer(2000, 2000).pipe(map(() => true)),
+        ).subscribe(tick => {
             // Paused while hidden: nothing here is visible, and the latency
             // probe riding on refreshActiveSessions() sends real traffic.
             if (this.visibility.hidden) {
                 return
             }
-            this.refreshProfileStatuses()
-            this.refreshActiveSessions()
-            this.watchSplitFocus()
+            // Quiet, then a render only if the tick found something new: a
+            // call through the proxy would re-render the whole sidebar every 2s.
+            const changed = this.$quiet(() => {
+                const before = this.liveSnapshot()
+                this.refreshProfileStatuses()
+                this.refreshActiveSessions()
+                this.watchSplitFocus()
+                const after = this.liveSnapshot()
+                return !tick || before.length !== after.length || before.some((x, i) => !Object.is(x, after[i]))
+            })
+            if (changed) {
+                this.$changed()
+            }
         })
     }
 
@@ -2374,6 +2403,16 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         return (profile.id && this.profileStatuses.get(profile.id)) || null
     }
 
+    /** What the poll can change on screen, compared by identity before and after a tick */
+    private liveSnapshot (): unknown[] {
+        return [
+            this.profileStatuses, this.rootGroups, this.activeSessions, this.tunnelSessionRows, this.activeTunnels,
+            this.tunnelCounts, this.liveTunnelKeys, this.profileActivity,
+            // Mutated in place, and the uptime moves with the clock
+            ...this.activeSessions.flatMap(session => [session.transferLabel, this.sessionUptime(session)]),
+        ]
+    }
+
     private refreshProfileStatuses (): void {
         const statuses = new Map<string, ProfileConnectionStatus>()
         for (const tab of getAllOpenTabs(this.app) as unknown as ProfileBackedTab[]) {
@@ -2394,7 +2433,7 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         }
         // Swapped in only when it differs. This runs every 2s and on every tab
         // event, and a fresh Map with the same pairs is a change for nothing.
-        if (!SidebarPlusTreeComponent.sameStatuses(this.profileStatuses, statuses)) {
+        if (!sameMap(this.profileStatuses, statuses)) {
             this.profileStatuses = statuses
         }
 
@@ -2502,7 +2541,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.refreshTransferActivity()
         // The transfer list marks the rows of any other session. Kept before
         // the early return too, since it does not depend on the blocks below.
-        this.transfers.setCurrentSession(sessionKeyOf(this.resolveFocusedTab()))
+        const sessionKey = sessionKeyOf(this.resolveFocusedTab())
+        if (sessionKey !== this.transfersSessionKey) {
+            this.transfersSessionKey = sessionKey
+            this.transfers.setCurrentSession(sessionKey)
+        }
 
         if (!wantSessions && !wantTunnels) {
             // Neither block is on: this whole scan — every tab of every split,
@@ -2518,8 +2561,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             if (this.activeTunnels.length) {
                 this.activeTunnels = []
             }
-            this.tunnelCounts = new Map()
-            this.liveTunnelKeys = new Map()
+            if (this.tunnelCounts.size) {
+                this.tunnelCounts = new Map()
+            }
+            if (this.liveTunnelKeys.size) {
+                this.liveTunnelKeys = new Map()
+            }
             // A stale memory would resurrect "waiting" rows the moment the
             // block comes back on, for sessions that may be long gone.
             this.tunnelMemory.clear()
@@ -2734,8 +2781,12 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         if (!SidebarPlusTreeComponent.sameTunnels(this.activeTunnels, tunnels)) {
             this.activeTunnels = tunnels
         }
-        this.tunnelCounts = tunnelCounts
-        this.liveTunnelKeys = liveTunnelKeys
+        if (!sameMap(this.tunnelCounts, tunnelCounts)) {
+            this.tunnelCounts = tunnelCounts
+        }
+        if (!sameMap(this.liveTunnelKeys, liveTunnelKeys, sameSet)) {
+            this.liveTunnelKeys = liveTunnelKeys
+        }
         // Only swap the array in when something actually changed. This runs on
         // a 2s timer, and `*ngFor` tracks rows by object identity: reassigning
         // unconditionally would rebuild every row's DOM twice a second, which
@@ -2769,7 +2820,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // seconds would fail `sameSessions()` and rebuild every row's DOM,
         // dropping the `:hover` the action buttons live in. The template reads
         // it through pingState()/pingLabel() instead.
-        this.ping.poll(sessions.map(session => session.tab))
+        // Quiet: the service re-renders itself when a probe answers
+        this.ping.$quiet(() => this.ping.poll(sessions.map(session => session.tab)))
 
         // Refreshes the compact transfer segment on whichever array is now
         // current — see refreshSessionTransfers() for why this mutates the
@@ -2993,19 +3045,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // Same reasoning as formatUptimePrecise(): only the day unit is
         // language-bound.
         return this.i18n.t('{d} d {h} h', { d: Math.floor(hours / 24), h: hours % 24 })
-    }
-
-    /** Whether two profile to status maps hold exactly the same pairs. */
-    private static sameStatuses (a: Map<string, ProfileConnectionStatus>, b: Map<string, ProfileConnectionStatus>): boolean {
-        if (a.size !== b.size) {
-            return false
-        }
-        for (const [id, status] of a) {
-            if (b.get(id) !== status) {
-                return false
-            }
-        }
-        return true
     }
 
     private static sameSessions (a: ActiveSession[], b: ActiveSession[]): boolean {
@@ -3274,7 +3313,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
             }
             activity.set(profileId, row)
         }
-        this.profileActivity = activity
+        if (!sameMap(this.profileActivity, activity, (x, y) => x.up === y.up && x.down === y.down)) {
+            this.profileActivity = activity
+        }
     }
 
     toggleActiveTunnels (): void {

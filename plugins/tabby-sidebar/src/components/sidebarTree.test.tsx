@@ -329,6 +329,17 @@ describe('collapsing', () => {
     })
 })
 
+describe('live status poll', () => {
+    it('leaves the sidebar alone on a tick that finds nothing new', async () => {
+        const { ctrl } = setup()
+        await ready()
+        const bump = vi.spyOn(ctrl().$version, 'bump')
+        // Past the first 2s tick
+        await settle(2100)
+        expect(bump).not.toHaveBeenCalled()
+    })
+})
+
 describe('context menus', () => {
     it('a folder menu lists its actions under a header, its submenus open', async () => {
         setup()
