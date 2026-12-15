@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@solidjs/web'
 import { createStore, flush } from 'solid-js'
 import { Subject, lastValueFrom } from 'rxjs'
-import { ConfigService, HostAppService, HotkeysService, InjectorProvider, Platform, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
+import { ConfigService, HostAppService, HotkeysService, InjectorProvider, NotificationsService, Platform, PlatformService, ProfileProvider, bootstrapPlugins, type Injector } from 'tabby-core'
 import { SettingsTabProvider } from 'tabby-settings'
 import { ColorSchemePreview, LoginScriptsSettings, SearchPanel, TerminalColorSchemeProvider, TerminalDecorator, type LoginScriptsOptions } from 'tabby-terminal'
 import { HighlightSettingsTab } from '../../plugins/tabby-terminal/src/components/highlightSettingsTab.component'
@@ -96,6 +96,116 @@ describe('settings components', () => {
         expect(config.store.terminal.highlight.rules[0].pattern).toBe('(a+)+')
         expect(pattern.classList.contains('tw:border-destructive')).toBe(true)
         expect(root.querySelector('.highlight-rule .tw\\:text-destructive')?.textContent).toContain('Nested repetition')
+    })
+
+    it('HighlightSettingsTab edits table rules and their conditions', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        const root = mount(injector, () => <HighlightSettingsTab />)
+        const settle = async () => {
+            await new Promise(resolve => setTimeout(resolve, 10))
+            flush()
+        }
+        const button = (text: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.includes(text))!
+        button('New table rule').click()
+        await settle()
+        const rule = () => config.store.terminal.highlight.rules[0]
+        expect(rule()).toMatchObject({ type: 'table', column: '', conditions: [{ op: '>', value: 80 }] })
+
+        input(root.querySelector<HTMLInputElement>('.highlight-table-rule input[aria-label="Column header"]')!, '^Temp')
+        await settle()
+        expect(rule().column).toBe('^Temp')
+
+        button('Add condition').click()
+        await settle()
+        expect(rule().conditions).toHaveLength(2)
+        const op = root.querySelectorAll<HTMLSelectElement>('.highlight-condition select')[1]
+        op.selectedIndex = 5
+        op.dispatchEvent(new Event('change', { bubbles: true }))
+        await settle()
+        expect(rule().conditions[1]).toMatchObject({ op: 'between', value: 0, max: 10 })
+        const to = root.querySelectorAll<HTMLInputElement>('.highlight-condition')[1].querySelector<HTMLInputElement>('input[aria-label="To"]')!
+        input(to, '95')
+        await settle()
+        expect(rule().conditions[1].max).toBe(95)
+
+        op.selectedIndex = 0
+        op.dispatchEvent(new Event('change', { bubbles: true }))
+        await settle()
+        const pattern = root.querySelectorAll('.highlight-condition')[1].querySelector<HTMLInputElement>('input[aria-label="Pattern"]')!
+        input(pattern, '(a+)+')
+        await settle()
+        expect(root.querySelectorAll('.highlight-condition')[1].textContent).toContain('Nested repetition')
+
+        root.querySelectorAll<HTMLButtonElement>('button[aria-label="Delete condition"]')[0].click()
+        await settle()
+        expect(rule().conditions.map((c: any) => c.op)).toEqual(['regex'])
+    })
+
+    it('HighlightSettingsTab imports and exports rules', async () => {
+        const injector = await boot()
+        const config = injector.get(ConfigService)
+        const platform = injector.get(PlatformService)
+        const notifications = injector.get(NotificationsService)
+        config.store.terminal.highlight.rules = [{ pattern: 'ERROR', background: '#ff0000' }, { pattern: 'WARN', background: '#ffff00' }]
+        await config.save()
+        const root = mount(injector, () => <HighlightSettingsTab />)
+        const settle = async () => {
+            await new Promise(resolve => setTimeout(resolve, 10))
+            flush()
+        }
+        const button = (text: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.includes(text))!
+        const upload = (text: string) => vi.spyOn(platform, 'startUpload').mockResolvedValueOnce([{
+            getName: () => 'rules.yaml',
+            getSize: () => text.length,
+            readAll: async () => new TextEncoder().encode(text),
+            cancel: () => null,
+        } as any])
+        const error = vi.spyOn(notifications, 'error')
+        const info = vi.spyOn(notifications, 'info')
+
+        upload('rules: nope')
+        button('Import').click()
+        await settle()
+        expect(error).toHaveBeenLastCalledWith('Could not import rules.yaml', 'Expected a list of rules, or a mapping with a "rules" list')
+
+        // One duplicate (kept as is), one new rule, one broken entry
+        upload('rules:\n  - pattern: ERROR\n    background: "#0000ff"\n  - pattern: FAIL\n  - pattern: 42\n')
+        vi.spyOn(platform, 'showMessageBox').mockResolvedValueOnce({ response: 0 })
+        button('Import').click()
+        await settle()
+        expect(config.store.terminal.highlight.rules).toEqual([
+            { pattern: 'ERROR', background: '#ff0000' },
+            { pattern: 'WARN', background: '#ffff00' },
+            { pattern: 'FAIL' },
+        ])
+        expect(error).toHaveBeenLastCalledWith('Imported 1 rule', 'Some rules were skipped:\nRule 3: "pattern" must be text')
+
+        upload('[{"pattern": "ERROR", "background": "#0000ff"}]')
+        vi.spyOn(platform, 'showMessageBox').mockResolvedValueOnce({ response: 1 })
+        button('Import').click()
+        await settle()
+        expect(config.store.terminal.highlight.rules[0]).toEqual({ pattern: 'ERROR', background: '#0000ff' })
+        expect(info).toHaveBeenLastCalledWith('Imported 1 rule')
+
+        let written = ''
+        const download = vi.spyOn(platform, 'startDownload').mockImplementation(async () => ({
+            write: async (data: Uint8Array) => { written += new TextDecoder().decode(data) },
+            close: () => null,
+        } as any))
+        expect(button('Export all')).toBeTruthy()
+        button('Export all').click()
+        await settle()
+        expect(download).toHaveBeenLastCalledWith('highlighting.yaml', 0o644, expect.any(Number))
+        expect(written).toContain('pattern: FAIL')
+
+        root.querySelector<HTMLElement>('.highlight-rule input[aria-label="Select for export"]')!.click()
+        await settle()
+        written = ''
+        button('Export 1 selected').click()
+        await settle()
+        expect(written).toContain('pattern: ERROR')
+        expect(written).not.toContain('WARN')
     })
 
     it('LoginScriptsSettings adds and edits scripts through update()', async () => {

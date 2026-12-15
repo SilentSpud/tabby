@@ -13,6 +13,7 @@ import { messageBox, pathPrompt } from './ui'
 import { VFSError } from './vfs'
 
 export const CONFIG_KEY = 'tabby.demo.config.yaml'
+const CONFIG_FILES_KEY = 'tabby.demo.config-files'
 // In memory only: a password typed into the demo must not land in localStorage in clear text
 const keychain = new Map<string, string>()
 
@@ -81,6 +82,23 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
     const configDir = os === 'windows' ? 'C:\\Users\\demo\\AppData\\Roaming\\tabby-rs' : os === 'macos' ? '/Users/demo/Library/Application Support/tabby-rs' : '/home/demo/.config/tabby-rs'
     const tempDir = os === 'windows' ? 'C:\\Users\\demo\\AppData\\Local\\Temp' : '/tmp'
     const downloads = fs.join(host.home, 'Downloads')
+    // YAML files kept beside config.yaml (highlighting.yaml) outlive a reload, like the config; logs don't
+    const configFiles: Record<string, string> = JSON.parse(localStorage.getItem(CONFIG_FILES_KEY) ?? '{}')
+    fs.mkdir(configDir, true)
+    for (const [path, text] of Object.entries(configFiles)) {
+        fs.write(path, new TextEncoder().encode(text))
+    }
+    const persistConfigFile = (path: string) => {
+        if (!path.startsWith(configDir) || !/\.ya?ml$/.test(path)) {
+            return
+        }
+        if (fs.exists(path)) {
+            configFiles[path] = new TextDecoder().decode(fs.read(path))
+        } else {
+            delete configFiles[path]
+        }
+        localStorage.setItem(CONFIG_FILES_KEY, JSON.stringify(configFiles))
+    }
 
     const commands: Record<string, CommandHandler> = {
         app_ready: () => ({
@@ -185,6 +203,7 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
             const mode = header(options, 'x-mode')
             try {
                 fs.write(path, bytesOf(body), { append: header(options, 'x-append') === '1', mode: mode ? parseInt(mode, 8) : undefined })
+                persistConfigFile(path)
             } catch (e) {
                 fsError(e)
             }
@@ -199,6 +218,7 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         fs_remove: ({ path, recursive }) => {
             try {
                 fs.remove(path, recursive)
+                persistConfigFile(path)
             } catch (e) {
                 fsError(e)
             }
