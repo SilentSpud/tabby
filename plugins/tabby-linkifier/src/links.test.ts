@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { isNetworkPath } from './handlers'
 import { buildLinkRegex, dispatchLink, modifierHeld, safeExternalUrl, type LinkHandlerLike } from './links'
 
 function handler (regex: RegExp, options: Partial<LinkHandlerLike> = {}): LinkHandlerLike & { handled: string[] } {
@@ -50,8 +51,7 @@ describe('linkifier', () => {
 })
 
 describe('network paths', () => {
-    it('are recognised in either slash style, quoted or not', async () => {
-        const { isNetworkPath } = await import('./handlers')
+    it('are recognised in either slash style, quoted or not', () => {
         expect(isNetworkPath('\\\\attacker\\share\\x')).toBe(true)
         expect(isNetworkPath('//attacker/share')).toBe(true)
         expect(isNetworkPath('"\\\\attacker\\share x"')).toBe(true)
