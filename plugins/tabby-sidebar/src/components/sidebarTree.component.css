@@ -214,16 +214,6 @@
             opacity: .5;
         }
 
-        /* Same box as .session-uptime, which it replaces on the row while a
-           transfer is running — a touch more opaque since it is live activity
-           rather than ambient elapsed time. */
-        .session-transfer {
-            flex: 0 0 auto;
-            margin-left: .4rem;
-            font-size: .65rem;
-            opacity: .75;
-        }
-
         .fw-20 {
             width: 20px;
         }
@@ -1038,16 +1028,6 @@
         opacity: .35;
         color: inherit;
     }
-}
-
-/* Discreet on purpose, same size/opacity register as .tunnel-badge next to
-   it: an ↑/↓ is only ever shown for an `active` transfer (see
-   transferActivity() in the component), so unlike the tunnel badge it never
-   needs a dimmed "configured but idle" twin. */
-.transfer-activity {
-    font-size: .6rem;
-    opacity: .75;
-    color: var(--theme-primary);
 }
 
 /* In the column under the tree, above the live blocks (`order: 1`): floating,

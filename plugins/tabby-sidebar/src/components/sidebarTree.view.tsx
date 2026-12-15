@@ -226,12 +226,6 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                     <span class='nf nf-fa-link' />
                 </Badge>
             </Show>
-            <Show when={ctrl.transferActivity(profile)?.up}>
-                <div class='transfer-activity tw:ms-1' title={t('Upload in progress')}><div class='nf nf-fw nf-fa-arrow_up' /></div>
-            </Show>
-            <Show when={ctrl.transferActivity(profile)?.down}>
-                <div class='transfer-activity tw:ms-1' title={t('Download in progress')}><div class='nf nf-fw nf-fa-arrow_down' /></div>
-            </Show>
             {/* Out of the tab order: the tree's arrow keys own focus, Enter launches */}
             <div class='actions'>
                 <RowAction
@@ -812,12 +806,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                                         <span class={['status-dot tw:ms-1', ctrl.sessionDotClass(session)]} />
                                         <div class='fw-20'><ProfileIcon class='tw:ms-1' icon={ctrl.w(session).icon} color={session.color} /></div>
                                         <span class='tw:ms-2 tw:me-auto no-wrap item-name'>{ctrl.w(session).name}</span>
-                                        <Show when={!ctrl.w(session).transferCount}>
-                                            <span class='session-uptime no-wrap'>{ctrl.sessionUptime(session)}</span>
-                                        </Show>
-                                        <Show when={ctrl.w(session).transferCount}>
-                                            <span class='session-transfer no-wrap'>{ctrl.w(session).transferLabel}</span>
-                                        </Show>
+                                        <span class='session-uptime no-wrap'>{ctrl.sessionUptime(session)}</span>
                                     </button>
                                 }</For>
                             </div>

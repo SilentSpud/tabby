@@ -67,7 +67,7 @@ import { formatTunnel, tunnelKey } from '../tunnels'
 import { buildTagPills, cleanTags, parseTagsInput, TagPill } from '../profileTags'
 import { openProfileModal, PROFILE_MODAL_UNAVAILABLE } from '../profileModal'
 import { TranslatableMessage } from '../i18nMessage'
-import { formatSpeed, sessionKeyOf, SidebarPlusTransfersService } from '../transfersRegistry.service'
+import { sessionKeyOf, SidebarPlusTransfersService } from '../transfersRegistry.service'
 
 interface CollapsableProfileGroup extends ProfileGroup {
     collapsed: boolean
@@ -149,20 +149,6 @@ interface ActiveSession {
     /** The tab's live title (usually `user@host: cwd`), shown as a tooltip since it moves around too much to be the label. */
     title: string
     focused: boolean
-    /**
-     * Number of the registry's `active` entries whose `sessionLabel` matches
-     * this session's own `name` — see refreshSessionTransfers(). Zero means
-     * nothing is moving on this session right now.
-     */
-    transferCount: number
-    /** Combined speed of those entries, already formatted (shared formatSpeed()) — blank while count is 0 or no tick has produced a figure yet. */
-    transferSpeedLabel: string
-    /**
-     * The row's whole compact segment ("3 ⇅ 2,4 Mo/s"), precomposed here
-     * rather than concatenated in the template (piège #54) — blank when
-     * transferCount is 0, in which case the row falls back to the uptime.
-     */
-    transferLabel: string
 }
 
 /** A tunnels-only SSH connection (`proxyOnly` profile) in "Sessions actives": it has no tab to focus */
@@ -320,28 +306,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     /** Per-machine UI state (localStorage) rather than a `sidebarPlus.*` config key — nothing worth syncing across machines, and it sidesteps piège #16 entirely. */
     activeSessionsCollapsed = window.localStorage.sidebarPlusActiveSessionsCollapsed === 'true'
 
-    ////// TRANSFER ACTIVITY ARROWS //////
-    /**
-     * profileId → whether it currently carries an `active` upload/download,
-     * precomputed rather than read from a template getter (piège #54): the
-     * `.transfer-activity` badge is on every profile row, and a getter there
-     * would rescan the whole registry on every change detection pass.
-     *
-     * Rebuilt by refreshTransferActivity(), never mutated in place.
-     */
-    profileActivity = new Map<string, { up: boolean, down: boolean }>()
-    /**
-     * Session display name → the profile that launched it, built by
-     * refreshActiveSessions() from the same live SSH tabs it already walks.
-     *
-     * The registry's entries carry a `sessionLabel`, composed by whoever
-     * starts the transfer, but no profile id. This is the join back to a
-     * profile row, by the label a starter is expected to compute the same way:
-     * `tab.customTitle || tab.topmostParent?.customTitle || profile.name ||
-     * tab.title`. A tab renamed after a transfer started is the accepted gap.
-     */
-    private sessionLabelToProfileId = new Map<string, string>()
-    private transfersActivitySubscription: Subscription|null = null
     private quickConnectSubscription: Subscription|null = null
 
     ////// RECENT PROFILES //////
@@ -566,14 +530,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                 this.builtFromConfig = key
                 void this.refreshKeepingView()
             }
-            // showTransfers can have just flipped — refreshTransferActivity()
-            // reads it directly and clears the map rather than waiting for the
-            // next registry event, which may never come if nothing is running.
-            this.refreshTransferActivity()
-            // Same reasoning for the sessions list's own compact segment: the
-            // switch has to fall back to the uptime immediately, not on the
-            // next 2s poll or registry event.
-            this.refreshSessionTransfers()
         })
 
         // hotkey$, not unfilteredHotkey$: the filtered stream stays quiet while
@@ -604,23 +560,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.refreshProfileStatuses()
         this.refreshActiveSessions()
         this.watchSplitFocus()
-        // Recomputes on every meaningful registry change (an entry starting or
-        // leaving `active`) rather than polling it — see `changed` on the
-        // registry. `enabled`/`showTransfers` gates both this subscription's
-        // effect and the source itself (piège: "un interrupteur de bloc coupe
-        // la source, pas seulement la vue") — refreshTransferActivity() below
-        // clears the map instead of computing anything while the block is off.
         this.quickConnectSubscription = this.profilesService.quickConnected$.subscribe(profile => {
             this.zone.run(() => this.recordQuickConnect(profile))
-        })
-        this.transfersActivitySubscription = this.transfers.changed.subscribe(() => {
-            this.zone.run(() => {
-                this.refreshTransferActivity()
-                // Same event, same reasoning as the arrows above: a transfer
-                // starting or leaving `active` should show up on the session
-                // row right away rather than waiting for the next 2s poll.
-                this.refreshSessionTransfers()
-            })
         })
         const tabEvents$ = merge(
             this.app.tabsChanged$,
@@ -670,7 +611,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         this.hotkeySubscription?.unsubscribe()
         this.visibilitySubscription?.unsubscribe()
         this.splitFocusSubscription?.unsubscribe()
-        this.transfersActivitySubscription?.unsubscribe()
         this.quickConnectSubscription?.unsubscribe()
         if (this.selectionNoticeTimer) {
             clearTimeout(this.selectionNoticeTimer)
@@ -2455,9 +2395,9 @@ export class SidebarPlusTreeComponent extends ReactiveController {
     private liveSnapshot (): unknown[] {
         return [
             this.profileStatuses, this.rootGroups, this.activeSessions, this.tunnelSessionRows, this.activeTunnels,
-            this.tunnelCounts, this.liveTunnelKeys, this.profileActivity,
-            // Mutated in place, and the uptime moves with the clock
-            ...this.activeSessions.flatMap(session => [session.transferLabel, this.sessionUptime(session)]),
+            this.tunnelCounts, this.liveTunnelKeys,
+            // The uptime moves with the clock
+            ...this.activeSessions.map(session => this.sessionUptime(session)),
         ]
     }
 
@@ -2565,28 +2505,8 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         const wantSessions = this.showActiveSessions
         const wantTunnels = this.showTunnels
 
-        // Kept outside the early return below: it is a plain per-tab pass, not
-        // the per-split forward scan that return exists to skip, and the
-        // transfer arrows are a property of the profile row itself — they do
-        // not depend on the "Sessions actives"/"Tunnels" blocks being shown.
-        const sessionLabelToProfileId = new Map<string, string>()
-        for (const tab of getAllOpenTabs(this.app)) {
-            if (!isSSHTab(tab) || !isLiveSSHTab(tab)) {
-                continue
-            }
-            const profile = (tab as unknown as ProfileBackedTab).profile
-            if (!profile?.id) {
-                continue
-            }
-            // The precedence a transfer's `sessionLabel` is expected to follow, see sessionLabelToProfileId
-            const renamedTitle = tab.customTitle || tab.topmostParent?.customTitle
-            const sessionName = renamedTitle || profile.name || tab.title || 'Session SSH'
-            sessionLabelToProfileId.set(sessionName, profile.id)
-        }
-        this.sessionLabelToProfileId = sessionLabelToProfileId
-        this.refreshTransferActivity()
-        // The transfer list marks the rows of any other session. Kept before
-        // the early return too, since it does not depend on the blocks below.
+        // The transfer list marks the rows of any other session. Before the
+        // early return, since it does not depend on the blocks below.
         const sessionKey = sessionKeyOf(this.resolveFocusedTab())
         if (sessionKey !== this.transfersSessionKey) {
             this.transfersSessionKey = sessionKey
@@ -2744,12 +2664,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
                     color: profile?.color ?? tab.color ?? null,
                     title: tab.title,
                     focused: tab === focused,
-                    // Filled in by refreshSessionTransfers() below, whichever
-                    // array (this fresh one or the kept-in-place previous one)
-                    // ends up as this.activeSessions — placeholder only.
-                    transferCount: 0,
-                    transferSpeedLabel: '',
-                    transferLabel: '',
                 })
             }
 
@@ -2862,69 +2776,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
         // it through pingState()/pingLabel() instead.
         // Quiet: the service re-renders itself when a probe answers
         this.ping.$quiet(() => this.ping.poll(sessions.map(session => session.tab)))
-
-        // Refreshes the compact transfer segment on whichever array is now
-        // current — see refreshSessionTransfers() for why this mutates the
-        // existing ActiveSession objects rather than relying on the block
-        // above to have swapped in fresh ones.
-        this.refreshSessionTransfers()
-    }
-
-    /**
-     * Recomputes each active session's transfer aggregate: how many of the
-     * registry's `active` entries carry this session's own name as their
-     * `sessionLabel`, and their combined speed — G5's plain-string join
-     * (`entry.sessionLabel === session.name`), no profile id involved.
-     *
-     * Mutates the existing `ActiveSession` objects **in place** rather than
-     * going through `this.activeSessions = …`: that reassignment is gated by
-     * `sameSessions()` precisely to keep the array's identity stable across
-     * the 2s poll, so that `*ngFor` does not tear down and rebuild every row
-     * — which would drop the `:hover` state `.actions` lives in (see the
-     * comment above `sameSessions()`). A transfer's speed moves on the
-     * registry's own 500 ms tick, far more often than that guard would
-     * tolerate if these fields were part of what it compares; mutating the
-     * fields on the objects that are already there sidesteps the question
-     * entirely, the same way the registry itself mutates `TransferEntry`
-     * fields in place instead of replacing `entries`.
-     *
-     * Called from refreshActiveSessions() (2s cadence — plenty for ambient
-     * reading, deliberately not the registry's own 500 ms tick) and from the
-     * registry's `changed` event, so a transfer starting or ending shows up
-     * without waiting up to 2s. The speed shown here can therefore trail the
-     * transfers panel's own figure by up to 2s — accepted, and worth saying
-     * here rather than leaving it to look like a bug: this is a row glanced
-     * at in passing, not the panel itself.
-     */
-    private refreshSessionTransfers (): void {
-        if (!this.showTransfers) {
-            for (const session of this.activeSessions) {
-                if (session.transferCount !== 0) {
-                    session.transferCount = 0
-                    session.transferSpeedLabel = ''
-                    session.transferLabel = ''
-                }
-            }
-            return
-        }
-        const bySessionName = new Map<string, { count: number, speed: number }>()
-        for (const entry of this.transfers.entries) {
-            if (entry.state !== 'active' || !entry.sessionLabel) {
-                continue
-            }
-            const agg = bySessionName.get(entry.sessionLabel) ?? { count: 0, speed: 0 }
-            agg.count++
-            agg.speed += entry.speed
-            bySessionName.set(entry.sessionLabel, agg)
-        }
-        for (const session of this.activeSessions) {
-            const agg = bySessionName.get(session.name)
-            session.transferCount = agg?.count ?? 0
-            session.transferSpeedLabel = agg ? formatSpeed(agg.speed) : ''
-            session.transferLabel = session.transferCount > 0
-                ? `${session.transferCount} ⇅${session.transferSpeedLabel ? ` ${session.transferSpeedLabel}` : ''}`
-                : ''
-        }
     }
 
     /**
@@ -2997,22 +2848,11 @@ export class SidebarPlusTreeComponent extends ReactiveController {
 
     private buildSessionTooltip (session: ActiveSession): string {
         const latency = this.ping.latencyMs(session.tab)
-        const line = [
+        return [
             session.name,
             latency === null ? null : `${latency} ms`,
             this.formatUptimePrecise(this.uptimeMs(session)),
         ].filter(Boolean).join(' | ')
-        // A second line, only when there is something to say — the native
-        // `title` attribute renders `\n` as an actual line break (same as
-        // TransferEntry.tooltip in transfersRegistry.service.ts), so this
-        // does not have to fight the ' | '-joined line above for room.
-        if (session.transferCount <= 0) {
-            return line
-        }
-        const transfersLine = session.transferSpeedLabel
-            ? this.translate.instant('Transfers: {count} running, total speed {speed}', { count: session.transferCount, speed: session.transferSpeedLabel })
-            : this.translate.instant('Transfers: {count} running', { count: session.transferCount })
-        return `${line}\n${transfersLine}`
     }
 
     /**
@@ -3305,57 +3145,6 @@ export class SidebarPlusTreeComponent extends ReactiveController {
      */
     configuredTunnelCount (profile: PartialProfile<Profile>): number {
         return (profile.options as { forwardedPorts?: ForwardedPortConfig[] }|undefined)?.forwardedPorts?.length ?? 0
-    }
-
-    ////// TRANSFER ACTIVITY ARROWS //////
-    /** Backs the ↑/↓ badge in the tree — read from the precomputed map, never scanning the registry here (piège #54). */
-    transferActivity (profile: PartialProfile<Profile>): { up: boolean, down: boolean }|null {
-        return (profile.id && this.profileActivity.get(profile.id)) || null
-    }
-
-    /**
-     * Recomputes profileId → {up, down} from the registry's entries and the
-     * sessionLabel → profileId map refreshActiveSessions() just rebuilt.
-     *
-     * Called on every `changed` event from the registry (an entry starting or
-     * leaving `active`) and every `refreshActiveSessions()` pass (a session's
-     * label may now resolve, or no longer). Not a getter: the row for every
-     * profile in the tree would otherwise rescan the whole registry on every
-     * change detection pass.
-     */
-    private refreshTransferActivity (): void {
-        // `showTransfers` is this component's own mirror of the registry's
-        // `enabled` (it additionally gates on `hostSupports`) — the switch
-        // that is supposed to cut the source, not just the view. The registry
-        // itself already declines to track *new* entries while off; this is
-        // what keeps an arrow from lingering, drawn from an entry that was
-        // already active when the switch flipped.
-        if (!this.showTransfers) {
-            if (this.profileActivity.size) {
-                this.profileActivity = new Map()
-            }
-            return
-        }
-        const activity = new Map<string, { up: boolean, down: boolean }>()
-        for (const entry of this.transfers.entries) {
-            if (entry.state !== 'active' || !entry.sessionLabel) {
-                continue
-            }
-            const profileId = this.sessionLabelToProfileId.get(entry.sessionLabel)
-            if (!profileId) {
-                continue
-            }
-            const row = activity.get(profileId) ?? { up: false, down: false }
-            if (entry.direction === 'up') {
-                row.up = true
-            } else {
-                row.down = true
-            }
-            activity.set(profileId, row)
-        }
-        if (!sameMap(this.profileActivity, activity, (x, y) => x.up === y.up && x.down === y.down)) {
-            this.profileActivity = activity
-        }
     }
 
     toggleActiveTunnels (): void {
