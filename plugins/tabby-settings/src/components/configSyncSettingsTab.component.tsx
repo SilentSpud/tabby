@@ -22,13 +22,19 @@ export function ConfigSyncSettingsTab (): JSX.Element {
     const [connectionError, setConnectionError] = createSignal<unknown>(null)
     const [configs, setConfigs] = createSignal<Config[]|null>(null)
     const sync = () => config.store.configSync
+    // Kept in the system keychain, not in the config store
+    const [token, setToken] = createSignal(configSync.getToken() ?? '')
+    const saveToken = async () => {
+        await configSync.setToken(token())
+        testConnection()
+    }
 
     const loadConfigs = async () => {
         setConfigs(await configSync.getConfigs())
     }
 
     const testConnection = async () => {
-        if (!sync().host || !sync().token) {
+        if (!sync().host || !configSync.getToken()) {
             return
         }
         setConnectionSuccessful(null)
@@ -144,12 +150,12 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                                 <PasswordInput
                                     autoComplete='off'
                                     aria-label={t('Secret sync token')}
-                                    value={sync().token ?? ''}
-                                    onInput={v => { sync().token = v }}
-                                    onKeyDown={e => { if (e.key === 'Enter') { config.save(); testConnection() } }}
-                                    onChange={() => { config.save(); testConnection() }}
+                                    value={token()}
+                                    onInput={v => setToken(v)}
+                                    onKeyDown={e => { if (e.key === 'Enter') { saveToken() } }}
+                                    onChange={() => { saveToken() }}
                                 />
-                                <Show when={sync().token}>
+                                <Show when={token()}>
                                     <div class='tw:shrink-0'>
                                         <Switch>
                                             <Match when={connectionSuccessful() === null}>
@@ -176,7 +182,7 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                         </div>
                     </Alert>
 
-                    <Show when={sync().token && connectionSuccessful() === false}>
+                    <Show when={token() && connectionSuccessful() === false}>
                         <Alert variant='destructive'>
                             <i class='nf nf-fa-triangle_exclamation' />
                             <span>{t('Connection failed: {error}', { error: String(connectionError()) })}</span>

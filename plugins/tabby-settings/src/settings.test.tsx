@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
     bootstrapPlugins, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
@@ -20,6 +20,7 @@ import { ConfigSyncService, isAllowedSyncHost } from './services/configSync.serv
 import { ConfigSyncPartProvider } from './api'
 import { applyChanges, type Change } from './syncDiff'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
+import { importElectronConfig } from './components/electronImportModal.component'
 
 vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
 
@@ -438,10 +439,12 @@ describe('config sync', () => {
 
     /**
      * A sync server holding config 7; `revisions` false acts like a server that predates the header, `settings`
-     * true like one with per-setting changes
+     * true like one with per-setting changes; pass another server's `remote` to share its config
      */
-    function mockSyncServer (injector: Injector, revisions = true, settings = false) {
-        const remote = { id: 7, name: 'c', content: 'remote: 1\n', last_used_with_version: null, created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-01T00:00:00.120000Z' }
+    function mockSyncServer (
+        injector: Injector, revisions = true, settings = false,
+        remote = { id: 7, name: 'c', content: 'remote: 1\n', last_used_with_version: null, created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-01T00:00:00.120000Z' },
+    ) {
         const calls: any[] = []
         let tick = 0
         injector.get(Backend).http = {
@@ -505,25 +508,45 @@ describe('config sync', () => {
         expect(server.patches()).toHaveLength(3)
     })
 
-    it('downloads instead of retrying when the remote changed since the last sync', async () => {
+    it('asks which copy to keep when the remote changed since a sync it has no base for', async () => {
         const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
         const server = mockSyncServer(injector)
         const sync = injector.get(ConfigSyncService)
         const notices: string[] = []
         injector.get(NotificationsService).info = (text: string) => { notices.push(text) }
+        const answers = [2, 1]
+        const ask = vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockImplementation(async () => ({ response: answers.shift()! }))
         sync.setConfig({ ...server.remote })
         // Another client uploads in between
         Object.assign(server.remote, { content: 'remote: 2\n', modified_at: '2026-12-01T00:05:00Z' })
 
+        // Cancelled: nothing changes on either side
         expect(await sync.upload()).toBe(false)
-        expect(server.patches()).toHaveLength(1)
+        expect(storedConfig().remote).toBeUndefined()
+        expect(server.remote.content).toBe('remote: 2\n')
+
+        expect(await sync.upload()).toBe(false)
+        expect(ask).toHaveBeenCalledTimes(2)
+        expect(server.patches()).toHaveLength(2)
         expect(storedConfig().remote).toBe(2)
         expect(storedConfig().configSync.configID).toBe(7)
         expect(notices).toEqual(['The synced config was changed elsewhere and has been downloaded'])
 
         // The downloaded revision is the one the next upload expects
         expect(await sync.upload()).toBe(true)
+        expect(server.patches()[2].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:05:00Z')
+    })
+
+    it('keeps the local config when told to, overwriting the remote one', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        const sync = injector.get(ConfigSyncService)
+        vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        sync.setConfig({ ...server.remote })
+        Object.assign(server.remote, { content: 'remote: 2\n', modified_at: '2026-12-01T00:05:00Z' })
+        expect(await sync.upload()).toBe(true)
         expect(server.patches()[1].headers['X-Tabby-Expected-Revision']).toBe('2026-12-01T00:05:00Z')
+        expect(yaml.load(server.remote.content)).not.toHaveProperty('remote')
     })
 
     it('expects the revision it just read when none is known yet', async () => {
@@ -611,8 +634,7 @@ describe('config sync', () => {
     })
 
     /** A config folder in memory, for the sync base file */
-    function fakeConfigDir (injector: Injector): Map<string, string> {
-        const files = new Map<string, string>()
+    function fakeConfigDir (injector: Injector, files = new Map<string, string>()): Map<string, string> {
         const backend = injector.get(Backend)
         backend.config.dir = async () => '/cfg'
         backend.fs = {
@@ -737,6 +759,20 @@ describe('config sync', () => {
         expect(storedConfig().fakePart).toBeUndefined()
     })
 
+    it('keeps the synced copy of a part that has nothing to send', async () => {
+        const { server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        part.data = null
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([])
+
+        // A whole upload too
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        expect(await sync.upload()).toBe(true)
+        expect(server.patches()).toHaveLength(2)
+        expect((yaml.load(server.remote.content) as any).fakePart).toEqual(['local'])
+    })
+
     it('uploads the whole config when the server can\'t merge it', async () => {
         const { injector, server, sync } = await startSyncing()
         // Encrypted by another machine meanwhile, under the revision this one knows
@@ -748,6 +784,91 @@ describe('config sync', () => {
         expect(yaml.load(server.remote.content)).toMatchObject({ terminal: { fontSize: 15 } })
     })
 
+    it('merges a whole document with the base when both sides changed', async () => {
+        const { injector, server, sync } = await startSyncing()
+        ;(sync as any).wholeDocumentHosts.add('https://sync.example')
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        expect(await sync.upload()).toBe(true)
+        const both = { appearance: { theme: 'light' }, terminal: { fontSize: 15 } }
+        expect(storedConfig()).toMatchObject(both)
+        expect(yaml.load(server.remote.content)).toMatchObject(both)
+    })
+
+    const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+    const open = (stored: any) => JSON.parse(stored.sealed)
+
+    /** Encrypts the config with a vault that only pretends to, holding one secret */
+    async function encryptConfig (injector: Injector): Promise<void> {
+        const vault = injector.get(VaultService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        const config = injector.get(ConfigService)
+        vault.store = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'a' }, value: '1' }] })
+        config.store.vault = vault.store
+        config.store.encrypted = true
+        await config.save()
+    }
+
+    it('merges an encrypted config, its secrets and parts with the base when both sides changed', async () => {
+        const { injector, server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const part = sync.parts.find(p => p.key === 'fakePart') as FakePart
+        const config = injector.get(ConfigService)
+        await encryptConfig(injector)
+        expect(await sync.upload()).toBe(true)
+        expect(yaml.load(server.remote.content)).toMatchObject({ encrypted: true })
+
+        // Another machine changes a setting, a secret and the part
+        const remoteDoc = yaml.load(server.remote.content) as any
+        const remoteVault = open(remoteDoc.vault)
+        remoteVault.config.appearance = { ...remoteVault.config.appearance, theme: 'light' }
+        remoteVault.secrets.push({ type: 'ssh:password', key: { host: 'b' }, value: '2' })
+        remoteDoc.vault = seal(remoteVault)
+        remoteDoc.encryptedSyncParts = seal({ config: { fakePart: ['remote'] }, secrets: [] })
+        Object.assign(server.remote, { content: JSON.stringify(remoteDoc), modified_at: '2026-12-06T00:00:00Z' })
+
+        config.store.terminal.fontSize = 17
+        await config.save()
+        expect(await sync.upload()).toBe(true)
+        expect(config.store.appearance.theme).toBe('light')
+        expect(config.store.terminal.fontSize).toBe(17)
+        expect(open(config.store.vault).secrets.map((s: any) => s.key.host)).toEqual(['a', 'b'])
+        expect(part.written).toEqual([['remote']])
+        const uploaded = open((yaml.load(server.remote.content) as any).vault)
+        expect(uploaded.config).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 17 } })
+        expect(uploaded.secrets).toHaveLength(2)
+    })
+
+    it('removes the plaintext base once it can no longer be used', async () => {
+        const { injector, files, server, sync } = await startSyncing()
+        const config = injector.get(ConfigService)
+        const hasBase = async () => {
+            await (sync as any).enqueue(async () => null)
+            return files.has('/cfg/config.sync-base.yaml')
+        }
+        const change = async (edit: () => void) => {
+            edit()
+            await config.save()
+            return hasBase()
+        }
+        const rebase = async () => {
+            sync.setConfig({ ...server.remote })
+            expect(await sync.upload()).toBe(true)
+            expect(await hasBase()).toBe(true)
+        }
+
+        expect(await change(() => { config.store.terminal.fontSize = 13 })).toBe(true)
+        for (const [key, value] of [['token', 'other'], ['host', 'https://other.example'], ['configID', 8], ['token', '']] as const) {
+            const before = config.store.configSync[key]
+            expect(await change(() => { config.store.configSync[key] = value })).toBe(false)
+            await change(() => { config.store.configSync[key] = before })
+            await rebase()
+        }
+        await encryptConfig(injector)
+        expect(await hasBase()).toBe(false)
+    })
+
     it('starts over with a whole document when another config is picked', async () => {
         const { injector, files, server, sync } = await startSyncing()
         sync.setConfig({ ...server.remote })
@@ -756,6 +877,87 @@ describe('config sync', () => {
         expect(server.settingPatches()).toHaveLength(0)
         expect(server.patches()).toHaveLength(2)
         expect(files.has('/cfg/config.sync-base.yaml')).toBe(true)
+    })
+
+    it('diffs against the base another window left', async () => {
+        const first = await startSyncing([], `${syncedConfig}terminal:\n  fontSize: 12\n`)
+        // A second window: same config file, base file and server
+        const injector = await boot(localStorage.getItem(CONFIG_STORAGE_KEY)!,[{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeConfigDir(injector, first.files)
+        const server = mockSyncServer(injector, true, true, first.server.remote)
+        const sync = injector.get(ConfigSyncService)
+        expect(await sync.upload()).toBe(true)
+
+        editRemote(first.server.remote, [{ path: ['terminal', 'fontSize'], value: 20 }])
+        await first.sync.download()
+        expect(storedConfig().terminal.fontSize).toBe(20)
+        editRemote(first.server.remote, [{ path: ['terminal', 'fontSize'], value: 30 }])
+
+        await editLocal(injector, doc => { doc.appearance = { theme: 'light' } })
+        expect(await sync.upload()).toBe(true)
+        expect(server.settingPatches()).toEqual([[{ path: ['appearance'], value: { theme: 'light' } }]])
+        expect(yaml.load(first.server.remote.content)).toMatchObject({ terminal: { fontSize: 30 }, appearance: { theme: 'light' } })
+    })
+
+    /** A keychain in memory; `broken` makes writes fail, as a locked or missing keychain does */
+    function fakeKeychain (injector: Injector, broken = false): Map<string, string> {
+        const items = new Map<string, string>()
+        injector.get(Backend).keychain = {
+            get: async (service, account) => items.get(`${service}/${account}`) ?? null,
+            set: async (service, account, password) => {
+                if (broken) {
+                    throw new Error('locked')
+                }
+                items.set(`${service}/${account}`, password)
+            },
+            delete: async (service, account) => items.delete(`${service}/${account}`),
+        }
+        return items
+    }
+
+    it('moves the sync token from the config to the system keychain', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const items = fakeKeychain(injector)
+        const sync = injector.get(ConfigSyncService)
+        const server = mockSyncServer(injector, true, true)
+        const logged: any[] = []
+        for (const level of ['debug', 'info', 'warn', 'error', 'log']) {
+            (sync as any).logger[level] = (...args: any[]) => logged.push(...args)
+        }
+        await (sync as any).migrateToken()
+        expect(items.get('tabby-config-sync/token')).toBe('t0k')
+        expect(storedConfig().configSync.token).toBeUndefined()
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('t0k')
+        expect(sync.isEnabled()).toBe(true)
+        expect(await sync.getConfig(7)).toMatchObject({ id: 7 })
+        expect(server.calls[0].headers.Authorization).toBe('Bearer t0k')
+        expect(server.calls[0].url).not.toContain('t0k')
+        expect(JSON.stringify(logged)).not.toContain('t0k')
+
+        // Replaced and cleared from the settings
+        await sync.setToken('n3w')
+        expect(items.get('tabby-config-sync/token')).toBe('n3w')
+        expect(sync.getToken()).toBe('n3w')
+        await sync.setToken('')
+        expect(items.size).toBe(0)
+        expect(sync.getToken()).toBeNull()
+        expect(sync.isEnabled()).toBe(false)
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('n3w')
+    })
+
+    it('keeps the sync token in the config when the keychain fails', async () => {
+        const injector = await boot(syncedConfig, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector, true)
+        const sync = injector.get(ConfigSyncService)
+        await expect((sync as any).migrateToken()).rejects.toThrow('locked')
+        expect(storedConfig().configSync.token).toBe('t0k')
+        expect(sync.getToken()).toBe('t0k')
+
+        const errors: string[] = []
+        injector.get(NotificationsService).error = (text: string) => { errors.push(text) }
+        await sync.setToken('n3w')
+        expect(storedConfig().configSync.token).toBe('n3w')
+        expect(errors).toEqual(['The system keychain is unavailable, so the sync token is kept in the config file'])
     })
 
     it('does not log the uploaded config', async () => {
@@ -771,5 +973,66 @@ describe('config sync', () => {
         }
         await (sync as any).request('PATCH', '/api/1/configs/1', { data: { content: 'password: hunter2' } })
         expect(JSON.stringify(logged)).not.toContain('hunter2')
+    })
+})
+
+describe('Electron import', () => {
+    const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+    const open = (stored: any) => JSON.parse(stored.sealed)
+
+    async function bootWithElectron (electron: string, configYaml = 'enableWelcomeTab: false\nelectronImportOffered: false\n') {
+        const injector = await boot(configYaml)
+        injector.get(Backend).config.readElectron = async () => electron
+        const vault = injector.get(VaultService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        return { injector, vault, config: injector.get(ConfigService) }
+    }
+
+    it('adds the imported vault\'s secrets to the vault of an encrypted config', async () => {
+        const oldVault = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'old' }, value: 'o' }, { type: 'ssh:password', key: { host: 'both' }, value: 'old' }] })
+        const { injector, vault, config } = await bootWithElectron(`version: 8\nvault: ${JSON.stringify(oldVault)}\n`)
+        vault.store = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'both' }, value: 'new' }, { type: 'ssh:password', key: { host: 'mine' }, value: 'm' }] })
+        config.store.vault = vault.store
+        config.store.encrypted = true
+        await config.save()
+        let props: any = null
+        injector.get(ModalService).open = ((_: unknown, p: any) => {
+            props = p
+            return { result: Promise.resolve({ profiles: new Set(), sections: new Set(['vault']) }) }
+        }) as any
+        const notices: string[] = []
+        injector.get(NotificationsService).notice = (text: string) => { notices.push(text) }
+
+        await importElectronConfig(injector)
+        expect(props).toMatchObject({ hasVault: true, mergesVault: true })
+        const secrets = open(config.store.vault).secrets.map((s: any) => `${s.key.host}=${s.value}`)
+        expect(secrets).toEqual(['mine=m', 'old=o', 'both=old'])
+        expect(notices).toContain('Imported from the Electron version of Tabby')
+    })
+
+    it('says so when the imported vault won\'t unlock', async () => {
+        const locked = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'old' }, value: 'o' }] })
+        const { injector, vault, config } = await bootWithElectron(`version: 8\nvault: ${JSON.stringify(locked)}\n`)
+        vault.store = seal({ config: {}, secrets: [] })
+        config.store.vault = vault.store
+        config.store.encrypted = true
+        await config.save()
+        vault.decrypt = async (stored: any) => stored.sealed === locked.sealed ? Promise.reject(new Error('Vault unlock cancelled')) : open(stored)
+        injector.get(ModalService).open = (() => ({ result: Promise.resolve({ profiles: new Set(), sections: new Set(['vault']) }) })) as any
+        const errors: string[] = []
+        injector.get(NotificationsService).error = (text: string) => { errors.push(text) }
+        await importElectronConfig(injector)
+        expect(errors).toEqual(['Imported from the Electron version of Tabby, except the vault, which could not be unlocked'])
+        expect(open(config.store.vault).secrets).toEqual([])
+    })
+
+    it('offers it once at startup even when the old vault stays locked', async () => {
+        const { injector, vault, config } = await bootWithElectron(`version: 8\nencrypted: true\nvault: ${JSON.stringify(seal({}))}\n`)
+        vault.decrypt = async () => { throw new Error('Vault unlock cancelled') }
+        injector.get(NotificationsService).error = () => null
+        await importElectronConfig(injector, true)
+        expect(config.store.electronImportOffered).toBe(true)
     })
 })

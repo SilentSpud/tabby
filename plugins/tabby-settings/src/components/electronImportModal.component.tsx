@@ -3,7 +3,7 @@ import { createSignal, For, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Alert, Backend, Badge, Button, Checkbox, ConfigService, Injector, ModalBody, ModalFooter, ModalHeader, ModalService, ModalTitle,
-    NotificationsService, TranslateService, VaultService, _, fontAwesomeToNerdFont, loadNerdFontGlyphs, serializeConfig, useActiveModal, useTranslate,
+    NotificationsService, TranslateService, VaultService, _, type Vault, fontAwesomeToNerdFont, loadNerdFontGlyphs, serializeConfig, useActiveModal, useTranslate,
 } from 'tabby-core'
 import {
     GENERAL_SECTION, applyElectronImport, convertElectronIcons, describeElectronConfig, parseElectronConfig, type ElectronConfig, type ImportSelection,
@@ -29,6 +29,8 @@ export interface ElectronImportModalProps {
     source: ElectronConfig
     /** This config has a vault, which importing one would replace */
     hasVault: boolean
+    /** This config is encrypted with its vault, so the imported secrets are added to it instead */
+    mergesVault?: boolean
 }
 
 /** Lists what upstream Tabby's config holds; closes with the selection, or `null` */
@@ -114,7 +116,9 @@ export function ElectronImportModal (props: ElectronImportModalProps): JSX.Eleme
                     </div>
                     <Show when={props.hasVault && sections().has('vault')}>
                         <Alert variant='warning' class='tw:mt-2'>
-                            {t('Importing the vault replaces this one, and the secrets in it.')}
+                            {props.mergesVault
+                                ? t('The secrets in the imported vault are added to this one, replacing any for the same thing.')
+                                : t('Importing the vault replaces this one, and the secrets in it.')}
                         </Alert>
                     </Show>
                 </section>
@@ -153,19 +157,23 @@ export async function importElectronConfig (injector: Injector, startup = false)
         return
     }
 
+    const vaults = injector.get(VaultService)
     let store: Record<string, any>
+    let oldVault: Vault|null = null
     try {
         store = parseElectronConfig(text)
         if (store.encrypted) {
             // The whole config sits in its vault: unlocking it takes the old passphrase
-            const vault = await injector.get(VaultService).decrypt(store.vault)
-            store = { ...vault.config, vault: store.vault }
+            oldVault = await vaults.decrypt(store.vault)
+            store = { ...oldVault.config, vault: store.vault }
         }
         config.migrateForeign(store)
         const glyphs = new Set((await loadNerdFontGlyphs()).map(g => g.name))
         convertElectronIcons(store, icon => fontAwesomeToNerdFont(icon, glyphs))
     } catch (e) {
         notifications.error(t('Could not read the config of the Electron version of Tabby'), String(e))
+        // A cancelled passphrase prompt too: offered once, the settings can still import it
+        await markOffered()
         return
     }
 
@@ -176,7 +184,9 @@ export async function importElectronConfig (injector: Injector, startup = false)
     }
     const current = (yaml.load(config.readRaw()) ?? {}) as Record<string, any>
     const selection = await injector.get(ModalService)
-        .open<ElectronImportModalProps, ImportSelection|null>(ElectronImportModal, { source, hasVault: !!current.vault }, { size: 'lg' })
+        .open<ElectronImportModalProps, ImportSelection|null>(ElectronImportModal, {
+            source, hasVault: !!current.vault, mergesVault: !!current.encrypted,
+        }, { size: 'lg' })
         .result.catch(() => null)
     if (!selection) {
         await markOffered()
@@ -184,6 +194,28 @@ export async function importElectronConfig (injector: Injector, startup = false)
     }
     const merged = applyElectronImport(current, source, selection)
     merged.electronImportOffered = true
+    let vaultError: string|null = null
+    if (current.encrypted && selection.sections.has('vault') && store.vault) {
+        // Saving re-encrypts the config with the current vault, which would drop an imported one unseen
+        merged.vault = current.vault
+        try {
+            oldVault ??= await vaults.decrypt(store.vault)
+            const vault = await vaults.load()
+            if (!vault) {
+                throw new Error('Vault not configured')
+            }
+            const same = (a: Vault['secrets'][number], b: Vault['secrets'][number]) => a.type === b.type && JSON.stringify(a.key) === JSON.stringify(b.key)
+            vault.secrets = [...vault.secrets.filter(s => !oldVault!.secrets.some(o => same(o, s))), ...oldVault.secrets]
+            await vaults.save(vault)
+            merged.vault = vaults.store
+        } catch (e) {
+            vaultError = String(e)
+        }
+    }
     await config.writeRaw(serializeConfig(merged))
-    notifications.notice(t('Imported from the Electron version of Tabby'))
+    if (vaultError) {
+        notifications.error(t('Imported from the Electron version of Tabby, except the vault, which could not be unlocked'), vaultError)
+    } else {
+        notifications.notice(t('Imported from the Electron version of Tabby'))
+    }
 }
