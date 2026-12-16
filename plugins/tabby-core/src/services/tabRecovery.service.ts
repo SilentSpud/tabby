@@ -84,6 +84,10 @@ export class TabRecoveryService {
         if (window.localStorage.tabsRecovery) {
             const tabs: NewTabParameters<BaseTabComponent>[] = []
             const tokens: RecoveryToken[] = JSON.parse(window.localStorage.tabsRecovery)
+            // Saved before the option was turned off
+            if (this.config.store.recoverTabsHistory === false) {
+                tokens.forEach(dropHistory)
+            }
             // Tabs keep their order: their sessions wait for the jump hosts among them instead
             this.startup.prepareBatch(tokens.flatMap(profilesInToken), x => x)
             for (const token of tokens) {
@@ -95,6 +99,13 @@ export class TabRecoveryService {
             return tabs
         }
         return []
+    }
+}
+
+function dropHistory (token: RecoveryToken|null): void {
+    if (token && !token.liveTransfer) {
+        delete token.savedState
+        token.children?.forEach(dropHistory)
     }
 }
 
