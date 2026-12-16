@@ -90,6 +90,30 @@ export function plainConfig<T> (store: T): T {
     }) ?? '{}')
 }
 
+/**
+ * Deletes the array and `__nonStructural` values of `stored` that equal their default, and
+ * the sections that leaves empty. Returns whether anything was deleted.
+ * @hidden
+ */
+export function dropStoredDefaults (stored: AnyRec, defaults: AnyRec): boolean {
+    let changed = false
+    for (const key in defaults) {
+        const value = stored[key]
+        if (isStructuralMember(defaults[key]) && isStructuralMember(value)) {
+            if (dropStoredDefaults(value, defaults[key])) {
+                changed = true
+                if (!Object.keys(value).length) {
+                    delete stored[key]
+                }
+            }
+        } else if (isNonStructuralObjectMember(defaults[key]) && value !== undefined && deepEqual(value, cloneDefault(defaults[key]))) {
+            delete stored[key]
+            changed = true
+        }
+    }
+    return changed
+}
+
 type IsRecord<T> = T extends object
     // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     ? (T extends Function ? false : true)

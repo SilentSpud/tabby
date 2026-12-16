@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { TranslateService } from '../ui/i18n'
 import { ProfilesService } from './profiles.service'
 import { QuickConnectProfileProvider } from '../api/profileProvider'
+import { NEVER, of } from 'rxjs'
 
 const provider = {
     id: 'ssh',
@@ -14,15 +15,67 @@ const provider = {
     deleteProfile: () => undefined,
 }
 
-function profiles (stored: any[]) {
-    const store: any = { profiles: stored, profileDefaults: {}, groups: [] }
-    const config: any = { store }
+function profiles (stored: any[], { loaded = false, profileDefaults = {}, groups = [] as any[] } = {}) {
+    const store: any = { profiles: stored, profileDefaults, groups }
+    const saves: number[] = []
+    const config: any = { store, ready$: loaded ? of(true) : NEVER, save: async () => { saves.push(1) } }
     const service = new ProfilesService(
         {} as any, config, {} as any, {} as any, new TranslateService(), {} as any, {} as any,
         [provider as any], null,
     )
-    return { service, store }
+    return { service, store, saves }
 }
+
+describe('ProfilesService.dropStoredDefaults (Eugeny/tabby#12009)', () => {
+    const sshDefaults = {
+        ...provider.configDefaults,
+        options: { ...provider.configDefaults.options, privateKeys: [], algorithms: { kex: ['a', 'b'], cipher: ['c'] } },
+    }
+
+    it('drops copies of the current defaults once the config is loaded, and saves', () => {
+        const stored = {
+            id: 'ssh:a', type: 'ssh', name: 'A',
+            options: { host: 'h', port: 22, privateKeys: [], algorithms: { kex: ['a', 'b'], cipher: ['c'] } },
+        }
+        Object.assign(provider, { configDefaults: sshDefaults })
+        try {
+            const { saves } = profiles([stored], { loaded: true })
+            // Scalars equal to a default are the user's to keep
+            expect(stored.options).toEqual({ host: 'h', port: 22 })
+            expect(saves).toHaveLength(1)
+        } finally {
+            Object.assign(provider, { configDefaults: { options: { host: '', port: 22, user: 'root' } } })
+        }
+    })
+
+    it('keeps lists that differ from the defaults in effect, global and group ones included', () => {
+        const stored = {
+            id: 'ssh:a', type: 'ssh', name: 'A', group: 'g',
+            options: { host: 'h', privateKeys: [], algorithms: { kex: ['b', 'a'], cipher: ['d'] } },
+        }
+        Object.assign(provider, { configDefaults: sshDefaults })
+        try {
+            const { service, saves } = profiles([stored], {
+                profileDefaults: { ssh: { options: { privateKeys: ['~/.ssh/id'] } } },
+                groups: [{ id: 'g', defaults: { ssh: { options: { algorithms: { cipher: ['d'] } } } } }],
+            })
+            expect(service.dropStoredDefaults()).toBe(true)
+            // [] differs from the global key list: possibly the user's own opt-out
+            expect(stored.options).toEqual({ host: 'h', privateKeys: [], algorithms: { kex: ['b', 'a'] } })
+            expect(service.dropStoredDefaults()).toBe(false)
+            expect(saves).toHaveLength(0)
+        } finally {
+            Object.assign(provider, { configDefaults: { options: { host: '', port: 22, user: 'root' } } })
+        }
+    })
+
+    it('skips profiles of providers that are not loaded', () => {
+        const stored = { id: 'x:a', type: 'x', name: 'A', options: { privateKeys: [] } }
+        const { service } = profiles([stored])
+        expect(service.dropStoredDefaults()).toBe(false)
+        expect(stored.options).toEqual({ privateKeys: [] })
+    })
+})
 
 describe('ProfilesService.refreshConfigProxyForProfile', () => {
     it('picks up a profile rewritten by writeProfile since the proxy was built', async () => {
@@ -111,7 +164,7 @@ describe('ProfilesService.quickConnectWith', () => {
 
     function withProviders (...providers: any[]) {
         return new ProfilesService(
-            {} as any, { store: {} } as any, {} as any, {} as any, new TranslateService(), {} as any, {} as any,
+            {} as any, { store: {}, ready$: NEVER } as any, {} as any, {} as any, new TranslateService(), {} as any, {} as any,
             providers, null,
         )
     }

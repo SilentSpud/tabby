@@ -7,7 +7,7 @@ import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profi
 import { SelectorOption } from '../api/selector'
 import { PlatformService } from '../api/platform'
 import { AppService } from './app.service'
-import { configMerge, ConfigProxy, ConfigService, FullyDefined } from './config.service'
+import { configMerge, ConfigProxy, ConfigService, dropStoredDefaults, FullyDefined } from './config.service'
 import { NotificationsService } from './notifications.service'
 import { SelectorService } from './selector.service'
 import { ProfileStartupService } from './profileStartup.service'
@@ -77,7 +77,29 @@ export class ProfilesService {
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: TabComponentType<BaseTabComponent>|null,
         @Optional() @Inject(ProfileStartupService) private startup: ProfileStartupService|null = null,
-    ) { }
+    ) {
+        config.ready$.subscribe(() => {
+            if (this.dropStoredDefaults()) {
+                void config.save()
+            }
+        })
+    }
+
+    /**
+     * Older versions stored the array defaults a profile read on connect (Eugeny/tabby#12009).
+     * Those still equal to the profile's defaults are dropped so it follows later changes; the
+     * ones that differ can't be told from the user's own and stay. Returns whether any went.
+     */
+    dropStoredDefaults (): boolean {
+        let changed = false
+        for (const profile of this.config.store.profiles ?? []) {
+            if (profile?.options instanceof Object && this.providerForProfile(profile)) {
+                const defaults = this.getProfileDefaults(profile).reduce(configMerge, {})
+                changed = dropStoredDefaults(profile, defaults) || changed
+            }
+        }
+        return changed
+    }
 
     /*
     * Methods used to interact with ProfileProvider
