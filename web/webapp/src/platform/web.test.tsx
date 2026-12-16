@@ -265,18 +265,19 @@ describe('web platform plugin', () => {
 
         const first = platform.showMessageBox({ type: 'warning', message: 'Close?', detail: 'Really', buttons: ['Close', 'Keep'], defaultId: 0, cancelId: 1 })
         await settle(10)
-        const dialog = document.querySelector('.modal-body')!
-        expect(dialog.textContent).toContain('Close?')
-        expect(dialog.textContent).toContain('Really')
-        const buttons = [...document.querySelectorAll<HTMLButtonElement>('.modal-footer .btn')]
+        expect(document.querySelector('.confirm-message')!.textContent).toBe('Close?')
+        expect(document.querySelector('.confirm-detail')!.textContent).toBe('Really')
+        const buttons = [...document.querySelectorAll<HTMLButtonElement>('.confirm-modal button')]
         expect(buttons.map(b => b.textContent)).toEqual(['Close', 'Keep'])
-        expect(buttons[0].classList.contains('btn-primary')).toBe(true)
+        expect(buttons[0].hasAttribute('data-autofocus')).toBe(true)
         buttons[1].click()
         expect(await first).toEqual({ response: 1 })
 
         const second = platform.showMessageBox({ type: 'warning', message: 'Again', buttons: ['A', 'B', 'C'], defaultId: 2 })
         await settle(10)
-        keydown(document.activeElement ?? document.body, 'Enter')
+        const focused = document.querySelector<HTMLButtonElement>('.confirm-modal button[data-autofocus]')!
+        expect(focused.textContent).toBe('C')
+        focused.click()
         expect(await second).toEqual({ response: 2 })
 
         const third = platform.showMessageBox({ type: 'warning', message: 'Esc', buttons: ['A', 'B'], cancelId: 0 })

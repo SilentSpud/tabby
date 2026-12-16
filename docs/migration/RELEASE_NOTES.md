@@ -69,7 +69,7 @@ The Electron app's built-in updater does not offer this version: install it your
   and lists them as incompatible. Plugin authors need to publish a new version (ES module with a
   `definePlugin()` default export, see HACKING.md). Themes that are plain CSS keep working, but
   class names in the interface changed in places.
-- **Message boxes** show at most three buttons.
+- **Message boxes** are drawn inside the window instead of as system dialogs.
 - **Docking to a screen** (`appearance.dockScreen`) now remembers the screen by its name; you may
   need to choose the screen again once.
 - **Window size and position** are remembered in a new place and are reset once after the update.

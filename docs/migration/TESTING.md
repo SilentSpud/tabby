@@ -231,7 +231,7 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
   the sidebar layout start empty once.
 - Window positions and web view data live in new `com.silentspud.tabby` folders next to the config folder.
 - `tabby run` options for the program go after `--` (`tabby run -- htop -d`).
-- Message boxes have at most three buttons.
+- Message boxes are in-app dialogs, not system ones.
 - Docking remembers the screen by name: pick it again once.
 - `hacks.disableGPU` turns off WebKit compositing on Linux; `electronFlags` become WebView2
   arguments on Windows.

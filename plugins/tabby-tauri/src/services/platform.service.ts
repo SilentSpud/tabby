@@ -1,4 +1,4 @@
-import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, type PickFileOptions, Backend, hostPath, resolveInsideBase, hostInfo, showContextMenu } from 'tabby-core'
+import { Injectable, PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, TranslateService, FileTransfer, PlatformTheme, type CLICommandStatus, type PickFileOptions, Backend, hostPath, resolveInsideBase, hostInfo, showContextMenu, ModalService, showConfirmModal } from 'tabby-core'
 import { readText, writeText, writeHtml } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { invoke } from '@tauri-apps/api/core'
@@ -6,8 +6,7 @@ import { TauriHostAppService } from './hostApp.service'
 import { TauriHostWindow } from './hostWindow.service'
 import { TauriShellIntegrationService } from './shellIntegration.service'
 import { tauriHost } from '../host'
-import { mapMessageBoxButtons, resolveMessageBoxResult } from '../messageBox'
-import { messageDialog, openDialog, saveDialog } from '../nativeDialog'
+import { openDialog, saveDialog } from '../nativeDialog'
 
 const CHUNK_SIZE = 256 * 1024
 
@@ -26,6 +25,7 @@ export class TauriPlatformService extends PlatformService {
         private shellIntegration: TauriShellIntegrationService,
         private translate: TranslateService,
         private backend: Backend,
+        private modals: ModalService,
     ) {
         super()
 
@@ -206,14 +206,10 @@ export class TauriPlatformService extends PlatformService {
         showContextMenu(menu, event ? { x: event.clientX, y: event.clientY } : undefined)
     }
 
+    /** In-app: the OS dialog took at most three buttons and looked out of place */
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {
-        const mapped = mapMessageBoxButtons(options)
-        const result = await messageDialog(options.detail ?? '', {
-            title: options.message,
-            kind: options.type,
-            buttons: mapped.buttons,
-        })
-        return { response: resolveMessageBoxResult(options, mapped, result) }
+        const { message, detail, buttons, defaultId, cancelId } = options
+        return { response: (await showConfirmModal(this.modals, { message, detail, buttons, defaultId, cancelId })).response }
     }
 
     quit (): void {

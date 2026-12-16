@@ -61,7 +61,7 @@ describe('canCloseTabs', () => {
 function app (confirmClose: boolean, response: number, platform = Platform.Linux) {
     const self = Object.create(AppService.prototype) as AppService
     const boxes: any[] = []
-    const hostWindow = { close: vi.fn(), hideToTray: vi.fn(async () => false) }
+    const hostWindow = { close: vi.fn(), hideToTray: vi.fn(async () => false), bringToFront: vi.fn() }
     Object.assign(self, {
         _tabs: [],
         version: new Version('app-close-test'),
