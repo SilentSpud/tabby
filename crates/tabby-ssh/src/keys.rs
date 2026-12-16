@@ -96,6 +96,28 @@ mod tests {
         assert_eq!(public_key_from_base64(&info.base64).unwrap(), key);
     }
 
+    /// OpenSSH 10.6's post-quantum hybrid keys (Eugeny/tabby#12000), plain and encrypted.
+    #[test]
+    fn mldsa_private_keys() {
+        use russh::keys::ssh_key::LineEnding;
+        use russh::keys::{Algorithm, PrivateKey};
+        for algorithm in [Algorithm::MlDsa44Ed25519, Algorithm::MlDsa87P384] {
+            let key = PrivateKey::random(&mut rand::rng(), algorithm.clone()).unwrap();
+            let encrypted = key.encrypt(&mut rand::rng(), "secret").unwrap();
+            for (pem, passphrase) in [(key.to_openssh(LineEnding::LF).unwrap(), None),
+                (encrypted.to_openssh(LineEnding::LF).unwrap(), Some("secret"))]
+            {
+                let parsed = parse_private_key(&pem, passphrase).unwrap();
+                assert_eq!(parsed.algorithm(), algorithm);
+                let info = PublicKeyInfo::new(parsed.public_key());
+                assert_eq!(info.algorithm, algorithm.as_str());
+                assert_eq!(parse_public_key(&format!("{} {}", info.algorithm, info.base64)).unwrap(), *parsed.public_key());
+                let sig = parsed.sign("tabby", HashAlg::Sha512, b"data").unwrap();
+                parsed.public_key().verify("tabby", b"data", &sig).unwrap();
+            }
+        }
+    }
+
     #[test]
     fn rejects_private_key_as_public() {
         assert!(parse_public_key("-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n").is_err());

@@ -23,4 +23,5 @@ tokio-util = "0.7"
 pageant = "0.2"
 
 [dev-dependencies]
+rand = "0.10"
 tempfile = "3"
