@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { Subject } from 'rxjs'
-import { bytesToString, Platform } from 'tabby-core'
+import { bytesToString, Platform, SplitContainer, SplitTabComponent } from 'tabby-core'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { MultifocusService } from './multifocus.service'
 
 type MessageBox = { message: string }
 
 function fixture (clipboard = 'PASTE') {
-    const multifocus = new MultifocusService({} as any, { instant: (s: string) => s } as any)
+    const app: { activeTab?: unknown } = {}
+    const instant = (s: string, p?: Record<string, unknown>) => s.replace(/\{(\w+)\}/g, (_, k) => String(p?.[k]))
+    const multifocus = new MultifocusService(app as any, { instant } as any)
     const prompts: MessageBox[] = []
     let answer: () => Promise<{ response: number }> = async () => ({ response: 0 })
     const terminal = {
@@ -38,7 +40,7 @@ function fixture (clipboard = 'PASTE') {
     }
     const source = create(), other = create()
     return {
-        multifocus, terminal, prompts, source, other, create,
+        app, multifocus, terminal, prompts, source, other, create,
         answer: (fn: typeof answer) => { answer = fn },
         broadcast: () => multifocus.start(source.tab, [source.tab, other.tab, other.tab]),
     }
@@ -82,6 +84,69 @@ describe('broadcast input', () => {
         const third = f.create()
         f.multifocus.start(f.other.tab, [third.tab])
         expect(f.multifocus.getInputTargets(f.other.tab)).toEqual([f.other.tab, third.tab])
+    })
+})
+
+/** A split tab of four panes, the first focused, without a view */
+function splitFixture () {
+    const f = fixture()
+    const panes = [f.source.tab, f.other.tab, f.create().tab, f.create().tab]
+    const root = Object.assign(new SplitContainer(), { children: panes, ratios: panes.map(() => 1 / panes.length) })
+    let focused: unknown = panes[0]
+    const split = Object.assign(Object.create(SplitTabComponent.prototype), {
+        root,
+        broadcastMarks: new Set(),
+        layout: () => null,
+        getFocusedTab: () => focused,
+        focus: (pane: unknown) => { focused = pane },
+    }) as SplitTabComponent
+    panes.forEach(p => { p.parent = split })
+    f.app.activeTab = split
+    const banner = () => document.querySelector<HTMLElement>('.broadcast-status-warning:last-of-type')!
+    return { ...f, panes, split, banner, focused: () => focused }
+}
+
+describe('broadcast to marked panes', () => {
+    it('goes to every pane while none is marked', () => {
+        const f = splitFixture()
+        f.multifocus.focusAllPanes()
+        expect(f.multifocus.getInputTargets(f.panes[0])).toEqual(f.panes)
+        expect(f.split._broadcastPanes).toBeNull()
+    })
+
+    it('goes only to the marked panes, and says how many', () => {
+        const f = splitFixture()
+        f.split.toggleBroadcastMark(f.panes[0])
+        f.split.toggleBroadcastMark(f.panes[2])
+        f.multifocus.focusAllPanes()
+        expect(f.multifocus.getInputTargets(f.panes[0])).toEqual([f.panes[0], f.panes[2]])
+        expect(f.split._broadcastPanes).toEqual([f.panes[0], f.panes[2]])
+        expect(f.banner().innerText).toBe('Broadcast to 2 of 4 panes. Click anywhere to cancel.')
+
+        f.multifocus.cancel()
+        expect(f.split._broadcastPanes).toBeNull()
+        expect(f.split.getBroadcastMarks()).toEqual([f.panes[0], f.panes[2]])
+    })
+
+    it('starts from the first marked pane when the focused one is unmarked', () => {
+        const f = splitFixture()
+        f.split.toggleBroadcastMark(f.panes[3])
+        f.split.toggleBroadcastMark(f.panes[1])
+        f.multifocus.focusAllPanes()
+        expect(f.focused()).toBe(f.panes[1])
+        expect(f.multifocus.getInputTargets(f.panes[1])).toEqual([f.panes[1], f.panes[3]])
+        expect(f.multifocus.getInputTargets(f.panes[0])).toEqual([f.panes[0]])
+    })
+
+    it('unmarks and clears', () => {
+        const f = splitFixture()
+        f.split.toggleBroadcastMark(f.panes[1])
+        f.split.toggleBroadcastMark(f.panes[2])
+        f.split.toggleBroadcastMark(f.panes[1])
+        expect(f.split.getBroadcastMarks()).toEqual([f.panes[2]])
+        expect(f.split.isMarkedForBroadcast(f.panes[1])).toBe(false)
+        f.split.clearBroadcastMarks()
+        expect(f.split.getBroadcastMarks()).toEqual([])
     })
 })
 

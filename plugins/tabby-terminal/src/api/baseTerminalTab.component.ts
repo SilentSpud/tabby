@@ -1042,7 +1042,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     forEachFocusedTerminalPane (cb: (tab: BaseTerminalTabComponent<any>) => void): void {
         if (this.parent && this.parent instanceof SplitTabComponent && this.parent._allFocusMode) {
-            for (const tab of this.parent.getAllTabs()) {
+            for (const tab of this.parent._broadcastPanes ?? this.parent.getAllTabs()) {
                 if (tab instanceof BaseTerminalTabComponent) {
                     cb(tab)
                 }

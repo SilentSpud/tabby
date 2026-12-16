@@ -136,6 +136,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 'pane-focus-all': [
                     '⌘-Shift-I',
                 ],
+                'pane-toggle-broadcast': [],
+                'pane-clear-broadcast': [],
                 'focus-all-tabs': [
                     '⌘-⌥-Shift-I',
                 ],
@@ -192,6 +194,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 'pane-focus-all': [
                     'Ctrl-Shift-I',
                 ],
+                'pane-toggle-broadcast': [],
+                'pane-clear-broadcast': [],
                 'focus-all-tabs': [
                     'Ctrl-Alt-Shift-I',
                 ],
@@ -246,6 +250,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 'pane-focus-all': [
                     'Ctrl-Shift-I',
                 ],
+                'pane-toggle-broadcast': [],
+                'pane-clear-broadcast': [],
                 'focus-all-tabs': [
                     'Ctrl-Alt-Shift-I',
                 ],

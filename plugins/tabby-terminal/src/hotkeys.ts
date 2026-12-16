@@ -88,6 +88,14 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
             name: this.translate.instant('Focus all panes at once (broadcast)'),
         },
         {
+            id: 'pane-toggle-broadcast',
+            name: this.translate.instant('Mark or unmark the pane for broadcast to some panes'),
+        },
+        {
+            id: 'pane-clear-broadcast',
+            name: this.translate.instant('Clear pane broadcast marks'),
+        },
+        {
             id: 'focus-all-tabs',
             name: this.translate.instant('Focus all tabs at once (broadcast)'),
         },

@@ -208,6 +208,7 @@ function SplitTabDropZone (props: { parent: SplitTabComponent, zone: SplitDropZo
 
 /** Port of `<split-tab-pane-label>`: custom pane title and the "rearrange panes" overlay */
 function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComponent }): JSX.Element {
+    const t = useTranslate()
     const hotkeys = useService(HotkeysService)
     const app = useService(AppService)
     const [active, setActive] = createSignal(false)
@@ -232,15 +233,24 @@ function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComp
         const maximized = props.parent.getMaximizedTab()
         return !!maximized && maximized !== props.tab
     }
+    const marked = () => {
+        props.parent.layoutVersion.track()
+        return props.parent.isMarkedForBroadcast(props.tab)
+    }
     const style = () => {
         const g = geometry()
         return g ? positionStyle(g.x, g.y, g.w, g.h) : {}
     }
 
     return <split-tab-pane-label
-        class={{ active: active(), positioned: !!geometry(), minimized: minimized() }}
+        class={{ active: active(), positioned: !!geometry(), minimized: minimized(), 'broadcast-marked': marked() }}
         style={style()}
     >
+        <Show when={marked()}>
+            <div class='broadcast-mark' title={t('Marked for broadcast')}>
+                <i class='nf nf-fa-tower_broadcast' />
+            </div>
+        </Show>
         <Show when={props.tab.customTitle && props.tab.customTitleVisible}>
             <div class='custom-name'>{props.tab.customTitle}</div>
         </Show>

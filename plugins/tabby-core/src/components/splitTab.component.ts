@@ -94,6 +94,9 @@ export class SplitTabComponent extends BaseTabComponent {
     /** @hidden */
     _allFocusMode = false
 
+    /** @hidden Panes an [[_allFocusMode]] broadcast reaches and highlights; null is every pane */
+    _broadcastPanes: BaseTabComponent[]|null = null
+
     /** The pane whose progress this tab is currently showing */
     private progressSource: BaseTabComponent|null = null
 
@@ -113,6 +116,7 @@ export class SplitTabComponent extends BaseTabComponent {
     private maximizedTab: BaseTabComponent|null = null
     private viewRefs: Map<BaseTabComponent, HTMLElement> = new Map()
     private paneGeometries = new Map<BaseTabComponent, SplitPaneGeometry>()
+    private broadcastMarks = new Set<BaseTabComponent>()
 
     private tabAdded = new Subject<BaseTabComponent>()
     private tabAdopted = new Subject<BaseTabComponent>()
@@ -253,6 +257,27 @@ export class SplitTabComponent extends BaseTabComponent {
         this.layout()
     }
 
+    /** Panes marked to receive a pane broadcast, in layout order; none marked means every pane */
+    getBroadcastMarks (): BaseTabComponent[] {
+        return this.getAllTabs().filter(t => this.broadcastMarks.has(t))
+    }
+
+    isMarkedForBroadcast (tab: BaseTabComponent): boolean {
+        return this.broadcastMarks.has(tab)
+    }
+
+    toggleBroadcastMark (tab: BaseTabComponent): void {
+        if (!this.broadcastMarks.delete(tab)) {
+            this.broadcastMarks.add(tab)
+        }
+        this.layout()
+    }
+
+    clearBroadcastMarks (): void {
+        this.broadcastMarks.clear()
+        this.layout()
+    }
+
     maximize (tab: BaseTabComponent|null): void {
         this.maximizedTab = tab
         this.layout()
@@ -367,6 +392,7 @@ export class SplitTabComponent extends BaseTabComponent {
         tab.removeFromContainer()
         tab.parent = null
         this.viewRefs.delete(tab)
+        this.broadcastMarks.delete(tab)
         this.clearProgressFrom(tab)
 
         this.layout()
@@ -392,6 +418,7 @@ export class SplitTabComponent extends BaseTabComponent {
                 tab.removeFromContainer()
                 tab.parent = null
                 this.viewRefs.delete(tab)
+                this.broadcastMarks.delete(tab)
                 this.clearProgressFrom(tab)
                 this.tabRemoved.next(tab)
             }
@@ -420,6 +447,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.attachTabView(newTab)
         tab.parent = null
         newTab.parent = this
+        this.broadcastMarks.delete(tab)
         this.clearProgressFrom(tab)
         this.recoveryStateChangedHint.next()
         this.onAfterTabAdded(newTab)
@@ -897,7 +925,8 @@ export class SplitTabComponent extends BaseTabComponent {
                     element.classList.toggle('child', true)
                     element.classList.toggle('maximized', child === this.maximizedTab)
                     element.classList.toggle('minimized', !!this.maximizedTab && child !== this.maximizedTab)
-                    element.classList.toggle('focused', this._allFocusMode || child === this.focusedTab)
+                    element.classList.toggle('focused', child === this.focusedTab
+                        || this._allFocusMode && (this._broadcastPanes?.includes(child) ?? true))
                     element.style.left = `${geometry.x}%`
                     element.style.top = `${geometry.y}%`
                     element.style.width = `${geometry.w}%`
