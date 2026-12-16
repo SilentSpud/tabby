@@ -542,7 +542,10 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                                 <For each={options().privateKeys}>{path =>
                                     <ListItem class='tw:p-1 tw:ps-4'>
                                         <i class='nf nf-fa-key' />
-                                        <div class='tw:me-auto tw:min-w-0 tw:truncate' title={path}>{path}</div>
+                                        {/* rtl so a long path opens scrolled to its end, the file name (Eugeny/tabby#12021) */}
+                                        <div class='tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowrap tw:text-left tw:[scrollbar-width:thin]' dir='rtl' tabindex={0} title={path}>
+                                            <span dir='ltr'>{path}</span>
+                                        </div>
                                         <Button variant='ghost' size='icon' aria-label={t('Remove')} onClick={() => removePrivateKey(path)}>
                                             <i class='nf nf-fa-trash' />
                                         </Button>
