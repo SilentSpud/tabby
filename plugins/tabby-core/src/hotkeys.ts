@@ -283,6 +283,26 @@ export class AppHotkeyProvider extends HotkeyProvider {
             name: this.translate.instant('Decrease horizontal split size'),
             repeat: true,
         },
+        {
+            id: 'pane-swap',
+            name: this.translate.instant('Swap the active pane with one picked by clicking'),
+        },
+        {
+            id: 'pane-swap-up',
+            name: this.translate.instant('Swap with the pane above'),
+        },
+        {
+            id: 'pane-swap-down',
+            name: this.translate.instant('Swap with the pane below'),
+        },
+        {
+            id: 'pane-swap-left',
+            name: this.translate.instant('Swap with the pane on the left'),
+        },
+        {
+            id: 'pane-swap-right',
+            name: this.translate.instant('Swap with the pane on the right'),
+        },
     ]
 
     constructor (

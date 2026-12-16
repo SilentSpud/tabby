@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment, moveSpanner } from './splitContainer'
+import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment, moveSpanner, swapPanes } from './splitContainer'
 import type { BaseTabComponent } from './baseTab.component'
 
 type Node = string | [SplitOrientation, number[], Node[]]
@@ -217,5 +217,30 @@ describe('split layout recovery', () => {
         const saved = JSON.parse(JSON.stringify(await root.serialize(tabRecovery)))
         const recovered = await SplitContainer.deserialize(saved, recoverer(['B']))
         expect(shape(recovered)).toEqual(['h', [0.286, 0.714], ['A', 'C']])
+    })
+})
+
+describe('swapPanes', () => {
+    it('swaps panes across containers, each taking the other\'s size', () => {
+        const panes = new Map<string, BaseTabComponent>()
+        const root = build(['h', [0.3, 0.7], [['v', [0.4, 0.6], ['A', 'C']], 'B']], panes) as SplitContainer
+        expect(swapPanes(root, panes.get('A')!, panes.get('B')!)).toBe(true)
+        expect(shape(root)).toEqual(['h', [0.3, 0.7], [['v', [0.4, 0.6], ['B', 'C']], 'A']])
+    })
+
+    it('swaps siblings', () => {
+        const panes = new Map<string, BaseTabComponent>()
+        const root = build(['v', [0.5, 0.5], ['A', 'B']], panes) as SplitContainer
+        expect(swapPanes(root, panes.get('B')!, panes.get('A')!)).toBe(true)
+        expect(shape(root)).toEqual(['v', [0.5, 0.5], ['B', 'A']])
+    })
+
+    it('changes nothing for the same pane or one from elsewhere', () => {
+        const panes = new Map<string, BaseTabComponent>()
+        const root = build(['h', [0.5, 0.5], ['A', 'B']], panes) as SplitContainer
+        expect(swapPanes(root, panes.get('A')!, panes.get('A')!)).toBe(false)
+        expect(swapPanes(root, panes.get('A')!, pane('X'))).toBe(false)
+        expect(swapPanes(root, pane('X'), panes.get('A')!)).toBe(false)
+        expect(shape(root)).toEqual(['h', [0.5, 0.5], ['A', 'B']])
     })
 })

@@ -237,6 +237,10 @@ function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComp
         props.parent.layoutVersion.track()
         return props.parent.isMarkedForBroadcast(props.tab)
     }
+    const swapSource = () => {
+        props.parent.layoutVersion.track()
+        return props.parent.getPaneSwapSource()
+    }
     const style = () => {
         const g = geometry()
         return g ? positionStyle(g.x, g.y, g.w, g.h) : {}
@@ -246,6 +250,17 @@ function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComp
         class={{ active: active(), positioned: !!geometry(), minimized: minimized(), 'broadcast-marked': marked() }}
         style={style()}
     >
+        <Show when={swapSource()}>{source =>
+            <div
+                class={{ 'swap-overlay': true, source: source() === props.tab }}
+                onClick={() => source() === props.tab ? props.parent.cancelPaneSwap() : props.parent.finishPaneSwap(props.tab)}
+            >
+                <div class='swap-label'>
+                    <i class='nf nf-fa-exchange tw:me-4' />
+                    <span>{source() === props.tab ? t('Click the pane to swap with, or press Esc') : t('Swap with this pane')}</span>
+                </div>
+            </div>
+        }</Show>
         <Show when={marked()}>
             <div class='broadcast-mark' title={t('Marked for broadcast')}>
                 <i class='nf nf-fa-tower_broadcast' />
