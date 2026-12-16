@@ -65,7 +65,8 @@ export {
     AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription,
     AlertDialogAction, AlertDialogCancel, ConfirmDialog, createAlertDialogController, CommandMenu, CommandInput,
     CommandList, CommandEmpty, CommandGroup, CommandGroupLabel, CommandItem, CommandShortcut, CommandSeparator,
-    createCommandController,
+    createCommandController, Drawer, DrawerTrigger, DrawerContent, DrawerTitle, DrawerDescription, DrawerClose,
+    createDrawerController,
 } from './ui'
 export type {
     ModalOptions, ModalRef, ActiveModal, ComboInputProps, ComboInputOption, DropdownProps, DropdownToggleProps,
@@ -86,6 +87,7 @@ export type {
     AlertDialogDescriptionProps, AlertDialogActionProps, ConfirmDialogProps, AlertDialogController,
     CommandMenuProps, CommandInputProps, CommandListProps, CommandEmptyProps, CommandGroupProps,
     CommandGroupLabelProps, CommandItemProps, CommandShortcutProps, CommandSeparatorProps, CommandController,
+    DrawerProps, DrawerTriggerProps, DrawerContentProps, DrawerCloseProps, DrawerController,
 } from './ui'
 export * from './api'
 export { AppHotkeyProvider }

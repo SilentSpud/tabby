@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { Button, HostAppService, autofocus, Platform, useService, useTranslate, type TabViewProps } from 'tabby-core'
+import { Button, Drawer, DrawerContent, HostAppService, autofocus, Platform, useService, useTranslate, type TabViewProps } from 'tabby-core'
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SSHTabComponent } from './sshTab.component'
 import type { SSHShellSession } from '../session/shell'
@@ -46,17 +46,17 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
             </Show>
         </TerminalToolbar>
 
-        <Show when={tab.sftpPanelVisible && tab.sshSession}>
-            <div class='sftp-panel-container terminal-panel-slide tw:bg-[var(--theme-dark)]' onClick={e => e.stopPropagation()}>
-                <SFTPPanel
-                    class='tw:h-full'
-                    session={tab.sshSession!}
+        <Drawer open={!!(tab.sftpPanelVisible && tab.sshSession)} onOpenChange={open => { tab.sftpPanelVisible = open }}>
+            <DrawerContent class='sftp-drawer tw:h-[min(36rem,70vh)] tw:bg-[var(--theme-dark)]' aria-label='SFTP' onClick={e => e.stopPropagation()}>
+                <Show when={tab.sshSession}>{session => <SFTPPanel
+                    class='tw:min-h-0 tw:grow'
+                    session={session()}
                     path={tab.sftpPath}
                     onPathChange={path => { tab.sftpPath = path }}
                     onClosed={() => { tab.sftpPanelVisible = false }}
-                />
-            </div>
-        </Show>
+                />}</Show>
+            </DrawerContent>
+        </Drawer>
 
         <Show when={tab.reconnectDialogMessage !== null}>
             <div class='ssh-reconnect-overlay'>

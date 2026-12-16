@@ -55,7 +55,10 @@ export class SFTPSession {
     /** `scp`: a server without SFTP, browsed with shell commands (`SCPFallbackSession`) */
     readonly transport: 'sftp'|'scp' = 'sftp'
     get closed$ (): Observable<void> { return this.closed }
+    /** Paths this session created, changed or removed */
+    get changed$ (): Observable<string> { return this.changed }
     private closed = new Subject<void>()
+    protected changed = new Subject<string>()
     protected logger: Logger
     private uploads = new Map<string, Promise<void>>()
 
@@ -111,24 +114,30 @@ export class SFTPSession {
 
     async rmdir (p: string): Promise<void> {
         await this.sftp.removeDirectory(p)
+        this.changed.next(p)
     }
 
     async mkdir (p: string): Promise<void> {
         await this.sftp.createDirectory(p)
+        this.changed.next(p)
     }
 
     async rename (oldPath: string, newPath: string): Promise<void> {
         this.logger.debug('rename', oldPath, newPath)
         await this.sftp.rename(oldPath, newPath)
+        this.changed.next(oldPath)
+        this.changed.next(newPath)
     }
 
     async unlink (p: string): Promise<void> {
         await this.sftp.removeFile(p)
+        this.changed.next(p)
     }
 
     async chmod (p: string, mode: string|number): Promise<void> {
         this.logger.debug('chmod', p, mode)
         await this.sftp.chmod(p, mode)
+        this.changed.next(p)
     }
 
     /**
@@ -142,6 +151,7 @@ export class SFTPSession {
             await handle.write(data)
         } finally {
             await handle.close()
+            this.changed.next(path)
         }
     }
 

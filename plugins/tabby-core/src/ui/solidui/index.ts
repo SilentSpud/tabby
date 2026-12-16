@@ -58,6 +58,10 @@ export type {
     AlertDialogActionProps, ConfirmDialogProps, AlertDialogController,
 } from './alert-dialog'
 export {
+    Drawer, DrawerTrigger, DrawerContent, DrawerTitle, DrawerDescription, DrawerClose, createDrawerController,
+} from './drawer'
+export type { DrawerProps, DrawerTriggerProps, DrawerContentProps, DrawerCloseProps, DrawerController } from './drawer'
+export {
     CommandMenu, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandGroupLabel, CommandItem, CommandShortcut,
     CommandSeparator, createCommandController,
 } from './command'

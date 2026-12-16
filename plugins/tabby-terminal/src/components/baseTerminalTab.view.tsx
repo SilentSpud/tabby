@@ -23,7 +23,7 @@ export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any
  * export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
  *     return <BaseTerminalTabView tab={props.tab} class='ssh-tab'>
  *         <TerminalToolbar tab={props.tab}>…</TerminalToolbar>
- *         <Show when={props.tab.sftpPanelVisible}><SFTPPanel class='terminal-panel-slide' … /></Show>
+ *         <Drawer open={props.tab.sftpPanelVisible} …><DrawerContent><SFTPPanel … /></DrawerContent></Drawer>
  *     </BaseTerminalTabView>
  * }
  * ```

@@ -47,7 +47,7 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
 
             <div class='breadcrumb-spacer tw:h-full tw:grow' onDblClick={() => panel.editPath()} />
 
-            <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => panel.navigate(panel.path)}>
+            <Button variant='link' size='sm' class='tw:shrink-0' disabled={!panel.connected} onClick={() => void panel.refresh()}>
                 <i class='nf nf-fa-rotate' />
                 <div>{t('Refresh')}</div>
             </Button>

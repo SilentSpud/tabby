@@ -5,6 +5,7 @@ import {
 import { SFTPSession, SFTPFile } from '../session/sftp'
 import type { SSHSession } from '../session/ssh'
 import { SFTPCreateDirectoryModal } from './sftpCreateDirectoryModal.component'
+import { sftpListingCache } from './sftpListingCache'
 import { SFTPPanelView } from './sftpPanel.view'
 
 /** POSIX file mode bits (Node's `constants`) */
@@ -119,6 +120,7 @@ export class SFTPPanelComponent {
             this.connecting = false
         }
         this.sftp = sftp
+        sftp.changed$.subscribe(changed => this.onRemoteChange(changed))
         sftp.closed$.subscribe({
             complete: () => {
                 if (this._sftp === sftp && this._connectionError === null) {
@@ -135,7 +137,28 @@ export class SFTPPanelComponent {
         }
     }
 
-    async navigate (newPath: string, fallbackOnError = true): Promise<void> {
+    /** Lists the directory again, even when a recent listing is kept */
+    async refresh (): Promise<void> {
+        await this.navigate(this._path, true, true)
+    }
+
+    private onRemoteChange (changed: string): void {
+        sftpListingCache(this.session).invalidate(changed)
+        const directory = path.dirname(changed)
+        if (directory !== this._path) {
+            return
+        }
+        // A change often comes with a navigation of its own (after an upload); a burst needs one read
+        const generation = this.navigationGeneration
+        setTimeout(() => {
+            if (generation === this.navigationGeneration && this._path === directory && this._sftp) {
+                this.navigate(directory, false)
+            }
+        }, 300)
+    }
+
+    /** @param fresh  Read the directory even when a recent listing is kept */
+    async navigate (newPath: string, fallbackOnError = true, fresh = false): Promise<void> {
         const generation = ++this.navigationGeneration
         const previousPath = this._path
         this.path = newPath
@@ -157,6 +180,14 @@ export class SFTPPanelComponent {
             p = parent
         }
         this.pathSegments = segments
+
+        const cache = sftpListingCache(this.session)
+        const kept = fresh ? null : cache.get(newPath)
+        if (kept) {
+            this.fileList = kept
+            this.updateFilteredList()
+            return
+        }
 
         this.fileList = null
         this.filteredFileList = []
@@ -185,6 +216,7 @@ export class SFTPPanelComponent {
         files.sort((a, b) =>
             dirKey(b) - dirKey(a) ||
             a.name.localeCompare(b.name))
+        cache.set(newPath, files)
         this.fileList = files
 
         this.updateFilteredList()

@@ -206,6 +206,7 @@ export class SCPFallbackSession extends SFTPSession {
 
     async upload (path: string, transfer: FileUpload): Promise<void> {
         await this.scp.upload(path, transfer)
+        this.changed.next(path)
     }
 
     /** SCP can't resume: a failed download gets no `resume` */

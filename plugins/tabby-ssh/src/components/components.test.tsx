@@ -13,6 +13,7 @@ import { SSHPortForwardingConfig } from './sshPortForwardingConfig.component'
 import { KeyboardInteractiveAuthPanel, parsePromptText } from './keyboardInteractiveAuthPanel.component'
 import { SFTPPanelComponent, modeString } from './sftpPanel.component'
 import { SFTPPanel } from './sftpPanelHost'
+import { SFTP_LISTING_MAX_AGE_MS } from './sftpListingCache'
 import { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SFTPFile } from '../session/sftp'
 
@@ -237,6 +238,7 @@ describe('SFTPPanel', () => {
             download: vi.fn(async () => undefined),
             upload: vi.fn(async () => undefined),
             closed$: new Subject<void>(),
+            changed$: new Subject<string>(),
         }
         const session = { openSFTP: vi.fn(async () => sftp) }
         const platform = {
@@ -342,6 +344,48 @@ describe('SFTPPanel', () => {
 
     const names = () => [...mounted!.container.querySelectorAll('.sftp-item .name')].map(x => x.textContent)
     const uploadButton = () => [...mounted!.container.querySelectorAll<HTMLButtonElement>('.header button')].find(b => b.textContent === 'Upload files')!
+
+    it('keeps listings while they are recent and nothing changed', async () => {
+        const env = setup({ '/': [entry('alpha')] })
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+        const reopen = async () => {
+            mounted?.dispose()
+            mountPanel(env)
+            await settle()
+        }
+        await reopen()
+        await reopen()
+        expect(names()).toEqual(['alpha'])
+        expect(env.sftp.readdir).toHaveBeenCalledTimes(1)
+
+        // a change made through Tabby drops the listing
+        env.sftp.changed$.next('/beta')
+        await reopen()
+        expect(env.sftp.readdir).toHaveBeenCalledTimes(2)
+
+        // so does age
+        now.mockReturnValue(1_000_000 + SFTP_LISTING_MAX_AGE_MS)
+        await reopen()
+        expect(env.sftp.readdir).toHaveBeenCalledTimes(3)
+
+        // and Refresh always reads
+        const refresh = [...mounted!.container.querySelectorAll<HTMLButtonElement>('.header button')].find(b => b.textContent === 'Refresh')!
+        refresh.click()
+        await settle()
+        expect(env.sftp.readdir).toHaveBeenCalledTimes(4)
+        now.mockRestore()
+    })
+
+    it('reads the open directory again after a change in it', async () => {
+        const env = setup({ '/': [entry('alpha')] })
+        mountPanel(env)
+        await settle()
+        env.sftp.changed$.next('/alpha')
+        env.sftp.changed$.next('/alpha')
+        await new Promise(resolve => setTimeout(resolve, 350))
+        await settle()
+        expect(env.sftp.readdir).toHaveBeenCalledTimes(2)
+    })
 
     it('shows why SFTP could not start, and retries on request', async () => {
         const env = setup({ '/': [entry('alpha')] })
