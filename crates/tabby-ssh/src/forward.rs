@@ -60,6 +60,80 @@ where
     let _ = b.shutdown().await;
 }
 
+/// Counts the complete messages of the agent protocol (a u32 length, then the body).
+#[derive(Default)]
+struct AgentFrames {
+    header: [u8; 4],
+    header_len: usize,
+    body_left: usize,
+    complete: u64,
+}
+
+impl AgentFrames {
+    fn feed(&mut self, mut data: &[u8]) {
+        while !data.is_empty() {
+            if self.body_left > 0 {
+                let n = self.body_left.min(data.len());
+                self.body_left -= n;
+                data = &data[n..];
+                if self.body_left == 0 {
+                    self.complete += 1;
+                }
+            } else {
+                self.header[self.header_len] = data[0];
+                self.header_len += 1;
+                data = &data[1..];
+                if self.header_len == 4 {
+                    self.header_len = 0;
+                    self.body_left = u32::from_be_bytes(self.header) as usize;
+                    if self.body_left == 0 {
+                        self.complete += 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// [`pipe`] for an agent-forwarding channel. The remote's EOF can't be passed on as a
+/// half-close (named pipes and Pageant have none, and agents keep the connection open), so
+/// both sides close once the remote is done and every request it sent has been answered.
+pub async fn pipe_agent<C, A>(channel: C, agent: A)
+where
+    C: AsyncRead + AsyncWrite + Unpin,
+    A: AsyncRead + AsyncWrite + Unpin,
+{
+    let (mut channel_rx, mut channel_tx) = tokio::io::split(channel);
+    let (mut agent_rx, mut agent_tx) = tokio::io::split(agent);
+    let (mut requests, mut responses) = (AgentFrames::default(), AgentFrames::default());
+    let (mut request_buf, mut response_buf) = (vec![0u8; 16384], vec![0u8; 16384]);
+    let mut remote_done = false;
+    while !(remote_done && responses.complete >= requests.complete) {
+        tokio::select! {
+            r = channel_rx.read(&mut request_buf), if !remote_done => match r {
+                Ok(0) | Err(_) => remote_done = true,
+                Ok(n) => {
+                    requests.feed(&request_buf[..n]);
+                    if agent_tx.write_all(&request_buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            },
+            r = agent_rx.read(&mut response_buf) => match r {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    responses.feed(&response_buf[..n]);
+                    if channel_tx.write_all(&response_buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            },
+        }
+    }
+    let _ = channel_tx.shutdown().await;
+    let _ = agent_tx.shutdown().await;
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ForwardKind {
@@ -163,6 +237,107 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    /// The bridge's end of an agent connection: like a named pipe or Pageant, it has no
+    /// half-close, so the agent sees EOF only once the bridge drops it.
+    struct NoHalfClose(tokio::io::DuplexStream);
+
+    impl AsyncRead for NoHalfClose {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.0).poll_read(cx, buf)
+        }
+    }
+
+    impl AsyncWrite for NoHalfClose {
+        fn poll_write(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::pin::Pin::new(&mut self.0).poll_write(cx, buf)
+        }
+
+        fn poll_flush(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.0).poll_flush(cx)
+        }
+
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    /// An agent that echoes each request back as its answer, until the connection closes.
+    fn fake_agent() -> (NoHalfClose, tokio::task::JoinHandle<()>) {
+        let (bridge_side, mut io) = tokio::io::duplex(1024);
+        let task = tokio::spawn(async move {
+            let mut len = [0u8; 4];
+            while io.read_exact(&mut len).await.is_ok() {
+                let mut body = vec![0u8; u32::from_be_bytes(len) as usize];
+                if io.read_exact(&mut body).await.is_err() {
+                    break;
+                }
+                let mut reply = (body.len() as u32).to_be_bytes().to_vec();
+                reply.extend(&body);
+                if io.write_all(&reply).await.is_err() {
+                    break;
+                }
+            }
+        });
+        (NoHalfClose(bridge_side), task)
+    }
+
+    async fn read_to_end(io: &mut tokio::io::DuplexStream) -> Vec<u8> {
+        let mut out = Vec::new();
+        tokio::time::timeout(std::time::Duration::from_secs(2), io.read_to_end(&mut out))
+            .await
+            .expect("the bridge never ended the channel")
+            .unwrap();
+        out
+    }
+
+    #[tokio::test]
+    async fn agent_bridge_closes_after_the_remote_eof() {
+        let (mut remote, channel) = tokio::io::duplex(1024);
+        let (agent, agent_task) = fake_agent();
+        let bridge = tokio::spawn(pipe_agent(channel, agent));
+
+        remote.write_all(&[0, 0, 0, 1, 11]).await.unwrap();
+        let mut reply = [0u8; 5];
+        remote.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply, [0, 0, 0, 1, 11]);
+        remote.shutdown().await.unwrap();
+
+        assert!(read_to_end(&mut remote).await.is_empty());
+        bridge.await.unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(2), agent_task)
+            .await
+            .expect("the agent connection stayed open")
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn agent_bridge_answers_requests_sent_with_the_eof() {
+        let (mut remote, channel) = tokio::io::duplex(1024);
+        let (agent, _) = fake_agent();
+        tokio::spawn(pipe_agent(channel, agent));
+
+        // Two requests, the second split across writes, then EOF before any reply is read.
+        remote.write_all(&[0, 0, 0, 2, 1, 2, 0, 0]).await.unwrap();
+        remote.write_all(&[0, 0]).await.unwrap();
+        remote.shutdown().await.unwrap();
+
+        assert_eq!(read_to_end(&mut remote).await, [0, 0, 0, 2, 1, 2, 0, 0, 0, 0]);
     }
 
     #[test]

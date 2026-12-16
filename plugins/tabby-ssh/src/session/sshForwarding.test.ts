@@ -197,7 +197,9 @@ describe('SSHForwarding server-opened channels', () => {
         const f = create(host)
         const channels = { tcp: new Subject<any>(), x11: new Subject<any>(), agent: new Subject<any>() }
         const closed: unknown[] = []
+        const bridged: unknown[][] = []
         const ssh = client({
+            bridgeChannel: async (id: unknown, target: unknown) => { bridged.push([id, target]) },
             tcpChannelOpen$: channels.tcp,
             x11ChannelOpen$: channels.x11,
             agentChannelOpen$: channels.agent,
@@ -205,7 +207,7 @@ describe('SSHForwarding server-opened channels', () => {
         })
         f.forwarding.handleServerChannels(ssh)
         const settle = () => new Promise(resolve => setTimeout(resolve))
-        return { ...f, channels, closed, settle }
+        return { ...f, channels, closed, bridged, settle }
     }
 
     it('lets a forwarded-tcpip channel reach a remote forward only, never a local one', async () => {
@@ -235,6 +237,15 @@ describe('SSHForwarding server-opened channels', () => {
         await s.settle()
         expect(s.closed).toEqual(['agent'])
         expect(getAgentConnectionSpec).not.toHaveBeenCalled()
+    })
+
+    it('hands an agent channel to the native bridge, which closes it after the remote EOF', async () => {
+        const agent = { kind: 'unix-socket', path: '/tmp/agent.sock' } as const
+        const s = serve({ agentForward: true, getAgentConnectionSpec: async () => agent })
+        s.channels.agent.next('agent')
+        await s.settle()
+        expect(s.bridged).toEqual([['agent', { kind: 'agent', agent }]])
+        expect(s.closed).toEqual([])
     })
 })
 

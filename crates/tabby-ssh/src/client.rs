@@ -705,7 +705,12 @@ impl SshManager {
         let pending = self.inner.take_pending(channel)?;
         match forward::connect_target(target).await {
             Ok(io) => {
-                tokio::spawn(forward::pipe(pending.channel.into_stream(), io));
+                let channel = pending.channel.into_stream();
+                if matches!(target, BridgeTarget::Agent { .. }) {
+                    tokio::spawn(forward::pipe_agent(channel, io));
+                } else {
+                    tokio::spawn(forward::pipe(channel, io));
+                }
                 Ok(())
             }
             Err(e) => {
