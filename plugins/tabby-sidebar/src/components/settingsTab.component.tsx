@@ -146,6 +146,9 @@ export class SidebarPlusSettingsTabComponent {
     get lblHideTransfersMenu (): string { return this.translate.instant('Hide the Tabby transfers menu') }
     get lblHideTransfersMenuHint (): string { return this.translate.instant('Otherwise the native Tabby menu opens on every transfer.') }
     get lblHideTransfersMenuDesc (): string { return this.translate.instant('The sidebar panel already shows the same transfers.') }
+    get lblFocusOpenTab (): string { return this.translate.instant('Go to an open tab instead of launching again') }
+    get lblFocusOpenTabHint (): string { return this.translate.instant('Hold Alt, or use the launch button, to open another session anyway.') }
+    get lblFocusOpenTabDesc (): string { return this.translate.instant('A double click or Enter on a profile that already has a tab switches to it; again cycles through its tabs.') }
     get lblHideImportedSsh (): string { return this.translate.instant('Hide the .ssh/config folder') }
     get lblHideImportedSshHint (): string { return this.translate.instant('Those servers stay in the recent profiles, the active sessions and Pinned.') }
     get lblHideImportedSshDesc (): string { return this.translate.instant('The folder Tabby imports from ~/.ssh/config, in the tree and the search.') }
@@ -422,6 +425,15 @@ export class SidebarPlusSettingsTabComponent {
         return this.sp?.hideImportedSsh ?? false
     }
 
+    get focusOpenTab (): boolean {
+        return this.sp?.focusOpenTab ?? true
+    }
+
+    async setFocusOpenTab (value: boolean): Promise<void> {
+        this.config.store.sidebarPlus.focusOpenTab = value
+        await this.save()
+    }
+
     /** The tree rebuilds itself on `config.changed$`, nothing else to poke. */
     async setHideImportedSsh (value: boolean): Promise<void> {
         this.config.store.sidebarPlus.hideImportedSsh = value
@@ -610,6 +622,11 @@ function Card (props: { ctrl: Ctrl, card: string }): JSX.Element {
                 <Toggle checked={c.hideBuiltinFolder} onChange={v => c.setHideBuiltinFolder(v)} />
             </SwitchCard>
         </Match>
+        <Match when={props.card === 'focusOpenTab'}>
+            <SwitchCard title={c.lblFocusOpenTab} hint={c.lblFocusOpenTabHint} description={c.lblFocusOpenTabDesc}>
+                <Toggle checked={c.focusOpenTab} onChange={v => c.setFocusOpenTab(v)} />
+            </SwitchCard>
+        </Match>
         <Match when={props.card === 'hideImportedSsh'}>
             <SwitchCard title={c.lblHideImportedSsh} hint={c.lblHideImportedSshHint} description={c.lblHideImportedSshDesc}>
                 <Toggle checked={c.hideImportedSsh} onChange={v => c.setHideImportedSsh(v)} />
@@ -730,7 +747,7 @@ export function SidebarPlusSettingsTab (): JSX.Element {
 
             <Switch>
                 <Match when={c.section === 'general'}>
-                    <CardGroup ctrl={c} cards={['showSidebar', 'hideTransfersMenu']} />
+                    <CardGroup ctrl={c} cards={['showSidebar', 'focusOpenTab', 'hideTransfersMenu']} />
                     <CardGroup ctrl={c} title={c.lblAppearance} cards={['wrapNames', 'compactRows']} />
                     <CardGroup ctrl={c} title={c.lblPanels} cards={['sessions', 'tunnels', 'transfers']} />
                 </Match>

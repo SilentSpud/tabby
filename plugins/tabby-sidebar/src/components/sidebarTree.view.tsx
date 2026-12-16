@@ -158,15 +158,15 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             }
         }
     }
-    // Enter on a profile launches it; a click only selects, as before (double click launches)
-    const onAction = (value: string, details: { source: string }) => {
+    // Enter on a profile opens it as a double click does; a click only selects
+    const onAction = (value: string, details: { source: string, event?: Event }) => {
         if (details.source !== 'keyboard' || !value.startsWith('p:')) {
             return
         }
         const [groupId, profileId] = JSON.parse(value.slice(2)) as [string, string]
         const profile = allGroups().find(g => g.id === groupId)?.profiles?.find(p => p.id === profileId)
         if (profile) {
-            void ctrl.launchProfile(profile)
+            void ctrl.openProfile(profile, details.event as KeyboardEvent|undefined)
         }
     }
 
@@ -200,7 +200,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             data-profile-row='1'
             data-profile-id={profile.id}
             onClick={e => ctrl.selection.click(profile, group, e)}
-            onDblClick={() => void ctrl.launchProfile(profile)}
+            onDblClick={e => void ctrl.openProfile(profile, e)}
             onContextMenu={e => act.openProfileMenu(ctrl, e, profile)}
             style={{ 'padding-left': px((rowProps.depth + 2) * ctrl.settings.indentStep) }}
         >
