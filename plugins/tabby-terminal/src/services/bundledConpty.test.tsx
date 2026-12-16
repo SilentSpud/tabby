@@ -214,7 +214,7 @@ describe('TerminalSettingsTab', () => {
         await settle(10)
 
         const toggle = () => {
-            const title = [...document.querySelectorAll('*')].find(el => !el.children.length && el.textContent === 'Use bundled ConPTY')!
+            const title = [...document.querySelectorAll('*')].find(el => !el.children.length && el.textContent === 'Use the downloaded ConPTY')!
             let line = title.parentElement!
             while (!line.querySelector('input[type=checkbox]')) {
                 line = line.parentElement!
@@ -259,8 +259,8 @@ describe('TerminalSettingsTab', () => {
         await settle(10)
 
         const input = [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
-            .find(i => i.closest('.form-line')?.textContent?.includes('Use bundled ConPTY'))!
-        expect(input.closest('.form-line')?.textContent).toContain('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')
+            .find(i => i.closest('.form-line')?.textContent?.includes('Use the downloaded ConPTY'))!
+        expect(input.closest('.form-line')?.textContent).toContain('Windows 10 2004 (build 19041) or above is required for the downloaded ConPTY')
         expect(input.checked).toBe(false)
         expect(input.disabled).toBe(true)
         input.click()

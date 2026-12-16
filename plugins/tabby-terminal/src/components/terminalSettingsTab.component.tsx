@@ -295,10 +295,10 @@ export function TerminalSettingsTab (): JSX.Element {
                 <Show when={isConPTYAvailable && hasConptyDownload}>
                     {/* Shown off below build 19041 rather than hidden, so the requirement is visible */}
                     <ToggleLine
-                        title={t('Use bundled ConPTY')}
+                        title={t('Use the downloaded ConPTY')}
                         description={isBundledConPTYAvailable
                             ? t('Downloads the newer ConPTY from Windows Terminal (Microsoft, via nuget.org) for your user')
-                            : t('Windows 10 2004 (build 19041) or above is required for the bundled ConPTY')}
+                            : t('Windows 10 2004 (build 19041) or above is required for the downloaded ConPTY')}
                         checked={isBundledConPTYAvailable && (!!terminal().useConPTY || !!conptyProgress())}
                         disabled={!isBundledConPTYAvailable || !!conptyProgress()}
                         onChange={v => void toggleBundledConpty(v)}
@@ -309,7 +309,7 @@ export function TerminalSettingsTab (): JSX.Element {
                         title={t('Download ConPTY {version}', { version: status().version })}
                         description={status().installed
                             ? t('ConPTY {version} is already downloaded. It is the version this release of Tabby uses, so there is nothing to download.', { version: status().version })
-                            : t('Downloads {size} MB and turns the bundled ConPTY on', { size: (status().downloadSize / 1024 / 1024).toFixed(1) })}
+                            : t('Downloads {size} MB and turns the newer ConPTY on', { size: (status().downloadSize / 1024 / 1024).toFixed(1) })}
                     >
                         <Button
                             variant='secondary'

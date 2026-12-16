@@ -2,7 +2,7 @@
 
 Local terminals on Windows run on ConPTY, the pseudoconsole built into Windows. Windows Terminal ships a newer one
 (`conpty.dll` with its console host, `OpenConsole.exe`) that, among other fixes, passes VT mouse tracking through to
-full-screen programs. **Settings → Terminal → Windows → Use bundled ConPTY** runs new terminals on it.
+full-screen programs. **Settings → Terminal → Windows → Use the downloaded ConPTY** runs new terminals on it.
 
 ## Why it is a download
 
