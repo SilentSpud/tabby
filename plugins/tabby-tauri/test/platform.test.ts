@@ -1,40 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mapMessageBoxButtons, resolveMessageBoxResult } from '../src/messageBox'
 import { computeDockBounds, monitorId, toLogical } from '../src/dockGeometry'
-
-describe('message box buttons', () => {
-    it('maps two buttons to ok/cancel', () => {
-        const options = { type: 'warning' as const, message: 'm', buttons: ['Open', 'Cancel'], defaultId: 0, cancelId: 1 }
-        const mapped = mapMessageBoxButtons(options)
-        assert.deepEqual(mapped.buttons, { ok: 'Open', cancel: 'Cancel' })
-        assert.equal(resolveMessageBoxResult(options, mapped, 'Open'), 0)
-        assert.equal(resolveMessageBoxResult(options, mapped, 'Cancel'), 1)
-        assert.equal(resolveMessageBoxResult(options, mapped, 'Ok'), 0)
-    })
-
-    it('maps three buttons to yes/no/cancel keeping the cancel button', () => {
-        const options = { type: 'warning' as const, message: 'm', buttons: ['Cancel', 'Save', 'Discard'], defaultId: 1, cancelId: 0 }
-        const mapped = mapMessageBoxButtons(options)
-        assert.deepEqual(mapped.buttons, { yes: 'Save', no: 'Discard', cancel: 'Cancel' })
-        assert.equal(resolveMessageBoxResult(options, mapped, 'Discard'), 2)
-        assert.equal(resolveMessageBoxResult(options, mapped, 'Cancel'), 0)
-    })
-
-    it('drops extra buttons but keeps default and cancel', () => {
-        const options = { type: 'error' as const, message: 'm', buttons: ['A', 'B', 'C', 'D'], defaultId: 2, cancelId: 3 }
-        const mapped = mapMessageBoxButtons(options)
-        assert.deepEqual(mapped.indices, [0, 2, 3])
-        assert.equal(resolveMessageBoxResult(options, mapped, 'C'), 2)
-        assert.equal(resolveMessageBoxResult(options, mapped, 'unknown'), 3)
-    })
-
-    it('single button', () => {
-        const options = { type: 'error' as const, message: 'm', buttons: ['OK'] }
-        const mapped = mapMessageBoxButtons(options)
-        assert.equal(resolveMessageBoxResult(options, mapped, 'OK'), 0)
-    })
-})
 
 describe('docking geometry', () => {
     const workArea = { x: 0, y: 25, width: 1000, height: 775 }

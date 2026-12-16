@@ -681,6 +681,8 @@ export class AppService {
             return false
         }
         this.closeConfirmationOpen = true
+        // The question is in-app: a close from the taskbar of a minimised window would hide it
+        this.hostWindow.bringToFront()
         try {
             return (await this.platform.showMessageBox({
                 type: 'warning',

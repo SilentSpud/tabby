@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import * as dialog from '@tauri-apps/plugin-dialog'
-import type { MessageDialogOptions, MessageDialogResult, OpenDialogOptions, OpenDialogReturn, SaveDialogOptions } from '@tauri-apps/plugin-dialog'
+import type { OpenDialogOptions, OpenDialogReturn, SaveDialogOptions } from '@tauri-apps/plugin-dialog'
 
 /**
  * Runs a native dialog while Rust knows it is open: a GTK chooser or a macOS sheet takes the
@@ -23,8 +23,4 @@ export function openDialog<T extends OpenDialogOptions> (options?: T): Promise<O
 
 export function saveDialog (options?: SaveDialogOptions): Promise<string|null> {
     return withNativeDialog(() => dialog.save(options))
-}
-
-export function messageDialog (text: string, options?: string|MessageDialogOptions): Promise<MessageDialogResult> {
-    return withNativeDialog(() => dialog.message(text, options))
 }

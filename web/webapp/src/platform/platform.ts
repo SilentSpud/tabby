@@ -1,12 +1,11 @@
 import {
     DirectoryUpload, FileDownload, HTMLFileUpload, Inject, Injectable, Injector, ModalService, NotificationsService,
-    Platform, PlatformService, TranslateService, _, showContextMenu,
+    Platform, PlatformService, TranslateService, _, showConfirmModal, showContextMenu,
 } from 'tabby-core'
 import type {
     ClipboardContent, DirectoryDownload, FileUpload, FileUploadOptions, MenuItemOptions, MessageBoxOptions, MessageBoxResult,
 } from 'tabby-core'
 
-import { MessageBoxModal } from './components/messageBoxModal.component'
 import { WEB_CONNECTOR, type WebConnector } from './connector'
 import { detectConfigPlatform } from './services/hostApp.service'
 
@@ -113,13 +112,8 @@ export class WebPlatformService extends PlatformService {
     }
 
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {
-        const modal = this.modals.open(MessageBoxModal, { options }, { backdrop: 'static' })
-        try {
-            const response = await modal.result as number
-            return { response }
-        } catch {
-            return { response: options.cancelId ?? 1 }
-        }
+        const { message, detail, buttons, defaultId, cancelId } = options
+        return { response: (await showConfirmModal(this.modals, { message, detail, buttons, defaultId, cancelId })).response }
     }
 
     quit (): void {

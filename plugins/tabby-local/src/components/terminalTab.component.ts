@@ -105,6 +105,10 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
     }
 
     async canClose (): Promise<TabCloseResult> {
+        // On Windows the shell nearly always has children, so this asked on every close
+        if (!this.config.store.appearance.confirmTabClose) {
+            return true
+        }
         const children = await this.session?.getChildProcesses()
         if (!children?.length) {
             return true

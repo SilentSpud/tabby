@@ -6,7 +6,8 @@
  */
 import {
     Backend, BackendNotSupportedError, ConsoleLogger, DockingService, HostAppService, HostWindowService, Injectable,
-    Injector, LogService, Logger, Platform, PlatformService, UpdaterService, definePlugin, corePlugin, showContextMenu,
+    Injector, LogService, Logger, ModalService, Platform, PlatformService, UpdaterService, definePlugin, corePlugin, showContextMenu,
+    showConfirmModal,
 } from 'tabby-core'
 import type {
     AppInfo, ClipboardContent, ConfigAPI, DirectoryDownload, DirectoryUpload, FileDownload, FileUpload, FsAPI, KeychainAPI,
@@ -108,6 +109,10 @@ class BrowserBackend extends Backend {
 
 @Injectable()
 class BrowserPlatformService extends PlatformService {
+    constructor (private modals: ModalService) {
+        super()
+    }
+
     async readClipboard (): Promise<string> {
         return navigator.clipboard?.readText() ?? ''
     }
@@ -153,8 +158,8 @@ class BrowserPlatformService extends PlatformService {
     }
 
     async showMessageBox (options: MessageBoxOptions): Promise<MessageBoxResult> {
-        const ok = options.buttons.length < 2 || window.confirm(`${options.message}\n\n${options.detail ?? ''}`)
-        return { response: ok ? 0 : options.cancelId ?? 1 }
+        const { message, detail, buttons, defaultId, cancelId } = options
+        return { response: (await showConfirmModal(this.modals, { message, detail, buttons, defaultId, cancelId })).response }
     }
 
     async pickDirectory (): Promise<string|null> { return null }

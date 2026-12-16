@@ -25,7 +25,6 @@ import { SettingsTabProvider } from 'tabby-settings'
 export { WebBackend, WebPlatformService, WebHostApp, WebHostWindow, ConsoleLogService, NullUpdaterService, WebConfigProvider }
 export { HTMLFileDownload } from './platform'
 export { detectConfigPlatform } from './services/hostApp.service'
-export { MessageBoxModal } from './components/messageBoxModal.component'
 export { showContextMenu, closeContextMenu } from 'tabby-core'
 export * from './connector'
 export { CHOOSE_PORT_PATH, WebSerialAPI, WebSerialStream, webSerial } from './serial'

@@ -54,7 +54,7 @@ registers the global hotkey and docks.
 
 Behaviour changes:
 
-- **Message boxes:** plugin-dialog has at most three buttons. The default button and the cancel button are always kept; extra buttons are dropped.
+- **Message boxes:** drawn in-app (`showConfirmModal`) rather than by plugin-dialog, which took at most three buttons.
 - **Log file:** `<dataDir|configDir>/log.txt`, appended through the Backend once a second. It starts over above 5 MiB instead of rotating.
 - **Window controls colour:** Electron's WCO colour does not apply. Tabby draws its own controls (`supportsWindowControls = true`).
 - **Vibrancy:** uses `setEffects`. macOS gets `UnderWindowBackground`; on Windows `fluent` maps to Acrylic and `blur` to Blur.
