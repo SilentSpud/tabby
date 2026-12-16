@@ -11,6 +11,7 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         {
             id: 'paste',
             name: this.translate.instant('Paste from clipboard'),
+            repeat: true,
         },
         {
             id: 'select-all',
@@ -19,30 +20,37 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         {
             id: 'home',
             name: this.translate.instant('Beginning of the line'),
+            repeat: true,
         },
         {
             id: 'end',
             name: this.translate.instant('End of the line'),
+            repeat: true,
         },
         {
             id: 'previous-word',
             name: this.translate.instant('Jump to previous word'),
+            repeat: true,
         },
         {
             id: 'next-word',
             name: this.translate.instant('Jump to next word'),
+            repeat: true,
         },
         {
             id: 'delete-previous-word',
             name: this.translate.instant('Delete previous word'),
+            repeat: true,
         },
         {
             id: 'delete-line',
             name: this.translate.instant('Delete entire line'),
+            repeat: true,
         },
         {
             id: 'delete-next-word',
             name: this.translate.instant('Delete next word'),
+            repeat: true,
         },
         {
             id: 'clear',
@@ -51,10 +59,12 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         {
             id: 'zoom-in',
             name: this.translate.instant('Zoom in'),
+            repeat: true,
         },
         {
             id: 'zoom-out',
             name: this.translate.instant('Zoom out'),
+            repeat: true,
         },
         {
             id: 'reset-zoom',
@@ -63,6 +73,7 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         {
             id: 'ctrl-c',
             name: this.translate.instant('Intelligent Ctrl-C (copy/abort)'),
+            repeat: true,
         },
         {
             id: 'copy-current-path',
@@ -87,18 +98,22 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         {
             id: 'scroll-page-up',
             name: this.translate.instant('Scroll terminal one page up'),
+            repeat: true,
         },
         {
             id: 'scroll-up',
             name: this.translate.instant('Scroll terminal one line up'),
+            repeat: true,
         },
         {
             id: 'scroll-down',
             name: this.translate.instant('Scroll terminal one line down'),
+            repeat: true,
         },
         {
             id: 'scroll-page-down',
             name: this.translate.instant('Scroll terminal one page down'),
+            repeat: true,
         },
         {
             id: 'scroll-to-bottom',
@@ -151,6 +166,7 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         {
             id: 'insert-new-line',
             name: this.translate.instant('Insert new line'),
+            repeat: true,
         },
     ]
 

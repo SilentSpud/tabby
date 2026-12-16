@@ -38,26 +38,32 @@ export class AppHotkeyProvider extends HotkeyProvider {
         {
             id: 'next-tab',
             name: this.translate.instant('Next tab'),
+            repeat: true,
         },
         {
             id: 'previous-tab',
             name: this.translate.instant('Previous tab'),
+            repeat: true,
         },
         {
             id: 'next-mru-tab',
             name: this.translate.instant('Next tab (MRU order)'),
+            repeat: true,
         },
         {
             id: 'previous-mru-tab',
             name: this.translate.instant('Previous tab (MRU order)'),
+            repeat: true,
         },
         {
             id: 'move-tab-left',
             name: this.translate.instant('Move tab to the left'),
+            repeat: true,
         },
         {
             id: 'move-tab-right',
             name: this.translate.instant('Move tab to the right'),
+            repeat: true,
         },
         {
             id: 'rearrange-panes',
@@ -186,26 +192,32 @@ export class AppHotkeyProvider extends HotkeyProvider {
         {
             id: 'pane-nav-up',
             name: this.translate.instant('Focus the pane above'),
+            repeat: true,
         },
         {
             id: 'pane-nav-down',
             name: this.translate.instant('Focus the pane below'),
+            repeat: true,
         },
         {
             id: 'pane-nav-left',
             name: this.translate.instant('Focus the pane on the left'),
+            repeat: true,
         },
         {
             id: 'pane-nav-right',
             name: this.translate.instant('Focus the pane on the right'),
+            repeat: true,
         },
         {
             id: 'pane-nav-previous',
             name: this.translate.instant('Focus previous pane'),
+            repeat: true,
         },
         {
             id: 'pane-nav-next',
             name: this.translate.instant('Focus next pane'),
+            repeat: true,
         },
         {
             id: 'pane-nav-1',
@@ -254,18 +266,22 @@ export class AppHotkeyProvider extends HotkeyProvider {
         {
             id: 'pane-increase-vertical',
             name: this.translate.instant('Increase vertical split size'),
+            repeat: true,
         },
         {
             id: 'pane-decrease-vertical',
             name: this.translate.instant('Decrease vertical split size'),
+            repeat: true,
         },
         {
             id: 'pane-increase-horizontal',
             name: this.translate.instant('Increase horizontal split size'),
+            repeat: true,
         },
         {
             id: 'pane-decrease-horizontal',
             name: this.translate.instant('Decrease horizontal split size'),
+            repeat: true,
         },
     ]
 

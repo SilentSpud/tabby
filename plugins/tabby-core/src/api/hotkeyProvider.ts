@@ -1,6 +1,8 @@
 export interface HotkeyDescription {
     id: string
     name: string
+    /** Fire again on the keyboard's auto-repeat while held (scrolling, tab switching); off by default */
+    repeat?: boolean
 }
 
 export interface Hotkey {

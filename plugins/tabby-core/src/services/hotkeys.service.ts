@@ -178,6 +178,7 @@ export class HotkeysService {
             this.lastWheelTimestamp = nativeEvent.timeStamp
         }
 
+        const isRepeat = eventName === 'keydown' && (nativeEvent as KeyboardEvent).repeat
         if (eventName === 'keydown') {
             this.addPressedKey(keyName, eventData)
             this.recognitionPhase = true
@@ -229,8 +230,12 @@ export class HotkeysService {
         const matched = this.matchActiveHotkey()
         {
             if (matched) {
+                // Holding a toggle's keys would otherwise flip it with every auto-repeat
+                const repeatBlocked = isRepeat && !this.getHotkeyDescription(matched)?.repeat
                 // A damped wheel event is still the hotkey's, it just doesn't fire it
-                if (this.recognitionPhase && wheelStep) {
+                if (repeatBlocked) {
+                    this.recognitionPhase = false
+                } else if (this.recognitionPhase && wheelStep) {
                     this.emitHotkeyOn(matched)
                     if (eventName === 'wheel' || eventName === 'mouseup' || eventName === 'auxclick') {
                         this.emitHotkeyOff(matched)

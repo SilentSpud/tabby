@@ -8,7 +8,7 @@ import { flush } from 'solid-js'
 import { lastValueFrom } from 'rxjs'
 import {
     APP_ROOT_SLOT, AppChromeService, AppService, AppShell, BaseTabComponent, Command, CommandLocation, CommandPaletteService, CommandProvider, CommandService,
-    ConfigService, HostAppService, HostWindowService, Injectable, Injector, ModalService, Platform, PlatformService, SelectorService,
+    ConfigService, HostAppService, HostWindowService, HotkeysService, Injectable, Injector, ModalService, Platform, PlatformService, SelectorService,
     SplitTabComponent, TabsService, bootstrapPlugins, definePlugin, type PluginDefinition, type TabViewProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from './boot/boot'
@@ -641,5 +641,34 @@ describe('Command palette', () => {
         await settle(10)
         expect(document.querySelector('.command-palette')).toBeNull()
         expect(document.activeElement).toBe(textarea)
+    })
+})
+
+describe('Hotkeys', () => {
+    it('fire once while held, unless they repeat', async () => {
+        const { injector } = await boot('enableWelcomeTab: false\nhotkeys:\n  next-tab: [F8]\n', [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const hotkeys = injector.get(HotkeysService)
+        const fired: string[] = []
+        hotkeys.unfilteredHotkey$.subscribe(id => fired.push(id))
+        let time = 1000
+        // The service skips an event with the same timestamp as the last one
+        const push = (type: 'keydown'|'keyup', init: KeyboardEventInit) => {
+            const event = new KeyboardEvent(type, init)
+            Object.defineProperty(event, 'timeStamp', { value: time++ })
+            hotkeys.pushKeyEvent(type, event)
+        }
+        const hold = (key: string, mods: KeyboardEventInit, repeats: number) => {
+            for (let i = 0; i <= repeats; i++) {
+                push('keydown', { key, code: key, ...mods, repeat: i > 0 })
+            }
+            push('keyup', { key, code: key, ...mods })
+        }
+
+        hold('F11', {}, 3)
+        expect(fired).toEqual(['toggle-fullscreen'])
+
+        fired.length = 0
+        hold('F8', {}, 2)
+        expect(fired).toEqual(['next-tab', 'next-tab', 'next-tab'])
     })
 })

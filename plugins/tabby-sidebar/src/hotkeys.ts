@@ -87,6 +87,7 @@ export class SidebarPlusHotkeyProvider extends HotkeyProvider {
         return [{
             id: INSERT_NEWLINE_HOTKEY,
             name: INSERT_NEWLINE_HOTKEY_NAME,
+            repeat: true,
         }, {
             id: FOCUS_FILTER_HOTKEY,
             name: FOCUS_FILTER_HOTKEY_NAME,
