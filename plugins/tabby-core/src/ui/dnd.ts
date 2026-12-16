@@ -146,10 +146,13 @@ export function dropList<T = any, L = unknown> (options: DropListOptions<T, L>):
     }
 }
 
+/** Presses an inner draggable took: the event still bubbles to the outer ones (a folder around a profile) */
+const claimedPresses = new WeakSet<Event>()
+
 export function draggable<T> (options: DraggableOptions<T>): (el: HTMLElement) => void {
     let element: HTMLElement | undefined
     const onPointerDown = (event: PointerEvent) => {
-        if (!element || event.button !== 0 || options.disabled?.() || dragStateSignal()) {
+        if (!element || event.button !== 0 || claimedPresses.has(event) || options.disabled?.() || dragStateSignal()) {
             return
         }
         if (options.handle) {
@@ -158,6 +161,7 @@ export function draggable<T> (options: DraggableOptions<T>): (el: HTMLElement) =
                 return
             }
         }
+        claimedPresses.add(event)
         startPending(element, options, event)
     }
     onCleanup(() => {

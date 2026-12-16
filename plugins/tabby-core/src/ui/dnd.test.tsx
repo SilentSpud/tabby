@@ -198,6 +198,19 @@ describe('connected lists and drop zones', () => {
         expect(state.groups.home).toEqual(['local', 'ssh-1'])
     })
 
+    it('drags the innermost draggable, not the one around it', () => {
+        const dragged: string[] = []
+        mounted = mount(() =>
+            <div class='folder' ref={draggable({ data: 'folder', onDragStart: () => dragged.push('folder') })}>
+                <div class='profile' ref={draggable({ data: 'profile', onDragStart: () => dragged.push('profile') })}>profile</div>
+            </div>,
+        )
+        drag(document.querySelector<HTMLElement>('.profile')!, [[10, 10], [10, 40]])
+        expect(dragged).toEqual(['profile'])
+        expect(dragState()?.data).toBe('profile')
+        drop(10, 40)
+    })
+
     it('drop zones (sortable: false) receive a draggable from outside any list via its group', () => {
         const dropped = vi.fn()
         mounted = mount(() => <>
