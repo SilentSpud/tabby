@@ -9,7 +9,6 @@ export interface SFTPPanelProps {
     session?: SSHSession
     /** Initial directory */
     path?: string
-    cwdDetectionAvailable?: boolean
     onPathChange?: (path: string) => void
     onClosed?: () => void
     /** Use this instance instead of creating one */
@@ -33,7 +32,6 @@ export function SFTPPanel (props: SFTPPanelProps) {
         const p = injector.instantiate(props.panelType ?? SFTPPanelComponent)
         p.session = props.session!
         p.path = props.path ?? '/'
-        p.cwdDetectionAvailable = props.cwdDetectionAvailable ?? false
         p.ngOnInit().catch(e => console.error('SFTP panel failed to open:', e))
         return p
     })

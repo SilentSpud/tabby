@@ -23,6 +23,3 @@ export class SSHConfigProvider extends ConfigProvider {
 
     platformDefaults = { }
 }
-
-/** Shell snippets that report the working directory (docs/cwd-detection.md) */
-export const CWD_DETECTION_HELP_URL = 'https://github.com/SilentSpud/tabby/blob/master/docs/cwd-detection.md'

@@ -4,7 +4,6 @@ import { Alert, Button, Input, InputGroup, List, LocaleService, autofocus, listI
 import timesIcon from '../../../tabby-core/src/icons/times.svg?raw'
 import type { SFTPPanelComponent } from './sftpPanel.component'
 import './sftpPanel.component.css'
-import { CWD_DETECTION_HELP_URL } from '../config'
 
 export interface SFTPPanelViewProps {
     panel: SFTPPanelComponent
@@ -106,21 +105,6 @@ export function SFTPPanelView (props: SFTPPanelViewProps) {
             startUpload: e => panel.platform.startUploadFromDragEvent(e, true),
             onTransfer: upload => panel.uploadOneFolder(upload),
         })}>
-            <Show when={panel.shouldShowCWDTip && !panel.cwdDetectionAvailable}>
-                <Alert variant='info' class='sftp-cwd-tip tw:cursor-pointer' onClick={() => panel.platform.openExternal(CWD_DETECTION_HELP_URL)}>
-                    <div class='tw:me-auto'>
-                        <strong>{t('Working directory detection')}</strong>
-                        <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>
-                    </div>
-                    <Button variant='ghost' size='icon-sm' aria-label={t('Close')} onClick={e => {
-                        e.stopPropagation()
-                        panel.dismissCWDTip()
-                    }}>
-                        <i class='nf nf-fa-xmark' />
-                    </Button>
-                </Alert>
-            </Show>
-
             <Show when={panel.connectionError !== null}>
                 <Alert variant='destructive' class='sftp-connection-error tw:flex-col tw:items-start tw:gap-0'>
                     <strong>{t('Could not open SFTP')}</strong>

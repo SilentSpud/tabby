@@ -30,7 +30,7 @@ export interface PathSegment {
  * narrow with `instanceof`, use `SFTPPanelComponent['sftp']` as a type, and
  * receive it as `context.sftpPanel` in SFTP item commands.
  *
- * Inputs (`session`, `path`, `cwdDetectionAvailable`) are plain fields set
+ * Inputs (`session`, `path`) are plain fields set
  * before `ngOnInit()`. Outputs are `EventEmitter`s (`closed`, `pathChange`).
  * Fields the view shows are reactive (getters backed by a [[Version]]).
  */
@@ -40,8 +40,6 @@ export class SFTPPanelComponent {
 
     /** Input: the SSH connection to browse */
     session: SSHSession
-    /** Input: show the "working directory detection" tip only when unavailable */
-    cwdDetectionAvailable = false
     readonly closed = new EventEmitter<void>()
     readonly pathChange = new EventEmitter<string>()
 
@@ -424,16 +422,6 @@ export class SFTPPanelComponent {
     async showContextMenu (item: SFTPFile, event: MouseEvent): Promise<void> {
         event.preventDefault()
         this.platform.popupContextMenu(await this.buildContextMenu(item), event)
-    }
-
-    get shouldShowCWDTip (): boolean {
-        this.changed.track()
-        return !window.localStorage.sshCWDTipDismissed
-    }
-
-    dismissCWDTip (): void {
-        window.localStorage.sshCWDTipDismissed = 'true'
-        this.changed.bump()
     }
 
     editPath (): void {

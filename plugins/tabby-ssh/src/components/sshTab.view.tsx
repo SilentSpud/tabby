@@ -1,5 +1,5 @@
 import { Show } from 'solid-js'
-import { Button, Dropdown, HostAppService, buttonVariants, autofocus, Platform, PlatformService, useService, useTranslate, type TabViewProps } from 'tabby-core'
+import { Button, HostAppService, autofocus, Platform, useService, useTranslate, type TabViewProps } from 'tabby-core'
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SSHTabComponent } from './sshTab.component'
 import type { SSHShellSession } from '../session/shell'
@@ -7,13 +7,11 @@ import type { SSHMoshSession } from '../session/moshSession'
 import { SFTPPanel } from './sftpPanelHost'
 import { KeyboardInteractiveAuthPanel } from './keyboardInteractiveAuthPanel.component'
 import './sshTab.component.css'
-import { CWD_DETECTION_HELP_URL } from '../config'
 
 /** View of [[SSHTabComponent]]: the terminal, its toolbar, the SFTP panel and the keyboard-interactive panel */
 export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
     const t = useTranslate()
     const hostApp = useService(HostAppService)
-    const platform = useService(PlatformService)
     const tab = props.tab
     const session = () => tab.liveSession as SSHShellSession|SSHMoshSession|null
     const isOpen = () => !!session()?.open
@@ -27,25 +25,6 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
             <strong class='tw:me-auto' style={{ 'user-select': 'text', cursor: 'text' }} onClick={e => e.stopPropagation()}>
                 {options().user}@{options().host}:{options().port}
             </strong>
-
-            <Show when={session() && !session()!.supportsWorkingDirectory() && !tab.usesMosh}>
-                <div class='tw:me-2'>
-                    <Dropdown placement='bottom-end'>
-                        <Dropdown.Toggle class={buttonVariants({ variant: 'link', size: 'sm' })}>
-                            <i class='nf nf-fa-lightbulb_o tw:text-primary' />
-                        </Dropdown.Toggle>
-                        <Dropdown.Menu>
-                            <Dropdown.Item onSelect={() => platform.openExternal(CWD_DETECTION_HELP_URL)}>
-                                <div class='tw:me-auto'>
-                                    <strong>{t('Working directory detection')}</strong>
-                                    <div>{t('Learn how to allow Tabby to detect remote shell\'s working directory.')}</div>
-                                </div>
-                                <i class='nf nf-fa-arrow_right tw:ms-6' />
-                            </Dropdown.Item>
-                        </Dropdown.Menu>
-                    </Dropdown>
-                </div>
-            </Show>
 
             <Button variant='link' size='sm' class='tw:me-2' onClick={() => tab.reconnect()}>
                 <i class='nf nf-fa-arrow_rotate_right' />
@@ -73,7 +52,6 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                     class='tw:h-full'
                     session={tab.sshSession!}
                     path={tab.sftpPath}
-                    cwdDetectionAvailable={session()?.supportsWorkingDirectory() ?? false}
                     onPathChange={path => { tab.sftpPath = path }}
                     onClosed={() => { tab.sftpPanelVisible = false }}
                 />
