@@ -10,6 +10,7 @@ import { Terminal, ITheme, IWindowsPty } from '@xterm/xterm'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { installKeyboardHandling } from './xtermKeyboard'
+import { trackWin32InputMode } from './win32InputMode'
 import { XtermClipboard } from './xtermClipboard'
 import { WebglRenderer } from './webglRenderer'
 import { XtermAddons } from './xtermAddons'
@@ -228,6 +229,9 @@ export class XTermFrontend extends Frontend {
         }
     }
 
+    /** Outlives `xterm`: an unloaded tab's replacement only sees the output sent while unloaded */
+    private win32InputMode = false
+
     /** Creates `xterm` with its addons and handlers, at the start and when an unloaded tab loads again */
     private createTerminal (cols?: number, rows?: number): void {
         this.xterm = new Terminal(initialXtermOptions(cols, rows, this.windowsPty()))
@@ -238,7 +242,12 @@ export class XTermFrontend extends Frontend {
             hotkeys: this.hotkeysService,
             altArrowIsMeta: () => this.configService.store.terminal.altArrowIsMeta,
             isAlternateScreenActive: () => this.isAlternateScreenActive(),
+            win32InputMode: () => this.win32InputMode,
             input: data => this.input.next(data),
+        })
+
+        trackWin32InputMode(this.xterm, enabled => {
+            this.win32InputMode = enabled
         })
 
         this.xterm.onBinary(data => {
