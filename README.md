@@ -26,6 +26,8 @@
 Packages: Windows installer (`tabby-<version>-setup-<arch>.exe`) and portable zip, macOS `.dmg`
 (Intel and Apple Silicon), Linux `.deb`, `.rpm` and AppImage (x64 and arm64), and a Flatpak (x64;
 see [build/flatpak](build/flatpak/README.md)).
+Each AppImage carries update information and has a `.zsync` beside it, so AppImageUpdate and AppImage
+managers can update it by downloading only the changed blocks; Tabby's own updater works for it too.
 
 Requirements: Windows 10 or later with the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
 (preinstalled on Windows 11; the installer fetches it if missing), macOS 10.15 or later, Linux with
