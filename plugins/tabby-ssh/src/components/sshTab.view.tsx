@@ -1,4 +1,4 @@
-import { Show } from 'solid-js'
+import { Show, createSignal } from 'solid-js'
 import { Button, Drawer, DrawerContent, HostAppService, autofocus, Platform, useService, useTranslate, type TabViewProps } from 'tabby-core'
 import { BaseTerminalTabView, TerminalToolbar } from 'tabby-terminal'
 import type { SSHTabComponent } from './sshTab.component'
@@ -16,8 +16,9 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
     const session = () => tab.liveSession as SSHShellSession|SSHMoshSession|null
     const isOpen = () => !!session()?.open
     const options = () => tab.profile.options
+    const [root, setRoot] = createSignal<HTMLDivElement>()
 
-    return <BaseTerminalTabView tab={tab} class='ssh-tab'>
+    return <BaseTerminalTabView tab={tab} class='ssh-tab' ref={setRoot}>
         <TerminalToolbar tab={tab}>
             <Show when={isOpen()} fallback={<i class='nf nf-xs nf-fa-circle tw:me-2 tw:text-destructive' />}>
                 <i class='nf nf-xs nf-fa-circle tw:me-2 tw:text-success' />
@@ -46,7 +47,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
             </Show>
         </TerminalToolbar>
 
-        <Drawer open={!!(tab.sftpPanelVisible && tab.sshSession)} onOpenChange={open => { tab.sftpPanelVisible = open }}>
+        <Drawer within={root()} open={!!(tab.sftpPanelVisible && tab.sshSession)} onOpenChange={open => { tab.sftpPanelVisible = open }}>
             <DrawerContent class='sftp-drawer tw:h-[min(36rem,70vh)] tw:bg-[var(--theme-dark)]' aria-label='SFTP' onClick={e => e.stopPropagation()}>
                 <Show when={tab.sshSession}>{session => <SFTPPanel
                     class='tw:min-h-0 tw:grow'

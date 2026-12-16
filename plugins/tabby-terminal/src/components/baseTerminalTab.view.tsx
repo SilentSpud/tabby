@@ -14,6 +14,7 @@ export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any
      * `BaseTerminalTabComponent.template`.
      */
     children?: JSX.Element
+    ref?: (element: HTMLDivElement) => void
 }
 
 /**
@@ -21,9 +22,9 @@ export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any
  *
  * ```tsx
  * export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
- *     return <BaseTerminalTabView tab={props.tab} class='ssh-tab'>
+ *     return <BaseTerminalTabView tab={props.tab} class='ssh-tab' ref={setRoot}>
  *         <TerminalToolbar tab={props.tab}>…</TerminalToolbar>
- *         <Drawer open={props.tab.sftpPanelVisible} …><DrawerContent><SFTPPanel … /></DrawerContent></Drawer>
+ *         <Drawer within={root()} open={props.tab.sftpPanelVisible} …><DrawerContent><SFTPPanel … /></DrawerContent></Drawer>
  *     </BaseTerminalTabView>
  * }
  * ```
@@ -42,6 +43,7 @@ export function BaseTerminalTabView<T extends BaseTerminalTabComponent<any>> (pr
     })
 
     return <div
+        ref={props.ref}
         class={['terminal-tab', props.class, {
             'toolbar-enabled': tab.enableToolbar,
             'toolbar-pinned': tab.pinToolbar,

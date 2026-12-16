@@ -1,15 +1,45 @@
-import { omit } from 'solid-js'
+import { createEffect, omit } from 'solid-js'
 import type { ComponentProps, JSX } from '@solidjs/web'
 import * as DrawerPrimitive from '@ui-sdk/solid/drawer'
 import { useTranslate } from '../i18n'
 import { cn } from './utils'
+import './drawer.css'
 
 export { createDrawerController } from '@ui-sdk/solid/drawer'
 export type { DrawerController } from '@ui-sdk/solid/drawer'
 
+export type DrawerProps = ComponentProps<typeof DrawerPrimitive.Drawer> & {
+    /** Covers only this element, its backdrop included, instead of the whole window */
+    within?: HTMLElement
+}
+
 /** SolidUI's Drawer: a sheet that slides in from an edge (`side`, the bottom by default) and can be swiped away */
-export const Drawer = DrawerPrimitive.Drawer
-export type DrawerProps = ComponentProps<typeof DrawerPrimitive.Drawer>
+export function Drawer (props: DrawerProps): JSX.Element {
+    const rest = omit(props, 'within')
+    // The sheet sits in the top layer at `position: fixed`, so it is confined by pinning its inset to the element's box
+    createEffect(() => props.within, element => {
+        if (!element) {
+            return
+        }
+        const update = () => {
+            const box = element.getBoundingClientRect()
+            const view = element.ownerDocument.documentElement
+            element.style.setProperty('--tabby-drawer-inset', `${box.top}px ${view.clientWidth - box.right}px ${view.clientHeight - box.bottom}px ${box.left}px`)
+        }
+        update()
+        element.classList.add('tabby-drawer-within')
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+        observer?.observe(element)
+        window.addEventListener('resize', update)
+        return () => {
+            observer?.disconnect()
+            window.removeEventListener('resize', update)
+            element.classList.remove('tabby-drawer-within')
+            element.style.removeProperty('--tabby-drawer-inset')
+        }
+    })
+    return <DrawerPrimitive.Drawer {...rest} container={props.within ?? props.container} />
+}
 
 export type DrawerTriggerProps = Omit<ComponentProps<typeof DrawerPrimitive.DrawerTrigger>, 'class'> & { class?: string }
 

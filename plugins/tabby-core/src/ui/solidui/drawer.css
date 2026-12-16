@@ -1,0 +1,4 @@
+/* Beats the inline `inset: 0` the sheet driver gives the viewport */
+.tabby-drawer-within :is(.tabby-drawer-backdrop, :has(> .tabby-drawer)) {
+    inset: var(--tabby-drawer-inset) !important;
+}
