@@ -38,16 +38,92 @@
     flex: none;
     flex-direction: column;
     align-items: center;
-    width: 1.75rem;
+    width: 3rem;
+    min-height: 0;
     gap: 0.25rem;
     padding-top: 0.5rem;
     border-inline-end: 1px solid var(--theme-bg-more, rgba(127, 127, 127, 0.2));
 }
 
+.sidebar-plus-rail-profiles {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    min-height: 0;
+    padding: 0.25rem 0 0.5rem;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-top: 1px solid var(--theme-bg-more, rgba(127, 127, 127, 0.2));
+}
+
+.sidebar-plus-rail-profile {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.375rem;
+
+    /* A sized box: an SVG icon has no width of its own and would collapse */
+    .profile-icon {
+        justify-content: center;
+        width: 1.5rem;
+        max-width: none;
+        height: 1.5rem;
+        font-size: 1.375rem;
+    }
+
+    &:hover, &:focus-visible {
+        background: var(--theme-bg-more, rgba(127, 127, 127, 0.2));
+    }
+}
+
+/* A profile without an icon shows its first letter */
+.sidebar-plus-rail-initial {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.sidebar-plus-rail-status {
+    position: absolute;
+    right: 0.25rem;
+    bottom: 0.25rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--theme-bg-more-2);
+
+    &.status-dot-connected {
+        background-color: #3fb950;
+    }
+
+    &.status-dot-error {
+        background-color: #e5534b;
+    }
+}
+
+/* The whole tree over the tabs while the rail is hovered; placed from the rail's box */
+.sidebar-plus-tree-host.sidebar-plus-peek {
+    position: fixed;
+    z-index: 1000;
+    box-shadow: 0.5rem 0 1.5rem rgba(0, 0, 0, 0.35);
+
+    .grabber {
+        display: none;
+    }
+}
+
 .sidebar-plus-rail-button {
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 0.25rem;
+    width: 2.25rem;
+    height: 2rem;
+    border-radius: 0.375rem;
+    font-size: 1.125rem;
     text-align: center;
     opacity: 0.7;
 

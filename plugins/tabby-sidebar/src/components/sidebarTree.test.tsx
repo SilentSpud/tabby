@@ -306,6 +306,38 @@ describe('collapsing', () => {
         expect(rail()).toBeNull()
     })
 
+    it('lists the profiles on the strip, launches one on a click and shows the tree while hovered', async () => {
+        const { profiles, ctrl } = setup()
+        await ready()
+        ctrl().layout.setMode('collapsed')
+        await ready()
+        const host = () => document.querySelector<HTMLElement>('.sidebar-plus-tree-host')!
+        const rail = document.querySelector<HTMLElement>('.sidebar-plus-rail')!
+        const icon = rail.querySelector<HTMLButtonElement>('.sidebar-plus-rail-profile[data-profile-id="p-db"]')!
+        expect(icon.title).toBe('db-1')
+        icon.click()
+        await ready()
+        expect((profiles.launchProfile.mock.calls[0] as any[])[0]).toMatchObject({ id: 'p-db' })
+
+        const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+        rail.dispatchEvent(new MouseEvent('mouseenter'))
+        await wait(200)
+        await ready()
+        expect(host().hidden).toBe(false)
+        expect(host().classList.contains('sidebar-plus-peek')).toBe(true)
+        // Moving from the strip onto the tree keeps it
+        rail.dispatchEvent(new MouseEvent('mouseleave'))
+        host().dispatchEvent(new MouseEvent('mouseenter'))
+        await wait(400)
+        await ready()
+        expect(host().hidden).toBe(false)
+        host().dispatchEvent(new MouseEvent('mouseleave'))
+        await wait(400)
+        await ready()
+        expect(host().hidden).toBe(true)
+        expect(window.localStorage.sidebarPlusMode).toBe('collapsed')
+    })
+
     it('hides entirely from the strip, and the hotkey brings it back', async () => {
         const { ctrl } = setup()
         await ready()

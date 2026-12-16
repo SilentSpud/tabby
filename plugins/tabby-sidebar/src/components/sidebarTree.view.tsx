@@ -1,4 +1,4 @@
-import { createEffect, For, Match, onCleanup, Show, Switch, untrack } from 'solid-js'
+import { createEffect, createSignal, For, Match, onCleanup, Show, Switch, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     AppChromeService, Badge, Button, Collapsible, CollapsibleChevron, CollapsibleContent, CollapsibleTrigger, ConfirmDialog,
@@ -24,6 +24,10 @@ type Group = PartialProfileGroup<ProfileGroup> & { collapsed?: boolean, children
 /** Drag groups of tabby-core's dnd: folders exchange with folders, profiles with profile lists (cdkDropListConnectedTo). */
 const GROUPS_DND = 'sidebar-plus-groups'
 const PROFILES_DND = 'sidebar-plus-profiles'
+
+/** Hover delays of the collapsed rail: a pointer passing by opens nothing, a short slip outside closes nothing */
+const PEEK_OPEN_MS = 150
+const PEEK_CLOSE_MS = 300
 
 /** Field height of the filter row and the popups, level with their `sm` buttons */
 const SMALL_FIELD = 'tw:h-7 tw:px-2'
@@ -546,19 +550,76 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
         }
     }
 
+    // Collapsed: the rail lists every profile as a large icon, and hovering it shows the whole tree over the tabs
+    const railProfiles = () => {
+        const seen = new Set<string>()
+        return allGroups().flatMap(g => g.profiles ?? []).filter(p => p.id && !seen.has(p.id) && seen.add(p.id))
+    }
+    let rail: HTMLDivElement|undefined
+    const [peek, setPeek] = createSignal<{ top: number, left: number, height: number }|null>(null)
+    let peekTimer: ReturnType<typeof setTimeout>|undefined
+    const schedulePeek = (open: boolean) => {
+        clearTimeout(peekTimer)
+        peekTimer = setTimeout(() => {
+            if (!open) {
+                // A menu or dialog opened from the tree sits outside it: leaving for it keeps the tree
+                if (document.querySelector('[role="menu"], [role="dialog"]')) {
+                    schedulePeek(false)
+                } else {
+                    setPeek(null)
+                }
+            } else if (rail && ctrl.layout.collapsed) {
+                const box = rail.getBoundingClientRect()
+                setPeek({ top: box.top, left: box.right, height: box.height })
+            }
+        }, open ? PEEK_OPEN_MS : PEEK_CLOSE_MS)
+    }
+    onCleanup(() => clearTimeout(peekTimer))
+    createEffect(() => ctrl.layout.collapsed, collapsed => {
+        if (!collapsed) {
+            clearTimeout(peekTimer)
+            setPeek(null)
+        }
+    })
+
     const collapseButton = () => <Button variant='ghost' size='sm' class='filter-bar-toggle sidebar-plus-collapse' onClick={() => ctrl.layout.setMode('collapsed')} title={t('Collapse the sidebar')} aria-label={t('Collapse the sidebar')}>
         <div class='nf nf-fw nf-fa-angles_left' />
     </Button>
 
     return <>
     <Show when={ctrl.layout.collapsed}>
-        <div class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.settings.macInset }]}>
+        <div
+            ref={el => { rail = el }}
+            class={['sidebar-plus-rail', { 'sidebar-plus-mac-inset': ctrl.settings.macInset }]}
+            onMouseEnter={() => schedulePeek(true)}
+            onMouseLeave={() => schedulePeek(false)}
+        >
             <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-expand' onClick={() => ctrl.layout.setMode('shown')} title={t('Expand the sidebar')} aria-label={t('Expand the sidebar')}>
                 <div class='nf nf-fw nf-fa-angles_right' />
             </button>
             <button type='button' class='sidebar-plus-plain sidebar-plus-rail-button sidebar-plus-rail-hide' onClick={() => ctrl.layout.setMode('hidden')} title={t('Hide the sidebar')} aria-label={t('Hide the sidebar')}>
                 <div class='nf nf-fw nf-fa-eye_slash' />
             </button>
+            <div class='sidebar-plus-rail-profiles'>
+                <For each={railProfiles()}>{profile =>
+                    <button
+                        type='button'
+                        class='sidebar-plus-plain sidebar-plus-rail-profile'
+                        data-profile-id={profile.id}
+                        title={profile.name}
+                        aria-label={profile.name}
+                        onClick={() => void ctrl.launchProfile(profile)}
+                        onContextMenu={e => act.openProfileMenu(ctrl, e, profile)}
+                    >
+                        <Show when={profile.icon} fallback={<span class='sidebar-plus-rail-initial' style={{ color: profile.color ?? undefined }}>{[...profile.name?.trim() ?? ''][0]?.toUpperCase() ?? '?'}</span>}>
+                            <ProfileIcon icon={profile.icon} color={profile.color} />
+                        </Show>
+                        <Show when={ctrl.sessions.statusOf(profile)}>{status =>
+                            <span class={['status-dot sidebar-plus-rail-status', { 'status-dot-connected': status() === 'connected', 'status-dot-error': status() === 'error' }]} />
+                        }</Show>
+                    </button>
+                }</For>
+            </div>
         </div>
     </Show>
     <div
@@ -567,9 +628,17 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
             'sidebar-plus-wrap-names': ctrl.settings.wrapNames,
             'sidebar-plus-wrap-unlimited': ctrl.settings.wrapNamesUnlimited,
             'sidebar-plus-mac-inset': ctrl.settings.macInset,
+            'sidebar-plus-peek': !!peek(),
         }]}
-        hidden={ctrl.layout.hidden ? true : undefined}
-        style={{ width: px(ctrl.layout.width()) }}
+        hidden={ctrl.layout.hidden && !peek() ? true : undefined}
+        style={peek() ? {
+            width: px(ctrl.layout.width()),
+            top: px(peek()!.top),
+            left: px(peek()!.left),
+            height: px(peek()!.height),
+        } : { width: px(ctrl.layout.width()) }}
+        onMouseEnter={() => peek() && schedulePeek(true)}
+        onMouseLeave={() => peek() && schedulePeek(false)}
     >
         <div class='tw:p-2 sidebar-plus-content tw:flex tw:flex-col'>
 
