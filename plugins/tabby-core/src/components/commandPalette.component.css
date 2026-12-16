@@ -1,12 +1,7 @@
-/* Modals render outside <app-root>, so vibrancy comes as a window class (CommandPaletteService) */
+/* Modals render outside <app-root>, so the palette's dialog is styled through its window class */
 .command-palette-window .tabby-modal-dialog {
     max-width: 640px;
     margin-top: 10vh;
-}
-
-.command-palette-window.vibrant .tabby-modal-content {
-    background: color-mix(in srgb, var(--theme-bg, var(--background)) 70%, transparent);
-    backdrop-filter: blur(16px);
 }
 
 .command-palette {

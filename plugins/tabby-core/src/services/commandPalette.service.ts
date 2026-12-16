@@ -69,9 +69,8 @@ export class CommandPaletteService {
             providerIds: this.profiles.getQuickConnectOffers().map(x => x.provider.id),
             initialQuery,
         }
-        const vibrant = !!this.config.store.appearance?.vibrancy
         const modal = this.modals.open<CommandPaletteProps, CommandPaletteResult>(CommandPalette, props, {
-            windowClass: vibrant ? 'command-palette-window vibrant' : 'command-palette-window',
+            windowClass: 'command-palette-window',
             backdropClass: 'command-palette-backdrop tw:bg-black/25',
         })
         this.current = modal
