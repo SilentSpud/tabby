@@ -26,20 +26,20 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                 {options().user}@{options().host}:{options().port}
             </strong>
 
-            <Button variant='link' size='sm' class='tw:me-2' onClick={() => tab.reconnect()}>
+            <Button variant='ghost' size='sm' class='tw:me-2' onClick={() => tab.reconnect()}>
                 <i class='nf nf-fa-arrow_rotate_right' />
                 <span>{t('Reconnect')}</span>
             </Button>
 
             <Show when={isOpen() && !tab.usesMosh}>
-                <Button variant='link' size='sm' class='ssh-open-sftp tw:me-2' onClick={() => tab.openSFTP()}>
+                <Button variant='ghost' size='sm' class='ssh-open-sftp tw:me-2' onClick={() => tab.openSFTP()}>
                     <i class='nf nf-fa-folder_open_o' />
                     <span>SFTP</span>
                 </Button>
             </Show>
 
             <Show when={isOpen() && hostApp.platform !== Platform.Web && !tab.usesMosh}>
-                <Button variant='link' size='sm' class='ssh-ports' onClick={() => tab.showPortForwarding()}>
+                <Button variant='ghost' size='sm' class='ssh-ports' onClick={() => tab.showPortForwarding()}>
                     <i class='nf nf-fa-plug' />
                     <span>{t('Ports')}</span>
                 </Button>

@@ -20,7 +20,7 @@ export interface ReconnectButtonProps {
 
 export function ReconnectButton (props: ReconnectButtonProps) {
     const t = useTranslate()
-    return <Button variant='link' size='sm' class={props.class} onClick={() => props.tab.reconnect()}>
+    return <Button variant='ghost' size='sm' class={props.class} onClick={() => props.tab.reconnect()}>
         <i class='nf nf-fa-arrow_rotate_right' />
         <span>{t('Reconnect')}</span>
     </Button>
