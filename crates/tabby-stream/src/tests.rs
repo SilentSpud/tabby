@@ -455,6 +455,74 @@ async fn hold_keeps_a_stream_that_ends_until_attached() {
     assert!(!registry.contains(id));
 }
 
+/// Records whether the stream was still registered when `closed` arrived
+#[derive(Clone)]
+struct ClosedProbe {
+    registry: StreamRegistry,
+    id: Arc<std::sync::Mutex<Option<u32>>>,
+    registered_at_close: Arc<std::sync::Mutex<Option<bool>>>,
+}
+
+impl ClosedProbe {
+    fn new(registry: &StreamRegistry) -> Self {
+        Self {
+            registry: registry.clone(),
+            id: Arc::default(),
+            registered_at_close: Arc::default(),
+        }
+    }
+
+    async fn registered_at_close(&self) -> bool {
+        let deadline = tokio::time::Instant::now() + T;
+        loop {
+            if let Some(v) = *self.registered_at_close.lock().unwrap() {
+                return v;
+            }
+            assert!(tokio::time::Instant::now() < deadline, "no closed event");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+}
+
+impl StreamSink for ClosedProbe {
+    fn send_data(&self, _: Vec<u8>) -> Result<(), String> {
+        Ok(())
+    }
+    fn send_event(&self, event: &StreamEvent) -> Result<(), String> {
+        if event.is_closed() {
+            let id = self
+                .id
+                .lock()
+                .unwrap()
+                .expect("id is set before the stream ends");
+            *self.registered_at_close.lock().unwrap() = Some(self.registry.contains(id));
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn closed_arrives_after_the_stream_left_the_registry() {
+    let registry = StreamRegistry::new();
+    let first = MemorySink::new();
+    let probe = ClosedProbe::new(&registry);
+    let id = open_echo(&registry, &first, StreamOptions::default());
+    *probe.id.lock().unwrap() = Some(id);
+    registry.attach(id, Arc::new(probe.clone())).unwrap();
+    registry.close(id).unwrap();
+    assert!(!probe.registered_at_close().await);
+
+    // The same when the end was held for the next consumer
+    let probe = ClosedProbe::new(&registry);
+    let id = open_echo(&registry, &first, StreamOptions::default());
+    *probe.id.lock().unwrap() = Some(id);
+    registry.hold(id).unwrap();
+    registry.close(id).unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    registry.attach(id, Arc::new(probe.clone())).unwrap();
+    assert!(!probe.registered_at_close().await);
+}
+
 #[tokio::test]
 async fn held_output_keeps_no_spare_room() {
     let registry = StreamRegistry::new();

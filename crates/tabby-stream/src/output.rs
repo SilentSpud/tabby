@@ -263,6 +263,13 @@ impl StreamOutput {
         target.position = 0;
         let held = target.held.take();
         let replayed = held.as_ref().map_or(0, |h| h.bytes);
+        let ended = std::mem::take(&mut target.ended_while_held);
+        if ended {
+            // Gone from the registry before the replayed `closed` reaches the new consumer
+            if let Some(cb) = self.shared.on_finished.lock().take() {
+                cb(id);
+            }
+        }
         if let Some(held) = held {
             if held.dropped {
                 log::warn!("stream {id}: output beyond {HOLD_LIMIT} bytes was dropped while held");
@@ -274,16 +281,10 @@ impl StreamOutput {
                 }
             }
         }
-        let ended = std::mem::take(&mut target.ended_while_held);
         drop(target);
         self.shared.flow.reset();
         if replayed > 0 && !ended {
             self.shared.flow.add(replayed);
-        }
-        if ended {
-            if let Some(cb) = self.shared.on_finished.lock().take() {
-                cb(id);
-            }
         }
     }
 
@@ -430,6 +431,7 @@ impl Pump {
                         self.send_event(&e);
                     }
                 }
+                end(&self.shared);
                 self.send_event(&StreamEvent::closed());
                 false
             }
@@ -508,6 +510,12 @@ async fn pump(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Msg>, options
 
     // Sender gone without `finish` can't happen while `shared` holds a sender, but flush anyway.
     p.flush_all();
+    end(&shared);
+}
+
+/// Marks the stream finished and takes it out of its registry. Runs before `closed` is sent, so
+/// a consumer acting on `closed` already finds the stream gone.
+fn end(shared: &Shared) {
     shared.finished.store(true, Ordering::SeqCst);
     shared.flow.close();
     {
