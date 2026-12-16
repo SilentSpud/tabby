@@ -50,7 +50,7 @@ export class WebSocketTabComponent extends ConnectableTerminalTabComponent<WebSo
     }
 
     async canClose (context?: TabCloseContext): Promise<TabCloseResult> {
-        if (!this.session?.open) {
+        if (!this.session?.open || !this.config.store.appearance.confirmTabClose) {
             return true
         }
         return this.confirmDisconnect(context)
