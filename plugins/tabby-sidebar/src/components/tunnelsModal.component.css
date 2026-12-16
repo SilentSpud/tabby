@@ -57,6 +57,12 @@
         width: 110px;
     }
 
+    /* Input is w-full, which left the port beside it no room */
+    .tunnel-host {
+        flex: 2 1 0;
+        min-width: 0;
+    }
+
     /* Level with the h-7 fields beside it; NumberInput sizes only its root */
     .tunnel-port {
         flex: 1 1 0;

@@ -228,7 +228,7 @@ export function TunnelsModal (props: TunnelsModalProps) {
             </div>
             <Show when={!isDynamicDraft()}>
                 <div class='tw:flex tw:gap-1 tw:mb-1'>
-                    <Input class='tw:h-7 tw:px-2'
+                    <Input class='tunnel-host tw:h-7 tw:px-2'
                         value={draft.targetAddress}
                         placeholder={t('Target host')}
                         onInput={e => setDraft(d => { d.targetAddress = e.currentTarget.value })} />
