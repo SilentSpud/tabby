@@ -171,6 +171,11 @@ export function TabHeader (props: TabHeaderProps): JSX.Element {
             <Show when={props.active && !terminalConfig().hideTabOptionsButton}>
                 <Button variant='ghost' size='icon-sm' class='btn-tab-options' innerHTML={tabOptionsIcon} onClick={e => {
                     e.stopPropagation()
+                    // The second click of a double click on an inactive tab lands on this button, which
+                    // the first click revealed: leave that to the header's double click (rename)
+                    if (e.detail > 1) {
+                        return
+                    }
                     onContextMenu(e)
                 }} />
             </Show>
