@@ -411,7 +411,7 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
                     <div class='tw:mb-4'>
                         <Label class='tw:mb-1.5 tw:block'>{t('SOCKS proxy username')}</Label>
                         {textInput('socksProxyUser', t('None'))}
-                        <div class='tw:mt-1 tw:text-xs tw:text-muted-foreground'>{t('The password is asked for when connecting and can be saved in the keychain or vault')}</div>
+                        <div class='tw:mt-1 tw:text-[13px] tw:text-muted-foreground'>{t('The password is asked for when connecting and can be saved in the keychain or vault')}</div>
                     </div>
                 </Show>
 

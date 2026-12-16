@@ -75,7 +75,7 @@ export function TelnetProfileSettings (props: ProfileSettingsProps<TelnetProfile
                                 update(o => { o.pipePath = value })
                             }}
                         />
-                        <small class='tw:block tw:mt-1 tw:text-xs tw:text-muted-foreground'>{hostApp.platform === Platform.Windows
+                        <small class='tw:block tw:mt-1 tw:text-[13px] tw:text-muted-foreground'>{hostApp.platform === Platform.Windows
                             ? t('A named pipe, such as a Hyper-V or VirtualBox COM port')
                             : t('A Unix-domain socket, such as a QEMU serial console')}</small>
                     </div>

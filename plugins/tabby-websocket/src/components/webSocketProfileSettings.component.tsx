@@ -10,7 +10,7 @@ import { MODES, type WebSocketInputFrames, type WebSocketProtocolMode } from '..
 import { hasNativeWebSockets } from '../transport'
 import { validateWebSocketUrl } from '../url'
 
-const hint = 'tw:block tw:mt-1 tw:text-xs tw:text-muted-foreground'
+const hint = 'tw:block tw:mt-1 tw:text-[13px] tw:text-muted-foreground'
 
 /**
  * The WebSocket part of the profile editor
@@ -77,7 +77,7 @@ export function WebSocketProfileSettings (props: ProfileSettingsProps<WebSocketP
                         onChange={e => refreshCredential(e.currentTarget.value)}
                     />
                     <Show when={urlError()}>
-                        <small class='tw:block tw:mt-1 tw:text-xs tw:text-destructive'>{t(urlError()!)}</small>
+                        <small class='tw:block tw:mt-1 tw:text-[13px] tw:text-destructive'>{t(urlError()!)}</small>
                     </Show>
                 </div>
 

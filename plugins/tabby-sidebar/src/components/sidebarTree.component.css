@@ -286,7 +286,7 @@
         .session-uptime {
             flex: 0 0 auto;
             margin-left: .4rem;
-            font-size: .65rem;
+            font-size: .75rem;
             opacity: .5;
         }
 
@@ -636,7 +636,7 @@
         padding: 0 5px;
         border: 1px solid color-mix(in srgb, var(--sidebar-plus-tag-color) 60%, transparent);
         border-radius: 4px;
-        font-size: 10px;
+        font-size: .7rem;
         line-height: 13px;
         color: color-mix(in oklab, var(--sidebar-plus-tag-color) 20%, currentColor);
         background-color: color-mix(in srgb, var(--sidebar-plus-tag-color) 12%, transparent);
@@ -818,7 +818,7 @@
         margin-left: .5rem;
         padding: 0 .35rem;
         border-radius: .6rem;
-        font-size: .7rem;
+        font-size: .75rem;
         background-color: var(--theme-primary);
         color: var(--theme-secondary);
     }
@@ -987,7 +987,7 @@
            same quiet register as `.tunnel-session` — the row's dimming and
            colour carry the state, the word only names it. */
         .tunnel-state {
-            font-size: .65rem;
+            font-size: .75rem;
             opacity: .7;
             margin-left: .4rem;
             font-style: italic;
@@ -1012,7 +1012,7 @@
            away: with several sessions open, a description alone does not say
            where the tunnel runs. */
         .tunnel-session {
-            font-size: .65rem;
+            font-size: .75rem;
             opacity: .5;
             margin-left: .4rem;
             max-width: 35%;
@@ -1052,7 +1052,7 @@
 
     .tunnel-details {
         padding: .1rem .25rem .25rem 1.6rem;
-        font-size: .68rem;
+        font-size: .75rem;
         opacity: .6;
     }
 }
@@ -1092,7 +1092,7 @@
 .tunnel-badge {
     flex: 0 0 auto;
     padding: 0 .2rem;
-    font-size: .55rem;
+    font-size: .65rem;
     line-height: 13px;
     opacity: .75;
     color: var(--theme-primary);
@@ -1123,7 +1123,7 @@
         width: 1.25rem;
         height: 1.25rem;
         opacity: .7;
-        font-size: .7rem;
+        font-size: .75rem;
 
         &:hover {
             opacity: 1;
@@ -1132,7 +1132,7 @@
 
     .selection-hint {
         margin-top: .1rem;
-        font-size: .68rem;
+        font-size: .75rem;
         opacity: .6;
         line-height: 1.2;
     }
