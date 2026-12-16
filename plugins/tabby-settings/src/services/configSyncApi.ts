@@ -69,6 +69,7 @@ export class ConfigSyncApi {
     private keychainToken: string|null = null
     private keychainTokenHost = ''
     private keychainTokenReadAt = 0
+    private tokenRead: { host: string, done: Promise<void> }|null = null
 
     constructor (private options: ConfigSyncApiOptions) { }
 
@@ -159,10 +160,27 @@ export class ConfigSyncApi {
         if (!this.options.available()) {
             return
         }
-        const sameHost = this.keychainTokenHost === normalizeHost(this.config.store.configSync.host)
+        const host = normalizeHost(this.config.store.configSync.host)
+        const sameHost = this.keychainTokenHost === host
         if (!force && sameHost && Date.now() - this.keychainTokenReadAt < TOKEN_REFRESH_MS) {
             return
         }
+        // Callers that overlap share one read, or each would pass the check above
+        if (!force && this.tokenRead?.host === host) {
+            return this.tokenRead.done
+        }
+        const read = { host, done: this.readToken() }
+        this.tokenRead = read
+        try {
+            await read.done
+        } finally {
+            if (this.tokenRead === read) {
+                this.tokenRead = null
+            }
+        }
+    }
+
+    private async readToken (): Promise<void> {
         try {
             const key = await this.keychainAccount()
             this.keychainToken = key ? await this.options.backend.keychain.get(KEYCHAIN_SERVICE, key.account) : null

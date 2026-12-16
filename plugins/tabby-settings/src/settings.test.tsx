@@ -1038,6 +1038,22 @@ describe('config sync', () => {
         }
     })
 
+    it('reads the keychain once for token refreshes that overlap', async () => {
+        const { injector, sync } = await startSyncing()
+        fakeKeychain(injector)
+        await sync.setToken('t0k')
+        const { reads } = countKeychainReads(injector)
+        vi.useFakeTimers({ toFake: ['Date'] })
+        try {
+            await vi.advanceTimersByTimeAsync(30000)
+            const api = (sync as any).api
+            await Promise.all([api.refreshToken(), api.refreshToken(), api.refreshToken()])
+            expect(reads()).toBe(1)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     it('uploads nothing more after writing a merge into the config', async () => {
         const { injector, server, sync } = await startSyncing([], `${syncedConfig.replace('auto: false', 'auto: true')}`)
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
