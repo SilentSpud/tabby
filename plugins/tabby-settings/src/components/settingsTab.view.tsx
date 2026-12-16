@@ -290,7 +290,7 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
             <Show when={electronImportAvailable}>
                 <Button variant='secondary' class='tw:ms-4' onClick={() => void importElectronConfig(injector)}>
                     <i class='nf nf-fa-file_import' />
-                    <span>{t('Import from Tabby (Electron)…')}</span>
+                    <span>{t('Import from Tabby (Electron)...')}</span>
                 </Button>
             </Show>
             <Button variant='secondary' class='tw:ms-auto' onClick={() => setShowDefaults(!showDefaults())}>{t('Show defaults')}</Button>

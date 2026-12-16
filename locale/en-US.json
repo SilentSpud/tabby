@@ -582,7 +582,7 @@
   "Implicit LF in every CR": "Implicit LF in every CR",
   "Import": "Import",
   "Import from Tabby (Electron)": "Import from Tabby (Electron)",
-  "Import from Tabby (Electron)…": "Import from Tabby (Electron)…",
+  "Import from Tabby (Electron)...": "Import from Tabby (Electron)...",
   "Import from an SVG...": "Import from an SVG...",
   "Import from the clipboard": "Import from the clipboard",
   "Imported from the Electron version of Tabby": "Imported from the Electron version of Tabby",

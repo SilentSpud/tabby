@@ -25,7 +25,7 @@ _version: 1
 # "View":
 # "Toggle Full Screen":
 # "Window":
-# "Minimize":
+"Minimize": "Minimise"
 # "Zoom":
 # "Close Window":
 # "Help":
@@ -50,7 +50,7 @@ _version: 1
 # "open a tab for specified quick connect provider":
 # "show or hide the Tabby windows, like the global hotkey":
 # "Show DevTools on start":
-# "Start minimized":
+"Start minimized": "Start minimised"
 # "Show version number":
 # "Show help":
 
