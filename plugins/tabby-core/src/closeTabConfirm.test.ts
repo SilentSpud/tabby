@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AppService } from './services/app.service'
 import { SplitTabComponent } from './components/splitTab.component'
-import { canCloseTabs, type TabCloseResult } from './tabClose'
+import { canCloseTabs, type TabCloseContext, type TabCloseResult } from './tabClose'
 import { TranslateService } from './ui/i18n'
 import { Version } from './reactive'
 
@@ -16,7 +16,7 @@ interface FakeTab {
     askedToClose: number
     destroyed: boolean
     panes?: FakeTab[]
-    canClose: () => Promise<TabCloseResult>
+    canClose: (context?: TabCloseContext) => Promise<TabCloseResult>
     destroy: () => void
 }
 
@@ -167,6 +167,33 @@ describe('ask before closing a tab', () => {
         await settled()
         expect(f.messages()).toEqual(['Close 3 tabs?'])
         expect(f.open()).toEqual(['pinned', 'busy'])
+    })
+
+    it('asks the tabs of a multi-tab close one at a time, sharing "Disconnect all"', async () => {
+        let open = 0
+        let overlapped = false
+        const contexts: unknown[] = []
+        const remote = (title: string) => makeTab(title, {
+            async canClose (this: FakeTab, context?: TabCloseContext) {
+                contexts.push(context)
+                overlapped ||= open > 0
+                open++
+                await settled()
+                open--
+                if (!context!.disconnectAll) {
+                    this.askedToClose++
+                    context!.disconnectAll = true
+                }
+                return 'confirmed'
+            },
+        } as any)
+        const tabs = [remote('a'), remote('b'), remote('c')]
+        const f = fixture({ confirmTabClose: false, tabs })
+        await f.app.closeTabs(f.app.tabs)
+        expect(overlapped).toBe(false)
+        expect(tabs.map(x => x.askedToClose)).toEqual([1, 0, 0])
+        expect(new Set(contexts).size).toBe(1)
+        expect(f.open()).toEqual([])
     })
 
     it('closes none of several tabs on Cancel, and asks about one tab by name', async () => {
