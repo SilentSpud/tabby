@@ -243,6 +243,9 @@ describe('form controls', () => {
         </>)
         const [box, toggle] = [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
         expect(document.querySelector('label')!.textContent).toBe('Remember')
+        // Outlined in the foreground, which the theme keeps in contrast; the accent may not be
+        const control = [...document.querySelectorAll('.tabby-checkbox div')].find(d => d.classList.contains('tw:size-4'))
+        expect(control).toHaveClass('tw:border-muted-foreground')
         box.click()
         flush()
         expect(checked()).toBe(true)
