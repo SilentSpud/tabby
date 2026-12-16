@@ -47,7 +47,7 @@ function setup (opts: { workspaces?: any[], activeId?: string, open?: string[], 
     const launch = vi.fn(async () => undefined)
     const open = new Set(opts.open ?? [])
     const tree = new TreeModel(config, profiles, { instant: (s: string) => s } as any, snippets, settings, annotations, workspaces, id => open.has(id), launch)
-    return { tree, config, profiles, launch, activeId: () => activeId }
+    return { tree, config, profiles, settings, launch, activeId: () => activeId }
 }
 
 const names = (groups: any[]): string[] => groups.map(g => g.name)
@@ -72,6 +72,21 @@ describe('TreeModel', () => {
         expect(names(tree.rootGroups.peek())).toEqual(['Prod'])
         expect(tree.rootGroups.peek()[0].profiles!.map(p => p.id)).toEqual(['p-web'])
         expect(tree.snapshot.peek().raw.map(g => g.id)).toContain('g-stage')
+    })
+
+    it('hides the .ssh/config folder also when every server in it is hidden', async () => {
+        const { tree, config, profiles, settings } = setup()
+        const imported = { id: 'ssh-config', name: 'Imported from .ssh/config', editable: false, profiles: [
+            { id: 'openssh-config:a', name: 'a', type: 'ssh', isBuiltin: true, options: {} },
+            { id: 'openssh-config:b', name: 'b', type: 'ssh', isBuiltin: true, options: {} },
+        ] }
+        profiles.getProfileGroups.mockImplementation(async () => structuredClone([...seedGroups(), imported]))
+        config.store.profileBlacklist = ['openssh-config:a', 'openssh-config:b']
+        await tree.start()
+        expect(names(tree.rootGroups.peek())).toContain('Imported from .ssh/config')
+        settings.hideImportedSsh = true
+        await tree.refresh()
+        expect(names(tree.rootGroups.peek())).toEqual(['Prod', 'Staging'])
     })
 
     it('falls back to "All" when the active workspace is gone', async () => {

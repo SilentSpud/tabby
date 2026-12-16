@@ -215,6 +215,10 @@ export class TreeModel {
         const workspace = activeId === 'all' ? null : workspaces.find(w => w.id === activeId) ?? null
 
         let groups = await readProfileGroups(this.profiles, this.config)
+        // Before the blacklist: once every server in it is hidden, nothing else tells the folder apart
+        const importedSshFolderIds = new Set(groups
+            .filter(g => !g.editable && g.profiles?.length && g.profiles.every(isImportedSshConfigProfile))
+            .map(g => g.id))
         for (const group of groups) {
             if (group.profiles?.length) {
                 group.profiles = group.profiles.filter(x => !x.isTemplate && x.id && !this.config.store.profileBlacklist.includes(x.id))
@@ -226,6 +230,9 @@ export class TreeModel {
 
         // After the snapshot: recent profiles and snippets still reach these servers
         const hiddenImportedSshIds = this.settings.hideImportedSsh ? dropImportedSshConfig(groups) : new Set<string>()
+        if (this.settings.hideImportedSsh) {
+            importedSshFolderIds.forEach(id => hiddenImportedSshIds.add(id))
+        }
         if (hiddenImportedSshIds.size) {
             groups = groups.filter(g => !hiddenImportedSshIds.has(g.id))
         }
