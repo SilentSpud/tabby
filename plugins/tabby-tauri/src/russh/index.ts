@@ -5,6 +5,7 @@ import { Observable, map } from 'rxjs'
 import { call, channel } from './backend'
 import { Destructible } from './helpers'
 import { Channel, NewChannel, NewSshChannel, SshChannel, adoptChannelStream } from './channel'
+import type { BridgeTarget } from './channel'
 import { SFTP } from './sftp'
 import { ClientEventEnvelope, ClientEventInterface, ForwardEvent } from './events'
 import { KeyPair, SshPublicKey } from './keys'
@@ -417,6 +418,11 @@ export class AuthenticatedSSHClient extends Destructible {
     async activateChannel (ch: NewChannel): Promise<Channel> {
         const channel = await ch.take().activate()
         return this.wrapChannel(channel)
+    }
+
+    /** Extra: pipes the channel to a local target inside the plugin; closes it if that fails */
+    async bridgeChannel (ch: NewChannel, target: BridgeTarget): Promise<void> {
+        await ch.take().bridge(target)
     }
 
     /** Extra: `serverCommand` starts SFTP with exec of that command, for a broken subsystem path */

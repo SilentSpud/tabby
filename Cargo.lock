@@ -6407,6 +6407,7 @@ dependencies = [
  "bytes",
  "log",
  "pageant",
+ "rand",
  "russh",
  "russh-sftp",
  "serde",

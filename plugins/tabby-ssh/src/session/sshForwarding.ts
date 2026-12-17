@@ -67,24 +67,23 @@ export class SSHForwarding {
         })
 
         ssh.agentChannelOpen$.subscribe(async newChannel => {
-            const channel = await ssh.activateChannel(newChannel)
-
             if (!this.host.agentForward) {
                 this.host.logger.warn('Rejecting unsolicited agent channel: agent forwarding is disabled')
-                await channel.close()
+                await (await ssh.activateChannel(newChannel)).close()
                 return
             }
 
             const spec = await this.host.getAgentConnectionSpec()
             if (!spec) {
-                await channel.close()
+                await (await ssh.activateChannel(newChannel)).close()
                 return
             }
 
-            const agent = await russh.SSHAgentStream.connect(spec)
-            channel.data$.subscribe(data => agent.write(data))
-            agent.data$.subscribe(data => channel.write(data), undefined, () => channel.close())
-            channel.closed$.subscribe(() => agent.close())
+            // Natively: the remote's EOF has to close the agent connection, which a relay
+            // through the channel events missed, leaking one per request (Eugeny/tabby#12047)
+            await ssh.bridgeChannel(newChannel, { kind: 'agent', agent: spec }).catch(error => {
+                this.host.logger.warn('Could not forward the agent channel:', error)
+            })
         })
     }
 

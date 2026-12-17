@@ -54,6 +54,7 @@ getrandom = { version = "0.2", features = ["js"] }
 tokio = { version = "1", features = ["rt", "time"] }
 
 [dev-dependencies]
+rand = "0.10"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "time", "net", "macros"] }
 
