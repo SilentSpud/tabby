@@ -158,6 +158,38 @@ export class SplitContainer {
     }
 }
 
+function findParent (root: SplitContainer, tab: BaseTabComponent): SplitContainer|null {
+    for (const child of root.children) {
+        if (child === tab) {
+            return root
+        }
+        if (child instanceof SplitContainer) {
+            const parent = findParent(child, tab)
+            if (parent) {
+                return parent
+            }
+        }
+    }
+    return null
+}
+
+/**
+ * Swaps the places of two panes under `root`, each taking the other's size.
+ * Returns false, changing nothing, unless both are there and differ.
+ */
+export function swapPanes (root: SplitContainer, a: BaseTabComponent, b: BaseTabComponent): boolean {
+    const parentA = a !== b ? findParent(root, a) : null
+    const parentB = parentA && findParent(root, b)
+    if (!parentA || !parentB) {
+        return false
+    }
+    const indexA = parentA.children.indexOf(a)
+    const indexB = parentB.children.indexOf(b)
+    parentA.children[indexA] = b
+    parentB.children[indexB] = a
+    return true
+}
+
 /** A spanner identified by its container and the index of the child after it */
 export interface SplitSpannerRef {
     container: SplitContainer

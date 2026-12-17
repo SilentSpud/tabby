@@ -94,6 +94,11 @@ hotkeys:
   pane-decrease-vertical: []
   pane-increase-horizontal: []
   pane-decrease-horizontal: []
+  pane-swap: []
+  pane-swap-up: []
+  pane-swap-down: []
+  pane-swap-left: []
+  pane-swap-right: []
   close-pane: []
   switch-profile:
     - 'Ctrl-Alt-T'

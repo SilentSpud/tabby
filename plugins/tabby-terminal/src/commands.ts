@@ -86,6 +86,28 @@ export class TerminalCommandProvider extends CommandProvider {
                     this.multifocus.focusAllPanes()
                 },
             })
+            if (tab instanceof BaseTerminalTabComponent && tab.parent instanceof SplitTabComponent) {
+                const split = tab.parent
+                commands.push({
+                    id: 'terminal:toggle-broadcast-mark',
+                    group: 'terminal:misc',
+                    weight: 1.04,
+                    label: this.translate.instant('Include in pane broadcast'),
+                    checked: split.isMarkedForBroadcast(tab),
+                    locations: [CommandLocation.TabBodyMenu],
+                    hotkey: 'pane-toggle-broadcast',
+                    run: async () => split.toggleBroadcastMark(tab),
+                })
+                commands.push({
+                    id: 'terminal:clear-broadcast-marks',
+                    group: 'terminal:misc',
+                    weight: 1.05,
+                    label: this.translate.instant('Clear pane broadcast marks'),
+                    locations: split.getBroadcastMarks().length ? [CommandLocation.TabBodyMenu] : [],
+                    hotkey: 'pane-clear-broadcast',
+                    run: async () => split.clearBroadcastMarks(),
+                })
+            }
         }
 
         if (tab instanceof BaseTerminalTabComponent) {

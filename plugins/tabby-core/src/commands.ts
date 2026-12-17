@@ -320,6 +320,16 @@ export class CoreCommandProvider extends CommandProvider {
                         this.app.emitTabsChanged()
                     } : undefined,
                 })
+                const split = tab.parent
+                commands.push({
+                    id: 'core:swap-pane',
+                    label: this.translate.instant('Swap with another pane'),
+                    group: 'core:pane-title',
+                    locations: [CommandLocation.TabBodyMenu],
+                    weight: -1.7,
+                    hotkey: 'pane-swap',
+                    run: async () => split.startPaneSwap(tab),
+                })
             }
 
             if (tab.parent instanceof SplitTabComponent) {
@@ -389,6 +399,10 @@ export class CoreCommandProvider extends CommandProvider {
                         ['pane-decrease-vertical', this.translate.instant('Decrease vertical split size'), () => split.resizePane('dv')],
                         ['pane-increase-horizontal', this.translate.instant('Increase horizontal split size'), () => split.resizePane('h')],
                         ['pane-decrease-horizontal', this.translate.instant('Decrease horizontal split size'), () => split.resizePane('dh')],
+                        ['pane-swap-up', this.translate.instant('Swap with the pane above'), () => split.swapPanes(tab, split.getNearestPaneInDirection(tab, 't'))],
+                        ['pane-swap-down', this.translate.instant('Swap with the pane below'), () => split.swapPanes(tab, split.getNearestPaneInDirection(tab, 'b'))],
+                        ['pane-swap-left', this.translate.instant('Swap with the pane on the left'), () => split.swapPanes(tab, split.getNearestPaneInDirection(tab, 'l'))],
+                        ['pane-swap-right', this.translate.instant('Swap with the pane on the right'), () => split.swapPanes(tab, split.getNearestPaneInDirection(tab, 'r'))],
                     ]
                     for (const [hotkey, label, run] of paneActions) {
                         commands.push({ id: `core:${hotkey}`, label, locations: [], hotkey, run: async () => run() })

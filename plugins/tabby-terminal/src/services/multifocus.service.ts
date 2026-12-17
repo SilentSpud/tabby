@@ -11,11 +11,10 @@ export class MultifocusService {
 
     constructor (
         private app: AppService,
-        translate: TranslateService,
+        private translate: TranslateService,
     ) {
         this.warningElement = document.createElement('div')
         this.warningElement.className = 'broadcast-status-warning'
-        this.warningElement.innerText = translate.instant('Broadcast mode. Click anywhere to cancel.')
         this.warningElement.style.display = 'none'
         document.body.appendChild(this.warningElement)
     }
@@ -25,14 +24,15 @@ export class MultifocusService {
             return
         }
 
+        this.currentTab = currentTab
+        this.inputTargets = [...new Set([currentTab, ...tabs])]
         if (currentTab.parent instanceof SplitTabComponent) {
             const parent = currentTab.parent
             parent._allFocusMode = true
+            const panes = parent.getAllTabs()
+            parent._broadcastPanes = panes.every(p => this.inputTargets.includes(p as any)) ? null : this.inputTargets
             parent.layout()
         }
-
-        this.currentTab = currentTab
-        this.inputTargets = [...new Set([currentTab, ...tabs])]
         // Closing the source completes blurred$ without emitting it, which would leave it the source for good
         this.sourceDestroyed = currentTab.destroyed$.subscribe(() => {
             if (this.currentTab === currentTab) {
@@ -65,6 +65,7 @@ export class MultifocusService {
         this.sourceDestroyed = null
         if (this.currentTab.parent instanceof SplitTabComponent) {
             this.currentTab.parent._allFocusMode = false
+            this.currentTab.parent._broadcastPanes = null
             this.currentTab.parent.layout()
         }
         this.currentTab = null
@@ -93,7 +94,7 @@ export class MultifocusService {
             .flat()
         this.start(currentTab, tabs)
 
-        this.warningElement.style.display = 'block'
+        this.showWarning(this.translate.instant('Broadcast mode. Click anywhere to cancel.'))
         document.querySelector('app-root')!['style'].border = '5px solid red'
     }
 
@@ -103,11 +104,32 @@ export class MultifocusService {
             return
         }
 
-        const pane = currentTab.getFocusedTab()
-        if (!pane || !(pane instanceof BaseTerminalTabComponent)) {
+        const focused = currentTab.getFocusedTab()
+        if (!focused || !(focused instanceof BaseTerminalTabComponent)) {
             return
         }
-        const tabs = currentTab.getAllTabs().filter(t => t instanceof BaseTerminalTabComponent)
-        this.start(pane, tabs as any)
+        let pane: BaseTerminalTabComponent<any> = focused
+        const all = currentTab.getAllTabs().filter(t => t instanceof BaseTerminalTabComponent) as BaseTerminalTabComponent<any>[]
+        const marked = currentTab.getBroadcastMarks().filter(t => t instanceof BaseTerminalTabComponent) as BaseTerminalTabComponent<any>[]
+        if (!marked.length) {
+            this.start(pane, all)
+            return
+        }
+        // The source always gets its own input, so an unmarked source would widen the group
+        if (!marked.includes(pane)) {
+            pane = marked[0]
+            currentTab.focus(pane)
+        }
+        this.start(pane, marked)
+        // A forgotten mark would otherwise send a command to fewer panes than meant
+        this.showWarning(this.translate.instant('Broadcast to {count} of {total} panes. Click anywhere to cancel.', {
+            count: marked.length,
+            total: all.length,
+        }))
+    }
+
+    private showWarning (text: string): void {
+        this.warningElement.innerText = text
+        this.warningElement.style.display = 'block'
     }
 }

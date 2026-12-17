@@ -37,6 +37,35 @@ split-tab-pane-label {
     display: none;
 }
 
+/* Apart from the focus highlight, which a broadcast lends to every target */
+&.broadcast-marked::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 2px dashed var(--theme-primary);
+    border-radius: 3px;
+}
+
+/* The bottom corner: a terminal's toolbar takes the top */
+.broadcast-mark {
+    position: absolute;
+    bottom: 6px;
+    right: 8px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--theme-primary);
+    color: var(--theme-primary-fg);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+&.minimized {
+    &::before,
+    .broadcast-mark {
+        display: none;
+    }
+}
+
 .rearrange-overlay {
     position: absolute;
     inset: 0;
@@ -58,6 +87,36 @@ split-tab-pane-label {
     align-items: center;
     border-radius: 5px;
     cursor: move;
+}
+
+.swap-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .35);
+    pointer-events: initial;
+    cursor: pointer;
+
+    &:hover:not(.source) {
+        background: rgba(0, 0, 0, .55);
+    }
+
+    &.source {
+        background: transparent;
+        box-shadow: inset 0 0 0 2px var(--theme-primary);
+    }
+}
+
+.swap-label {
+    display: flex;
+    align-items: center;
+    padding: 12px 20px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .7);
+    color: #fff;
+    font-size: 14px;
 }
 
 &.active {
