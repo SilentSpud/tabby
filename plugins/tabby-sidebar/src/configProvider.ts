@@ -143,6 +143,10 @@ export class SidebarPlusConfigProvider extends ConfigProvider {
             // the sidebar only applies to the "Built-in" folder. Taken from
             // the fork of miller806, where it was on by default.
             hideImportedSsh: false,
+            // A double click or Enter on a profile with an open tab goes to that
+            // tab instead of opening another (Eugeny/tabby#12033). Alt, the play
+            // button and the menu's Launch still open a new one.
+            focusOpenTab: true,
             // Drops the "Built-in" folder from the tree and the search; its
             // profiles stay reachable from the New profile menu. Sidebar-only,
             // unlike terminal.showBuiltinProfiles, which also empties the selector.

@@ -82,6 +82,10 @@ export class SidebarSettings {
         return !!this.config.store.terminal.showBuiltinProfiles && !(this.store?.hideBuiltinFolder ?? false)
     }
 
+    get focusOpenTab (): boolean {
+        return this.store?.focusOpenTab ?? true
+    }
+
     get hideImportedSsh (): boolean {
         return this.store?.hideImportedSsh ?? false
     }

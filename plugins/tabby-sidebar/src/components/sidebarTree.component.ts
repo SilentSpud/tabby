@@ -62,7 +62,7 @@ export class SidebarPlusTreeComponent implements TreeContext {
         this.launcher = new Launcher(s.app, s.profiles, s.tabs, s.notifications, s.notices, s.translate, s.snippets, this.settings, this.recent,
             () => this.workspaces.active())
         this.tree = new TreeModel(s.config, s.profiles, s.translate, s.snippets, this.settings, this.annotations, this.workspaces,
-            id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.launcher.launch(profile))
+            id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.openProfile(profile))
         this.drag = new DragHoverModel(this.selection, (candidate, ancestor) => isSelfOrDescendant(this.tree.snapshot.peek().raw, candidate, ancestor))
         this.drop = new TreeDrop(s.config, s.profiles, s.notifications, s.translate, this.ids, this.selection, this.drag, this.tree, this.workspaces)
     }
@@ -117,6 +117,14 @@ export class SidebarPlusTreeComponent implements TreeContext {
 
     launchProfile<P extends Profile> (profile: PartialProfile<P>): Promise<any> {
         return this.launcher.launch(profile)
+    }
+
+    /** A double click or Enter: the profile's open tab when there is one, unless Alt asks for another */
+    async openProfile<P extends Profile> (profile: PartialProfile<P>, event?: KeyboardEvent|MouseEvent): Promise<any> {
+        if (this.settings.focusOpenTab && !event?.altKey && this.sessions.focusOpenTab(profile)) {
+            return
+        }
+        return this.launchProfile(profile)
     }
 
     /** The whole row: a relaunch, nothing else */

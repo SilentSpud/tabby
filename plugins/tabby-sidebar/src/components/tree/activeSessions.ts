@@ -170,6 +170,23 @@ export class ActiveSessionsModel {
         return this.profileStatuses.peek().has(profileId)
     }
 
+    /**
+     * Brings up a tab of this profile, the next one after the focused tab so
+     * that repeating it walks through them all. False when none is open.
+     */
+    focusOpenTab (profile: PartialProfile<Profile>): boolean {
+        if (!profile.id) {
+            return false
+        }
+        const tabs = getAllOpenTabs(this.app).filter(tab => (tab as unknown as ProfileBackedTab).profile?.id === profile.id)
+        if (!tabs.length) {
+            return false
+        }
+        const current = tabs.indexOf(this.resolveFocusedTab() as BaseTabComponent)
+        focusTab(this.app, tabs[(current + 1) % tabs.length])
+        return true
+    }
+
     tunnelCount (profile: PartialProfile<Profile>): number {
         return (profile.id && this.tunnelCounts().get(profile.id)) || 0
     }

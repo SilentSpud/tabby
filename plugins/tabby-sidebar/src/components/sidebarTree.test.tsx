@@ -249,6 +249,45 @@ describe('sidebar tree view', () => {
         expect((profiles.launchProfile.mock.calls[0] as any[])[0]).toMatchObject({ id: 'p-db', name: 'db-1' })
     })
 
+    it('double-clicking a profile with open tabs cycles through them; Alt or the setting launches another', async () => {
+        const { profiles, app } = setup()
+        const first = { profile: { id: 'p-db' } }
+        const second = { profile: { id: 'p-db' } }
+        const a = app as any
+        a.tabs = [{ profile: { id: 'p-web' } }, first, second]
+        a.selectTab = vi.fn((tab: any) => { a.activeTab = tab })
+        await ready()
+        const dblclick = (init: MouseEventInit = {}) => profileRow('p-db')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, ...init }))
+
+        dblclick()
+        await ready()
+        expect(a.selectTab).toHaveBeenLastCalledWith(first)
+        dblclick()
+        await ready()
+        expect(a.selectTab).toHaveBeenLastCalledWith(second)
+        expect(profiles.launchProfile).not.toHaveBeenCalled()
+
+        dblclick({ altKey: true })
+        await ready()
+        expect(profiles.launchProfile).toHaveBeenCalledTimes(1)
+
+        profileRow('p-stage')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        await ready()
+        expect(profiles.launchProfile).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'p-stage' }))
+    })
+
+    it('launches again on a double click when focusing open tabs is off', async () => {
+        const { profiles, app } = setup(configStub({ focusOpenTab: false }))
+        const a = app as any
+        a.tabs = [{ profile: { id: 'p-db' } }]
+        a.selectTab = vi.fn()
+        await ready()
+        profileRow('p-db')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        await ready()
+        expect(a.selectTab).not.toHaveBeenCalled()
+        expect(profiles.launchProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-db' }))
+    })
+
     it('the play action launches the profile too', async () => {
         const { profiles } = setup()
         await ready()
