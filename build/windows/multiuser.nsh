@@ -123,9 +123,9 @@ Function TabbyMultiUserInit
 
   ; The mode of an earlier install, per user first, else per user
   StrCpy $0 "CurrentUser"
-  ReadRegStr $1 HKCU "${UNINSTKEY}" "CurrentUser"
+  !insertmacro TabbyReadUninstValue $1 HKCU "CurrentUser"
   ${If} $1 == ""
-    ReadRegStr $1 HKLM "${UNINSTKEY}" "AllUsers"
+    !insertmacro TabbyReadUninstValue $1 HKLM "AllUsers"
     ${If} $1 != ""
       StrCpy $0 "AllUsers"
     ${EndIf}

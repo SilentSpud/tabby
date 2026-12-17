@@ -347,8 +347,29 @@ FunctionEnd
   Pop $R0
 !macroend
 
+; Reads a value of the uninstall key, falling back to the `Uninstall\${PRODUCTNAME}` key that
+; versions before SilentSpud.Tabby wrote. MainBinaryName tells our old key from another Tabby's.
+!macro TabbyReadUninstValue OUT ROOT NAME
+  ReadRegStr ${OUT} ${ROOT} "${UNINSTKEY}" "${NAME}"
+  ${If} ${OUT} == ""
+    ReadRegStr ${OUT} ${ROOT} "${TABBY_LEGACY_UNINSTKEY}" "MainBinaryName"
+    ${If} ${OUT} == "${MAINBINARYNAME}.exe"
+      ReadRegStr ${OUT} ${ROOT} "${TABBY_LEGACY_UNINSTKEY}" "${NAME}"
+    ${Else}
+      StrCpy ${OUT} ""
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro TabbyPathPostInstall
+  ; The new key replaces it; left behind, winget would still match it to Eugeny.Tabby
+  Push $R0
+  ReadRegStr $R0 SHCTX "${TABBY_LEGACY_UNINSTKEY}" "MainBinaryName"
+  ${If} $R0 == "${MAINBINARYNAME}.exe"
+    DeleteRegKey SHCTX "${TABBY_LEGACY_UNINSTKEY}"
+  ${EndIf}
+  Pop $R0
 !macroend
 
 !macro removeOwnedTabbyRegistration KEY COMMAND_KEY ARGUMENTS

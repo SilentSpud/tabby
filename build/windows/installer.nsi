@@ -78,7 +78,13 @@ ${StrLoc}
 !define WEBVIEW2INSTALLERPATH "{{webview2_installer_path}}"
 !define MINIMUMWEBVIEW2VERSION "{{minimum_webview2_version}}"
 !define WINDOWSUNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall"
-!define UNINSTKEY "${WINDOWSUNINSTKEY}\${PRODUCTNAME}"
+; Tabby: winget matched the product name to the Electron-based Tabby (Eugeny.Tabby) and offered
+; it as an upgrade, so the Apps & features entry gets its own key, name and publisher. The key is
+; the product code winget reads, named after this fork's winget package
+!define UNINSTKEY "${WINDOWSUNINSTKEY}\SilentSpud.Tabby"
+!define TABBY_LEGACY_UNINSTKEY "${WINDOWSUNINSTKEY}\${PRODUCTNAME}"
+!define TABBY_ARP_NAME "Tabby Plus"
+!define TABBY_ARP_PUBLISHER "SilentSpud"
 !define MANUKEY "Software\${MANUFACTURER}"
 !define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"
 !define UNINSTALLERSIGNCOMMAND "{{uninstaller_sign_cmd}}"
@@ -363,7 +369,8 @@ Function .onInit
     ${If} $WixSearchResult != ""
       ReadRegStr $ExistingVersion HKLM "$WixSearchResult" "DisplayVersion"
     ${Else}
-      ReadRegStr $ExistingVersion SHCTX "${UNINSTKEY}" "DisplayVersion"
+      ; Tabby: also the key versions before the rename wrote
+      !insertmacro TabbyReadUninstValue $ExistingVersion SHCTX "DisplayVersion"
     ${EndIf}
     nsis_tauri_utils::SemverCompare "${VERSION}" $ExistingVersion
     Pop $VersionCompareResult
@@ -453,10 +460,11 @@ Section Install
   WriteRegStr SHCTX "${UNINSTKEY}" "MainBinaryName" "${MAINBINARYNAME}.exe"
 
   ; Registry information for add/remove programs
-  WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${PRODUCTNAME}"
+  ; Tabby: TABBY_ARP_NAME and TABBY_ARP_PUBLISHER
+  WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${TABBY_ARP_NAME}"
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayIcon" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\""
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
+  WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${TABBY_ARP_PUBLISHER}"
   WriteRegStr SHCTX "${UNINSTKEY}" "InstallLocation" "$\"$INSTDIR$\""
   WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoModify" "1"
