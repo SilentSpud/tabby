@@ -62,6 +62,9 @@ export interface ConfigToggleProps {
 
 function resolvePath (store: any, path: string): [any, string] {
     const keys = path.split('.')
+    if (keys.some(k => k === '__proto__' || k === 'constructor' || k === 'prototype')) {
+        throw new Error(`Invalid config path ${path}`)
+    }
     const last = keys.pop()!
     return [keys.reduce((obj, key) => obj[key], store), last]
 }

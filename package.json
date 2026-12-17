@@ -51,6 +51,9 @@
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
+  "overrides": {
+    "dompurify": "^3.5.1"
+  },
   "patchedDependencies": {
     "zmodem.js@0.1.10": "patches/zmodem.js@0.1.10.patch"
   }

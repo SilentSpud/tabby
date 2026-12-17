@@ -26,8 +26,18 @@ export function isOtpPrompt (prompt: string): boolean {
     return OTP_PROMPT.test(prompt)
 }
 
+/** Drops spacing and padding; trims `=` by hand since `/=+$/` backtracks on long runs */
+function normalizeBase32 (input: string): string {
+    const s = input.replace(/[\s-]/g, '')
+    let end = s.length
+    while (end > 0 && s[end - 1] === '=') {
+        end--
+    }
+    return s.slice(0, end).toUpperCase()
+}
+
 function base32Decode (input: string): Uint8Array {
-    const clean = input.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase()
+    const clean = normalizeBase32(input)
     if (!clean || !/^[A-Z2-7]+$/.test(clean)) {
         throw new Error('The secret is not valid base32')
     }
@@ -73,7 +83,7 @@ export function parseOtpSecret (input: string): OtpSecret {
         throw new Error('The period must be between 1 and 3600 seconds')
     }
     base32Decode(secret)
-    return { secret: secret.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase(), algorithm, digits, period }
+    return { secret: normalizeBase32(secret), algorithm, digits, period }
 }
 
 export function formatOtpSecret (s: OtpSecret): string {
