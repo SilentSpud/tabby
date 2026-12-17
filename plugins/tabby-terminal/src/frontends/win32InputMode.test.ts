@@ -34,10 +34,20 @@ describe('win32-input-mode', () => {
         expect(off.press('keydown', { code: 'KeyJ', key: 'j', keyCode: 74, ctrlKey: true })).toBe(true)
         expect(off.press('keyup', { code: 'KeyJ', key: 'j', keyCode: 74 })).toBe(true)
         expect(off.sent).toEqual([])
-        expect(win32KeySequence({ code: 'KeyC', ctrlKey: true, shiftKey: false, altKey: false, metaKey: false }, true)).toBeNull()
-        expect(win32KeySequence({ code: 'KeyJ', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false }, true)).toBeNull()
-        expect(win32KeySequence({ code: 'KeyJ', ctrlKey: true, shiftKey: false, altKey: true, metaKey: false }, true)).toBeNull()
-        expect(win32KeySequence({ code: 'KeyM', ctrlKey: true, shiftKey: true, altKey: false, metaKey: false }, true)).toBe('\x1b[77;50;13;1;24;1_')
+        expect(win32KeySequence({ keyCode: 67, ctrlKey: true, shiftKey: false, altKey: false, metaKey: false }, true)).toBeNull()
+        expect(win32KeySequence({ keyCode: 74, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false }, true)).toBeNull()
+        expect(win32KeySequence({ keyCode: 74, ctrlKey: true, shiftKey: false, altKey: true, metaKey: false }, true)).toBeNull()
+        expect(win32KeySequence({ keyCode: 77, ctrlKey: true, shiftKey: true, altKey: false, metaKey: false }, true)).toBe('\x1b[77;50;13;1;24;1_')
+    })
+
+    it('picks the key by layout, not by its QWERTY position', () => {
+        const dvorak = keyboard(true)
+        // Ctrl+D on Dvorak: the physical H key
+        expect(dvorak.press('keydown', { code: 'KeyH', key: 'd', keyCode: 68, ctrlKey: true })).toBe(true)
+        // Ctrl+M on AZERTY: the physical ; key
+        expect(dvorak.press('keydown', { code: 'Semicolon', key: 'm', keyCode: 77, ctrlKey: true })).toBe(false)
+        expect(dvorak.press('keyup', { code: 'Semicolon', key: 'm', keyCode: 77 })).toBe(false)
+        expect(dvorak.sent).toEqual(['\x1b[77;50;13;1;8;1_', '\x1b[77;50;13;0;0;1_'])
     })
 
     it('follows ConPTY setting and resetting the mode', async () => {
