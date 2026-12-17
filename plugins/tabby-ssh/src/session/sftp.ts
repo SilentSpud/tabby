@@ -19,19 +19,39 @@ export interface SFTPFile {
     modified: Date
 }
 
-class SFTPFileHandle {
-    position = 0
+/** An open remote file, read in order from [[position]] */
+export class SFTPFileHandle {
+    /** Where the next read starts */
+    get position (): number { return this._position }
+    private _position = 0
+    // Only a moved position is sent along: an offset drops the server-side read-ahead
+    private seeked = false
 
     constructor (
         private inner: russh.SFTPFile|null,
     ) { }
 
-    /** `offset`: where to read from, when not where the last read stopped */
-    async read (offset?: number): Promise<Uint8Array> {
-        if (!this.inner) {
-            return Promise.resolve(new Uint8Array(0))
+    /** Moves to `offset`, e.g. to resume a download after the bytes already saved */
+    seek (offset: number): void {
+        if (!Number.isSafeInteger(offset) || offset < 0) {
+            throw new RangeError(`Invalid offset: ${offset}`)
         }
-        return asPlainBytes(await this.inner.read(256 * 1024, offset))
+        this._position = offset
+        this.seeked = true
+    }
+
+    /** Up to 256 KiB, empty at end of file. `offset`: [[seek]] there first */
+    async read (offset?: number): Promise<Uint8Array> {
+        if (offset !== undefined) {
+            this.seek(offset)
+        }
+        if (!this.inner) {
+            return new Uint8Array(0)
+        }
+        const chunk = asPlainBytes(await this.inner.read(256 * 1024, this.seeked ? this._position : undefined))
+        this.seeked = false
+        this._position += chunk.length
+        return chunk
     }
 
     async write (chunk: Uint8Array): Promise<void> {

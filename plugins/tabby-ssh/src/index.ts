@@ -33,7 +33,7 @@ export * from './api'
 export { setBackend as setSSHBackend } from './russh'
 export type { Backend as SSHBackend } from './russh'
 export { SFTPSession } from './session/sftp'
-export type { SFTPFile } from './session/sftp'
+export type { SFTPFile, SFTPFileHandle } from './session/sftp'
 export { SFTPPanelComponent, SSHTabComponent }
 export { SFTPPanelView } from './components/sftpPanel.view'
 export { SFTPPanel } from './components/sftpPanelHost'

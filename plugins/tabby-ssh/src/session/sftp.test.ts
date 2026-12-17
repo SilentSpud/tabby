@@ -194,3 +194,32 @@ describe('SFTPSession.download', () => {
         expect(transfer.resume).toBeNull()
     })
 })
+
+describe('SFTPFileHandle.seek (Eugeny/tabby#11974)', () => {
+    it('reads on from the offset, sending it with the first read only', async () => {
+        const { session, remote, offsets } = remoteFile(600 * 1024)
+        const handle = await session.open('/big', russh.OPEN_READ)
+        handle.seek(500 * 1024)
+        expect(handle.position).toBe(500 * 1024)
+        expect(await handle.read()).toEqual(remote.data.slice(500 * 1024))
+        expect(handle.position).toBe(600 * 1024)
+        expect((await handle.read()).length).toBe(0)
+        expect(offsets).toEqual([500 * 1024, undefined])
+    })
+
+    it('counts sequential reads and takes an offset per read', async () => {
+        const { session, remote, offsets } = remoteFile(300 * 1024)
+        const handle = await session.open('/big', russh.OPEN_READ)
+        await handle.read()
+        expect(handle.position).toBe(256 * 1024)
+        expect(await handle.read(10)).toEqual(remote.data.slice(10, 10 + 256 * 1024))
+        expect(offsets).toEqual([undefined, 10])
+    })
+
+    it('refuses an offset that is not a byte position', async () => {
+        const { session } = remoteFile(10)
+        const handle = await session.open('/big', russh.OPEN_READ)
+        expect(() => handle.seek(-1)).toThrow(RangeError)
+        expect(() => handle.seek(1.5)).toThrow(RangeError)
+    })
+})
