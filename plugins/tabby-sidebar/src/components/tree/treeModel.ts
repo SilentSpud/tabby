@@ -81,7 +81,7 @@ export class TreeModel {
         private annotations: Annotations,
         private workspaces: TreeWorkspaces,
         private isOpen: (profileId: string) => boolean,
-        private launch: (profile: PartialProfile<Profile>, split: boolean) => Promise<void>,
+        private launch: (profile: PartialProfile<Profile>, split: boolean, event?: KeyboardEvent) => Promise<void>,
     ) { }
 
     async start (): Promise<void> {
@@ -481,7 +481,7 @@ export class TreeModel {
         return !!lit && lit.groupId === group.id && lit.profileId === (profile.id ?? null)
     }
 
-    /** Arrows and Enter while the field holds a search; Ctrl/Alt/Meta+Enter are left alone */
+    /** Arrows and Enter while the field holds a search; Ctrl/Meta+Enter are left alone */
     onFilterKeydown (event: KeyboardEvent): void {
         if (event.isComposing || !this.filter.peek().trim()) {
             return
@@ -490,9 +490,9 @@ export class TreeModel {
             // Otherwise the caret jumps
             event.preventDefault()
             this.moveHighlight(event.key === 'ArrowDown' ? 1 : -1)
-        } else if (event.key === 'Enter' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        } else if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
             event.preventDefault()
-            void this.launchHighlighted(event.shiftKey)
+            void this.launchHighlighted(event)
         }
     }
 
@@ -542,14 +542,14 @@ export class TreeModel {
         })
     }
 
-    /** In a new tab, or with Shift in a split; the search stays for the next one unless `searchClearOnLaunch` */
-    private async launchHighlighted (split: boolean): Promise<void> {
+    /** With Shift in a split, with Alt in a new tab even if one is open; the search stays unless `searchClearOnLaunch` */
+    private async launchHighlighted (event: KeyboardEvent): Promise<void> {
         const rows = this.visibleResultRows()
         const row = rows[this.highlightedIndex(rows)] ?? rows[0]
         if (!row) {
             return
         }
-        await this.launch(row.profile, split)
+        await this.launch(row.profile, event.shiftKey, event)
         if (this.settings.clearSearchOnLaunch) {
             this.clearFilter()
         } else {

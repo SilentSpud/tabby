@@ -154,7 +154,11 @@ describe('TreeModel', () => {
         expect(tree.highlight.peek()?.profileId).toBe(tree.visibleResultRows()[0].profile.id)
         key('Enter', { shiftKey: true })
         await Promise.resolve()
-        expect(launch).toHaveBeenCalledWith(tree.visibleResultRows()[0].profile, true)
+        expect(launch).toHaveBeenCalledWith(tree.visibleResultRows()[0].profile, true, expect.any(KeyboardEvent))
+        // Alt reaches the launcher, which then opens another session beside an open tab
+        key('Enter', { altKey: true })
+        await Promise.resolve()
+        expect(launch).toHaveBeenLastCalledWith(tree.visibleResultRows()[0].profile, false, expect.objectContaining({ altKey: true }))
     })
 
     it('folds a folder, persists it and notifies the view', async () => {

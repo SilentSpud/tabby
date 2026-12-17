@@ -62,7 +62,7 @@ export class SidebarPlusTreeComponent implements TreeContext {
         this.launcher = new Launcher(s.app, s.profiles, s.tabs, s.notifications, s.notices, s.translate, s.snippets, this.settings, this.recent,
             () => this.workspaces.active())
         this.tree = new TreeModel(s.config, s.profiles, s.translate, s.snippets, this.settings, this.annotations, this.workspaces,
-            id => this.sessions.isOpen(id), (profile, split) => split ? this.launcher.launchInSplit(profile) : this.openProfile(profile))
+            id => this.sessions.isOpen(id), (profile, split, event) => split ? this.launcher.launchInSplit(profile) : this.openProfile(profile, event))
         this.drag = new DragHoverModel(this.selection, (candidate, ancestor) => isSelfOrDescendant(this.tree.snapshot.peek().raw, candidate, ancestor))
         this.drop = new TreeDrop(s.config, s.profiles, s.notifications, s.translate, this.ids, this.selection, this.drag, this.tree, this.workspaces)
     }
