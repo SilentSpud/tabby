@@ -26,6 +26,8 @@
     --color-accent-foreground: var(--theme-fg, var(--bs-body-color));
     --color-border: var(--theme-bg-more-2, var(--bs-border-color));
     --color-input: var(--theme-bg-more-2, var(--bs-border-color));
+    /* Fields: a tint of the text colour, so they stand off the page, a card or a modal alike */
+    --color-field: var(--theme-field-bg, color-mix(in srgb, var(--theme-fg, var(--bs-body-color)) 7%, transparent));
     --color-ring: var(--theme-primary, var(--bs-primary));
     --color-primary: var(--theme-primary, var(--bs-primary));
     --color-primary-foreground: var(--theme-primary-fg, #fff);

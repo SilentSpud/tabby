@@ -2,7 +2,7 @@ import { omit } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
-const field = 'tw:flex tw:w-full tw:rounded-md tw:border tw:border-solid tw:border-input tw:bg-background tw:px-3 tw:text-sm tw:text-foreground tw:placeholder:text-muted-foreground tw:focus-visible:outline-2 tw:focus-visible:outline-offset-0 tw:focus-visible:outline-ring tw:disabled:cursor-not-allowed tw:disabled:opacity-50'
+const field = 'tw:flex tw:w-full tw:rounded-md tw:border tw:border-solid tw:border-input tw:bg-field tw:px-3 tw:text-sm tw:text-foreground tw:placeholder:text-muted-foreground tw:focus-visible:outline-2 tw:focus-visible:outline-offset-0 tw:focus-visible:outline-ring tw:disabled:cursor-not-allowed tw:disabled:opacity-50'
 
 /** Input classes for fields drawn by another component (Typeahead) */
 export function inputClass (...extra: (string | undefined)[]): string {
