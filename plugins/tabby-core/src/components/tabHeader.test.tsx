@@ -63,6 +63,16 @@ describe('TabHeader', () => {
         expect(onClick).not.toHaveBeenCalled()
     })
 
+    it('leaves the second click of a double click on the options button to rename', async () => {
+        const { header, platform, app } = render(true)
+        const button = header.querySelector<HTMLButtonElement>('.btn-tab-options')!
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
+        button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))
+        await settle()
+        expect(platform.popupContextMenu).not.toHaveBeenCalled()
+        expect(app.renameTab).toHaveBeenCalledTimes(1)
+    })
+
     it('hides the close button on inactive tabs only when asked, keeping its space', () => {
         const button = (active: boolean, terminal: Record<string, unknown>) => {
             mounted?.dispose()

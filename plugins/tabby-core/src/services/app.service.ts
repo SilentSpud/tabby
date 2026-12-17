@@ -14,7 +14,7 @@ import { HostWindowService } from '../api/hostWindow'
 import { HostAppService, Platform } from '../api/hostApp'
 import { PlatformService } from '../api/platform'
 import { TranslateService, _ } from '../ui/i18n'
-import { canCloseTabs } from '../tabClose'
+import { canCloseTabs, TabCloseContext } from '../tabClose'
 
 import { ConfigService } from './config.service'
 import { TabRecoveryService } from './tabRecovery.service'
@@ -538,8 +538,9 @@ export class AppService {
     /**
      * @param checkCanClose  Let the tab and the user keep it open
      * @param confirmed  The user has already agreed to close it
+     * @param context  Shared by the tabs of one multi-tab close, for "Disconnect all"
      */
-    async closeTab (tab: BaseTabComponent, checkCanClose?: boolean, ignorePinned = false, confirmed = false): Promise<void> {
+    async closeTab (tab: BaseTabComponent, checkCanClose?: boolean, ignorePinned = false, confirmed = false, context?: TabCloseContext): Promise<void> {
         if (!this.tabs.includes(tab)) {
             return
         }
@@ -552,7 +553,7 @@ export class AppService {
         }
         this.closingTabs.add(tab)
         try {
-            if (checkCanClose && !await this.canCloseTab(tab, confirmed)) {
+            if (checkCanClose && !await this.canCloseTab(tab, confirmed, context)) {
                 return
             }
             const token = await this.tabRecovery.getFullRecoveryToken(tab, { includeState: true })
@@ -573,8 +574,10 @@ export class AppService {
         if (askOnce && !await this.askToClose(this.translate.instant(_('Close {count} tabs?'), { count: tabs.length }))) {
             return
         }
+        // One at a time, so each tab's own prompt comes alone and can offer "Disconnect all"
+        const context: TabCloseContext|undefined = tabs.length > 1 ? { disconnectAll: false } : undefined
         for (const tab of tabs) {
-            this.closeTab(tab, true, false, askOnce)
+            await this.closeTab(tab, true, false, askOnce, context)
         }
     }
 
@@ -589,8 +592,8 @@ export class AppService {
         }
     }
 
-    private async canCloseTab (tab: BaseTabComponent, confirmed: boolean): Promise<boolean> {
-        const canClose = await tab.canClose()
+    private async canCloseTab (tab: BaseTabComponent, confirmed: boolean, context?: TabCloseContext): Promise<boolean> {
+        const canClose = await tab.canClose(context)
         if (canClose !== true || confirmed || !this.config.store.appearance.confirmTabClose) {
             return !!canClose
         }
