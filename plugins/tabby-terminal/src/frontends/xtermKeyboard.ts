@@ -1,6 +1,7 @@
 import type { Terminal } from '@xterm/xterm'
 import { HotkeysService, Platform, binaryStringToBytes } from 'tabby-core'
 import { isWindowsIMESyntheticKeyDown } from './windowsIme'
+import { win32KeySequence } from './win32InputMode'
 
 // Fcitx5 applies Chinese punctuation during the browser's default text-input
 // processing. If xterm handles these keys on keydown, it calls preventDefault()
@@ -29,6 +30,8 @@ export interface XtermKeyboardHost {
     hotkeys: HotkeysService
     altArrowIsMeta (): boolean
     isAlternateScreenActive (): boolean
+    /** The program (ConPTY) asked for key events in win32-input-mode */
+    win32InputMode (): boolean
     input (data: Uint8Array): void
 }
 
@@ -86,6 +89,9 @@ export function installKeyboardHandling (xterm: Terminal, core: any, host: Xterm
         return ret
     }
 
+    // Keys whose keydown went out as a win32 key event, so their keyup does too
+    const win32KeysDown = new Set<string>()
+
     xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
         if (isWindowsIMESyntheticKeyDown(host.platform() === Platform.Windows, event)) {
             // Not a real keystroke: keep it away from the hotkeys and from xterm's
@@ -112,6 +118,18 @@ export function installKeyboardHandling (xterm: Terminal, core: any, host: Xterm
         if (!handled) {
             // a hotkey claimed the event and already cancelled it
             return false
+        }
+
+        if (event.type === 'keydown' && host.win32InputMode() || event.type === 'keyup' && win32KeysDown.delete(event.code)) {
+            const seq = win32KeySequence(event, event.type === 'keydown')
+            if (seq) {
+                if (event.type === 'keydown') {
+                    win32KeysDown.add(event.code)
+                }
+                event.preventDefault()
+                host.input(binaryStringToBytes(seq))
+                return false
+            }
         }
 
         // xterm 6 sends Alt+Left/Right as ESC[1;3D/C, which shells don't bind by default.
