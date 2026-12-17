@@ -1,6 +1,6 @@
 import type { Terminal } from '@xterm/xterm'
 import { WebglAddon } from '@xterm/addon-webgl'
-import { disposeWebglAddon } from './webglAddon'
+import { adoptCursorBlinkTimer, disposeWebglAddon } from './webglAddon'
 import { WebglRecoveryBudget } from './webglRecoveryBudget'
 
 export interface WebglRendererHost {
@@ -33,6 +33,10 @@ export class WebglRenderer {
     }
 
     attach (): void {
+        // A second addon would replace this one's renderer behind our back (setRenderer)
+        if (this.addon) {
+            this.release()
+        }
         const addon = new WebglAddon()
         // xterm fires this when the GPU drops the canvas context (driver reset,
         // backgrounded app, too many live contexts). A released addon's loss is ours.
@@ -43,6 +47,7 @@ export class WebglRenderer {
         })
         const before = new Set(this.canvases())
         this.host.xterm().loadAddon(addon)
+        adoptCursorBlinkTimer(addon)
         this.addon = addon
         // A tab shown before it was attached asked for recovery; this renderer answers it
         this.pendingRecovery = false
