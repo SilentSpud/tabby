@@ -60,13 +60,21 @@ export interface ConfigToggleProps {
     requireRestart?: boolean
 }
 
+// Inline comparisons on each key, which CodeQL recognises as prototype pollution guards
 function resolvePath (store: any, path: string): [any, string] {
     const keys = path.split('.')
-    if (keys.some(k => k === '__proto__' || k === 'constructor' || k === 'prototype')) {
+    const last = keys.pop()!
+    if (last === '__proto__' || last === 'constructor' || last === 'prototype') {
         throw new Error(`Invalid config path ${path}`)
     }
-    const last = keys.pop()!
-    return [keys.reduce((obj, key) => obj[key], store), last]
+    let obj = store
+    for (const key of keys) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            throw new Error(`Invalid config path ${path}`)
+        }
+        obj = obj[key]
+    }
+    return [obj, last]
 }
 
 /** A [[ToggleLine]] bound to a boolean config key, saved on change */
@@ -79,6 +87,9 @@ export function ConfigToggle (props: ConfigToggleProps): JSX.Element {
     }
     const onChange = (value: boolean) => {
         const [parent, key] = resolvePath(config.store, props.path)
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            return
+        }
         parent[key] = !!props.invert !== value
         if (props.save) {
             props.save()
