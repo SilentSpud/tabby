@@ -83,7 +83,7 @@ ${StrLoc}
 ; the product code winget reads, named after this fork's winget package
 !define UNINSTKEY "${WINDOWSUNINSTKEY}\SilentSpud.Tabby"
 !define TABBY_LEGACY_UNINSTKEY "${WINDOWSUNINSTKEY}\${PRODUCTNAME}"
-!define TABBY_ARP_NAME "Tabby Plus"
+!define TABBY_ARP_NAME "SilentSpud.Tabby"
 !define TABBY_ARP_PUBLISHER "SilentSpud"
 !define MANUKEY "Software\${MANUFACTURER}"
 !define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"

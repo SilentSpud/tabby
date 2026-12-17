@@ -21,8 +21,8 @@
 !include LogicLib.nsh
 
 ; installMode "both" runs build/windows/multiuser.nsh: "for me" by default, into
-; %LOCALAPPDATA%\Programs\Tabby-Plus, with no UAC prompt; "for all users" (or
-; /AllUsers) relaunches the installer elevated and installs into %ProgramFiles%\Tabby-Plus.
+; %LOCALAPPDATA%\Programs\SilentSpud.Tabby, with no UAC prompt; "for all users" (or
+; /AllUsers) relaunches the installer elevated and installs into %ProgramFiles%\SilentSpud.Tabby.
 
 ; electron-builder's registry keys: UUID v5 of the appId `org.tabby` in
 ; electron-builder's namespace 50e065bc-3134-11e6-9bab-38c9862bdaf3.

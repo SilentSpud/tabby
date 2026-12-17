@@ -45,10 +45,11 @@ The Electron app's built-in updater does not offer this version: install it your
   are kept, and the old entry disappears from "Apps & features". Left alone, both need their own
   folder: the installer stops if you pick the Electron one.
   - The installer needs no administrator rights for a per-user install, into
-    `%LOCALAPPDATA%\Programs\Tabby-Plus`. Only "for all users" (`%ProgramFiles%\Tabby-Plus`)
-    asks for them, as do updates and uninstalling of such an install.
-  - "Apps & features" lists it as "Tabby Plus" by SilentSpud, so that winget no longer takes it
-    for the Electron-based Tabby and offers that as an upgrade.
+    `%LOCALAPPDATA%\Programs\SilentSpud.Tabby`. Only "for all users"
+    (`%ProgramFiles%\SilentSpud.Tabby`) asks for them, as do updates and uninstalling of such an
+    install. An install in the earlier `Tabby-Plus` folder is updated where it is.
+  - "Apps & features" lists it as "SilentSpud.Tabby" by SilentSpud, so that winget no longer
+    takes it for the Electron-based Tabby and offers that as an upgrade.
 - **macOS:** install the new `Tabby.app` from the .dmg.
 - **Linux, Debian/Ubuntu and RPM packages:** update through the packagecloud repository as usual.
   The package is still called `tabby`. The program now lives in `/usr/bin/tabby` (it was

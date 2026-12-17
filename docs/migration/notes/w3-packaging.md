@@ -24,10 +24,10 @@ UAC.exe; the updater and the Electron → Tauri bridge; CI; docs.
   MultiUser.nsh, which requests the highest level and so gave every admin a UAC prompt even for a
   per-user install. The installer runs as the invoking user:
   - "for me" (the default, also for admins and `/S`) installs into
-    `%LOCALAPPDATA%\Programs\Tabby-Plus` (`FOLDERID_UserProgramFiles`) with no prompt;
+    `%LOCALAPPDATA%\Programs\SilentSpud.Tabby` (`FOLDERID_UserProgramFiles`) with no prompt;
   - "for all users" relaunches it elevated (`runas`, with `/AllUsers /TABBYELEVATED`) into
-    `%ProgramFiles%\Tabby-Plus`. The elevated copy skips the pages already seen; the first waits
-    and exits with its code. `/S /AllUsers` and updates of a per-machine install, which the
+    `%ProgramFiles%\SilentSpud.Tabby`. The elevated copy skips the pages already seen; the first
+    waits and exits with its code. `/S /AllUsers` and updates of a per-machine install, which the
     updater starts unelevated, elevate at startup;
   - the uninstaller finds its install by folder and elevates only for a per-machine one.
   - `build/windows/installer.nsi` is a copy of Tauri's template that includes it, apart from the

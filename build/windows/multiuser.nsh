@@ -8,8 +8,9 @@
 !include FileFunc.nsh
 !include nsDialogs.nsh
 
-; Apart from the Electron-based Tabby's Programs\Tabby
-!define TABBY_INSTALL_FOLDER "Tabby-Plus"
+; Apart from the Electron-based Tabby's Programs\Tabby. Installs in the old Tabby-Plus stay
+; there: the template restores the folder of an earlier install
+!define TABBY_INSTALL_FOLDER "SilentSpud.Tabby"
 ; The relaunched copy's flag, so it skips the pages the user already went through
 !define TABBY_RELAUNCH_FLAG "/TABBYELEVATED"
 
