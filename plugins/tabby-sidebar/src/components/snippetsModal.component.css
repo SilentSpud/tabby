@@ -204,13 +204,10 @@
             width: 16rem;
         }
 
-        /* Level with the h-7 selects beside it; NumberInput sizes only its root */
+        /* Level with the h-7 selects beside it */
         .snippet-delay {
             width: 8rem;
-
-            input {
-                height: 1.75rem;
-            }
+            height: 1.75rem;
         }
     }
 

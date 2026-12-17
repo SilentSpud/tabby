@@ -110,3 +110,8 @@
     background-position: right 0.6rem center;
     background-size: 12px;
 }
+
+/* InputGroup lets its fields shrink to nothing; a number field still needs its buttons and a few digits */
+.tabby-input-group > .tabby-number-input {
+    min-width: 5rem;
+}

@@ -63,12 +63,12 @@
         min-width: 0;
     }
 
-    /* Level with the h-7 fields beside it; NumberInput sizes only its root */
+    /* Level with the h-7 fields beside it */
     .tunnel-port {
         flex: 1 1 0;
         min-width: 0;
 
-        input {
+        .tabby-number-input {
             height: 1.75rem;
         }
     }

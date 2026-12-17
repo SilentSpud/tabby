@@ -40,7 +40,7 @@
     }
 }
 
-@container (max-width: 400px) {
+@container (max-width: 540px) {
     .highlight-condition > .highlight-row {
         flex-wrap: wrap;
         row-gap: 4px;

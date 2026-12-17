@@ -46,7 +46,7 @@ export function SSHPortForwardingConfig (props: SSHPortForwardingConfigProps) {
     const isDynamic = () => newForward().type === PortForwardType.Dynamic
     // An empty field keeps the last port: a forward always has one
     const numberInput = (key: 'port'|'targetPort', last = false) => <NumberInput
-        class={cn('tw:flex-1', last ? 'tw:[&_input]:rounded-s-none' : 'tw:[&_input]:rounded-none')}
+        class={cn('tw:flex-1', last ? 'tw:rounded-s-none' : 'tw:rounded-none')}
         min={0}
         max={65535}
         value={newForward()[key]}

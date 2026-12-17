@@ -9,8 +9,14 @@
         min-height: 120px;
     }
 
+    /* Wider than a settings row's third, or the font name is crushed by the size field */
+    .form-line > .font-row {
+        width: 60%;
+        min-width: 18rem;
+    }
+
     .font-size-input {
-        width: 100px;
+        width: 7rem;
         flex: none;
     }
 }

@@ -193,9 +193,9 @@ export function HighlightSettingsTab (): JSX.Element {
         const result = compileTableCondition(condition)
         return typeof result === 'string' && (condition.op !== 'regex' || condition.pattern) ? result : null
     }
-    // Sits between other fields of the row's InputGroup, which only rounds its direct children
+    // Sits between other fields of the row's InputGroup
     const conditionNumber = (condition: () => TableCondition, label: string, value: () => number|undefined, set: (v: number|undefined) => void) => <NumberInput
-        class={cn('tw:flex-1 tw:[&_input]:rounded-none tw:[&_input]:font-mono', !!conditionProblem(condition()) && 'tw:[&_input]:border-destructive')}
+        class={cn('tw:flex-1 tw:rounded-none tw:font-mono', !!conditionProblem(condition()) && 'tw:border-destructive')}
         step={1}
         aria-label={label}
         value={value() ?? null}

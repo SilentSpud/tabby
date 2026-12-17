@@ -65,14 +65,14 @@ export function AppearanceSettingsTab (): JSX.Element {
         <h3 class='tw:mb-4'>{t('Appearance')}</h3>
 
         <FormLine title={t('Font')}>
-            <InputGroup class='tw:w-3/4'>
+            <InputGroup class='font-row'>
                 <FontInput
                     fonts={fonts()}
                     value={terminal().font}
                     onChange={v => { terminal().font = v; save() }}
                 />
                 <NumberInput
-                    class='font-size-input tw:[&_input]:rounded-s-none'
+                    class='font-size-input tw:rounded-s-none'
                     max={48}
                     aria-label={t('Font size')}
                     value={terminal().fontSize}
