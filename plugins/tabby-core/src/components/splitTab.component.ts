@@ -477,6 +477,9 @@ export class SplitTabComponent extends BaseTabComponent {
                 tab.parent = null
                 this.viewRefs.delete(tab)
                 this.broadcastMarks.delete(tab)
+                if (this.swapSource === tab) {
+                    this.cancelPaneSwap()
+                }
                 this.clearProgressFrom(tab)
                 this.tabRemoved.next(tab)
             }
@@ -506,6 +509,9 @@ export class SplitTabComponent extends BaseTabComponent {
         tab.parent = null
         newTab.parent = this
         this.broadcastMarks.delete(tab)
+        if (this.swapSource === tab) {
+            this.cancelPaneSwap()
+        }
         this.clearProgressFrom(tab)
         this.recoveryStateChangedHint.next()
         this.onAfterTabAdded(newTab)

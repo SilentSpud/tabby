@@ -253,6 +253,8 @@ function SplitTabPaneLabel (props: { parent: SplitTabComponent, tab: BaseTabComp
         <Show when={swapSource()}>{source =>
             <div
                 class={{ 'swap-overlay': true, source: source() === props.tab }}
+                // Keeps focus in the terminal: the overlay can't take it, so a click would drop it on body
+                onMouseDown={e => e.preventDefault()}
                 onClick={() => source() === props.tab ? props.parent.cancelPaneSwap() : props.parent.finishPaneSwap(props.tab)}
             >
                 <div class='swap-label'>
