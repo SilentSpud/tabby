@@ -216,6 +216,17 @@ describe('SFTPFileHandle.seek (Eugeny/tabby#11974)', () => {
         expect(offsets).toEqual([undefined, 10])
     })
 
+    it('keeps a seek made while a read was in flight', async () => {
+        const { session, remote, offsets } = remoteFile(300 * 1024)
+        const handle = await session.open('/big', russh.OPEN_READ)
+        const first = handle.read()
+        handle.seek(10)
+        await first
+        expect(handle.position).toBe(10)
+        expect(await handle.read()).toEqual(remote.data.slice(10, 10 + 256 * 1024))
+        expect(offsets).toEqual([undefined, 10])
+    })
+
     it('refuses an offset that is not a byte position', async () => {
         const { session } = remoteFile(10)
         const handle = await session.open('/big', russh.OPEN_READ)

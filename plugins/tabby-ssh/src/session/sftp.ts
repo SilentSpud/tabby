@@ -26,6 +26,8 @@ export class SFTPFileHandle {
     private _position = 0
     // Only a moved position is sent along: an offset drops the server-side read-ahead
     private seeked = false
+    // Bumped by seek(), so a read that was in flight doesn't move the new position
+    private seeks = 0
 
     constructor (
         private inner: russh.SFTPFile|null,
@@ -38,6 +40,7 @@ export class SFTPFileHandle {
         }
         this._position = offset
         this.seeked = true
+        this.seeks++
     }
 
     /** Up to 256 KiB, empty at end of file. `offset`: [[seek]] there first */
@@ -48,9 +51,13 @@ export class SFTPFileHandle {
         if (!this.inner) {
             return new Uint8Array(0)
         }
-        const chunk = asPlainBytes(await this.inner.read(256 * 1024, this.seeked ? this._position : undefined))
+        const at = this.seeked ? this._position : undefined
+        const seeks = this.seeks
         this.seeked = false
-        this._position += chunk.length
+        const chunk = asPlainBytes(await this.inner.read(256 * 1024, at))
+        if (seeks === this.seeks) {
+            this._position += chunk.length
+        }
         return chunk
     }
 
