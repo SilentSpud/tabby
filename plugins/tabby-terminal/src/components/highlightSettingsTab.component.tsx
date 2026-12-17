@@ -2,7 +2,7 @@ import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Button, Checkbox, ColorPicker, ConfigService, Dropdown, Input, InputGroup, InputGroupText, NotificationsService, PlatformService,
-    NativeSelect, TranslateService, _, buttonVariants, cn, useService, useTranslate,
+    NativeSelect, NumberInput, TranslateService, _, buttonVariants, cn, useService, useTranslate,
 } from 'tabby-core'
 import { ToggleLine } from 'tabby-settings'
 import { RuleList, createRuleListState } from './ruleList.component'
@@ -193,10 +193,14 @@ export function HighlightSettingsTab (): JSX.Element {
         const result = compileTableCondition(condition)
         return typeof result === 'string' && (condition.op !== 'regex' || condition.pattern) ? result : null
     }
-    const numberValue = (e: { currentTarget: HTMLInputElement }) => {
-        const value = e.currentTarget.valueAsNumber
-        return Number.isFinite(value) ? value : undefined
-    }
+    // Sits between other fields of the row's InputGroup, which only rounds its direct children
+    const conditionNumber = (condition: () => TableCondition, label: string, value: () => number|undefined, set: (v: number|undefined) => void) => <NumberInput
+        class={cn('tw:flex-1 tw:[&_input]:rounded-none tw:[&_input]:font-mono', !!conditionProblem(condition()) && 'tw:[&_input]:border-destructive')}
+        step={1}
+        aria-label={label}
+        value={value() ?? null}
+        onChange={v => set(v ?? undefined)}
+    />
 
     const problemLine = (message: () => string) => <div class='tw:text-destructive tw:text-sm tw:mt-1'>{translate.instant(message())}</div>
     const profilesFilter = (rule: () => AnyHighlightRule, index: number) =>
@@ -291,30 +295,12 @@ export function HighlightSettingsTab (): JSX.Element {
                             <For each={TABLE_CONDITION_OPS}>{op => <option selected={op === condition().op}>{t(OP_LABELS[op])}</option>}</For>
                         </NativeSelect>
                         <Show when={condition().op === 'regex'} fallback={<>
-                            <Input
-                                class={cn('highlight-pattern tw:font-mono', !!conditionProblem(condition()) && 'tw:border-destructive')}
-                                type='number'
-                                step='any'
-                                aria-label={condition().op === 'between' ? t('From') : t('Value')}
-                                value={condition().value ?? ''}
-                                onInput={e => {
-                                    const value = numberValue(e)
-                                    updateCondition(index, c, x => { x.value = value })
-                                }}
-                            />
+                            {conditionNumber(condition, condition().op === 'between' ? t('From') : t('Value'), () => condition().value,
+                                value => updateCondition(index, c, x => { x.value = value }))}
                             <Show when={condition().op === 'between'}>
                                 <InputGroupText>{t('and')}</InputGroupText>
-                                <Input
-                                    class={cn('highlight-pattern tw:font-mono', !!conditionProblem(condition()) && 'tw:border-destructive')}
-                                    type='number'
-                                    step='any'
-                                    aria-label={t('To')}
-                                    value={condition().max ?? ''}
-                                    onInput={e => {
-                                        const value = numberValue(e)
-                                        updateCondition(index, c, x => { x.max = value })
-                                    }}
-                                />
+                                {conditionNumber(condition, t('To'), () => condition().max,
+                                    max => updateCondition(index, c, x => { x.max = max }))}
                             </Show>
                         </>}>
                             <Input
