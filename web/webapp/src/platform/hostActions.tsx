@@ -4,8 +4,8 @@
  */
 import { For, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { Injectable, useService, useTranslate } from 'tabby-core'
-import { SettingsTabProvider } from 'tabby-settings'
+import { Button, Injectable, useService, useTranslate } from 'tabby-core'
+import { SettingsHeading, SettingsTabProvider } from 'tabby-settings'
 import { WEB_CONNECTOR, type HostAction, type WebConnector } from './connector'
 
 const LABELS: Record<HostAction, { icon: string, label: string }> = {
@@ -22,13 +22,13 @@ export function TabbyWebSettingsTab (): JSX.Element {
     const [actions, setActions] = createSignal<HostAction[]>([])
     void connector.getHostActions?.().then(setActions)
     return <div class='content-box'>
-        <h3 class='mb-3'>Tabby Web</h3>
-        <div class='d-flex flex-column gap-2 align-items-start'>
+        <SettingsHeading>Tabby Web</SettingsHeading>
+        <div class='tw:flex tw:flex-col tw:items-start tw:gap-2'>
             <For each={actions()}>{action =>
-                <button class='btn btn-secondary' onClick={() => void connector.runHostAction?.(action)}>
-                    <i class={['nf nf-fw me-2', LABELS[action].icon]} />
+                <Button variant='secondary' onClick={() => void connector.runHostAction?.(action)}>
+                    <i class={['nf nf-fw', LABELS[action].icon]} />
                     {t(LABELS[action].label)}
-                </button>
+                </Button>
             }</For>
         </div>
     </div>
