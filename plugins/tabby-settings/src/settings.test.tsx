@@ -17,8 +17,10 @@ import { readHotkeys, writeHotkeys } from './components/hotkeySettingsTab.compon
 import { sanitizeHtml } from './sanitize'
 import { SettingsCommandProvider } from './commands'
 import { ConfigSyncService, isAllowedSyncHost, syncTokenAccount } from './services/configSync.service'
+import { FakeWebDAVServer } from './services/webdavServer.fake'
 import { ConfigSyncPartProvider } from './api'
 import { applyChanges, type Change } from './syncDiff'
+import { ConfigSyncSettingsTab } from './components/configSyncSettingsTab.component'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
 import { importElectronConfig } from './components/electronImportModal.component'
 
@@ -1241,6 +1243,188 @@ describe('config sync', () => {
         }
         await (sync as any).api.request('PATCH', '/api/1/configs/1', { data: { content: 'password: hunter2' } })
         expect(JSON.stringify(logged)).not.toContain('hunter2')
+    })
+
+    const webdavConfig = 'enableWelcomeTab: false\nconfigSync:\n  target: webdav\n  webdav:\n    url: https://cloud.example/dav/tabby/\n    username: ann\n  auto: false\n'
+
+    /** Synced once with `Home.yaml` on a WebDAV server */
+    async function startWebDAV (configYaml = webdavConfig) {
+        browserBackend.config = { ...configApi, dir: async () => '/cfg' }
+        const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const files = fakeConfigDir(injector)
+        const items = fakeKeychain(injector)
+        const server = new FakeWebDAVServer()
+        injector.get(Backend).http = server
+        const sync = injector.get(ConfigSyncService)
+        await sync.setToken('pw')
+        sync.setConfig(await sync.createNewConfig('Home'))
+        expect(await sync.upload()).toBe(true)
+        const remote = () => yaml.load(server.files.get('Home.yaml')!.content) as any
+        /** Another machine's per-setting upload */
+        const edit = (changes: Change[]) => server.write('Home.yaml', yaml.dump(applyChanges(remote(), changes)))
+        return { injector, files, items, server, sync, remote, edit }
+    }
+
+    it('syncs per setting with a WebDAV folder, merging another machine\'s changes', async () => {
+        const { injector, files, server, sync, remote, edit } = await startWebDAV()
+        expect(remote()).toEqual({ ...remote(), enableWelcomeTab: false })
+        expect(remote()).not.toHaveProperty('configSync')
+        expect(yaml.load(files.get('/cfg/config.sync-base.yaml')!)).toMatchObject({ host: 'webdav:ann@https://cloud.example/dav/tabby/', configID: 'Home.yaml' })
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY) + [...files.values()].join('')).not.toMatch(/\bpw\b/)
+
+        edit([{ path: ['appearance', 'theme'], value: 'light' }])
+        await editLocal(injector, doc => { doc.terminal = { fontSize: 15 } })
+        expect(await sync.upload()).toBe(true)
+        expect(remote()).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 15 } })
+        expect(storedConfig()).toMatchObject({ appearance: { theme: 'light' }, terminal: { fontSize: 15 }, configSync: { configID: 'Home.yaml' } })
+
+        edit([{ path: ['terminal', 'fontSize'], value: 20 }])
+        await sync.download()
+        expect(storedConfig().terminal.fontSize).toBe(20)
+        const puts = server.of('PUT').length
+        expect(await sync.upload()).toBe(true)
+        expect(server.of('PUT')).toHaveLength(puts)
+    })
+
+    it('keeps the base through a restart, whatever changes before the keychain answers', async () => {
+        const first = await startWebDAV()
+        const { files } = first
+        const base = files.get('/cfg/config.sync-base.yaml')
+        const { fs, http } = browserBackend
+        let unlock = () => {}
+        const locked = new Promise<void>(resolve => { unlock = resolve })
+        Object.assign(browserBackend, {
+            keychain: { ...browserBackend.keychain, get: async (service: string, account: string) => {
+                await locked
+                return first.items.get(`${service}/${account}`) ?? null
+            } },
+            http: first.server,
+        })
+        try {
+            const injector = await boot(localStorage.getItem(CONFIG_STORAGE_KEY)!, [{ provide: HostAppService, useClass: LinuxHostApp }])
+            fakeConfigDir(injector, files)
+            await injector.get(ConfigService).save()
+            unlock()
+            const sync = injector.get(ConfigSyncService)
+            await (sync as any).enqueue(async () => null)
+            await (sync as any).enqueue(async () => null)
+            expect(sync.isEnabled()).toBe(true)
+            expect(files.get('/cfg/config.sync-base.yaml')).toBe(base)
+        } finally {
+            Object.assign(browserBackend, { fs, http })
+        }
+    })
+
+    it('asks which copy to keep when a WebDAV file changed and there is no base', async () => {
+        const { injector, server, sync } = await startWebDAV()
+        const ask = vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 2 })
+        const [listed] = await sync.getConfigs()
+        sync.setConfig(listed)
+        server.write('Home.yaml', 'remote: 2\n')
+        expect(await sync.upload()).toBe(false)
+        expect(ask).toHaveBeenCalledOnce()
+        expect(server.files.get('Home.yaml')!.content).toBe('remote: 2\n')
+        ask.mockResolvedValue({ response: 0 })
+        expect(await sync.upload()).toBe(true)
+        expect(server.files.get('Home.yaml')!.content).toContain('enableWelcomeTab: false')
+    })
+
+    it('never merges a broken WebDAV file into the local config', async () => {
+        const { injector, server, sync } = await startWebDAV()
+        const ask = vi.spyOn(injector.get(PlatformService), 'showMessageBox').mockResolvedValue({ response: 0 })
+        for (const content of ['', 'a: [\n']) {
+            server.write('Home.yaml', content)
+            const before = storedConfig()
+            await expect(sync.download()).rejects.toThrow('not a config')
+            expect(storedConfig()).toEqual(before)
+            await editLocal(injector, doc => { doc.edited = content })
+            expect(await sync.upload()).toBe(true)
+            expect(server.files.get('Home.yaml')!.content).toContain('edited')
+        }
+        expect(ask).toHaveBeenCalledTimes(2)
+    })
+
+    it('uploads and polls a WebDAV file on its own', async () => {
+        const { injector, server, sync, remote, edit } = await startWebDAV()
+        const config = injector.get(ConfigService)
+        config.store.configSync.auto = true
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        try {
+            config.store.terminal.fontSize = 21
+            await config.save()
+            await vi.advanceTimersByTimeAsync(1000)
+            await (sync as any).enqueue(async () => null)
+            expect(remote().terminal.fontSize).toBe(21)
+
+            ;(sync as any).autoSync()
+            await vi.advanceTimersByTimeAsync(0)
+            await (sync as any).enqueue(async () => null)
+            const puts = server.of('PUT').length
+            edit([{ path: ['terminal', 'fontSize'], value: 22 }])
+            await vi.advanceTimersByTimeAsync(60000)
+            await (sync as any).enqueue(async () => null)
+            expect(config.store.terminal.fontSize).toBe(22)
+            await vi.advanceTimersByTimeAsync(60000)
+            expect(server.of('PUT')).toHaveLength(puts)
+        } finally {
+            config.store.configSync.auto = false
+            vi.useRealTimers()
+        }
+    })
+
+    it('forgets the picked config when the sync target or WebDAV server changes', async () => {
+        const { injector, items, files, sync } = await startWebDAV()
+        const { configSync } = injector.get(ConfigService).store
+        expect(await sync.setWebDAVServer('https://cloud.example/dav/tabby', 'ann')).toBeNull()
+        expect(configSync.configID).toBe('Home.yaml')
+
+        expect(await sync.setWebDAVServer('https://bob:s3cret@other.example/dav', 'ann')).toBe('s3cret')
+        expect(storedConfig().configSync).toMatchObject({ webdav: { url: 'https://other.example/dav/', username: 'bob' } })
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toContain('s3cret')
+        expect(configSync.configID).toBeNull()
+        expect(sync.getToken()).toBeNull()
+        await (sync as any).enqueue(async () => null)
+        expect(files.size).toBe(0)
+
+        await sync.setWebDAVServer('https://cloud.example/dav/tabby', 'ann')
+        expect(await sync.reloadToken()).toBe('pw')
+        configSync.configID = 'Home.yaml'
+        await sync.setTarget('tabby-web')
+        expect(configSync.configID).toBeNull()
+        expect(sync.getToken()).toBeNull()
+        expect(items.size).toBe(1)
+    })
+
+    it('sets up WebDAV from the settings page', async () => {
+        const injector = await boot('enableWelcomeTab: false\n', [{ provide: HostAppService, useClass: LinuxHostApp }])
+        fakeKeychain(injector)
+        const server = new FakeWebDAVServer()
+        server.write('Home.yaml', 'a: 1\n')
+        injector.get(Backend).http = server
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <InjectorProvider value={injector}><ConfigSyncSettingsTab /></InjectorProvider>, root)
+        try {
+            const button = await until(() => [...root.querySelectorAll('button')].find(b => b.textContent === 'WebDAV'))
+            expect(root.textContent).toContain('requires an instance of the Tabby Web service')
+            button.click()
+            const type = async (label: string, value: string) => {
+                const input = await until(() => root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`), label)
+                input.value = value
+                input.dispatchEvent(new Event('input', { bubbles: true }))
+                flush()
+                input.dispatchEvent(new Event('change', { bubbles: true }))
+            }
+            await type('Folder address', 'https://cloud.example/dav/tabby')
+            await until(() => storedConfig().configSync?.webdav?.url)
+            await type('Username', 'ann')
+            await type('Password', 'pw')
+            await until(() => root.textContent!.includes('Home'), 'the config list')
+            expect(root.textContent).not.toContain('Tabby Web service')
+            expect(localStorage.getItem(CONFIG_STORAGE_KEY)).not.toMatch(/\bpw\b/)
+        } finally {
+            dispose()
+        }
     })
 })
 

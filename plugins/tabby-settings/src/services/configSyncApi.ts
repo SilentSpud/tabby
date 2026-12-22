@@ -1,30 +1,12 @@
 import { Backend, ConfigService, Logger, PlatformService } from 'tabby-core'
 import type { Change } from '../syncDiff'
+import { KEYCHAIN_SERVICE, KeychainSecret, keychainAccount } from './configSyncKeychain'
+import { type Config, type ConfigID, ConfigSyncHTTPError, type ConfigSyncTarget, isAllowedSyncHost } from './configSyncTarget'
 
-export interface Config {
-    id: number
-    name: string
-    content: string
-    last_used_with_version: string|null
-    created_at: string
-    /** Also the revision for `X-Tabby-Expected-Revision`, so kept as the server wrote it */
-    modified_at: string
-}
+export { type Config, ConfigSyncHTTPError, isAllowedSyncHost } from './configSyncTarget'
 
-/** A non-2xx answer from the sync API */
-export class ConfigSyncHTTPError extends Error {
-    constructor (message: string, readonly status: number) {
-        super(message)
-    }
-}
-
-/** Where the system keychain keeps the sync token, under `syncTokenAccount()` */
-const KEYCHAIN_SERVICE = 'tabby-config-sync'
 /** The entry every copy shared before: a portable copy syncing elsewhere overwrote the installed one's token */
 const LEGACY_KEYCHAIN_ACCOUNT = 'token'
-
-/** A keychain read is an IPC, and on Linux a D-Bus connection that may raise an unlock prompt */
-const TOKEN_REFRESH_MS = 30000
 
 export function normalizeHost (host: string|null|undefined): string {
     return (host ?? '').replace(/\/+$/, '')
@@ -32,21 +14,7 @@ export function normalizeHost (host: string|null|undefined): string {
 
 /** The keychain account of the token for `host` used from the config folder `configDir` */
 export async function syncTokenAccount (host: string, configDir: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([normalizeHost(host), configDir])))
-    return 'token-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
-}
-
-/** HTTPS anywhere; plain HTTP only to this machine (`localhost`, `127.0.0.0/8`, `[::1]`) */
-export function isAllowedSyncHost (host: string): boolean {
-    if (/^https:\/\//i.test(host)) {
-        return true
-    }
-    const match = /^http:\/\/(\[[^\]]+\]|[^/:]+)(:\d+)?$/i.exec(host)
-    if (!match) {
-        return false
-    }
-    const hostname = match[1].toLowerCase()
-    return hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
+    return keychainAccount('token', [normalizeHost(host), configDir])
 }
 
 export interface ConfigSyncApiOptions {
@@ -64,14 +32,20 @@ export interface ConfigSyncApiOptions {
 }
 
 /** The sync server's API and the token it takes, for the host in `configSync.host` */
-export class ConfigSyncApi {
-    /** The sync token as the system keychain holds it for `keychainTokenHost`; `configSync.token` only where the keychain can't */
-    private keychainToken: string|null = null
-    private keychainTokenHost = ''
-    private keychainTokenReadAt = 0
-    private tokenRead: { host: string, done: Promise<void> }|null = null
+export class ConfigSyncApi implements ConfigSyncTarget {
+    /** The sync token; `configSync.token` holds it only where the keychain can't */
+    private keychainToken: KeychainSecret
 
-    constructor (private options: ConfigSyncApiOptions) { }
+    constructor (private options: ConfigSyncApiOptions) {
+        this.keychainToken = new KeychainSecret({
+            backend: options.backend,
+            logger: options.logger,
+            label: 'sync token',
+            available: options.available,
+            owner: () => normalizeHost(this.config.store.configSync.host),
+            account: async host => syncTokenAccount(host, await options.configDir()),
+        })
+    }
 
     private get config (): ConfigService {
         return this.options.config
@@ -81,10 +55,12 @@ export class ConfigSyncApi {
         return this.options.logger
     }
 
+    location (): string {
+        return this.config.store.configSync.host ?? ''
+    }
+
     getToken (): string|null {
-        // Never another host's token, before the keychain is read again for this one
-        const keychainToken = this.keychainTokenHost === normalizeHost(this.config.store.configSync.host) ? this.keychainToken : null
-        return this.config.store.configSync.token || keychainToken || null
+        return this.config.store.configSync.token || this.keychainToken.get() || null
     }
 
     /** Stores the token in the system keychain, or in the config where the keychain fails; empty clears it */
@@ -92,7 +68,7 @@ export class ConfigSyncApi {
         token ||= null
         if (this.options.available() && normalizeHost(this.config.store.configSync.host)) {
             try {
-                await this.storeToken(token)
+                await this.keychainToken.store(token)
                 this.config.store.configSync.token = null
                 await this.config.save()
                 return
@@ -102,9 +78,7 @@ export class ConfigSyncApi {
             }
         }
         if (!token) {
-            // Cleared even if the keychain kept a copy: it comes back only after a restart
-            this.keychainToken = null
-            this.keychainTokenHost = normalizeHost(this.config.store.configSync.host)
+            this.keychainToken.forget()
         }
         this.config.store.configSync.token = token
         await this.config.save()
@@ -121,7 +95,7 @@ export class ConfigSyncApi {
         if (!token || !normalizeHost(this.config.store.configSync.host)) {
             return
         }
-        await this.storeToken(token)
+        await this.keychainToken.store(token)
         this.config.store.configSync.token = null
         await this.config.save()
         this.logger.info('Moved the sync token to the system keychain')
@@ -141,74 +115,13 @@ export class ConfigSyncApi {
         if (!token) {
             return
         }
-        await this.storeToken(token)
+        await this.keychainToken.store(token)
         await this.options.backend.keychain.delete(KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_ACCOUNT)
         this.logger.info('Moved the shared sync token to this copy\'s own keychain entry')
     }
 
-    /** The keychain account for the current host, or null without one */
-    private async keychainAccount (): Promise<{ host: string, account: string }|null> {
-        const host = normalizeHost(this.config.store.configSync.host)
-        if (!host) {
-            return null
-        }
-        return { host, account: await syncTokenAccount(host, await this.options.configDir()) }
-    }
-
-    /** At most every `TOKEN_REFRESH_MS` for the same host, unless `force` */
     async refreshToken (force = false): Promise<void> {
-        if (!this.options.available()) {
-            return
-        }
-        const host = normalizeHost(this.config.store.configSync.host)
-        const sameHost = this.keychainTokenHost === host
-        if (!force && sameHost && Date.now() - this.keychainTokenReadAt < TOKEN_REFRESH_MS) {
-            return
-        }
-        // Callers that overlap share one read, or each would pass the check above
-        if (!force && this.tokenRead?.host === host) {
-            return this.tokenRead.done
-        }
-        const read = { host, done: this.readToken() }
-        this.tokenRead = read
-        try {
-            await read.done
-        } finally {
-            if (this.tokenRead === read) {
-                this.tokenRead = null
-            }
-        }
-    }
-
-    private async readToken (): Promise<void> {
-        try {
-            const key = await this.keychainAccount()
-            this.keychainToken = key ? await this.options.backend.keychain.get(KEYCHAIN_SERVICE, key.account) : null
-            this.keychainTokenHost = key?.host ?? ''
-            this.keychainTokenReadAt = Date.now()
-        } catch (error) {
-            this.logger.warn('Could not read the sync token from the system keychain:', error)
-        }
-    }
-
-    private async storeToken (token: string|null): Promise<void> {
-        const key = await this.keychainAccount()
-        if (!key) {
-            throw new Error('No sync host to keep the token for')
-        }
-        const keychain = this.options.backend.keychain
-        if (token) {
-            await keychain.set(KEYCHAIN_SERVICE, key.account, token)
-            // Some backends accept a write and keep nothing (no Secret Service, the browser build)
-            if (await keychain.get(KEYCHAIN_SERVICE, key.account) !== token) {
-                throw new Error('The keychain did not keep the token')
-            }
-        } else {
-            await keychain.delete(KEYCHAIN_SERVICE, key.account)
-        }
-        this.keychainToken = token
-        this.keychainTokenHost = key.host
-        this.keychainTokenReadAt = Date.now()
+        return this.keychainToken.refresh(force)
     }
 
     /** Reads the token for the host now set, as after the host changes */
@@ -221,12 +134,12 @@ export class ConfigSyncApi {
         return this.request('GET', '/api/1/configs')
     }
 
-    async getConfig (id: number): Promise<Config> {
+    async getConfig (id: ConfigID): Promise<Config> {
         return this.request('GET', `/api/1/configs/${id}`)
     }
 
     /** With `expectedRevision`, a server that supports it refuses the write with 412 if the config changed since */
-    async updateConfig (id: number, data: Partial<Config>, expectedRevision?: string): Promise<Config> {
+    async updateConfig (id: ConfigID, data: Partial<Config>, expectedRevision?: string): Promise<Config> {
         return this.request('PATCH', `/api/1/configs/${id}`, {
             data,
             headers: expectedRevision ? { 'X-Tabby-Expected-Revision': expectedRevision } : {},
@@ -234,7 +147,7 @@ export class ConfigSyncApi {
     }
 
     /** Per-setting changes, merged by the server into whatever the config holds now */
-    async updateSettings (id: number, changes: Change[]): Promise<Config> {
+    async updateSettings (id: ConfigID, changes: Change[]): Promise<Config> {
         return this.request('PATCH', `/api/1/configs/${id}/settings`, {
             data: { changes, last_used_with_version: this.options.platform.getAppVersion() },
         })
@@ -252,7 +165,7 @@ export class ConfigSyncApi {
         })
     }
 
-    async deleteConfig (id: number): Promise<any> {
+    async deleteConfig (id: ConfigID): Promise<any> {
         return this.request('DELETE', `/api/1/configs/${id}`)
     }
 

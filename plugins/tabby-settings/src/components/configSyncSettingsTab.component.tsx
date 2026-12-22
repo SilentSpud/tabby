@@ -1,11 +1,11 @@
-import { For, Match, Show, Switch, createSignal } from 'solid-js'
+import { For, Match, Show, Switch, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
     Alert, Button, ConfigService, cn, HostAppService, Input, List, ListButton, ListItem, ModalService, NotificationsService, PasswordInput, PlatformService, PromptModal,
     Tabs, TabsContent, TabsList, TabsTrigger, TranslateService, formatDate, useService, useTranslate, type PromptResult,
 } from 'tabby-core'
-import { ConfigSyncService, type Config } from '../services/configSync.service'
-import { ConfigToggle, FormLine, SettingsHeading } from './settingsForm'
+import { ConfigExistsError, ConfigSyncService, type Config, type ConfigSyncTargetType } from '../services/configSync.service'
+import { ConfigToggle, FormLine, RadioButtons, SettingsHeading } from './settingsForm'
 
 /** "Config sync" settings page (was `ConfigSyncSettingsTabComponent`) */
 export function ConfigSyncSettingsTab (): JSX.Element {
@@ -22,8 +22,13 @@ export function ConfigSyncSettingsTab (): JSX.Element {
     const [connectionError, setConnectionError] = createSignal<unknown>(null)
     const [configs, setConfigs] = createSignal<Config[]|null>(null)
     const sync = () => config.store.configSync
+    const isWebDAV = () => configSync.getTarget() === 'webdav'
+    const hasServer = () => isWebDAV() ? !!sync().webdav.url && !!sync().webdav.username : !!sync().host
     // Kept in the system keychain, not in the config store
-    const [token, setToken] = createSignal(configSync.getToken() ?? '')
+    const [token, setToken] = createSignal(untrack(() => configSync.getToken() ?? ''))
+    // Not bound to the store: an address may be typed with a password in it
+    const [webdavURL, setWebdavURL] = createSignal<string>(untrack(() => sync().webdav.url ?? ''))
+    const [webdavUsername, setWebdavUsername] = createSignal<string>(untrack(() => sync().webdav.username ?? ''))
     const saveToken = async () => {
         await configSync.setToken(token())
         testConnection()
@@ -36,26 +41,69 @@ export function ConfigSyncSettingsTab (): JSX.Element {
         testConnection()
     }
 
+    const changeTarget = async (target: ConfigSyncTargetType) => {
+        resetConnection()
+        await configSync.setTarget(target)
+        setToken(await configSync.reloadToken() ?? '')
+        testConnection()
+    }
+
+    const changeWebDAVServer = async () => {
+        resetConnection()
+        const password = await configSync.setWebDAVServer(webdavURL(), webdavUsername())
+        if (sync().webdav.url) {
+            setWebdavURL(sync().webdav.url)
+        } else if (webdavURL()) {
+            // Left in the field to be corrected
+            notifications.error(translate.instant('This is not a valid URL'))
+        }
+        setWebdavUsername(sync().webdav.username ?? '')
+        if (password) {
+            await configSync.setToken(password)
+        }
+        setToken(await configSync.reloadToken() ?? '')
+        testConnection()
+    }
+
+    // Answers from a server since switched away from are dropped
+    let connection = 0
+    const resetConnection = () => {
+        connection++
+        setConnectionSuccessful(null)
+        setConfigs(null)
+    }
+
     const loadConfigs = async () => {
-        setConfigs(await configSync.getConfigs())
+        const current = connection
+        const list = await configSync.getConfigs()
+        if (current === connection) {
+            setConfigs(list)
+        }
     }
 
     const testConnection = async () => {
-        if (!sync().host || !configSync.getToken()) {
+        if (!hasServer() || !configSync.getToken()) {
             return
         }
+        const current = connection
         setConnectionSuccessful(null)
         try {
             await configSync.getUser()
+            if (current !== connection) {
+                return
+            }
             setConnectionSuccessful(true)
             await loadConfigs()
         } catch (e) {
+            if (current !== connection) {
+                return
+            }
             setConnectionSuccessful(false)
             setConnectionError(e)
             setConfigs(null)
         }
     }
-    testConnection()
+    untrack(testConnection)
 
     const isActiveConfig = (c: Config) => c.id === sync().configID
     const hasMatchingRemoteConfig = () => !!configs()?.find(c => isActiveConfig(c))
@@ -92,7 +140,16 @@ export function ConfigSyncSettingsTab (): JSX.Element {
         if (!name) {
             return
         }
-        const cfg = await configSync.createNewConfig(name)
+        const cfg = await configSync.createNewConfig(name).catch(error => {
+            if (error instanceof ConfigExistsError) {
+                notifications.error(translate.instant('A config with this name already exists'))
+                return null
+            }
+            throw error
+        })
+        if (!cfg) {
+            return
+        }
         loadConfigs()
         configSync.setConfig(cfg)
         uploadAndSync(cfg)
@@ -133,28 +190,62 @@ export function ConfigSyncSettingsTab (): JSX.Element {
             </TabsList>
             <div>
                 <TabsContent value='sync'>
-                    <FormLine title={t('Sync host')}>
-                        <div class='tw:flex tw:gap-2 tw:w-1/2'>
-                            <Input
-                                value={sync().host ?? ''}
-                                onInput={e => { sync().host = e.currentTarget.value }}
-                                onKeyDown={e => { if (e.key === 'Enter') { config.save() } }}
-                                onChange={() => { changeHost() }}
-                            />
-                            <Show when={sync().host}>
-                                <Button variant='secondary' size='icon' class='tw:shrink-0' aria-label={t('Open')} onClick={openSyncHost}>
-                                    <i class='nf nf-fa-up_right_from_square' />
-                                </Button>
-                            </Show>
-                        </div>
+                    <FormLine title={t('Sync with')}>
+                        <RadioButtons<ConfigSyncTargetType> aria-label={t('Sync with')} value={configSync.getTarget()} onChange={changeTarget}
+                            options={[{ value: 'tabby-web', label: 'Tabby Web' }, { value: 'webdav', label: 'WebDAV' }]} />
                     </FormLine>
 
-                    <Show when={sync().host}>
-                        <FormLine title={t('Secret sync token')} description={t('Get it from the Tabby Web settings window')}>
+                    <Show when={!isWebDAV()}>
+                        <FormLine title={t('Sync host')}>
+                            <div class='tw:flex tw:gap-2 tw:w-1/2'>
+                                <Input
+                                    value={sync().host ?? ''}
+                                    onInput={e => { sync().host = e.currentTarget.value }}
+                                    onKeyDown={e => { if (e.key === 'Enter') { config.save() } }}
+                                    onChange={() => { changeHost() }}
+                                />
+                                <Show when={sync().host}>
+                                    <Button variant='secondary' size='icon' class='tw:shrink-0' aria-label={t('Open')} onClick={openSyncHost}>
+                                        <i class='nf nf-fa-up_right_from_square' />
+                                    </Button>
+                                </Show>
+                            </div>
+                        </FormLine>
+                    </Show>
+
+                    <Show when={isWebDAV()}>
+                        <FormLine title={t('Folder address')} description={t('An existing WebDAV folder, over HTTPS. Each config is a file in it.')}>
+                            <Input
+                                class='tw:w-1/2'
+                                type='url'
+                                aria-label={t('Folder address')}
+                                placeholder='https://'
+                                value={webdavURL()}
+                                onInput={e => setWebdavURL(e.currentTarget.value)}
+                                onChange={() => { changeWebDAVServer() }}
+                            />
+                        </FormLine>
+                        <FormLine title={t('Username')}>
+                            <Input
+                                class='tw:w-1/2'
+                                autocomplete='off'
+                                aria-label={t('Username')}
+                                value={webdavUsername()}
+                                onInput={e => setWebdavUsername(e.currentTarget.value)}
+                                onChange={() => { changeWebDAVServer() }}
+                            />
+                        </FormLine>
+                    </Show>
+
+                    <Show when={hasServer()}>
+                        <FormLine
+                            title={isWebDAV() ? t('Password') : t('Secret sync token')}
+                            description={isWebDAV() ? t('Kept in the system keychain') : t('Get it from the Tabby Web settings window')}
+                        >
                             <div class='tw:flex tw:items-center tw:gap-2'>
                                 <PasswordInput
                                     autoComplete='off'
-                                    aria-label={t('Secret sync token')}
+                                    aria-label={isWebDAV() ? t('Password') : t('Secret sync token')}
                                     value={token()}
                                     onInput={v => setToken(v)}
                                     onKeyDown={e => { if (e.key === 'Enter') { saveToken() } }}
@@ -179,13 +270,15 @@ export function ConfigSyncSettingsTab (): JSX.Element {
                         </FormLine>
                     </Show>
 
-                    <Alert variant='info'>
-                        <div class='tw:me-auto'>
-                            <span>{t('Config sync requires an instance of the Tabby Web service.')}</span>
-                            <Button variant='link' class='tw:ms-1 tw:h-auto tw:p-0 tw:underline tw:hover:bg-transparent'
-                                onClick={() => platform.openExternal('https://github.com/SilentSpud/tabby/tree/main/web')}>{t('Learn more')}</Button>
-                        </div>
-                    </Alert>
+                    <Show when={!isWebDAV()}>
+                        <Alert variant='info'>
+                            <div class='tw:me-auto'>
+                                <span>{t('Config sync requires an instance of the Tabby Web service.')}</span>
+                                <Button variant='link' class='tw:ms-1 tw:h-auto tw:p-0 tw:underline tw:hover:bg-transparent'
+                                    onClick={() => platform.openExternal('https://github.com/SilentSpud/tabby/tree/main/web')}>{t('Learn more')}</Button>
+                            </div>
+                        </Alert>
+                    </Show>
 
                     <Show when={token() && connectionSuccessful() === false}>
                         <Alert variant='destructive'>

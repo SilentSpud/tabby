@@ -1,13 +1,14 @@
 import * as yaml from 'js-yaml'
 import { Backend, Logger, serializeConfig } from 'tabby-core'
 import { isPlainObject } from '../syncDiff'
+import type { ConfigID } from './configSyncTarget'
 
 /** The synced document as of the last sync, in the config directory, for three-way merges across restarts */
 export const SYNC_BASE_FILE = 'config.sync-base.yaml'
 
 interface SyncBase {
     host: string
-    configID: number
+    configID: ConfigID
     document: any
 }
 
@@ -33,7 +34,7 @@ export class SyncBaseStore {
     }
 
     /** The base for `host` and `configID`, if there is one */
-    async load (host: string, configID: number): Promise<any|null> {
+    async load (host: string, configID: ConfigID): Promise<any|null> {
         const path = await this.path()
         if (path) {
             this.base = await this.readFile(path)
@@ -51,7 +52,7 @@ export class SyncBaseStore {
             this.baseFile = null
             return null
         }
-        if (this.baseFile?.mtime === stat.mtime && this.baseFile.size === stat.size) {
+        if (this.baseFile && this.baseFile.mtime === stat.mtime && this.baseFile.size === stat.size) {
             return this.baseFile.base
         }
         let base: SyncBase|null = null
@@ -69,7 +70,7 @@ export class SyncBaseStore {
     }
 
     /** `null` removes it */
-    async save (host: string, configID: number, document: any|null): Promise<void> {
+    async save (host: string, configID: ConfigID, document: any|null): Promise<void> {
         this.base = document ? { host, configID, document } : null
         const path = await this.path()
         if (!path) {

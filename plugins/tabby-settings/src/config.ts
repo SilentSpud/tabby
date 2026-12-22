@@ -6,9 +6,16 @@ export class SettingsConfigProvider extends ConfigProvider {
         /** The first-start offer to import upstream Tabby's (Electron) config was answered */
         electronImportOffered: false,
         configSync: {
+            /** `tabby-web` or `webdav` */
+            target: 'tabby-web',
             host: null,
             token: null,
             configID: null,
+            /** The password is kept in the system keychain */
+            webdav: {
+                url: null,
+                username: null,
+            },
             auto: false,
             parts: {
                 hotkeys: true,
