@@ -505,6 +505,15 @@ describe('toUint8Array', () => {
     })
 })
 
+describe('TauriBackend fs', () => {
+    it('reads a file\'s mtime from fs_stat', async () => {
+        const ipc = new MockIPC()
+        const stat = { isFile: true, isDirectory: false, isSymlink: false, size: 3 }
+        ipc.handlers.fs_stat = () => ({ ...stat, mtimeMs: 1700000000123.5, atimeMs: 1, birthtimeMs: null, mode: null, readonly: false })
+        assert.deepEqual(await new TauriBackend(ipc as any).fs.stat('/x'), { ...stat, mode: 0, mtime: 1700000000123.5 })
+    })
+})
+
 describe('TauriBackend http', () => {
     it('sends requests through http_request with defaults filled in', async () => {
         const ipc = new MockIPC()

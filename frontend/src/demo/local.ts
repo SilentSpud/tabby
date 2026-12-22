@@ -180,7 +180,7 @@ export function localCommands (os: DemoOS): { commands: Record<string, CommandHa
         fs_stat: ({ path }) => {
             try {
                 const node = fs.get(path)
-                return { isFile: node.type === 'file', isDirectory: node.type === 'dir', isSymlink: false, size: fs.sizeOf(node), mode: node.mode, mtime: node.mtime }
+                return { isFile: node.type === 'file', isDirectory: node.type === 'dir', isSymlink: false, size: fs.sizeOf(node), mode: node.mode, mtimeMs: node.mtime }
             } catch (e) {
                 fsError(e)
             }

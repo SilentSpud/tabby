@@ -534,7 +534,10 @@ class TauriSystemAPI implements SystemAPI {
 class TauriFsAPI implements FsAPI {
     constructor (private ipc: TauriIPC) { }
 
-    stat (path: string): Promise<FileStat> { return call(this.ipc, 'fs_stat', { path }) }
+    async stat (path: string): Promise<FileStat> {
+        const { isFile, isDirectory, isSymlink, size, mode, mtimeMs } = await call<Omit<FileStat, 'mode'|'mtime'> & { mode: number|null, mtimeMs: number|null }>(this.ipc, 'fs_stat', { path })
+        return { isFile, isDirectory, isSymlink, size, mode: mode ?? 0, mtime: mtimeMs ?? 0 }
+    }
     readDir (path: string): Promise<DirEntry[]> { return call(this.ipc, 'fs_read_dir', { path }) }
 
     async readFile (path: string, options?: ReadFileOptions): Promise<Uint8Array> {
