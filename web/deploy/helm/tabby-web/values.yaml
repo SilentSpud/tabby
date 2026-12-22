@@ -87,6 +87,18 @@ gateway:
   authCertificateKey: ""
   authKeyKey: ""
 
+# A connection gateway of your own next to Tabby Web (`tabby gateway serve`), reachable in the cluster only.
+# Register it once it runs (docs/DEPLOYMENT.md: Running a gateway)
+gatewayServer:
+  enabled: false
+  # Required: an existing Secret with ca.crt (signs Tabby Web's client certificate), tls.crt and tls.key (for the
+  # name the gateway is registered under), as cert-manager writes them
+  adminSecret: ""
+  # Addresses, CIDR blocks or `private`: only connect to these / never connect to these
+  allow: []
+  block: []
+  resources: {}
+
 # Login providers (README: Authentication providers). Secrets go into the chart's Secret; or leave them empty
 # and put SOCIAL_AUTH_*_SECRET into existingSecret
 auth:

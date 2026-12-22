@@ -94,6 +94,26 @@ services:
         #
         # - RUST_LOG=info
 
+    # A connection gateway for SSH and Telnet; start it with `docker compose --profile gateway up -d`. Put
+    # TABBY_AUTH_TOKEN=$(openssl rand -hex 32) in .env, then enter ws://<host>:9000 and that token in Settings.
+    # A site on https needs wss://, and shared gateways need the admin port (docs/DEPLOYMENT.md: Running a gateway)
+    gateway:
+        profiles: [gateway]
+        build:
+            context: ..
+            dockerfile: web/Dockerfile
+        restart: always
+        command: [tabby, gateway, serve, --host, 0.0.0.0, --token-auth]
+        # Never connect to loopback, link-local or private networks:
+        # command: [tabby, gateway, serve, --host, 0.0.0.0, --token-auth, --block, private]
+        ports:
+        - 9000:9000
+        environment:
+        - TABBY_AUTH_TOKEN=${TABBY_AUTH_TOKEN:-}
+        # The image's check asks the web server
+        healthcheck:
+            disable: true
+
     db:
         image: mariadb:10.7.1
         restart: always

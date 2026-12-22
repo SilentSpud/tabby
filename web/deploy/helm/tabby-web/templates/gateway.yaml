@@ -1,0 +1,103 @@
+{{- with .Values.gatewayServer }}
+{{- if .enabled }}
+{{- if not .adminSecret }}
+{{- fail "gatewayServer needs adminSecret: a Secret with ca.crt, tls.crt and tls.key for the admin port" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tabby-web.gatewayName" $ }}
+  labels:
+    {{- include "tabby-web.gatewayLabels" $ | nindent 4 }}
+spec:
+  # One: a client token is known only to the process that was given it
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "tabby-web.gatewaySelectorLabels" $ | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tabby-web.gatewaySelectorLabels" $ | nindent 8 }}
+    spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "tabby-web.serviceAccountName" $ }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: gateway
+          image: {{ include "tabby-web.image" $ }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml $.Values.securityContext | nindent 12 }}
+          args:
+            - tabby
+            - gateway
+            - serve
+            - --host=0.0.0.0
+            - --port=9000
+            - --admin-host=0.0.0.0
+            - --admin-port=9001
+            - --admin-ca=/certs/ca.crt
+            - --admin-certificate=/certs/tls.crt
+            - --admin-private-key=/certs/tls.key
+            {{- range .allow }}
+            - --allow={{ . }}
+            {{- end }}
+            {{- range .block }}
+            - --block={{ . }}
+            {{- end }}
+          {{- with $.Values.config.rustLog }}
+          env:
+            - name: RUST_LOG
+              value: {{ . | quote }}
+          {{- end }}
+          ports:
+            - name: gateway
+              containerPort: 9000
+            - name: admin
+              containerPort: 9001
+          readinessProbe:
+            tcpSocket:
+              port: gateway
+          {{- with .resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: certs
+          secret:
+            secretName: {{ .adminSecret }}
+            # Readable by the tabby group through fsGroup
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tabby-web.gatewayName" $ }}
+  labels:
+    {{- include "tabby-web.gatewayLabels" $ | nindent 4 }}
+spec:
+  # Only Tabby Web connects, so nothing outside the cluster needs it
+  type: ClusterIP
+  ports:
+    - name: gateway
+      port: 9000
+      targetPort: gateway
+    - name: admin
+      port: 9001
+      targetPort: admin
+  selector:
+    {{- include "tabby-web.gatewaySelectorLabels" $ | nindent 4 }}
+{{- end }}
+{{- end }}

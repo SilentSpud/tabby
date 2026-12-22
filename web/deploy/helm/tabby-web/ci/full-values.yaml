@@ -30,6 +30,13 @@ gateway:
   authCaKey: ca.pem
   authCertificateKey: tls.crt
   authKeyKey: tls.key
+gatewayServer:
+  enabled: true
+  adminSecret: gateway-admin-tls
+  allow: [10.20.0.0/16]
+  block: [10.20.0.1, private]
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
 auth:
   github: {key: gh-key, secret: gh-secret}
   gitlab: {key: gl-key, secret: gl-secret, apiUrl: https://gitlab.example.com}

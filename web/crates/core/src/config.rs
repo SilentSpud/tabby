@@ -289,6 +289,11 @@ impl Settings {
         Self::port(&|key| std::env::var(key).ok())
     }
 
+    /// `TABBY_AUTH_TOKEN` alone, for `tabby gateway serve`, which needs no database or `SECRET_KEY`.
+    pub fn gateway_token_from_process_env() -> Option<String> {
+        get(&|key| std::env::var(key).ok(), "TABBY_AUTH_TOKEN")
+    }
+
     fn port(env: Env) -> Result<u16, ConfigError> {
         match get(env, "PORT") {
             Some(p) => p.parse().map_err(|_| ConfigError::Invalid { name: "PORT", reason: p }),

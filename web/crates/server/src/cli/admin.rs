@@ -157,6 +157,8 @@ pub enum GatewayCmd {
     Probe {
         id: i64,
     },
+    /// Run a connection gateway; reads TABBY_AUTH_TOKEN and no other setting
+    Serve(Box<super::gateway::ServeArgs>),
 }
 
 #[derive(Args)]
@@ -574,6 +576,7 @@ async fn gateway(
 ) -> anyhow::Result<()> {
     let edit = |id, patch| admin::edit_gateway(db, actor, id, patch);
     let g = match cmd {
+        GatewayCmd::Serve(_) => unreachable!("handled in cli::run"),
         GatewayCmd::List => {
             let list = admin::list_gateways(db).await?;
             if json {

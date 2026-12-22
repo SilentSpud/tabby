@@ -9,6 +9,7 @@ use tabby_core::db;
 use crate::{AppState, router, session};
 
 pub mod admin;
+pub mod gateway;
 pub mod roles;
 
 #[derive(Parser)]
@@ -38,6 +39,9 @@ pub enum Command {
 pub async fn run(cli: Cli) -> anyhow::Result<()> {
     if let Command::Healthcheck = cli.command {
         return healthcheck(Settings::port_from_process_env()?).await;
+    }
+    if let Command::Admin(admin::Command::Gateway { cmd: admin::GatewayCmd::Serve(args), .. }) = cli.command {
+        return gateway::serve(args, Settings::gateway_token_from_process_env()).await;
     }
     let settings = Settings::from_process_env().context("reading configuration")?;
     for var in &settings.ignored {

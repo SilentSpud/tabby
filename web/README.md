@@ -15,10 +15,10 @@ before switching an existing instance.
 # How it works
 
 Tabby Web serves the Tabby app as a web application while managing config files and logins, and provides TCP
-connections through a [separate gateway service](https://github.com/Eugeny/tabby-connection-gateway).
+connections through a [connection gateway](docs/DEPLOYMENT.md#connection-gateway), a separate process.
 
-One binary, `tabby`, holds the REST API (`/api/1/`), the OAuth flow, the UI, the admin zone (`/admin`) and the
-command-line admin tools. It migrates the database at startup.
+One binary, `tabby`, holds the REST API (`/api/1/`), the OAuth flow, the UI, the admin zone (`/admin`), the
+command-line admin tools and the gateway. It migrates the database at startup.
 
 The terminal fills the page. Managing configs, account settings, the admin zone and logging in or out are under
 **Settings → Tabby Web** inside the terminal; while no terminal can load, a bar at the top of the page offers them.
@@ -29,14 +29,15 @@ The terminal fills the page. Managing configs, account settings, the admin zone 
   [Helm chart](docs/DEPLOYMENT.md#kubernetes-helm), reverse proxies, OAuth setup, roles, upgrading, troubleshooting
 - **[Release notes](docs/RELEASE_NOTES.md)**: behaviour changes from the Django version
 - **[Migration plan](docs/MIGRATION_PLAN.md)**: the design of the Rust rewrite
-- **[Connection gateway](https://github.com/Eugeny/tabby-connection-gateway)**: for SSH and Telnet
+- **[Connection gateway](docs/DEPLOYMENT.md#running-a-gateway)**: running one, for SSH and Telnet
 
 # Quickstart (Docker Compose)
 
 You'll need:
 
 * OAuth credentials from at least one [provider](#authentication-providers).
-* For SSH and Telnet: a [`tabby-connection-gateway`](https://github.com/Eugeny/tabby-connection-gateway).
+* For SSH and Telnet: a [connection gateway](docs/DEPLOYMENT.md#running-a-gateway); `docker compose --profile gateway
+  up -d` starts one too.
 
 ```bash
 printf 'SECRET_KEY=%s\nDB_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" > .env
@@ -86,6 +87,7 @@ Read from the environment, or from `.env` in the working directory.
 | `CONNECTION_GATEWAY_AUTH_CA`, `_CERTIFICATE`, `_KEY` | unset | PEM files for gateway admin connections; must exist at startup |
 | `CONNECTION_GATEWAY_TLS_INSECURE` | off | Skip gateway certificate and hostname checks (the Django behaviour) |
 | `CONNECTION_GATEWAY_REQUIRE_LOGIN` | on | Only signed-in users can connect through the shared gateways; `0`/`false`/`off` lets anonymous visitors connect, limited per IP ([details](docs/DEPLOYMENT.md#gateway-access-and-limits)) |
+| `TABBY_AUTH_TOKEN` | unset | Read by `tabby gateway serve` only: the token its clients present ([details](docs/DEPLOYMENT.md#running-a-gateway)) |
 | `GITHUB_ELIGIBLE_SPONSORSHIPS`, `GITHUB_SPONSORS_MIN_PAYMENT` | unset | Seed the roles on first start only; see [roles](docs/DEPLOYMENT.md#roles-and-connection-limits) |
 | `RUST_LOG` | `info,sqlx=warn` | Log filter |
 | `LEPTOS_SITE_ROOT` and other `LEPTOS_*` | set in the image | Where the UI's compiled assets are |
@@ -131,7 +133,8 @@ tabby migrate                       bring the schema up to date
 tabby healthcheck                   exit 0 if /readyz on PORT answers 200, else 1
 tabby user list | show | enable | disable | set-staff | set-pro | set-gateway | regenerate-token
            | unlink | delete-config | delete | duplicates [--dry-run] | merge | email-index
-tabby gateway list | add | edit | enable | disable | rm
+tabby gateway list | add | edit | enable | disable | rm | probe
+tabby gateway serve                 run a connection gateway
 tabby role list | add | edit | rm | rule add|rm | grant | revoke | explain
 tabby audit [--since 7d]
 ```
@@ -212,5 +215,5 @@ renders the same text.
 * SSH and Telnet traffic passes through a connection gateway. It's encrypted in transit, and Tabby Web verifies the
   gateway's certificate and hostname before handing it a token. A compromised gateway can still read Telnet
   traffic, and see which hosts you connect to.
-* You can reduce that risk by [hosting your own gateway](https://github.com/Eugeny/tabby-connection-gateway), or
+* You can reduce that risk by [hosting your own gateway](docs/DEPLOYMENT.md#running-a-gateway), or
   your own copy of Tabby Web altogether.

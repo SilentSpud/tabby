@@ -42,7 +42,7 @@ code is gone; the last release that shipped it is the rollback target (`docs/DEP
 | `cargo leptos build --release` | Release site in `target/site/` plus the server binary |
 | `cargo run -p tabby-server --bin tabby -- serve` | Run the server alone (migrates first) |
 | `bun run --cwd webapp build` (or `dev`) | Build the Tabby app into `public/tabby-app/` (installs the root bun workspace first if needed); `bun run --cwd webapp typecheck`, `test` |
-| `cargo run -p tabby-server --bin tabby -- --help` | `migrate`, `user`, `gateway`, `role`, `audit` |
+| `cargo run -p tabby-server --bin tabby -- --help` | `migrate`, `user`, `gateway` (`gateway serve` is the connection gateway, `crates/core/src/gateways/server.rs`), `role`, `audit` |
 | `cargo fmt --all` | Format (`rustfmt.toml`: 120 columns) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lint; also `-p tabby-app --no-default-features --features ssr`, and `--features hydrate --lib --target wasm32-unknown-unknown` |
 | `cargo test --workspace` | Unit and integration tests on SQLite; `TABBY_TEST_ROLES_DATABASES` and `TABBY_TEST_ADMIN_DATABASES` (`<url>,<url>`, throwaway databases) add MariaDB/Postgres |

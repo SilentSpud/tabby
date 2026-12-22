@@ -38,6 +38,10 @@ OAuth callback URLs and existing sync tokens stay the same. Read the
   limit itself, which a modified page can't get around, along with 20 requests a minute. Anonymous callers are
   refused unless `CONNECTION_GATEWAY_REQUIRE_LOGIN=0`. The server now has to reach the gateways' public ports,
   and the reverse proxy has to pass WebSocket upgrades ([details](DEPLOYMENT.md#gateway-access-and-limits)).
+- **`tabby gateway serve` is a connection gateway.** The binary and image can replace Eugeny's
+  tabby-connection-gateway, with the same protocol and options. Closing the terminal now ends the SSH or Telnet
+  connection on the server, `--allow` and `--block` limit what it may reach, and unused client tokens expire
+  ([details](DEPLOYMENT.md#running-a-gateway)).
 - **Sync tokens are stored hashed.** `app_user.config_sync_token` holds `sha256:<hex>` of the token (m0007 hashes
   the existing ones, which keep working). Settings and the admin zone show a token only once, when it's
   generated, and `GET /api/1/user` returns `config_sync_token` as an empty string. A rollback to Django leaves

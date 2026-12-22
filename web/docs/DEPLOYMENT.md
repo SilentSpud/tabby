@@ -247,6 +247,9 @@ Two unauthenticated endpoints for probes. They skip the session, CSRF and the re
 The 503 body never carries the database error; the server logs it as a warning instead. Both responses are
 `Cache-Control: no-store`.
 
+A [gateway](#running-a-gateway) has neither endpoint: check that its port accepts connections, and turn the image's
+`HEALTHCHECK` off for it.
+
 `tabby healthcheck` requests `/readyz` on `127.0.0.1:$PORT` and exits 0 on a 200, 1 otherwise. It reads only
 `PORT`: the rest of the configuration is the server's to check. The image needs no curl.
 
@@ -769,13 +772,70 @@ compresses responses should include `application/wasm`.
 
 ## Connection Gateway
 
-For SSH and Telnet you need a [tabby-connection-gateway](https://github.com/Eugeny/tabby-connection-gateway).
-Users can enter their own gateway in Settings, or an administrator registers shared ones:
+For SSH and Telnet you need a connection gateway, which turns the browser's WebSocket into a TCP connection.
+[Run one](#running-a-gateway) with the same binary or image. Users can enter their own gateway in Settings, or an
+administrator registers shared ones:
 
 ```bash
 tabby gateway add gw.example.com --port 1234 --admin-port 1235
 tabby gateway list
 ```
+
+### Running a Gateway
+
+`tabby gateway serve` is a gateway. It needs no database and none of the server's settings. It replaces
+[tabby-connection-gateway](https://github.com/Eugeny/tabby-connection-gateway) with the same protocol, options and
+`TABBY_AUTH_TOKEN`, so gateways of either kind work with Tabby Web and a command line carries over. Unlike the
+original, it ends the server's connection when the page goes away, and the page's when the server hangs up.
+
+**For users to enter in Settings**, give it a token:
+
+```bash
+docker run -d --name tabby-gateway --no-healthcheck -p 9000:9000 -e TABBY_AUTH_TOKEN="$(openssl rand -hex 32)" \
+    ghcr.io/silentspud/tabby/web tabby gateway serve --host 0.0.0.0 --token-auth
+```
+
+The address is `ws://<host>:9000`. A page on `https://` can only open `wss://`: put the gateway behind your reverse
+proxy, or pass `--certificate` and `--private-key`. The Compose files have it as the `gateway` profile.
+
+**For a shared gateway**, Tabby Web asks its admin port for a one-time token per connection, and both sides prove who
+they are with certificates. One private CA can sign both (OpenSSL 3; `gateway` is the name Tabby Web reaches it by):
+
+```bash
+new="-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650"
+openssl req -x509 $new -subj "/CN=Tabby gateway CA" -keyout ca.key -out ca.pem
+openssl req -x509 $new -CA ca.pem -CAkey ca.key -subj "/CN=gateway" -addext "subjectAltName=DNS:gateway" \
+    -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" -keyout gateway.key -out gateway.pem
+openssl req -x509 $new -CA ca.pem -CAkey ca.key -subj "/CN=tabby-web" \
+    -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=clientAuth" -keyout client.key -out client.pem
+```
+
+```bash
+tabby gateway serve --host 0.0.0.0 --admin-host 0.0.0.0 --admin-port 9001 \
+    --admin-ca ca.pem --admin-certificate gateway.pem --admin-private-key gateway.key
+```
+
+Give Tabby Web `CONNECTION_GATEWAY_AUTH_CA=ca.pem`, `_CERTIFICATE=client.pem` and `_KEY=client.key`, then register and
+check it:
+
+```bash
+tabby gateway add gateway --port 9000 --admin-port 9001 --insecure   # plain ws:// to port 9000
+tabby gateway probe 1
+```
+
+- `--insecure` suits a private network between the two. Otherwise pass the gateway `--certificate` and
+  `--private-key` as well, and leave it out. Keep `ca.key` somewhere else.
+- In the image the gateway runs as uid 1000, which must be able to read its key.
+- With the Helm chart, put `ca.crt`, `tls.crt` and `tls.key` in a Secret and set `gatewayServer.enabled` and
+  `gatewayServer.adminSecret`. The Service is `<release>-tabby-web-gateway`: use that name in the certificate.
+- Run one process per registered gateway: a one-time token is known only to the process that was given it, for two
+  minutes.
+
+**What it may reach.** A gateway connects to any address it can, including services on its own machine and network.
+`--block` refuses addresses and `--allow` permits only those given; both take addresses, CIDR blocks and `private`
+(loopback, link-local and private networks), repeated or separated by commas, and `--block` wins. Names are checked
+by the addresses they resolve to. For people you don't fully trust, start with `--block private`. Behind NAT64 or a
+proxy that maps public addresses to internal ones, enforce it in the network too.
 
 ### Gateway TLS
 

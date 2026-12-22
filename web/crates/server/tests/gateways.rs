@@ -603,3 +603,77 @@ async fn anonymous_limits_are_per_address() {
     // Signed-in users are counted by account, not address
     assert_eq!(choose_as(&router, Some(TOKEN), Some("198.51.100.1")).await.0.0, StatusCode::SERVICE_UNAVAILABLE);
 }
+
+/// `tabby gateway serve` behind this server: token over mTLS, relay, TCP, and closing at either end.
+#[tokio::test]
+async fn the_relay_works_with_our_own_gateway() {
+    use futures::SinkExt;
+    use sea_orm::EntityTrait;
+    use tabby_core::gateways::server::{GatewayServer, Targets, tls_acceptor};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio_tungstenite::tungstenite::Message;
+    let (pki, clients) = (ca("gateway CA"), ca("client CA"));
+    let env = files(&clients, &pki);
+    let (_, _, cert_pem, key_pem) = leaf(&pki, &["localhost"], false);
+    let path = |name: &str, pem: &str| {
+        let path = env.ca_file.with_file_name(name);
+        std::fs::write(&path, pem).unwrap();
+        path
+    };
+    let (cert, key, client_ca) =
+        (path("gw.pem", &cert_pem), path("gw.key", &key_pem), path("client-ca.pem", &clients.pem()));
+    let server = Arc::new(GatewayServer::new(None, Targets::default()));
+    let (public, admin) =
+        (TcpListener::bind("127.0.0.1:0").await.unwrap(), TcpListener::bind("127.0.0.1:0").await.unwrap());
+    let (public_port, admin_port) = (public.local_addr().unwrap().port(), admin.local_addr().unwrap().port());
+    tokio::spawn(server.clone().run_clients(public, Some(tls_acceptor(&cert, &key, None).unwrap())));
+    tokio::spawn(server.run_admin(admin, tls_acceptor(&cert, &key, Some(&client_ca)).unwrap()));
+    let target = TcpListener::bind("127.0.0.1:0").await.unwrap();
+
+    let (router, db) = app(&env, true, false, &[("localhost", admin_port)]).await;
+    let mut gw: gateway::ActiveModel = gateway::Entity::find_by_id(1).one(&db).await.unwrap().unwrap().into();
+    gw.port = Set(i32::from(public_port));
+    gw.update(&db).await.unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(axum::serve(listener, router.clone()).into_future());
+
+    let within = Duration::from_secs(5);
+    let connect = async || {
+        let (status, body) = choose(&router).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let mut ws = open_relay(addr).await;
+        assert_eq!(next_json(&mut ws).await["_"], "hello");
+        send_json(&mut ws, serde_json::json!({ "_": "hello", "version": 1, "auth_token": body["auth_token"] })).await;
+        assert_eq!(next_json(&mut ws).await["_"], "ready");
+        let port = target.local_addr().unwrap().port();
+        send_json(&mut ws, serde_json::json!({ "_": "connect", "host": "127.0.0.1", "port": port })).await;
+        assert_eq!(next_json(&mut ws).await["_"], "connected");
+        (ws, target.accept().await.unwrap().0)
+    };
+
+    // The page goes away: the target's connection ends too
+    let (mut ws, mut tcp) = connect().await;
+    ws.send(Message::Binary(vec![1, 2, 3].into())).await.unwrap();
+    let mut buf = [0; 3];
+    tokio::time::timeout(within, tcp.read_exact(&mut buf)).await.unwrap().unwrap();
+    assert_eq!(buf, [1, 2, 3]);
+    drop(ws);
+    assert_eq!(tokio::time::timeout(within, tcp.read(&mut buf)).await.expect("still open").unwrap(), 0);
+
+    // The target goes away: the page gets the last output, then the close
+    let (mut ws, mut tcp) = connect().await;
+    tcp.write_all(b"bye").await.unwrap();
+    drop(tcp);
+    let last = tokio::time::timeout(within, ws.next()).await.unwrap().unwrap().unwrap();
+    assert_eq!(last, Message::Binary(b"bye".to_vec().into()));
+    let end = tokio::time::timeout(within, ws.next()).await.expect("still open");
+    assert!(matches!(end, None | Some(Ok(Message::Close(_)))), "{end:?}");
+
+    // Without Tabby Web's client certificate, nobody gets to add a token
+    let tls =
+        tabby_core::config::GatewayTls { ca: Some(env.ca_file.clone()), certificate: None, key: None, insecure: false };
+    let gw = gateway::Entity::find_by_id(1).one(&db).await.unwrap().unwrap();
+    let stranger = tabby_core::gateways::GatewayClient::new(&tls).unwrap();
+    assert!(stranger.authorize_client(&gw).await.is_err());
+}

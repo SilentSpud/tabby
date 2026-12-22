@@ -27,6 +27,23 @@ app.kubernetes.io/name: {{ include "tabby-web.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{- define "tabby-web.gatewayName" -}}
+{{- printf "%s-gateway" (include "tabby-web.fullname" . | trunc 55 | trimSuffix "-") }}
+{{- end }}
+
+{{/* A name of its own, or the web Service would select the gateway's pods too */}}
+{{- define "tabby-web.gatewaySelectorLabels" -}}
+app.kubernetes.io/name: {{ printf "%s-gateway" (include "tabby-web.name" . | trunc 55 | trimSuffix "-") }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{- define "tabby-web.gatewayLabels" -}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
+{{ include "tabby-web.gatewaySelectorLabels" . }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
 {{- define "tabby-web.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
 {{- default (include "tabby-web.fullname" .) .Values.serviceAccount.name }}
