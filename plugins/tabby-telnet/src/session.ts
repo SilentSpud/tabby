@@ -89,12 +89,12 @@ export class TelnetSession extends BaseSession {
     private hostApp: HostAppService
     private streamProcessor: TerminalStreamProcessor
     private telnetProtocol = false
+    private remoteEcho = false
     /** Only a connection's first bytes can turn the telnet protocol on */
     private awaitingFirstData = true
     private lastWidth = 0
     private lastHeight = 0
     private requestedOptions = new Set<number>()
-    private telnetRemoteEcho = false
 
     constructor (
         injector: Injector,
@@ -211,6 +211,17 @@ export class TelnetSession extends BaseSession {
                 data = data.subarray(3)
                 this.logger.debug('<', commandName || command, optionName || option)
 
+                // Before the check below, which drops replies: servers turn echo on and off around password prompts
+                if (command === TelnetCommands.WILL || command === TelnetCommands.WONT) {
+                    const enabled = command === TelnetCommands.WILL
+                    if (option === TelnetOptions.ECHO) {
+                        this.remoteEcho = enabled
+                        this.streamProcessor.setRemoteMode({ echo: enabled })
+                    } else if (option === TelnetOptions.SUPPRESS_GO_AHEAD) {
+                        this.streamProcessor.setRemoteMode({ character: enabled })
+                    }
+                }
+
                 if (command === TelnetCommands.WILL || command === TelnetCommands.WONT || command === TelnetCommands.DONT) {
                     if (this.requestedOptions.has(option)) {
                         this.requestedOptions.delete(option)
@@ -225,7 +236,6 @@ export class TelnetSession extends BaseSession {
                     ].includes(option)) {
                         this.emitTelnet(TelnetCommands.DO, option)
                         if (option === TelnetOptions.ECHO && this.streamProcessor.forceEcho) {
-                            this.telnetRemoteEcho = true
                             this.streamProcessor.forceEcho = false
                             this.requestOption(TelnetCommands.WONT, option)
                         }
@@ -239,7 +249,7 @@ export class TelnetSession extends BaseSession {
                         this.emitTelnet(TelnetCommands.WILL, option)
                         this.emitSize()
                     } else if (option === TelnetOptions.ECHO) {
-                        if (this.telnetRemoteEcho) {
+                        if (this.remoteEcho) {
                             this.streamProcessor.forceEcho = false
                             this.emitTelnet(TelnetCommands.WONT, option)
                         } else {
@@ -264,7 +274,6 @@ export class TelnetSession extends BaseSession {
                 }
                 if (command === TelnetCommands.WONT) {
                     if (option === TelnetOptions.ECHO) {
-                        this.telnetRemoteEcho = false
                         this.emitTelnet(TelnetCommands.DONT, option)
                     } else {
                         this.logger.debug('(!) Unhandled option')

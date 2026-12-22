@@ -18,6 +18,10 @@ export interface StreamProcessingOptions {
 
 export class TerminalStreamProcessor extends SessionMiddleware {
     forceEcho = false
+    /** The other side echoes the input itself, or hides it: nothing typed is shown locally */
+    private remoteEcho = false
+    /** The other side takes single keys rather than whole lines */
+    private remoteCharacterMode = false
     private inputReadline: LineEditor|null = null
     private inputPromptVisible = false
     private started = false
@@ -34,25 +38,55 @@ export class TerminalStreamProcessor extends SessionMiddleware {
     start (): void {
         this.inputReadline = new LineEditor(
             this.options.inputMode === 'readline-hex' ? 'hex> ' : '> ',
-            text => this.outputToTerminal.next(stringToBytes(text)),
+            text => {
+                if (!this.inputHidden) {
+                    this.outputToTerminal.next(stringToBytes(text))
+                }
+            },
             line => {
                 this.onTerminalInput(stringToBytes(line + '\n'))
-                this.resetInputPrompt()
+                if (!this.inputHidden) {
+                    this.resetInputPrompt()
+                }
             },
         )
+        this.inputReadline.hidden = this.inputHidden
         this.started = true
     }
 
-    feedFromSession (data: Uint8Array): void {
-        if (this.options.inputMode?.startsWith('readline')) {
-            if (this.inputPromptVisible) {
-                this.inputReadline?.clearScreenLine()
-                this.outputToTerminal.next(stringToBytes('\r'))
-                this.inputPromptVisible = false
+    /** Follows what the other side negotiated (telnet ECHO and SUPPRESS-GO-AHEAD) */
+    setRemoteMode (mode: { echo?: boolean, character?: boolean }): void {
+        const wasHidden = this.inputHidden
+        this.remoteEcho = mode.echo ?? this.remoteEcho
+        this.remoteCharacterMode = mode.character ?? this.remoteCharacterMode
+
+        if (this.inputHidden) {
+            this.clearInputPrompt()
+        }
+        if (this.inputReadline) {
+            this.inputReadline.hidden = this.inputHidden
+            if (this.inputPassthrough) {
+                // Typed ahead: the other side does the editing from here
+                const line = this.inputReadline.takeLine()
+                if (line) {
+                    this.outputToSession.next(stringToBytes(line))
+                }
+            } else if (wasHidden && !this.inputHidden) {
+                // An unfinished password must not show up at the prompt
+                this.inputReadline.takeLine()
             }
         }
+    }
 
-        data = this.replaceNewlines(data, this.options.outputNewlines)
+    feedFromSession (data: Uint8Array): void {
+        this.clearInputPrompt()
+
+        if (this.options.outputNewlines === 'crlf' && this.remoteEcho && this.remoteCharacterMode) {
+            // A shell redraws its line after a lone CR, which must not become a new line
+            data = replaceBytes(replaceBytes(data, '\r\n', '\n'), '\n', '\r\n')
+        } else {
+            data = this.replaceNewlines(data, this.options.outputNewlines)
+        }
 
         if (this.options.outputMode === 'hex') {
             this.outputToTerminal.next(concatBytes([
@@ -71,10 +105,14 @@ export class TerminalStreamProcessor extends SessionMiddleware {
     }
 
     feedFromTerminal (data: Uint8Array): void {
-        if (this.options.inputMode === 'local-echo' || this.forceEcho) {
+        if (this.options.inputMode === 'local-echo' && !this.remoteEcho || this.forceEcho) {
             this.outputToTerminal.next(this.replaceNewlines(data, 'crlf'))
         }
-        if (this.options.inputMode?.startsWith('readline')) {
+        if (this.inputPassthrough) {
+            // Enter is a CR here; telnet wants CR LF unless the profile says otherwise
+            data = replaceBytes(replaceBytes(data, '\r\n', '\n'), '\r', '\n')
+            this.outputToSession.next(this.replaceNewlines(data, this.options.inputNewlines ?? 'crlf'))
+        } else if (this.options.inputMode?.startsWith('readline')) {
             this.inputReadline?.feed(data)
         } else {
             this.onTerminalInput(data)
@@ -90,6 +128,15 @@ export class TerminalStreamProcessor extends SessionMiddleware {
     close (): void {
         this.inputReadline = null
         super.close()
+    }
+
+    /** Hex input is always shown: it is not what the other side would echo */
+    private get inputHidden (): boolean {
+        return this.options.inputMode === 'readline' && this.remoteEcho
+    }
+
+    private get inputPassthrough (): boolean {
+        return this.inputHidden && this.remoteCharacterMode
     }
 
     private onTerminalInput (data: Uint8Array) {
@@ -108,8 +155,15 @@ export class TerminalStreamProcessor extends SessionMiddleware {
     }
 
     private onOutputSettled () {
-        if (this.options.inputMode?.startsWith('readline') && !this.inputPromptVisible) {
+        if (this.options.inputMode?.startsWith('readline') && !this.inputHidden && !this.inputPromptVisible) {
             this.resetInputPrompt()
+        }
+    }
+
+    private clearInputPrompt () {
+        if (this.inputPromptVisible) {
+            this.outputToTerminal.next(stringToBytes('\x1b[2K\r'))
+            this.inputPromptVisible = false
         }
     }
 

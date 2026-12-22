@@ -9,6 +9,8 @@
 export class LineEditor {
     line = ''
     cursor = 0
+    /** Set while a password is typed: keeps it out of the history */
+    hidden = false
 
     private history: string[] = []
     /** Index into history while browsing it, -1 when editing a fresh line */
@@ -46,9 +48,15 @@ export class LineEditor {
         this.refresh()
     }
 
-    /** Clears the terminal line the prompt is on (readline's `clearLine(stream, 0)`) */
-    clearScreenLine (): void {
-        this.write('\x1b[2K')
+    /** Returns the unfinished line and starts afresh, without redrawing */
+    takeLine (): string {
+        const line = this.line
+        this.line = ''
+        this.cursor = 0
+        this.historyIndex = -1
+        this.savedLine = ''
+        this.pendingEscape = ''
+        return line
     }
 
     /** Redraws prompt and line, e.g. after a resize */
@@ -156,7 +164,7 @@ export class LineEditor {
         const line = this.line
         // Like readline: move to the end and start a new terminal line
         this.write('\r\n')
-        if (line && this.history[0] !== line) {
+        if (line && !this.hidden && this.history[0] !== line) {
             this.history.unshift(line)
             this.history.splice(this.historySize)
         }
@@ -179,7 +187,7 @@ export class LineEditor {
     }
 
     private historyUp () {
-        if (this.historyIndex + 1 >= this.history.length) {
+        if (this.hidden || this.historyIndex + 1 >= this.history.length) {
             return
         }
         if (this.historyIndex === -1) {
@@ -191,7 +199,7 @@ export class LineEditor {
     }
 
     private historyDown () {
-        if (this.historyIndex === -1) {
+        if (this.hidden || this.historyIndex === -1) {
             return
         }
         this.historyIndex--
