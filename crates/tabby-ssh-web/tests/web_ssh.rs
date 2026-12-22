@@ -103,13 +103,22 @@ impl Harness {
     }
 
     async fn connect(&self, address: &str) -> Result<u32> {
+        self.connect_with(address, json!({ "connectionTimeoutSeconds": 10 }))
+            .await
+    }
+
+    async fn connect_with(&self, address: &str, config: Value) -> Result<u32> {
         let r = self
             .call(
                 "ssh_connect",
-                json!({ "transport": { "kind": "socket", "address": address }, "config": { "connectionTimeoutSeconds": 10 }, "onEvent": 1 }),
+                json!({ "transport": { "kind": "socket", "address": address }, "config": config, "onEvent": 1 }),
             )
             .await?;
         Ok(r["clientId"].as_u64().unwrap() as u32)
+    }
+
+    fn disconnected(&self) -> bool {
+        self.events(1).iter().any(|e| e["event"] == "disconnect")
     }
 
     async fn key(&self, pem: &str) -> u32 {
@@ -406,6 +415,31 @@ fn interactive_shell() {
             .await
             .unwrap_err();
         assert!(matches!(err.kind, "closed" | "notFound"), "{err:?}");
+    });
+}
+
+/// OpenSSH leaves a keepalive sent before the login unanswered, which shifts every later reply by one.
+#[test]
+fn a_slow_login_keeps_the_session() {
+    let Some(sshd) = Sshd::start() else { return };
+    run(async {
+        let h = Harness::new(true);
+        let client = h
+            .connect_with(&sshd.address(), fast_keepalive())
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(350)).await;
+        let key = h.key(&sshd.key("id_ed25519")).await;
+        let r = h
+            .call("ssh_auth_publickey", json!({ "clientId": client, "username": sshd.user, "keyId": key, "hashAlgorithm": null }))
+            .await
+            .unwrap();
+        assert_eq!(r["success"], true, "{r}");
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(!h.disconnected());
+        h.call("ssh_ping", json!({ "clientId": client, "timeoutMs": 2000 }))
+            .await
+            .unwrap();
     });
 }
 
@@ -787,6 +821,70 @@ fn password_login() {
             .await
             .unwrap();
         assert_eq!(ok["success"], true);
+    });
+}
+
+fn fast_keepalive() -> Value {
+    json!({ "connectionTimeoutSeconds": 10, "keepaliveIntervalSeconds": 0.1, "keepaliveCountMax": 3 })
+}
+
+/// Relays one connection to `target` until the sender says stop; then both sockets stay open, silent.
+async fn stallable(target: String) -> (String, tokio::sync::oneshot::Sender<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let (stall, stalled) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(async move {
+        let (mut a, _) = listener.accept().await.unwrap();
+        let mut b = TcpStream::connect(target).await.unwrap();
+        tokio::select! {
+            _ = tokio::io::copy_bidirectional(&mut a, &mut b) => {}
+            _ = stalled => tokio::time::sleep(Duration::from_secs(30)).await,
+        }
+    });
+    (address, stall)
+}
+
+#[test]
+fn keepalives_wait_for_the_login_then_notice_a_dead_server() {
+    run(async {
+        for flow in [Flow::Password, Flow::KbdiTwoRounds] {
+            let h = Harness::new(true);
+            let (address, stall) = stallable(russh_server(flow).await).await;
+            let client = h.connect_with(&address, fast_keepalive()).await.unwrap();
+            // Someone looking for their password
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            assert!(!h.disconnected(), "dropped at the prompt");
+            match flow {
+                Flow::Password => {
+                    h.call(
+                        "ssh_auth_password",
+                        json!({ "clientId": client, "username": USER, "password": PASSWORD }),
+                    )
+                    .await
+                    .unwrap();
+                }
+                Flow::KbdiTwoRounds => {
+                    h.call(
+                        "ssh_auth_keyboard_interactive_start",
+                        json!({ "clientId": client, "username": USER }),
+                    )
+                    .await
+                    .unwrap();
+                    for answer in [PASSWORD, CODE] {
+                        h.call(
+                            "ssh_auth_keyboard_interactive_respond",
+                            json!({ "clientId": client, "responses": [answer] }),
+                        )
+                        .await
+                        .unwrap();
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            assert!(!h.disconnected(), "dropped after the login");
+            stall.send(()).unwrap();
+            h.until("the disconnect", Harness::disconnected).await;
+        }
     });
 }
 

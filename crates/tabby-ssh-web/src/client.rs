@@ -109,6 +109,7 @@ struct ClientShared {
     id: u32,
     on_event: u32,
     disconnected: Cell<bool>,
+    authenticated: Cell<bool>,
 }
 
 struct Client {
@@ -247,7 +248,9 @@ impl WebSsh {
             "ssh_auth_none" => {
                 let c = self.client(arg(a, "clientId")?)?;
                 let mut h = c.handle.write().await;
-                Reply::json(session::auth_none(&mut h, &arg::<String>(a, "username")?).await?)
+                let r = session::auth_none(&mut h, &arg::<String>(a, "username")?).await?;
+                c.shared.authenticated.set(r.success);
+                Reply::json(r)
             }
             "ssh_auth_password" => {
                 let c = self.client(arg(a, "clientId")?)?;
@@ -258,6 +261,7 @@ impl WebSsh {
                     &arg::<String>(a, "password")?,
                 )
                 .await?;
+                c.shared.authenticated.set(r.success);
                 Reply::json(r)
             }
             "ssh_auth_publickey" => {
@@ -279,6 +283,7 @@ impl WebSsh {
                     &arg::<String>(a, "username")?,
                 )
                 .await?;
+                c.shared.authenticated.set(r.state == "success");
                 Reply::json(r)
             }
             "ssh_auth_keyboard_interactive_respond" => {
@@ -289,6 +294,7 @@ impl WebSsh {
                     arg::<Vec<String>>(a, "responses")?,
                 )
                 .await?;
+                c.shared.authenticated.set(r.state == "success");
                 Reply::json(r)
             }
             "ssh_auth_agent" | "ssh_agent_connect" | "ssh_agent_identities" => Err(Error::unsupported("An SSH agent")),
@@ -569,7 +575,9 @@ impl WebSsh {
             .ok_or_else(|| Error::not_found("key", key_id))?;
         let c = self.client(client_id)?;
         let mut h = c.handle.write().await;
-        session::auth_publickey(&mut h, username, key, hash_algorithm.as_deref()).await
+        let r = session::auth_publickey(&mut h, username, key, hash_algorithm.as_deref()).await?;
+        c.shared.authenticated.set(r.success);
+        Ok(r)
     }
 
     // ---- connection -------------------------------------------------------
@@ -619,6 +627,7 @@ impl WebSsh {
             id,
             on_event,
             disconnected: Cell::new(false),
+            authenticated: Cell::new(false),
         });
         let (tx, rx) = mpsc::unbounded_channel();
         let kex_reached = Arc::new(Notify::new());
@@ -695,7 +704,7 @@ impl WebSsh {
         }
     }
 
-    /// Pings every `interval`; disconnects after `max` unanswered pings (0: never).
+    /// Pings every `interval` once logged in; disconnects after `max` unanswered pings (0: never).
     async fn keepalive(me: Weak<Self>, client: Weak<Client>, interval: Duration, max: usize) {
         let mut missed = 0;
         loop {
@@ -703,6 +712,10 @@ impl WebSsh {
             let Some(c) = client.upgrade() else { return };
             if c.shared.disconnected.get() {
                 return;
+            }
+            // OpenSSH doesn't answer before the login, and russh matches replies to requests by order
+            if !c.shared.authenticated.get() {
+                continue;
             }
             let ping = async {
                 let h = c.handle.read().await;
