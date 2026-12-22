@@ -136,7 +136,8 @@ whole documents, as do apps that don't use the endpoint. Protocol and fallbacks:
 The Leptos UI keeps the dark, terminal-first look and is rendered on the server, so the warnings and login
 buttons show before the WebAssembly loads. The terminal fills the page: the old left rail is gone, and its buttons
 (configs, account settings, admin, log in/out) are under **Settings → Tabby Web** in the terminal, or in a bar at
-the top while no terminal can load. `?kiosk=1` no longer does anything. Fixed along the way:
+the top while no terminal can load. `/?kiosk` shows the terminal without the tab bar and the page's notices. Fixed
+along the way:
 
 - The "version no longer available" and "no Tabby versions installed" warnings show when they should (F1, F2).
 - Cancelling a config deletion does nothing (F3); deleting the last config no longer breaks the page (F4).

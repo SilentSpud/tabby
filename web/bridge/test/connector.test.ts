@@ -35,6 +35,11 @@ describe('handshake', () => {
     expect(iframe.posted).toEqual([CONNECTOR_READY])
   })
 
+  test('kiosk is passed on to the terminal', async () => {
+    const { iframe } = await boot(configs, { kiosk: true })
+    expect(iframe.src).toBe('/terminal?kiosk')
+  })
+
   test('ignores request-connector from another window', async () => {
     const ctx = setup(configs)
     await ctx.bridge.load(ctx.options())

@@ -2,9 +2,12 @@ import { ConfigService, HostWindowService, Injectable, TranslateService } from '
 
 @Injectable()
 export class WebHostWindow extends HostWindowService {
+    /** `?kiosk` (Eugeny/tabby-web#92): the terminal alone, laid out as in fullscreen, without the tab bar */
+    private readonly kiosk = new URLSearchParams(location.search).has('kiosk')
+
     get isFullscreen (): boolean {
         this.windowState.track()
-        return !!document.fullscreenElement
+        return this.kiosk || !!document.fullscreenElement
     }
 
     constructor (

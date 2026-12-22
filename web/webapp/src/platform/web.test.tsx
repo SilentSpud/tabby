@@ -315,3 +315,16 @@ describe('Tabby Web settings tab', () => {
         expect(hasTab({ ...fakeConnector(), getHostActions: async () => [], runHostAction: async () => {} })).toBe(true)
     })
 })
+
+describe('WebHostWindow', () => {
+    afterEach(() => history.replaceState(null, '', '/'))
+
+    it('lays out as fullscreen under ?kiosk', async () => {
+        const { WebHostWindow } = await import('./index')
+        const config = { store: {} } as unknown as ConfigService
+        const translate = { instant: (s: string) => s } as any
+        expect(new WebHostWindow(config, translate).isFullscreen).toBe(false)
+        history.replaceState(null, '', '/terminal?kiosk')
+        expect(new WebHostWindow(config, translate).isFullscreen).toBe(true)
+    })
+})

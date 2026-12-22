@@ -53,6 +53,8 @@ export interface LoadOptions {
   // Prefix for `/api/1/...` requests; '' when the API is on this origin.
   apiBase?: string
   terminalUrl?: string
+  // `?kiosk` on the page: the app hides its own chrome too
+  kiosk?: boolean
 }
 
 export interface SocketInfo {
@@ -241,7 +243,8 @@ export class Bridge {
   }
 
   private terminalUrl (options: LoadOptions): string {
-    return options.terminalUrl ?? (this.env.appOrigin ? `${this.env.appOrigin}/terminal` : '/terminal')
+    const url = options.terminalUrl ?? (this.env.appOrigin ? `${this.env.appOrigin}/terminal` : '/terminal')
+    return options.kiosk ? `${url}${url.includes('?') ? '&' : '?'}kiosk` : url
   }
 
   // The terminal's origin when it differs from this page's, else null.

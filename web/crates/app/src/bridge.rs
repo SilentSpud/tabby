@@ -19,6 +19,7 @@ pub struct Load {
     pub version: String,
     pub gateway: Option<(String, String)>,
     pub connection_limit: Option<u32>,
+    pub kiosk: bool,
 }
 
 #[cfg(feature = "hydrate")]
@@ -97,6 +98,7 @@ mod imp {
             };
             set(&o, "gateway", gateway);
             set(&o, "connectionLimit", args.connection_limit.map(|n| JsValue::from(n as f64)).unwrap_or(JsValue::NULL));
+            set(&o, "kiosk", args.kiosk);
             let _ = b.load(&o);
         });
     }

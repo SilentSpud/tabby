@@ -809,6 +809,10 @@ front of `/tabby-app/` or `/terminal`, its `script-src` must allow `'wasm-unsafe
 WebAssembly compile error; the `connect-src` must allow the gateways' `wss://` URLs, as for Telnet. A proxy that
 compresses responses should include `application/wasm`.
 
+For a terminal and nothing else, as in a kiosk or another page's frame, open `/?kiosk`: the page drops its
+notices and the app lays out as in fullscreen, without its tab bar (unless **Show tabs in fullscreen mode** is on in
+its tab settings). Logging in, the configs and settings stay in the app's Tabby Web settings tab.
+
 ## Connection Gateway
 
 For SSH and Telnet you need a connection gateway, which turns the browser's WebSocket into a TCP connection.

@@ -42,12 +42,14 @@ fn LoadError(message: String) -> impl IntoView {
 fn Main(state: SessionState) -> impl IntoView {
     let ctx = AppCtx::new(state);
     provide_context(ctx);
+    // `?kiosk`: only the terminal, no page notices (Eugeny/tabby-web#92)
+    let kiosk = leptos_router::hooks::use_query_map().with_untracked(|q| q.get("kiosk").is_some());
     let config_open = RwSignal::new(false);
     let settings_open = RwSignal::new(false);
     let upgrade_open = RwSignal::new(false);
     let iframe = NodeRef::<leptos::html::Iframe>::new();
 
-    terminal_effect(ctx, iframe);
+    terminal_effect(ctx, iframe, kiosk);
     #[cfg(feature = "hydrate")]
     register_bridge(ctx, upgrade_open, config_open, settings_open);
 
@@ -120,7 +122,7 @@ fn Main(state: SessionState) -> impl IntoView {
                         </div>
                     </div>
                 </Show>
-                <Show when=move || ctx.show_app.get() && !logged_in()>
+                <Show when=move || ctx.show_app.get() && !logged_in() && !kiosk>
                     <div class="alert alert-warning">
                         <Nf i=Icon::Save />
                         <div>{crate::i18n::before(&tr!("main.save_hint"), "link")} <a href="/login" rel="external">{tr!("main.save_hint_link")}</a> {crate::i18n::after(&tr!("main.save_hint"), "link")}</div>
@@ -135,7 +137,7 @@ fn Main(state: SessionState) -> impl IntoView {
 }
 
 /// Points the iframe at the active config and version whenever either changes. Browser only.
-fn terminal_effect(ctx: AppCtx, iframe: NodeRef<leptos::html::Iframe>) {
+fn terminal_effect(ctx: AppCtx, iframe: NodeRef<leptos::html::Iframe>, kiosk: bool) {
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
         use crate::bridge;
@@ -162,13 +164,14 @@ fn terminal_effect(ctx: AppCtx, iframe: NodeRef<leptos::html::Iframe>) {
                 version: version.version.clone(),
                 gateway,
                 connection_limit: ctx.limit.get_untracked(),
+                kiosk,
             },
         );
         ctx.show_app.set(true);
         ctx.record_selection(config.id, version.version);
     });
     #[cfg(not(feature = "hydrate"))]
-    let _ = (ctx, iframe);
+    let _ = (ctx, iframe, kiosk);
 }
 
 /// The bridge's callbacks: socket list, connection limit, failed saves, and the page controls the terminal offers.
