@@ -5,7 +5,7 @@
  */
 import {
     Backend, ConfigProvider, DockingService, HostAppService, HostWindowService, Injectable, LogService, PlatformService,
-    TranslateService, UpdaterService, corePlugin, definePlugin,
+    SharedProfileSource, TranslateService, UpdaterService, corePlugin, definePlugin,
 } from 'tabby-core'
 import type { PluginDefinition, Screen } from 'tabby-core'
 
@@ -20,6 +20,7 @@ import { WEB_CONNECTOR, type WebConnector } from './connector'
 import { installWebSSH } from './ssh'
 import { webSerial } from './serial'
 import { TabbyWebSettingsTabProvider } from './hostActions'
+import { WebSharedProfiles } from './sharedProfiles'
 import { SettingsTabProvider } from 'tabby-settings'
 
 export { WebBackend, WebPlatformService, WebHostApp, WebHostWindow, ConsoleLogService, NullUpdaterService, WebConfigProvider }
@@ -79,6 +80,9 @@ export function createWebPlatform (connector: WebConnector): WebPlatform {
             { provide: ConfigProvider, useClass: WebConfigProvider, multi: true },
             ...connector.getHostActions
                 ? [{ provide: SettingsTabProvider, useClass: TabbyWebSettingsTabProvider, multi: true }]
+                : [],
+            ...connector.getSharedProfiles
+                ? [{ provide: SharedProfileSource, useClass: WebSharedProfiles, multi: true }]
                 : [],
         ],
         bootstrap (injector) {

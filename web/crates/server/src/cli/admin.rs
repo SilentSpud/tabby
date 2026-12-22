@@ -188,7 +188,7 @@ pub struct AuditArgs {
     /// An action (`user.merge`) or a prefix ending in a dot (`user.`)
     #[arg(long)]
     action: Option<String>,
-    /// user, gateway, config or schema
+    /// user, gateway, config, role, role_rule, profile or schema
     #[arg(long)]
     target_type: Option<String>,
     #[arg(long)]

@@ -456,6 +456,8 @@ one way to get a role, and OIDC groups (which covers LDAP, below) is another.
 | `tabby_role` | `id`, `name` (unique), `description`, `max_connections` (NULL = unlimited), `upgrade_text`, `upgrade_url`, `is_default` (exactly one row is the default; it applies to everyone) |
 | `tabby_role_rule` | `id`, `role_id`, `kind`, `params` (JSON). Kinds: `github_sponsor` `{accounts: [...], min_monthly_usd}`; `oidc_group` `{provider, group}`; `staff`; `logged_in` |
 | `tabby_user_role` | `user_id`, `role_id`, `granted_by`, `granted_at`: manual grants from the admin zone or CLI |
+| `tabby_shared_profile` | `id`, `name` (unique), `kind`, `options` (JSON): connection profiles shown in the app's Shared folder (added later, `core::shared_profiles`) |
+| `tabby_role_profile` | `role_id`, `profile_id`: which roles get them |
 
 **Resolution.** A user's roles are the default role, plus every role with a matching rule, plus manual grants.
 The effective connection limit is the **most generous** of them (any unlimited role wins). Anonymous visitors get

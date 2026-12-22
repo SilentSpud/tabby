@@ -125,7 +125,7 @@ Forgejo works as generic OIDC with the instance's root URL as the endpoint, and 
 
 # Administration
 
-Staff users get an admin zone at `/admin` (users, roles, duplicate accounts, gateways, audit log). The
+Staff users get an admin zone at `/admin` (users, roles, shared profiles, duplicate accounts, gateways, audit log). The
 same actions are available from the command line:
 
 ```
@@ -137,6 +137,7 @@ tabby user list | show | enable | disable | set-staff | set-pro | set-gateway | 
 tabby gateway list | add | edit | enable | disable | rm | probe
 tabby gateway serve                 run a connection gateway
 tabby role list | add | edit | rm | rule add|rm | grant | revoke | explain
+tabby profile list | add | edit | rm | share | unshare
 tabby audit [--since 7d]
 ```
 

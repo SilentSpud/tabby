@@ -298,6 +298,24 @@ pub mod admin {
         b.admin_revoke(&v, role_id, user_id).await.map_err(ctx::err)
     }
 
+    #[server(prefix = "/_sf/admin", endpoint = "profiles")]
+    pub async fn profiles() -> Result<Vec<SharedProfile>, ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_profiles(&v).await.map_err(ctx::err)
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "save_profile", input = leptos::server_fn::codec::Json)]
+    pub async fn save_profile(input: SharedProfileInput) -> Result<SharedProfile, ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_save_profile(&v, input).await.map_err(ctx::err)
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "delete_profile")]
+    pub async fn delete_profile(id: i64) -> Result<(), ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_delete_profile(&v, id).await.map_err(ctx::err)
+    }
+
     #[server(prefix = "/_sf/admin", endpoint = "duplicates")]
     pub async fn duplicates() -> Result<Vec<DuplicatePair>, ServerFnError> {
         let (b, v) = ctx::get()?;

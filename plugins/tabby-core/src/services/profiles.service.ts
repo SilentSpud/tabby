@@ -3,7 +3,7 @@ import { SETTINGS_TAB } from '../api/views'
 import { TranslateService, _ } from '../ui/i18n'
 import { NewTabParameters, TabComponentType } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
-import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider } from '../api/profileProvider'
+import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider, SharedProfileSource } from '../api/profileProvider'
 import { SelectorOption } from '../api/selector'
 import { PlatformService } from '../api/platform'
 import { AppService } from './app.service'
@@ -77,6 +77,7 @@ export class ProfilesService {
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
         @Optional() @Inject(SETTINGS_TAB) private settingsTab: TabComponentType<BaseTabComponent>|null,
         @Optional() @Inject(ProfileStartupService) private startup: ProfileStartupService|null = null,
+        @Optional() @Inject(SharedProfileSource) private sharedSources: SharedProfileSource[]|null = null,
     ) {
         config.ready$.subscribe(() => {
             if (this.dropStoredDefaults()) {
@@ -168,7 +169,10 @@ export class ProfilesService {
         // A copy: sorting `config.store.profiles` itself would reorder the saved config
         let list = [...this.config.store.profiles ?? []]
         if (options?.includeBuiltin ?? true) {
-            const lists = await Promise.all(this.config.enabledServices(this.profileProviders).map(x => x.getBuiltinProfiles()))
+            const lists = await Promise.all([
+                ...this.config.enabledServices(this.profileProviders).map(x => x.getBuiltinProfiles()),
+                ...this.config.enabledServices(this.sharedSources ?? []).map(x => this.sharedProfiles(x)),
+            ])
             list = [
                 ...this.config.store.profiles ?? [],
                 ...lists.reduce((a, b) => a.concat(b), []),
@@ -188,6 +192,15 @@ export class ProfilesService {
         list.sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
         list.sort((a, b) => (a.isBuiltin ? 1 : 0) - (b.isBuiltin ? 1 : 0))
         return options?.clone ? deepClone(list) : list
+    }
+
+    private async sharedProfiles (source: SharedProfileSource): Promise<PartialProfile<Profile>[]> {
+        try {
+            return (await source.getSharedProfiles()).map(p => ({ ...p, group: p.group || this.translate.instant('Shared'), isBuiltin: true }))
+        } catch (error) {
+            console.warn('Could not load the shared profiles:', error)
+            return []
+        }
     }
 
     /**
@@ -490,7 +503,7 @@ export class ProfilesService {
                     profiles = profiles.filter(x => !x.isBuiltin)
                 } else {
                     profiles = profiles.map(p => {
-                        if (p.isBuiltin) { p.group = 'Built-in' }
+                        if (p.isBuiltin) { p.group ||= 'Built-in' }
                         if (!p.icon) { p.icon = 'nf nf-fa-network_wired' }
                         return p
                     })

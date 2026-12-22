@@ -267,6 +267,29 @@ pub struct RoleInput {
     pub is_default: bool,
 }
 
+/// A connection profile shared with `roles` (ids).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SharedProfile {
+    pub id: i64,
+    /// What another profile's `jumpHost` names it by.
+    pub app_id: String,
+    pub name: String,
+    /// `ssh`, `telnet`, `websocket`.
+    pub kind: String,
+    pub options: serde_json::Map<String, serde_json::Value>,
+    pub roles: Vec<i64>,
+}
+
+/// Create (`id: None`) or replace a shared profile.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SharedProfileInput {
+    pub id: Option<i64>,
+    pub name: String,
+    pub kind: String,
+    pub options: serde_json::Map<String, serde_json::Value>,
+    pub roles: Vec<i64>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DuplicatePair {
     pub a: AdminUser,

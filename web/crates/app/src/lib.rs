@@ -50,6 +50,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("users") view={Lazy::<admin::UsersPage>::new()} />
                     <Route path=path!("users/:id") view={Lazy::<admin::UserPage>::new()} />
                     <Route path=path!("roles") view={Lazy::<admin::RolesPage>::new()} />
+                    <Route path=path!("profiles") view={Lazy::<admin::ProfilesPage>::new()} />
                     <Route path=path!("duplicates") view={Lazy::<admin::DuplicatesPage>::new()} />
                     <Route path=path!("gateways") view={Lazy::<admin::GatewaysPage>::new()} />
                     <Route path=path!("audit") view={Lazy::<admin::AuditPage>::new()} />

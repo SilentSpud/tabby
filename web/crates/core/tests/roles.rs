@@ -1,6 +1,6 @@
 //! Roles against a real database: SQLite always; MariaDB and Postgres when `TABBY_TEST_ROLES_DATABASES` lists
 //! URLs (comma-separated) of Django-migrated copies whose names start with `roles_`. Those get their role tables
-//! dropped and m0004 re-run.
+//! dropped and m0004 and m0011 re-run.
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, ConnectionTrait, DatabaseConnection, EntityTrait, PaginatorTrait};
 use tabby_core::config::Settings;
@@ -57,10 +57,14 @@ async fn connect(url: &str) -> DatabaseConnection {
     let conn = db::connect(url).await.unwrap();
     if !url.starts_with("sqlite") {
         assert!(url.rsplit('/').next().unwrap().starts_with("roles_"), "refusing to reset {url}");
-        for t in ["tabby_user_role", "tabby_role_rule", "tabby_role"] {
+        for t in ["tabby_role_profile", "tabby_shared_profile", "tabby_user_role", "tabby_role_rule", "tabby_role"] {
             conn.execute_unprepared(&format!("DROP TABLE IF EXISTS {t}")).await.unwrap();
         }
-        conn.execute_unprepared("DELETE FROM seaql_migrations WHERE version = 'm0004_roles'").await.ok();
+        conn.execute_unprepared(
+            "DELETE FROM seaql_migrations WHERE version IN ('m0004_roles', 'm0011_shared_profiles')",
+        )
+        .await
+        .ok();
     }
     db::migrate(&conn).await.unwrap();
     conn

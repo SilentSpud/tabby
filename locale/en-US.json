@@ -1125,6 +1125,7 @@
   "Sets the SSH agent's named pipe path.": "Sets the SSH agent's named pipe path.",
   "Settings": "Settings",
   "Several can be listed, separated by commas": "Several can be listed, separated by commas",
+  "Shared": "Shared",
   "Shell does not support current path detection": "Shell does not support current path detection",
   "Shell integration": "Shell integration",
   "Shift+Enter opens a split": "Shift+Enter opens a split",

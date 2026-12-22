@@ -15,6 +15,9 @@ const route: Route = call => {
   if (call.url === '/api/1/configs/7' && call.method === 'PATCH') {
     return { status: 200, body: { modified_at: 'now' } }
   }
+  if (call.url === '/api/1/shared-profiles') {
+    return { status: 200, body: [{ id: 'shared:1' }] }
+  }
   if (call.url === '/api/1/gateways/choose') {
     return { status: 200, body: { url: 'wss://gw.example.test', auth_token: 'gw-secret' } }
   }
@@ -68,6 +71,10 @@ describe('terminal on its own origin', () => {
     port.send({ id: 1, call: 'loadConfig' })
     port.send({ id: 2, call: 'saveConfig', content: 'new' })
     await tick()
+    port.send({ id: 3, call: 'sharedProfiles' })
+    await tick()
+    expect(port.replies).toContainEqual({ id: 3, result: '[{"id":"shared:1"}]' })
+    http.calls.splice(1)
     expect(port.replies).toContainEqual({ id: 1, result: 'content of 7' })
     expect(port.replies).toContainEqual({ id: 2 })
     await bridge.flush()

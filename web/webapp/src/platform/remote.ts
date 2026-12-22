@@ -3,7 +3,7 @@
  * an object, so it sends a MessagePort and answers the same calls over it. The page's side, and the message
  * shapes to keep in step, are in bridge/src/remote.ts.
  */
-import type { ConnectorEvents, HostAction, WebConnector, WebConnectorSocket } from './connector'
+import type { ConnectorEvents, HostAction, SharedProfile, WebConnector, WebConnectorSocket } from './connector'
 
 type SocketEvent =
     | { socket: number, event: 'connect' | 'close' }
@@ -103,6 +103,10 @@ class PortConnector implements WebConnector {
 
     async runHostAction (action: HostAction): Promise<void> {
         await this.call<void>({ call: 'hostAction', action })
+    }
+
+    async getSharedProfiles (): Promise<SharedProfile[]> {
+        return JSON.parse(await this.call<string>({ call: 'sharedProfiles' })) as SharedProfile[]
     }
 
     createSocket (): WebConnectorSocket {

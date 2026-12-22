@@ -88,6 +88,78 @@ pub fn limit_text(limit: Option<u32>) -> String {
     }
 }
 
+/// A shared profile's options as its form shows them: the usual ones in fields, the rest as JSON.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProfileForm {
+    pub host: String,
+    pub port: String,
+    pub user: String,
+    pub url: String,
+    pub more: String,
+}
+
+/// The fields a type has, by option name.
+pub fn profile_fields(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "ssh" => &["host", "port", "user"],
+        "telnet" => &["host", "port"],
+        _ => &["url"],
+    }
+}
+
+pub fn split_profile_options(kind: &str, options: &serde_json::Map<String, serde_json::Value>) -> ProfileForm {
+    let mut more = options.clone();
+    let mut take = |name: &str| match more.remove(name) {
+        Some(serde_json::Value::String(s)) => s,
+        Some(v) => v.to_string(),
+        None => String::new(),
+    };
+    let mut form = ProfileForm::default();
+    for field in profile_fields(kind) {
+        let value = take(field);
+        match *field {
+            "host" => form.host = value,
+            "port" => form.port = value,
+            "user" => form.user = value,
+            _ => form.url = value,
+        }
+    }
+    if !more.is_empty() {
+        form.more = serde_json::to_string_pretty(&more).unwrap_or_default();
+    }
+    form
+}
+
+/// The reverse, or what to tell the administrator. Fields the type lacks are dropped; the server checks the rest.
+pub fn join_profile_options(
+    kind: &str,
+    form: &ProfileForm,
+) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    let mut options = match form.more.trim() {
+        "" => serde_json::Map::new(),
+        more => serde_json::from_str(more).map_err(|_| tr!("admin.profiles.more_invalid"))?,
+    };
+    for field in profile_fields(kind) {
+        let value = match *field {
+            "host" => &form.host,
+            "port" => &form.port,
+            "user" => &form.user,
+            _ => &form.url,
+        }
+        .trim();
+        if value.is_empty() {
+            continue;
+        }
+        let value = if *field == "port" {
+            value.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| tr!("admin.profiles.port_invalid"))?.into()
+        } else {
+            value.into()
+        };
+        options.insert((*field).to_owned(), value);
+    }
+    Ok(options)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,5 +240,25 @@ mod tests {
         assert!(raising_offers(None, &offers).is_empty());
         assert_eq!(limit_text(Some(1)), "1 connection");
         assert_eq!(limit_text(None), "unlimited connections");
+    }
+
+    #[test]
+    fn profile_options_survive_the_form() {
+        let options = serde_json::json!({"host": "h", "port": 2222, "jumpHost": "shared:3"});
+        let options = options.as_object().unwrap();
+        let form = split_profile_options("ssh", options);
+        assert_eq!((form.host.as_str(), form.port.as_str(), form.user.as_str()), ("h", "2222", ""));
+        assert!(form.more.contains("shared:3") && !form.more.contains("2222"));
+        assert_eq!(&join_profile_options("ssh", &form).unwrap(), options);
+        // Changing the type keeps only the fields it has
+        let form = ProfileForm { user: "ops".into(), more: String::new(), ..form };
+        assert!(!join_profile_options("telnet", &form).unwrap().contains_key("user"));
+        for bad in [
+            ProfileForm { port: "0".into(), ..Default::default() },
+            ProfileForm { port: "ssh".into(), ..Default::default() },
+            ProfileForm { more: "[]".into(), ..Default::default() },
+        ] {
+            assert!(join_profile_options("ssh", &bad).is_err(), "{bad:?}");
+        }
     }
 }

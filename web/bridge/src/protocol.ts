@@ -28,6 +28,14 @@ export function isHostAction (x: unknown): x is HostAction {
   return (HOST_ACTIONS as readonly unknown[]).includes(x)
 }
 
+// A connection profile the server's administrators share with the caller's roles.
+export interface SharedProfile {
+  id: string
+  type: string
+  name: string
+  options: Record<string, unknown>
+}
+
 // `window.__connector__` inside the terminal iframe.
 export interface TabbyConnector {
   loadConfig: () => Promise<string>
@@ -36,6 +44,7 @@ export interface TabbyConnector {
   createSocket: () => TabbySocket
   getHostActions: () => Promise<HostAction[]>
   runHostAction: (action: HostAction) => Promise<void>
+  getSharedProfiles: () => Promise<SharedProfile[]>
 }
 
 // JSON text frames on the connection gateway's WebSocket; binary frames are the raw stream.

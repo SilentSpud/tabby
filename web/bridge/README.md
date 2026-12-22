@@ -115,6 +115,7 @@ in `webapp/src/platform/remote.ts`); the app wraps it in a connector and sets it
 | `{call: 'write', socket, data}`, `{call: 'close', socket, error?}` | |
 | `{id, call: 'hostActions'}` | `{id, result}`, the list as JSON |
 | `{id, call: 'hostAction', action}` | `{id}` |
+| `{id, call: 'sharedProfiles'}` | `{id, result}`, the list as JSON, or `{id, error}` |
 
 The page drops anything malformed. The app never sees the page, its cookies or a gateway token or relay ticket, and the port
 closes on the next `load`/`unload`.
@@ -128,6 +129,7 @@ closes on the next `load`/`unload`.
 | `getAppVersion()` | `string` | `LoadOptions.version` |
 | `createSocket()` | socket | See below |
 | `getHostActions()` | `Promise<HostAction[]>` | `setHostActions`' list; empty once the next load detached this connector |
+| `getSharedProfiles()` | `Promise<SharedProfile[]>` | `GET /api/1/shared-profiles`, the profiles the caller's roles get; empty once detached |
 | `runHostAction(action)` | `Promise<void>` | Calls `onHostAction` if the action is listed and this connector is still attached |
 
 A connector stays bound to its own load: after the next `load`, its saves are ignored instead of landing in the

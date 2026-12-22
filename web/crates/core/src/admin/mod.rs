@@ -6,6 +6,7 @@
 mod duplicates;
 mod gateways;
 mod passwords;
+mod profiles;
 mod roles;
 mod users;
 
@@ -23,6 +24,7 @@ pub use gateways::{
     probe_gateway, remove_gateway,
 };
 pub use passwords::{clear_password, create_local_user, set_password};
+pub use profiles::{add_profile, edit_profile, list_profiles, remove_profile};
 pub use roles::{
     UserRoles, add_role, add_role_rule, edit_role, grant_role, list_roles, preview_rule, remove_role, remove_role_rule,
     revoke_role, user_roles, user_roles_with,

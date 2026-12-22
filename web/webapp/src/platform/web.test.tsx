@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Subject, lastValueFrom } from 'rxjs'
 import {
-    Backend, ConfigService, HostAppService, ModalHost, NotificationsService, Platform, PlatformService, bootstrapPlugins,
+    Backend, ConfigService, HostAppService, ModalHost, NotificationsService, Platform, PlatformService, ProfilesService, bootstrapPlugins,
     corePlugin,
 } from 'tabby-core'
 import { mount, settle, keydown } from '../../../../plugins/tabby-core/src/ui/test-utils'
@@ -90,6 +90,8 @@ describe('resolveWebConnector', () => {
                     reply({ id: message.id, result: 'from the page' })
                 } else if (message.call === 'hostActions') {
                     reply({ id: message.id, result: '["configs","logout"]' })
+                } else if (message.call === 'sharedProfiles') {
+                    reply({ id: message.id, result: '[{"id":"shared:1"}]' })
                 } else if (message.call === 'hostAction') {
                     reply({ id: message.id })
                 } else if (message.call === 'connect') {
@@ -124,6 +126,7 @@ describe('resolveWebConnector', () => {
         expect(events).toEqual(['connect', 'data 7', 'close'])
         expect(received.map(m => m.call)).toEqual(['loadConfig', 'createSocket', 'connect', 'write'])
         expect(await connector.getHostActions!()).toEqual(['configs', 'logout'])
+        expect(await connector.getSharedProfiles!()).toEqual([{ id: 'shared:1' }])
         await connector.runHostAction!('logout')
         expect(received.at(-1)).toMatchObject({ call: 'hostAction', action: 'logout' })
     })
@@ -218,6 +221,34 @@ describe('web platform plugin', () => {
         await config.save()
         expect(connector.saved.at(-1)).toContain('tabsLocation: left')
         injector.destroy()
+    })
+
+    it('lists the profiles the server shares, asking once unless that failed', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const getSharedProfiles = vi.fn()
+            .mockRejectedValueOnce(new Error('HTTP 500'))
+            .mockResolvedValue([
+                { id: 'shared:1', type: 'ssh', name: 'Bastion', options: { host: 'b' } },
+                { id: 'shared:2', type: 'telnet', name: 'Switch', options: { host: 's', inputMode: 'local-echo' } },
+            ])
+        const { injector, connector } = await bootWeb({ ...fakeConnector(), getSharedProfiles })
+        const profiles = injector.get(ProfilesService)
+        await lastValueFrom(injector.get(ConfigService).ready$)
+        const shared = async () => (await profiles.getProfiles()).filter(p => p.group === 'Shared')
+        // The first request fails, whether booting made it or this does
+        await shared()
+        const found = await shared()
+        expect(found).toEqual([
+            { id: 'shared:1', type: 'ssh', name: 'Bastion', icon: 'nf nf-fa-desktop', options: { host: 'b', user: '' }, group: 'Shared', isBuiltin: true },
+            { id: 'shared:2', type: 'telnet', name: 'Switch', icon: 'nf nf-fa-network_wired', options: { host: 's', inputMode: 'local-echo', outputNewlines: 'crlf' }, group: 'Shared', isBuiltin: true },
+        ])
+        found[0]!.options!.host = 'changed'
+        expect((await shared())[0]!.options!.host).toBe('b')
+        expect(getSharedProfiles).toHaveBeenCalledTimes(2)
+        await injector.get(ConfigService).save()
+        expect(connector.saved.join()).not.toContain('Bastion')
+        injector.destroy()
+        warn.mockRestore()
     })
 
     it('opens only web, mail and ftp links', async () => {

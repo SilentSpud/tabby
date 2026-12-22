@@ -124,6 +124,15 @@ export abstract class ProfileProvider<P extends Profile> {
     deleteProfile (profile: P): void { }
 }
 
+/**
+ * Profiles that come from neither the config nor a plugin, such as those a Tabby Web administrator shares.
+ * Read-only, in a folder of their own; their `type` names the [[ProfileProvider]] that opens them.
+ */
+export abstract class SharedProfileSource {
+    /** New objects on every call: the lists write to them. A rejection leaves the other profiles listed */
+    abstract getSharedProfiles (): Promise<PartialProfile<Profile>[]>
+}
+
 export abstract class ConnectableProfileProvider<P extends ConnectableProfile> extends ProfileProvider<P> {}
 
 export abstract class QuickConnectProfileProvider<P extends ConnectableProfile> extends ConnectableProfileProvider<P> {

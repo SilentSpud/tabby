@@ -151,13 +151,19 @@ pub async fn startup(conn: &DatabaseConnection, settings: &Settings) {
     }
 }
 
-pub async fn run(cmd: Command, settings: Settings) -> anyhow::Result<()> {
-    let Command::Role { cmd } = cmd;
+/// The database, with roles seeded as the server would.
+pub(super) async fn connect(settings: &Settings) -> anyhow::Result<DatabaseConnection> {
     let conn = db::connect(&settings.database_url).await?;
-    roles::seed_from_settings(&conn, &settings)
+    roles::seed_from_settings(&conn, settings)
         .await
         .map_err(explain)
         .context("is the database migrated? run `tabby migrate`")?;
+    Ok(conn)
+}
+
+pub async fn run(cmd: Command, settings: Settings) -> anyhow::Result<()> {
+    let Command::Role { cmd } = cmd;
+    let conn = connect(&settings).await?;
     let actor = Actor::cli();
     match cmd {
         RoleCommand::List => list(&conn).await?,
@@ -285,7 +291,7 @@ async fn find_user(conn: &DatabaseConnection, key: &str) -> anyhow::Result<user:
     admin::find_user(conn, key).await.map_err(|e| not_found(e, "user", key))
 }
 
-fn not_found(e: CoreError, what: &str, name: &str) -> anyhow::Error {
+pub(super) fn not_found(e: CoreError, what: &str, name: &str) -> anyhow::Error {
     match e {
         CoreError::NotFound => anyhow::anyhow!("no {what} {name:?}"),
         other => explain(other),
@@ -293,7 +299,7 @@ fn not_found(e: CoreError, what: &str, name: &str) -> anyhow::Error {
 }
 
 /// Field errors as `field: message` instead of "invalid input".
-fn explain(e: CoreError) -> anyhow::Error {
+pub(super) fn explain(e: CoreError) -> anyhow::Error {
     match e {
         CoreError::Invalid(fields) => anyhow::anyhow!(
             "{}",

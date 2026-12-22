@@ -346,3 +346,39 @@ async fn server_fn_bodies_are_capped() {
         server_fn(&e.app, "/_sf/create_config", "version=1.0", &Who::Session(&key), "same-origin").await;
     assert_eq!(status, StatusCode::OK, "{body}");
 }
+
+#[tokio::test]
+async fn superusers_share_profiles_and_staff_only_read_them() {
+    let _pages = common::rendering_pages().await;
+    let e = env().await;
+    let boss = make_staff(&e.db, "alice", true).await;
+    let staff = make_staff(&e.db, "bob", false).await;
+    let (boss, staff) = (session_for(&e.db, boss.id).await, session_for(&e.db, staff.id).await);
+    let form = json!({ "input": {
+        "id": null, "name": "Database", "kind": "ssh", "options": {"host": "db.example.com", "port": 2222}, "roles": [],
+    }});
+    let save = async |form: &Value, key: &str| {
+        server_fn(&e.app, "/_sf/admin/save_profile", &form.to_string(), &Who::Session(key), "same-origin").await
+    };
+    assert_eq!(save(&form, &staff).await.0, StatusCode::FORBIDDEN);
+    let (status, body) = save(&form, &boss).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let id = serde_json::from_str::<Value>(&body).unwrap()["id"].clone();
+    let mut with_secret = form.clone();
+    with_secret["input"]["name"] = json!("Other");
+    with_secret["input"]["options"]["password"] = json!("hunter2");
+    let (status, body) = save(&with_secret, &boss).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(!body.contains("hunter2"));
+
+    let (status, _, body) = page(&e.app, "/admin/profiles", &Who::Session(&staff)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("db.example.com") && !body.contains("New shared profile"), "staff read, no form");
+    // A list that failed on the server reaches the browser as an error and breaks hydration
+    assert!(!body.contains("missing from context"));
+    let delete = format!("id={id}");
+    for (key, status) in [(&staff, StatusCode::FORBIDDEN), (&boss, StatusCode::OK)] {
+        let r = server_fn(&e.app, "/_sf/admin/delete_profile", &delete, &Who::Session(key), "same-origin").await;
+        assert_eq!(r.0, status, "{}", r.1);
+    }
+}

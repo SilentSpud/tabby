@@ -1,6 +1,6 @@
 import { CONNECTOR_READY, REQUEST_CONNECTOR } from './protocol'
 import { isHostAction } from './protocol'
-import type { HostAction, TabbyConnector, TabbySocket } from './protocol'
+import type { HostAction, SharedProfile, TabbyConnector, TabbySocket } from './protocol'
 import { serveConnector } from './remote'
 import type { PortLike } from './remote'
 import { GatewaySocket, asError } from './socket'
@@ -201,6 +201,15 @@ export class Bridge {
     }
     const body = await response.json() as { content?: unknown }
     return typeof body.content === 'string' ? body.content : '{}'
+  }
+
+  // With the user's own login, which the terminal may not have: it can be on another origin.
+  async readSharedProfiles (options: LoadOptions): Promise<SharedProfile[]> {
+    const response = await this.request(options, 'GET', '/api/1/shared-profiles')
+    if (!response.ok) {
+      throw new Error(`Couldn't load the shared profiles (HTTP ${response.status})`)
+    }
+    return await response.json() as SharedProfile[]
   }
 
   // F12: the pending save is keyed by its own config id, not whichever config is active when the timer fires.
@@ -420,6 +429,10 @@ export class PageConnector implements TabbyConnector {
     if (this.attached) {
       this.bridge.runHostAction(action)
     }
+  }
+
+  async getSharedProfiles (): Promise<SharedProfile[]> {
+    return this.attached ? this.bridge.readSharedProfiles(this.options) : []
   }
 
   createSocket (): TabbySocket {

@@ -17,7 +17,7 @@ use tabby_core::roles::{self, Reason, RoleFields, RuleKind};
 use tabby_core::users::{self, ProfileUpdate};
 use tabby_core::util::drf_datetime;
 use tabby_core::versions::AppVersion;
-use tabby_core::{CoreError, admin, mfa, oauth, sponsors};
+use tabby_core::{CoreError, admin, mfa, oauth, shared_profiles, sponsors};
 
 use super::types::*;
 use crate::logic;
@@ -117,7 +117,7 @@ impl Backend {
 
     async fn superuser(&self, viewer: &Viewer) -> BResult<(user::Model, Actor)> {
         let (u, actor) = self.actor(viewer).await?;
-        actor.require_superuser().map_err(|_| BackendError::new(403, "Changing roles needs a superuser."))?;
+        actor.require_superuser().map_err(|_| BackendError::new(403, "This needs a superuser."))?;
         Ok((u, actor))
     }
 
@@ -585,6 +585,32 @@ impl Backend {
         Ok(())
     }
 
+    pub async fn admin_profiles(&self, viewer: &Viewer) -> BResult<Vec<SharedProfile>> {
+        self.actor(viewer).await?;
+        Ok(admin::list_profiles(&self.db).await?.into_iter().map(shared_profile).collect())
+    }
+
+    pub async fn admin_save_profile(&self, viewer: &Viewer, input: SharedProfileInput) -> BResult<SharedProfile> {
+        let (_, actor) = self.superuser(viewer).await?;
+        let fields = shared_profiles::ProfileFields {
+            name: input.name,
+            kind: input.kind,
+            options: input.options,
+            roles: input.roles.into_iter().collect(),
+        };
+        let saved = match input.id {
+            Some(id) => admin::edit_profile(&self.db, &actor, id, fields).await?,
+            None => admin::add_profile(&self.db, &actor, fields).await?,
+        };
+        Ok(shared_profile(saved))
+    }
+
+    pub async fn admin_delete_profile(&self, viewer: &Viewer, id: i64) -> BResult<()> {
+        let (_, actor) = self.superuser(viewer).await?;
+        admin::remove_profile(&self.db, &actor, id).await?;
+        Ok(())
+    }
+
     pub async fn admin_duplicates(&self, viewer: &Viewer) -> BResult<Vec<DuplicatePair>> {
         self.actor(viewer).await?;
         Ok(admin::find_duplicates(&self.db)
@@ -745,6 +771,17 @@ fn role_rule(r: roles::Rule) -> RoleRule {
         o.remove("kind");
     }
     RoleRule { id: r.id, kind: r.kind.name().into(), params }
+}
+
+fn shared_profile(p: shared_profiles::SharedProfile) -> SharedProfile {
+    SharedProfile {
+        id: p.id,
+        app_id: shared_profiles::app_id(p.id),
+        name: p.name,
+        kind: p.kind,
+        options: p.options,
+        roles: p.roles.into_iter().collect(),
+    }
 }
 
 fn rule_kind(kind: &str, params: &str) -> BResult<RuleKind> {

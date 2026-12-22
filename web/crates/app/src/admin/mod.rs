@@ -3,6 +3,7 @@
 pub mod audit;
 pub mod duplicates;
 pub mod gateways;
+pub mod profiles;
 pub mod roles;
 pub mod users;
 
@@ -37,6 +38,7 @@ lazy_page!(LayoutPage, AdminLayout);
 lazy_page!(UsersPage, users::Users);
 lazy_page!(UserPage, users::UserDetail);
 lazy_page!(RolesPage, roles::Roles);
+lazy_page!(ProfilesPage, profiles::Profiles);
 lazy_page!(DuplicatesPage, duplicates::Duplicates);
 lazy_page!(GatewaysPage, gateways::Gateways);
 lazy_page!(AuditPage, audit::Audit);
@@ -64,6 +66,7 @@ pub fn AdminLayout() -> impl IntoView {
                                     <div class="adm-rail-title">{tr!("admin.title")}</div>
                                     <Section href="/admin/users" icon=Icon::Users label=tr!("admin.nav.users") />
                                     <Section href="/admin/roles" icon=Icon::Key label=tr!("admin.nav.roles") />
+                                    <Section href="/admin/profiles" icon=Icon::Plug label=tr!("admin.nav.profiles") />
                                     <Section href="/admin/duplicates" icon=Icon::Merge label=tr!("admin.nav.duplicates") />
                                     <Section href="/admin/gateways" icon=Icon::Server label=tr!("admin.nav.gateways") />
                                     <Section href="/admin/audit" icon=Icon::History label=tr!("admin.nav.audit") />

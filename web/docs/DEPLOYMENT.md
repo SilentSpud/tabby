@@ -797,6 +797,33 @@ token:
 
 Groups are read at each login, so a change in the directory takes effect at the user's next login.
 
+## Shared Profiles
+
+An administrator can give people ready-made connections. They appear in the Tabby app's **Shared** folder, and who
+gets which depends on their roles, so with [groups from LDAP](#groups-from-ldap) a directory group can decide it.
+Superusers manage them in the admin zone under **Shared profiles**, or from the command line:
+
+```bash
+tabby profile add Bastion --host bastion.example.com
+tabby profile add Database --host db.internal --user postgres --jump-host Bastion --role DBA
+tabby profile add Switch --type telnet --host switch.example.com --role Network
+tabby profile share Database Ops
+tabby profile list
+```
+
+- The types are `ssh`, `telnet` and `websocket`. `--option NAME=VALUE` sets another option by its name in Tabby's
+  config; passwords, private keys, scripts and commands are refused. Each person logs in as themselves, and without
+  `--user` an SSH profile asks for the user name.
+- A profile is for connecting only. People can duplicate one into their own config, but not change it.
+- A jump host has to be a shared profile too. People who get the profile also get its jump hosts, whatever their
+  roles.
+- **The default role covers visitors who aren't logged in.** Give it a profile only if anyone who can open the page
+  may know the host and user name in it.
+- Sharing a profile isn't access control: it lists a connection. What a person can reach is up to the gateway and
+  the server.
+- Changes show after the page is reloaded, and group changes after the next login. The desktop app doesn't show
+  shared profiles.
+
 ## The Tabby App
 
 The image carries the Tabby app it was built with (the repository's `frontend/` and `plugins/` at the same commit,

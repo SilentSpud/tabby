@@ -10,6 +10,7 @@ use crate::{AppState, router, session};
 
 pub mod admin;
 pub mod gateway;
+pub mod profiles;
 pub mod roles;
 
 #[derive(Parser)]
@@ -32,6 +33,8 @@ pub enum Command {
     Healthcheck,
     #[command(flatten)]
     Roles(roles::Command),
+    #[command(flatten)]
+    Profiles(profiles::Command),
     #[command(flatten)]
     Admin(admin::Command),
 }
@@ -56,6 +59,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
         }
         Command::Healthcheck => unreachable!("handled above"),
         Command::Roles(cmd) => roles::run(cmd, settings).await,
+        Command::Profiles(cmd) => profiles::run(cmd, settings).await,
         Command::Admin(cmd) => admin::run(cmd, settings).await,
     }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { TranslateService } from '../ui/i18n'
 import { ProfilesService } from './profiles.service'
 import { QuickConnectProfileProvider } from '../api/profileProvider'
@@ -119,6 +119,46 @@ describe('ProfilesService.refreshConfigProxyForProfile', () => {
         const { service } = profiles([{ id: 'x', type: 'ssh', name: 'X', options: { host: 'stored' } }])
         const plain: any = { id: 'x', type: 'ssh', name: 'X', options: { host: 'plain' } }
         expect(service.refreshConfigProxyForProfile(plain)).toBe(plain)
+    })
+})
+
+describe('ProfilesService shared profiles', () => {
+    function withSource (getSharedProfiles: () => Promise<any[]>) {
+        const store: any = {
+            profiles: [{ id: 'mine', type: 'ssh', name: 'Mine' }], profileDefaults: {}, groups: [], profileBlacklist: [],
+            terminal: { showBuiltinProfiles: true, showRecentProfiles: 0 },
+        }
+        const config: any = { store, ready$: NEVER, enabledServices: (x: any[]) => x }
+        let shown: any[] = []
+        const selector: any = { show: async (_: string, options: any[]) => { shown = options } }
+        const builtin = { ...provider, getBuiltinProfiles: async () => [{ id: 'own', type: 'ssh', name: 'Own', isBuiltin: true }] }
+        const service = new ProfilesService(
+            {} as any, config, {} as any, selector, new TranslateService(), {} as any, {} as any,
+            [builtin as any], null, null, [{ getSharedProfiles }],
+        )
+        return { service, store, shown: () => shown }
+    }
+    const shared = async () => [{ id: 'shared:1', type: 'ssh', name: 'Bastion', options: { host: 'b' } }]
+
+    it('lists them read-only in a folder of their own, never in the config', async () => {
+        const { service, store, shown } = withSource(shared)
+        const found = (await service.getProfiles()).find(p => p.id === 'shared:1')
+        expect(found).toMatchObject({ isBuiltin: true, group: 'Shared' })
+        const groups = await service.getProfileGroups({ includeProfiles: true, includeNonUserGroup: true })
+        expect(groups.find(g => g.name === 'Shared')).toMatchObject({ editable: false, profiles: [{ id: 'shared:1' }] })
+        void service.showProfileSelector()
+        await new Promise(r => setTimeout(r))
+        expect(Object.fromEntries(shown().filter(o => o.id).map(o => [o.id, o.group]))).toEqual({ mine: '', own: 'Built-in', 'shared:1': 'Shared' })
+        expect(store.profiles.map((p: any) => p.id)).toEqual(['mine'])
+        expect((await service.getProfiles({ includeBuiltin: false })).map(p => p.id)).toEqual(['mine'])
+    })
+
+    it('lists the others when they fail to load', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const { service } = withSource(async () => { throw new Error('HTTP 500') })
+        expect((await service.getProfiles()).map(p => p.id)).toEqual(['mine', 'own'])
+        expect(warn).toHaveBeenCalledOnce()
+        warn.mockRestore()
     })
 })
 

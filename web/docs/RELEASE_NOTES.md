@@ -157,7 +157,15 @@ along the way:
 social links, config metadata (never content), roles and rules with a preview of who matches, duplicates and merge,
 gateways, Tabby versions, and the audit log. It accepts a browser session only, never a sync token.
 
+### Shared profiles
+
+Administrators can share SSH, Telnet and WebSocket profiles with roles, so also with OIDC or LDAP groups
+(Eugeny/tabby-web#26). They appear read-only in the web app's Shared folder, from the admin zone or `tabby profile`;
+passwords, keys and commands can't be shared ([guide](DEPLOYMENT.md#shared-profiles)).
+
 ### API additions
+
+`GET /api/1/shared-profiles` lists the profiles the caller's roles get, with a sync token too.
 
 `GET /api/1/user` gains `is_staff`, `roles` and `connection_limit`. `is_pro` and `is_sponsor` keep their meaning
 (`is_pro` is true when the limit is unlimited). Old clients ignore the new fields.

@@ -10,6 +10,7 @@ export type PortRequest =
   | { id: number, call: 'saveConfig', content: string }
   | { id: number, call: 'connect', socket: number, host: string, port: number }
   | { id: number, call: 'hostActions' }
+  | { id: number, call: 'sharedProfiles' }
   | { id: number, call: 'hostAction', action: HostAction }
   | { call: 'createSocket', socket: number }
   | { call: 'write', socket: number, data: Uint8Array }
@@ -41,7 +42,7 @@ export function parseRequest (data: unknown): PortRequest | null {
     return null
   }
   const { call } = data
-  const unary = call === 'loadConfig' || call === 'saveConfig' || call === 'hostActions' || call === 'hostAction'
+  const unary = ['loadConfig', 'saveConfig', 'hostActions', 'hostAction', 'sharedProfiles'].includes(call)
   if ((unary || call === 'connect') && !isId(data.id)) {
     return null
   }
@@ -52,6 +53,7 @@ export function parseRequest (data: unknown): PortRequest | null {
     case 'loadConfig':
     case 'createSocket':
     case 'hostActions':
+    case 'sharedProfiles':
       return data as PortRequest
     case 'hostAction':
       return isHostAction(data.action) ? data as PortRequest : null
@@ -102,6 +104,9 @@ export function serveConnector (connector: TabbyConnector, port: PortLike): { cl
       case 'hostActions':
         // A port reply carries a string
         answer(req.id, connector.getHostActions().then(list => JSON.stringify(list)))
+        return
+      case 'sharedProfiles':
+        answer(req.id, connector.getSharedProfiles().then(list => JSON.stringify(list)))
         return
       case 'hostAction':
         answer(req.id, connector.runHostAction(req.action).then(() => undefined))

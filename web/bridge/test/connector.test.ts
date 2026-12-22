@@ -71,6 +71,23 @@ describe('host actions', () => {
   })
 })
 
+describe('shared profiles', () => {
+  test('come from the API, and only while loaded', async () => {
+    const list = [{ id: 'shared:1', type: 'ssh', name: 'Bastion', options: { host: 'b' } }]
+    const { bridge, connector } = await boot(call => call.url === '/api/1/shared-profiles' ? { status: 200, body: list } : { status: 404 })
+    expect(await connector.getSharedProfiles()).toEqual(list)
+    await bridge.unload()
+    expect(await connector.getSharedProfiles()).toEqual([])
+  })
+
+  test('a failure is an error, not an empty list', async () => {
+    const { connector } = await boot(() => ({ status: 500 }))
+    let message = ''
+    await connector.getSharedProfiles().catch((err: Error) => { message = err.message })
+    expect(message).toContain('HTTP 500')
+  })
+})
+
 describe('config load and save', () => {
   test('loads the content from the API once', async () => {
     const { connector, http } = await boot()

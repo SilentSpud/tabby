@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::config::Settings;
 use crate::entities::{social_auth, user};
+use crate::shared_profiles::role_profile;
 use crate::sponsors::{self, Sponsors};
 use crate::{CoreError, CoreResult, util};
 
@@ -386,6 +387,7 @@ pub async fn remove<C: ConnectionTrait + TransactionTrait>(db: &C, id: i64) -> C
     // Not relying on ON DELETE CASCADE: SQLite only honours it with foreign_keys on
     rule::Entity::delete_many().filter(rule::Column::RoleId.eq(id)).exec(&txn).await?;
     grant::Entity::delete_many().filter(grant::Column::RoleId.eq(id)).exec(&txn).await?;
+    role_profile::Entity::delete_many().filter(role_profile::Column::RoleId.eq(id)).exec(&txn).await?;
     role::Entity::delete_by_id(id).exec(&txn).await?;
     txn.commit().await?;
     Ok(role)
