@@ -30,6 +30,8 @@ export class KeychainSecret {
     private value: string|null = null
     private valueOwner = ''
     private readAt = 0
+    /** Counts stores: a read that one overtook has the old secret */
+    private stores = 0
     private pending: { owner: string, done: Promise<void> }|null = null
 
     constructor (private options: KeychainSecretOptions) { }
@@ -64,8 +66,13 @@ export class KeychainSecret {
     }
 
     private async read (owner: string): Promise<void> {
+        const { stores } = this
         try {
-            this.value = owner ? await this.options.backend.keychain.get(KEYCHAIN_SERVICE, await this.options.account(owner)) : null
+            const value = owner ? await this.options.backend.keychain.get(KEYCHAIN_SERVICE, await this.options.account(owner)) : null
+            if (stores !== this.stores) {
+                return
+            }
+            this.value = value
             this.valueOwner = owner
             this.readAt = Date.now()
         } catch (error) {
@@ -90,6 +97,7 @@ export class KeychainSecret {
         } else {
             await keychain.delete(KEYCHAIN_SERVICE, account)
         }
+        this.stores++
         this.value = value
         this.valueOwner = owner
         this.readAt = Date.now()
@@ -97,6 +105,7 @@ export class KeychainSecret {
 
     /** Drops the cached copy even if the keychain kept its own: that one comes back only after a restart */
     forget (): void {
+        this.stores++
         this.value = null
         this.valueOwner = this.options.owner()
     }
