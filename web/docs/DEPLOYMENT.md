@@ -596,8 +596,8 @@ Generic OIDC never worked on the Django version, so there are no old accounts to
 
 #### Forgejo and Codeberg
 
-Not yet tested against a real Forgejo or Codeberg; this follows their documented OIDC provider. Gitea should work the
-same way.
+Tested with Forgejo 13. Codeberg runs Forgejo, and Gitea's provider is the one Forgejo's came from, so both should
+work the same way, but neither has been tried.
 
 1. In Forgejo, **Settings → Applications → Manage OAuth2 applications** (an organisation's or the site
    administrator's settings work too): create an application with the redirect URI
@@ -938,6 +938,14 @@ email index before rolling back if a Django login could create a user whose emai
 case.
 
 ## Troubleshooting
+
+### Login, saving or deleting fails behind a proxy
+
+Check the proxy headers first. A 403 on every write from the UI (`CSRF Failed: Origin checking failed`), an OAuth
+`redirect_uri` with `http://` or the internal host, or a session cookie that doesn't stick over HTTPS all mean the
+server isn't getting `X-Forwarded-Host` and `X-Forwarded-Proto` from the proxy. With `TRUSTED_PROXIES` set, they also
+mean the proxy's address isn't in it, as the pod or container sees it. See [Reverse Proxy
+Configuration](#reverse-proxy-configuration).
 
 ### The server exits at startup
 

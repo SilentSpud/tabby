@@ -44,7 +44,8 @@ docker compose up -d                                       # build from source (
 docker compose -f docker-compose.prebuilt.yml up -d        # or pull the published image
 ```
 
-Both start Tabby Web on port 9090 with MariaDB. The image carries the Tabby app it was built with (see
+Both start Tabby Web on port 9090 with MariaDB. Running takes about 1 core and 256 MB; building the image takes
+4 GB of RAM ([system requirements](docs/DEPLOYMENT.md#system-requirements)). The image carries the Tabby app it was built with (see
 [Building the Tabby app](#building-the-tabby-app)); there are no versions to install.
 
 Make yourself an administrator once you've logged in:
@@ -117,8 +118,7 @@ Generic OIDC works with any OpenID Connect provider (Keycloak, Authentik, Authel
 `SOCIAL_AUTH_OIDC_NAME` sets the button text (default `SSO`). Multi-factor authentication is up to the provider.
 Behind Authelia, Authentik or oauth2-proxy you can also skip the login button: with `TRUSTED_PROXIES` and
 `FORWARD_AUTH_HEADER` set, the user the proxy names is signed in ([forward-auth](docs/DEPLOYMENT.md#forward-auth-login)).
-Forgejo and Codeberg should work as generic OIDC with the instance's root URL as the endpoint, but haven't been tested
-against a real instance yet ([recipe](docs/DEPLOYMENT.md#forgejo-and-codeberg)).
+Forgejo works as generic OIDC with the instance's root URL as the endpoint, and Codeberg, which runs it, should too ([recipe](docs/DEPLOYMENT.md#forgejo-and-codeberg)).
 
 # Administration
 
