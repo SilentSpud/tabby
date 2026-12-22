@@ -64,11 +64,16 @@ pub async fn layer(State(state): State<AppState>, mut req: Request, next: Next) 
     {
         // The proxy decides who this is: a session left from someone else never stands in
         match forward_auth::login(&state, &session, uid).await {
-            Ok((u, fresh)) => {
+            Ok(forward_auth::Login::User(u, fresh)) => {
                 if fresh {
                     rotate_csrf = Some(req.headers().clone());
                 }
-                auth = Auth::Session(u);
+                auth = Auth::Session(*u);
+            }
+            Ok(forward_auth::Login::CodeOwed { fresh }) => {
+                if fresh {
+                    rotate_csrf = Some(req.headers().clone());
+                }
             }
             Err(e) => {
                 match e {

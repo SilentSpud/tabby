@@ -10,8 +10,10 @@ use axum::{Extension, Json, Router};
 use tabby_core::oauth::{self, Backend, LoginError, Pending, ProviderInfo};
 
 use crate::AppState;
+use crate::api::mfa::Step;
 use crate::auth::Auth;
 use crate::csrf;
+use crate::error::ApiError;
 use crate::origin;
 use crate::session::Session;
 use crate::web;
@@ -151,11 +153,16 @@ async fn complete(
         Err(e) => return failure(&state, backend, e),
     };
     let target = pending.next.unwrap_or_else(|| state.settings.login_redirect_url());
-    let mut res = web::found(&target);
-    if current.is_none() {
-        session.login(user.id);
-        csrf::rotate(&state.settings, &headers, &mut res);
+    if current.is_some() {
+        return never_cache(web::found(&target));
     }
+    let mut res = match crate::api::mfa::login(&state, &session, &user, Some(target.clone())).await {
+        Ok(Step::LoggedIn) => web::found(&target),
+        // The login page asks for the code, then sends them on to `target`
+        Ok(Step::CodeOwed) => web::found(crate::api::mfa::CHALLENGE_PAGE),
+        Err(e) => return ApiError::from(e).into_response(),
+    };
+    csrf::rotate(&state.settings, &headers, &mut res);
     never_cache(res)
 }
 

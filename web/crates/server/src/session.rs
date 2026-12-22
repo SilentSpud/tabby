@@ -23,6 +23,19 @@ pub const AGE: i64 = 1_209_600;
 /// For a session nobody has logged into: what a login start stores needs only to outlive the provider's page.
 pub const PENDING_AGE: i64 = 3600;
 const USER_KEY: &str = "_auth_user_id";
+const MFA_KEY: &str = "_mfa_pending";
+/// Seconds a passed first step waits for its second.
+pub const MFA_WINDOW: i64 = 600;
+
+/// A login that passed its first step and owes a code. Nobody is logged in until it is paid.
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub struct PendingMfa {
+    pub user_id: i64,
+    /// Unix seconds.
+    pub started: i64,
+    /// Where to go after, already checked by whoever stored it.
+    pub next: Option<String>,
+}
 
 #[derive(Default)]
 struct Inner {
@@ -74,8 +87,33 @@ impl Session {
         }
         let mut inner = self.lock();
         inner.data.insert(USER_KEY.to_owned(), Value::String(user_id.to_string()));
+        inner.data.remove(MFA_KEY);
         inner.cycled = true;
         inner.modified = true;
+    }
+
+    /// First step done, second owed: logs out whoever was here and changes the key, as a login would.
+    pub fn begin_mfa(&self, user_id: i64, next: Option<String>) {
+        let mut inner = self.lock();
+        if user_of(&inner.data).is_some() {
+            inner.data.clear();
+        }
+        let pending = PendingMfa { user_id, started: util::now().timestamp(), next };
+        inner.data.insert(MFA_KEY.to_owned(), serde_json::to_value(pending).unwrap_or(Value::Null));
+        inner.cycled = true;
+        inner.modified = true;
+    }
+
+    /// The login waiting for a code, unless it waited too long.
+    pub fn pending_mfa(&self) -> Option<PendingMfa> {
+        self.get::<PendingMfa>(MFA_KEY).filter(|p| util::now().timestamp() - p.started < MFA_WINDOW)
+    }
+
+    /// Ends the wait, paid or not.
+    pub fn take_mfa(&self) -> Option<PendingMfa> {
+        let pending = self.pending_mfa();
+        self.remove(MFA_KEY);
+        pending
     }
 
     /// Logout: drop the data and the stored row, expire the cookie.

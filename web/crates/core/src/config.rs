@@ -58,8 +58,24 @@ pub struct Settings {
     pub trusted_proxies: Vec<IpNet>,
     /// `FORWARD_AUTH_HEADER`, lowercased: the header a trusted proxy names the signed-in user in.
     pub forward_auth_header: Option<String>,
+    /// `SMTP_URL` and `SMTP_FROM`: where two-step login codes are mailed from. Without it, no email codes.
+    pub smtp: Option<Smtp>,
     /// Set variables that no longer do anything, for one startup warning each.
     pub ignored: Vec<&'static str>,
+}
+
+/// An SMTP relay in lettre's URL form (`smtps://user:pass@host:465`, `smtp://host:587?tls=required`).
+#[derive(Clone)]
+pub struct Smtp {
+    pub url: String,
+    pub from: String,
+}
+
+/// Never prints the URL: it holds the relay's password.
+impl std::fmt::Debug for Smtp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Smtp").field("from", &self.from).finish_non_exhaustive()
+    }
 }
 
 /// Slowloris protection for the HTTP server; `None` turns a timeout off.
@@ -174,6 +190,27 @@ fn parse_forward_auth_header(env: Env, trusted: &[IpNet]) -> Result<Option<Strin
         return Err(invalid("requires TRUSTED_PROXIES, or any client could name itself"));
     }
     Ok(Some(name))
+}
+
+fn parse_smtp(env: Env) -> Result<Option<Smtp>, ConfigError> {
+    let (url, from) = (get(env, "SMTP_URL"), get(env, "SMTP_FROM"));
+    let Some(url) = url else {
+        return match from {
+            Some(_) => Err(ConfigError::Invalid { name: "SMTP_FROM", reason: "needs SMTP_URL".into() }),
+            None => Ok(None),
+        };
+    };
+    // Checked the way it will be used; the reason never quotes the URL, which holds the password
+    if lettre::AsyncSmtpTransport::<lettre::Tokio1Executor>::from_url(&url).is_err() {
+        let reason = "expected smtps://user:password@host:465 or smtp://host:587?tls=required".into();
+        return Err(ConfigError::Invalid { name: "SMTP_URL", reason });
+    }
+    let from = from.ok_or(ConfigError::Missing("SMTP_FROM"))?;
+    if from.parse::<lettre::message::Mailbox>().is_err() {
+        let reason = "expected an address such as Tabby <tabby@example.com>".into();
+        return Err(ConfigError::Invalid { name: "SMTP_FROM", reason });
+    }
+    Ok(Some(Smtp { url, from }))
 }
 
 /// How cookies are scoped, derived from `FRONTEND_URL` the way `settings.py` does it.
@@ -396,6 +433,7 @@ impl Settings {
             app_origin: parse_app_origin(env, cookie_domain.as_deref())?,
             trusted_proxies,
             forward_auth_header,
+            smtp: parse_smtp(env)?,
             ignored,
         })
     }
@@ -590,6 +628,23 @@ mod tests {
         assert!(!s.local_login, "off by default");
         let s = settings(&[("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k"), ("LOCAL_LOGIN", "1")]).unwrap();
         assert!(s.local_login);
+    }
+
+    #[test]
+    fn smtp() {
+        let base = [("DATABASE_URL", "sqlite://"), ("SECRET_KEY", "k")];
+        let with = |extra: &[(&str, &str)]| settings(&[&base[..], extra].concat());
+        assert!(with(&[]).unwrap().smtp.is_none());
+        let s = with(&[("SMTP_URL", "smtps://u:secret@mail.test"), ("SMTP_FROM", "Tabby <t@mail.test>")]).unwrap();
+        let smtp = s.smtp.unwrap();
+        assert_eq!(smtp.from, "Tabby <t@mail.test>");
+        assert!(!format!("{smtp:?}").contains("secret"));
+        assert!(with(&[("SMTP_URL", "smtps://mail.test")]).is_err(), "SMTP_FROM required");
+        assert!(with(&[("SMTP_FROM", "t@mail.test")]).is_err(), "SMTP_URL required");
+        assert!(with(&[("SMTP_URL", "smtp://mail.test?tls=sometimes"), ("SMTP_FROM", "t@mail.test")]).is_err());
+        assert!(with(&[("SMTP_URL", "smtp://mail.test"), ("SMTP_FROM", "not an address")]).is_err());
+        let err = with(&[("SMTP_URL", "https://u:secret@mail.test"), ("SMTP_FROM", "t@mail.test")]).unwrap_err();
+        assert!(!err.to_string().contains("secret"));
     }
 
     #[test]

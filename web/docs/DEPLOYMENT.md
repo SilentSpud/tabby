@@ -17,6 +17,7 @@ This guide covers deploying Tabby Web in production, and upgrading an instance t
 - [Forward-Auth Login](#forward-auth-login)
 - [Administrators](#administrators)
 - [Local Password Login](#local-password-login)
+- [Two-Step Login](#two-step-login)
 - [Roles and Connection Limits](#roles-and-connection-limits)
 - [The Tabby App](#the-tabby-app)
 - [Connection Gateway](#connection-gateway)
@@ -715,8 +716,46 @@ Failed logins are limited per account and per client address (5 and 20 free fail
 so the proxy must set it. The counts live in each server process: with several replicas each keeps its own, and a
 restart clears them. A locked-out user waits it out; there is no unlock command.
 
-For SSO, groups for roles, or two-factor login, run a small identity provider (Authelia, Dex, Kanidm) and use
-[generic OpenID Connect](#generic-openid-connect) instead.
+For SSO or groups for roles, run a small identity provider (Authelia, Dex, Kanidm) and use
+[generic OpenID Connect](#generic-openid-connect) instead. For a second step on top of passwords, see below.
+
+## Two-Step Login
+
+Any user can turn on two-step login in Settings, whatever way they log in: after the password, the provider or the
+proxy, the login page asks for a code before the session is signed in. The codes come from:
+
+- **An authenticator app** (TOTP: Aegis, Google Authenticator, 1Password, ...), set up by scanning a QR code.
+- **Email**, when the server can send mail and the account has an address. Codes last 10 minutes, take 5 guesses,
+  and can be resent once a minute.
+- **Recovery codes**, ten one-time codes shown once when the first step is turned on, for a lost device.
+
+Email codes need a mail relay:
+
+```bash
+SMTP_URL=smtps://user:password@mail.example.com:465     # or smtp://mail.example.com:587?tls=required
+SMTP_FROM=Tabby <tabby@example.com>
+```
+
+`SMTP_URL` holds the relay's password: keep it in `.env` or the chart's Secret (`mail.smtpUrl`), never in a values
+file you commit. Without it, the authenticator app and recovery codes still work.
+
+Wrong codes are limited twice over: per account and client address in each process, as for local login, and per
+account in the database (5 free, then 30 seconds doubling to an hour), which also covers the codes Settings asks
+for before turning a step off. Each authenticator code works once.
+
+Authenticator secrets are encrypted with a key derived from `SECRET_KEY`. **Changing `SECRET_KEY` makes every
+authenticator unreadable**: users then log in with a recovery code or an email code, or an administrator resets
+them. A user who lost their device and their recovery codes is reset by a staff member in the admin zone (the
+user's page, **Reset two-step login**) or from the CLI; either logs them out everywhere and writes `user.reset_mfa`
+to the audit log:
+
+```bash
+docker compose exec tabby tabby user reset-mfa alice
+```
+
+The desktop app's sync token is not a login and never asks for a code: treat it like a password, and regenerate
+it if it leaks. If your proxy or identity provider already asks for a second step, users need not turn this on
+too.
 
 ## Roles and Connection Limits
 
@@ -990,7 +1029,8 @@ The new migrations add tables, columns and indexes, so the previous Django image
 release. Stop the new container and start the old image; everyone is logged out once more. Local login passwords
 (`LOCAL_LOGIN`) stay in `app_user.password`, but Django has no password login, so accounts that only had a password
 can't log in until you move forward again. Changes made in between
-(new users, configs, merges) are kept, but roles, sessions and the audit log are invisible to Django. Sync tokens
+(new users, configs, merges) are kept, but roles, sessions and the audit log are invisible to Django. Django
+knows nothing of two-step login either: after a rollback users log in with their provider alone. Sync tokens
 are the exception: they are stored hashed now (m0007), which can't be undone, so after a rollback **every desktop
 app stops syncing** until its user copies the token Django shows in Settings (Django shows the stored value, and
 accepts it as the token). Moving forward again keeps such tokens working; each is hashed at its first use. Drop the

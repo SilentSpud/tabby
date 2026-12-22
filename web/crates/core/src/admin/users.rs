@@ -69,6 +69,8 @@ pub struct UserDetail {
     pub roles: Vec<roles::EffectiveRole>,
     /// The most generous limit of `roles`; `None` is unlimited.
     pub connection_limit: Option<u32>,
+    /// Which second steps are on; never the secrets.
+    pub mfa: crate::mfa::Status,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -211,6 +213,7 @@ pub async fn get_user<C: ConnectionTrait>(db: &C, id: i64) -> CoreResult<UserDet
         configs,
         roles: resolution.roles,
         connection_limit: resolution.connection_limit,
+        mfa: crate::mfa::status(db, id).await?,
     })
 }
 
@@ -341,6 +344,29 @@ pub async fn regenerate_token(db: &DatabaseConnection, actor: &Actor, id: i64) -
     Ok(token)
 }
 
+/// Turns off `id`'s two-step login, for someone who lost their device and recovery codes. Ends their sessions,
+/// so one opened by whoever asked for the reset is the only way in.
+pub async fn reset_mfa(db: &DatabaseConnection, actor: &Actor, id: i64) -> CoreResult<()> {
+    let txn = db.begin().await?;
+    let u = load(&txn, id).await?;
+    guard_target(actor, &u)?;
+    let was = crate::mfa::remove_all(&txn, id).await?;
+    if !was.enabled() {
+        return Err(CoreError::field("mfa", "This user has no two-step login to reset."));
+    }
+    let sessions = crate::users::end_sessions(&txn, id).await?;
+    audit::record(
+        &txn,
+        actor,
+        "user.reset_mfa",
+        "user",
+        Some(id.to_string()),
+        json!({"totp": was.totp, "email": was.email, "sessions_ended": sessions}),
+    )
+    .await?;
+    txn.commit().await.map_err(Into::into)
+}
+
 /// Removes everything a user owns. Callers should have confirmed it: nothing here can be undone.
 pub async fn delete_user(db: &DatabaseConnection, actor: &Actor, id: i64) -> CoreResult<()> {
     let txn = db.begin().await?;
@@ -360,6 +386,7 @@ pub async fn delete_user(db: &DatabaseConnection, actor: &Actor, id: i64) -> Cor
     let configs = config::Entity::delete_many().filter(config::Column::UserId.eq(id)).exec(&txn).await?.rows_affected;
     let social =
         social_auth::Entity::delete_many().filter(social_auth::Column::UserId.eq(id)).exec(&txn).await?.rows_affected;
+    crate::mfa::remove_all(&txn, id).await?;
     user::Entity::delete_by_id(id).exec(&txn).await?;
     crate::users::end_sessions(&txn, id).await?;
     audit::record(

@@ -316,6 +316,29 @@ a local IdP behind generic OIDC. It was the most-requested upstream feature (Eug
 - **Rollback.** Django ignores `$argon2id$` hashes, as it has no password login; local-only accounts can't log in
   under Django but keep their data.
 
+### 3.4b Two-step login (added after Phase 3)
+
+Upstream asked for MFA (Eugeny/tabby-web#140). Better Auth's Rust port and torii were tried on 2026-12-18 and
+rejected (an alpha that pulls in OpenSSL and ICU; no TOTP, and an older SeaORM); it is built on `totp-rs` over our
+own login instead:
+
+- **Per user, opt-in, on every login path.** Local login, OAuth/OIDC and forward auth call one helper
+  (`api::mfa::login`): a user with a step on gets `_mfa_pending {user_id, started, next}` in the session instead of
+  `_auth_user_id`, with a new key and CSRF token as for a login. Local login answers 202, OAuth redirects to
+  `/login`, forward auth leaves the request anonymous without re-running the pipeline. The wait lasts 10 minutes.
+- **`POST /api/1/auth/mfa/verify`** `{method: totp|email|recovery, code}` (CSRF as for local login) logs in and
+  returns `{next}`; `mfa/email` mails a code, `mfa/cancel` drops the wait. 410 when nothing waits.
+- **Steps.** TOTP (SHA-1, 6 digits, 30 s, one step of skew; each step accepted once), secrets AES-256-GCM sealed
+  with a key derived from `SECRET_KEY`. Email codes over `SMTP_URL` (6 digits, keyed hash, 10 minutes, 5 guesses,
+  one send a minute). Ten recovery codes, SHA-256, one use each, unkeyed so they survive a `SECRET_KEY` change.
+- **Limits.** `login_limits` per account and address as for local login, plus a database count per account
+  (5 free, then 30 s doubling to an hour) that also guards Settings' re-checks before a step is turned off.
+- **Tables** `tabby_mfa`, `tabby_mfa_recovery`, `tabby_mfa_code` (m0009), cascading on `app_user`; deletes and
+  merges remove them explicitly too. Admin reset (admin zone, `tabby user reset-mfa`) ends sessions and writes
+  `user.reset_mfa`.
+- **Not covered.** Sync tokens: the desktop app holds a token, not a login. Django ignores the tables, so a rollback
+  drops the second step.
+
 ### 3.5 Endpoints
 
 - **configs**: every query filters `user_id = current user` (AGENTS.md). `POST` ignores `id`, `user`,

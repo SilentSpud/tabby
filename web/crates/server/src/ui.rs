@@ -13,6 +13,7 @@ use tabby_app::server::{CspNonce, UiOptions, Viewer};
 
 use crate::AppState;
 use crate::auth::Auth;
+use crate::session::Session;
 use crate::{csrf, security};
 
 /// What cargo-leptos passes in `LEPTOS_*` when it runs the server; otherwise the release layout.
@@ -48,11 +49,12 @@ async fn viewer(State(state): State<AppState>, mut req: Request, next: Next) -> 
         Some(Auth::Session(u)) => Some(u.id),
         _ => None,
     };
-    req.extensions_mut().insert(Viewer { user_id });
+    let mfa_pending = req.extensions().get::<Session>().and_then(Session::pending_mfa).map(|p| p.user_id);
+    req.extensions_mut().insert(Viewer { user_id, mfa_pending });
     let nonce: std::sync::Arc<str> = leptos::nonce::Nonce::new().as_inner().clone();
     req.extensions_mut().insert(CspNonce(nonce.clone()));
     // The login form posts to the REST API, so its page needs the cookie too
-    let login_form = state.settings.local_login && req.uri().path() == "/login";
+    let login_form = (state.settings.local_login || mfa_pending.is_some()) && req.uri().path() == "/login";
     let page = req.method() == Method::GET && (user_id.is_some() || login_form);
     let headers = page.then(|| req.headers().clone());
     let mut res = next.run(req).await;

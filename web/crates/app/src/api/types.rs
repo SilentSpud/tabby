@@ -56,6 +56,33 @@ pub struct LoginState {
     pub logged_in: bool,
     pub providers: Vec<Provider>,
     pub local_login: bool,
+    /// A first step passed and a code is owed.
+    pub mfa: Option<MfaChallenge>,
+}
+
+/// Which codes the login waiting at the second step can use; recovery codes always can.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MfaChallenge {
+    pub totp: bool,
+    pub email: bool,
+}
+
+/// The viewer's two-step login, for the settings dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MfaState {
+    pub totp: bool,
+    pub email: bool,
+    pub recovery_left: u64,
+    /// `SMTP_URL` is set and the account has an address.
+    pub email_available: bool,
+}
+
+/// An authenticator to add; shown once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TotpSetup {
+    pub secret: String,
+    pub otpauth_url: String,
+    pub qr_svg: String,
 }
 
 /// A role that would raise the viewer's connection limit, for the upgrade dialog (F13).
@@ -165,6 +192,8 @@ pub struct AdminUserDetail {
     /// Whether the user has a local login password; only shown when `local_login` is on.
     pub has_password: bool,
     pub local_login: bool,
+    pub mfa_totp: bool,
+    pub mfa_email: bool,
 }
 
 /// `PATCH users/<id>`: only the fields that are `Some` change.

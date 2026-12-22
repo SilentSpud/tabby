@@ -85,6 +85,8 @@ pub enum UserCmd {
     ClearPassword { user: String },
     /// Issue a new sync token and print it; desktop apps using the old one stop syncing
     RegenerateToken { user: String },
+    /// Turn off two-step login for someone who lost their device and recovery codes; ends their sessions
+    ResetMfa { user: String },
     /// Remove one social link (not the last)
     Unlink { user: String, social_id: i32 },
     /// Delete one config
@@ -355,6 +357,14 @@ async fn user(
             let names: Vec<&str> = d.roles.iter().map(|r| r.role.name.as_str()).collect();
             let limit = d.connection_limit.map_or_else(|| "unlimited".to_owned(), |n| format!("{n} connections"));
             println!("roles        {} ({limit}; `tabby role explain` says why)", names.join(", "));
+            let steps: Vec<&str> = [(d.mfa.totp, "authenticator app"), (d.mfa.email, "email codes")]
+                .into_iter()
+                .filter_map(|(on, name)| on.then_some(name))
+                .collect();
+            match steps.is_empty() {
+                true => println!("two-step     off"),
+                false => println!("two-step     {} ({} recovery codes left)", steps.join(", "), d.mfa.recovery_left),
+            }
             println!("\nsocial links");
             table(
                 &["ID", "PROVIDER", "UID", "LINKED"],
@@ -442,6 +452,10 @@ async fn user(
                 return print_json(&serde_json::json!({ "config_sync_token": token }));
             }
             println!("{token}");
+        }
+        UserCmd::ResetMfa { user } => {
+            admin::reset_mfa(db, actor, user_id(db, &user).await?).await?;
+            println!("two-step login reset for {user}");
         }
         UserCmd::Unlink { user, social_id } => {
             admin::unlink_social(db, actor, user_id(db, &user).await?, social_id, local_login).await?;

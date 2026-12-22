@@ -10,6 +10,8 @@ pub mod admin;
 pub mod audit;
 pub mod configs;
 pub mod gateways;
+pub mod mail;
+pub mod mfa;
 pub mod oauth;
 pub mod passwords;
 pub mod roles;

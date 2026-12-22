@@ -265,6 +265,8 @@ async fn sync_token_callers_are_refused() {
 
 #[tokio::test]
 async fn admin_changes_write_audit_rows() {
+    // Logs in, so it moves the verification count other tests read
+    let _serial = SERIAL.lock().await;
     let env = env_with(&[("LOCAL_LOGIN", "1")]).await;
     let cli = Actor::cli();
     let carol = admin::create_local_user(&env.db, &cli, "carol", "carol@example.test").await.unwrap();

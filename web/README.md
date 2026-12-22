@@ -84,6 +84,7 @@ Read from the environment, or from `.env` in the working directory.
 | `TRUSTED_PROXIES` | unset | Comma- or space-separated addresses and CIDR blocks of your reverse proxies. Their `FORWARD_AUTH_HEADER` is believed, the anonymous gateway limit and local login lockouts take the client from their `X-Forwarded-For`, and `X-Forwarded-Host` and `X-Forwarded-Proto` are read only from them (unset: from anyone) |
 | `FORWARD_AUTH_HEADER` | unset | Forward-auth login: the header a trusted proxy names the signed-in user in, e.g. `Remote-User`; needs `TRUSTED_PROXIES` ([details](docs/DEPLOYMENT.md#forward-auth-login)) |
 | `LOCAL_LOGIN` | off | Username and password login for accounts an administrator creates ([local login](docs/DEPLOYMENT.md#local-password-login)) |
+| `SMTP_URL`, `SMTP_FROM` | unset | Mail relay for two-step login codes, e.g. `smtps://user:password@mail.example.com:465` and `Tabby <tabby@example.com>`; both or neither ([two-step login](docs/DEPLOYMENT.md#two-step-login)) |
 | `CONNECTION_GATEWAY_AUTH_CA`, `_CERTIFICATE`, `_KEY` | unset | PEM files for gateway admin connections; must exist at startup |
 | `CONNECTION_GATEWAY_TLS_INSECURE` | off | Skip gateway certificate and hostname checks (the Django behaviour) |
 | `CONNECTION_GATEWAY_REQUIRE_LOGIN` | on | Only signed-in users can connect through the shared gateways; `0`/`false`/`off` lets anonymous visitors connect, limited per IP ([details](docs/DEPLOYMENT.md#gateway-access-and-limits)) |

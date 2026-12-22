@@ -17,7 +17,7 @@ use tabby_core::roles::{self, Reason, RoleFields, RuleKind};
 use tabby_core::users::{self, ProfileUpdate};
 use tabby_core::util::drf_datetime;
 use tabby_core::versions::AppVersion;
-use tabby_core::{CoreError, admin, oauth, sponsors};
+use tabby_core::{CoreError, admin, mfa, oauth, sponsors};
 
 use super::types::*;
 use crate::logic;
@@ -26,6 +26,8 @@ use crate::logic;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Viewer {
     pub user_id: Option<i64>,
+    /// The user whose login waits for a second step, when nobody is logged in yet.
+    pub mfa_pending: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,11 +56,24 @@ impl From<CoreError> for BackendError {
             // The UI shows one line; field names add nothing a person needs
             CoreError::Invalid(fields) => Self::new(400, fields.into_values().flatten().collect::<Vec<_>>().join(" ")),
             CoreError::Unavailable(m) => Self::new(503, m),
+            CoreError::Conflict(code) => Self::new(409, conflict_text(code)),
             other => {
                 tracing::error!("UI backend: {other}");
                 Self::new(500, "Something went wrong on the server.")
             }
         }
+    }
+}
+
+fn conflict_text(code: &str) -> &'static str {
+    match code {
+        "mfa_locked" => "Too many wrong codes. Try again later.",
+        "code_recently_sent" => "A code was just sent. Wait a minute before asking for another.",
+        "totp_enabled" => "An authenticator app is already set up.",
+        "totp_not_started" => "Start adding the authenticator app again.",
+        "email_not_enabled" => "Email codes aren't turned on.",
+        "mfa_not_enabled" => "Two-step login isn't turned on.",
+        _ => "That conflicts with a change made elsewhere. Reload and try again.",
     }
 }
 
@@ -176,6 +191,87 @@ impl Backend {
         self.settings.local_login
     }
 
+    /// The challenge a pending login shows, unless its user is gone or disabled meanwhile.
+    pub async fn mfa_challenge(&self, viewer: &Viewer) -> BResult<Option<MfaChallenge>> {
+        let Some(id) = viewer.mfa_pending.filter(|_| viewer.user_id.is_none()) else { return Ok(None) };
+        let s = mfa::status(&self.db, id).await?;
+        Ok(s.enabled().then_some(MfaChallenge { totp: s.totp, email: s.email }))
+    }
+
+    pub async fn mfa_settings(&self, viewer: &Viewer) -> BResult<MfaState> {
+        let u = self.logged_in(viewer).await?;
+        let s = mfa::status(&self.db, u.id).await?;
+        Ok(MfaState {
+            totp: s.totp,
+            email: s.email,
+            recovery_left: s.recovery_left,
+            email_available: self.settings.smtp.is_some() && !u.email.trim().is_empty(),
+        })
+    }
+
+    pub async fn mfa_begin_totp(&self, viewer: &Viewer) -> BResult<TotpSetup> {
+        let u = self.logged_in(viewer).await?;
+        let s = mfa::begin_totp(&self.db, &self.settings, &u).await?;
+        Ok(TotpSetup { secret: s.secret, otpauth_url: s.otpauth_url, qr_svg: s.qr_svg })
+    }
+
+    /// Fresh recovery codes when this was the first second step.
+    pub async fn mfa_confirm_totp(&self, viewer: &Viewer, code: String) -> BResult<Option<Vec<String>>> {
+        let u = self.logged_in(viewer).await?;
+        Ok(mfa::confirm_totp(&self.db, &self.settings, &u, &code).await?)
+    }
+
+    pub async fn mfa_begin_email(&self, viewer: &Viewer) -> BResult<()> {
+        let u = self.logged_in(viewer).await?;
+        Ok(mfa::begin_email(&self.db, &self.settings, &u).await?)
+    }
+
+    pub async fn mfa_confirm_email(&self, viewer: &Viewer, code: String) -> BResult<Option<Vec<String>>> {
+        let u = self.logged_in(viewer).await?;
+        Ok(mfa::confirm_email(&self.db, &self.settings, &u, &code).await?)
+    }
+
+    /// Mails a code for [`Self::mfa_reauth`], to a user with email codes on.
+    pub async fn mfa_send_code(&self, viewer: &Viewer) -> BResult<()> {
+        let u = self.logged_in(viewer).await?;
+        Ok(mfa::send_code(&self.db, &self.settings, &u).await?)
+    }
+
+    /// Turning a step off, or replacing recovery codes, takes a current code: a session left open isn't enough.
+    async fn mfa_reauth(&self, viewer: &Viewer, method: &str, code: &str) -> BResult<user::Model> {
+        let u = self.logged_in(viewer).await?;
+        let method = match method {
+            "totp" => mfa::Method::Totp,
+            "email" => mfa::Method::Email,
+            "recovery" => mfa::Method::Recovery,
+            _ => return Err(BackendError::new(400, "Unknown kind of code.")),
+        };
+        if !mfa::verify(&self.db, &self.settings, &u, method, code.trim()).await? {
+            return Err(BackendError::new(400, "That code doesn't match."));
+        }
+        Ok(u)
+    }
+
+    pub async fn mfa_disable(&self, viewer: &Viewer, step: String, method: String, code: String) -> BResult<MfaState> {
+        let u = self.mfa_reauth(viewer, &method, &code).await?;
+        match step.as_str() {
+            "totp" => mfa::disable_totp(&self.db, u.id).await?,
+            "email" => mfa::disable_email(&self.db, u.id).await?,
+            _ => return Err(BackendError::new(400, "Unknown step.")),
+        }
+        self.mfa_settings(viewer).await
+    }
+
+    pub async fn mfa_regenerate_recovery(&self, viewer: &Viewer, method: String, code: String) -> BResult<Vec<String>> {
+        let u = self.mfa_reauth(viewer, &method, &code).await?;
+        Ok(mfa::regenerate_recovery(&self.db, u.id).await?)
+    }
+
+    pub async fn admin_reset_mfa(&self, viewer: &Viewer, id: i64) -> BResult<()> {
+        let (_, actor) = self.actor(viewer).await?;
+        Ok(admin::reset_mfa(&self.db, &actor, id).await?)
+    }
+
     pub async fn providers(&self) -> Vec<Provider> {
         oauth::providers(&self.settings)
             .into_iter()
@@ -279,6 +375,8 @@ impl Backend {
             user: admin_user(d.summary),
             has_password: model.as_ref().is_some_and(|m| tabby_core::passwords::is_usable(&m.password)),
             local_login: self.settings.local_login,
+            mfa_totp: d.mfa.totp,
+            mfa_email: d.mfa.email,
             custom_connection_gateway: d.custom_connection_gateway,
             has_gateway_token: d.has_custom_gateway_token,
             social: d

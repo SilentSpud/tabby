@@ -83,6 +83,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   "TRUSTED_PROXIES" $c.trustedProxies
   "FORWARD_AUTH_HEADER" $c.forwardAuthHeader
   "LOCAL_LOGIN" $c.localLogin
+  "SMTP_FROM" $c.smtpFrom
   "GITHUB_ELIGIBLE_SPONSORSHIPS" $c.githubEligibleSponsorships
   "GITHUB_SPONSORS_MIN_PAYMENT" $c.githubSponsorsMinPayment
   "RUST_LOG" $c.rustLog
@@ -125,6 +126,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- if and (not $url) .Values.persistence.enabled }}{{ $url = "sqlite:////data/tabby.sqlite3" }}{{ end }}
 {{- $env := dict
   "DATABASE_URL" $url
+  "SMTP_URL" .Values.mail.smtpUrl
   "SOCIAL_AUTH_GITHUB_SECRET" $a.github.secret
   "SOCIAL_AUTH_GITLAB_SECRET" $a.gitlab.secret
   "SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET" $a.google.secret

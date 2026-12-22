@@ -3,6 +3,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use super::connections::ConnectionList;
+use super::mfa::MfaSection;
 use crate::api;
 use crate::browser;
 use crate::logic;
@@ -137,6 +138,7 @@ fn SettingsBody(open: RwSignal<bool>) -> impl IntoView {
                     </div>
                 </Show>
             </section>
+            <MfaSection />
             <section class="mb-3 mt-4">
                 <h5>{tr!("settings.gateway")}</h5>
                 <label class="switch">

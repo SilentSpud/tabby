@@ -37,6 +37,7 @@ url.workspace = true
 
 [dev-dependencies]
 jsonwebtoken.workspace = true
+totp-rs.workspace = true
 rcgen.workspace = true
 regex = "1.12.2"
 rustls.workspace = true

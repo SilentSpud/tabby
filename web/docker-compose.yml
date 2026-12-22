@@ -79,6 +79,10 @@ services:
         # Username and password login for accounts made with `tabby user create` (off by default):
         # - LOCAL_LOGIN=1
         #
+        # Email codes for two-step login (both or neither; the URL holds a password, so keep it in .env):
+        # - SMTP_URL=smtps://user:password@mail.example.com:465
+        # - SMTP_FROM=Tabby <tabby@example.com>
+        #
         # Connection gateway admin TLS (paths inside the container):
         # - CONNECTION_GATEWAY_AUTH_CA=/certs/ca.pem
         # - CONNECTION_GATEWAY_AUTH_CERTIFICATE=/certs/client.pem

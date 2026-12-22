@@ -64,7 +64,8 @@ pub async fn get_providers() -> Result<Vec<Provider>, ServerFnError> {
 pub async fn get_login_state() -> Result<LoginState, ServerFnError> {
     let (b, v) = ctx::get()?;
     let logged_in = b.session_state(&v).await.map_err(ctx::err)?.user.is_some();
-    Ok(LoginState { logged_in, providers: b.providers().await, local_login: b.local_login() })
+    let mfa = b.mfa_challenge(&v).await.map_err(ctx::err)?;
+    Ok(LoginState { logged_in, providers: b.providers().await, local_login: b.local_login(), mfa })
 }
 
 #[server(prefix = "/_sf", endpoint = "select_config")]
@@ -109,6 +110,56 @@ pub async fn regenerate_token() -> Result<String, ServerFnError> {
 pub async fn disconnect_social(id: i64) -> Result<Vec<OwnLink>, ServerFnError> {
     let (b, v) = ctx::get()?;
     b.disconnect_social(&v, id).await.map_err(ctx::err)
+}
+
+#[server(prefix = "/_sf", endpoint = "mfa_settings")]
+pub async fn mfa_settings() -> Result<MfaState, ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_settings(&v).await.map_err(ctx::err)
+}
+
+#[server(prefix = "/_sf", endpoint = "mfa_begin_totp")]
+pub async fn mfa_begin_totp() -> Result<TotpSetup, ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_begin_totp(&v).await.map_err(ctx::err)
+}
+
+/// Recovery codes when this turned two-step login on.
+#[server(prefix = "/_sf", endpoint = "mfa_confirm_totp")]
+pub async fn mfa_confirm_totp(code: String) -> Result<Option<Vec<String>>, ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_confirm_totp(&v, code).await.map_err(ctx::err)
+}
+
+#[server(prefix = "/_sf", endpoint = "mfa_begin_email")]
+pub async fn mfa_begin_email() -> Result<(), ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_begin_email(&v).await.map_err(ctx::err)
+}
+
+#[server(prefix = "/_sf", endpoint = "mfa_confirm_email")]
+pub async fn mfa_confirm_email(code: String) -> Result<Option<Vec<String>>, ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_confirm_email(&v, code).await.map_err(ctx::err)
+}
+
+#[server(prefix = "/_sf", endpoint = "mfa_send_code")]
+pub async fn mfa_send_code() -> Result<(), ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_send_code(&v).await.map_err(ctx::err)
+}
+
+/// `step` is `totp` or `email`; `method` and `code` prove the viewer still holds a second step.
+#[server(prefix = "/_sf", endpoint = "mfa_disable")]
+pub async fn mfa_disable(step: String, method: String, code: String) -> Result<MfaState, ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_disable(&v, step, method, code).await.map_err(ctx::err)
+}
+
+#[server(prefix = "/_sf", endpoint = "mfa_regenerate_recovery")]
+pub async fn mfa_regenerate_recovery(method: String, code: String) -> Result<Vec<String>, ServerFnError> {
+    let (b, v) = ctx::get()?;
+    b.mfa_regenerate_recovery(&v, method, code).await.map_err(ctx::err)
 }
 
 pub mod admin {
@@ -179,6 +230,12 @@ pub mod admin {
     pub async fn delete_user(id: i64, confirm: String) -> Result<(), ServerFnError> {
         let (b, v) = ctx::get()?;
         b.admin_delete_user(&v, id, confirm).await.map_err(ctx::err)
+    }
+
+    #[server(prefix = "/_sf/admin", endpoint = "reset_mfa")]
+    pub async fn reset_mfa(id: i64) -> Result<(), ServerFnError> {
+        let (b, v) = ctx::get()?;
+        b.admin_reset_mfa(&v, id).await.map_err(ctx::err)
     }
 
     #[server(prefix = "/_sf/admin", endpoint = "delete_social")]

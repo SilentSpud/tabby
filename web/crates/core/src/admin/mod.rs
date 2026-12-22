@@ -29,7 +29,7 @@ pub use roles::{
 };
 pub use users::{
     ConfigInfo, SocialLink, UserDetail, UserFilter, UserPatch, UserSummary, delete_config, delete_user, find_user,
-    get_user, list_configs, list_social, list_users, regenerate_token, unlink_social, update_user,
+    get_user, list_configs, list_social, list_users, regenerate_token, reset_mfa, unlink_social, update_user,
 };
 
 pub const DEFAULT_PER_PAGE: u64 = 50;

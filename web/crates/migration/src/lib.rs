@@ -9,6 +9,7 @@ mod m0005_admin_audit;
 mod m0006_session_user;
 mod m0007_hash_sync_tokens;
 mod m0008_drop_provider_tokens;
+mod m0009_mfa;
 
 pub struct Migrator;
 
@@ -24,6 +25,7 @@ impl MigratorTrait for Migrator {
             Box::new(m0006_session_user::Migration),
             Box::new(m0007_hash_sync_tokens::Migration),
             Box::new(m0008_drop_provider_tokens::Migration),
+            Box::new(m0009_mfa::Migration),
         ]
     }
 }

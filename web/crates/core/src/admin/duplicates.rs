@@ -233,6 +233,8 @@ pub async fn merge_users(
         .filter(user::Column::Id.eq(loser_id))
         .exec(&txn)
         .await?;
+    // The survivor keeps its own second steps; the loser's guarded an account that no longer exists
+    let loser_mfa = crate::mfa::remove_all(&txn, loser_id).await?;
     user::Entity::delete_by_id(loser_id).exec(&txn).await?;
     crate::users::end_sessions(&txn, loser_id).await?;
     audit::record(
@@ -248,6 +250,7 @@ pub async fn merge_users(
             "configs_renamed": configs_moved.iter().filter(|c| c.renamed_to.is_some()).count(),
             "social_links_moved": social_links_moved.len(),
             "role_grants_moved": role_grants_moved,
+            "loser_mfa_removed": loser_mfa.enabled(),
         }),
     )
     .await?;

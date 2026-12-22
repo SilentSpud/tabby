@@ -7,6 +7,7 @@ pub mod auth;
 pub mod configs;
 pub mod gateways;
 pub mod local_login;
+pub mod mfa;
 pub mod social;
 pub mod user;
 pub mod versions;
@@ -16,6 +17,7 @@ pub fn routes() -> Router<AppState> {
         .merge(auth::routes())
         .merge(social::routes())
         .merge(local_login::routes())
+        .merge(mfa::routes())
         .merge(user::routes())
         .merge(configs::routes())
         .merge(versions::routes())

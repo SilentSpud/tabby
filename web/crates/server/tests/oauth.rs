@@ -12,7 +12,7 @@ use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection, EntityTrai
 use serde_json::{Value, json};
 use tabby_core::config::Settings;
 use tabby_core::entities::{social_auth, user};
-use tabby_core::{db, oauth, util};
+use tabby_core::{db, mfa, oauth, util};
 use tabby_server::{AppState, build_router};
 use tower::ServiceExt;
 use url::Url;
@@ -40,6 +40,7 @@ struct Env {
     host: &'static str,
     idp: MockServer,
     slots: Slots,
+    settings: Arc<Settings>,
     _github: MockServer,
 }
 
@@ -160,7 +161,8 @@ async fn env_with(extra: &[(&str, &str)]) -> Env {
             .with_rewrite(format!("https://{AUTH0_DOMAIN}/"), format!("{base}/auth0/")),
     );
     let host = if vars.contains_key("FRONTEND_URL") { "tabby-split" } else { "tabby-bugs" };
-    Env { app: build_router(state), db: conn, host, idp, slots: idp_slots, _github: github }
+    let settings = state.settings.clone();
+    Env { app: build_router(state), db: conn, host, idp, slots: idp_slots, settings, _github: github }
 }
 
 async fn env() -> Env {
@@ -231,6 +233,43 @@ impl Env {
             *self.slots.id_token.lock().unwrap() = mint(claims);
         }
         self.callback(provider, code, &q["state"], jar).await
+    }
+
+    /// A JSON POST with the jar's CSRF token, as the login page sends it.
+    async fn post(&self, path: &str, body: Value, jar: &mut Jar) -> (StatusCode, Value) {
+        let mut req = Request::post(path)
+            .header(header::HOST, self.host)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("X-XSRF-TOKEN", jar.get("XSRF-TOKEN").cloned().unwrap_or_default());
+        let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        req = req.header(header::COOKIE, cookies.join("; "));
+        let res = self.app.clone().oneshot(req.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+        for (name, value, expired) in cookies_of(&res) {
+            if expired {
+                jar.remove(&name);
+            } else {
+                jar.insert(name, value);
+            }
+        }
+        let status = res.status();
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    /// Turns on an authenticator for `user_id`; returns its base32 secret.
+    async fn enrol(&self, user_id: i64) -> String {
+        let u = user::Entity::find_by_id(user_id).one(&self.db).await.unwrap().unwrap();
+        let setup = mfa::begin_totp(&self.db, &self.settings, &u).await.unwrap();
+        mfa::confirm_totp(&self.db, &self.settings, &u, &totp_code(&setup.secret, 0)).await.unwrap();
+        setup.secret
+    }
+
+    /// The session's pending second step, if any.
+    async fn pending_mfa(&self, jar: &Jar) -> Option<Value> {
+        let key = jar.get("sessionid")?;
+        let row = tabby_core::entities::session::Entity::find_by_id(key.clone()).one(&self.db).await.unwrap()?;
+        let data: Value = serde_json::from_str(&row.data).unwrap();
+        Some(data["_mfa_pending"].clone()).filter(|p| !p.is_null())
     }
 
     fn userinfo(&self, v: Value) {
@@ -961,4 +1000,111 @@ async fn backend_url_sets_the_callback() {
     let location = Url::parse(res.headers()[header::LOCATION].to_str().unwrap()).unwrap();
     let q: HashMap<String, String> = location.query_pairs().into_owned().collect();
     assert_eq!(q["redirect_uri"], "https://api.example.com:8443/api/1/auth/social/complete/github/");
+}
+
+/// The code `ahead` seconds from now; enrolment spent the current one.
+fn totp_code(secret: &str, ahead: u64) -> String {
+    let bytes = totp_rs::Secret::try_from_base32(secret).unwrap();
+    let t = totp_rs::Builder::new().with_secret(bytes.as_ref()).build().unwrap();
+    t.generate(now() as u64 + ahead).to_string()
+}
+
+/// Two-step login (plan §3.4b): a provider login only gets as far as the code, then lands on its `next`.
+#[tokio::test]
+async fn github_login_waits_for_the_second_step() {
+    let e = env().await;
+    let mut first = Jar::new();
+    e.login("github", "dave", None, &mut first).await;
+    let dave = e.session_user(&first).await.unwrap();
+    let secret = e.enrol(dave).await;
+    let users = e.counts().await;
+
+    let mut jar = Jar::new();
+    let q = e.start("github", Some("/?from=mfa"), &mut jar).await;
+    let csrf_before = jar.get("XSRF-TOKEN").cloned();
+    let pending_before = jar.get("sessionid").cloned();
+    let res = e.callback("github", "dave", &q["state"], &mut jar).await;
+    assert_eq!(res.status(), StatusCode::FOUND);
+    assert_eq!(res.headers()[header::LOCATION], "/login", "the login page asks for the code");
+    assert!(res.headers()[header::CACHE_CONTROL].to_str().unwrap().contains("no-store"));
+    assert_eq!(e.session_user(&jar).await, None, "nobody is logged in yet");
+    assert_ne!(jar.get("sessionid"), pending_before.as_ref(), "a new session key at the first step");
+    assert_ne!(jar.get("XSRF-TOKEN"), csrf_before.as_ref(), "and a new CSRF token");
+    let pending = e.pending_mfa(&jar).await.expect("a pending second step");
+    assert_eq!(pending["user_id"], json!(dave));
+    assert_eq!(e.counts().await, users, "no new user or link");
+
+    let (status, _) = e.post("/api/1/auth/mfa/verify", json!({"method": "totp", "code": "000000"}), &mut jar).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(e.session_user(&jar).await, None);
+    let code = totp_code(&secret, 30);
+    let (status, body) = e.post("/api/1/auth/mfa/verify", json!({"method": "totp", "code": code}), &mut jar).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["next"], "/?from=mfa", "the login's own next, kept through the code");
+    assert_eq!(e.session_user(&jar).await, Some(dave));
+    assert!(e.pending_mfa(&jar).await.is_none());
+}
+
+#[tokio::test]
+async fn oidc_login_waits_for_the_second_step() {
+    let e = env().await;
+    let iss = format!("{}/oidc", e.idp.uri());
+    e.userinfo(json!({"sub": "oidc-sub-2", "preferred_username": "olga", "email": "olga@example.test", "email_verified": true}));
+    let mut first = Jar::new();
+    e.login("oidc", "c", Some(claims(&iss, "oidc-client", "oidc-sub-2", json!({}))), &mut first).await;
+    let olga = e.session_user(&first).await.unwrap();
+    e.enrol(olga).await;
+    let recovery = mfa::regenerate_recovery(&e.db, olga).await.unwrap();
+
+    let mut jar = Jar::new();
+    let res = e.login("oidc", "c", Some(claims(&iss, "oidc-client", "oidc-sub-2", json!({}))), &mut jar).await;
+    assert_eq!(res.headers()[header::LOCATION], "/login");
+    assert_eq!(e.session_user(&jar).await, None);
+    let (status, body) =
+        e.post("/api/1/auth/mfa/verify", json!({"method": "recovery", "code": recovery[0]}), &mut jar).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["next"], "/");
+    assert_eq!(e.session_user(&jar).await, Some(olga));
+}
+
+/// Linking another provider from a full session isn't a login, so it asks for nothing.
+#[tokio::test]
+async fn connecting_a_provider_needs_no_second_step() {
+    let e = env().await;
+    let mut jar = Jar::new();
+    e.login("github", "dave", None, &mut jar).await;
+    let dave = e.session_user(&jar).await.unwrap();
+    e.enrol(dave).await;
+    let res = e.login("github", "carol-gh", None, &mut jar).await;
+    assert_eq!(res.status(), StatusCode::FOUND);
+    assert_eq!(res.headers()[header::LOCATION], "/");
+    assert_eq!(e.session_user(&jar).await, Some(dave));
+    assert!(e.pending_mfa(&jar).await.is_none());
+}
+
+/// A pending login can't be finished with a code from someone else's account, nor by a forged request.
+#[tokio::test]
+async fn pending_oauth_login_needs_its_own_code_and_csrf() {
+    let e = env().await;
+    let (mut a, mut b) = (Jar::new(), Jar::new());
+    e.login("github", "dave", None, &mut a).await;
+    e.login("github", "erin", None, &mut b).await;
+    let dave = e.session_user(&a).await.unwrap();
+    let erin = e.session_user(&b).await.unwrap();
+    e.enrol(dave).await;
+    let erin_secret = e.enrol(erin).await;
+
+    let mut jar = Jar::new();
+    e.login("github", "dave", None, &mut jar).await;
+    assert!(e.pending_mfa(&jar).await.is_some());
+    let erins = totp_code(&erin_secret, 30);
+    let (status, _) = e.post("/api/1/auth/mfa/verify", json!({"method": "totp", "code": erins}), &mut jar).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "erin's code doesn't pass for dave");
+
+    // A cross-site form carries the session cookie but can't read the CSRF cookie to echo it
+    let mut forged = jar.clone();
+    forged.remove("XSRF-TOKEN");
+    let (status, _) = e.post("/api/1/auth/mfa/verify", json!({"method": "totp", "code": "123456"}), &mut forged).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "no CSRF token");
+    assert_eq!(e.session_user(&jar).await, None);
 }

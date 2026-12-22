@@ -68,6 +68,8 @@ config:
   forwardAuthHeader: ""
   # LOCAL_LOGIN: password login for accounts made with `tabby user create`
   localLogin: null
+  # SMTP_FROM: sender of two-step login codes, e.g. "Tabby <tabby@example.com>"; needs mail.smtpUrl
+  smtpFrom: ""
   # GITHUB_ELIGIBLE_SPONSORSHIPS, GITHUB_SPONSORS_MIN_PAYMENT: seed the roles on first start only
   githubEligibleSponsorships: ""
   githubSponsorsMinPayment: ""
@@ -101,6 +103,11 @@ gatewayServer:
 
 # Login providers (README: Authentication providers). Secrets go into the chart's Secret; or leave them empty
 # and put SOCIAL_AUTH_*_SECRET into existingSecret
+mail:
+  # SMTP_URL, kept in the chart's Secret: smtps://user:password@host:465 or smtp://host:587?tls=required.
+  # Turns on email codes for two-step login, with config.smtpFrom
+  smtpUrl: ""
+
 auth:
   github:
     key: ""

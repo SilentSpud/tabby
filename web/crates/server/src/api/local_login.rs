@@ -13,6 +13,7 @@ use serde_json::json;
 use tabby_core::passwords;
 
 use crate::AppState;
+use crate::api::mfa::Step;
 use crate::auth::Auth;
 use crate::csrf;
 use crate::error::ApiError;
@@ -76,12 +77,26 @@ async fn login(
         return detail(StatusCode::BAD_REQUEST, INVALID);
     };
     state.login_limits.succeeded(&key);
+    // A new session key (fixation) and a new CSRF token, as Django's `login()` did; [`mfa::login`] does both
+    match crate::api::mfa::login(&state, &session, &user, None).await {
+        Ok(Step::CodeOwed) => {
+            tracing::info!(user = user.id, %ip, "local login: second step owed");
+            let mut res = (
+                StatusCode::ACCEPTED,
+                [(header::CACHE_CONTROL, "no-store")],
+                Json(json!({ "detail": "Enter your two-step code.", "mfa": true })),
+            )
+                .into_response();
+            csrf::rotate(&state.settings, &headers, &mut res);
+            return res;
+        }
+        Ok(Step::LoggedIn) => {}
+        Err(e) => return ApiError::from(e).into_response(),
+    }
     if let Err(e) = passwords::record_login(&state.db, user.id).await {
         return ApiError::from(e).into_response();
     }
     tracing::info!(user = user.id, %ip, "local login");
-    // A new session key (fixation) and a new CSRF token, as Django's `login()` did
-    session.login(user.id);
     let mut res = detail(StatusCode::OK, "Logged in.");
     csrf::rotate(&state.settings, &headers, &mut res);
     res

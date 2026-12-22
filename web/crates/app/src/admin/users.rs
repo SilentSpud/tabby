@@ -127,6 +127,7 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
     let error = RwSignal::new(None::<String>);
     let new_token = RwSignal::new(None::<String>);
     let delete_open = RwSignal::new(false);
+    let reset_open = RwSignal::new(false);
     let deleted = RwSignal::new(false);
     let username = d.user.username.clone();
 
@@ -267,6 +268,21 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                     </tbody>
                 </table>
             </section>
+            <section class="adm-card">
+                <h5>{tr!("mfa.title")}</h5>
+                <p>{match (d.mfa_totp, d.mfa_email) {
+                    (false, false) => tr!("mfa.off"),
+                    (true, false) => tr!("mfa.admin_totp"),
+                    (false, true) => tr!("mfa.admin_email"),
+                    (true, true) => tr!("mfa.admin_both"),
+                }}</p>
+                <Show when={let on = d.mfa_totp || d.mfa_email; move || on}>
+                    <p class="text-muted">{tr!("mfa.admin_reset_help")}</p>
+                    <button class="btn btn-warning btn-sm" on:click=move |_| reset_open.set(true)>
+                        <Nf i=Icon::Rotate /><span>{tr!("mfa.admin_reset")}</span>
+                    </button>
+                </Show>
+            </section>
             <Show when={let on = d.local_login; move || on}>
                 <PasswordCard id has_password=d.has_password can=me.is_superuser refresh />
             </Show>
@@ -278,6 +294,13 @@ fn Detail(d: AdminUserDetail, refresh: RwSignal<u32>) -> impl IntoView {
                 </button>
             </section>
         </div>
+        <TypedConfirm
+            open=reset_open
+            word=Signal::stored(username.clone())
+            message=Signal::stored(tr!("mfa.admin_reset_confirm", name = username))
+            action=tr!("mfa.admin_reset")
+            on_confirm=move || run(Box::pin(admin::reset_mfa(id)))
+        />
         <TypedConfirm
             open=delete_open
             word=Signal::stored(username.clone())
