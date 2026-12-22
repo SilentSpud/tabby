@@ -1,5 +1,5 @@
 import semverValid from 'semver/functions/valid.js'
-import { Observable, from, map, of, catchError } from 'rxjs'
+import { Observable, from, map, of, tap } from 'rxjs'
 import { Injectable, Inject, Backend, Logger, LogService, BOOTSTRAP_DATA, Version, type BootstrapData, type PluginInfo } from 'tabby-core'
 import { sortPluginsByRelevance } from './pluginSearchRanking'
 
@@ -47,10 +47,7 @@ export class PluginManagerService {
     listAvailable (query?: string): Observable<PluginInfo[]> {
         return from(this.backend.plugins.search(query ?? '')).pipe(
             map(plugins => sortPluginsByRelevance(plugins as unknown as PluginInfo[], query)),
-            catchError(err => {
-                this.logger.error('Failed to search available plugins', err)
-                return of<PluginInfo[]>([])
-            }),
+            tap({ error: err => this.logger.error('Failed to search available plugins', err) }),
         )
     }
 

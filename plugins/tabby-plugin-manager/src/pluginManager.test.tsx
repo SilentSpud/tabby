@@ -35,7 +35,7 @@ class DockerService { }
 /** A loaded third-party plugin */
 const dockerPlugin = definePlugin({ id: 'tabby-docker', providers: [{ provide: DockerService, useClass: DockerService }] })
 
-async function boot (calls: string[], config = ''): Promise<Injector> {
+async function boot (calls: string[], config = '', backend = mockBackend(calls)): Promise<Injector> {
     localStorage.setItem(CONFIG_STORAGE_KEY, 'enableWelcomeTab: false\n' + config)
     const data: BootstrapData = {
         config: {}, executable: '', isMainWindow: true, windowID: 1, userPluginsPath: '/plugins',
@@ -48,7 +48,7 @@ async function boot (calls: string[], config = ''): Promise<Injector> {
     const { injector } = await bootstrapPlugins([...builtinPlugins(browserPlatformPlugin), dockerPlugin], {
         providers: [
             { provide: BOOTSTRAP_DATA, useValue: data },
-            { provide: Backend, useValue: mockBackend(calls) },
+            { provide: Backend, useValue: backend },
         ],
     })
     await lastValueFrom(injector.get(ConfigService).ready$)
@@ -124,6 +124,50 @@ describe('plugin manager page', () => {
         expect(config.store.pluginBlacklist).toContain('quick-cmds')
         await until(() => root.querySelector('[data-testid="enable"]'), 'enable button')
 
+        dispose()
+        injector.destroy()
+    })
+
+    it('says when a search fails or finds nothing', async () => {
+        const backend = mockBackend([])
+        const search = backend.plugins.search
+        backend.plugins.search = async query => {
+            if (!query) {
+                throw new Error('registry unreachable')
+            }
+            return search(query)
+        }
+        const injector = await boot([], '', backend)
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <AppShell injector={injector} />, root)
+        injector.get(SettingsCommandProvider).open('plugins')
+        await until(() => root.textContent?.includes('registry unreachable'), 'search error')
+
+        const input = root.querySelector<HTMLInputElement>('[data-testid="search-available"]')!
+        const type = (value: string) => {
+            input.value = value
+            input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+        }
+        type('nonsense')
+        await until(() => root.textContent?.includes('No plugins found'), 'empty result')
+        expect(root.textContent).not.toContain('registry unreachable')
+        type('weather')
+        await until(() => header('weather') && !root.textContent?.includes('No plugins found'), 'result')
+        dispose()
+        injector.destroy()
+    })
+
+    it('explains that plugins need the desktop app where the backend has none', async () => {
+        const injector = await boot([], '', browserBackend)
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <AppShell injector={injector} />, root)
+        injector.get(SettingsCommandProvider).open('plugins')
+        await until(() => root.textContent?.includes('Plugins can only be installed in the desktop app.'), 'explanation')
+        expect(root.querySelector('[data-testid="search-available"]')).toBeNull()
+        expect(root.textContent).not.toContain('Plugins folder')
+        expect(header('core')).not.toBeNull()
         dispose()
         injector.destroy()
     })
