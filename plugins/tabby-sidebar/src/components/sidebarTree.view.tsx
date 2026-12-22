@@ -1039,9 +1039,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                         <MenuIcon class='nf-md-power_plug_off' />{t('Disconnect')}
                     </ContextMenuItem>
                 </Show>
-                <ContextMenuItem onSelect={() => void act.editProfile(ctrl, profile)}>
-                    <MenuIcon class='nf-fa-pen' />{t('Edit...')}
-                </ContextMenuItem>
+                {/* A provider's or shared profile isn't in the config, so there is nothing to change or delete */}
+                <Show when={!profile.isBuiltin}>
+                    <ContextMenuItem onSelect={() => void act.editProfile(ctrl, profile)}>
+                        <MenuIcon class='nf-fa-pen' />{t('Edit...')}
+                    </ContextMenuItem>
+                </Show>
                 <ContextMenuItem onSelect={() => void act.duplicateProfile(ctrl, profile)}>
                     <MenuIcon class='nf-fa-copy' />{t('Duplicate')}
                 </ContextMenuItem>
@@ -1049,7 +1052,7 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                 <ContextMenuSub overlap gutter={4}>
                     <ManageTrigger />
                     <ContextMenuSubContent>
-                        <RenameAndIcon />
+                        <Show when={!profile.isBuiltin}><RenameAndIcon /></Show>
                         <Show when={ctrl.settings.showNotes}>
                             <ContextMenuItem onSelect={() => void act.openNoteModal(ctrl)}>
                                 <MenuIcon class='nf-fa-note_sticky' />
@@ -1080,10 +1083,12 @@ export function SidebarTreeView (props: SidebarTreeViewProps): JSX.Element {
                         <HideEntry />
                     </ContextMenuSubContent>
                 </ContextMenuSub>
-                <ContextMenuSeparator />
-                <ContextMenuItem variant='destructive' onSelect={() => ctrl.menu.mode.set('confirmDeleteProfile')}>
-                    <MenuIcon class='nf-fa-trash' />{t('Delete')}
-                </ContextMenuItem>
+                <Show when={!profile.isBuiltin}>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem variant='destructive' onSelect={() => ctrl.menu.mode.set('confirmDeleteProfile')}>
+                        <MenuIcon class='nf-fa-trash' />{t('Delete')}
+                    </ContextMenuItem>
+                </Show>
             </PointContextMenu>
         }</Show>
 

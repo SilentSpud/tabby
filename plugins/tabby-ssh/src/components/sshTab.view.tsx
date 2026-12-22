@@ -24,7 +24,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                 <i class='nf nf-xs nf-fa-circle tw:me-2 tw:text-success' />
             </Show>
             <strong class='tw:me-auto' style={{ 'user-select': 'text', cursor: 'text' }} onClick={e => e.stopPropagation()}>
-                {options().user}@{options().host}:{options().port}
+                {options().user && `${options().user}@`}{options().host}:{options().port}
             </strong>
 
             <Button variant='ghost' size='sm' class='tw:me-2' onClick={() => tab.reconnect()}>
@@ -77,7 +77,7 @@ export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
                         <i class='nf nf-fa-plug tw:me-2 tw:text-destructive' />
                         {t('Disconnected')}
                     </h5>
-                    <div class='tw:mb-1 tw:text-muted-foreground'>{options().user}@{options().host}:{options().port}</div>
+                    <div class='tw:mb-1 tw:text-muted-foreground'>{options().user && `${options().user}@`}{options().host}:{options().port}</div>
                     <div class='ssh-reconnect-message tw:mb-4'>{tab.reconnectDialogMessage}</div>
                     <div class='tw:flex tw:justify-end tw:gap-2'>
                         <Button variant='secondary' class='ssh-reconnect-close' onClick={() => tab.destroy()}>

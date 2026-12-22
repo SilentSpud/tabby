@@ -140,7 +140,9 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
     }
 
     getSuggestedName (profile: SSHProfile): string {
-        return `${profile.options.user}@${profile.options.host}:${profile.options.port}`
+        // No user: the app asks for one on connecting
+        const user = profile.options.user ? `${profile.options.user}@` : ''
+        return `${user}${profile.options.host}:${profile.options.port}`
     }
 
     getDescription (profile: PartialProfile<SSHProfile>): string {

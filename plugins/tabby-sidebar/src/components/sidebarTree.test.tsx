@@ -470,6 +470,26 @@ describe('context menus', () => {
         expect(document.querySelector<HTMLInputElement>('.sidebar-plus-popup input')?.value).toBe('web-1')
     })
 
+    it('offers no change to a read-only profile, only to its copy', async () => {
+        const profiles: any = profilesStub()
+        const groups = profiles.getProfileGroups
+        profiles.getProfileGroups = vi.fn(async (...args: any[]) => [
+            ...await groups(...args),
+            { id: 'shared', name: 'Shared', editable: false, profiles: [{ id: 'shared:1', name: 'Bastion', type: 'ssh', group: 'Shared', isBuiltin: true, options: {} }] },
+        ])
+        setup(configStub(), profiles)
+        await ready()
+        rightClick(profileRow('shared:1')!)
+        await ready()
+        expect(menuItem('Duplicate')).toBeTruthy()
+        expect(menuItem('Edit...')).toBeFalsy()
+        expect(menuItem('Delete')).toBeFalsy()
+        click(menuItem('Manage')!)
+        await ready()
+        expect(menuItem('Add to favorites')).toBeTruthy()
+        expect(menuItem('Rename...')).toBeFalsy()
+    })
+
     it('deleting a profile asks first, in a dialog', async () => {
         const profiles: any = profilesStub()
         profiles.deleteProfile = vi.fn(async () => undefined)
