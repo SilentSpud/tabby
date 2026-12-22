@@ -100,6 +100,7 @@ jobs:
       SECRET_KEY: ci
       TABBY_TEST_ROLES_DATABASES: ${{ matrix.url }}
       TABBY_TEST_ADMIN_DATABASES: ${{ matrix.url }}
+      TABBY_TEST_SERVER_DATABASE: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

@@ -45,7 +45,7 @@ code is gone; the last release that shipped it is the rollback target (`docs/DEP
 | `cargo run -p tabby-server --bin tabby -- --help` | `migrate`, `user`, `gateway` (`gateway serve` is the connection gateway, `crates/core/src/gateways/server.rs`), `role`, `audit` |
 | `cargo fmt --all` | Format (`rustfmt.toml`: 120 columns) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lint; also `-p tabby-app --no-default-features --features ssr`, and `--features hydrate --lib --target wasm32-unknown-unknown` |
-| `cargo test --workspace` | Unit and integration tests on SQLite; `TABBY_TEST_ROLES_DATABASES` and `TABBY_TEST_ADMIN_DATABASES` (`<url>,<url>`, throwaway databases) add MariaDB/Postgres |
+| `cargo test --workspace` | Unit and integration tests on SQLite; `TABBY_TEST_ROLES_DATABASES` and `TABBY_TEST_ADMIN_DATABASES` (`<url>,<url>`, throwaway databases) add MariaDB/Postgres, and `TABBY_TEST_SERVER_DATABASE` (one URL) runs the server tests there, each in a new database it leaves behind |
 | `bun run --cwd bridge typecheck`, `bun test --cwd bridge` | Bridge checks |
 | `docker compose up -d` | Full stack with MariaDB on port 9090 (needs `SECRET_KEY` and `DB_PASSWORD` in `web/.env`) |
 
@@ -136,7 +136,7 @@ hides the ones after it. A bug fix comes with the test that would have caught it
 - **Bind test listeners to `127.0.0.1:0`.** On the maintainer's Windows PC fixed ports can fall in Windows'
   reserved range.
 - **`e2e_serve` is `#[ignore]`d on purpose:** `bun run --cwd bridge test:e2e` starts it for Playwright.
-- MariaDB and Postgres run only when `TABBY_TEST_*_DATABASES` is set; a SQLite-only pass says nothing about them.
+- MariaDB and Postgres run only when `TABBY_TEST_*_DATABASES` or `TABBY_TEST_SERVER_DATABASE` is set; a SQLite-only pass says nothing about them.
   When only SQLite ran, say so.
 
 ## Branches

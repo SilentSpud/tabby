@@ -267,3 +267,13 @@ async fn social_routes_cannot_reach_forward_auth() {
     let (_, body) = e.send(get("/api/1/auth/providers", PROXY, None), &mut Jar::new()).await;
     assert_eq!(body, json!([]));
 }
+
+/// MariaDB's default collation took these for one name, and so for one account
+#[tokio::test]
+async fn names_differing_by_case_are_different_people() {
+    let e = env().await;
+    let (_, lower) = e.send(get("/api/1/user", PROXY, Some("jose")), &mut Jar::new()).await;
+    let (_, upper) = e.send(get("/api/1/user", PROXY, Some("Jose")), &mut Jar::new()).await;
+    assert_eq!((&lower["username"], &upper["username"]), (&"jose".into(), &"Jose".into()));
+    assert_ne!(lower["id"], upper["id"]);
+}

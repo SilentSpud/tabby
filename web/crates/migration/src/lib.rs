@@ -10,6 +10,7 @@ mod m0006_session_user;
 mod m0007_hash_sync_tokens;
 mod m0008_drop_provider_tokens;
 mod m0009_mfa;
+mod m0010_exact_logins;
 
 pub struct Migrator;
 
@@ -26,6 +27,7 @@ impl MigratorTrait for Migrator {
             Box::new(m0007_hash_sync_tokens::Migration),
             Box::new(m0008_drop_provider_tokens::Migration),
             Box::new(m0009_mfa::Migration),
+            Box::new(m0010_exact_logins::Migration),
         ]
     }
 }

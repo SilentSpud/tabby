@@ -11,6 +11,9 @@ OAuth callback URLs and existing sync tokens stay the same. Read the
 
 - **Everyone is logged out once.** Django sessions can't be carried over. Sync tokens are unaffected, so desktop
   apps keep syncing.
+- **MariaDB/MySQL compare usernames and provider IDs exactly.** They ignored case and accents, so someone the proxy
+  or provider calls `José` was logged in to `jose`'s account. Such a person now gets an account of their own; names
+  typed at the login form must match exactly too, as on Postgres and SQLite.
 - **`SECRET_KEY`** is the new name for `DJANGO_SECRET_KEY` (still read). The server refuses to start with the
   insecure default unless `DEBUG` is on.
 - **`DEBUG` is parsed properly.** Only `1`, `true`, `yes` or `on` (any case) turn it on. The old compose file's

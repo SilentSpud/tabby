@@ -7,7 +7,7 @@ use axum::Router;
 use axum::body::Body;
 use bytes::Bytes;
 use http::{HeaderMap, Request, StatusCode, header};
-use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection};
 use serde_json::Value;
 use tabby_core::config::Settings;
 use tabby_core::entities::{config, user};
@@ -84,10 +84,21 @@ pub async fn env_with(extra: &[(&str, &str)]) -> Env {
     Env { db: state.db.clone(), app: build_router(state) }
 }
 
+/// SQLite in memory, or with `TABBY_TEST_SERVER_DATABASE` (a throwaway MariaDB or Postgres server's URL) a new
+/// database on that server, so the tests never see each other's rows. They are left behind.
+async fn database_url() -> String {
+    let Ok(url) = std::env::var("TABBY_TEST_SERVER_DATABASE") else { return "sqlite://:memory:".to_owned() };
+    let name = format!("t_{}", util::random_string(16).to_lowercase());
+    let conn = db::connect(&url).await.unwrap();
+    conn.execute_unprepared(&format!("CREATE DATABASE {name}")).await.unwrap();
+    conn.close().await.unwrap();
+    format!("{}/{name}", url.rsplit_once('/').unwrap().0)
+}
+
 /// The state [`env_with`] builds its router from, to change before building.
 pub async fn seeded(extra: &[(&str, &str)]) -> AppState {
     let mut env: HashMap<&str, String> =
-        [("DATABASE_URL", "sqlite://:memory:".to_owned()), ("SECRET_KEY", "test".to_owned())].into_iter().collect();
+        [("DATABASE_URL", database_url().await), ("SECRET_KEY", "test".to_owned())].into_iter().collect();
     env.extend(extra.iter().map(|(k, v)| (*k, (*v).to_owned())));
     let settings = Settings::from_env(&|k| env.get(k).cloned()).unwrap();
     let conn = db::connect(&settings.database_url).await.unwrap();
