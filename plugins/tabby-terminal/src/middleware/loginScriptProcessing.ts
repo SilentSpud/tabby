@@ -14,7 +14,8 @@ export interface LoginScriptsOptions {
 }
 
 export class LoginScriptProcessor extends SessionMiddleware {
-    private remainingScripts: LoginScript[] = []
+    private scripts: LoginScript[]
+    private remainingScripts: LoginScript[]
 
     private escapeSeqMap = {
         a: '\x07',
@@ -32,8 +33,9 @@ export class LoginScriptProcessor extends SessionMiddleware {
         options: LoginScriptsOptions,
     ) {
         super()
-        this.remainingScripts = deepClone(options.scripts)
-        for (const script of this.remainingScripts) {
+        this.scripts = deepClone(options.scripts)
+        this.remainingScripts = this.scripts
+        for (const script of this.scripts) {
             if (!script.isRegex) {
                 script.expect = this.unescape(script.expect)
             }
@@ -59,12 +61,12 @@ export class LoginScriptProcessor extends SessionMiddleware {
             }
 
             if (match) {
-                this.logger.info('Executing script:', script)
+                this.logger.info(`Executing script ${this.describe(script)}`)
                 this.outputToSession.next(stringToBytes(script.send + '\n'))
                 this.remainingScripts = this.remainingScripts.filter(x => x !== script)
             } else {
                 if (script.optional) {
-                    this.logger.debug('Skip optional script: ' + script.expect)
+                    this.logger.debug(`Skipping optional script ${this.describe(script)}`)
                     this.remainingScripts = this.remainingScripts.filter(x => x !== script)
                 } else {
                     break
@@ -78,7 +80,7 @@ export class LoginScriptProcessor extends SessionMiddleware {
     executeUnconditionalScripts (): void {
         for (const script of this.remainingScripts) {
             if (!script.expect) {
-                this.logger.info('Executing script:', script.send)
+                this.logger.info(`Executing script ${this.describe(script)}`)
                 this.outputToSession.next(stringToBytes(script.send + '\n'))
                 this.remainingScripts = this.remainingScripts.filter(x => x !== script)
             } else {
@@ -88,11 +90,15 @@ export class LoginScriptProcessor extends SessionMiddleware {
     }
 
     unescape (line: string): string {
-        line = line.replace(/\\((x\d{2})|(u\d{4}))/g, (match, g) => {
-            return String.fromCharCode(parseInt(g.substr(1), 16))
+        // One pass, so that an escaped backslash can't start another escape
+        return line.replace(/\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|(.))/g, (_match, hex2, hex4, char) => {
+            const hex = hex2 ?? hex4
+            return hex ? String.fromCharCode(parseInt(hex, 16)) : this.escapeSeqMap[char] || char
         })
-        return line.replace(/\\(.)/g, (match, g) => {
-            return this.escapeSeqMap[g] || g
-        })
+    }
+
+    // Scripts often hold passwords, so logs only get the position in the list
+    private describe (script: LoginScript): string {
+        return `#${this.scripts.indexOf(script) + 1}`
     }
 }
