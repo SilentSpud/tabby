@@ -1,0 +1,36 @@
+{
+    "common": {
+        "cancel": "Annullér",
+        "close": "Luk",
+        "delete": "Slet",
+        "disconnect": "Afbryd"
+    },
+    "main": {
+        "try_again": "Prøv igen",
+        "settings": "Indstillinger"
+    },
+    "config": {
+        "title": "Konfigurationsfil",
+        "duplicate": "Duplikér"
+    },
+    "settings": {
+        "title": "Indstillinger",
+        "sync": "Konfigurationssynkronisering",
+        "copy": "Kopiér",
+        "language": "Sprog"
+    },
+    "admin": {
+        "users": {
+            "configs": "Konfigurationer"
+        },
+        "roles": {
+            "edit": "Redigér",
+            "name": "Navn",
+            "save": "Gem"
+        },
+        "gateways": {
+            "host": "Vært",
+            "add": "Tilføj"
+        }
+    }
+}

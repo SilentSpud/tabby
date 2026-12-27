@@ -1,0 +1,36 @@
+{
+    "common": {
+        "cancel": "Cancelar",
+        "close": "Fechar",
+        "delete": "Apagar",
+        "disconnect": "Desligar"
+    },
+    "main": {
+        "try_again": "Tente novamente",
+        "settings": "Configurações"
+    },
+    "config": {
+        "title": "Ficheiro de configuração",
+        "duplicate": "Duplicar"
+    },
+    "settings": {
+        "title": "Configurações",
+        "sync": "Configurar sincronização",
+        "copy": "Copiar",
+        "language": "Idioma"
+    },
+    "admin": {
+        "users": {
+            "configs": "Configuração"
+        },
+        "roles": {
+            "edit": "Editar",
+            "name": "Nome"
+        },
+        "gateways": {
+            "host": "Servidor",
+            "port": "Porto",
+            "add": "Adicionar"
+        }
+    }
+}

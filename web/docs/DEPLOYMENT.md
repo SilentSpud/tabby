@@ -192,8 +192,7 @@ variables the image sets, then the ones from [the environment variables](../READ
 
 ```bash
 tar -xzf tabby-web-1.2.3-linux-x64.tar.gz && cd tabby-web-1.2.3-linux-x64
-export LEPTOS_OUTPUT_NAME=tabby-web LEPTOS_SITE_ROOT="$PWD/site" LEPTOS_SITE_PKG_DIR=pkg LEPTOS_ENV=PROD \
-    LEPTOS_SITE_ADDR=0.0.0.0:8080 PORT=8080
+export SITE_ROOT="$PWD/site" PORT=8080
 export SECRET_KEY=... DATABASE_URL=sqlite:////var/lib/tabby-web/tabby.sqlite3
 ./tabby serve
 ```
@@ -391,11 +390,11 @@ itself is always served by the `tabby` binary now. A login's `next` may only poi
 
 ### Content Security Policy
 
-Every response carries a `Content-Security-Policy`. The pages (`/`, `/login`, `/admin`) get a fresh nonce each
-time; the scripts Leptos inlines carry it, everything else loads from the site itself:
+Every response carries a `Content-Security-Policy`. The pages (`/`, `/login`, `/admin`) have no inline scripts;
+everything loads from the site itself:
 
 ```
-default-src 'self'; script-src 'self' 'nonce-<random>' 'wasm-unsafe-eval'; style-src 'self';
+default-src 'self'; script-src 'self'; style-src 'self';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:;
 frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
@@ -467,7 +466,7 @@ SITE_ORIGIN=https://tabby.example.com
   the page chose, and open sockets through the gateways (through the page, so the gateway relay ticket never reaches the
   app). That is all it can ask for.
 - Requests for `APP_ORIGIN` (by `Host` or `X-Forwarded-Host`) get only `/terminal` and `/tabby-app/`; `/` redirects
-  to `SITE_ORIGIN`, anything else is 404. No session, no API, no server functions, no cookies.
+  to `SITE_ORIGIN`, anything else is 404. No session, no API, no page calls, no cookies.
 - The site stops serving `/terminal` and `/tabby-app/` itself.
 
 Requirements:

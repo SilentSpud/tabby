@@ -1,0 +1,37 @@
+{
+    "common": {
+        "cancel": "Kanselleer",
+        "close": "Maak toe",
+        "delete": "Skrap",
+        "disconnect": "Ontkoppel"
+    },
+    "main": {
+        "try_again": "Probeer weer",
+        "settings": "Stellings"
+    },
+    "config": {
+        "title": "Opstelling lêer",
+        "duplicate": "Dupliseer"
+    },
+    "settings": {
+        "title": "Stellings",
+        "sync": "Opstelling sinchronisering",
+        "copy": "Kopieer",
+        "language": "Taal"
+    },
+    "admin": {
+        "users": {
+            "configs": "Opstellings"
+        },
+        "roles": {
+            "edit": "Wysig",
+            "name": "Naam",
+            "save": "Stoor"
+        },
+        "gateways": {
+            "host": "Gasheer",
+            "port": "Poort",
+            "add": "Voeg by"
+        }
+    }
+}

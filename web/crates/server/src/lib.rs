@@ -1,5 +1,6 @@
 //! The HTTP service: Django's routes and middleware rebuilt on axum (plan §3).
 pub mod api;
+pub mod assets;
 pub mod auth;
 pub mod cli;
 pub mod cookies;

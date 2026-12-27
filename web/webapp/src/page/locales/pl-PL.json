@@ -1,0 +1,36 @@
+{
+    "common": {
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "delete": "Usuń",
+        "disconnect": "Rozłącz"
+    },
+    "main": {
+        "try_again": "Spróbuj ponownie",
+        "settings": "Ustawienia"
+    },
+    "config": {
+        "title": "Plik konfiguracyjny",
+        "duplicate": "Duplikuj"
+    },
+    "settings": {
+        "title": "Ustawienia",
+        "sync": "Synchronizacja konfiguracji",
+        "copy": "Kopiuj",
+        "language": "Język"
+    },
+    "admin": {
+        "users": {
+            "configs": "Konfiguracje"
+        },
+        "roles": {
+            "edit": "Edytuj",
+            "name": "Nazwa",
+            "save": "Zapisz"
+        },
+        "gateways": {
+            "host": "Gospodarz",
+            "add": "Dodaj"
+        }
+    }
+}

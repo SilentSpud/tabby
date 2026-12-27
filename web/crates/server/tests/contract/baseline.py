@@ -1,4 +1,4 @@
-"""Screenshots of the Angular UI, the look-and-feel baseline for the Leptos port (plan §4.1).
+"""Screenshots of the Angular UI, the look-and-feel baseline for the UI's rewrite (plan §4.1).
 
 Runs in the Playwright image on the capture network after capture.py, against the same-origin backend.
 The GitHub stand-in logs in as its default persona, dave, whom the contract never uses on that backend.

@@ -1,0 +1,37 @@
+{
+    "common": {
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "delete": "Borrar",
+        "disconnect": "Desconectar"
+    },
+    "main": {
+        "try_again": "Reintentar",
+        "settings": "Ajustes"
+    },
+    "config": {
+        "title": "Archivo de configuración",
+        "duplicate": "Duplicar"
+    },
+    "settings": {
+        "title": "Ajustes",
+        "sync": "Sincronizar configuración",
+        "copy": "Copiar",
+        "language": "Idioma"
+    },
+    "admin": {
+        "users": {
+            "configs": "Configuraciones"
+        },
+        "roles": {
+            "edit": "Editar",
+            "name": "Nombre",
+            "save": "Guardar"
+        },
+        "gateways": {
+            "host": "Anfitrión",
+            "port": "Puerto",
+            "add": "Añadir"
+        }
+    }
+}

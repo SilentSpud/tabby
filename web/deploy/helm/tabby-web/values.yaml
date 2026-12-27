@@ -75,7 +75,7 @@ config:
   githubSponsorsMinPayment: ""
   # RUST_LOG
   rustLog: ""
-  # LEPTOS_* are set in the image; override them through extraEnv only if you know why
+  # SITE_ROOT is set in the image; override it through extraEnv only if you know why
 
 gateway:
   # CONNECTION_GATEWAY_TLS_INSECURE

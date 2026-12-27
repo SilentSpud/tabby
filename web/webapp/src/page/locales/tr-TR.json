@@ -1,0 +1,36 @@
+{
+    "common": {
+        "cancel": "İptal",
+        "close": "Kapat",
+        "delete": "Sil",
+        "disconnect": "Bağlantıyı Kes"
+    },
+    "main": {
+        "try_again": "Tekrar deneyin",
+        "settings": "Ayarlar"
+    },
+    "config": {
+        "title": "Yapılandırma dosyası",
+        "duplicate": "Kopyasını oluştur"
+    },
+    "settings": {
+        "title": "Ayarlar",
+        "sync": "Yapılandırma senkronize",
+        "copy": "Kopyala",
+        "language": "Dil"
+    },
+    "admin": {
+        "users": {
+            "configs": "Yapılandırmalar"
+        },
+        "roles": {
+            "edit": "Düzenle",
+            "name": "İsim",
+            "save": "Kaydet"
+        },
+        "gateways": {
+            "host": "Sunucu",
+            "add": "Ekle"
+        }
+    }
+}

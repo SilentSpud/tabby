@@ -1,0 +1,36 @@
+{
+    "common": {
+        "cancel": "Avbryt",
+        "close": "Stäng",
+        "delete": "Radera",
+        "disconnect": "Koppla ifrån"
+    },
+    "main": {
+        "try_again": "Försök igen",
+        "settings": "Inställningar"
+    },
+    "config": {
+        "title": "Konfigurationsfil",
+        "duplicate": "Duplicera"
+    },
+    "settings": {
+        "title": "Inställningar",
+        "sync": "Konfigurationssynkronisering",
+        "copy": "Kopiera",
+        "language": "Språk"
+    },
+    "admin": {
+        "users": {
+            "configs": "Konfigurationer"
+        },
+        "roles": {
+            "edit": "Redigera",
+            "name": "Namn",
+            "save": "Spara"
+        },
+        "gateways": {
+            "host": "Värd",
+            "add": "Lägg till"
+        }
+    }
+}

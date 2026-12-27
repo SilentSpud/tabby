@@ -18,7 +18,7 @@ nothing reaches GitHub, Google or npm. The run rewrites:
 | `../fixtures/bugs/<id>.json` | Plan §3.6: what Django does today (`observed`) and what Rust must do instead (`expected`) |
 | `../fixtures/oauth/social-rows.json` | The `social_auth_usersocialauth` rows the logins created, as the adopt migration will find them |
 | `../fixtures/oauth/social-core-rules.md` | `uid`, `extra_data` and pipeline rules per provider, read from the locked social-core (written by hand) |
-| `../../../app/tests/fixtures/baseline/*.png` | The Angular UI at desktop and mobile sizes: the look-and-feel baseline for the Leptos port |
+| `../../../../bridge/look/baseline/*.png` | The Angular UI at desktop and mobile sizes: the look-and-feel baseline for the UI's rewrite |
 
 ## Variants
 

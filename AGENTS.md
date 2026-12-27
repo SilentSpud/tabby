@@ -39,7 +39,7 @@ OS, packaging and the plugin API.
 | `scripts/` | Typings, docs, i18n, versioning, packaging and probe scripts |
 | `build/`, `extras/` | Bundle resources (icons, desktop file, installer hooks); the UAC helper on Windows |
 | `docs/` | `TRANSLATING.md`, `config-sync.md`, `cwd-detection.md`, `mosh.md`, `websocket.md`, and `migration/` (plan, status, `SOLID_PORTING.md`, notes) |
-| `web/` | Tabby Web: the Rust server, its Leptos UI and `webapp/`, which builds `frontend/` and `plugins/` for the browser (`web/AGENTS.md`) |
+| `web/` | Tabby Web: the Rust server and `webapp/`, which holds its Solid pages and builds `frontend/` and `plugins/` for the browser (`web/AGENTS.md`) |
 
 ## Commands
 

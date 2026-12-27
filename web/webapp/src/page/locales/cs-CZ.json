@@ -1,0 +1,35 @@
+{
+    "common": {
+        "cancel": "Zrušit",
+        "close": "Zavřít",
+        "delete": "Smazat",
+        "disconnect": "Odpojit"
+    },
+    "main": {
+        "try_again": "Zkuste to znovu",
+        "settings": "Nastavení"
+    },
+    "config": {
+        "title": "Konfigurační soubor",
+        "duplicate": "Duplikovat"
+    },
+    "settings": {
+        "title": "Nastavení",
+        "sync": "Synchronizace konfigurace",
+        "copy": "Kopírovat",
+        "language": "Jazyk"
+    },
+    "admin": {
+        "users": {
+            "configs": "Konfigurace"
+        },
+        "roles": {
+            "edit": "Upravit",
+            "name": "Jméno",
+            "save": "Uložit"
+        },
+        "gateways": {
+            "add": "Přidat"
+        }
+    }
+}

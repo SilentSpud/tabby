@@ -1,4 +1,4 @@
-//! Pages outside the Leptos UI: the Tabby embed and the `/go/` links (plan §3.8).
+//! Pages outside the UI (`ui`): the Tabby embed and the `/go/` links (plan §3.8).
 use std::path::Path as FsPath;
 
 use axum::Router;
@@ -10,7 +10,7 @@ use tabby_core::versions::{self, AppVersion};
 
 use tower_http::set_header::SetResponseHeaderLayer;
 
-use crate::{AppState, security};
+use crate::{AppState, assets, security};
 
 const NOT_FOUND: &str = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <title>Not Found</title>\n</head>\n<body>\n  <h1>Not Found</h1><p>The requested resource was not found on this server.</p>\n</body>\n</html>\n";
 
@@ -18,7 +18,7 @@ const NOT_FOUND: &str = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <title>N
 const HARDLINKS: &[(&str, &str)] =
     &[("cwd-detection", "https://github.com/SilentSpud/tabby/blob/master/docs/cwd-detection.md")];
 
-/// The Tabby app, built by `webapp/` into `public/tabby-app/` and copied into the Leptos site root from there.
+/// The Tabby app, built by `webapp/` into the site root's `tabby-app/`.
 pub struct WebAssets {
     /// `tabby-app/index.html`, served as `/terminal`; its scripts and styles load from `/tabby-app/`.
     pub terminal: Option<String>,
@@ -83,7 +83,7 @@ pub fn terminal_routes(state: &AppState) -> Router<AppState> {
     let csp = HeaderValue::from_str(&security::terminal_csp(&state.settings)).expect("ASCII policy");
     let router = Router::new()
         .route("/terminal", get(terminal))
-        .merge(tabby_app::server::terminal_assets(&state.leptos, csp.clone()))
+        .merge(assets::terminal(&state.settings.site_root, csp.clone()))
         .layer(SetResponseHeaderLayer::overriding(header::CONTENT_SECURITY_POLICY, csp));
     match state.settings.app_origin {
         // X-Frame-Options can't name another origin; frame-ancestors in the policy does

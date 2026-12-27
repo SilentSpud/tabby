@@ -3,12 +3,12 @@
 // on the site's origin, then on its own (APP_ORIGIN: localhost while the site is 127.0.0.1). Any Content
 // Security Policy violation, in the page or the iframe, fails the run.
 //
-//   cd bridge && bun run build && bun run test:e2e    (E2E_RELEASE=1 for a release site; it runs cargo leptos build)
+//   cd bridge && bun run build && bun run --cwd ../webapp build && bun run test:e2e
 //   E2E_MODES=same-origin or E2E_MODES=app-origin runs one of the two
 import { chromium } from 'playwright'
 import type { Browser, Frame, Page } from 'playwright'
 import { existsSync } from 'node:fs'
-import { ALICE_TOKEN, VERSION, login, startServer } from './server'
+import { ALICE_TOKEN, VERSION, login, openDialog, startServer, terminal } from './server'
 import { SSHD, startAdminPort, startGateway, startSshd } from './ssh'
 
 const failures: string[] = []
@@ -34,7 +34,7 @@ async function newPage (browser: Browser, errors: string[], violations: string[]
     else if (m.type() === 'error') errors.push(m.text())
   })
   page.on('pageerror', e => { errors.push(e.message); if (process.env.E2E_STACKS) console.log('PAGEERROR', e.stack) })
-  // Failed requests explain most hangs, e.g. a missing /pkg or /bridge asset
+  // Failed requests explain most hangs, e.g. a missing /pages or /bridge asset
   page.on('requestfailed', r => { errors.push(`request failed: ${r.url()} (${r.failure()?.errorText ?? ''})`) })
   page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`) })
   return page
@@ -60,16 +60,6 @@ async function until (what: () => Promise<boolean>, timeout = 15_000): Promise<b
     await new Promise(r => setTimeout(r, 200))
   }
   return false
-}
-
-async function terminal (page: Page): Promise<Frame> {
-  await page.locator('iframe.main-frame:not([hidden])').waitFor({ timeout: 30_000 })
-  for (let i = 0; i < 300; i++) {
-    const frame = page.frames().find(f => f.url().includes('/terminal'))
-    if (frame && await frame.evaluate(() => '__connector__' in window).catch(() => false)) return frame
-    await page.waitForTimeout(100)
-  }
-  throw new Error('the terminal iframe never got its connector')
 }
 
 // Init script: keeps the Tabby app's root injector in `window.__e2eInjector` (the web platform hands it to the
@@ -143,10 +133,7 @@ async function sshRoundTrip (frame: Frame, profile: object, acceptHostKey: boole
   return { output, prompted }
 }
 
-async function openDialog (page: Page, title: string): Promise<void> {
-  await page.getByTitle(title).click()
-  await page.locator('dialog[open] .dlg-box').waitFor()
-}
+const loggedOut = async (page: Page): Promise<boolean> => await page.locator('a[href="/login"]').count() === 1
 
 interface Mode { name: string, port: number, env: (port: number) => Record<string, string> }
 
@@ -229,22 +216,22 @@ async function main (mode: Mode): Promise<void> {
         return { cookies: document.cookie, api: (await fetch('/api/1/user')).status, sf: (await fetch('/_sf/admin/me', { method: 'POST' })).status, parentReadable }
       })
       check(inside.cookies === '' && !inside.parentReadable, 'the terminal sees no site cookies and cannot reach into the page')
-      check(inside.api === 404 && inside.sf === 404, 'the app origin answers no API or server function')
+      check(inside.api === 404 && inside.sf === 404, 'the app origin answers no API or page call')
       check((await api(dave, '/api/1/user')).username === 'dave', 'the site keeps its session')
     }
 
     // Config switch: a new config becomes active, then the first one again
     const first = me.active_config
-    await openDialog(dave, 'Manage configs')
+    await openDialog(dave, 'configs')
     await dave.getByText('New config').click()
     const active = async (): Promise<number> => (await api(dave, '/api/1/user')).active_config
     check(await until(async () => await active() !== first), 'New config becomes the active one')
-    await openDialog(dave, 'Manage configs')
+    await openDialog(dave, 'configs')
     await dave.locator('.list-action').first().click()
     check(await until(async () => await active() === first), 'switching back makes the first config active')
 
     // The sync token is stored hashed: Settings shows a new one once, and it works
-    await openDialog(dave, 'Settings')
+    await openDialog(dave, 'settings')
     check(await dave.locator('#dlg-sync-token').count() === 0, 'Settings shows no stored sync token')
     await dave.locator('dialog[open] button[title="Regenerate"]').click()
     await dave.locator('dialog[open] .dlg-confirm button', { hasText: 'Regenerate' }).click()
@@ -258,7 +245,7 @@ async function main (mode: Mode): Promise<void> {
     await dave.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {})
 
     // Settings → Apply writes the gateway pair
-    await openDialog(dave, 'Settings')
+    await openDialog(dave, 'settings')
     await dave.getByText('Use a custom connection gateway').click()
     await dave.locator('#dlg-gw-addr').fill('wss://gw.example.test')
     await dave.locator('#dlg-gw-token').fill('gw-token')
@@ -269,12 +256,12 @@ async function main (mode: Mode): Promise<void> {
 
     // The admin zone refuses a non-staff session and a valid sync token
     const policy = (await dave.goto(`${base}/`))?.headers()['content-security-policy'] ?? ''
-    check(/script-src 'self' 'nonce-[\w-]{22}'/.test(policy) && policy.includes(`frame-src ${appOrigin ?? "'self'"}`), 'the page carries a nonce CSP framing only the terminal origin')
+    check(policy.includes("script-src 'self';") && policy.includes(`frame-src ${appOrigin ?? "'self'"}`), 'the page runs no inline script and frames only the terminal origin')
     const refused = await dave.goto(`${base}/admin`)
     check(refused?.status() === 403, 'non-staff session gets 403 on /admin')
     const token = await browser.newContext({ extraHTTPHeaders: { Authorization: `Bearer ${ALICE_TOKEN}` } })
     check((await token.request.get(`${base}/admin/users`)).status() === 403, "staff member's sync token gets 403 on /admin/users")
-    const sf = await token.request.post(`${base}/_sf/admin/users`, { form: { q: '', page: '1' }, headers: { Origin: base } })
+    const sf = await token.request.post(`${base}/_sf/admin/users`, { data: { q: '', page: 1 }, headers: { Origin: base } })
     check(sf.status() === 403, "staff member's sync token gets 403 from /_sf/admin/users")
     await token.close()
 
@@ -292,7 +279,7 @@ async function main (mode: Mode): Promise<void> {
     check((await row.textContent())?.includes('alice') ?? false, 'admin toggle is audited with its actor')
     check((await api(alice, `/api/1/user`)).username === 'alice', 'admin session still works')
     const after = await dave.goto(`${base}/`)
-    check(after?.ok() === true && await dave.getByTitle('Log in').count() === 1, 'the deactivated user is logged out')
+    check(after?.ok() === true && await until(async () => await loggedOut(dave)), 'the deactivated user is logged out')
 
     // SSH end to end: the WebAssembly client in the app, through a connection gateway, to a real OpenSSH server
     if (!existsSync(SSHD)) {
@@ -303,7 +290,7 @@ async function main (mode: Mode): Promise<void> {
         const erin = await newPage(browser, errors, violations, captureInjector)
         await login(erin, base, 'erin')
         await terminal(erin)
-        await openDialog(erin, 'Settings')
+        await openDialog(erin, 'settings')
         await erin.getByText('Use a custom connection gateway').click()
         await erin.locator('#dlg-gw-addr').fill(gateway.url)
         await erin.locator('#dlg-gw-token').fill('e2e-gateway-token')
@@ -342,7 +329,7 @@ async function main (mode: Mode): Promise<void> {
         check(gateway.connections() === 2, `SSH: both connections went through the gateway (${gateway.connections()})`)
 
         // Without a gateway of her own, the connection goes through the server's relay to the shared gateway
-        await openDialog(erin, 'Settings')
+        await openDialog(erin, 'settings')
         // The switch is on once the dialog has the user's gateway
         await erin.locator('#dlg-gw-addr').waitFor()
         await erin.getByRole('checkbox', { name: 'Use a custom connection gateway' }).uncheck()
@@ -363,14 +350,14 @@ async function main (mode: Mode): Promise<void> {
     // Log out everywhere from a second browser ends the first one's session too
     const alice2 = await newPage(browser, errors, violations)
     await login(alice2, base, 'alice-gh')
-    // The settings button works once the page has hydrated, which the terminal waits for
+    // The settings button works once the page has loaded its data, which the terminal waits for
     await terminal(alice2)
-    await openDialog(alice2, 'Settings')
+    await openDialog(alice2, 'settings')
     await alice2.getByRole('button', { name: 'Log out everywhere' }).first().click()
     await alice2.locator('dialog[open] .dlg-confirm button', { hasText: 'Log out everywhere' }).click()
-    check(await until(async () => await alice2.getByTitle('Log in').count() === 1), 'log out everywhere signs this browser out')
+    check(await until(async () => await loggedOut(alice2)), 'log out everywhere signs this browser out')
     await alice.goto(`${base}/`)
-    check(await alice.getByTitle('Log in').count() === 1, 'and every other browser')
+    check(await until(async () => await loggedOut(alice)), 'and every other browser')
   } catch (e) {
     // Leave the next failure self-explaining: where each page was and what it logged
     for (const page of browser.contexts().flatMap(c => c.pages())) {

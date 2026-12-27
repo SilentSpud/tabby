@@ -1,12 +1,12 @@
-// The real server for end-to-end runs: `cargo leptos build --split` (`--release` with E2E_RELEASE=1), then
-// `crates/server/tests/e2e_serve.rs` on a fresh SQLite file with GitHub mocked. Needs `bun run build` first for
-// /bridge, and `bun run --cwd webapp build` for the Tabby app at /tabby-app/.
+// The real server for end-to-end runs: `crates/server/tests/e2e_serve.rs` on a fresh SQLite file with GitHub mocked,
+// serving `public/`. Needs `bun run build` first for /bridge, and `bun run --cwd webapp build` for the pages and the
+// Tabby app.
 import { spawn, spawnSync } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { Page } from 'playwright'
+import type { Frame, Page } from 'playwright'
 
 export const ROOT = resolve(import.meta.dir, '../..')
 // What webapp/ wrote next to the app it built
@@ -15,11 +15,6 @@ export const VERSION: string = existsSync(join(ROOT, 'public/tabby-app/version.j
   : ''
 // Same value as ALICE_TOKEN in e2e_serve.rs
 export const ALICE_TOKEN = 'e2e0'.repeat(32)
-
-const RELEASE = process.env.E2E_RELEASE === '1'
-// cargo-leptos builds dev sites with `--cfg erase_components`, which changes the SSR markup; the test binary must
-// match the WASM or hydration panics. Same flags as its dev server build, so the two share compiled deps.
-const RUSTFLAGS = RELEASE ? undefined : '--cfg erase_components'
 
 const slash = (p: string): string => p.replace(/\\/g, '/')
 
@@ -34,23 +29,17 @@ function env (dir: string, port: number, extra: Record<string, string>): NodeJS.
     SOCIAL_AUTH_GITHUB_KEY: 'gh-client',
     SOCIAL_AUTH_GITHUB_SECRET: 'gh-secret',
     PORT: String(port),
-    LEPTOS_OUTPUT_NAME: 'tabby-web',
-    LEPTOS_SITE_ROOT: join(ROOT, 'target/site'),
-    LEPTOS_ENV: 'PROD',
+    SITE_ROOT: join(ROOT, 'public'),
     RUST_LOG: process.env.RUST_LOG ?? 'warn',
-    ...(RUSTFLAGS ? { RUSTFLAGS } : {}),
     ...extra,
   }
 }
 
 export async function startServer (port = Number(process.env.E2E_PORT ?? 9876), extra: Record<string, string> = {}): Promise<Server> {
   if (!existsSync(join(ROOT, 'public/bridge'))) throw new Error('run `bun run build` first')
-  if (!VERSION) throw new Error('run `bun run --cwd webapp build` first')
+  if (!VERSION || !existsSync(join(ROOT, 'public/pages/page.js'))) throw new Error('run `bun run --cwd webapp build` first')
   const dir = mkdtempSync(join(tmpdir(), 'tabby-e2e-'))
   const vars = env(dir, port, extra)
-  // Built here so the site and the test binary always come from the same mode
-  const site = spawnSync('cargo', ['leptos', 'build', '--split', ...(RELEASE ? ['--release'] : [])], { cwd: ROOT, env: { ...process.env }, stdio: 'inherit' })
-  if (site.status !== 0) throw new Error('cargo leptos build failed')
   // Run the test binary itself: killing `cargo test` on Windows would leave it holding the port
   const build = spawnSync('cargo', ['test', '-q', '-p', 'tabby-server', '--test', 'e2e_serve', '--no-run', '--message-format=json'], { cwd: ROOT, env: vars, encoding: 'utf8', maxBuffer: 1 << 28 })
   const exe = build.stdout.split(/\r?\n/).map(l => { try { return JSON.parse(l) } catch { return null } })
@@ -90,4 +79,21 @@ export async function login (page: Page, base: string, persona: string): Promise
   await page.getByText('GitHub').click()
   await page.waitForURL(`${base}/`)
   await page.unroute(begin)
+}
+
+export async function terminal (page: Page): Promise<Frame> {
+  await page.locator('iframe.main-frame:not([hidden])').waitFor({ timeout: 30_000 })
+  for (let i = 0; i < 300; i++) {
+    const frame = page.frames().find(f => f.url().includes('/terminal'))
+    if (frame && await frame.evaluate(() => '__connector__' in window).catch(() => false)) return frame
+    await page.waitForTimeout(100)
+  }
+  throw new Error('the terminal iframe never got its connector')
+}
+
+// As the terminal's Settings → Tabby Web does it: the page has no buttons of its own while a terminal is loaded
+export async function openDialog (page: Page, action: 'configs' | 'settings'): Promise<void> {
+  const frame = await terminal(page)
+  await frame.evaluate(async a => { await (window as any).__connector__.runHostAction(a) }, action)
+  await page.locator('dialog[open] .dlg-box').waitFor()
 }

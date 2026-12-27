@@ -2,7 +2,7 @@
 use axum::Router;
 use axum::body::Body;
 use http::{HeaderMap, Request, StatusCode, header};
-use leptos::config::LeptosOptions;
+use tabby_server::assets;
 use tower::ServiceExt;
 
 async fn get(app: &Router, path: &str, encoding: Option<&str>) -> (StatusCode, HeaderMap, Vec<u8>) {
@@ -23,16 +23,16 @@ async fn cache_policy_and_precompressed_files() {
         ("tabby-app/index.html", "<html>"),
         ("tabby-app/assets/index-abc123.js", "plain"),
         ("tabby-app/assets/index-abc123.js.br", "brotli"),
-        ("pkg/tabby-web.wasm", "wasm"),
-        ("pkg/tabby-web.wasm.gz", "gzip"),
+        ("pages/page.js", "page"),
+        ("pages/page.js.gz", "gzip"),
+        ("pages/assets/admin-abc123.js", "admin"),
         ("fonts/a.woff2", "font"),
     ] {
         std::fs::create_dir_all(site.join(path).parent().unwrap()).unwrap();
         std::fs::write(site.join(path), body).unwrap();
     }
-    let options = LeptosOptions::builder().output_name("tabby-web").site_root(site.display().to_string()).build();
     let csp = http::HeaderValue::from_static("default-src 'self'");
-    let app: Router = tabby_app::server::assets(&options).merge(tabby_app::server::terminal_assets(&options, csp));
+    let app: Router = assets::site(site).merge(assets::terminal(site, csp));
 
     let (status, h, body) = get(&app, "/tabby-app/assets/index-abc123.js", Some("gzip, br")).await;
     assert_eq!(status, StatusCode::OK);
@@ -49,9 +49,12 @@ async fn cache_policy_and_precompressed_files() {
     assert_eq!((status, h[header::CACHE_CONTROL].to_str().unwrap()), (StatusCode::OK, "no-cache"));
     assert_eq!(h[header::CONTENT_SECURITY_POLICY], "default-src 'self'");
 
-    let (_, h, body) = get(&app, "/pkg/tabby-web.wasm", Some("gzip")).await;
+    let (_, h, body) = get(&app, "/pages/page.js", Some("gzip")).await;
     assert_eq!((h[header::CONTENT_ENCODING].to_str().unwrap(), body.as_slice()), ("gzip", &b"gzip"[..]));
     assert_eq!(h[header::CACHE_CONTROL], "no-cache");
+
+    let (_, h, _) = get(&app, "/pages/assets/admin-abc123.js", None).await;
+    assert_eq!(h[header::CACHE_CONTROL], "public, max-age=31536000, immutable");
 
     let (_, h, _) = get(&app, "/fonts/a.woff2", Some("br")).await;
     assert_eq!(h[header::CACHE_CONTROL], "public, max-age=86400");

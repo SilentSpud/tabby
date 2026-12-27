@@ -1,17 +1,17 @@
-// Look-and-feel capture (plan §4.1): screenshots the Leptos UI on the real server (`e2e/server.ts`: SQLite, a real
+// Look-and-feel capture (plan §4.1): screenshots the UI on the real server (`e2e/server.ts`: SQLite, a real
 // Tabby install, GitHub mocked) at three widths and writes a review page beside the Angular baselines. No pixel
 // threshold; a person signs off.
 //
-//   cd bridge && bun run build && bun run test:look    (builds the site itself, see e2e/server.ts)
+//   cd bridge && bun run build && bun run --cwd ../webapp build && bun run test:look
 import { chromium } from 'playwright'
 import type { Browser, BrowserContext, Page } from 'playwright'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { login, startServer } from '../e2e/server'
+import { login, openDialog, startServer } from '../e2e/server'
 
-const OUT = resolve(import.meta.dir, '../../crates/app/tests/look')
+const OUT = resolve(import.meta.dir, 'review')
 const SHOTS = join(OUT, 'shots')
-const BASELINE = '../fixtures/baseline'
+const BASELINE = '../baseline'
 
 const WIDTHS: Array<[string, number, number]> = [['1440', 1440, 900], ['900', 900, 700], ['390', 390, 844]]
 
@@ -24,9 +24,8 @@ interface Scene {
   baseline?: string     // baseline file stem, without -desktop/-mobile
 }
 
-const open = (label: string) => async (page: Page): Promise<void> => {
-  await page.getByTitle(label).click()
-  await page.locator('dialog[open] .dlg-box').waitFor()
+const open = (action: 'configs' | 'settings') => async (page: Page): Promise<void> => {
+  await openDialog(page, action)
   await page.waitForTimeout(250)
 }
 
@@ -34,19 +33,19 @@ const SCENES: Scene[] = [
   { name: 'app-anonymous', title: '/ anonymous', as: 'anon', path: '/', baseline: 'app-anonymous' },
   { name: 'app', title: '/ logged in', as: 'dave', path: '/', baseline: 'app' },
   { name: 'login', title: '/login, GitHub configured', as: 'anon', path: '/login', baseline: 'login' },
-  { name: 'config-modal', title: 'Config dialog', as: 'dave', path: '/', act: open('Manage configs'), baseline: 'config-modal' },
+  { name: 'config-modal', title: 'Config dialog', as: 'dave', path: '/', act: open('configs'), baseline: 'config-modal' },
   {
     name: 'version-menu',
     title: 'Version menu',
     as: 'dave',
     path: '/',
     act: async page => {
-      await open('Manage configs')(page)
+      await open('configs')(page)
       await page.locator('.menu-toggle').click()
       await page.waitForTimeout(150)
     },
   },
-  { name: 'settings-modal', title: 'Settings dialog', as: 'dave', path: '/', act: open('Settings'), baseline: 'settings-modal' },
+  { name: 'settings-modal', title: 'Settings dialog', as: 'dave', path: '/', act: open('settings'), baseline: 'settings-modal' },
   {
     name: 'upgrade-modal',
     title: 'Upgrade dialog (connection limit)',
@@ -65,7 +64,6 @@ const SCENES: Scene[] = [
   { name: 'admin-roles', title: 'Admin: roles', as: 'alice-gh', path: '/admin/roles' },
   { name: 'admin-duplicates', title: 'Admin: duplicates', as: 'alice-gh', path: '/admin/duplicates' },
   { name: 'admin-gateways', title: 'Admin: gateways', as: 'alice-gh', path: '/admin/gateways' },
-  { name: 'admin-versions', title: 'Admin: versions', as: 'alice-gh', path: '/admin/versions' },
   { name: 'admin-audit', title: 'Admin: audit', as: 'alice-gh', path: '/admin/audit' },
   { name: 'admin-refused', title: 'Admin, non-staff user (refused)', as: 'dave', path: '/admin' },
 ]
@@ -104,7 +102,6 @@ async function main (): Promise<void> {
       })
       await page.goto(`${BASE}${scene.path}`)
       await page.waitForLoadState('networkidle')
-      // Hydration finished once the bridge has the page's callbacks
       await page.waitForFunction(() => document.fonts.status === 'loaded')
       await page.waitForTimeout(400)
       await scene.act?.(page)
@@ -149,13 +146,13 @@ function review (tokens: Tokens | null, problems: string[]): string {
       .map(f => `<figure><img src="${BASELINE}/${f}" loading="lazy"><figcaption>Angular ${f.includes('mobile') ? '390×844' : '1280×800'}</figcaption></figure>`)
       .join('')
     const shots = WIDTHS.map(([label]) =>
-      `<figure><img src="shots/${s.name}-${label}.png" loading="lazy"><figcaption>Leptos ${label}px</figcaption></figure>`).join('')
+      `<figure><img src="shots/${s.name}-${label}.png" loading="lazy"><figcaption>Now ${label}px</figcaption></figure>`).join('')
     return `<section><h2>${esc(s.title)}</h2>${NOTES[s.name] ? `<p class="note">${esc(NOTES[s.name] ?? '')}</p>` : ''}` +
       `<div class="strip">${base || '<p class="none">No Angular baseline for this state.</p>'}</div><div class="strip">${shots}</div></section>`
   }).join('\n')
   const t = tokens ? Object.entries(tokens).map(([k, v]) => `<tr><td>${k}</td><td><code>${esc(v)}</code></td><td>${TOKEN_EXPECT[k as keyof Tokens]}</td></tr>`).join('') : ''
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Look and feel: Leptos vs Angular</title>
+<html lang="en"><head><meta charset="utf-8"><title>Look and feel: now vs Angular</title>
 <style>
 body { background: #222; color: #ddd; font: 14px/1.5 system-ui, sans-serif; margin: 2rem; }
 h1 { font-weight: 400; } h2 { font-weight: 400; margin: 2.5rem 0 .5rem; border-top: 1px solid #444; padding-top: 1rem; }
@@ -165,10 +162,10 @@ figcaption, .none { color: #999; font-size: 12px; } .note { color: #f0ad4e; max-
 table { border-collapse: collapse; } td { padding: .2rem .8rem; border-bottom: 1px solid #444; } code { color: #f0ad4e; }
 ul.diff li { margin: .25rem 0; max-width: 70rem; }
 </style></head><body>
-<h1>Look and feel: Leptos (real server) vs Angular baselines</h1>
-<p>Regenerate with <code>bun run test:look</code> in <code>bridge/</code> after <code>bun run build</code>: it builds the site and starts the real server on SQLite with a real Tabby install and GitHub mocked. No pixel threshold (plan §4.1): the maintainer signs off. Sync tokens are masked.</p>
+<h1>Look and feel: the real server vs Angular baselines</h1>
+<p>Regenerate with <code>bun run test:look</code> in <code>bridge/</code> after building <code>bridge/</code> and <code>webapp/</code>: it starts the real server on SQLite with a real Tabby install and GitHub mocked. No pixel threshold (plan §4.1): the maintainer signs off. Sync tokens are masked.</p>
 <h2>Token check</h2><table><tr><th>token</th><th>computed</th><th>expected</th></tr>${t}</table>
-${problems.length ? `<h2>Console errors</h2><pre>${esc(problems.join('\n'))}</pre>` : '<p>No console errors, hydration warnings included.</p>'}
+${problems.length ? `<h2>Console errors</h2><pre>${esc(problems.join('\n'))}</pre>` : '<p>No console errors.</p>'}
 <h2>Obvious differences</h2><ul class="diff">${DIFFS.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
 ${rows}
 </body></html>
@@ -188,8 +185,8 @@ const NOTES: Record<string, string> = {
 }
 
 const DIFFS = [
-  'Baselines are 1280×800 and 390×844; Leptos shots are 1440×900, 900×700 and 390×844, so compare layout, not pixels.',
-  'Tabby runs in the iframe in both; the Leptos shots run a newer Tabby build than the baselines.',
+  'Baselines are 1280×800 and 390×844; the shots are 1440×900, 900×700 and 390×844, so compare layout, not pixels.',
+  'Tabby runs in the iframe in both; the shots run a newer Tabby build than the baselines.',
   'Not captured on the real server: "no versions" and "no providers", which need a differently configured server.',
   'Rail: same 64 px width, logo and icon sizes; icons are the Font Awesome glyphs of Symbols Nerd Font (slightly different gear and sign-in/out shapes than FA 5). Staff users get an extra shield button above the config button.',
   'Settings: the sync token gains a Regenerate button beside Copy (B5); the token field is masked in both captures.',

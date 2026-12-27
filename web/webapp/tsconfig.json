@@ -61,6 +61,7 @@
   "include": [
     "src",
     "vite.config.ts",
+    "vite.pages.config.ts",
     "../../frontend/src/vite-env.d.ts"
   ]
 }

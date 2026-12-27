@@ -1,0 +1,37 @@
+{
+    "common": {
+        "cancel": "Odustani",
+        "close": "Zatvori",
+        "delete": "Izbriši",
+        "disconnect": "Odspoji"
+    },
+    "main": {
+        "try_again": "Pokušaj ponovo",
+        "settings": "Postavke"
+    },
+    "config": {
+        "title": "Datoteka konfiguracije",
+        "duplicate": "Dupliciraj"
+    },
+    "settings": {
+        "title": "Postavke",
+        "sync": "Sinkronizacija konfiguracije",
+        "copy": "Kopiraj",
+        "language": "Jezik"
+    },
+    "admin": {
+        "users": {
+            "configs": "Konfiguracije"
+        },
+        "roles": {
+            "edit": "Uredi",
+            "name": "Ime",
+            "save": "Spremi"
+        },
+        "gateways": {
+            "host": "Host računalo",
+            "port": "Priključak",
+            "add": "Dodaj"
+        }
+    }
+}

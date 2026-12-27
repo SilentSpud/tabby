@@ -3,7 +3,7 @@
 ## Unreleased: the Rust rewrite
 
 Django and Angular are replaced by one Rust binary, `tabby`, which serves the REST API, the OAuth flow, a
-server-rendered Leptos UI, an admin zone and the admin CLI. URLs, JSON shapes, environment variables, database rows,
+SolidJS UI, an admin zone and the admin CLI. URLs, JSON shapes, environment variables, database rows,
 OAuth callback URLs and existing sync tokens stay the same. Read the
 [upgrade guide](DEPLOYMENT.md#upgrading-from-the-django-version) before switching an existing instance.
 
@@ -74,7 +74,7 @@ OAuth callback URLs and existing sync tokens stay the same. Read the
 
 ### Security headers and timeouts
 
-- A Content Security Policy on every response: nonce-based for the pages, a separate one for the Tabby app, and
+- A Content Security Policy on every response: no inline scripts on the pages, a separate one for the Tabby app, and
   `CSP_GATEWAY_SOURCES` for the gateways the page may connect to. The app may reach only the WebSocket terminal
   servers listed in `CSP_WEBSOCKET_SOURCES`, none by default.
 - `Strict-Transport-Security` on HTTPS requests (`HSTS_MAX_AGE`, `HSTS_INCLUDE_SUBDOMAINS`).
@@ -133,8 +133,7 @@ whole documents, as do apps that don't use the endpoint. Protocol and fallbacks:
 
 ### New UI
 
-The Leptos UI keeps the dark, terminal-first look and is rendered on the server, so the warnings and login
-buttons show before the WebAssembly loads. The terminal fills the page: the old left rail is gone, and its buttons
+The UI keeps the dark, terminal-first look and is built with SolidJS from the same frontend as the terminal. The terminal fills the page: the old left rail is gone, and its buttons
 (configs, account settings, admin, log in/out) are under **Settings → Tabby Web** in the terminal, or in a bar at
 the top while no terminal can load. `/?kiosk` shows the terminal without the tab bar and the page's notices. Fixed
 along the way:

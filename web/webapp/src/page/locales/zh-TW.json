@@ -1,0 +1,37 @@
+{
+    "common": {
+        "cancel": "取消",
+        "close": "關閉",
+        "delete": "刪除",
+        "disconnect": "中斷連線"
+    },
+    "main": {
+        "try_again": "重試",
+        "settings": "設定"
+    },
+    "config": {
+        "title": "設定檔",
+        "duplicate": "複製"
+    },
+    "settings": {
+        "title": "設定",
+        "sync": "同步設定檔",
+        "copy": "複製",
+        "language": "語言"
+    },
+    "admin": {
+        "users": {
+            "configs": "設定"
+        },
+        "roles": {
+            "edit": "編輯",
+            "name": "名稱",
+            "save": "儲存"
+        },
+        "gateways": {
+            "host": "主機",
+            "port": "通訊埠",
+            "add": "新增"
+        }
+    }
+}

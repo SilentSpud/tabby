@@ -6,8 +6,8 @@ This is the [Tabby terminal](https://github.com/SilentSpud/tabby), served as a w
 sync service the Tabby desktop app talks to.
 
 This fork replaces upstream's Django backend and Angular frontend with a single Rust server: an
-[axum](https://github.com/tokio-rs/axum) API and a server-rendered [Leptos](https://leptos.dev) UI, plus a small
-TypeScript bridge between the page and the Tabby app in the terminal iframe. Existing deployments upgrade in place:
+[axum](https://github.com/tokio-rs/axum) API, with a [SolidJS](https://www.solidjs.com) UI built from the desktop
+app's frontend and a small TypeScript bridge between the page and the Tabby app in the terminal iframe. Existing deployments upgrade in place:
 same URLs, environment variables, database rows, OAuth callback URLs and sync tokens. See
 [the release notes](docs/RELEASE_NOTES.md) for what changes and [the upgrade guide](docs/DEPLOYMENT.md#upgrading-from-the-django-version)
 before switching an existing instance.
@@ -91,9 +91,9 @@ Read from the environment, or from `.env` in the working directory.
 | `TABBY_AUTH_TOKEN` | unset | Read by `tabby gateway serve` only: the token its clients present ([details](docs/DEPLOYMENT.md#running-a-gateway)) |
 | `GITHUB_ELIGIBLE_SPONSORSHIPS`, `GITHUB_SPONSORS_MIN_PAYMENT` | unset | Seed the roles on first start only; see [roles](docs/DEPLOYMENT.md#roles-and-connection-limits) |
 | `RUST_LOG` | `info,sqlx=warn` | Log filter |
-| `LEPTOS_SITE_ROOT` and other `LEPTOS_*` | set in the image | Where the UI's compiled assets are |
+| `SITE_ROOT` | `public`; set in the image | Where the UI's built files are |
 
-`GA_ID`, `GA_DOMAIN`, `DOCKERIZE_ARGS`, `ALLOW_TABBY_SH_EMBED`, `APP_DIST_STORAGE`, `NPM_REGISTRY` and `FRONTEND_BUILD_DIR` are no longer used; the server logs a warning if they're set.
+`GA_ID`, `GA_DOMAIN`, `DOCKERIZE_ARGS`, `ALLOW_TABBY_SH_EMBED`, `APP_DIST_STORAGE`, `NPM_REGISTRY`, `FRONTEND_BUILD_DIR` and `LEPTOS_*` are no longer used; the server logs a warning if they're set.
 
 ### Authentication providers
 
@@ -145,23 +145,21 @@ tabby audit [--since 7d]
 
 # Development setup
 
-Requirements: Rust (stable, edition 2024) with the `wasm32-unknown-unknown` target,
-[cargo-leptos](https://github.com/leptos-rs/cargo-leptos) 0.3, and [Bun](https://bun.sh).
-
-```shell
-rustup target add wasm32-unknown-unknown
-cargo install --locked cargo-leptos@0.3.13
-```
+Requirements: Rust (stable, edition 2024) and [Bun](https://bun.sh), and for the app's SSH client the tools under
+[Building the Tabby app](#building-the-tabby-app).
 
 Tabby Web lives in `web/` of the [Tabby repository](https://github.com/SilentSpud/tabby), beside the desktop app whose
 UI it serves. Put `DATABASE_URL=sqlite:///tabby.sqlite3` and `DEBUG=1` (or a `SECRET_KEY`) in `web/.env`, then, in `web/`:
 
 ```shell
-bun run --cwd webapp build          # the app, into public/tabby-app/ (or `dev` to rebuild on change)
+bun run --cwd webapp build          # the app and the site's pages, into public/tabby-app/ and public/pages/
 bun install --cwd bridge
 bun run --cwd bridge build          # or `watch`, in its own terminal
-cargo leptos watch                  # server, WASM and CSS with live reload
+cargo run -p tabby-server --bin tabby -- serve
 ```
+
+`bun run --cwd webapp dev` rebuilds the app on change and `dev:pages` the pages (login, main view, dialogs, admin
+zone: `webapp/src/page/`); reload the browser to see it. The pages alone (`build:pages`) need no Rust.
 
 ## Building the Tabby app
 
@@ -185,28 +183,29 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 bun run --cwd bridge typecheck && bun test --cwd bridge
+bun run --cwd webapp typecheck && bun run --cwd webapp test
 ```
 
 # Translations
 
-The UI's text lives in `crates/app/locales/`, one YAML file per locale, read at compile time by
-[rust-i18n](https://github.com/longbridge/rust-i18n). `en.yml` is the English source; the other files use the
-desktop app's codes (`de-DE.yml`, `pt-BR.yml`, ...) and hold only the keys they translate. A missing key falls back
-to English.
+The pages' text lives in `webapp/src/page/locales/`, one JSON file per locale. `en.json` is the English source; the
+other files use the desktop app's codes (`de-DE.json`, `pt-BR.json`, ...) and hold only the keys they translate. A
+missing key falls back to English. The terminal's text is the desktop app's
+([`docs/TRANSLATING.md`](../docs/TRANSLATING.md)).
 
-* **Edit or add a translation**: copy the key from `en.yml` into the locale's file, under the same nesting, and keep
+* **Edit or add a translation**: copy the key from `en.json` into the locale's file, under the same nesting, and keep
   every `%{placeholder}`. Add the file if the locale has none yet.
-* **Add a UI string**: put it in `en.yml`, grouped by area, and render it with `tr!("area.key")` (or
-  `tr!("area.key", name = value)`). `cargo test -p tabby-app` fails when a used key is missing from `en.yml`, or a
+* **Add a UI string**: put it in `en.json`, grouped by area, and render it with `tr('area.key')` (or
+  `tr('area.key', { name: value })`). `typecheck` fails when a used key is missing from `en.json`, and `test` when a
   translation has a key or placeholders English doesn't.
-* **Add a language**: add its code and native name to `LANGUAGES` in `crates/app/src/i18n.rs`.
+* **Add a language**: add its code and native name to `webapp/src/page/languages.json`, and its code to `LANGUAGES` in
+  `crates/server/src/ui/locale.rs`.
 * **Seed from the desktop app**: `python3 scripts/seed_translations.py` copies a translation from the app's JSON
-  catalogs (`locale/*.json` at the repository root) wherever the English text is exactly one of their keys. Keys already in a locale file are
-  kept, so it is safe to re-run.
+  catalogs (`locale/*.json` at the repository root) wherever the English text is exactly one of their keys. Keys
+  already in a locale file are kept, so it is safe to re-run.
 
 The server picks the locale from the `tabby-lang` cookie (set by the language menu in Settings), else the browser's
-`Accept-Language`, else `en-US`, and writes it into `<html lang>`, which the browser side reads back so hydration
-renders the same text.
+`Accept-Language`, else `en-US`, and writes it into `<html lang>`, which the page takes its translations by.
 
 # Security
 

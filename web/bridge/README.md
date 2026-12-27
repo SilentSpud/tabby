@@ -16,8 +16,7 @@ bun run typecheck   # bun check: the TypeScript that ships with Bun
 
 | Built file | Source | Loaded by | Role |
 | --- | --- | --- | --- |
-| `bridge.js` | `src/bridge.ts` | the main page (Leptos), as `<script type="module">` | Creates `window.tabbyBridge`, serves `__connector__` to the iframe, talks to the API and the gateways |
-| `types/bridge.d.ts` | – | the Rust extern block, as a reference | Declarations for the page API |
+| `bridge.js` | `src/bridge.ts` | the main page (`webapp/src/page/`), as `<script type="module">` | Creates `window.tabbyBridge`, serves `__connector__` to the iframe, talks to the API and the gateways |
 
 Entry names are stable (no content hash), so the server serves `/bridge/<name>.js` with `Cache-Control: no-cache`
 (revalidated on every use) rather than `immutable`.
@@ -27,7 +26,7 @@ Entry names are stable (no content hash), so the server serves `/bridge/<name>.j
 Created when `bridge.js` is evaluated (also exported as `bridge` from the module). All methods are on one `Bridge`
 instance.
 
-### Leptos → bridge
+### Page → bridge
 
 ```ts
 load(options: LoadOptions): Promise<void>
@@ -56,19 +55,19 @@ interface SocketInfo { id: number, host: string, port: number, url: string | nul
   `iframe.src` to `/terminal`. Call it again to switch config or version; there is no separate reload.
 - `unload` does the same and sets `iframe.src = 'about:blank'`.
 - `flush` writes every debounced save now and resolves once all PATCH requests have settled. Call it before
-  navigating away or before a server function that reads the config's content.
+  navigating away or before a `/_sf/` call that reads the config's content.
 - `closeSocket` closes a connection as the connection list's close button did (Tabby sees "Connection closed by
   user").
 - `copyTemporaryConfig` gives an anonymous duplicate its own copy of the content (F10); only the bridge holds it.
 - `setHostActions` lists the page controls the terminal's Tabby Web settings tab may offer (the page has no rail);
   the terminal can run only those.
 
-The bridge does **not** record `last_used_with_version`; the old `loadApp` PATCH belongs in Leptos's
+The bridge does **not** record `last_used_with_version`; the old `loadApp` PATCH belongs in the page's
 `select_config`.
 
-### Bridge → Leptos
+### Bridge → page
 
-Register once on hydrate; each setter replaces the previous callback, `null` removes it.
+Register once; each setter replaces the previous callback, `null` removes it.
 
 ```ts
 onSockets(fn: (sockets: SocketInfo[]) => void): void              // called at once and on every change
@@ -179,7 +178,7 @@ deployments.
 
 ## What the rest of the build needs
 
-- The build writes into `public/bridge/` (plan §5), which cargo-leptos copies to `target/site/bridge/`; the server
-  serves that at `/bridge/*`.
+- The build writes into `public/bridge/` (plan §5), part of the site root; the server serves it at
+  `/bridge/*`.
 - Dockerfile: an `oven/bun` stage running `bun install --frozen-lockfile && bun run build` in `bridge/`.
 - CI: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`, `bun run build`.

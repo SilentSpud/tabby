@@ -13,38 +13,34 @@ a GitHub fork of it.
 
 ## Repository layout
 
-`web/` is its own Cargo workspace (edition 2024), apart from the desktop's at the root: it builds the `tabby` binary
-and the UI's WebAssembly bundle. The Django and Angular
-code is gone; the last release that shipped it is the rollback target (`docs/DEPLOYMENT.md`).
+`web/` is its own Cargo workspace (edition 2024), apart from the desktop's at the root: it builds the `tabby` binary.
+The UI is SolidJS, built with the desktop's frontend. The Django and Angular code is gone; the last release that shipped it is the rollback target (`docs/DEPLOYMENT.md`).
 
 | Path | What it is |
 | --- | --- |
 | `crates/core/` | Domain logic with no web dependencies: `config.rs` (environment), `entities/`, services (`users`, `configs`, `versions`, `gateways`, `sponsors`, `roles`, `shared_profiles`, `admin/`, `audit`), `oauth/` (providers, pipeline, duplicate-account rules) |
 | `crates/migration/` | sea-orm migrations, `mNNNN_*.rs`, registered in `lib.rs`; raw per-dialect SQL in `src/sql/` |
-| `crates/server/` | The `tabby` binary: axum router, REST API (`src/api/`, one module per resource), sessions, CSRF, auth, static pages, and the clap CLI (`src/cli/`) |
+| `crates/server/` | The `tabby` binary: axum router, REST API (`src/api/`, one module per resource), sessions, CSRF, auth, static files, the pages' HTML shell and their `/_sf/` JSON calls (`src/ui/`), and the clap CLI (`src/cli/`) |
 | `crates/server/tests/` | Integration tests against wiremock providers and gateways; `fixtures/` holds the Phase 0 contract and bug fixtures, `contract/` the Docker harness that captured them |
-| `crates/app/` | Leptos UI (`tabby-app`): SSR with the `ssr` feature, the browser bundle with `hydrate`; server functions under `/_sf/`; UI text in `locales/` (README: Translations) |
-| `scripts/seed_translations.py` | Seeds `crates/app/locales/` from the desktop app's JSON catalogs (`../locale/`) |
+| `webapp/src/page/` | The site's own pages: login, the main view with its dialogs, the admin zone; Solid components, `page.css`, and UI text in `locales/` (README: Translations). Built with `vite.pages.config.ts` into `public/pages/` (git-ignored) |
+| `scripts/seed_translations.py` | Seeds `webapp/src/page/locales/` from the desktop app's JSON catalogs (`../locale/`) |
 | `bridge/` | TypeScript bridge between the page and the Tabby app in the terminal iframe, built with Bun into `public/bridge/` (git-ignored) |
-| `style/tabby.css` | The UI's stylesheet, bundled by cargo-leptos |
-| `public/` | Static assets copied into the site root: fonts and icons; the bridge and the Tabby app build into it |
+| `public/` | The site root (`SITE_ROOT`): fonts and icons; the bridge, the pages and the Tabby app build into it |
 | `docs/` | `DEPLOYMENT.md` (deployment and upgrade guide), `RELEASE_NOTES.md`, `MIGRATION_PLAN.md` |
 | `webapp/` | The Tabby app in the terminal iframe: the desktop's Solid UI (`../frontend/`, `../plugins/`) on the web platform in `webapp/src/platform/`, built with the desktop's Vite config into `public/tabby-app/` (git-ignored). `src/platform/ssh/` runs SSH in the page: the desktop's Rust client as WebAssembly behind tabby-ssh's russh shim, over gateway sockets |
 | `deploy/helm/tabby-web/` | Helm chart for the image; `ci/*-values.yaml` are the variants CI lints and renders |
-| `Dockerfile` | Bun bridge + webapp + SSH wasm → cargo-leptos site → cross-compiled `tabby` → Debian slim runtime, run as `tabby` on 8080 by `scripts/docker/`. Its context is the repository root (`docker build -f web/Dockerfile .`), filtered by `Dockerfile.dockerignore` |
+| `Dockerfile` | Bun bridge + webapp + SSH wasm → precompressed site → cross-compiled `tabby` → Debian slim runtime, run as `tabby` on 8080 by `scripts/docker/`. Its context is the repository root (`docker build -f web/Dockerfile .`), filtered by `Dockerfile.dockerignore` |
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `bun install --cwd bridge` then `bun run --cwd bridge build` (or `watch`) | Build the bridge into `public/bridge/`; needed before any cargo-leptos build |
-| `cargo leptos watch` | Server, WASM and CSS with live reload on 127.0.0.1:3000 |
-| `cargo leptos build --release` | Release site in `target/site/` plus the server binary |
-| `cargo run -p tabby-server --bin tabby -- serve` | Run the server alone (migrates first) |
-| `bun run --cwd webapp build` (or `dev`) | Build the Tabby app into `public/tabby-app/` (installs the root bun workspace first if needed); `bun run --cwd webapp typecheck`, `test` |
+| `bun install --cwd bridge` then `bun run --cwd bridge build` (or `watch`) | Build the bridge into `public/bridge/` |
+| `cargo run -p tabby-server --bin tabby -- serve` | Run the server (migrates first); it serves `public/` |
+| `bun run --cwd webapp build` | Build the Tabby app and the pages into `public/`; `dev` and `dev:pages` rebuild one on change, `build:pages` needs no Rust (installs the root bun workspace first if needed); `bun run --cwd webapp typecheck`, `test` |
 | `cargo run -p tabby-server --bin tabby -- --help` | `migrate`, `user`, `gateway` (`gateway serve` is the connection gateway, `crates/core/src/gateways/server.rs`), `role`, `profile`, `audit` |
 | `cargo fmt --all` | Format (`rustfmt.toml`: 120 columns) |
-| `cargo clippy --workspace --all-targets -- -D warnings` | Lint; also `-p tabby-app --no-default-features --features ssr`, and `--features hydrate --lib --target wasm32-unknown-unknown` |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Lint |
 | `cargo test --workspace` | Unit and integration tests on SQLite; `TABBY_TEST_ROLES_DATABASES` and `TABBY_TEST_ADMIN_DATABASES` (`<url>,<url>`, throwaway databases) add MariaDB/Postgres, and `TABBY_TEST_SERVER_DATABASE` (one URL) runs the server tests there, each in a new database it leaves behind |
 | `bun run --cwd bridge typecheck`, `bun test --cwd bridge` | Bridge checks |
 | `docker compose up -d` | Full stack with MariaDB on port 9090 (needs `SECRET_KEY` and `DB_PASSWORD` in `web/.env`) |
@@ -54,9 +50,9 @@ enough for development.
 
 ## CI
 
-`../.github/workflows/web-ci.yml` runs, when `web/` or the desktop sources it builds from change, `cargo fmt --check`, the three clippy runs, `cargo test` on SQLite and again against
-MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, the webapp typecheck/test/build, `helm lint` and
-`helm template` over the chart, and a release `cargo leptos build`. Run at least fmt, clippy and the tests locally.
+`../.github/workflows/web-ci.yml` runs, when `web/` or the desktop sources it builds from change, `cargo fmt --check`, clippy, `cargo test` on SQLite and again against
+MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, the webapp typecheck/test/build, and `helm lint` and
+`helm template` over the chart. Run at least fmt, clippy and the tests locally.
 The root `codeql-analysis.yml` scans the whole tree. `web-build.yml` makes the SBOM, the dependency report and the
 vulnerability scan (with `../scripts/dependency-report.mjs`), builds the amd64 + arm64 image and the release
 tarballs from the Dockerfile's `dist` stage, attests their provenance and SBOM, and drafts a release for a `web-v*`
@@ -68,10 +64,9 @@ mocks only: don't claim a login flow works unless it was exercised against a rea
 
 ## Toolchain
 
-Rust stable (no `rust-toolchain.toml`; the image pins `RUST_VERSION`), cargo-leptos 0.3.13, Bun 1.x, wasm-opt from
-binaryen. The webapp build also compiles the SSH client (`../crates/tabby-ssh-web`) to WebAssembly
-(`webapp/scripts/ssh-wasm.mjs`): clang, and `wasm-bindgen-cli` at the version that crate pins. `Cargo.lock` holds the exact versions. Leptos breaks APIs between minor releases, so the `leptos*` crates,
-`wasm-bindgen` and cargo-leptos move together. Bumping a toolchain or a major dependency is its own change on a
+Rust stable (no `rust-toolchain.toml`; the image pins `RUST_VERSION`), Bun 1.x. The webapp build also compiles the SSH client (`../crates/tabby-ssh-web`) to WebAssembly
+(`webapp/scripts/ssh-wasm.mjs`): clang, `wasm-bindgen-cli` at the version that crate pins and, optionally, wasm-opt from
+binaryen. `Cargo.lock` holds the exact versions; Solid and Vite are the root workspace's. Bumping a toolchain or a major dependency is its own change on a
 `deps/` branch, never a side effect of a feature.
 
 ## Configuration
@@ -115,13 +110,13 @@ The backend issues sync tokens to the desktop app and signs connection-gateway c
 (`CONNECTION_GATEWAY_AUTH_*`). Don't log tokens, secrets or config contents (`?auth_token=` is redacted from request
 logs; keep it that way), and don't widen CORS origins, the trusted CSRF origins or the hosts a login's `next` may
 point at without saying why in the commit body. A user may only ever read or write their own configs: check
-ownership in every query an endpoint touches. Admin server functions take session auth only, never a sync token,
+ownership in every query an endpoint touches. Admin `/_sf/` calls take session auth only, never a sync token,
 and every admin mutation writes its audit row in the same transaction.
 
 ## Nothing private is committed
 
-No real secret, `.env`, `app-dist/` download, `*.sqlite3` database, or `public/bridge/` and `public/tabby-app/`
-build output. Fixtures use the made-up users and tokens of `contract/seed.py`, never a real account's config,
+No real secret, `.env`, `app-dist/` download, `*.sqlite3` database, or `public/bridge/`, `public/pages/` and
+`public/tabby-app/` build output. Fixtures use the made-up users and tokens of `contract/seed.py`, never a real account's config,
 token or email.
 
 ## Tests

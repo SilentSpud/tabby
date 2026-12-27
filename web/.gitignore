@@ -8,3 +8,5 @@ public/bridge/*
 !public/bridge/.gitkeep
 # webapp/ builds the Tabby app here
 public/tabby-app/
+# webapp/ builds the site's own pages here
+public/pages/

@@ -7,7 +7,7 @@ use tower::ServiceExt;
 use tower_http::trace::TraceLayer;
 
 use crate::AppState;
-use crate::{api, auth, health, origin, security, session, ui, web};
+use crate::{api, assets, auth, health, origin, security, session, ui, web};
 
 /// Layers run outside in: untrusted forwarded headers dropped, headers, the app origin's own router, CORS,
 /// session, auth, then the handler; static files skip session and auth. The health probes skip all of it.
@@ -16,12 +16,12 @@ pub fn build(state: AppState) -> Router {
     let main = Router::new()
         .merge(web::routes())
         .merge(api::routes())
-        // The Leptos UI, which answers unknown paths with `web::not_found` itself
+        // The UI's pages, which answer unknown paths with `web::not_found` themselves
         .fallback_service(ui::routes(&state))
         .layer(from_fn_with_state(state.clone(), auth::layer))
         .layer(from_fn_with_state(state.clone(), session::layer))
         // Static files: no session or user lookup for each of the Tabby app's dozens of requests
-        .merge(tabby_app::server::assets(&state.leptos));
+        .merge(assets::site(&state.settings.site_root));
     let main = match state.settings.app_origin {
         None => main.merge(web::terminal_routes(&state)),
         Some(_) => main,

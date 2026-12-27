@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/core", "crates/migration", "crates/server"]
+members = ["crates/core", "crates/migration", "crates/server"]
 
 [workspace.package]
 version = "1.0.0"
@@ -10,7 +10,6 @@ publish = false
 
 # Cargo.lock holds the exact versions; upgrades are their own deps/ change (plan §2.1)
 [workspace.dependencies]
-tabby-app = { path = "crates/app" }
 tabby-core = { path = "crates/core" }
 tabby-migration = { path = "crates/migration" }
 
@@ -32,7 +31,6 @@ moka = { version = "0.12.16", features = ["future"] }
 percent-encoding = "2.3.2"
 rand = "0.9.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "form"] }
-rust-i18n = "4.2.4"
 sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-mysql", "sqlx-postgres", "sqlx-sqlite", "runtime-tokio-rustls", "macros", "with-chrono", "with-json"] }
 sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-mysql", "sqlx-postgres", "sqlx-sqlite", "runtime-tokio-rustls"] }
 chrono = { version = "0.4.42", features = ["serde"] }
@@ -64,53 +62,8 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 wiremock = "0.6.5"
 
-# UI (plan §2.2); Leptos breaks APIs between minors, so these move together on a deps/ branch
-console_error_panic_hook = "0.1.7"
-js-sys = "0.3.82"
-leptos = "0.8.23"
-leptos_axum = "0.8.10"
-leptos_meta = "0.8.7"
-leptos_router = "0.8.17"
-wasm-bindgen = "0.2.105"
-wasm-bindgen-futures = "0.4.55"
-web-sys = "0.3.82"
-
 [profile.release]
 lto = "thin"
-
-# Leptos' SSR monomorphizes into this crate; full debug info took its rlib past the 4 GiB archive limit
-[profile.dev.package.tabby-app]
-debug = "line-tables-only"
-
-# The client bundle (cargo-leptos `lib-profile-release`)
-[profile.wasm-release]
-inherits = "release"
-opt-level = "z"
-lto = true
-codegen-units = 1
-panic = "abort"
-
-[[workspace.metadata.leptos]]
-name = "tabby-web"
-# The server binary; run it with `cargo leptos watch -- serve`
-bin-package = "tabby-server"
-bin-target = "tabby"
-bin-exe-name = "tabby"
-lib-package = "tabby-app"
-output-name = "tabby-web"
-site-root = "target/site"
-site-pkg-dir = "pkg"
-style-file = "style/tabby.css"
-assets-dir = "public"
-site-addr = "127.0.0.1:3000"
-reload-port = 3001
-browserquery = "defaults"
-env = "DEV"
-bin-features = []
-bin-default-features = false
-lib-features = ["hydrate"]
-lib-default-features = false
-lib-profile-release = "wasm-release"
 
 # Unoptimized argon2 takes seconds per hash, which the login tests run dozens of
 [profile.dev.package.argon2]

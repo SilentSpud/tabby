@@ -30,6 +30,8 @@ pub struct Settings {
     /// Already translated from the `dj_database_url` forms to SeaORM's.
     pub database_url: String,
     pub port: u16,
+    /// `SITE_ROOT`: the built static files (`web/public/` after the bridge and webapp builds).
+    pub site_root: PathBuf,
     pub debug: bool,
     pub secret_key: String,
     pub frontend_url: Option<Url>,
@@ -381,7 +383,7 @@ impl Settings {
             .collect();
         // ALLOW_TABBY_SH_EMBED: this fork is a separate app, so tabby.sh is never trusted.
         // APP_DIST_STORAGE, NPM_REGISTRY: the server serves the Tabby app it was built with (`webapp/`).
-        // FRONTEND_BUILD_DIR: the site comes from `LEPTOS_SITE_ROOT`.
+        // FRONTEND_BUILD_DIR, LEPTOS_*: the site comes from `SITE_ROOT`.
         let ignored = [
             "GA_ID",
             "GA_DOMAIN",
@@ -390,6 +392,11 @@ impl Settings {
             "APP_DIST_STORAGE",
             "NPM_REGISTRY",
             "FRONTEND_BUILD_DIR",
+            "LEPTOS_OUTPUT_NAME",
+            "LEPTOS_SITE_ROOT",
+            "LEPTOS_SITE_PKG_DIR",
+            "LEPTOS_SITE_ADDR",
+            "LEPTOS_ENV",
         ]
         .into_iter()
         .filter(|k| get(env, k).is_some())
@@ -409,6 +416,7 @@ impl Settings {
         Ok(Settings {
             database_url,
             port,
+            site_root: get(env, "SITE_ROOT").unwrap_or_else(|| "public".to_owned()).into(),
             debug,
             secret_key,
             frontend_url,

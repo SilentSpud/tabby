@@ -5,6 +5,9 @@ Status: implemented, 2026-12-07. Phases 0–2 are on `feat/rust-backend`; Phase 
 `docs/USER_TESTING.md`. The sections below are the plan as decided; the release notes and `AGENTS.md` describe what
 shipped where the two differ.
 
+The UI is no longer Leptos: its pages were ported to the SolidJS frontend that builds the terminal's app
+(`webapp/src/page/`), and `/_sf/` answers plain JSON calls. The Leptos sections (§4, §5) are history.
+
 Revision 4: the open decisions are made (§8), and connection limits become a roles system (§3.9).
 
 Revision 3: the UI moves to Leptos with full SSR from the same Rust binary, instead of SolidJS. The only
@@ -689,7 +692,7 @@ Branch `test/contract-fixtures`. The harness is `crates/server/tests/contract/` 
   CORS preflight, logins (new, returning, email match, connect, conflict), plus 400, 403, 404, 500 and 503.
 - Fifteen bug fixtures for §3.6: thirteen reproduce (including the new B14 and B15); B3 and B12 were corrected.
 - `social-core-rules.md` and `social-rows.json` record the uid and `extra_data` rules (§3.4).
-- Twelve screenshots of the Angular UI (desktop and mobile) in `crates/app/tests/fixtures/baseline/`.
+- Twelve screenshots of the Angular UI (desktop and mobile) in `bridge/look/baseline/`.
 
 ### Phase 1 — Rust backend serving the Angular UI (done)
 

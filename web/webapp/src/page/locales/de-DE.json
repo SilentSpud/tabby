@@ -1,0 +1,34 @@
+{
+    "common": {
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "delete": "Löschen",
+        "disconnect": "Verbindung trennen"
+    },
+    "main": {
+        "try_again": "Erneut versuchen",
+        "settings": "Einstellungen"
+    },
+    "config": {
+        "title": "Konfigurationsdatei",
+        "duplicate": "Duplizieren"
+    },
+    "settings": {
+        "title": "Einstellungen",
+        "sync": "Konfiguration synchronisieren",
+        "copy": "Kopieren",
+        "language": "Sprache"
+    },
+    "admin": {
+        "users": {
+            "configs": "Konfigurationen"
+        },
+        "roles": {
+            "edit": "Bearbeiten",
+            "save": "Speichern"
+        },
+        "gateways": {
+            "add": "Hinzufügen"
+        }
+    }
+}

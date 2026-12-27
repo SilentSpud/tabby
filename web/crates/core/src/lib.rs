@@ -1,4 +1,4 @@
-//! Domain logic shared by the REST API, the server functions and the CLI. No web or UI dependencies.
+//! Domain logic shared by the REST API, the pages' calls and the CLI. No web or UI dependencies.
 pub mod config;
 pub mod db;
 pub mod entities;

@@ -18,14 +18,13 @@ const ALLOW_HEADERS: &str = "accept, accept-encoding, authorization, content-typ
 /// For responses that set no policy of their own: API answers, redirects, the plain error pages.
 const FALLBACK_CSP: &str = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-/// The Leptos pages. Scripts: the nonced hydration and resource scripts, then the site's own files (`/pkg`,
-/// `/bridge`); WASM needs `'wasm-unsafe-eval'`. `style-src-attr` is for the menus' `style=` anchors. The bridge
-/// opens the gateway WebSockets from this page, so `connect-src` lists the gateways (`CSP_GATEWAY_SOURCES`).
-pub fn page_csp(settings: &Settings, nonce: &str) -> String {
+/// The UI's pages. Scripts are the site's own files (`/pages`, `/bridge`), never inline. `style-src-attr` is for the
+/// menus' `style=` anchors. The bridge opens the gateway WebSockets from this page, so `connect-src` lists the gateways (`CSP_GATEWAY_SOURCES`).
+pub fn page_csp(settings: &Settings) -> String {
     let frames = settings.app_origin.as_ref().map_or("'self'", |o| o.app.as_str());
     let gateways = &settings.csp_gateway_sources;
     format!(
-        "default-src 'self'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; style-src 'self'; \
+        "default-src 'self'; script-src 'self'; style-src 'self'; \
          style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {gateways}; \
          frame-src {frames}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     )
