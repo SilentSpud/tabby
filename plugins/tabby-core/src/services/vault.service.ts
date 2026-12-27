@@ -84,6 +84,8 @@ export class VaultService {
     private ready = new AsyncSubject<boolean>()
     private contentChanged = new Subject<void>()
     private unlocking: Promise<VaultKey>|null = null
+    /** Runs changes one by one; `change` must not await a public method that queues, or it deadlocks */
+    private enqueue = serializeFunction((change: () => Promise<void>) => change())
 
     /** @hidden */
     private constructor (
@@ -95,16 +97,18 @@ export class VaultService {
     }
 
     async setEnabled (enabled: boolean, passphrase?: string): Promise<void> {
-        if (enabled) {
-            if (!this.store) {
-                await this.save(migrateVaultContent({}), passphrase)
+        await this.enqueue(async () => {
+            if (enabled) {
+                if (!this.store) {
+                    await this.write(migrateVaultContent({}), passphrase)
+                }
+            } else {
+                this.store = null
+                this.forgetPassphrase()
+                await this.disableBiometric()
+                this.contentChanged.next()
             }
-        } else {
-            this.store = null
-            this.forgetPassphrase()
-            await this.disableBiometric()
-            this.contentChanged.next()
-        }
+        })
     }
 
     isOpen (): boolean {
@@ -176,6 +180,10 @@ export class VaultService {
 
     /** Saving with an explicit passphrase sets it, so a biometric enrolment of the old one is dropped */
     async save (vault: Vault, passphrase?: string): Promise<void> {
+        await this.enqueue(() => this.write(vault, passphrase))
+    }
+
+    private async write (vault: Vault, passphrase?: string): Promise<void> {
         await this.ready$.toPromise()
         if (passphrase) {
             await this.disableBiometric()
@@ -202,14 +210,16 @@ export class VaultService {
     /** Sets up biometric unlock with the typed passphrase, which the native side checks against the vault */
     async enrollBiometric (passphrase: string): Promise<void> {
         await this.ready$.toPromise()
-        if (!this.store) {
-            throw new Error('The vault is not enabled')
-        }
-        if (this.store.version !== 2) {
-            // The native side reads format 2 only
-            await this.save(await this.decrypt(this.store, passphrase), passphrase)
-        }
-        await this.biometric().enroll(passphrase, this.store!)
+        await this.enqueue(async () => {
+            if (!this.store) {
+                throw new Error('The vault is not enabled')
+            }
+            if (this.store.version !== 2) {
+                // The native side reads format 2 only
+                await this.write(await this.decrypt(this.store, passphrase), passphrase)
+            }
+            await this.biometric().enroll(passphrase, this.store!)
+        })
     }
 
     async disableBiometric (): Promise<void> {
@@ -278,38 +288,41 @@ export class VaultService {
     }
 
     async addSecret (secret: VaultSecret): Promise<void> {
-        await this.ready$.toPromise()
-        const vault = await this.load()
-        if (!vault) {
-            return
-        }
-        vault.secrets = vault.secrets.filter(s => s.type !== secret.type || !this.keyMatches(secret.key, s))
-        vault.secrets.push(secret)
-        await this.save(vault)
+        await this.changeSecrets(secrets => [
+            ...secrets.filter(s => s.type !== secret.type || !this.keyMatches(secret.key, s)),
+            secret,
+        ])
     }
 
     async updateSecret (secret: VaultSecret, update: VaultSecret): Promise<void> {
-        await this.ready$.toPromise()
-        const vault = await this.load()
-        if (!vault) {
-            return
-        }
-        const target = vault.secrets.find(s => s.type === secret.type && this.keyMatches(secret.key, s))
-        if (!target) {
-            return
-        }
-        Object.assign(target, update)
-        await this.save(vault)
+        await this.changeSecrets(secrets => {
+            const target = secrets.find(s => s.type === secret.type && this.keyMatches(secret.key, s))
+            if (!target) {
+                return null
+            }
+            Object.assign(target, update)
+            return secrets
+        })
     }
 
     async removeSecret (type: string, key: VaultSecretKey): Promise<void> {
-        await this.ready$.toPromise()
-        const vault = await this.load()
-        if (!vault) {
-            return
-        }
-        vault.secrets = vault.secrets.filter(s => s.type !== type || !this.keyMatches(key, s))
-        await this.save(vault)
+        await this.changeSecrets(secrets => secrets.filter(s => s.type !== type || !this.keyMatches(key, s)))
+    }
+
+    /** Saves the secrets `change` returns, or nothing for `null` */
+    private async changeSecrets (change: (secrets: VaultSecret[]) => VaultSecret[]|null): Promise<void> {
+        // Unlocked ahead of its turn, so that waiting changes share one dialog and its cancellation
+        const unlocked = this.ready$.toPromise().then(() => this.store && this.unlock(this.store))
+        unlocked.catch(() => null)
+        await this.enqueue(async () => {
+            await unlocked
+            const vault = await this.load()
+            const secrets = vault && change(vault.secrets)
+            if (secrets) {
+                vault.secrets = secrets
+                await this.write(vault)
+            }
+        })
     }
 
     private keyMatches (key: VaultSecretKey, secret: VaultSecret): boolean {

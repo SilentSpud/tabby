@@ -15,7 +15,10 @@ function fakeVault (secrets: VaultSecret[] = []) {
         removeSecret: VaultService.prototype.removeSecret,
         getSecret: VaultService.prototype.getSecret,
         keyMatches: (VaultService.prototype as any).keyMatches,
+        changeSecrets: (VaultService.prototype as any).changeSecrets,
+        enqueue: (change: () => Promise<void>) => change(),
         save: async () => undefined,
+        write (): Promise<void> { return this.save() },
         get secrets () { return store.secrets },
     }
 }
