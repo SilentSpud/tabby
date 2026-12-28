@@ -12,7 +12,7 @@
     "typings"
   ],
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/dom": "^1.8.1",
     "@kobalte/core": "2.1.0",
     "@noble/hashes": "^2.5.0",
     "@solid-primitives/i18n": "3.0.1",
