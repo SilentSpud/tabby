@@ -44,7 +44,7 @@ objc2-local-authentication = "0.3"
 keyring-core = "1"
 windows-native-keyring-store = "1"
 winreg = "0.56"
-windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.101", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 hkdf = "0.12"
 sha2 = "0.10"
 
