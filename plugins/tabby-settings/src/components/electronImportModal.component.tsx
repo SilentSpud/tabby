@@ -192,27 +192,34 @@ export async function importElectronConfig (injector: Injector, startup = false)
         await markOffered()
         return
     }
-    const merged = applyElectronImport(current, source, selection)
-    merged.electronImportOffered = true
+    const mergesSecrets = !!current.encrypted && selection.sections.has('vault') && !!store.vault
     let vaultError: string|null = null
-    if (current.encrypted && selection.sections.has('vault') && store.vault) {
-        // Saving re-encrypts the config with the current vault, which would drop an imported one unseen
-        merged.vault = current.vault
+    if (mergesSecrets) {
         try {
             oldVault ??= await vaults.decrypt(store.vault)
-            const vault = await vaults.load()
-            if (!vault) {
+            if (!vaults.isEnabled()) {
                 throw new Error('Vault not configured')
             }
-            const same = (a: Vault['secrets'][number], b: Vault['secrets'][number]) => a.type === b.type && JSON.stringify(a.key) === JSON.stringify(b.key)
-            vault.secrets = [...vault.secrets.filter(s => !oldVault!.secrets.some(o => same(o, s))), ...oldVault.secrets]
-            await vaults.save(vault)
-            merged.vault = vaults.store
+            await vaults.importSecrets(oldVault.secrets)
         } catch (e) {
             vaultError = String(e)
         }
     }
-    await config.writeRaw(serializeConfig(merged))
+    if (current.encrypted) {
+        // Unlocks it for writeRaw(), so that no dialog holds up other vault changes
+        await vaults.load()
+    }
+    await vaults.runExclusive(async () => {
+        // Read again: settings and secrets may have changed since the dialog opened
+        const latest = (yaml.load(config.readRaw()) ?? {}) as Record<string, any>
+        const merged = applyElectronImport(latest, source, selection)
+        merged.electronImportOffered = true
+        if (mergesSecrets) {
+            // Saving re-encrypts the config with the current vault, which would drop an imported one unseen
+            merged.vault = latest.vault
+        }
+        await config.writeRaw(serializeConfig(merged))
+    })
     if (vaultError) {
         notifications.error(t('Imported from the Electron version of Tabby, except the vault, which could not be unlocked'), vaultError)
     } else {

@@ -1578,8 +1578,84 @@ describe('Electron import', () => {
         vault.encrypt = async v => seal(v)
         vault.decrypt = async stored => open(stored)
         vault.load = async () => vault.store ? open(vault.store) : null
+        // The pretend vault needs no passphrase
+        ;(vault as any).unlock = async () => null
         return { injector, vault, config: injector.get(ConfigService) }
     }
+
+    const secret = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+    const hosts = (stored: any) => open(stored).secrets.map((s: any) => s.key.host).sort()
+
+    /** An import of a terminal setting and a vault holding `old`, into a config whose vault holds `mine` */
+    async function bootWithVaults (encrypted: boolean) {
+        const oldVault = seal({ config: {}, secrets: [secret('old')] })
+        const booted = await bootWithElectron(`version: 8\nterminal:\n  fontSize: 21\nvault: ${JSON.stringify(oldVault)}\n`)
+        const { vault, config } = booted
+        vault.store = seal({ config: {}, secrets: [secret('mine')] })
+        config.store.vault = vault.store
+        config.store.encrypted = encrypted
+        await config.save()
+        return booted
+    }
+
+    it('keeps a secret and a setting saved while the import dialog is open', async () => {
+        const { injector, vault, config } = await bootWithVaults(false)
+        injector.get(ModalService).open = (() => ({
+            result: (async () => {
+                await vault.addSecret(secret('new'))
+                config.store.appearance.theme = 'light'
+                await config.save()
+                return { profiles: new Set(), sections: new Set(['terminal']) }
+            })(),
+        })) as any
+        await importElectronConfig(injector)
+        expect(config.store.terminal.fontSize).toBe(21)
+        expect(config.store.appearance.theme).toBe('light')
+        expect(hosts(vault.store)).toEqual(['mine', 'new'])
+        expect(hosts(storedConfig().vault)).toEqual(['mine', 'new'])
+    })
+
+    it.each(['the secrets', 'the config'])('keeps a secret saved while the import writes %s', async step => {
+        const { injector, vault, config } = await bootWithVaults(true)
+        injector.get(ModalService).open = (() => ({ result: Promise.resolve({ profiles: new Set(), sections: new Set(['terminal', 'vault']) }) })) as any
+        let added: Promise<void>|undefined
+        const save = () => { added ??= vault.addSecret(secret('new')) }
+        if (step === 'the secrets') {
+            vault.encrypt = async v => {
+                if (v.secrets.some((s: any) => s.key.host === 'old')) {
+                    save()
+                }
+                return seal(v)
+            }
+        } else {
+            const write = config.writeRaw.bind(config)
+            config.writeRaw = async data => {
+                save()
+                return write(data)
+            }
+        }
+        await importElectronConfig(injector)
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.terminal.fontSize).toBe(21)
+        expect(hosts(vault.store)).toEqual(['mine', 'new', 'old'])
+        expect(hosts(storedConfig().vault)).toEqual(['mine', 'new', 'old'])
+    })
+
+    it('leaves the vault as it was when the imported secrets can\'t be saved', async () => {
+        const { injector, vault, config } = await bootWithVaults(true)
+        injector.get(ModalService).open = (() => ({ result: Promise.resolve({ profiles: new Set(), sections: new Set(['terminal', 'vault']) }) })) as any
+        const errors: string[] = []
+        injector.get(NotificationsService).error = (text: string) => { errors.push(text) }
+        vault.encrypt = async v => v.secrets.some((s: any) => s.key.host === 'old') ? Promise.reject(new Error('failed')) : seal(v)
+        await importElectronConfig(injector)
+        expect(errors).toHaveLength(1)
+        expect(config.store.terminal.fontSize).toBe(21)
+        expect(hosts(vault.store)).toEqual(['mine'])
+        await vault.addSecret(secret('new'))
+        expect(hosts(config.store.vault)).toEqual(['mine', 'new'])
+    })
 
     it('adds the imported vault\'s secrets to the vault of an encrypted config', async () => {
         const oldVault = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'old' }, value: 'o' }, { type: 'ssh:password', key: { host: 'both' }, value: 'old' }] })

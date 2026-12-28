@@ -321,6 +321,13 @@ export class VaultService {
         await this.changeSecrets(secrets => secrets.filter(s => s.type !== type || !this.keyMatches(key, s)))
     }
 
+    /** Adds secrets from another vault, replacing only those with exactly the same type and key */
+    async importSecrets (imported: VaultSecret[]): Promise<void> {
+        const id = (s: VaultSecret) => JSON.stringify([s.type, s.key])
+        const ids = new Set(imported.map(id))
+        await this.changeSecrets(secrets => [...secrets.filter(s => !ids.has(id(s))), ...imported])
+    }
+
     /** Saves the secrets `change` returns, or nothing for `null` */
     private async changeSecrets (change: (secrets: VaultSecret[]) => VaultSecret[]|null, passphrase?: string): Promise<void> {
         // Unlocked ahead of its turn, so that waiting changes share one dialog and its cancellation
