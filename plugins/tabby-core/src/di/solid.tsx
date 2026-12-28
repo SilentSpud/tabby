@@ -21,6 +21,7 @@ setInjectionHooks({
     wrapInstantiation: create => runWithOwner(null, create),
 })
 
+/** Either an existing injector (`value`) or `providers` for a child of the surrounding one */
 export type InjectorProviderProps = {
     children?: JSX.Element
 } & ({

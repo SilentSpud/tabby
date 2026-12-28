@@ -3,14 +3,17 @@ import type { JSX } from '@solidjs/web'
 import { Dropdown } from './dropdown'
 import { Input, InputGroup, buttonVariants, cn } from './solidui'
 
+/** A suggestion of a `ComboInput` */
 export interface ComboInputOption {
     value: string
     /** Shown dimmed after the value */
     description?: string
 }
 
+/** Props of `ComboInput` */
 export interface ComboInputProps {
     value: string
+    /** Runs on typing and when a suggestion is picked */
     onChange: (value: string) => void
     options: readonly (string|ComboInputOption)[]
     placeholder?: string

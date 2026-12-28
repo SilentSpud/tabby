@@ -36,6 +36,7 @@ const MAX_PENDING_KITTY_NOTIFICATIONS = 16
 const MAX_KITTY_NOTIFICATION_FIELD_LENGTH = 8 * 1024
 const MAX_KITTY_NOTIFICATION_ID_LENGTH = 128
 
+/** A desktop notification requested by the program in the terminal. */
 export interface TerminalNotification {
     title?: string
     body: string
@@ -49,6 +50,7 @@ export interface TerminalNotification {
     reportClick: boolean
 }
 
+/** Progress reported by the program in the terminal. */
 export interface TerminalProgress {
     state: 'normal' | 'error' | 'indeterminate' | 'paused'
     /** Percentage between 0 and 100, null if indeterminate */
@@ -102,8 +104,11 @@ function isOSCTerminator (byte: number): boolean {
     return byte === BEL || byte === ESC || byte === CAN || byte === SUB
 }
 
+/** Middleware that takes the OSC sequences it handles (working directory, clipboard, notifications, progress) out of session output and reports them as events. */
 export class OSCProcessor extends SessionMiddleware {
+    /** Working directories the program reports (OSC 7 or OSC 1337 `CurrentDir`). */
     get cwdReported$ (): Observable<string> { return this.cwdReported }
+    /** Text the program asks to put on the clipboard (OSC 52). It comes from the remote side, so confirm before writing it. */
     get copyRequested$ (): Observable<string> { return this.copyRequested }
     /** Desktop notification requested via OSC 9 (iTerm2), OSC 777 (rxvt) or OSC 99 (kitty) */
     get notificationRequested$ (): Observable<TerminalNotification> { return this.notificationRequested }
@@ -242,6 +247,7 @@ export class OSCProcessor extends SessionMiddleware {
         this.outputToSession.next(stringToBytes(`\x1b]99;i=${id ?? '0'};\x1b\\`))
     }
 
+    /** Completes the event streams and closes the stage. */
     close (): void {
         this.cwdReported.complete()
         this.copyRequested.complete()

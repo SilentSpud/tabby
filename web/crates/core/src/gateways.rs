@@ -23,6 +23,7 @@ pub mod limits;
 pub mod relay;
 pub mod server;
 
+/// Message of the error when no gateway answers.
 pub const NO_GATEWAYS: &str = "No connection gateways available.";
 /// Python had no timeout, so one silent gateway hung the request (B13).
 pub const TIMEOUT: Duration = Duration::from_secs(5);
@@ -44,6 +45,7 @@ impl std::fmt::Debug for Chosen {
 pub trait Io: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
 impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> Io for T {}
 
+/// A WebSocket to a gateway, plain or TLS.
 pub type ClientStream = tokio_tungstenite::WebSocketStream<Box<dyn Io>>;
 pub use tokio_tungstenite::tungstenite::Message as ClientMessage;
 
@@ -156,6 +158,7 @@ impl GatewayClient {
         })
     }
 
+    /// Replaces the default timeout.
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
@@ -234,6 +237,7 @@ pub async fn choose(db: &DatabaseConnection, tls: &GatewayTls) -> CoreResult<Cho
     choose_from(&client, gateways).await
 }
 
+/// Tries `gateways` in order and returns the first that issues a client token.
 pub async fn choose_from(client: &GatewayClient, gateways: Vec<gateway::Model>) -> CoreResult<Chosen> {
     for gw in gateways {
         match client.authorize_client(&gw).await {

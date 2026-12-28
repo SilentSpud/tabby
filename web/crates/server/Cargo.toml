@@ -1,5 +1,6 @@
 [package]
 name = "tabby-server"
+description = "Tabby Web: the HTTP server, its API and the admin CLI"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

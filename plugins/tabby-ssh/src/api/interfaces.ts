@@ -1,5 +1,6 @@
 import { ConnectableTerminalProfile, InputProcessingOptions, LoginScriptsOptions } from 'tabby-terminal'
 
+/** The kinds of algorithm a profile can restrict and order; the values key {@link SSHProfileOptions.algorithms}. */
 export enum SSHAlgorithmType {
     HMAC = 'hmac',
     KEX = 'kex',
@@ -9,10 +10,12 @@ export enum SSHAlgorithmType {
 
 }
 
+/** A saved or quick-connect SSH connection. */
 export interface SSHProfile extends ConnectableTerminalProfile {
     options: SSHProfileOptions
 }
 
+/** Connection settings of an {@link SSHProfile}. Times are in milliseconds. */
 export interface SSHProfileOptions extends LoginScriptsOptions {
     host: string
     port?: number
@@ -60,12 +63,14 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     moshClient?: string | null
 }
 
+/** `Local` listens here and connects from the server, `Remote` listens on the server and connects from here, `Dynamic` is a local SOCKS proxy. */
 export enum PortForwardType {
     Local = 'Local',
     Remote = 'Remote',
     Dynamic = 'Dynamic',
 }
 
+/** One port forward: `host:port` is where it listens, `targetAddress:targetPort` where it connects (unused for dynamic ones). */
 export interface ForwardedPortConfig {
     type: PortForwardType
     host: string

@@ -3,6 +3,7 @@ use chrono::{Duration, Utc};
 use http::{HeaderMap, HeaderValue, header};
 use tabby_core::config::CookiePolicy;
 
+/// The first cookie called `name`, without surrounding quotes.
 pub fn get(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
@@ -29,6 +30,7 @@ pub fn for_request(mut policy: CookiePolicy, headers: &HeaderMap) -> CookiePolic
     policy
 }
 
+/// A `Set-Cookie` value for path `/`; a `max_age` of 0 or less expires it at once.
 pub fn set(name: &str, value: &str, max_age: i64, http_only: bool, policy: &CookiePolicy) -> HeaderValue {
     let expires = if max_age > 0 {
         (Utc::now() + Duration::seconds(max_age)).format("%a, %d %b %Y %H:%M:%S GMT").to_string()

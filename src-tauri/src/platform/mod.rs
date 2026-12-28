@@ -29,12 +29,14 @@ pub const DOCK_MENU_ID_PREFIX: &str = "dock-menu:";
 /// Sent to a window when a dock menu item is clicked: `{ id }`.
 pub const DOCK_MENU_CLICK_EVENT: &str = "dock-menu-click";
 
+/// A macOS dock menu entry from the frontend.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct DockMenuItem {
     pub id: String,
     pub label: String,
 }
 
+/// A titled group in the Windows jump list.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct JumpListCategory {
     pub name: String,
@@ -42,6 +44,7 @@ pub struct JumpListCategory {
     pub items: Vec<JumpListItem>,
 }
 
+/// One jump list shortcut.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct JumpListItem {
     pub title: String,

@@ -1,6 +1,9 @@
+//! `app_config`: one synced desktop configuration.
+
 use chrono::{DateTime, Utc};
 use sea_orm::entity::prelude::*;
 
+/// A user's config; `content` is the document as the client sent it.
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "app_config")]
 pub struct Model {
@@ -15,6 +18,7 @@ pub struct Model {
     pub name: String,
 }
 
+/// A config belongs to its user.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(belongs_to = "super::user::Entity", from = "Column::UserId", to = "super::user::Column::Id")]

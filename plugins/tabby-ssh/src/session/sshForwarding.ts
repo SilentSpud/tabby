@@ -8,7 +8,7 @@ import { ForwardedPort } from './forwards'
 import { X11Socket } from './x11'
 import { bridgeSocketToChannel } from './socketChannel'
 
-/** What the forwards and server-opened channels read from their [[SSHSession]], live */
+/** What the forwards and server-opened channels read from their {@link SSHSession}, live */
 export interface SSHForwardingHost {
     readonly ssh: russh.SSHClient|russh.AuthenticatedSSHClient
     readonly open: boolean
@@ -149,7 +149,7 @@ export class SSHForwarding {
         return this.rebindLocalForwards(this.forwardedPorts.filter(fw => fw.type !== PortForwardType.Remote))
     }
 
-    /** The forwards as another window takes them over ([[adoptForwards]]) */
+    /** The forwards as another window takes them over ({@link adoptForwards}) */
     getTransferState (): ForwardedPortConfig[] {
         return this.forwardedPorts.map(fw => ({
             type: fw.type,

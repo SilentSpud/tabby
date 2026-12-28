@@ -8,6 +8,7 @@ import './drawer.css'
 export { createDrawerController } from '@ui-sdk/solid/drawer'
 export type { DrawerController } from '@ui-sdk/solid/drawer'
 
+/** Props of `Drawer` */
 export type DrawerProps = ComponentProps<typeof DrawerPrimitive.Drawer> & {
     /** Covers only this element, its backdrop included, instead of the whole window */
     within?: HTMLElement
@@ -41,6 +42,7 @@ export function Drawer (props: DrawerProps): JSX.Element {
     return <DrawerPrimitive.Drawer {...rest} container={props.within ?? props.container} />
 }
 
+/** Props of `DrawerTrigger` */
 export type DrawerTriggerProps = Omit<ComponentProps<typeof DrawerPrimitive.DrawerTrigger>, 'class'> & { class?: string }
 
 /** A bare button; style it with `buttonVariants()` */
@@ -48,6 +50,7 @@ export function DrawerTrigger (props: DrawerTriggerProps): JSX.Element {
     return <DrawerPrimitive.DrawerTrigger {...props} class={props.class} />
 }
 
+/** Props of `DrawerContent` */
 export type DrawerContentProps = Omit<ComponentProps<typeof DrawerPrimitive.DrawerContent>, 'class' | 'children'> & {
     class?: string
     children?: JSX.Element
@@ -80,16 +83,19 @@ export function DrawerContent (props: DrawerContentProps): JSX.Element {
 
 type TitleProps = Omit<ComponentProps<typeof DrawerPrimitive.DrawerTitle>, 'class'> & { class?: string }
 
+/** Heading inside `DrawerContent` */
 export function DrawerTitle (props: TitleProps): JSX.Element {
     return <DrawerPrimitive.DrawerTitle {...props} class={cn('tw:m-0 tw:text-lg tw:font-semibold tw:leading-tight', props.class)} />
 }
 
 type DescriptionProps = Omit<ComponentProps<typeof DrawerPrimitive.DrawerDescription>, 'class'> & { class?: string }
 
+/** Secondary text inside `DrawerContent` */
 export function DrawerDescription (props: DescriptionProps): JSX.Element {
     return <DrawerPrimitive.DrawerDescription {...props} class={cn('tw:m-0 tw:text-sm tw:text-muted-foreground', props.class)} />
 }
 
+/** Props of `DrawerClose` */
 export type DrawerCloseProps = Omit<ComponentProps<typeof DrawerPrimitive.DrawerClose>, 'class'> & { class?: string }
 
 /** A bare button that closes the drawer; style it with `buttonVariants()` */

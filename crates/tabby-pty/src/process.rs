@@ -13,7 +13,7 @@ use std::path::PathBuf;
 pub struct ProcessInfo {
     pub pid: u32,
     pub ppid: u32,
-    /// Executable path or name (argv[0] on Linux, process name elsewhere).
+    /// Executable path or name (`argv[0]` on Linux, process name elsewhere).
     pub command: String,
     /// Remaining command-line arguments where available.
     #[serde(skip_serializing_if = "Vec::is_empty")]

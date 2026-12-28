@@ -6,21 +6,26 @@ interface BaseProvider<T> {
     multi?: boolean
 }
 
+/** Provides a token with an instance of `useClass` */
 export interface ClassProvider<T = any> extends BaseProvider<T> {
     useClass: Type<T>
     /** Explicit constructor dependencies, overriding decorator metadata */
     deps?: any[]
 }
 
+/** Provides a token with a ready-made value */
 export interface ValueProvider<T = any> extends BaseProvider<T> {
     useValue: T
 }
 
+/** Provides a token with what `useFactory` returns */
 export interface FactoryProvider<T = any> extends BaseProvider<T> {
+    /** Called once per injector, in an injection context, with the resolved `deps` */
     useFactory: (...args: any[]) => T
     deps?: any[]
 }
 
+/** Aliases a token to another one, sharing its instance */
 export interface ExistingProvider<T = any> extends BaseProvider<T> {
     useExisting: ProviderToken<T>
 }
@@ -31,6 +36,7 @@ export interface ConstructorProvider<T = any> extends BaseProvider<T> {
     deps?: any[]
 }
 
+/** Any of the object forms of a provider */
 export type StaticProvider = ClassProvider | ValueProvider | FactoryProvider | ExistingProvider | ConstructorProvider
 
 /** A provider, a bare class, or a (nested) array of them, as in Angular */

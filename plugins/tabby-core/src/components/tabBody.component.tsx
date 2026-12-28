@@ -4,6 +4,7 @@ import type { BaseTabComponent } from './baseTab.component'
 import '../ui/elements'
 import './tabBody.component.css'
 
+/** Props of `TabBody` */
 export interface TabBodyProps {
     tab: BaseTabComponent
     active: boolean

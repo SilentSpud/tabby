@@ -8,6 +8,7 @@ pub struct Utf8Splitter {
 }
 
 impl Utf8Splitter {
+    /// A splitter holding nothing back.
     pub fn new() -> Self {
         Self::default()
     }

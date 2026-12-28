@@ -33,7 +33,7 @@ import transfersIcon from '../icons/transfers.svg?raw'
 import giftIcon from '../icons/gift.svg?raw'
 import './appRoot.component.css'
 
-/** A toolbar button: a [[Command]] shown in the tab bar's left or right button group */
+/** A toolbar button: a {@link Command} shown in the tab bar's left or right button group */
 function ToolbarButton (props: { command: Command }): JSX.Element {
     const platform = useService(PlatformService)
     return <div class='tw:flex'>
@@ -63,7 +63,7 @@ function Slots (props: { slots: AppRootSlot[] }): JSX.Element {
  * The application root (port of AppRootComponent), provided as
  * `ROOT_COMPONENT` by the tabby-core plugin: title bar, tab bar with
  * reorderable tab headers and toolbar buttons, the tab bodies or the start
- * page, and the slots plugins render beside them ([[APP_ROOT_SLOT]]).
+ * page, and the slots plugins render beside them ({@link APP_ROOT_SLOT}).
  *
  * Startup wiring that is not visual (hotkeys, MRU commit, close requests,
  * `app.emitReady()`, the resize class) lives in the plugin's `bootstrap()`

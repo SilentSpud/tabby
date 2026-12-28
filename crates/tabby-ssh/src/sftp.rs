@@ -17,8 +17,11 @@ use crate::error::{Error, Result};
 
 /// `SFTPFileType` of the npm API.
 pub const TYPE_DIRECTORY: u8 = 0;
+/// `SFTPFileType` of a regular file.
 pub const TYPE_FILE: u8 = 1;
+/// `SFTPFileType` of a symlink.
 pub const TYPE_SYMLINK: u8 = 2;
+/// `SFTPFileType` of anything else.
 pub const TYPE_OTHER: u8 = 3;
 
 /// `SFTPMetadata` of the npm API. Unlike the npm binding's `stat()`, every field
@@ -79,6 +82,7 @@ impl Default for Window {
     }
 }
 
+/// russh-sftp settings for a request window; at least one request each way.
 pub fn session_config(window: Window) -> Config {
     Config {
         max_concurrent_reads: window.reads.max(1),
@@ -87,6 +91,7 @@ pub fn session_config(window: Window) -> Config {
     }
 }
 
+/// One entry of a remote directory listing.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SftpDirEntry {
     pub name: String,
@@ -148,6 +153,7 @@ pub fn is_plain_entry_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\0'])
 }
 
+/// Lists a directory, dropping (and logging) names that are not a single path component.
 pub async fn read_dir(s: &SftpSession, path: &str) -> Result<Vec<SftpDirEntry>> {
     Ok(s.read_dir(path)
         .await?
@@ -165,14 +171,17 @@ pub async fn read_dir(s: &SftpSession, path: &str) -> Result<Vec<SftpDirEntry>> 
         .collect())
 }
 
+/// Metadata of `path`, following symlinks.
 pub async fn stat(s: &SftpSession, path: &str) -> Result<SftpMetadata> {
     Ok(SftpMetadata::from(&s.metadata(path).await?))
 }
 
+/// Metadata of `path` itself, not of what a symlink points to.
 pub async fn lstat(s: &SftpSession, path: &str) -> Result<SftpMetadata> {
     Ok(SftpMetadata::from(&s.symlink_metadata(path).await?))
 }
 
+/// Sets permission bits, including setuid, setgid and sticky.
 pub async fn chmod(s: &SftpSession, path: &str, mode: u32) -> Result<()> {
     let attrs = Metadata {
         permissions: Some(mode & 0o7777),
@@ -232,6 +241,7 @@ pub async fn read(file: &mut File, len: usize, offset: Option<u64>) -> Result<Ve
     Ok(buf)
 }
 
+/// Writes all of `data` at the file's current position.
 pub async fn write_all(file: &mut File, data: &[u8]) -> Result<()> {
     file.write_all(data).await?;
     Ok(())

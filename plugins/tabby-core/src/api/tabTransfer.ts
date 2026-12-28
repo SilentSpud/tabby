@@ -26,6 +26,7 @@ export interface IncomingTabTransfer {
     token: RecoveryToken
 }
 
+/** How a tab sent to another window ended; `error` explains a failure. */
 export interface TabTransferResult {
     id: number
     ok: boolean

@@ -19,14 +19,17 @@ export class NotificationsService {
 
     private visible = new Map<string, string | number>()
 
+    /** A short-lived info toast */
     notice (text: string): void {
         this.show('info', text, undefined, NotificationsService.NOTICE_DURATION)
     }
 
+    /** An info toast with an optional second line */
     info (text: string, details?: string): void {
         this.show('info', text, details, NotificationsService.DEFAULT_DURATION)
     }
 
+    /** An error toast with an optional second line */
     error (text: string, details?: string): void {
         this.show('error', text, details, NotificationsService.DEFAULT_DURATION)
     }

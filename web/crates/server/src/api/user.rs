@@ -88,6 +88,7 @@ async fn update(
     render(&state, user).await
 }
 
+/// `GET` and `PUT /api/1/user`.
 pub fn routes() -> Router<AppState> {
     Router::new().route("/api/1/user", get(retrieve).put(update))
 }

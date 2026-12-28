@@ -5,6 +5,7 @@ import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { SearchPanel } from './searchPanel.component'
 import './baseTerminalTab.component.css'
 
+/** Props of {@link BaseTerminalTabView}. */
 export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any> = BaseTerminalTabComponent<any>> extends TabViewProps<T> {
     /** Extra class on the root element (was the subclass' `:host` styles) */
     class?: string
@@ -14,11 +15,12 @@ export interface BaseTerminalTabViewProps<T extends BaseTerminalTabComponent<any
      * `BaseTerminalTabComponent.template`.
      */
     children?: JSX.Element
+    /** Receives the root element. */
     ref?: (element: HTMLDivElement) => void
 }
 
 /**
- * View of [[BaseTerminalTabComponent]] and the base of subclass views:
+ * View of {@link BaseTerminalTabComponent} and the base of subclass views:
  *
  * ```tsx
  * export function SSHTabView (props: TabViewProps<SSHTabComponent>) {

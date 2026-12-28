@@ -55,7 +55,7 @@ function getPath (obj: any, path: string): any {
 }
 
 /**
- * The [[SHELL_SETTING_PATHS]] that are set in `store`, as a nested object (only the keys that are
+ * The {@link SHELL_SETTING_PATHS} that are set in `store`, as a nested object (only the keys that are
  * present: absent keys mean the default on both sides).
  */
 export function pickShellSettings (store: any): Record<string, any> {

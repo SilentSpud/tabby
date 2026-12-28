@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from './utils'
 
+/** Class builder behind `Button`, for links and triggers drawn as buttons */
 export const buttonVariants = cva(
     'tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:whitespace-nowrap tw:rounded-md tw:border-0 tw:text-sm tw:font-medium tw:transition-colors tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-ring tw:disabled:pointer-events-none tw:disabled:opacity-50',
     {
@@ -34,6 +35,7 @@ export const buttonVariants = cva(
     },
 )
 
+/** Props of `Button` */
 export type ButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants> & {
     class?: string
 }

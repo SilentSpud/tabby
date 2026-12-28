@@ -1,3 +1,5 @@
+//! DRF's error response shapes, and the mapping from [`tabby_core::CoreError`].
+
 use std::collections::BTreeMap;
 
 use axum::Json;
@@ -17,18 +19,22 @@ pub enum ApiError {
 }
 
 impl ApiError {
+    /// 403 with DRF's "credentials were not provided" detail, not 401.
     pub fn not_authenticated() -> Self {
         ApiError::Detail(StatusCode::FORBIDDEN, "Authentication credentials were not provided.".into())
     }
 
+    /// 404 with DRF's "Not found." detail.
     pub fn not_found() -> Self {
         ApiError::Detail(StatusCode::NOT_FOUND, "Not found.".into())
     }
 
+    /// 403 with `detail`.
     pub fn forbidden(detail: impl Into<String>) -> Self {
         ApiError::Detail(StatusCode::FORBIDDEN, detail.into())
     }
 
+    /// 400 with `detail`.
     pub fn bad_request(detail: impl Into<String>) -> Self {
         ApiError::Detail(StatusCode::BAD_REQUEST, detail.into())
     }
@@ -77,4 +83,5 @@ impl IntoResponse for ApiError {
     }
 }
 
+/// Result of an API handler.
 pub type ApiResult<T> = Result<T, ApiError>;

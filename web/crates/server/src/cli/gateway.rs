@@ -6,6 +6,7 @@ use anyhow::{Context, bail};
 use clap::Args;
 use tabby_core::gateways::server::{GatewayServer, Targets, bind, tls_acceptor};
 
+/// Options of `tabby gateway serve`.
 #[derive(Args)]
 pub struct ServeArgs {
     /// Address to listen on
@@ -48,6 +49,7 @@ pub struct ServeArgs {
     pub block: Vec<String>,
 }
 
+/// Runs the gateway until a shutdown signal; `token` is `TABBY_AUTH_TOKEN`.
 pub async fn serve(args: Box<ServeArgs>, token: Option<String>) -> anyhow::Result<()> {
     if args.token_auth && token.is_none() {
         bail!("--token-auth needs TABBY_AUTH_TOKEN");

@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from './utils'
 
+/** Class builder behind `Alert` */
 export const alertVariants = cva(
     'tw:relative tw:flex tw:items-center tw:gap-3 tw:w-full tw:rounded-lg tw:border tw:border-solid tw:px-4 tw:py-3 tw:mb-3 tw:text-sm',
     {
@@ -18,6 +19,7 @@ export const alertVariants = cva(
     },
 )
 
+/** Props of `Alert` */
 export type AlertProps = JSX.HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants> & { class?: string }
 
 /** SolidUI's Alert */

@@ -22,8 +22,11 @@ use crate::origin::client_ip;
 use crate::session::Session;
 use crate::web;
 
+/// Route of the username and password login.
 pub const PATH: &str = "/api/1/auth/local/login";
+/// The one answer to a wrong username or password, so it doesn't reveal which accounts exist.
 pub const INVALID: &str = "Invalid username or password.";
+/// Answer while the account or address is locked out.
 pub const LOCKED: &str = "Too many failed logins. Try again later.";
 
 /// No `Debug`: nothing should ever print the password.
@@ -102,6 +105,7 @@ async fn login(
     res
 }
 
+/// `POST` [`PATH`], which 404s unless `LOCAL_LOGIN` is on.
 pub fn routes() -> Router<AppState> {
     Router::new().route(PATH, post(login))
 }

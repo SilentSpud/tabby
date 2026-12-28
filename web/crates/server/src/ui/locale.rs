@@ -4,6 +4,7 @@ use http::{HeaderMap, header};
 
 /// Set by the language picker; wins over `Accept-Language`.
 pub const COOKIE: &str = "tabby-lang";
+/// Locale used when the browser asks for none we have.
 pub const DEFAULT: &str = "en-US";
 
 /// The desktop app's locale codes; `webapp/src/page/languages.json` has their names. For a bare language tag, the

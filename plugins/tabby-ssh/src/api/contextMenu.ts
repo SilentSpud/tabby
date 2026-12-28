@@ -16,5 +16,6 @@ declare module 'tabby-core' {
 export abstract class SFTPContextMenuItemProvider {
     weight = 0
 
+    /** Return the items to add to the menu of `item`; called each time an SFTP item menu is built. */
     abstract getItems (item: SFTPFile, panel: SFTPPanelComponent): Promise<MenuItemOptions[]>
 }

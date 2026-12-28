@@ -38,9 +38,13 @@ mod tls;
 #[cfg(test)]
 mod tests;
 
+/// Frame kind: a binary message.
 pub const KIND_BINARY: u8 = 0;
+/// Frame kind: a text message.
 pub const KIND_TEXT: u8 = 1;
+/// Frame kind: a close frame.
 pub const KIND_CLOSE: u8 = 2;
+/// Frame kind: a connection failure, socket to frontend only.
 pub const KIND_ERROR: u8 = 3;
 
 /// Largest frame the frontend may send; a WebSocket message is never near this in a terminal.
@@ -62,10 +66,12 @@ const RESERVED_HEADERS: &[&str] = &[
     "sec-websocket-protocol",
 ];
 
+/// The crate's Tauri commands, for the app's router.
 pub fn command_set<R: Runtime>() -> tabby_stream::CommandSet<R> {
     tabby_stream::command_set!(crate::commands; ws_connect)
 }
 
+/// Failures of `ws_connect`; reaches the frontend with [`WsError::kind`] as its code.
 #[derive(Debug, thiserror::Error)]
 pub enum WsError {
     #[error("{0}")]
@@ -81,6 +87,7 @@ pub enum WsError {
 }
 
 impl WsError {
+    /// Stable error code the frontend can match on, unlike the message.
     pub fn kind(&self) -> &str {
         match self {
             WsError::InvalidArgs(_) => "invalidArgument",
@@ -94,6 +101,7 @@ impl WsError {
 
 tabby_stream::impl_ipc_error_serialize!(WsError);
 
+/// What to connect to and how.
 #[derive(Debug, Default, Clone)]
 pub struct ConnectOptions {
     pub url: String,
@@ -105,6 +113,7 @@ pub struct ConnectOptions {
     pub ping_interval: Option<Duration>,
 }
 
+/// Result of `ws_connect`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Connected {
@@ -211,6 +220,7 @@ where
     }
 }
 
+/// Writes one `[kind][length u32 BE][payload]` frame.
 pub async fn write_frame<W: AsyncWrite + Unpin>(
     out: &mut W,
     kind: u8,

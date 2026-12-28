@@ -23,6 +23,7 @@ export type ConfigSyncTargetType = 'tabby-web'|'webdav'
 /** Saves within this of each other go up as one */
 const UPLOAD_DEBOUNCE_MS = 1000
 
+/** Keeps the config in sync with a Tabby Web or WebDAV server */
 @Injectable({ providedIn: 'root' })
 export class ConfigSyncService {
     /** Data kept outside config.yaml that syncs with it */
@@ -104,10 +105,12 @@ export class ConfigSyncService {
         return this.targets[this.getTarget()]
     }
 
+    /** The kind of server chosen in the config */
     getTarget (): ConfigSyncTargetType {
         return this.config.store.configSync.target === 'webdav' ? 'webdav' : 'tabby-web'
     }
 
+    /** Switches the kind of server and deselects the synced config */
     async setTarget (target: ConfigSyncTargetType): Promise<void> {
         this.config.store.configSync.target = target
         await this.forgetConfig()
@@ -171,10 +174,12 @@ export class ConfigSyncService {
         }, UPLOAD_DEBOUNCE_MS)
     }
 
+    /** False in Tabby Web, true elsewhere */
     isAvailable (): boolean {
         return this.hostApp.platform !== Platform.Web
     }
 
+    /** Whether a server, a token and a config to sync with are all set */
     isEnabled (): boolean {
         return this.isAvailable() &&
             !!this.api.location() &&
@@ -182,6 +187,7 @@ export class ConfigSyncService {
             !!this.config.store.configSync.configID
     }
 
+    /** The sync token or WebDAV password of the current server */
     getToken (): string|null {
         return this.api.getToken()
     }
@@ -202,10 +208,12 @@ export class ConfigSyncService {
         return this.configDir
     }
 
+    /** The configs stored on the server */
     async getConfigs (): Promise<Config[]> {
         return this.api.getConfigs()
     }
 
+    /** Fetches one config, content included */
     async getConfig (id: ConfigID): Promise<Config> {
         return this.api.getConfig(id)
     }
@@ -220,18 +228,22 @@ export class ConfigSyncService {
         return this.api.updateSettings(id, changes)
     }
 
+    /** Rejects when the server can't be used with the current token or password */
     async getUser (): Promise<any> {
         return this.api.getUser()
     }
 
+    /** Creates a new config on the server */
     async createNewConfig (name: string): Promise<Config> {
         return this.api.createNewConfig(name)
     }
 
+    /** Deletes a config from the server; `delete()` does the same and logs it */
     async deleteConfig (id: ConfigID): Promise<any> {
         return this.api.deleteConfig(id)
     }
 
+    /** Selects the config to sync with and saves the choice; nothing is transferred yet */
     setConfig (config: Config): void {
         this.config.store.configSync.configID = config.id
         // Its base is cleared below, in order with the syncs that follow
@@ -250,6 +262,7 @@ export class ConfigSyncService {
         return this.enqueue(() => this.doUpload())
     }
 
+    /** Applies the synced config locally, merging local changes where it can; no-op unless sync is enabled */
     async download (): Promise<void> {
         return this.enqueue(() => this.doDownload())
     }
@@ -573,6 +586,7 @@ export class ConfigSyncService {
         }
     }
 
+    /** `deleteConfig()` with the outcome logged */
     async delete (config: Config): Promise<void> {
         try {
             await this.deleteConfig(config.id)

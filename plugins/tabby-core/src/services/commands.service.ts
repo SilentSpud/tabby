@@ -9,6 +9,7 @@ const UNCLAIMED_HOTKEY_RECHECK_INTERVAL = 1000
 /** `CommandPaletteService`, by a token: importing it here would be a cycle, since it lists this service's commands */
 export const COMMAND_PALETTE = new InjectionToken<{ show (): Promise<void> }>('CommandPaletteService')
 
+/** Collects commands from all providers and legacy buttons and menu items, and runs them. */
 @Injectable({ providedIn: 'root' })
 export class CommandService {
     private lastCommand = Promise.resolve()
@@ -30,6 +31,7 @@ export class CommandService {
         })
     }
 
+    /** The commands that apply in `context`, without blacklisted ones, sorted by weight. Runs are serialized. */
     async getCommands (context: CommandContext): Promise<Command[]> {
         let buttons: ToolbarButton[] = []
         this.config.enabledServices(this.toolbarButtonProviders).forEach(provider => {
@@ -93,6 +95,7 @@ export class CommandService {
             })
     }
 
+    /** Merges the commands of several contexts; for a repeated `id` the later context wins. */
     async getCommandsWithContexts (context: CommandContext[]): Promise<Command[]> {
         let commands: Command[] = []
 
@@ -108,6 +111,7 @@ export class CommandService {
         return commands
     }
 
+    /** Runs the command with this `id` in `context`, if there is one. */
     async run (id: string, context: CommandContext): Promise<void> {
         const commands = await this.getCommands(context)
         const command = commands.find(x => x.id === id)

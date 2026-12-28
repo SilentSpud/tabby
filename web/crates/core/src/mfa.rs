@@ -22,17 +22,20 @@ use crate::config::Settings;
 use crate::entities::user;
 use crate::{CoreError, CoreResult, mail, util};
 
+/// The two-step login tables.
 pub mod entity {
+    /// `tabby_mfa`: one row per user.
     pub mod settings {
         use chrono::{DateTime, Utc};
         use sea_orm::entity::prelude::*;
 
+        /// A user's second-step secrets and failure count.
         #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
         #[sea_orm(table_name = "tabby_mfa")]
         pub struct Model {
             #[sea_orm(primary_key, auto_increment = false)]
             pub user_id: i64,
-            /// Sealed (see [`super::super::seal`]); set once enrolment is confirmed.
+            /// Sealed (see `seal`); set once enrolment is confirmed.
             #[sea_orm(column_type = "Text", nullable)]
             pub totp_secret: Option<String>,
             /// Sealed; shown to the user, waiting for its first code.
@@ -47,36 +50,44 @@ pub mod entity {
             pub updated_at: DateTime<Utc>,
         }
 
+        /// No relations.
         #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
         pub enum Relation {}
 
         impl ActiveModelBehavior for ActiveModel {}
     }
 
+    /// `tabby_mfa_recovery`: recovery codes.
     pub mod recovery {
         use chrono::{DateTime, Utc};
         use sea_orm::entity::prelude::*;
 
+        /// One recovery code.
         #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
         #[sea_orm(table_name = "tabby_mfa_recovery")]
         pub struct Model {
             #[sea_orm(primary_key)]
             pub id: i64,
             pub user_id: i64,
+            /// Never the code itself.
             pub code_hash: String,
+            /// Set once spent.
             pub used_at: Option<DateTime<Utc>>,
         }
 
+        /// No relations.
         #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
         pub enum Relation {}
 
         impl ActiveModelBehavior for ActiveModel {}
     }
 
+    /// `tabby_mfa_code`: emailed codes.
     pub mod code {
         use chrono::{DateTime, Utc};
         use sea_orm::entity::prelude::*;
 
+        /// The outstanding emailed code of a user, per purpose.
         #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
         #[sea_orm(table_name = "tabby_mfa_code")]
         pub struct Model {
@@ -89,6 +100,7 @@ pub mod entity {
             pub attempts: i32,
         }
 
+        /// No relations.
         #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
         pub enum Relation {}
 
@@ -100,6 +112,7 @@ use entity::{code, recovery, settings as mfa};
 
 /// What authenticator apps list the account under.
 pub const ISSUER: &str = "Tabby";
+/// Recovery codes issued at a time.
 pub const RECOVERY_COUNT: usize = 10;
 /// 160 bits, RFC 4226's recommendation.
 const SECRET_BYTES: usize = 20;
@@ -107,6 +120,7 @@ const SECRET_BYTES: usize = 20;
 pub const CODE_TTL: i64 = 600;
 /// Seconds before another code may be sent, so the form can't be used to flood a mailbox.
 pub const CODE_RESEND: i64 = 60;
+/// Wrong entries after which an emailed code is dead.
 pub const CODE_TRIES: i32 = 5;
 /// Wrong codes allowed before waits start: 30 s, doubling to an hour. Six digits need ~500k guesses.
 const FREE_FAILURES: i32 = 5;
@@ -114,19 +128,23 @@ const MAX_WAIT: i64 = 3600;
 /// No 0/o, 1/l/i: recovery codes get typed from paper.
 const RECOVERY_ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
 
+/// Which second steps a user has on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     pub totp: bool,
     pub email: bool,
+    /// Unused recovery codes.
     pub recovery_left: u64,
 }
 
 impl Status {
+    /// Whether logging in asks for a code.
     pub fn enabled(&self) -> bool {
         self.totp || self.email
     }
 }
 
+/// The kind of code being entered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Method {
@@ -163,6 +181,7 @@ pub struct TotpSetup {
     pub qr_svg: String,
 }
 
+/// Reads `user_id`'s two-step state.
 pub async fn status(db: &impl ConnectionTrait, user_id: i64) -> CoreResult<Status> {
     let row = mfa::Entity::find_by_id(user_id).one(db).await?;
     let recovery_left = recovery::Entity::find()
@@ -299,6 +318,7 @@ pub async fn confirm_totp(
     Ok(codes)
 }
 
+/// Removes the authenticator, pending or confirmed; drops every two-step row if nothing is left on.
 pub async fn disable_totp(db: &DatabaseConnection, user_id: i64) -> CoreResult<()> {
     let txn = db.begin().await?;
     mfa::Entity::update_many()
@@ -407,6 +427,7 @@ pub async fn begin_email(db: &impl ConnectionTrait, settings: &Settings, user: &
     mail_code(settings, user, &code, "Enter it in Tabby's settings to turn on email codes.").await
 }
 
+/// Turns email codes on if `given` matches the enrolment code; returns recovery codes if any were issued.
 pub async fn confirm_email(
     db: &DatabaseConnection,
     settings: &Settings,
@@ -449,6 +470,7 @@ pub async fn confirm_email(
     Ok(codes)
 }
 
+/// Turns email codes off; drops every two-step row if nothing is left on.
 pub async fn disable_email(db: &DatabaseConnection, user_id: i64) -> CoreResult<()> {
     let txn = db.begin().await?;
     mfa::Entity::update_many()

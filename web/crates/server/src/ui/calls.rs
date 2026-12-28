@@ -13,6 +13,7 @@ use super::backend::{Backend, BackendError, Viewer};
 use super::types::*;
 
 impl BackendError {
+    /// `status` as a [`StatusCode`]; 500 if it isn't a valid one.
     pub fn status(&self) -> StatusCode {
         StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
     }

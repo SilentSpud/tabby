@@ -2,6 +2,7 @@ import { createSignal, For, Show, onSettled } from 'solid-js'
 import { BackendError, type VaultBiometricMethod } from '../api/backend'
 import { Alert, Button, Dropdown, ModalBody, PasswordInput, autofocus, buttonVariants, useActiveModal, useTranslate } from '../ui'
 
+/** What `UnlockVaultModal` closes with when the user unlocks */
 export interface UnlockVaultResult {
     /** Empty when `biometric` is set */
     passphrase: string
@@ -42,7 +43,7 @@ function storedRememberFor (): number {
     return isNaN(parsed) ? 1 : parsed
 }
 
-/** Solid port of UnlockVaultModalComponent: closes with [[UnlockVaultResult]] or `null` */
+/** Solid port of UnlockVaultModalComponent: closes with {@link UnlockVaultResult} or `null` */
 export function UnlockVaultModal (props: UnlockVaultProps) {
     const modal = useActiveModal<UnlockVaultResult | null>()
     const t = useTranslate()

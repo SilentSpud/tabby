@@ -11,6 +11,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use crate::entities::user;
 use crate::{CoreError, CoreResult};
 
+/// Shortest password accepted, in characters.
 pub const MIN_LENGTH: usize = 12;
 /// Bytes. Hashing cost grows with the input, and nobody types more.
 pub const MAX_LENGTH: usize = 1024;
@@ -22,6 +23,7 @@ static DUMMY: LazyLock<String> = LazyLock::new(|| hash("dummy password for unkno
 /// argon2 verifications run, for the tests that check unknown users take the same path.
 static VERIFICATIONS: AtomicU64 = AtomicU64::new(0);
 
+/// Argon2 verifications this process has run, so tests can see that every login attempt costs one.
 pub fn verifications() -> u64 {
     VERIFICATIONS.load(Ordering::Relaxed)
 }
@@ -46,6 +48,7 @@ pub fn hash(password: &str) -> CoreResult<String> {
         .map_err(|e| CoreError::Other(anyhow::anyhow!("hashing a password: {e}")))
 }
 
+/// Whether `stored` is a password hash that can be logged in with.
 pub fn is_usable(stored: &str) -> bool {
     stored.starts_with(PREFIX)
 }
@@ -68,7 +71,7 @@ pub async fn find_for_login(db: &impl ConnectionTrait, username: &str) -> CoreRe
 }
 
 /// Checks `password` for `username` with a constant amount of hashing: unknown, inactive and password-less
-/// accounts verify against [`DUMMY`]. Runs the hash on a blocking thread.
+/// accounts verify against `DUMMY`. Runs the hash on a blocking thread.
 pub async fn authenticate(
     db: &impl ConnectionTrait,
     username: &str,

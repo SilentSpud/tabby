@@ -50,6 +50,7 @@ export const VAULT_KDF_DEFAULTS: Readonly<Omit<Argon2idParams, 'salt'>> = Object
  */
 const ARGON2_LIMITS = { memory: 1024 * 1024, iterations: 64, parallelism: 16 }
 
+/** The old encrypted format, only read. */
 export interface StoredVaultV1 {
     version: 1
     /** base64 */
@@ -60,6 +61,7 @@ export interface StoredVaultV1 {
     iv: string
 }
 
+/** The current encrypted format, as kept in the config. */
 export interface StoredVaultV2 {
     version: 2
     kdf: Argon2idParams
@@ -70,10 +72,12 @@ export interface StoredVaultV2 {
     contents: string
 }
 
+/** An encrypted vault in either format. */
 export type StoredVault = StoredVaultV1 | StoredVaultV2
 
 export const VAULT_FORMAT_VERSION = 2
 
+/** One secret; `type` and `key` identify it. */
 export interface VaultSecret {
     type: string
     key: VaultSecretKey
@@ -87,6 +91,7 @@ export interface VaultSecret {
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an open shape: each secret type defines its own key fields
 export interface VaultSecretKey { }
 
+/** The decrypted vault: its secrets, and the config when the whole config is encrypted. */
 export interface Vault {
     config: any
     secrets: VaultSecret[]

@@ -5,10 +5,14 @@ import { SessionMiddleware } from '../api/middleware'
 import { hexdump } from './hexdump'
 import { LineEditor } from './lineEditor'
 
+/** How typed input is handled: null sends keys as they come, `local-echo` also shows them, `readline` edits a line before sending, `readline-hex` takes the line as hex bytes. */
 export type InputMode = null | 'local-echo' | 'readline' | 'readline-hex'
+/** How output is shown: as received (null) or as a hex dump. */
 export type OutputMode = null | 'hex'
+/** Line ending rewrite: null leaves them alone, `strip`, `cr`, `lf` and `crlf` replace every ending, `implicit_cr` and `implicit_lf` complete a lone LF or CR. */
 export type NewlineMode = null | 'strip' | 'cr' | 'lf' | 'crlf' | 'implicit_cr' | 'implicit_lf'
 
+/** Settings of {@link TerminalStreamProcessor}; "input" is terminal to session, "output" session to terminal. */
 export interface StreamProcessingOptions {
     inputMode: InputMode
     inputNewlines: NewlineMode
@@ -16,6 +20,7 @@ export interface StreamProcessingOptions {
     outputNewlines: NewlineMode
 }
 
+/** Middleware for raw connections (serial, telnet): local echo, line editing, hex mode and newline conversion in both directions. */
 export class TerminalStreamProcessor extends SessionMiddleware {
     forceEcho = false
     /** The other side echoes the input itself, or hides it: nothing typed is shown locally */
@@ -35,6 +40,7 @@ export class TerminalStreamProcessor extends SessionMiddleware {
         })
     }
 
+    /** Creates the line editor and lets the input prompt appear once output settles. Sessions call this after connecting. */
     start (): void {
         this.inputReadline = new LineEditor(
             this.options.inputMode === 'readline-hex' ? 'hex> ' : '> ',
@@ -78,6 +84,7 @@ export class TerminalStreamProcessor extends SessionMiddleware {
         }
     }
 
+    /** Converts output newlines, and renders a hex dump in hex mode, on the way to the terminal. */
     feedFromSession (data: Uint8Array): void {
         this.clearInputPrompt()
 
@@ -104,6 +111,7 @@ export class TerminalStreamProcessor extends SessionMiddleware {
         }
     }
 
+    /** Echoes, line-edits or converts input on the way to the session, depending on the input mode and the remote side's mode. */
     feedFromTerminal (data: Uint8Array): void {
         if (this.options.inputMode === 'local-echo' && !this.remoteEcho || this.forceEcho) {
             this.outputToTerminal.next(this.replaceNewlines(data, 'crlf'))
@@ -119,12 +127,14 @@ export class TerminalStreamProcessor extends SessionMiddleware {
         }
     }
 
+    /** Redraws the input prompt after the terminal changed size. */
     resize (): void {
         if (this.options.inputMode?.startsWith('readline') && this.inputPromptVisible) {
             this.inputReadline?.refresh()
         }
     }
 
+    /** Discards the line editor and closes the stage. */
     close (): void {
         this.inputReadline = null
         super.close()

@@ -1,4 +1,6 @@
 //! Schema migrations. Never edit one that has shipped: add a new file.
+// Inlined, sea-orm would be 120 MB of the docs site
+#[doc(no_inline)]
 pub use sea_orm_migration::prelude::*;
 
 mod m0001_adopt_django_schema;
@@ -13,6 +15,7 @@ mod m0009_mfa;
 mod m0010_exact_logins;
 mod m0011_shared_profiles;
 
+/// Every schema migration, oldest first.
 pub struct Migrator;
 
 #[async_trait::async_trait]

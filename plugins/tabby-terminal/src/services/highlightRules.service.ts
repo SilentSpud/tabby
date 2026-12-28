@@ -108,6 +108,7 @@ export class HighlightRulesService {
         })
     }
 
+    /** Writes the rules to where they are stored: the rules file, or the config where there is no filesystem. */
     async save (): Promise<void> {
         await this.ready
         if (this.mode === 'config') {

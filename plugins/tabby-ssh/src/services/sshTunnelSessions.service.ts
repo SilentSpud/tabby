@@ -5,9 +5,10 @@ import { SSHSession } from '../session/ssh'
 import { KeyboardInteractiveAuthModal, KeyboardInteractiveAuthModalProps } from '../components/keyboardInteractiveAuthModal.component'
 import { SSHMultiplexerService } from './sshMultiplexer.service'
 
+/** Stage of a tunnels-only connection; an ended one is removed from the list. */
 export type SSHTunnelSessionState = 'connecting'|'connected'
 
-/** A tunnels-only connection ([[SSHProfileOptions.proxyOnly]]): no shell and no tab */
+/** A tunnels-only connection ({@link SSHProfileOptions.proxyOnly}): no shell and no tab */
 export interface SSHTunnelSession {
     readonly profile: SSHProfile
     readonly state: SSHTunnelSessionState
@@ -35,6 +36,7 @@ export class SSHTunnelSessionsService {
     /** Fires when a connection starts, connects or ends */
     get changed$ (): Observable<void> { return this.changed }
 
+    /** The connecting and connected tunnel-only connections. */
     get sessions (): readonly SSHTunnelSession[] {
         return this.entries
     }
@@ -51,6 +53,7 @@ export class SSHTunnelSessionsService {
         this.changed.subscribe(() => reconnect.notifyRunningChanged())
     }
 
+    /** The tunnel-only connection of a profile, or null. */
     forProfile (profileId: string|undefined): SSHTunnelSession|null {
         return profileId ? this.entries.find(x => x.profile.id === profileId) ?? null : null
     }

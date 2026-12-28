@@ -6,8 +6,10 @@ import { cn } from './utils'
 
 /** SolidUI's Tree: a tree of items that expand and collapse, with one tab stop and arrow keys between items */
 export const Tree = TreePrimitive.Tree
+/** Props of `Tree` */
 export type TreeProps = ComponentProps<typeof TreePrimitive.Tree>
 
+/** Props of `TreeItem` */
 export type TreeItemProps = Omit<ComponentProps<typeof TreePrimitive.TreeItem>, 'class'> & { class?: string }
 
 /** An item; its children go in a TreeGroup, which makes it a branch */
@@ -15,6 +17,7 @@ export function TreeItem (props: TreeItemProps): JSX.Element {
     return <TreePrimitive.TreeItem {...props} class={cn('tw:outline-none', props.class)} />
 }
 
+/** Props of `TreeItemLabel` */
 export type TreeItemLabelProps = Omit<ComponentProps<typeof TreePrimitive.TreeItemLabel>, 'class' | 'children'> & {
     class?: string
     children?: JSX.Element
@@ -34,6 +37,7 @@ export function TreeItemLabel (props: TreeItemLabelProps): JSX.Element {
     />
 }
 
+/** Props of `TreeItemIndicator` */
 export type TreeItemIndicatorProps = Omit<ComponentProps<typeof TreePrimitive.TreeItemIndicator>, 'class' | 'children'> & {
     class?: string
     children?: JSX.Element
@@ -64,6 +68,7 @@ export function TreeItemIndicator (props: TreeItemIndicatorProps): JSX.Element {
     </TreePrimitive.TreeItemIndicator>
 }
 
+/** Props of `TreeGroup` */
 export type TreeGroupProps = Omit<ComponentProps<typeof TreePrimitive.TreeGroup>, 'class'> & { class?: string }
 
 /** A branch's children */

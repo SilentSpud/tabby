@@ -18,6 +18,7 @@ export interface BaseTabProcess {
     name: string
 }
 
+/** What `BaseTabComponent.getRecoveryToken` should put in the token. */
 export interface GetRecoveryTokenOptions {
     includeState: boolean
     /** Whether `includeState` also carries the terminal buffer; defaults to true */
@@ -39,7 +40,7 @@ export interface TabStatus {
 
 /**
  * Abstract base class for tabs: a plain class holding the tab's state and
- * logic. Its visual part is a Solid component named by the static [[view]]
+ * logic. Its visual part is a Solid component named by the static {@link view}
  * (see CONTRACTS.md, "Views and tabs").
  *
  * Header state (`title`, `customTitle`, `color`, `icon`, `pinned`,
@@ -92,6 +93,7 @@ export abstract class BaseTabComponent extends BaseComponent {
     set hasActivity (value: boolean) { this._hasActivity = value; this.state.bump() }
     private _hasActivity = false
 
+    /** Status reported by a program in the tab, or null. */
     get status (): TabStatus|null { this.state.track(); return this._status }
     set status (value: TabStatus|null) { this._status = value; this.state.bump() }
     private _status: TabStatus|null = null
@@ -110,6 +112,7 @@ export abstract class BaseTabComponent extends BaseComponent {
     set icon (value: string|null) { this._icon = value; this.state.bump() }
     private _icon: string|null = null
 
+    /** Pinned tabs are kept at the start of the tab bar. */
     get pinned (): boolean { this.state.track(); return this._pinned }
 
     set pinned (value: boolean) {
@@ -120,6 +123,7 @@ export abstract class BaseTabComponent extends BaseComponent {
 
     private _pinned = false
 
+    /** Whether this tab or any tab containing it is pinned. */
     get effectivelyPinned (): boolean {
         if (this.pinned) {
             return true
@@ -136,6 +140,7 @@ export abstract class BaseTabComponent extends BaseComponent {
         return false
     }
 
+    /** Whether the tab currently has focus. */
     get hasFocus (): boolean { this.state.track(); return this._hasFocus }
     set hasFocus (value: boolean) { this._hasFocus = value; this.state.bump() }
     private _hasFocus = false
@@ -168,14 +173,21 @@ export abstract class BaseTabComponent extends BaseComponent {
     private _destroyCalled = false
     private progressClearDelay: number|null = 5000
 
+    /** Emits when the tab gains focus. */
     get focused$ (): Observable<void> { return this.focused }
+    /** Emits when the tab loses focus. */
     get blurred$ (): Observable<void> { return this.blurred }
-    /* @hidden */
+    /** @hidden */
     get visibility$ (): Observable<boolean> { return this.visibility }
+    /** Emits the title whenever the displayed one changes. */
     get titleChange$ (): Observable<string> { return this.titleChange.pipe(distinctUntilChanged()) }
+    /** Emits the progress value on change, starting with the current one. */
     get progress$ (): Observable<TabProgress> { return this.progress.pipe(distinctUntilChanged()) }
+    /** Emits true when the activity marker appears and false when it is cleared, starting with the current state. */
     get activity$ (): Observable<boolean> { return this.activity }
+    /** Emits when the tab is destroyed, unless `destroy` was told to skip the event. */
     get destroyed$ (): Observable<void> { return this.destroyed }
+    /** Emits when the tab's saved state is out of date, so the tabs are saved again. */
     get recoveryStateChangedHint$ (): Observable<void> { return this.recoveryStateChangedHint }
 
     protected config: ConfigService
@@ -198,6 +210,7 @@ export abstract class BaseTabComponent extends BaseComponent {
         })
     }
 
+    /** Sets the dynamic title; `titleChange$` stays quiet while a custom title overrides it. */
     setTitle (title: string): void {
         this.title = title
         if (!this.customTitle) {
@@ -205,10 +218,12 @@ export abstract class BaseTabComponent extends BaseComponent {
         }
     }
 
+    /** The custom title if set, otherwise the dynamic one. */
     get displayTitle (): string {
         return this.customTitle ? this.customTitle : this.title
     }
 
+    /** Sets the user's title override; an empty string returns to the dynamic title. */
     setCustomTitle (title: string): void {
         const hadCustomTitle = !!this.customTitle
         this.customTitle = title
@@ -219,6 +234,7 @@ export abstract class BaseTabComponent extends BaseComponent {
         this.recoveryStateChangedHint.next()
     }
 
+    /** Sets `customTitleVisible` and saves the change. */
     setCustomTitleVisible (visible: boolean): void {
         this.customTitleVisible = visible
         this.recoveryStateChangedHint.next()
@@ -227,8 +243,8 @@ export abstract class BaseTabComponent extends BaseComponent {
     /**
      * Sets visual progressbar on the tab
      *
-     * @param  progress: percentage between 0 and 100, `'indeterminate'`, or `null` to remove
-     * @param  clearAfter: milliseconds without an update after which the progressbar is removed, `null` to keep it
+     * @param  progress percentage between 0 and 100, `'indeterminate'`, or `null` to remove
+     * @param  clearAfter milliseconds without an update after which the progressbar is removed, `null` to keep it
      */
     setProgress (progress: TabProgress, clearAfter: number|null = 5000): void {
         this.progressClearDelay = clearAfter
@@ -256,11 +272,11 @@ export abstract class BaseTabComponent extends BaseComponent {
     }
 
     /**
-     * Override this and implement a [[TabRecoveryProvider]] to enable recovery
+     * Override this and implement a {@link TabRecoveryProvider} to enable recovery
      * for your custom tab
      *
      * @return JSON serializable tab state representation
-     *         for your [[TabRecoveryProvider]] to parse
+     *         for your {@link TabRecoveryProvider} to parse
      */
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<RecoveryToken|null> { // eslint-disable-line @typescript-eslint/no-unused-vars
         return null
@@ -300,20 +316,22 @@ export abstract class BaseTabComponent extends BaseComponent {
         return true
     }
 
+    /** Notifies the tab that it gained focus. */
     emitFocused (): void {
         this.focused.next()
     }
 
+    /** Notifies the tab that it lost focus. */
     emitBlurred (): void {
         this.blurred.next()
     }
 
-    /* @hidden */
+    /** @hidden */
     emitVisibility (visibility: boolean): void {
         this.visibility.next(visibility)
     }
 
-    /** Current progress, reactive in Solid computations through [[progress$]] consumers */
+    /** Current progress, reactive in Solid computations through {@link progress$} consumers */
     get currentProgress (): TabProgress {
         return this.progress.value
     }
@@ -362,6 +380,7 @@ export abstract class BaseTabComponent extends BaseComponent {
         this.viewContainer = undefined
     }
 
+    /** The outermost tab containing this one, or null for a top-level tab. */
     get topmostParent (): BaseTabComponent|null {
         let parent = this.parent
         while (parent?.parent) {
@@ -391,7 +410,7 @@ export abstract class BaseTabComponent extends BaseComponent {
     }
 
     /**
-     * Called by [[TabsService]] once [[destroyed$]] fires: disposes the view.
+     * Called by {@link TabsService} once {@link destroyed$} fires: disposes the view.
      * Override to clean up, and call `super.onDestroy()`.
      */
     onDestroy (): void {

@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Alert, Button, ModalBody, ModalFooter, useActiveModal, useTranslate } from '../ui'
 
+/** Props of `SafeModeModal` */
 export interface SafeModeModalProps {
     /** Why third-party plugins were disabled (`BootstrapData.safeModeReason` / `globalThis.safeModeReason`) */
     error: unknown

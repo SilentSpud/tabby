@@ -3,10 +3,12 @@ import { Injectable, Injector } from '../di'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { TabRecoveryService } from './tabRecovery.service'
 
+/** A tab class; its constructor arguments are resolved by dependency injection. */
 export interface TabComponentType<T extends BaseTabComponent> {
     new (...args: any[]): T
 }
 
+/** What is needed to create a tab: its class and the properties to set on it. */
 export interface NewTabParameters<T extends BaseTabComponent> {
     /**
      * Tab class to be instantiated
@@ -19,6 +21,7 @@ export interface NewTabParameters<T extends BaseTabComponent> {
     inputs?: Record<string, any>
 }
 
+/** Creates tab instances without adding them to the window; use {@link AppService} to show them. */
 @Injectable({ providedIn: 'root' })
 export class TabsService {
     /** @hidden */

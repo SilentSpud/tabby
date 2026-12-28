@@ -1,6 +1,6 @@
 /**
  * A minimal readline-style line editor for the `readline` input modes of
- * [[TerminalStreamProcessor]], replacing Node's `readline` module.
+ * {@link TerminalStreamProcessor}, replacing Node's `readline` module.
  *
  * Supports: insertion at the cursor, Backspace, Delete, Left/Right, Home/End (also Ctrl-A/Ctrl-E),
  * Up/Down history, Ctrl-U (kill to start), Ctrl-K (kill to end), Ctrl-W (kill word back),

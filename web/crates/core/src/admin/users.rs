@@ -1,3 +1,5 @@
+//! User administration: listing, editing and deleting accounts, their links and configs.
+
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
@@ -14,6 +16,7 @@ use crate::audit::{self, Actor};
 use crate::entities::{config, social_auth, user};
 use crate::{CoreError, CoreResult, roles, util};
 
+/// A user as listed in the admin zone.
 #[derive(Clone, Debug, Serialize)]
 pub struct UserSummary {
     pub id: i64,
@@ -27,11 +30,13 @@ pub struct UserSummary {
     pub force_pro: bool,
     pub last_login: Option<DateTime<Utc>>,
     pub date_joined: DateTime<Utc>,
+    /// How many configs the user has.
     pub configs: u64,
     /// Providers the user has linked, sorted.
     pub providers: Vec<String>,
 }
 
+/// A linked provider account, without its `extra_data`.
 #[derive(Clone, Debug, Serialize)]
 pub struct SocialLink {
     pub id: i32,
@@ -53,6 +58,7 @@ pub struct ConfigInfo {
     pub active: bool,
 }
 
+/// Everything the admin zone shows about one user; no secrets or config content.
 #[derive(Clone, Debug, Serialize)]
 pub struct UserDetail {
     #[serde(flatten)]
@@ -73,6 +79,7 @@ pub struct UserDetail {
     pub mfa: crate::mfa::Status,
 }
 
+/// Narrows [`list_users`]; the default matches everyone.
 #[derive(Clone, Debug, Default)]
 pub struct UserFilter {
     /// Case-insensitive substring of username, email, first or last name.
@@ -155,6 +162,7 @@ pub(super) async fn summaries<C: ConnectionTrait>(db: &C, users: Vec<user::Model
         .collect())
 }
 
+/// One page of users, by id.
 pub async fn list_users<C: ConnectionTrait>(
     db: &C,
     filter: &UserFilter,
@@ -195,6 +203,7 @@ pub(super) async fn load<C: ConnectionTrait>(db: &C, id: i64) -> CoreResult<user
     user::Entity::find_by_id(id).one(db).await?.ok_or(CoreError::NotFound)
 }
 
+/// [`CoreError::NotFound`] if there is no user `id`.
 pub async fn get_user<C: ConnectionTrait>(db: &C, id: i64) -> CoreResult<UserDetail> {
     let u = load(db, id).await?;
     let social = list_social(db, id).await?;
@@ -217,6 +226,7 @@ pub async fn get_user<C: ConnectionTrait>(db: &C, id: i64) -> CoreResult<UserDet
     })
 }
 
+/// The user's provider links, oldest id first.
 pub async fn list_social<C: ConnectionTrait>(db: &C, user_id: i64) -> CoreResult<Vec<SocialLink>> {
     Ok(social_auth::Entity::find()
         .filter(social_auth::Column::UserId.eq(user_id))
@@ -228,6 +238,7 @@ pub async fn list_social<C: ConnectionTrait>(db: &C, user_id: i64) -> CoreResult
         .collect())
 }
 
+/// Metadata of the user's configs, by id; [`CoreError::NotFound`] if there is no such user.
 pub async fn list_configs<C: ConnectionTrait>(db: &C, user_id: i64) -> CoreResult<Vec<ConfigInfo>> {
     let active = load(db, user_id).await?.active_config_id;
     Ok(config::Entity::find()
@@ -265,6 +276,7 @@ pub(super) fn guard_target(actor: &Actor, target: &user::Model) -> CoreResult<()
     if privileged && actor.id != Some(target.id) { actor.require_superuser() } else { Ok(()) }
 }
 
+/// Applies `patch` and audits it. Staff and superuser changes need a superuser, and nobody demotes themselves.
 pub async fn update_user(db: &DatabaseConnection, actor: &Actor, id: i64, patch: UserPatch) -> CoreResult<UserSummary> {
     check_text("custom_connection_gateway", patch.custom_connection_gateway.as_ref().unwrap_or(&None))?;
     check_text("custom_connection_gateway_token", patch.custom_connection_gateway_token.as_ref().unwrap_or(&None))?;
@@ -436,6 +448,7 @@ pub async fn unlink_social(
     Ok(())
 }
 
+/// Deletes anyone's config, clearing it as active; staff accounts' configs need a superuser. Audited.
 pub async fn delete_config(db: &DatabaseConnection, actor: &Actor, config_id: i64) -> CoreResult<()> {
     let txn = db.begin().await?;
     let c = config::Entity::find_by_id(config_id).one(&txn).await?.ok_or(CoreError::NotFound)?;

@@ -22,6 +22,7 @@ pub struct PackedFile {
     pub sha256: &'static str,
 }
 
+/// A pinned nuget package: where to get it and what must come out of it.
 #[derive(Debug, Clone, Copy)]
 pub struct Package {
     pub version: &'static str,
@@ -72,6 +73,7 @@ pub const PINNED: Package = Package {
     ],
 };
 
+/// File name of the library in an install directory.
 pub const DLL: &str = "conpty.dll";
 /// conpty.dll starts the OpenConsole.exe next to it.
 pub const HOST: &str = "OpenConsole.exe";
@@ -94,6 +96,7 @@ pub fn current_arch() -> Option<&'static str> {
 }
 
 impl Package {
+    /// The files to install for `arch`, or `None` if the package has none.
     pub fn files_for(&self, arch: &str) -> Option<&'static [PackedFile; 2]> {
         self.files.iter().find(|(a, _)| *a == arch).map(|(_, f)| f)
     }
@@ -116,6 +119,7 @@ fn partial_of(dir: &Path) -> PathBuf {
     dir.with_file_name(name)
 }
 
+/// Lowercase hex SHA-256.
 pub fn sha256_hex(data: impl AsRef<[u8]>) -> String {
     hex(&Sha256::digest(data))
 }
@@ -301,6 +305,7 @@ pub struct Status {
     pub source: String,
 }
 
+/// What is installed under `base`. Blocking: hashes the installed files.
 pub fn status(base: &Path, package: &Package) -> Status {
     let arch = current_arch().filter(|_| cfg!(windows));
     let dir = arch.and_then(|a| Some((package.install_dir(base, a), package.files_for(a)?)));
@@ -397,6 +402,7 @@ pub struct Removed {
     pub pending_restart: bool,
 }
 
+/// Deletes every installed version. Files in use are left to the next start (`pending_restart`).
 pub fn remove(base: &Path) -> Result<Removed> {
     let root = root(base);
     if remove_path(&root).is_ok() {
@@ -469,6 +475,7 @@ pub fn process_is_elevated() -> bool {
     })
 }
 
+/// Always `false` off Windows.
 #[cfg(not(windows))]
 pub fn process_is_elevated() -> bool {
     false

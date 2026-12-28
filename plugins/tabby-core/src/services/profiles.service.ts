@@ -28,7 +28,7 @@ const QUICK_CONNECT_ERRORS: Record<QuickConnectTargetError, string> = {
     user: _('This is not a valid user name'),
 }
 
-/** Where a quick connect query goes: [[ProfilesService.routeQuickConnect]] */
+/** Where a quick connect query goes: {@link ProfilesService.routeQuickConnect} */
 export interface QuickConnectRoute {
     provider: QuickConnectProfileProvider<any>
     profile: PartialProfile<Profile>
@@ -39,9 +39,11 @@ export interface QuickConnectOffer {
     provider: QuickConnectProfileProvider<any>
     /** The `defaultQuickConnectProvider` setting's pick */
     isDefault: boolean
+    /** Parses `query`, preferring this provider; see {@link ProfilesService.routeQuickConnect}. */
     route: (query: string) => QuickConnectRoute|null
 }
 
+/** Reads and writes profiles and profile groups, and opens them in tabs. */
 @Injectable({ providedIn: 'root' })
 export class ProfilesService {
     private profileDefaults = {
@@ -106,15 +108,18 @@ export class ProfilesService {
     * Methods used to interact with ProfileProvider
     */
 
+    /** All registered profile providers. */
     getProviders (): ProfileProvider<Profile>[] {
         return [...this.profileProviders]
     }
 
+    /** The provider handling `profile.type`, or null if none does (its plugin may be missing). */
     providerForProfile <T extends Profile> (profile: PartialProfile<T>): ProfileProvider<T>|null {
         const provider = this.profileProviders.find(x => x.id === profile.type) ?? null
         return provider as unknown as ProfileProvider<T>|null
     }
 
+    /** The provider's one-line description of the profile. */
     getDescription <P extends Profile> (profile: PartialProfile<P>): string|null {
         const fullProfile = this.getConfigProxyForProfile(profile)
         if (this.isQuickConnectProfile(fullProfile)) {
@@ -127,7 +132,7 @@ export class ProfilesService {
     * Methods used to interact with Profile
     */
 
-    /*
+    /**
     * Return ConfigProxy for a given Profile
     * arg: skipUserDefaults -> do not merge global provider defaults in ConfigProxy
     * arg: skipGroupDefaults -> do not merge parent group provider defaults in ConfigProxy
@@ -137,12 +142,12 @@ export class ProfilesService {
         return new ConfigProxy(profile, defaults) as any
     }
 
-    /*
+    /**
     * Re-resolve a long-lived profile against the current config, so it picks up config
     * changes made since it was created (e.g. a tab reconnecting after the profile was edited).
     *
     * When a profile with the same id is still stored, a NEW ConfigProxy is built over the
-    * stored object: refreshing the defaults alone is not enough, because [[writeProfile]]
+    * stored object: refreshing the defaults alone is not enough, because {@link writeProfile}
     * replaces nested objects such as `options` wholesale and the old proxy would keep
     * reading the stale ones. Otherwise only the provider/group defaults are re-resolved
     * into the given proxy. Always use the return value. Pass the same options the proxy
@@ -268,6 +273,7 @@ export class ProfilesService {
         this.config.store.profiles = this.config.store.profiles.filter(x => !filter(x))
     }
 
+    /** Opens the profile in a new tab; null if the user backed out or it opens no tab. */
     async openNewTabForProfile <P extends Profile> (profile: PartialProfile<P>): Promise<BaseTabComponent|null> {
         const params = await this.newTabParametersForProfile(profile)
         if (params) {
@@ -282,6 +288,7 @@ export class ProfilesService {
         return (templates.find(p => p.type === profile.type) ?? templates[0])?.icon ?? null
     }
 
+    /** The tab to create for a profile, asking for a quick connect host first; null if no tab should open. */
     async newTabParametersForProfile <P extends Profile> (profile: PartialProfile<P>): Promise<NewTabParameters<BaseTabComponent>|null> {
         if (this.isQuickConnectProfile(profile)) {
             const target = await this.promptQuickConnectTarget(profile)
@@ -320,6 +327,7 @@ export class ProfilesService {
         return params
     }
 
+    /** Like {@link openNewTabForProfile}, also remembering the profile in the recent list. */
     async launchProfile (profile: PartialProfile<Profile>): Promise<void> {
         if (!await this.openNewTabForProfile(profile)) {
             return
@@ -336,7 +344,7 @@ export class ProfilesService {
         window.localStorage['recentProfiles'] = JSON.stringify(recentProfiles)
     }
 
-    /** Whether opening this profile asks for a host first ([[Profile.isQuickConnect]]) */
+    /** Whether opening this profile asks for a host first ({@link Profile.isQuickConnect}) */
     isQuickConnectProfile (profile: PartialProfile<Profile>): boolean {
         return !!this.getConfigProxyForProfile(profile).isQuickConnect && this.providerForProfile(profile) instanceof QuickConnectProfileProvider
     }
@@ -378,6 +386,7 @@ export class ProfilesService {
             .result.catch(() => null)
     }
 
+    /** The profile's key under `hotkeys.profile` in the config. */
     static getProfileHotkeyName (profile: PartialProfile<Profile>): string {
         return (profile.id ?? profile.name).replace(/\./g, '-')
     }
@@ -388,7 +397,7 @@ export class ProfilesService {
 
     /**
      * For profiles opened together: puts jump hosts and the like first and has the sessions that
-     * go through another of them wait for it ([[ProfileStartupService]])
+     * go through another of them wait for it ({@link ProfileStartupService})
      */
     prepareLaunchBatch <P extends PartialProfile<Profile>> (profiles: P[]): P[] {
         return this.startup?.prepareBatch(profiles, x => this.getConfigProxyForProfile(x)) ?? profiles
@@ -422,6 +431,7 @@ export class ProfilesService {
         }
     }
 
+    /** A {@link SelectorOption} describing the profile, for a picker. */
     selectorOptionForProfile <P extends Profile, T> (profile: PartialProfile<P>): SelectorOption<T> {
         const fullProfile = this.getConfigProxyForProfile(profile)
         const provider = this.providerForProfile(fullProfile)
@@ -436,6 +446,7 @@ export class ProfilesService {
         }
     }
 
+    /** Fills each group's `children` from `parentGroupId` and returns the roots. Modifies the groups passed in. */
     buildGroupTree (groups: PartialProfileGroup<ProfileGroup & { children: any }>[]): PartialProfileGroup<ProfileGroup & { children: any }>[] {
         const map = new Map<string, PartialProfileGroup<ProfileGroup & { children: any }>>()
 
@@ -460,6 +471,7 @@ export class ProfilesService {
         return roots
     }
 
+    /** Lets the user pick a profile or type a quick connect address; null if nothing is to be opened. */
     showProfileSelector (): Promise<PartialProfile<Profile> | null> {
         if (this.selector.active) {
             return Promise.resolve(null)
@@ -580,12 +592,14 @@ export class ProfilesService {
         })
     }
 
+    /** Recently launched profiles, newest first. */
     getRecentProfiles (): PartialProfile<Profile>[] {
         let recentProfiles: PartialProfile<Profile>[] = JSON.parse(window.localStorage['recentProfiles'] ?? '[]')
         recentProfiles = recentProfiles.slice(0, this.config.store.terminal.showRecentProfiles)
         return recentProfiles
     }
 
+    /** Turns a quick connect query into a profile, showing an error and returning null if none can parse it. */
     async quickConnect (query: string): Promise<PartialProfile<Profile>|null> {
         const route = this.routeQuickConnect(query)
         if (!route) {
@@ -605,7 +619,7 @@ export class ProfilesService {
 
     /**
      * Picks the provider for a quick connect query and parses it. A URL whose scheme a provider
-     * claims ([[QuickConnectProfileProvider.quickConnectSchemes]]) goes to that one, so `ws://...`
+     * claims ({@link QuickConnectProfileProvider.quickConnectSchemes}) goes to that one, so `ws://...`
      * opens a WebSocket even from the SSH entry. Otherwise `via` (a provider or its id) parses
      * it; without `via`, the first provider that can. An unknown `via` routes nowhere
      */
@@ -639,7 +653,7 @@ export class ProfilesService {
         return null
     }
 
-    /** @deprecated Use [[routeQuickConnect]]. Null `provider`: only a claimed scheme */
+    /** @deprecated Use {@link routeQuickConnect}. Null `provider`: only a claimed scheme */
     quickConnectWith (provider: QuickConnectProfileProvider<any>|null, query: string): PartialProfile<Profile>|null {
         const via = provider ?? this.schemeOwner(query)
         return via ? this.routeQuickConnect(query, via)?.profile ?? null : null
@@ -821,6 +835,7 @@ export class ProfilesService {
         return group?.name ?? groupId
     }
 
+    /** Group names from the outermost folder down to this group. */
     resolveProfileGroupPath (groupId: string): string[] {
         const groupNames: string[] = []
         let currentGroupId: string | undefined = groupId

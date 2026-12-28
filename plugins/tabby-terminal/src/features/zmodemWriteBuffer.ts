@@ -46,7 +46,7 @@ export class ZModemWriteBudget {
 
 /** A bounded, batched sink for zmodem.js' synchronous `on_input` callback */
 export class ZModemWriteBuffer {
-    /** Rejects with the first write error or the reason given to [[abort]] */
+    /** Rejects with the first write error or the reason given to {@link abort} */
     readonly failed: Promise<never>
     private rejectFailed!: (error: Error) => void
     private error: Error|null = null

@@ -3,6 +3,7 @@ import type { RecoveryToken } from '../api/tabRecovery'
 import type { TabTransfer } from '../api/tabTransfer'
 import type { TabRecoveryService } from '../services/tabRecovery.service'
 
+/** `h` places children side by side, `v` stacks them. */
 export type SplitOrientation = 'v' | 'h'
 
 /**
@@ -42,7 +43,7 @@ export class SplitContainer {
     }
 
     /**
-     * Remove unnecessarily nested child containers and renormalizes [[ratios]]
+     * Remove unnecessarily nested child containers and renormalizes {@link ratios}
      */
     normalize (): void {
         for (let i = 0; i < this.children.length; i++) {
@@ -127,7 +128,7 @@ export class SplitContainer {
     }
 
     /**
-     * Rebuilds a container from [[serialize]] output; children that `recoverTab` can't restore are dropped with their ratio
+     * Rebuilds a container from {@link serialize} output; children that `recoverTab` can't restore are dropped with their ratio
      */
     static async deserialize (
         state: any,
@@ -202,7 +203,7 @@ const MIN_RATIO = 0.1
 /**
  * Moves a spanner by `delta`, in percent of the whole tab along the
  * container's axis (as its x/y/w/h are), keeping both panes at least
- * [[MIN_RATIO]] of the container. Returns the ratio change applied.
+ * {@link MIN_RATIO} of the container. Returns the ratio change applied.
  */
 export function moveSpanner (spanner: SplitSpannerRef, delta: number): number {
     const { container, index } = spanner

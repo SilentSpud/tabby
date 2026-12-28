@@ -8,12 +8,14 @@ import {
 import { IconField } from './iconField.component'
 import { colorName, searchColors } from './editProfileModal.component'
 
+/** Props of `EditProfileGroupModal` */
 export interface EditProfileGroupModalProps<G extends ProfileGroup> {
     /** A copy of the group; the modal edits it in place */
     group: PartialProfileGroup<G>
     providers: ProfileProvider<Profile>[]
 }
 
+/** What `EditProfileGroupModal` closes with */
 export interface EditProfileGroupModalComponentResult<G extends ProfileGroup> {
     group: PartialProfileGroup<G>
     /** Set when the user chose to edit the group's defaults for this provider */

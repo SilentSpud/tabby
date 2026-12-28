@@ -16,6 +16,7 @@ pub enum AgentSpec {
     UnixSocket { path: String },
 }
 
+/// Whether Pageant is running; always `false` off Windows.
 pub fn is_pageant_running() -> bool {
     #[cfg(windows)]
     {

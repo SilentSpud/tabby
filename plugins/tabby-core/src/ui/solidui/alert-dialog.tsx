@@ -11,14 +11,18 @@ export type { AlertDialogController } from '@ui-sdk/solid/alert-dialog'
 
 /** SolidUI's AlertDialog: a modal question that waits for an answer; outside presses don't close it */
 export const AlertDialog = AlertDialogPrimitive.AlertDialog
+/** Props of `AlertDialog` */
 export type AlertDialogProps = AlertDialogPrimitive.AlertDialogProps
 
+/** Props of `AlertDialogTrigger` */
 export type AlertDialogTriggerProps = Omit<ComponentProps<typeof AlertDialogPrimitive.AlertDialogTrigger>, 'class'> & { class?: string }
 
+/** A button that opens the surrounding `AlertDialog` */
 export function AlertDialogTrigger (props: AlertDialogTriggerProps): JSX.Element {
     return <AlertDialogPrimitive.AlertDialogTrigger {...props} class={props.class} />
 }
 
+/** Props of `AlertDialogContent` */
 export type AlertDialogContentProps = Omit<ComponentProps<typeof AlertDialogPrimitive.AlertDialogContent>, 'class' | 'children'> & {
     class?: string
     children?: JSX.Element
@@ -42,28 +46,35 @@ export function AlertDialogContent (props: AlertDialogContentProps): JSX.Element
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & { class?: string }
 
+/** Groups the title and description inside `AlertDialogContent` */
 export function AlertDialogHeader (props: DivProps): JSX.Element {
     const rest = omit(props, 'class')
     return <div {...rest} class={cn('tw:flex tw:flex-col tw:gap-2', props.class)} />
 }
 
+/** The button row at the bottom of `AlertDialogContent` */
 export function AlertDialogFooter (props: DivProps): JSX.Element {
     const rest = omit(props, 'class')
     return <div {...rest} class={cn('tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2', props.class)} />
 }
 
+/** Props of `AlertDialogTitle` */
 export type AlertDialogTitleProps = Omit<ComponentProps<typeof AlertDialogPrimitive.AlertDialogTitle>, 'class'> & { class?: string }
 
+/** The dialog's heading */
 export function AlertDialogTitle (props: AlertDialogTitleProps): JSX.Element {
     return <AlertDialogPrimitive.AlertDialogTitle {...props} class={cn('tw:m-0 tw:text-lg tw:font-semibold tw:leading-tight', props.class)} />
 }
 
+/** Props of `AlertDialogDescription` */
 export type AlertDialogDescriptionProps = Omit<ComponentProps<typeof AlertDialogPrimitive.AlertDialogDescription>, 'class'> & { class?: string }
 
+/** Secondary text under the title */
 export function AlertDialogDescription (props: AlertDialogDescriptionProps): JSX.Element {
     return <AlertDialogPrimitive.AlertDialogDescription {...props} class={cn('tw:m-0 tw:text-sm tw:text-muted-foreground', props.class)} />
 }
 
+/** Props of `AlertDialogAction` and `AlertDialogCancel` */
 export type AlertDialogActionProps = Omit<ComponentProps<typeof AlertDialogPrimitive.AlertDialogClose>, 'class'> & VariantProps<typeof buttonVariants> & { class?: string }
 
 /**
@@ -89,8 +100,10 @@ export function AlertDialogCancel (props: AlertDialogActionProps): JSX.Element {
     />
 }
 
+/** Props of `ConfirmDialog` */
 export interface ConfirmDialogProps {
     open: boolean
+    /** Runs when the dialog asks to open or close; update `open` from it */
     onOpenChange?: (open: boolean) => void
     /** Runs whenever the dialog closes, confirmed or not */
     onClose?: () => void

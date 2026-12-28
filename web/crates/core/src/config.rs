@@ -8,6 +8,7 @@ use url::Url;
 
 const INSECURE_DEFAULT_KEY: &str = "django-insecure";
 
+/// Why the configuration was refused.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("{0} is required")]
@@ -16,6 +17,7 @@ pub enum ConfigError {
     Invalid { name: &'static str, reason: String },
 }
 
+/// TLS files for the connection to a gateway's admin port; each `None` when unset.
 #[derive(Clone, Debug, Default)]
 pub struct GatewayTls {
     pub ca: Option<PathBuf>,
@@ -25,6 +27,7 @@ pub struct GatewayTls {
     pub insecure: bool,
 }
 
+/// Everything read from the environment, once.
 #[derive(Clone, Debug)]
 pub struct Settings {
     /// Already translated from the `dj_database_url` forms to SeaORM's.
@@ -90,13 +93,16 @@ pub struct HttpTimeouts {
     pub body: Option<Duration>,
 }
 
+/// The `Strict-Transport-Security` policy to send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hsts {
+    /// Seconds.
     pub max_age: u64,
     pub include_subdomains: bool,
 }
 
 impl Hsts {
+    /// The header's value.
     pub fn header(&self) -> String {
         let sub = if self.include_subdomains { "; includeSubDomains" } else { "" };
         format!("max-age={}{sub}", self.max_age)
@@ -127,6 +133,7 @@ pub struct IpNet {
 }
 
 impl IpNet {
+    /// Reads `addr` or `addr/prefix`; a bare address is a single host. `None` when it doesn't parse.
     pub fn parse(text: &str) -> Option<Self> {
         let (addr, prefix) = match text.split_once('/') {
             Some((a, p)) => (a.parse::<IpAddr>().ok()?, Some(p.parse::<u8>().ok()?)),
@@ -138,6 +145,7 @@ impl IpNet {
         (prefix <= max).then_some(IpNet { addr, prefix })
     }
 
+    /// IPv4-mapped IPv6 addresses count as IPv4; the two families never match each other.
     pub fn contains(&self, ip: IpAddr) -> bool {
         match (self.addr, ip.to_canonical()) {
             (IpAddr::V4(net), IpAddr::V4(ip)) => {
@@ -224,6 +232,7 @@ pub struct CookiePolicy {
     pub same_site: Option<&'static str>,
 }
 
+/// An environment lookup, so tests can supply their own variables.
 pub type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 fn get(env: Env, key: &str) -> Option<String> {
@@ -319,6 +328,7 @@ pub fn translate_database_url(raw: &str) -> Result<String, ConfigError> {
 }
 
 impl Settings {
+    /// [`Settings::from_env`] over the process environment.
     pub fn from_process_env() -> Result<Self, ConfigError> {
         Self::from_env(&|key| std::env::var(key).ok())
     }
@@ -340,6 +350,7 @@ impl Settings {
         }
     }
 
+    /// Parses and validates the settings; blank values count as unset. `DATABASE_URL` is required.
     pub fn from_env(env: Env) -> Result<Self, ConfigError> {
         let debug = parse_bool(get(env, "DEBUG").as_deref());
         let database_url =
@@ -446,6 +457,7 @@ impl Settings {
         })
     }
 
+    /// Whether `ip` is within `TRUSTED_PROXIES`.
     pub fn is_trusted_proxy(&self, ip: IpAddr) -> bool {
         self.trusted_proxies.iter().any(|net| net.contains(ip))
     }
@@ -499,6 +511,7 @@ impl Settings {
         origins
     }
 
+    /// `Lax` and host-only without a [`Settings::cors_url`]; otherwise scoped to its domain for cross-site use.
     pub fn session_cookie(&self) -> CookiePolicy {
         match self.cors_url() {
             None => CookiePolicy { domain: None, secure: false, same_site: Some("Lax") },
@@ -510,6 +523,7 @@ impl Settings {
         }
     }
 
+    /// Like [`Settings::session_cookie`], but always `Lax`.
     pub fn csrf_cookie(&self) -> CookiePolicy {
         match self.cors_url() {
             None => CookiePolicy { domain: None, secure: false, same_site: Some("Lax") },

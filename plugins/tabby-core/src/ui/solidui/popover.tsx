@@ -10,8 +10,10 @@ export type { PopoverController } from '@ui-sdk/solid/popover'
 
 /** SolidUI's Popover: a floating panel opened from a `PopoverTrigger`, or controlled with `open` and `onOpenChange` */
 export const Popover = PopoverPrimitive.Popover
+/** Props of `Popover` */
 export type PopoverProps = ComponentProps<typeof PopoverPrimitive.Popover>
 
+/** Props of `PopoverTrigger` */
 export type PopoverTriggerProps = Omit<ComponentProps<typeof PopoverPrimitive.PopoverTrigger>, 'class'> & { class?: string }
 
 /** A bare button; style it with `buttonVariants()` */
@@ -19,6 +21,7 @@ export function PopoverTrigger (props: PopoverTriggerProps): JSX.Element {
     return <PopoverPrimitive.PopoverTrigger {...props} class={props.class} />
 }
 
+/** Props of `PopoverContent` */
 export type PopoverContentProps = Omit<ComponentProps<typeof PopoverPrimitive.PopoverContent>, 'class'> & { class?: string }
 
 // the same surface as dropdown menus (MENU in ../dropdown.tsx); popovers sit in the top layer, so no z-index
@@ -29,18 +32,23 @@ export function PopoverContent (props: PopoverContentProps): JSX.Element {
     return <PopoverPrimitive.PopoverContent sideOffset={4} {...props} class={cn(CONTENT, props.class)} />
 }
 
+/** Props of `PopoverTitle` */
 export type PopoverTitleProps = Omit<ComponentProps<typeof PopoverPrimitive.PopoverTitle>, 'class'> & { class?: string }
 
+/** Heading inside `PopoverContent` */
 export function PopoverTitle (props: PopoverTitleProps): JSX.Element {
     return <PopoverPrimitive.PopoverTitle {...props} class={cn('tw:m-0 tw:mb-2 tw:text-sm tw:font-semibold tw:leading-none', props.class)} />
 }
 
+/** Props of `PopoverDescription` */
 export type PopoverDescriptionProps = Omit<ComponentProps<typeof PopoverPrimitive.PopoverDescription>, 'class'> & { class?: string }
 
+/** Secondary text inside `PopoverContent` */
 export function PopoverDescription (props: PopoverDescriptionProps): JSX.Element {
     return <PopoverPrimitive.PopoverDescription {...props} class={cn('tw:m-0 tw:text-sm tw:text-muted-foreground', props.class)} />
 }
 
+/** Props of `PopoverClose` */
 export type PopoverCloseProps = Omit<ComponentProps<typeof PopoverPrimitive.PopoverClose>, 'class'> & VariantProps<typeof buttonVariants> & { class?: string }
 
 /** A button that closes the popover; an outline Button unless `variant` says otherwise */
@@ -52,6 +60,7 @@ export function PopoverClose (props: PopoverCloseProps): JSX.Element {
     />
 }
 
+/** Props of `PointPopover` */
 export interface PointPopoverProps {
     /** Viewport coordinates, like a right click's `clientX` and `clientY` */
     x?: number
@@ -59,6 +68,7 @@ export interface PointPopoverProps {
     /** An element to open beside instead of a point */
     anchor?: HTMLElement
     open: boolean
+    /** Called when the popover asks to close; set `open` to false then */
     onClose: () => void
     title?: JSX.Element
     side?: 'top' | 'bottom' | 'left' | 'right'

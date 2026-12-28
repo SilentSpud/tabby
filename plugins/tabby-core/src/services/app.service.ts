@@ -55,6 +55,7 @@ class CompletionObserver {
  */
 @Injectable({ providedIn: 'root' })
 export class AppService {
+    /** The top-level tabs in tab bar order. */
     get tabs (): BaseTabComponent[] {
         this.version.track()
         return this._tabs
@@ -65,6 +66,7 @@ export class AppService {
         this.version.bump()
     }
 
+    /** The selected tab, or null when there is none. */
     get activeTab (): BaseTabComponent|null {
         this.version.track()
         return this._activeTab ?? null
@@ -105,11 +107,17 @@ export class AppService {
 
     private completionObservers = new Map<BaseTabComponent, CompletionObserver>()
 
+    /** Emits the newly selected tab, or null. */
     get activeTabChange$ (): Observable<BaseTabComponent|null> { return this.activeTabChange }
+    /** Emits each tab added to the window. */
     get tabOpened$ (): Observable<BaseTabComponent> { return this.tabOpened }
+    /** Emits when tabs are added, removed, reordered or renamed, or split panes change. */
     get tabsChanged$ (): Observable<void> { return this.tabsChanged }
+    /** Emits a tab that left the tab bar: destroyed, or moved into a split. */
     get tabRemoved$ (): Observable<BaseTabComponent> { return this.tabRemoved }
+    /** Emits a top-level tab that was destroyed. */
     get tabClosed$ (): Observable<BaseTabComponent> { return this.tabClosed }
+    /** Emits the tab being dragged, and null when the drag ends. */
     get tabDragActive$ (): Observable<BaseTabComponent|null> { return this.tabDragActive }
 
     /** Fires once when the app is ready */
@@ -174,6 +182,7 @@ export class AppService {
         hostWindow.windowFocused$.subscribe(() => this._activeTab?.emitFocused())
     }
 
+    /** Adds an already created tab at `index` (at the end by default) without wrapping it, and selects it. */
     addTabRaw (tab: BaseTabComponent, index: number|null = null): void {
         const tabs = [...this._tabs]
         if (index !== null) {
@@ -215,6 +224,7 @@ export class AppService {
         }
     }
 
+    /** Takes a tab off the tab bar without destroying it. */
     removeTab (tab: BaseTabComponent): void {
         const newIndex = Math.min(this.tabs.length - 2, this.tabs.indexOf(tab))
         this.tabs = this.tabs.filter((x) => x !== tab)
@@ -230,7 +240,7 @@ export class AppService {
 
     /**
      * Adds a new tab **without** wrapping it in a SplitTabComponent
-     * @param inputs  Properties to be assigned on the new tab component instance
+     * @param params  The tab's class, and the properties to assign on the new instance
      */
     openNewTabRaw <T extends BaseTabComponent> (params: NewTabParameters<T>): T {
         const tab = this.tabsService.create(params)
@@ -240,7 +250,7 @@ export class AppService {
 
     /**
      * Adds a new tab while wrapping it in a SplitTabComponent
-     * @param inputs  Properties to be assigned on the new tab component instance
+     * @param params  The tab's class, and the properties to assign on the new instance
      */
     openNewTab <T extends BaseTabComponent> (params: NewTabParameters<T>): T {
         if (params.type as any === SplitTabComponent) {
@@ -261,6 +271,7 @@ export class AppService {
         return splitTab
     }
 
+    /** Recreates the most recently closed tab next to the active one; null if there is nothing to reopen. */
     async reopenLastTab (): Promise<BaseTabComponent|null> {
         const token = this.closedTabsStack.pop()
         if (token) {
@@ -278,6 +289,7 @@ export class AppService {
         return null
     }
 
+    /** Makes `tab` the active one, moving focus and visibility to it. */
     selectTab (tab: BaseTabComponent|null): void {
         if (tab && this._activeTab === tab) {
             this._activeTab.emitFocused()
@@ -316,6 +328,7 @@ export class AppService {
         }
     }
 
+    /** The top-level split tab containing `tab`, or null. */
     getParentTab (tab: BaseTabComponent): SplitTabComponent|null {
         for (const topLevelTab of this.tabs) {
             if (topLevelTab instanceof SplitTabComponent) {
@@ -337,7 +350,7 @@ export class AppService {
 
     /**
      * Switch to the next tab in Most-Recently-Used order.
-     * Call [[commitMRUTraversal]] when the user releases the modifier key.
+     * Call {@link commitMRUTraversal} when the user releases the modifier key.
      */
     nextMRUTab (): void {
         this.stepMRUTab(1)
@@ -345,7 +358,7 @@ export class AppService {
 
     /**
      * Switch to the previous tab in Most-Recently-Used order.
-     * Call [[commitMRUTraversal]] when the user releases the modifier key.
+     * Call {@link commitMRUTraversal} when the user releases the modifier key.
      */
     previousMRUTab (): void {
         this.stepMRUTab(-1)
@@ -382,6 +395,7 @@ export class AppService {
         this._mruTabs = [selectedTab, ...this._mruTabs.filter(t => t !== selectedTab)]
     }
 
+    /** Selects the tab to the right, wrapping if `appearance.cycleTabs` is on. */
     nextTab (): void {
         if (!this._activeTab) {
             return
@@ -396,6 +410,7 @@ export class AppService {
         }
     }
 
+    /** Selects the tab to the left, wrapping if `appearance.cycleTabs` is on. */
     previousTab (): void {
         if (!this._activeTab) {
             return
@@ -410,6 +425,7 @@ export class AppService {
         }
     }
 
+    /** Moves the active tab one place left, within the pinned or unpinned group it belongs to. */
     moveSelectedTabLeft (): void {
         if (!this._activeTab) {
             return
@@ -425,6 +441,7 @@ export class AppService {
         }
     }
 
+    /** Moves the active tab one place right, within the pinned or unpinned group it belongs to. */
     moveSelectedTabRight (): void {
         if (!this._activeTab) {
             return
@@ -440,6 +457,7 @@ export class AppService {
         }
     }
 
+    /** Swaps two tabs' places; does nothing if only one of them is pinned. */
     swapTabs (a: BaseTabComponent, b: BaseTabComponent): void {
         const i1 = this.tabs.indexOf(a)
         const i2 = this.tabs.indexOf(b)
@@ -453,10 +471,12 @@ export class AppService {
         this.tabsChanged.next()
     }
 
+    /** How many tabs are pinned. */
     getPinnedTabCount (): number {
         return this.tabs.filter(x => x.pinned).length
     }
 
+    /** Pins a tab and moves it to the end of the pinned group. */
     pinTab (tab: BaseTabComponent): void {
         if (tab.pinned) {
             return
@@ -465,6 +485,7 @@ export class AppService {
         this.moveTabToIndex(tab, this.getPinnedTabCount() - 1)
     }
 
+    /** Unpins a tab and moves it to the start of the unpinned group. */
     unpinTab (tab: BaseTabComponent): void {
         if (!tab.pinned) {
             return
@@ -473,6 +494,7 @@ export class AppService {
         this.moveTabToIndex(tab, this.getPinnedTabCount())
     }
 
+    /** Pins or unpins the tab. */
     toggleTabPinned (tab: BaseTabComponent): void {
         if (tab.pinned) {
             this.unpinTab(tab)
@@ -481,6 +503,7 @@ export class AppService {
         }
     }
 
+    /** The first and last index `tab` may be moved to. */
     getTabReorderBounds (tab: BaseTabComponent): { min: number, max: number } {
         if (!this.tabs.includes(tab)) {
             return { min: 0, max: Math.max(this.tabs.length - 1, 0) }
@@ -497,11 +520,13 @@ export class AppService {
         }
     }
 
+    /** Limits `index` to what {@link getTabReorderBounds} allows. */
     clampTabIndexToBounds (tab: BaseTabComponent, index: number): number {
         const bounds = this.getTabReorderBounds(tab)
         return Math.max(bounds.min, Math.min(bounds.max, index))
     }
 
+    /** Moves a tab, keeping it within its reorder bounds. */
     moveTabToIndex (tab: BaseTabComponent, index: number): void {
         const currentIndex = this.tabs.indexOf(tab)
         if (currentIndex === -1) {
@@ -519,6 +544,7 @@ export class AppService {
         this.tabsChanged.next()
     }
 
+    /** Asks the user for a custom title for the tab. */
     renameTab (tab: BaseTabComponent): void {
         const modal = this.modals.open<{ value: string }, string>(RenameTabModal, { value: tab.customTitle || tab.title })
         modal.result.then(result => {
@@ -536,6 +562,8 @@ export class AppService {
     }
 
     /**
+     * Destroys a top-level tab, keeping its recovery token for {@link reopenLastTab}.
+     *
      * @param checkCanClose  Let the tab and the user keep it open
      * @param confirmed  The user has already agreed to close it
      * @param context  Shared by the tabs of one multi-tab close, for "Disconnect all"
@@ -615,6 +643,7 @@ export class AppService {
         })).response === 0
     }
 
+    /** Opens a copy of the tab next to it, made from its recovery token; null if it has none. */
     async duplicateTab (tab: BaseTabComponent): Promise<BaseTabComponent|null> {
         const dup = await this.tabsService.duplicate(tab)
         if (dup) {
@@ -623,6 +652,7 @@ export class AppService {
         return dup
     }
 
+    /** Replaces a tab with a freshly recovered copy of itself; null if it can't be recovered. */
     async restartTab (tab: BaseTabComponent): Promise<BaseTabComponent|null> {
         if (!this.tabs.includes(tab)) {
             return null
@@ -658,6 +688,7 @@ export class AppService {
         return true
     }
 
+    /** Closes the window (or hides it to the tray), asking first where configured and letting tabs refuse. */
     async closeWindow (): Promise<void> {
         if (await this.hostWindow.hideToTray()) {
             return
@@ -722,7 +753,7 @@ export class AppService {
 
     /**
      * Returns an observable that fires once
-     * the tab's internal "process" (see [[BaseTabProcess]]) completes
+     * the tab's internal "process" (see {@link BaseTabProcess}) completes
      */
     observeTabCompletion (tab: BaseTabComponent): Observable<void> {
         if (!this.completionObservers.has(tab)) {
@@ -735,15 +766,17 @@ export class AppService {
         return this.completionObservers.get(tab)!.done$
     }
 
+    /** Forgets the observer of {@link observeTabCompletion} for this tab. */
     stopObservingTabCompletion (tab: BaseTabComponent): void {
         this.completionObservers.delete(tab)
     }
 
-    // Deprecated
+    /** @deprecated use {@link SelectorService.show} */
     showSelector <T> (name: string, options: SelectorOption<T>[]): Promise<T> {
         return this.selector.show(name, options)
     }
 
+    /** Moves every pane but the first into its own tab; returns the new tabs. */
     explodeTab (tab: SplitTabComponent): SplitTabComponent[] {
         const result: SplitTabComponent[] = []
         for (const child of tab.getAllTabs().slice(1)) {
@@ -753,6 +786,7 @@ export class AppService {
         return result
     }
 
+    /** Gathers the panes of all tabs into `into`, arranged as a grid. */
     combineTabsInto (into: SplitTabComponent): void {
         this.explodeTab(into)
 

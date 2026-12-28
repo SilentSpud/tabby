@@ -21,6 +21,7 @@ pub use platform::Method;
 /// Next to config.yaml; holds no secret (see the platform modules for what it carries).
 const ENROLMENT_FILE: &str = "vault-biometric.json";
 
+/// What `vault_biometric_status` reports.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
@@ -37,10 +38,12 @@ struct Session {
 
 static SESSIONS: LazyLock<Mutex<HashMap<String, Session>>> = LazyLock::new(Default::default);
 
+/// The file whose presence means biometric unlock is set up.
 pub fn enrolment_path(config_dir: &Path) -> PathBuf {
     config_dir.join(ENROLMENT_FILE)
 }
 
+/// Whether biometric unlock is possible here and enrolled. May block while asking the OS.
 pub fn status(config_dir: &Path) -> Status {
     let method = platform::method();
     Status { method, enrolled: method.is_some() && enrolment_path(config_dir).exists() }
@@ -114,17 +117,20 @@ fn with_session<T>(window: &str, f: impl FnOnce(&mut Session) -> Result<T>) -> R
     f(session)
 }
 
+/// Decrypts `vault` using `window`'s session; `locked` without one.
 pub fn session_decrypt(window: &str, vault: &serde_json::Value) -> Result<serde_json::Value> {
     let stored = crypto::parse(vault)?;
     with_session(window, |s| crypto::decrypt(&stored, &s.passphrase, &mut s.key))
 }
 
+/// Encrypts `content` using `window`'s session; `locked` without one.
 pub fn session_encrypt(window: &str, content: &serde_json::Value, previous: Option<&serde_json::Value>) -> Result<crypto::StoredVaultV2> {
     // A format 1 or unreadable previous vault just means a fresh salt
     let previous = previous.and_then(|p| crypto::parse(p).ok());
     with_session(window, |s| crypto::encrypt(content, &s.passphrase, previous.as_ref(), &mut s.key))
 }
 
+/// Ends `window`'s session, wiping its passphrase.
 pub fn session_end(window: &str) {
     SESSIONS.lock().remove(window);
 }

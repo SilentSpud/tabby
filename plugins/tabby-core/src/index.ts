@@ -292,6 +292,7 @@ export const corePlugin = definePlugin({
     id: 'tabby-core',
     imports: [coreUIPlugin],
     providers: PROVIDERS,
+    /** Starts the core services once every plugin's providers are registered. */
     bootstrap: bootstrapCore,
 })
 

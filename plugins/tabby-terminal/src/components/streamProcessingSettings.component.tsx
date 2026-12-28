@@ -26,6 +26,7 @@ const NEWLINE_MODES: { key: NewlineMode, name: string }[] = [
     { key: 'implicit_lf', name: _('Implicit LF in every CR') },
 ]
 
+/** Props of {@link StreamProcessingSettings}. */
 export interface StreamProcessingSettingsProps {
     /** Read side: usually a field of a store (`profile.options`) */
     options: StreamProcessingOptions

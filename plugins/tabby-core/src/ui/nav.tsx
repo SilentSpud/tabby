@@ -3,11 +3,13 @@ import { Tabs } from '@kobalte/core/tabs'
 import type { JSX } from '@solidjs/web'
 import { cn } from './solidui/utils'
 
+/** Props of `Nav` */
 export interface NavProps {
     children?: JSX.Element
     /** Active item id (`[(activeId)]`); leave undefined for uncontrolled */
     value?: string
     defaultValue?: string
+    /** Runs with the id of the newly activated item */
     onChange?: (value: string) => void
     orientation?: 'horizontal' | 'vertical'
     class?: string
@@ -50,6 +52,7 @@ export type NavVariant = 'tabs' | 'pills'
 
 const NavVariantContext = createContext<() => NavVariant>(() => 'tabs')
 
+/** Props of `Nav.List` */
 export interface NavListProps extends JSX.HTMLAttributes<HTMLDivElement> {
     /** `tabs` (default): uppercase labels over an underline. `pills`: filled when selected */
     variant?: NavVariant
@@ -74,6 +77,7 @@ const LINK_VARIANTS = {
     pills: 'tw:rounded-md tw:px-3 tw:py-1.5 tw:text-left tw:data-selected:bg-primary tw:data-selected:text-primary-foreground tw:data-selected:hover:text-primary-foreground',
 }
 
+/** Props of `Nav.Link` */
 export interface NavLinkProps extends JSX.HTMLAttributes<HTMLButtonElement> {
     value: string
     disabled?: boolean
@@ -90,6 +94,7 @@ function NavLink (props: NavLinkProps): JSX.Element {
     />
 }
 
+/** Props of `Nav.Content` */
 export interface NavContentProps extends JSX.HTMLAttributes<HTMLDivElement> {
     value: string
     /** Keep the content mounted while hidden (ngbNav `destroyOnHide: false`) */
@@ -106,6 +111,9 @@ function NavContent (props: NavContentProps): JSX.Element {
     />
 }
 
+/** The row or column of links; goes inside `Nav` */
 Nav.List = NavList
+/** One tab button inside `Nav.List`; `value` pairs it with a `Nav.Content` */
 Nav.Link = NavLink
+/** The panel shown while the link with the same `value` is active */
 Nav.Content = NavContent

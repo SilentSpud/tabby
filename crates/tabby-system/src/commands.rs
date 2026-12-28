@@ -27,11 +27,13 @@ pub async fn http_request(request: crate::http::HttpRequest) -> Result<crate::ht
 
 // --- config ----------------------------------------------------------------------------------
 
+/// Path of `config.yaml`, whether or not it exists yet.
 #[tauri::command]
 pub fn config_path(config: State<'_, ConfigState>) -> String {
     config.paths().config_path.to_string_lossy().into_owned()
 }
 
+/// Folder holding `config.yaml`.
 #[tauri::command]
 pub fn config_dir(config: State<'_, ConfigState>) -> String {
     config.paths().config_dir.to_string_lossy().into_owned()
@@ -77,11 +79,13 @@ pub async fn config_write<R: Runtime>(content: String, webview: Webview<R>) -> R
 
 // --- keychain --------------------------------------------------------------------------------
 
+/// Reads a secret from the OS keychain; `null` if there is no entry.
 #[tauri::command]
 pub async fn keychain_get(service: String, account: String) -> Result<Option<String>> {
     blocking(move || keychain::get_password(&service, &account)).await
 }
 
+/// Stores or replaces a secret in the OS keychain.
 #[tauri::command]
 pub async fn keychain_set(service: String, account: String, password: String) -> Result<()> {
     blocking(move || keychain::set_password(&service, &account, &password)).await
@@ -95,6 +99,7 @@ pub async fn keychain_delete(service: String, account: String) -> Result<bool> {
 
 // --- vault (biometric unlock) ----------------------------------------------------------------
 
+/// Whether this machine can unlock the vault by biometrics, and whether that is set up.
 #[tauri::command]
 pub async fn vault_biometric_status(config: State<'_, ConfigState>) -> Result<vault::Status> {
     let dir = config.paths().config_dir.clone();
@@ -124,18 +129,22 @@ pub async fn vault_biometric_unlock<R: Runtime>(
     blocking(move || vault::unlock(&dir, &label, &vault, remember_for)).await
 }
 
+/// Forgets the biometric enrolment; `false` if there was none.
 #[tauri::command]
 pub async fn vault_biometric_disable(config: State<'_, ConfigState>) -> Result<bool> {
     let dir = config.paths().config_dir.clone();
     blocking(move || vault::disable(&dir)).await
 }
 
+/// Decrypts the stored vault with this window's unlock session; `locked` if there is none or it expired.
 #[tauri::command]
 pub async fn vault_session_decrypt<R: Runtime>(vault: serde_json::Value, webview: Webview<R>) -> Result<serde_json::Value> {
     let label = webview.label().to_string();
     blocking(move || vault::session_decrypt(&label, &vault)).await
 }
 
+/// Encrypts vault content with this window's session passphrase, reusing the salt of `previous`
+/// when it can; `locked` without a session.
 #[tauri::command]
 pub async fn vault_session_encrypt<R: Runtime>(
     content: serde_json::Value,
@@ -146,6 +155,7 @@ pub async fn vault_session_encrypt<R: Runtime>(
     blocking(move || vault::session_encrypt(&label, &content, previous.as_ref())).await
 }
 
+/// Drops this window's unlock session, and with it the passphrase.
 #[tauri::command]
 pub fn vault_session_end<R: Runtime>(webview: Webview<R>) {
     vault::session_end(webview.label());
@@ -153,11 +163,13 @@ pub fn vault_session_end<R: Runtime>(webview: Webview<R>) {
 
 // --- system ----------------------------------------------------------------------------------
 
+/// The facts Node's `os` module gave the Electron app.
 #[tauri::command]
 pub fn os_info() -> info::OsInfo {
     info::os_info()
 }
 
+/// What `app_info` tells the frontend about this install.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
@@ -180,6 +192,7 @@ pub struct AppInfo {
     pub data_dir: String,
 }
 
+/// Name, version, folders and platform of the running app.
 #[tauri::command]
 pub fn app_info<R: Runtime>(app: AppHandle<R>, config: State<'_, ConfigState>) -> AppInfo {
     let paths = config.paths();
@@ -201,6 +214,7 @@ pub fn app_info<R: Runtime>(app: AppHandle<R>, config: State<'_, ConfigState>) -
     }
 }
 
+/// This process's environment variables.
 #[tauri::command]
 pub fn env_vars() -> BTreeMap<String, String> {
     info::env_vars()
@@ -225,11 +239,13 @@ pub async fn shells_detect(
 
 // --- fs --------------------------------------------------------------------------------------
 
+/// `stat` for the frontend; follows symlinks unless `lstat`.
 #[tauri::command]
 pub async fn fs_stat(path: PathBuf, lstat: Option<bool>) -> Result<FileStat> {
     blocking(move || fs::stat(&path, lstat.unwrap_or(false))).await
 }
 
+/// Entries of a folder.
 #[tauri::command]
 pub async fn fs_read_dir(path: PathBuf) -> Result<Vec<DirEntry>> {
     blocking(move || fs::read_dir(&path)).await
@@ -316,16 +332,19 @@ pub async fn fs_mkdir(path: PathBuf, recursive: Option<bool>, private: Option<bo
     .await
 }
 
+/// Deletes a file, link or (with `recursive`) a folder tree; a missing path is not an error.
 #[tauri::command]
 pub async fn fs_remove(path: PathBuf, recursive: Option<bool>) -> Result<()> {
     blocking(move || fs::remove(&path, recursive.unwrap_or(false))).await
 }
 
+/// Whether anything is at `path`; a dangling symlink counts.
 #[tauri::command]
 pub async fn fs_exists(path: PathBuf) -> bool {
     fs::exists(&path)
 }
 
+/// The OS temp folder.
 #[tauri::command]
 pub fn temp_dir() -> String {
     std::env::temp_dir().to_string_lossy().into_owned()
@@ -402,6 +421,7 @@ pub fn registry_get_key(hive: Hive, path: String) -> Result<Option<BTreeMap<Stri
     }
 }
 
+/// Creates a registry key and any missing parents. Windows only.
 #[tauri::command]
 pub fn registry_create_key(hive: Hive, path: String) -> Result<()> {
     #[cfg(windows)]
@@ -413,6 +433,7 @@ pub fn registry_create_key(hive: Hive, path: String) -> Result<()> {
     }
 }
 
+/// Deletes a key and its subkeys; a missing key is not an error. Windows only.
 #[tauri::command]
 pub fn registry_delete_key(hive: Hive, path: String) -> Result<()> {
     #[cfg(windows)]
@@ -424,6 +445,7 @@ pub fn registry_delete_key(hive: Hive, path: String) -> Result<()> {
     }
 }
 
+/// Writes a value, creating the key if needed. Windows only.
 #[tauri::command]
 pub fn registry_set_value(hive: Hive, path: String, name: String, value: RegValue) -> Result<()> {
     #[cfg(windows)]

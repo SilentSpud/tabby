@@ -2,6 +2,7 @@ import { Placement, arrow, autoUpdate, computePosition, flip, offset, shift } fr
 
 export type { Placement }
 
+/** Options of `attachFloating()` */
 export interface FloatingOptions {
     placement?: Placement
     /** Distance from the reference in px */

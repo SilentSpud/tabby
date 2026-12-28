@@ -2,6 +2,7 @@ import deepClone from 'clone-deep'
 import { Logger, bytesToString, stringToBytes } from 'tabby-core'
 import { SessionMiddleware } from '../api/middleware'
 
+/** One expect/send step: when output contains `expect`, `send` and a newline are sent. An empty `expect` sends without waiting. */
 export interface LoginScript {
     expect: string
     send: string
@@ -9,10 +10,12 @@ export interface LoginScript {
     optional?: boolean
 }
 
+/** Login scripts, run in order. */
 export interface LoginScriptsOptions {
     scripts: LoginScript[]
 }
 
+/** Middleware that watches session output and answers it with the profile's login scripts. */
 export class LoginScriptProcessor extends SessionMiddleware {
     private remainingScripts: LoginScript[] = []
 
@@ -41,6 +44,7 @@ export class LoginScriptProcessor extends SessionMiddleware {
         }
     }
 
+    /** Sends the reply of each script whose turn has come and matches this chunk, then passes the output on. An unmatched optional script is dropped. */
     feedFromSession (data: Uint8Array): void {
         // Decoded only while a script waits for output: usually none is left after login
         let dataString: string|null = null
@@ -75,6 +79,7 @@ export class LoginScriptProcessor extends SessionMiddleware {
         super.feedFromSession(data)
     }
 
+    /** Sends the leading scripts that expect nothing. Sessions call this once connected. */
     executeUnconditionalScripts (): void {
         for (const script of this.remainingScripts) {
             if (!script.expect) {
@@ -87,6 +92,7 @@ export class LoginScriptProcessor extends SessionMiddleware {
         }
     }
 
+    /** Resolves the backslash escapes of a script's text, such as those for newline, tab and escape. */
     unescape (line: string): string {
         line = line.replace(/\\((x\d{2})|(u\d{4}))/g, (match, g) => {
             return String.fromCharCode(parseInt(g.substr(1), 16))

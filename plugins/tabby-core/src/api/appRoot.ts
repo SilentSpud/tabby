@@ -23,8 +23,10 @@ export interface AppRootSlot {
     weight?: number
 }
 
+/** Multi provider token for {@link AppRootSlot} registrations. */
 export const APP_ROOT_SLOT = new InjectionToken<AppRootSlot>('APP_ROOT_SLOT')
 
+/** A top corner of the window that a slot can claim. */
 export type WindowCorner = 'top-left' | 'top-right'
 
 /**
@@ -45,6 +47,7 @@ export class AppChromeService {
     private _hideNativeTransfers = false
     private version = new Version('app-chrome')
 
+    /** Claims `corner` for `owner`, or releases that claim when `claimed` is false. */
     claimCorner (corner: WindowCorner, owner: string, claimed = true): void {
         const owners = this.claims.get(corner) ?? new Set<string>()
         this.claims.set(corner, owners)
@@ -59,11 +62,13 @@ export class AppChromeService {
         }
     }
 
+    /** Whether any owner holds the corner (reactive). */
     isCornerClaimed (corner: WindowCorner): boolean {
         this.version.track()
         return !!this.claims.get(corner)?.size
     }
 
+    /** Whether the tab bar hides its own file transfers button (reactive). Set by a plugin that shows transfers itself. */
     get hideNativeTransfers (): boolean {
         this.version.track()
         return this._hideNativeTransfers

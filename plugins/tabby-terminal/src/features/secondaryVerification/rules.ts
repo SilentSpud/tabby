@@ -22,6 +22,7 @@ export type VerificationAnswerSource =
     /** A vault secret; an authenticator secret answers with its current code */
     | { kind: 'vault', type: string, key: Record<string, unknown> }
 
+/** A rule that answers a second-factor prompt from the vault. It holds a reference to the secret, never the secret. */
 export interface SecondaryVerificationRule {
     id: string
     name: string
@@ -58,6 +59,7 @@ export interface VerificationTarget {
 }
 
 export const DEFAULT_WINDOW_SECONDS = 60
+/** The `id` of {@link BUILTIN_OTP_RULE}. */
 export const BUILTIN_OTP_RULE_ID = 'ssh-authenticator'
 
 /**
@@ -122,6 +124,7 @@ export function compilePrompt (rule: Pick<SecondaryVerificationRule, 'prompt'|'r
 
 const compiled = new WeakMap<object, { source: string, regex: boolean, caseSensitive: boolean, result: RegExp|string }>()
 
+/** Whether `text` matches the rule's prompt. False for an invalid expression or overlong text; targets and time are not checked. */
 export function promptMatches (rule: SecondaryVerificationRule, text: string): boolean {
     if (!text || text.length > MAX_PROMPT_LENGTH) {
         return false
@@ -170,6 +173,7 @@ export function ruleIsScoped (rule: SecondaryVerificationRule): boolean {
     return ruleScopeProblem(rule) === null
 }
 
+/** Whether the rule is scoped narrowly enough to be used at all and applies to `target`. Ignores the prompt and the time window. */
 export function ruleMatchesTarget (rule: SecondaryVerificationRule, target: VerificationTarget): boolean {
     if (!ruleIsScoped(rule)) {
         return false
@@ -224,6 +228,7 @@ export interface VerificationTargetProvider {
 
 const targetProviders = new Map<string, VerificationTargetProvider>()
 
+/** Sets how {@link targetForProfile} describes profiles of `type`; a profile provider calls this once. */
 export function registerVerificationTargetProvider (type: string, provider: VerificationTargetProvider): void {
     targetProviders.set(type, provider)
 }
@@ -278,10 +283,12 @@ export class VerificationSession {
         return null
     }
 
+    /** Uses the rule up: {@link find} will not return it again for this session. */
     markFired (rule: SecondaryVerificationRule): void {
         this.fired.add(rule.id)
     }
 
+    /** Whether {@link markFired} was called for the rule. */
     hasFired (rule: SecondaryVerificationRule): boolean {
         return this.fired.has(rule.id)
     }

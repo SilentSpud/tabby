@@ -40,6 +40,7 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run i18n:extract` | Regenerates the source catalogue `locale/en-US.json` from the sources |
 | `bun run i18n:update` | Drops keys that left `en-US.json` from every `locale/*.json` and prints each language's coverage |
 | `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |
+| `bun run docs`, then `bun run docs:rust` | The [API docs site](https://silentspud.github.io/tabby/) in `docs/api`: typedoc of the plugin API (after `build:typings`), then rustdoc of the crates. Exported items need a doc comment, except fields and enum members; `-- --check` lists those without one |
 
 `bun run tauri <args>` runs the Tauri CLI directly, e.g. `bun run tauri build --debug --bundles deb`.
 

@@ -1,17 +1,20 @@
 import { hostInfo } from '../hostInfo'
 
+/** Name of the Meta key on this OS, as used in keystrokes. */
 export const metaKeyName = {
     darwin: '⌘',
     win32: 'Win',
     linux: 'Super',
 }[hostInfo.platform] ?? 'Super'
 
+/** Name of the Alt key on this OS, as used in keystrokes. */
 export const altKeyName = {
     darwin: '⌥',
     win32: 'Alt',
     linux: 'Alt',
 }[hostInfo.platform] ?? 'Alt'
 
+/** The fields of a keyboard, mouse or wheel event used to name keystrokes. */
 export interface KeyEventData {
     ctrlKey?: boolean
     metaKey?: boolean
@@ -30,7 +33,9 @@ export interface KeyEventData {
 
 const REGEX_LATIN_KEYNAME = /^[A-Za-z]$/
 
+/** A single key's name, such as `Ctrl` or `WheelUp`. */
 export type KeyName = string
+/** Keys held together, joined with `-`, such as `Ctrl-Shift-T`. */
 export type Keystroke = string
 
 export function getKeyName (event: KeyEventData): KeyName {

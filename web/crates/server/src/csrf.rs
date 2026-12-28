@@ -8,11 +8,14 @@ use tabby_core::util;
 use crate::cookies;
 use crate::error::ApiError;
 
+/// Name of the cookie that carries the CSRF token.
 pub const COOKIE: &str = "XSRF-TOKEN";
+/// Request header that has to repeat the cookie.
 pub const HEADER: &str = "X-XSRF-TOKEN";
 /// A year, Django's `CSRF_COOKIE_AGE`.
 pub const AGE: i64 = 31_449_600;
 
+/// A `Set-Cookie` with a fresh token, readable by scripts.
 pub fn new_cookie(settings: &Settings, headers: &http::HeaderMap) -> HeaderValue {
     let policy = cookies::for_request(settings.csrf_cookie(), headers);
     cookies::set(COOKIE, &util::random_string(64), AGE, false, &policy)

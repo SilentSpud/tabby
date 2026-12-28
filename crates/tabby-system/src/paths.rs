@@ -20,6 +20,7 @@ pub const PORTABLE_DIR_NAME: &str = "data";
 /// Environment variable overriding the config directory.
 pub const CONFIG_DIR_ENV: &str = "TABBY_CONFIG_DIRECTORY";
 
+/// Where Tabby keeps its files.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppPaths {
@@ -71,6 +72,8 @@ impl AppPaths {
         Self::resolve_with(&PathInputs::from_env())
     }
 
+    /// [`AppPaths::resolve`] from explicit inputs. A portable folder next to the executable wins
+    /// over the platform data folder; `TABBY_CONFIG_DIRECTORY` moves only the config.
     pub fn resolve_with(inputs: &PathInputs) -> Self {
         let portable_dir = inputs
             .exe_dir

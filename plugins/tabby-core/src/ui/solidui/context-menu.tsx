@@ -6,8 +6,11 @@ import { cn } from './utils'
 
 /** SolidUI's ContextMenu on Kobalte: the root; wrap the right-clickable area in `ContextMenuTrigger` */
 export const ContextMenu = KContextMenu
+/** The area whose right click opens the menu */
 export const ContextMenuTrigger = KContextMenu.Trigger
+/** Root of a submenu, holding a `ContextMenuSubTrigger` and a `ContextMenuSubContent` */
 export const ContextMenuSub = KContextMenu.Sub
+/** Groups related items */
 export const ContextMenuGroup = KContextMenu.Group
 
 const CONTENT = 'tabby-context-menu tw:z-[2000] tw:min-w-44 tw:max-h-[var(--kb-popper-content-available-height)] tw:overflow-y-auto tw:rounded-md tw:border tw:border-solid tw:border-border tw:bg-popover tw:p-1 tw:text-sm tw:text-popover-foreground tw:shadow-md tw:outline-none'
@@ -15,6 +18,7 @@ const ITEM = 'tabby-context-menu-item tw:relative tw:flex tw:cursor-pointer tw:s
 
 type ContentProps = JSX.HTMLAttributes<HTMLDivElement> & { class?: string, onCloseAutoFocus?: (event: Event) => void }
 
+/** The menu popup, in a portal */
 export function ContextMenuContent (props: ContentProps): JSX.Element {
     const rest = omit(props, 'class')
     return <KContextMenu.Portal>
@@ -22,8 +26,10 @@ export function ContextMenuContent (props: ContentProps): JSX.Element {
     </KContextMenu.Portal>
 }
 
+/** Props of `ContextMenuItem` */
 export type ContextMenuItemProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, 'onSelect'> & {
     class?: string
+    /** Runs when the item is chosen */
     onSelect?: () => void
     disabled?: boolean
     /** Keep the menu open after selection */
@@ -35,6 +41,7 @@ export type ContextMenuItemProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, 'onS
     inset?: boolean
 }
 
+/** A selectable row of the menu */
 export function ContextMenuItem (props: ContextMenuItemProps): JSX.Element {
     const rest = omit(props, 'class', 'onSelect', 'keepOpen', 'variant', 'inset')
     return <KContextMenu.Item
@@ -45,8 +52,10 @@ export function ContextMenuItem (props: ContextMenuItemProps): JSX.Element {
     />
 }
 
+/** Props of `ContextMenuCheckboxItem` */
 export type ContextMenuCheckboxItemProps = Omit<ContextMenuItemProps, 'variant' | 'inset'> & { checked?: boolean }
 
+/** A row with a check mark while `checked` */
 export function ContextMenuCheckboxItem (props: ContextMenuCheckboxItemProps): JSX.Element {
     const rest = omit(props, 'class', 'onSelect', 'keepOpen', 'children', 'checked')
     return <KContextMenu.CheckboxItem
@@ -65,6 +74,7 @@ export function ContextMenuCheckboxItem (props: ContextMenuCheckboxItemProps): J
     </KContextMenu.CheckboxItem>
 }
 
+/** The row that opens a submenu */
 export function ContextMenuSubTrigger (props: Omit<ContextMenuItemProps, 'onSelect' | 'keepOpen' | 'variant'>): JSX.Element {
     const rest = omit(props, 'class', 'children', 'inset')
     return <KContextMenu.SubTrigger {...rest as any} class={cn(ITEM, 'tw:data-expanded:bg-accent', props.inset && 'tw:ps-8', props.class)}>
@@ -73,6 +83,7 @@ export function ContextMenuSubTrigger (props: Omit<ContextMenuItemProps, 'onSele
     </KContextMenu.SubTrigger>
 }
 
+/** The popup of a submenu, in a portal */
 export function ContextMenuSubContent (props: ContentProps): JSX.Element {
     const rest = omit(props, 'class')
     return <KContextMenu.Portal>
@@ -80,6 +91,7 @@ export function ContextMenuSubContent (props: ContentProps): JSX.Element {
     </KContextMenu.Portal>
 }
 
+/** A line between items */
 export function ContextMenuSeparator (props: { class?: string }): JSX.Element {
     return <KContextMenu.Separator class={cn('tw:-mx-1 tw:my-1 tw:h-px tw:border-0 tw:bg-border', props.class)} />
 }
@@ -100,6 +112,7 @@ export type ContextMenuEntry = {
     enabled?: boolean
     checked?: boolean
     submenu?: ContextMenuEntry[]
+    /** Runs when the entry is chosen */
     click?: () => void
 } & ({ type: 'separator', label?: string } | { type?: 'normal' | 'submenu' | 'checkbox' | 'radio', label: string })
 
@@ -130,9 +143,11 @@ export function ContextMenuEntries (props: { items: ContextMenuEntry[] }): JSX.E
     }}</For>
 }
 
+/** Props of `PointContextMenu` */
 export interface PointContextMenuProps {
     x: number
     y: number
+    /** Called when the menu closes; stop rendering it then */
     onClose: () => void
     children?: JSX.Element
     class?: string

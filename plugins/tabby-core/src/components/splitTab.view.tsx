@@ -35,7 +35,7 @@ function positionStyle (x: number, y: number, w: number, h: number, unit = '%'):
  *
  * Child panes are not rendered here: `SplitTabComponent` inserts each child's
  * host element straight into its own host element (`<split-tab>`) and
- * positions it in [[SplitTabComponent.layout]]. This view is a single overlay
+ * positions it in {@link SplitTabComponent.layout}. This view is a single overlay
  * element next to them, and reads the layout after
  * `tab.layoutVersion.track()`.
  */

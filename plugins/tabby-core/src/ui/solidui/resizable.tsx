@@ -5,6 +5,7 @@ import { cn } from './utils'
 export { createResizableController } from '@ui-sdk/solid/resizable'
 export type { ResizableController } from '@ui-sdk/solid/resizable'
 
+/** Props of `Resizable` */
 export type ResizableProps = Omit<ComponentProps<typeof ResizablePrimitive.Resizable>, 'class'> & { class?: string }
 
 /** SolidUI's Resizable: panels split by handles that drag, take arrow keys, and collapse on a double click or Enter */
@@ -12,12 +13,15 @@ export function Resizable (props: ResizableProps): JSX.Element {
     return <ResizablePrimitive.Resizable {...props} class={cn('tw:size-full', props.class)} />
 }
 
+/** Props of `ResizablePanel` */
 export type ResizablePanelProps = Omit<ComponentProps<typeof ResizablePrimitive.ResizablePanel>, 'class'> & { class?: string }
 
+/** One pane of a `Resizable`; put a `ResizableHandle` between panes */
 export function ResizablePanel (props: ResizablePanelProps): JSX.Element {
     return <ResizablePrimitive.ResizablePanel {...props} class={cn('tw:overflow-hidden', props.class)} />
 }
 
+/** Props of `ResizableHandle` */
 export type ResizableHandleProps = Omit<ComponentProps<typeof ResizablePrimitive.ResizableHandle>, 'class'> & { class?: string }
 
 /** A 1px rule with a wider invisible grab area, highlighted while hovered or dragged */

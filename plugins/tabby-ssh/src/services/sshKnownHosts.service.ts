@@ -10,12 +10,14 @@ export interface KnownHost extends KnownHostSelector {
     digest: string
 }
 
+/** The remembered server keys, kept in `ssh.knownHosts` in the config. */
 @Injectable({ providedIn: 'root' })
 export class SSHKnownHostsService {
     constructor (
         private config: ConfigService,
     ) { }
 
+    /** The remembered key for this host, port and key type. */
     getFor (selector: KnownHostSelector): KnownHost|null {
         return this.config.store.ssh.knownHosts.find(x => x.host === selector.host && x.port === selector.port && x.type === selector.type) ?? null
     }
@@ -41,6 +43,7 @@ export class SSHKnownHostsService {
         return this.getOtherTypesFor(selector)
     }
 
+    /** Remembers `digest` for the selector, replacing an earlier one. */
     async store (selector: KnownHostSelector, digest: string): Promise<void> {
         const existing = this.getFor(selector)
         if (existing) {

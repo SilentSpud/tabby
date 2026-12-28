@@ -2,10 +2,12 @@ import { Accessor, For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { Button, InputGroup, InputGroupText, PlatformService, Toggle, TranslateService, cn, moveItemInArray, useService, useTranslate } from 'tabby-core'
 
+/** Props of {@link RuleList}, an editable list of rules with toggle, reorder and delete controls. */
 export interface RuleListProps<T extends { enabled?: boolean }> {
     rules: T[]
     /** `row`: one input-group line per rule; `card`: a bordered card whose body opens below the title */
     variant: 'row'|'card'
+    /** Called when a rule's toggle is switched. */
     onEnabledChange: (index: number, enabled: boolean) => void
     /** Called with in-range indices only */
     onMove: (from: number, to: number) => void
@@ -21,12 +23,14 @@ export interface RuleListProps<T extends { enabled?: boolean }> {
     actions?: (rule: () => T, index: number) => JSX.Element
     /** Below the row; in a card with `expandKey`, only while it is expanded */
     children?: (rule: () => T, index: number) => JSX.Element
+    /** Extra class for the element of one rule. */
     itemClass?: (rule: T) => string
     rowClass?: string
     /** Makes cards collapsible, keyed by this */
     expandKey?: (rule: T) => string
     /** Controlled expanded card */
     expanded?: string|null
+    /** Called with the key of the card being opened, or null when it is closed. */
     onExpandedChange?: (key: string|null) => void
 }
 
@@ -44,7 +48,7 @@ export interface RuleListState<T> {
 }
 
 /**
- * List state for a [[RuleList]] over stored plain objects. Edits apply to the stored rules themselves, so
+ * List state for a {@link RuleList} over stored plain objects. Edits apply to the stored rules themselves, so
  * other references to them (a selection) survive, and `write` gets the edited list to store and save.
  */
 export function createRuleListState<T> (opts: { read: () => T[], write: (list: T[]) => void }): RuleListState<T> {

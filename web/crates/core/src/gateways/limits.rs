@@ -10,8 +10,10 @@ use std::time::{Duration, Instant};
 
 /// Connections a caller may ask for per [`RATE_WINDOW`], whatever its limit.
 pub const RATE_MAX: usize = 20;
+/// The window [`RATE_MAX`] counts over.
 pub const RATE_WINDOW: Duration = Duration::from_secs(60);
 
+/// Who a connection is counted against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Caller {
     User(i64),
@@ -19,6 +21,7 @@ pub enum Caller {
     Anonymous(IpAddr),
 }
 
+/// Why a new connection is refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     /// More than [`RATE_MAX`] requests in [`RATE_WINDOW`].
@@ -36,6 +39,7 @@ impl Refusal {
         }
     }
 
+    /// The text shown to the caller.
     pub fn message(&self) -> String {
         match self {
             Refusal::Rate { retry_after } => {
@@ -62,6 +66,7 @@ impl Entry {
     }
 }
 
+/// In-memory rate and concurrency limits per [`Caller`]; each server process counts its own.
 pub struct Limits {
     entries: Mutex<HashMap<Caller, Entry>>,
     rate_max: usize,
@@ -96,6 +101,7 @@ impl Drop for Slot {
 }
 
 impl Limits {
+    /// Limits with a custom request rate; the default uses [`RATE_MAX`] per [`RATE_WINDOW`].
     pub fn new(rate_max: usize, rate_window: Duration) -> Self {
         Limits { entries: Mutex::default(), rate_max, rate_window }
     }

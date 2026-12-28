@@ -1,3 +1,5 @@
+//! `social_auth_usersocialauth`: the provider accounts users log in with.
+
 use chrono::{DateTime, Utc};
 use sea_orm::entity::prelude::*;
 
@@ -18,11 +20,13 @@ pub struct Model {
 }
 
 impl Model {
+    /// `extra_data` parsed; empty when it isn't a JSON object.
     pub fn extra(&self) -> serde_json::Map<String, serde_json::Value> {
         serde_json::from_str(&self.extra_data).unwrap_or_default()
     }
 }
 
+/// A link belongs to its user.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(belongs_to = "super::user::Entity", from = "Column::UserId", to = "super::user::Column::Id")]

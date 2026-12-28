@@ -5,10 +5,12 @@ import { cn } from './solidui/utils'
 
 type Placement = 'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end'
 
+/** Props of `Dropdown` */
 export interface DropdownProps {
     children?: JSX.Element
     /** Controlled open state (optional) */
     open?: boolean
+    /** Runs when the menu opens or closes */
     onOpenChange?: (open: boolean) => void
     /** ngbDropdown `placement`; default `bottom-start` */
     placement?: Placement
@@ -48,6 +50,7 @@ export function Dropdown (props: DropdownProps): JSX.Element {
     </DropdownMenu>
 }
 
+/** Props of `Dropdown.Toggle` */
 export interface DropdownToggleProps extends JSX.HTMLAttributes<HTMLButtonElement> {
     /** Render as another element, e.g. `'a'` */
     as?: 'button' | 'a' | 'div' | 'span'
@@ -72,6 +75,7 @@ function DropdownToggle (props: DropdownToggleProps): JSX.Element {
     />
 }
 
+/** Props of `Dropdown.Menu` */
 export interface DropdownMenuProps extends JSX.HTMLAttributes<HTMLDivElement> {
     /** Keep the menu inside the toggle's parent instead of a portal on `<body>` */
     inline?: boolean
@@ -85,7 +89,9 @@ function Menu (props: DropdownMenuProps): JSX.Element {
     return props.inline ? content() : <DropdownMenu.Portal>{content()}</DropdownMenu.Portal>
 }
 
+/** Props of `Dropdown.Item` */
 export interface DropdownItemProps extends Omit<JSX.HTMLAttributes<HTMLDivElement>, 'onSelect'> {
+    /** Runs when the item is chosen */
     onSelect?: () => void
     disabled?: boolean
     /** Keep the menu open after selection */
@@ -114,8 +120,13 @@ function Header (props: { children?: JSX.Element, class?: string }): JSX.Element
     return <div class={cn('tabby-dropdown-header tw:px-2 tw:py-1.5 tw:text-xs tw:font-semibold tw:text-muted-foreground', props.class)}>{props.children}</div>
 }
 
+/** The button that opens the menu; goes inside `Dropdown` */
 Dropdown.Toggle = DropdownToggle
+/** The popup holding the items, portalled to `<body>` unless `inline`; goes inside `Dropdown` */
 Dropdown.Menu = Menu
+/** A selectable row of `Dropdown.Menu` */
 Dropdown.Item = Item
+/** A separator line between items */
 Dropdown.Divider = Divider
+/** A non-selectable heading above items */
 Dropdown.Header = Header

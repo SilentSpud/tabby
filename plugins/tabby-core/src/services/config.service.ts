@@ -16,6 +16,7 @@ import { deepEqual, serializeFunction } from '../utils'
 import { PartialProfileGroup, ProfileGroup } from '../api/profileProvider'
 import deepmerge from 'deepmerge'
 
+/** Deep merge in which arrays from the second argument replace those of the first. */
 export const configMerge = (a, b) => deepmerge(a, b, { arrayMerge: (_d, s) => s })
 
 const configMergeByDefault = (a, b) => deepmerge(a, b)
@@ -119,6 +120,7 @@ type IsRecord<T> = T extends object
     ? (T extends Function ? false : true)
     : false
 
+/** The shape of a config section seen through the config proxy. */
 export type ProxifiedConfig<T extends AnyRec> = {
     [K in keyof T]:
     IsRecord<T[K]> extends true
@@ -126,6 +128,7 @@ export type ProxifiedConfig<T extends AnyRec> = {
         : T[K];                        // leaf -> original type
 }
 
+/** `T` with every setting present, as read through a proxy that fills in defaults. */
 export type FullyDefined<T> = T extends object
     ? { [K in keyof T]-?: FullyDefined<T[K]> }
     : T
@@ -262,12 +265,13 @@ export class ConfigProxy<T extends AnyRec> {
 
 // export type ConfigProxy<T extends AnyRec> = ProxifiedConfig<T>
 
+/** Loads, saves and serves the user's config file. */
 @Injectable({ providedIn: 'root' })
 export class ConfigService {
     /**
      * Contains the actual config values. Mutate it in place
      * (`config.store.terminal.fontSize = 14`) and call `save()`.
-     * Reads inside Solid computations are reactive (see [[ConfigProxy]]).
+     * Reads inside Solid computations are reactive (see `ConfigProxy`).
      */
     get store (): any {
         this.epoch.track()
@@ -300,6 +304,7 @@ export class ConfigService {
     /** Package name → short name of the third-party plugins, the only ones `pluginBlacklist` disables */
     private thirdPartyPlugins: Map<string, string>
 
+    /** Emits after the config is saved or reloaded. */
     get changed$ (): Observable<void> { return this.changed }
 
     /** @hidden */
@@ -322,6 +327,7 @@ export class ConfigService {
         this.save = serializeFunction(this.save.bind(this))
     }
 
+    /** Builds the defaults from all {@link ConfigProvider}s and their platform-specific parts. */
     mergeDefaults (): unknown {
         const providers = this.configProviders
         return providers.map(provider => {
@@ -337,6 +343,7 @@ export class ConfigService {
         }).reduce(configMergeByDefault)
     }
 
+    /** A plain copy of the merged defaults. */
     getDefaults (): Record<string, any> {
         const cleanup = o => {
             if (o instanceof Array) {
@@ -356,6 +363,7 @@ export class ConfigService {
         return cleanup(this.defaults)
     }
 
+    /** Reads the config file, decrypting and migrating it as needed, and replaces `store`. */
     async load (): Promise<void> {
         const content = await this.platform.loadConfig()
         if (content) {
@@ -371,6 +379,7 @@ export class ConfigService {
         this.vault.setStore(this.store.vault)
     }
 
+    /** Writes `store` to disk, encrypted if the vault is used for the config, and emits `changed$`. */
     async save (): Promise<void> {
         await lastValueFrom(this.ready$)
         if (!this._store) {
@@ -406,6 +415,7 @@ export class ConfigService {
         this.migrate(config)
     }
 
+    /** Flags that a change only takes effect after a restart, for the UI to say so. */
     requestRestart (): void {
         this.restartRequested = true
     }
@@ -414,7 +424,7 @@ export class ConfigService {
      * Filters a list of services to only include those provided
      * by plugins that are enabled
      *
-     * @typeparam T Base provider type
+     * @typeParam T Base provider type
      */
     enabledServices<T extends object> (services: T[]|undefined): T[] {
         if (!services) {

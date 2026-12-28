@@ -6,6 +6,7 @@ import { cn } from './utils'
 export { createCollapsibleController } from '@ui-sdk/solid/collapsible'
 export type { CollapsibleController } from '@ui-sdk/solid/collapsible'
 
+/** Props of `Collapsible` */
 export type CollapsibleProps = Omit<ComponentProps<typeof CollapsiblePrimitive.Collapsible>, 'class'> & { class?: string }
 
 /** SolidUI's Collapsible: a trigger that shows and hides a panel; pass `open` and `onOpenChange` to control it */
@@ -13,6 +14,7 @@ export function Collapsible (props: CollapsibleProps): JSX.Element {
     return <CollapsiblePrimitive.Collapsible {...props} class={props.class} />
 }
 
+/** Props of `CollapsibleTrigger` */
 export type CollapsibleTriggerProps = Omit<ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>, 'class'> & { class?: string }
 
 /** A bare button; put a `CollapsibleChevron` in it to show the state */
@@ -27,6 +29,7 @@ export function CollapsibleTrigger (props: CollapsibleTriggerProps): JSX.Element
     />
 }
 
+/** Props of `CollapsibleContent` */
 export type CollapsibleContentProps = Omit<ComponentProps<typeof CollapsiblePrimitive.CollapsiblePanel>, 'class'> & { class?: string }
 
 /** The panel; `keepMounted` keeps it in the page, hidden, while closed */

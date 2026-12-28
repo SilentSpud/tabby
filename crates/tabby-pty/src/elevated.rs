@@ -148,6 +148,7 @@ pub struct Control {
 }
 
 impl Control {
+    /// Wraps the write end of the pipe to the host.
     pub fn new(pipe: Box<dyn Write + Send>) -> Self {
         Control {
             pipe: Mutex::new(pipe),
@@ -159,10 +160,12 @@ impl Control {
             .map_err(|_| Error::closed("the terminal is closed"))
     }
 
+    /// Sends the new size to the host. Errors with `closed` once the pipe is gone.
     pub fn resize(&self, cols: u16, rows: u16) -> Result<()> {
         self.send(&ToHost::Resize { cols, rows })
     }
 
+    /// Asks the host to kill the process. Errors with `closed` once the pipe is gone.
     pub fn kill(&self) -> Result<()> {
         self.send(&ToHost::Kill)
     }

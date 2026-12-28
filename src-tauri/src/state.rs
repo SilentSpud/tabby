@@ -15,6 +15,7 @@ pub struct CliEvent {
     pub second_instance: bool,
 }
 
+/// What Rust remembers about a window between events.
 #[derive(Debug, Clone, Default)]
 pub struct WindowFlags {
     pub maximized: bool,
@@ -35,6 +36,7 @@ pub struct WindowFlags {
     pub traffic_light: Option<(f64, f64)>,
 }
 
+/// The data behind [`AppState`]'s lock.
 #[derive(Default)]
 pub struct Inner {
     /// Window labels in creation order.
@@ -64,18 +66,22 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// Whether `label` is the main window.
     pub fn is_main(&self, label: &str) -> bool {
         self.inner.lock().main.as_deref() == Some(label)
     }
 
+    /// Window labels in creation order.
     pub fn windows(&self) -> Vec<String> {
         self.inner.lock().windows.clone()
     }
 
+    /// Label of the main window, if one exists.
     pub fn main(&self) -> Option<String> {
         self.inner.lock().main.clone()
     }
 
+    /// Runs `f` on a window's flags under the state lock, creating them if missing.
     pub fn with_flags<T>(&self, label: &str, f: impl FnOnce(&mut WindowFlags) -> T) -> T {
         let mut inner = self.inner.lock();
         f(inner.flags.entry(label.to_string()).or_default())

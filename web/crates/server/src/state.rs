@@ -1,3 +1,5 @@
+//! What every handler shares.
+
 use std::sync::Arc;
 
 use sea_orm::DatabaseConnection;
@@ -26,6 +28,7 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// Loads the built web app from `settings.site_root`; limits and tickets start empty.
     pub fn new(settings: Settings, db: DatabaseConnection) -> Self {
         let web = Arc::new(WebAssets::load(&settings.site_root));
         let settings = Arc::new(settings);

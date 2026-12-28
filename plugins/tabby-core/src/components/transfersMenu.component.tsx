@@ -10,6 +10,7 @@ import uploadIcon from '../icons/upload.svg?raw'
 import resumeIcon from '../icons/resume.svg?raw'
 import './transfersMenu.component.css'
 
+/** Props of `TransfersMenu` */
 export interface TransfersMenuProps {
     transfers: FileTransfer[]
     /** `@Output() transfersChange` of the `[(transfers)]` two-way binding */

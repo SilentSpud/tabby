@@ -35,7 +35,7 @@ export function maximizeOnDoubleClick (hostWindow: HostWindowService): (event: M
 /**
  * Port of `<window-controls>`: minimize, maximize/restore and close buttons
  * of the frameless window (Windows and Linux; macOS keeps its traffic lights).
- * They are reported to the host ([[HostWindowService.setWindowButtons]]), which on Windows makes
+ * They are reported to the host ({@link HostWindowService.setWindowButtons}), which on Windows makes
  * them act like the system's own (snap layouts) and reports their hover and press state.
  */
 export function WindowControls (props: { class?: string }): JSX.Element {

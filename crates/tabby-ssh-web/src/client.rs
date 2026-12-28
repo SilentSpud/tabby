@@ -170,6 +170,7 @@ fn arg<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T> {
     serde_json::from_value(v).map_err(|e| Error::invalid(format!("argument {name}: {e}")))
 }
 
+/// The browser counterpart of the desktop `SshManager`, holding all connection state.
 pub struct WebSsh {
     host: Rc<dyn Host>,
     state: RefCell<State>,
@@ -179,6 +180,7 @@ pub struct WebSsh {
 }
 
 impl WebSsh {
+    /// No connections yet; `host` supplies the page callbacks and sockets.
     pub fn new(host: Rc<dyn Host>) -> Rc<Self> {
         Rc::new_cyclic(|me| Self {
             host,

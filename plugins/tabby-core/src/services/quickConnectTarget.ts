@@ -5,8 +5,10 @@ export interface QuickConnectTarget {
     port?: number
 }
 
+/** The parsed target, or why the input was refused. */
 export type QuickConnectTargetResult = { target: QuickConnectTarget } | { error: QuickConnectTargetError }
 
+/** The part of a quick connect input that was refused. */
 export type QuickConnectTargetError = 'empty' | 'whitespace' | 'host' | 'port' | 'user'
 
 const HOSTNAME = /^(?=.{1,253}$)[a-z0-9_]([a-z0-9_-]{0,62}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,62}[a-z0-9_])?)*\.?$/i

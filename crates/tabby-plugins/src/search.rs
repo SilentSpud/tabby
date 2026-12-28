@@ -6,15 +6,20 @@ use serde::Deserialize;
 
 use crate::{LEGACY_PLUGIN_PREFIX, PLUGIN_PREFIX, PluginError, PluginInfo, PluginStore, SEARCH_KEYWORD, is_blacklisted};
 
+/// A plugin published by this npm account is marked official.
 pub const OFFICIAL_NPM_ACCOUNT: &str = "eugenepankov";
+/// Packages carrying this keyword are placeholders and are left out of results.
 pub const TRANSITION_KEYWORD: &str = "tabby-dummy-transition-plugin";
+/// Results requested per search; there is no paging beyond it.
 pub const PAGE_SIZE: usize = 250;
 
+/// Body of the registry's `/-/v1/search` reply, reduced to what we read.
 #[derive(Debug, Deserialize)]
 pub struct SearchResponse {
     pub objects: Vec<SearchObject>,
 }
 
+/// One search hit.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchObject {
@@ -25,12 +30,14 @@ pub struct SearchObject {
     pub score: Option<Score>,
 }
 
+/// The registry's ranking of a hit, used when `search_score` is absent.
 #[derive(Debug, Deserialize)]
 pub struct Score {
     #[serde(rename = "final", default)]
     pub final_score: Option<f64>,
 }
 
+/// Manifest summary of a hit.
 #[derive(Debug, Deserialize)]
 pub struct SearchPackage {
     pub name: String,
@@ -47,12 +54,14 @@ pub struct SearchPackage {
     pub maintainers: Option<Vec<User>>,
 }
 
+/// URLs a package declares.
 #[derive(Debug, Deserialize)]
 pub struct Links {
     #[serde(default)]
     pub homepage: Option<String>,
 }
 
+/// An npm account.
 #[derive(Debug, Deserialize)]
 pub struct User {
     #[serde(default)]

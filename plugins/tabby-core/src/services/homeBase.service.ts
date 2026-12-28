@@ -4,6 +4,7 @@ import { PlatformService, BOOTSTRAP_DATA, HostAppService } from '../api'
 import type { BootstrapData } from '../api'
 import { hostInfo } from '../hostInfo'
 
+/** Links back to the project. */
 @Injectable({ providedIn: 'root' })
 export class HomeBaseService {
     appVersion: string
@@ -18,10 +19,12 @@ export class HomeBaseService {
         this.appVersion = platform.getAppVersion()
     }
 
+    /** Opens the project page in the browser. */
     openGitHub (): void {
         this.platform.openExternal('https://github.com/SilentSpud/tabby')
     }
 
+    /** Opens a new issue prefilled with the version, platform and third-party plugins. */
     reportBug (): void {
         let body = `Version: ${this.appVersion}\n`
         body += `Platform: ${this.hostApp.platform} ${hostInfo.arch} ${this.platform.getOSRelease()}\n`

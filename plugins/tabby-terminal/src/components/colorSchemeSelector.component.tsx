@@ -8,7 +8,7 @@ import { ColorSchemePreview } from './colorSchemePreview.component'
 _('Search color schemes')
 
 /**
- * The stock color schemes of all enabled [[TerminalColorSchemeProvider]]s,
+ * The stock color schemes of all enabled {@link TerminalColorSchemeProvider}s,
  * sorted by name; `[]` until they have loaded.
  */
 export function useStockColorSchemes (): () => TerminalColorScheme[] {
@@ -28,9 +28,11 @@ export function useStockColorSchemes (): () => TerminalColorScheme[] {
     return schemes
 }
 
+/** Props of {@link ColorSchemeSelector}. */
 export interface ColorSchemeSelectorProps {
     /** The selected scheme, or none (use the app's) */
     value?: TerminalColorScheme|null
+    /** Called with the picked scheme, or undefined when the user clears it. */
     onChange: (scheme: TerminalColorScheme|undefined) => void
     class?: string
 }

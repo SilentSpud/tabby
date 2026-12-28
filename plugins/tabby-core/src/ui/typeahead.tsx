@@ -7,8 +7,10 @@ import { attachFloating } from './floating'
 
 let nextId = 0
 
+/** Returns the suggestions for the typed text */
 export type TypeaheadSearch<T> = (term: string) => readonly T[] | Promise<readonly T[]>
 
+/** Props of `Typeahead` */
 export interface TypeaheadProps<T> extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onSelect' | 'onInput'> {
     /** Text in the input */
     value: string
@@ -39,6 +41,7 @@ export interface TypeaheadProps<T> extends Omit<JSX.InputHTMLAttributes<HTMLInpu
     limit?: number
     /** Extra class on the popup */
     popupClass?: string
+    /** Receives the input element */
     ref?: (el: HTMLInputElement) => void
 }
 

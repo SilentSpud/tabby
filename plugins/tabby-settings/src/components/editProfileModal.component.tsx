@@ -12,8 +12,10 @@ import { IconField } from './iconField.component'
 import { FormLine } from './settingsForm'
 import './editProfileModal.component.css'
 
+/** What `EditProfileModal` is editing: a profile, global defaults or group defaults */
 export type DefaultsMode = 'enabled'|'group'|'disabled'
 
+/** Props of `EditProfileModal` */
 export interface EditProfileModalProps<P extends Profile> {
     /** A copy of the profile; the modal edits it in place and closes with it */
     profile: PartialProfile<P>
@@ -45,7 +47,7 @@ export function colorName (value: string): string {
  *
  * **Provider-specific settings slot**: when `profileProvider.settingsComponent`
  * is set, it is rendered in the right-hand column with
- * [[ProfileSettingsProps]]: `profile` is a live [[ConfigProxy]] of the profile
+ * `ProfileSettingsProps`: `profile` is a live `ConfigProxy` of the profile
  * (reads fall back to provider and group defaults; reading it in JSX is
  * reactive), `update(fn)` applies `fn` to it and re-renders readers (use it
  * for every write, including in-place array/object edits), and `onSave(hook)`

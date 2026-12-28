@@ -20,6 +20,7 @@ pub struct Ticket {
     issued: Instant,
 }
 
+/// Chosen connections waiting for their relay to open, held in memory.
 #[derive(Default)]
 pub struct Tickets(Mutex<HashMap<String, Ticket>>);
 
@@ -43,6 +44,7 @@ impl Tickets {
         drop(expired);
     }
 
+    /// Stores the connection and its limit slot, returning a random single-use ticket id.
     pub fn issue(&self, chosen: Chosen, slot: Slot, now: Instant) -> String {
         let id = hex::encode(rand::rng().random::<[u8; 32]>());
         self.lock().insert(id.clone(), Ticket { chosen, slot, issued: now });

@@ -8,6 +8,7 @@ export function isNetworkPath (p: string): boolean {
     return /^["']?[\\/]{2}/.test(p)
 }
 
+/** Opens URLs with the system's default handler */
 @Injectable()
 export class URLHandler extends LinkHandler {
     // From https://urlregex.com/
@@ -25,6 +26,7 @@ export class URLHandler extends LinkHandler {
     }
 }
 
+/** Opens bare IPv4 addresses as `http://` URLs */
 @Injectable()
 export class IPHandler extends LinkHandler {
     regex = /\b((2[0-4]\d|25[0-5]|[01]?\d\d?)\.){3}(2[0-4]\d|25[0-5]|[01]?\d\d?)/
@@ -40,6 +42,7 @@ export class IPHandler extends LinkHandler {
     }
 }
 
+/** Shared behaviour of the file path handlers: resolves the path and opens it if it exists */
 export class BaseFileHandler extends LinkHandler {
     private homedir: Promise<string|null>|null = null
 
@@ -51,6 +54,7 @@ export class BaseFileHandler extends LinkHandler {
         super()
     }
 
+    /** Opens the file with the system's default application, showing a notification on failure */
     async handle (uri: string): Promise<void> {
         try {
             await this.platform.openExternal('file://' + uri)
@@ -59,6 +63,7 @@ export class BaseFileHandler extends LinkHandler {
         }
     }
 
+    /** Accepts paths that exist locally; network paths are refused without being checked */
     async verify (uri: string): Promise<boolean> {
         // Even checking that a UNC path exists connects to the server, and Windows sends it the
         // user's NTLM credentials; the terminal's output chose that server
@@ -72,6 +77,7 @@ export class BaseFileHandler extends LinkHandler {
         }
     }
 
+    /** Expands `~` and resolves a relative path against the tab's working directory */
     async convert (uri: string, tab?: BaseTerminalTabComponent<any>): Promise<string> {
         let p = await this.untildify(uri)
         if (!hostPath.isAbsolute(p) && tab) {
@@ -94,6 +100,7 @@ export class BaseFileHandler extends LinkHandler {
     }
 }
 
+/** Links absolute and `~` paths in Unix form */
 @Injectable()
 export class UnixFileHandler extends BaseFileHandler {
     // Only absolute and home paths
@@ -109,6 +116,7 @@ export class UnixFileHandler extends BaseFileHandler {
 }
 
 
+/** Links Windows paths, bare or double-quoted */
 @Injectable()
 export class WindowsFileHandler extends BaseFileHandler {
     regex = /(([a-zA-Z]:|\\|~)[\\/][\w\-()\\/.]{1,1024}|"([a-zA-Z]:|\\)[\\/][\w\s\-()\\/.]{1,1024}")/
@@ -121,6 +129,7 @@ export class WindowsFileHandler extends BaseFileHandler {
         super(notifications, platform, backend)
     }
 
+    /** Strips the quotes before resolving the path */
     convert (uri: string, tab?: BaseTerminalTabComponent<any>): Promise<string> {
         const sanitizedUri = uri.replace(/"/g, '')
         return super.convert(sanitizedUri, tab)

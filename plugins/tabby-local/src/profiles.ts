@@ -4,6 +4,7 @@ import { TerminalTabComponent } from './components/terminalTab.component'
 import { LocalProfileSettings } from './components/localProfileSettings.component'
 import { ShellProvider, Shell, SessionOptions, LocalProfile } from './api'
 
+/** The `local` profile type, built from the shells of every `ShellProvider` */
 @Injectable({ providedIn: 'root' })
 export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     id = 'local'
@@ -37,6 +38,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         super()
     }
 
+    /** One profile per detected shell, with the id `local:<shell id>` */
     async getBuiltinProfiles (): Promise<PartialProfile<LocalProfile>[]> {
         return (await this.getShells()).map(shell => ({
             id: `local:${shell.id}`,
@@ -48,6 +50,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         }))
     }
 
+    /** A profile without a `cwd` takes the working directory of the focused local terminal */
     async getNewTabParameters (profile: LocalProfile): Promise<NewTabParameters<TerminalTabComponent>> {
         profile = deepClone({ ...profile })
 
@@ -72,11 +75,13 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         }
     }
 
+    /** Shells from all enabled `ShellProvider`s */
     async getShells (): Promise<Shell[]> {
         const shellLists = await Promise.all(this.config.enabledServices(this.shellProviders ?? []).map(x => x.provide()))
         return shellLists.reduce((a, b) => a.concat(b), [])
     }
 
+    /** Session options that start `shell`, with defaults for the rest */
     optionsFromShell (shell: Shell): SessionOptions {
         return {
             ...this.configDefaults.options,
@@ -90,10 +95,12 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         }
     }
 
+    /** Suggests the command as the name */
     getSuggestedName (profile: LocalProfile): string {
         return this.getDescription(profile)
     }
 
+    /** The command the profile runs */
     getDescription (profile: PartialProfile<LocalProfile>): string {
         return profile.options?.command ?? ''
     }

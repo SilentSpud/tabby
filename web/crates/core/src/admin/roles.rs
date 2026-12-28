@@ -34,10 +34,12 @@ async fn grantor<C: ConnectionTrait>(db: &C, actor: &Actor) -> CoreResult<String
     }
 }
 
+/// All roles with their rules and manual grant counts, default first.
 pub async fn list_roles<C: ConnectionTrait>(db: &C) -> CoreResult<Vec<RoleInfo>> {
     roles::list(db).await
 }
 
+/// Creates a role and audits it. Superusers only.
 pub async fn add_role(db: &DatabaseConnection, actor: &Actor, fields: RoleFields) -> CoreResult<role::Model> {
     actor.require_superuser()?;
     let txn = db.begin().await?;
@@ -84,6 +86,7 @@ pub async fn remove_role(db: &DatabaseConnection, actor: &Actor, id: i64) -> Cor
     Ok(r)
 }
 
+/// Adds a rule to role `role_id` and audits it. Superusers only.
 pub async fn add_role_rule(db: &DatabaseConnection, actor: &Actor, role_id: i64, kind: RuleKind) -> CoreResult<Rule> {
     actor.require_superuser()?;
     let txn = db.begin().await?;
@@ -93,6 +96,7 @@ pub async fn add_role_rule(db: &DatabaseConnection, actor: &Actor, role_id: i64,
     Ok(rule)
 }
 
+/// Removes a rule and audits it. Superusers only.
 pub async fn remove_role_rule(db: &DatabaseConnection, actor: &Actor, rule_id: i64) -> CoreResult<Rule> {
     actor.require_superuser()?;
     let txn = db.begin().await?;
@@ -138,6 +142,7 @@ pub async fn user_roles<C: ConnectionTrait>(db: &C, user_id: i64) -> CoreResult<
     user_roles_with(db, Sponsors::shared(), user_id).await
 }
 
+/// A user's effective roles and upgrade options; `sponsors` answers any GitHub sponsor rules.
 pub async fn user_roles_with<C: ConnectionTrait>(db: &C, sponsors: &Sponsors, user_id: i64) -> CoreResult<UserRoles> {
     let u = load(db, user_id).await?;
     let resolution = roles::resolve_with(db, sponsors, Some(&u)).await?;

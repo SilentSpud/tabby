@@ -37,11 +37,13 @@ fn strip_untrusted(trusted: &[IpNet], req: &mut Request) {
     }
 }
 
+/// [`tabby_core::util::request_host`] from the request's headers.
 pub fn request_host(headers: &HeaderMap) -> Option<&str> {
     let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
     util::request_host(get("x-forwarded-host"), get(header::HOST.as_str()))
 }
 
+/// Scheme and host as the browser sees them; `localhost` without a host header.
 pub fn request_origin(headers: &HeaderMap) -> (&'static str, String) {
     let scheme = if cookies::forwarded_https(headers) { "https" } else { "http" };
     (scheme, request_host(headers).unwrap_or("localhost").to_owned())

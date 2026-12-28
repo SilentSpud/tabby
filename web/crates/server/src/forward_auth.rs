@@ -15,6 +15,7 @@ const SESSION_KEY: &str = "forward_auth_user";
 /// `social_auth_usersocialauth.uid` is a varchar(255).
 const UID_MAX: usize = 255;
 
+/// Whether the request's socket peer is within `TRUSTED_PROXIES`.
 pub fn peer_is_trusted(state: &AppState, req: &Request) -> bool {
     req.extensions()
         .get::<ConnectInfo<SocketAddr>>()
@@ -47,6 +48,7 @@ pub fn take(state: &AppState, req: &mut Request) -> Option<String> {
     Some(value.to_owned())
 }
 
+/// What the proxy's user header led to.
 pub enum Login {
     /// `fresh` when the session changed hands.
     User(Box<user::Model>, bool),

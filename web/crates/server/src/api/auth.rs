@@ -27,6 +27,7 @@ async fn logout_everywhere(State(state): State<AppState>, auth: Auth, session: S
     Ok(StatusCode::OK)
 }
 
+/// `POST /api/1/auth/logout` and `POST /api/1/auth/logout-everywhere`.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/1/auth/logout", post(logout))

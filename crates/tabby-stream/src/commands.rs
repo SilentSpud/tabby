@@ -78,6 +78,7 @@ pub fn stream_ack(id: u32, bytes: usize, registry: State<'_, StreamRegistry>) {
     registry.ack(id, bytes)
 }
 
+/// Tells the backend the terminal's new size; streams without one ignore it.
 #[tauri::command]
 pub fn stream_resize(
     id: u32,
@@ -88,11 +89,13 @@ pub fn stream_resize(
     registry.resize(id, cols, rows)
 }
 
+/// Closes a stream gracefully; the `closed` event follows once it has ended.
 #[tauri::command]
 pub fn stream_close(id: u32, registry: State<'_, StreamRegistry>) -> Result<()> {
     registry.close(id)
 }
 
+/// Kills a stream's process with `signal`; other streams are simply closed.
 #[tauri::command]
 pub fn stream_kill(
     id: u32,

@@ -10,7 +10,7 @@ export interface SFTPPanelViewProps {
     class?: string
 }
 
-/** View of [[SFTPPanelComponent]] (was `sftpPanel.component.pug`) */
+/** View of {@link SFTPPanelComponent} (was `sftpPanel.component.pug`) */
 export function SFTPPanelView (props: SFTPPanelViewProps) {
     const t = useTranslate()
     const locale = useService(LocaleService)

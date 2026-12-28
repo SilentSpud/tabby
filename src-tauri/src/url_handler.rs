@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 /// before acting on it.
 pub const FROM_URL: &str = "fromUrl";
 
+/// Whether an argument is a `tabby://` link, in any letter case.
 pub fn is_tabby_url(arg: &str) -> bool {
     arg.len() >= 8 && arg[..8].eq_ignore_ascii_case("tabby://")
 }

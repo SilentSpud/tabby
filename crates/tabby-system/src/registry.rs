@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+/// A registry root key; also accepts the `HKLM` style names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Hive {
     #[serde(alias = "HKCR")]
@@ -32,6 +33,7 @@ pub enum RegValue {
     Binary(Vec<u8>),
 }
 
+/// Read access to the registry, faked in tests.
 pub trait RegistryReader {
     /// A value; `name` "" is the key's default value.
     fn value(&self, hive: Hive, path: &str, name: &str) -> Option<RegValue>;
@@ -68,6 +70,7 @@ pub fn system_registry() -> Box<dyn RegistryReader> {
     }
 }
 
+/// The real registry.
 #[cfg(windows)]
 pub mod win {
     use super::*;
@@ -76,8 +79,10 @@ pub mod win {
     use winreg::types::FromRegValue;
     use winreg::RegKey;
 
+    /// [`RegistryReader`] over the OS.
     pub struct WinRegistry;
 
+    /// The predefined key of a hive.
     pub fn root(hive: Hive) -> RegKey {
         RegKey::predef(match hive {
             Hive::ClassesRoot => HKEY_CLASSES_ROOT,
@@ -137,10 +142,12 @@ pub mod win {
         }
     }
 
+    /// Creates the key and any missing parents.
     pub fn create_key(hive: Hive, path: &str) -> io::Result<()> {
         root(hive).create_subkey(path).map(|_| ())
     }
 
+    /// Deletes a key and its subkeys; a missing key is not an error.
     pub fn delete_key(hive: Hive, path: &str) -> io::Result<()> {
         match root(hive).delete_subkey_all(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -148,6 +155,7 @@ pub mod win {
         }
     }
 
+    /// Writes a value, creating the key if needed.
     pub fn set_value(hive: Hive, path: &str, name: &str, value: &RegValue) -> io::Result<()> {
         let (key, _) = root(hive).create_subkey(path)?;
         match value {

@@ -18,6 +18,7 @@ import {
 export { VaultDecryptionError }
 export type { StoredVault, StoredVaultV1, StoredVaultV2, Vault, VaultSecret, VaultSecretKey }
 
+/** A secret holding a file, base64 encoded in `value`. */
 export interface VaultFileSecret extends VaultSecret {
     key: {
         id: string
@@ -25,6 +26,7 @@ export interface VaultFileSecret extends VaultSecret {
     }
 }
 
+/** Secret type of stored files; key `{ id, description }`. */
 export const VAULT_SECRET_TYPE_FILE = 'file'
 /** A secret typed at a prompt as it is; key `{ id, description }` */
 export const VAULT_SECRET_TYPE_GENERIC = 'secret'
@@ -73,11 +75,13 @@ type VaultKey = { passphrase: string } | { native: true }
 let _remembered: VaultKey|null = null
 let _forgetTimer: ReturnType<typeof setTimeout>|undefined
 
+/** The encrypted secret store. Methods that need its content prompt for the passphrase when it is locked. */
 @Injectable({ providedIn: 'root' })
 export class VaultService {
     /** Fires once when the config is loaded */
     get ready$ (): Observable<boolean> { return this.ready }
 
+    /** Emits when the encrypted vault is replaced; the config service then saves it. */
     get contentChanged$ (): Observable<void> { return this.contentChanged }
 
     store: StoredVault|null = null
@@ -94,6 +98,7 @@ export class VaultService {
         this.getPassphrase = serializeFunction(this.getPassphrase.bind(this))
     }
 
+    /** Creates an empty vault, or erases it when disabling. */
     async setEnabled (enabled: boolean, passphrase?: string): Promise<void> {
         if (enabled) {
             if (!this.store) {
@@ -107,10 +112,12 @@ export class VaultService {
         }
     }
 
+    /** Whether the vault can be read without prompting. */
     isOpen (): boolean {
         return !!_remembered
     }
 
+    /** Locks the vault. */
     forgetPassphrase (): void {
         if (_remembered && 'native' in _remembered) {
             this.backend.vaultBiometric?.endSession().catch(() => null)
@@ -120,6 +127,7 @@ export class VaultService {
         clearVaultKeyCache()
     }
 
+    /** Decrypts `storage`, asking to unlock when no passphrase is given; throws if that is cancelled. */
     async decrypt (storage: StoredVault, passphrase?: string): Promise<Vault> {
         const key = passphrase ? { passphrase } : await this.unlock(storage)
         try {
@@ -140,6 +148,7 @@ export class VaultService {
         }
     }
 
+    /** The decrypted vault, or null when the vault is not enabled. */
     async load (passphrase?: string): Promise<Vault|null> {
         if (!this.store) {
             return null
@@ -147,6 +156,7 @@ export class VaultService {
         return this.decrypt(this.store, passphrase)
     }
 
+    /** Encrypts `vault`; an explicit `passphrase` becomes the new one. */
     async encrypt (vault: Vault, passphrase?: string): Promise<StoredVault|null> {
         if (passphrase) {
             if (_remembered) {
@@ -212,6 +222,7 @@ export class VaultService {
         await this.biometric().enroll(passphrase, this.store!)
     }
 
+    /** Removes the biometric enrolment. */
     async disableBiometric (): Promise<void> {
         await this.backend.vaultBiometric?.disable().catch(() => null)
     }
@@ -277,6 +288,7 @@ export class VaultService {
         return vaultSecret ?? null
     }
 
+    /** Stores a secret, replacing one with the same type and key. */
     async addSecret (secret: VaultSecret): Promise<void> {
         await this.ready$.toPromise()
         const vault = await this.load()
@@ -288,6 +300,7 @@ export class VaultService {
         await this.save(vault)
     }
 
+    /** Merges `update` into the stored secret matching `secret`, if there is one. */
     async updateSecret (secret: VaultSecret, update: VaultSecret): Promise<void> {
         await this.ready$.toPromise()
         const vault = await this.load()
@@ -302,6 +315,7 @@ export class VaultService {
         await this.save(vault)
     }
 
+    /** Deletes the secrets of this type whose key has every field of `key`. */
     async removeSecret (type: string, key: VaultSecretKey): Promise<void> {
         await this.ready$.toPromise()
         const vault = await this.load()
@@ -316,12 +330,14 @@ export class VaultService {
         return Object.keys(key).every(k => secret.key[k] === key[k])
     }
 
+    /** Set by the config service to the vault found in the config. */
     setStore (store: StoredVault): void {
         this.store = store
         this.ready.next(true)
         this.ready.complete()
     }
 
+    /** Whether a vault exists. */
     isEnabled (): boolean {
         return !!this.store
     }

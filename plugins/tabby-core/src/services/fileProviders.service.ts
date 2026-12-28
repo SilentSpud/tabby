@@ -2,6 +2,7 @@ import { Inject, Injectable } from '../di'
 import { TranslateService } from '../ui/i18n'
 import { FileProvider, NotificationsService, SelectorService } from '../api'
 
+/** Stores and retrieves files through the registered {@link FileProvider}s. */
 @Injectable({ providedIn: 'root' })
 export class FileProvidersService {
     /** @hidden */
@@ -12,12 +13,14 @@ export class FileProvidersService {
         @Inject(FileProvider) private fileProviders: FileProvider[],
     ) { }
 
+    /** Picks a provider, has the user choose a file and resolves with its key. */
     async selectAndStoreFile (description: string): Promise<string> {
         return this.selectProvider().then(p => {
             return p.selectAndStoreFile(description)
         })
     }
 
+    /** Returns the file from the first provider that has `key`; throws if none does. */
     async retrieveFile (key: string): Promise<Uint8Array> {
         for (const p of this.fileProviders) {
             try {
@@ -29,6 +32,7 @@ export class FileProvidersService {
         throw new Error('Not found')
     }
 
+    /** The only available provider, or the one the user picks; throws if none is available. */
     async selectProvider (): Promise<FileProvider> {
         const providers: FileProvider[] = []
         await Promise.all(this.fileProviders.map(async p => {

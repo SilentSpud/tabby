@@ -5,6 +5,7 @@ import {
 
 import { ConnectableTerminalTabComponent } from './connectableTerminalTab.component'
 
+/** Arguments of {@link connectionTabProviders}. */
 export interface ConnectionTabProvidersOptions<T extends ConnectableTerminalTabComponent<any>> {
     /** The profile type: recovery token `app:<type>-tab`, command `<type>:restart-session`, hotkey `restart-<type>-session` */
     type: string
@@ -15,7 +16,7 @@ export interface ConnectionTabProvidersOptions<T extends ConnectableTerminalTabC
     hotkeys?: HotkeyDescription[]
 }
 
-/** Recovers tabs whose token type is `app:<type>-tab`, the one [[ConnectableTerminalTabComponent.getRecoveryToken]] writes */
+/** Recovers tabs whose token type is `app:<type>-tab`, the one {@link ConnectableTerminalTabComponent.getRecoveryToken} writes */
 export class ConnectionTabRecoveryProvider<T extends ConnectableTerminalTabComponent<any>> extends TabRecoveryProvider<T> {
     constructor (private injector: Injector, private type: string, private tab: Type<T>) { super() }
 
@@ -38,6 +39,7 @@ export class ConnectionTabRecoveryProvider<T extends ConnectableTerminalTabCompo
 export class ConnectionHotkeyProvider extends HotkeyProvider {
     constructor (private translate: TranslateService, private descriptions: HotkeyDescription[]) { super() }
 
+    /** The hotkeys with their names translated into the current language. */
     async provide (): Promise<HotkeyDescription[]> {
         return this.descriptions.map(h => ({ id: h.id, name: this.translate.instant(h.name) }))
     }
@@ -47,6 +49,7 @@ export class ConnectionHotkeyProvider extends HotkeyProvider {
 export class RestartSessionCommandProvider<T extends ConnectableTerminalTabComponent<any>> extends CommandProvider {
     constructor (private translate: TranslateService, private type: string, private tab: Type<T>, private label: string) { super() }
 
+    /** The restart command when the focused tab is of this connection type, else nothing. */
     async provide (context: CommandContext): Promise<Command[]> {
         const tab = context.tab
         if (!(tab instanceof this.tab)) {

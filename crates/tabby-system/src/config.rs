@@ -99,6 +99,7 @@ impl ConfigState {
         }
     }
 
+    /// Where this config and its sibling folders live.
     pub fn paths(&self) -> &AppPaths {
         &self.paths
     }
@@ -163,14 +164,17 @@ impl ConfigState {
         (!cur.is_null()).then(|| cur.clone())
     }
 
+    /// The string at a dotted path; `None` if unset or not a string.
     pub fn get_str(&self, path: &str) -> Option<String> {
         self.get(path).and_then(|v| v.as_str().map(str::to_string))
     }
 
+    /// The boolean at a dotted path; `None` if unset or not a boolean.
     pub fn get_bool(&self, path: &str) -> Option<bool> {
         self.get(path).and_then(|v| v.as_bool())
     }
 
+    /// The number at a dotted path; `None` if unset or not a number.
     pub fn get_f64(&self, path: &str) -> Option<f64> {
         self.get(path).and_then(|v| v.as_f64())
     }

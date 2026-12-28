@@ -19,6 +19,7 @@ use crate::AppState;
 use crate::auth::CurrentUser;
 use crate::error::{ApiError, ApiResult};
 
+/// A config in the API's JSON.
 #[derive(Serialize)]
 pub struct ConfigOut {
     id: i64,
@@ -292,6 +293,7 @@ async fn options(CurrentUser(_): CurrentUser) -> Json<Value> {
     }))
 }
 
+/// `/api/1/configs`, `/api/1/configs/{id}` and `PATCH /api/1/configs/{id}/settings`.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/1/configs", get(list).post(create).options(options))

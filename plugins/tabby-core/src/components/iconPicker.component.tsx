@@ -67,11 +67,13 @@ function score (name: string, query: string[]): number|undefined {
     return total * 100 + (nameWords.length - query.length) * 10 + (SET_ORDER.get(setOf(name)) ?? 50)
 }
 
+/** Props of `IconPicker` */
 export interface IconPickerProps {
     /** The current icon value, highlighted when it is one of the font's glyphs */
     value?: string|null
     /** Colour for the preview, e.g. the profile's */
     color?: string|null
+    /** Runs with the picked icon as profile classes (`nf nf-md-server`) */
     onPick: (value: string) => void
 }
 
@@ -273,12 +275,13 @@ export function IconPicker (props: IconPickerProps): JSX.Element {
     </div>
 }
 
+/** Props of `IconPickerModal` */
 export interface IconPickerModalProps {
     value?: string|null
     color?: string|null
 }
 
-/** [[IconPicker]] in a modal. Closes with the picked value, or `''` for "No icon"; dismissed on Cancel */
+/** {@link IconPicker} in a modal. Closes with the picked value, or `''` for "No icon"; dismissed on Cancel */
 export function IconPickerModal (props: IconPickerModalProps): JSX.Element {
     const t = useTranslate()
     const modal = useActiveModal<string>()

@@ -1,3 +1,5 @@
+//! The `tabby` binary.
+
 use clap::Parser;
 use tracing_subscriber::EnvFilter;
 

@@ -8,15 +8,15 @@ Using the API:
 import { SettingsTabProvider } from 'tabby-settings'
 ```
 
-Exporting your subclasses:
+Registering your subclasses:
 
 ```ts
-@NgModule({
-  ...
-  providers: [
-    ...
-    { provide: SettingsTabProvider, useClass: MySettingsTab, multi: true },
-    ...
-  ]
+import { definePlugin } from 'tabby-core'
+
+export default definePlugin({
+    id: 'tabby-my-plugin',
+    providers: [
+        { provide: SettingsTabProvider, useClass: MySettingsTab, multi: true },
+    ],
 })
 ```

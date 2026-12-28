@@ -59,6 +59,7 @@ pub async fn cli_command_install() -> Result<crate::cli_command::CliCommandStatu
     tauri::async_runtime::spawn_blocking(crate::cli_command::install).await.map_err(|e| Error::other(e.to_string()))?
 }
 
+/// Removes the `tabby` link from PATH and returns the new state.
 #[tauri::command]
 pub async fn cli_command_uninstall() -> Result<crate::cli_command::CliCommandStatus> {
     tauri::async_runtime::spawn_blocking(crate::cli_command::uninstall).await.map_err(|e| Error::other(e.to_string()))?

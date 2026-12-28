@@ -2,8 +2,10 @@ import { For, Match, Show, Switch, createSignal, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { Button, Input, Label, ModalBody, ModalFooter, ModalHeader, ModalTitle, autofocus, useActiveModal, useTranslate } from '../ui'
 
+/** Either why the typed host is unusable, or the connection to confirm and the value to close with */
 export type QuickConnectResolution<T> = { error: string } | { target: string, summary: string[], value: T }
 
+/** Props of `QuickConnectModal` */
 export interface QuickConnectModalProps<T> {
     /** Name of the quick connect profile */
     profileName: string

@@ -5,10 +5,14 @@ import { BehaviorSubject, Observable, Subject } from 'rxjs'
 import { distinctUntilChanged, map } from 'rxjs/operators'
 import { Injectable, inject } from '../di'
 
+/** Translations of one language, keyed by the English source string */
 export type TranslationTable = Record<string, string>
+/** Fetches the table of a language */
 export type TranslationLoader = (lang: string) => Promise<TranslationTable>
+/** Values for the placeholders of a message */
 export type TranslateParams = Record<string, unknown>
 
+/** Payload of `TranslateService.onLangChange` */
 export interface LangChangeEvent {
     lang: string
     translations: TranslationTable
@@ -79,10 +83,12 @@ export class TranslateService {
         ) as any
     }
 
+    /** Code of the active language, such as `de-DE` */
     get currentLang (): string {
         return this.lang
     }
 
+    /** Codes of the languages whose tables have been loaded or set */
     get langs (): string[] {
         return [...this.tables.keys()]
     }
@@ -102,6 +108,7 @@ export class TranslateService {
         this.loader = loader
     }
 
+    /** Sets a language's table, replacing it unless `merge` */
     setTranslation (lang: string, table: TranslationTable, merge = false): void {
         this.tables.set(lang, merge ? { ...this.tables.get(lang), ...table } : { ...table })
         if (lang === this.lang || lang === this.defaultLang) {

@@ -8,7 +8,7 @@ import { SFTPPanel } from './sftpPanelHost'
 import { KeyboardInteractiveAuthPanel } from './keyboardInteractiveAuthPanel.component'
 import './sshTab.component.css'
 
-/** View of [[SSHTabComponent]]: the terminal, its toolbar, the SFTP panel and the keyboard-interactive panel */
+/** View of `SSHTabComponent`: the terminal, its toolbar, the SFTP panel and the keyboard-interactive panel */
 export function SSHTabView (props: TabViewProps<SSHTabComponent>) {
     const t = useTranslate()
     const hostApp = useService(HostAppService)

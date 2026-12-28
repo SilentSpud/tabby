@@ -35,9 +35,12 @@ pub const PENDING_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a SOCKS client may take to send its request.
 pub const SOCKS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// Names a bound listener, for `unlisten`.
 pub type ListenerId = u32;
+/// Names an announced connection until it is accepted, rejected or expires.
 pub type PendingId = u32;
 
+/// Failures of the TCP commands; reaches the frontend with [`NetError::kind`] as its code.
 #[derive(Debug, thiserror::Error)]
 pub enum NetError {
     #[error("{0}")]
@@ -55,6 +58,7 @@ pub enum NetError {
 }
 
 impl NetError {
+    /// Stable error code the frontend can match on, unlike the message.
     pub fn kind(&self) -> &str {
         match self {
             NetError::Io(_) => "io",
@@ -69,6 +73,7 @@ impl NetError {
 
 tabby_stream::impl_ipc_error_serialize!(NetError);
 
+/// Where `tcp_connect` dials.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectTarget {
     Tcp { host: String, port: u16 },
@@ -77,6 +82,7 @@ pub enum ConnectTarget {
     Local { path: String },
 }
 
+/// Result of `tcp_connect`. The addresses are absent for local sockets and pipes.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Connected {
@@ -157,6 +163,7 @@ impl<R: tokio::io::AsyncRead + Unpin> tokio::io::AsyncRead for PipeHangupIsEof<R
     }
 }
 
+/// What a listener speaks to incoming clients.
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ListenProtocol {
@@ -165,6 +172,7 @@ pub enum ListenProtocol {
     Socks5,
 }
 
+/// Result of `tcp_listen`, carrying the address actually bound.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Listening {
@@ -173,6 +181,7 @@ pub struct Listening {
     pub port: u16,
 }
 
+/// A client waiting for `tcp_accept` or `tcp_reject`. The target fields are set only by SOCKS5 listeners.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct IncomingConnection {
@@ -194,6 +203,7 @@ pub enum ListenerEvent {
     Closed,
 }
 
+/// Where a listener reports its events; a Tauri channel in the app.
 pub trait ListenerSink: Send + Sync + 'static {
     /// Returns `false` once the receiver is gone.
     fn event(&self, event: ListenerEvent) -> bool;
@@ -224,6 +234,7 @@ struct Inner {
 pub struct Net(Arc<Inner>);
 
 impl Net {
+    /// Accepted and dialled sockets are registered in `streams`.
     pub fn new(streams: StreamRegistry) -> Self {
         Self(Arc::new(Inner {
             streams,
@@ -234,6 +245,7 @@ impl Net {
         }))
     }
 
+    /// The registry that owns the sockets of this state.
     pub fn streams(&self) -> &StreamRegistry {
         &self.0.streams
     }
@@ -377,10 +389,12 @@ impl Net {
         Ok(())
     }
 
+    /// Listeners currently bound.
     pub fn listener_count(&self) -> usize {
         self.0.listeners.lock().unwrap().len()
     }
 
+    /// Announced connections not yet claimed.
     pub fn pending_count(&self) -> usize {
         self.0.pending.lock().unwrap().len()
     }

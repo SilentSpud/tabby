@@ -15,7 +15,7 @@ export default tseslint.config(
             '**/dist/**',
             'frontend/dist-*/**',
             '**/typings/**',
-            'target/**',
+            '**/target/**',
             'src-tauri/gen/**',
             'docs/**',
             // Tabby Web checks its own TypeScript (web/AGENTS.md)

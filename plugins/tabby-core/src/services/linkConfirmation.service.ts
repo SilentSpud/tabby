@@ -13,6 +13,7 @@ export type LinkAction = 'open'|'quickConnect'|'profile'|'recent'|'run'|'paste'
 /** `ask` shows a prompt; `allow` and `deny` are what "Don't ask again" stores */
 export type LinkConfirmation = 'ask'|'allow'|'deny'
 
+/** Every {@link LinkAction}. */
 export const LINK_ACTIONS: LinkAction[] = ['open', 'quickConnect', 'profile', 'recent', 'run', 'paste']
 
 /**
@@ -47,6 +48,7 @@ export class LinkConfirmationService {
         return value === 'allow' || value === 'deny' ? value : 'ask'
     }
 
+    /** Stores the answer for `action` and saves the config. */
     set (action: LinkAction, value: LinkConfirmation): void {
         this.config.store.linkConfirmations ??= {}
         this.config.store.linkConfirmations[action] = value

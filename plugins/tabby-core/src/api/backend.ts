@@ -32,15 +32,21 @@ export class BackendError extends Error {
 // Streams (2.1)
 // ---------------------------------------------------------------------------------------------
 
+/** The process behind the stream exited. */
 export interface StreamExitEvent { event: 'exit', data: { code?: number|null, signal?: string|null } }
+/** The stream reported an error. */
 export interface StreamErrorEvent { event: 'error', data: { message: string } }
+/** The stream is closed; nothing follows it. */
 export interface StreamClosedEvent { event: 'closed', data?: undefined }
+/** The working directory reported for the stream changed. */
 export interface StreamCwdEvent { event: 'cwd', data: { path: string } }
 /** Kind-specific events not known to tabby-core */
 export interface StreamCustomEvent { event: string, data?: any }
 
+/** Anything emitted on `BackendStream.events$`, told apart by `event`. */
 export type StreamEvent = StreamExitEvent | StreamErrorEvent | StreamClosedEvent | StreamCwdEvent | StreamCustomEvent
 
+/** A byte stream held by the native side: a PTY, socket or serial port. */
 export interface BackendStream {
     readonly id: number
 
@@ -82,6 +88,7 @@ export interface BackendStream {
     release? (): void
 }
 
+/** The program to start in a new pseudo-terminal, and its initial size in character cells. */
 export interface PtySpawnOptions {
     command: string
     args: string[]
@@ -95,6 +102,7 @@ export interface PtySpawnOptions {
     elevated?: boolean
 }
 
+/** A process running under a PTY's shell. */
 export interface ChildProcessInfo {
     pid: number
     ppid: number
@@ -103,6 +111,7 @@ export interface ChildProcessInfo {
     arguments?: string[]
 }
 
+/** A `BackendStream` connected to a process on a pseudo-terminal. */
 export interface PtyStream extends BackendStream {
     readonly pid: number
 
@@ -131,6 +140,7 @@ export interface PtyStream extends BackendStream {
     getChildProcesses (): Promise<ChildProcessInfo[]>
 }
 
+/** Where `StreamsAPI.openTcp` connects: a host and port, or a local socket path. */
 export type TcpConnectOptions = {
     host: string
     port: number
@@ -139,6 +149,7 @@ export type TcpConnectOptions = {
     path: string
 }
 
+/** Address for `StreamsAPI.listenTcp`. */
 export interface TcpListenOptions {
     host: string
     port: number
@@ -146,11 +157,13 @@ export interface TcpListenOptions {
     protocol?: 'tcp'|'socks5'
 }
 
+/** A connected socket. */
 export interface TcpConnection extends BackendStream {
     readonly remoteAddress?: string
     readonly remotePort?: number
 }
 
+/** Options for `StreamsAPI.openWebSocket`. */
 export interface WebSocketConnectOptions {
     /** `ws://` or `wss://` */
     url: string
@@ -164,7 +177,7 @@ export interface WebSocketConnectOptions {
     pingIntervalMs?: number
 }
 
-/** How a [[WebSocketConnection]] ended: the peer's close frame, or `error` */
+/** How a {@link WebSocketConnection} ended: the peer's close frame, or `error` */
 export interface WebSocketClose {
     code?: number
     reason?: string
@@ -181,11 +194,12 @@ export interface WebSocketConnection {
     readonly closed$: Observable<WebSocketClose>
     /** A string goes as a text message, bytes as a binary one */
     send (data: string|Uint8Array): Promise<void>
+    /** Starts closing; `closed$` emits when the connection is gone. */
     close (code?: number, reason?: string): Promise<void>
 }
 
 /**
- * An incoming connection on a [[TcpListener]]. It becomes a stream once accepted
+ * An incoming connection on a {@link TcpListener}. It becomes a stream once accepted
  * (`tcp_accept({pendingId,onData,onEvent}) -> {id}`) or is dropped by `tcp_reject(pendingId)`.
  */
 export interface PendingTcpConnection {
@@ -195,10 +209,13 @@ export interface PendingTcpConnection {
     /** SOCKS5 listeners: the destination the client asked for */
     readonly targetAddress?: string
     readonly targetPort?: number
+    /** Takes the connection and opens its stream. */
     accept (): Promise<TcpConnection>
+    /** Drops the connection. */
     reject (): Promise<void>
 }
 
+/** A listening socket; connections arrive on `connection$` and wait to be accepted or rejected. */
 export interface TcpListener {
     readonly listenerId: number
     /** Bound address (port is useful when listening on port 0) */
@@ -211,6 +228,7 @@ export interface TcpListener {
     close (): Promise<void>
 }
 
+/** A serial port found on this machine. */
 export interface SerialPortInfo {
     path: string
     manufacturer?: string|null
@@ -220,8 +238,10 @@ export interface SerialPortInfo {
     description?: string|null
 }
 
+/** Parity bit of a serial line. */
 export type SerialParity = 'none'|'even'|'odd'|'mark'|'space'
 
+/** Line settings for `StreamsAPI.openSerial`; `xon`, `xoff` and `xany` control software flow control. */
 export interface SerialOpenOptions {
     path: string
     baudRate: number
@@ -234,6 +254,7 @@ export interface SerialOpenOptions {
     xany: boolean
 }
 
+/** Opens the byte streams behind terminal and connection tabs. */
 export interface StreamsAPI {
     /** `pty_spawn({command,args,cwd,env,cols,rows,useConptyDll,elevated,onData,onEvent}) -> {id,pid,conpty?}` */
     openPty (options: PtySpawnOptions): Promise<PtyStream>
@@ -267,6 +288,7 @@ export interface StreamsAPI {
 // Config, keychain
 // ---------------------------------------------------------------------------------------------
 
+/** Raw access to the config file. */
 export interface ConfigAPI {
     /** `config_path()`: full path of config.yaml */
     path (): Promise<string>
@@ -280,6 +302,7 @@ export interface ConfigAPI {
     write (content: string): Promise<void>
 }
 
+/** The OS credential store, keyed by service and account. */
 export interface KeychainAPI {
     /** `keychain_get(service,account)` */
     get (service: string, account: string): Promise<string|null>
@@ -292,6 +315,7 @@ export interface KeychainAPI {
 /** `windows-hello` or `touch-id`; see docs/biometric-vault-unlock.md */
 export type VaultBiometricMethod = 'windows-hello'|'touch-id'
 
+/** Whether biometric vault unlock is available and set up. */
 export interface VaultBiometricStatus {
     /** `null` where the OS has no prompt-gated key store Tabby can use */
     method: VaultBiometricMethod|null
@@ -337,11 +361,13 @@ export interface ConptyStatus {
     source: string
 }
 
+/** Download progress in bytes. */
 export interface ConptyProgress {
     received: number
     total: number
 }
 
+/** Manages the downloadable ConPTY build. */
 export interface ConptyAPI {
     /** `conpty_status()`, no network; also drops other versions */
     status (): Promise<ConptyStatus>
@@ -355,8 +381,10 @@ export interface ConptyAPI {
 // System
 // ---------------------------------------------------------------------------------------------
 
+/** Operating system name in Rust's spelling, or `web`. */
 export type OSPlatform = 'linux'|'macos'|'windows'|'web'|string
 
+/** Facts about the host operating system. */
 export interface OSInfo {
     /** `linux`, `macos`, `windows` (Rust naming) */
     platform: OSPlatform
@@ -368,6 +396,7 @@ export interface OSInfo {
     homedir: string
 }
 
+/** Version and directories of the running app. */
 export interface AppInfo {
     version: string
     portable: boolean
@@ -398,11 +427,13 @@ export interface DetectedShell {
     hidden?: boolean
 }
 
+/** Options for `SystemAPI.envVars`. */
 export interface EnvVarsOptions {
     /** Windows: rebuild the block from the registry (like Windows Terminal) */
     refresh?: boolean
 }
 
+/** Information about the host system. */
 export interface SystemAPI {
     /** `os_info()` */
     osInfo (): Promise<OSInfo>
@@ -420,6 +451,7 @@ export interface SystemAPI {
 // Filesystem
 // ---------------------------------------------------------------------------------------------
 
+/** Metadata of a local file. */
 export interface FileStat {
     isFile: boolean
     isDirectory: boolean
@@ -431,6 +463,7 @@ export interface FileStat {
     mtime: number
 }
 
+/** One entry of a directory listing. */
 export interface DirEntry {
     name: string
     isFile: boolean
@@ -438,24 +471,28 @@ export interface DirEntry {
     isSymlink: boolean
 }
 
+/** Options for `FsAPI.readFile`. */
 export interface ReadFileOptions {
     /** Read only part of the file */
     offset?: number
     length?: number
 }
 
+/** Options for `FsAPI.writeFile`. */
 export interface WriteFileOptions {
     append?: boolean
     /** Unix permission bits for a newly created file */
     mode?: number
 }
 
+/** Options for `FsAPI.mkdir`. */
 export interface MkdirOptions {
     recursive?: boolean
     /** Only the current user may use the directory (see `FsAPI.mkdir`) */
     private?: boolean
 }
 
+/** Access to the local filesystem. */
 export interface FsAPI {
     /** `fs_stat` */
     stat (path: string): Promise<FileStat>
@@ -485,12 +522,14 @@ export interface FsAPI {
 // Processes
 // ---------------------------------------------------------------------------------------------
 
+/** A program to start without keeping a connection to it. */
 export interface SpawnDetachedOptions {
     command: string
     args?: string[]
     cwd?: string|null
 }
 
+/** Starts external programs. */
 export interface ProcessAPI {
     /** `process_spawn_detached({command,args,cwd})` */
     spawnDetached (options: SpawnDetachedOptions): Promise<void>
@@ -508,6 +547,7 @@ export interface ProcessAPI {
 // Plugins
 // ---------------------------------------------------------------------------------------------
 
+/** A plugin package present in the user's plugin directory. */
 export interface InstalledPluginInfo {
     name: string
     version: string
@@ -518,6 +558,7 @@ export interface InstalledPluginInfo {
     [key: string]: any
 }
 
+/** A plugin package found in the registry. */
 export interface PluginSearchResult {
     name: string
     version: string
@@ -527,6 +568,7 @@ export interface PluginSearchResult {
     [key: string]: any
 }
 
+/** Lists, searches, installs and removes third-party plugins. */
 export interface PluginsAPI {
     /** `plugins_list_installed()` */
     listInstalled (): Promise<InstalledPluginInfo[]>
@@ -542,6 +584,7 @@ export interface PluginsAPI {
 // HTTP
 // ---------------------------------------------------------------------------------------------
 
+/** A request for `HttpAPI.request`. */
 export interface HttpRequestOptions {
     /** Default `GET` */
     method?: string
@@ -553,6 +596,7 @@ export interface HttpRequestOptions {
     timeoutMs?: number
 }
 
+/** The complete response to an `HttpAPI.request`. */
 export interface HttpResponse {
     status: number
     statusText: string
@@ -562,6 +606,7 @@ export interface HttpResponse {
     body: string
 }
 
+/** HTTP requests made on the app's behalf. */
 export interface HttpAPI {
     /**
      * `http_request({method,url,headers,body,timeoutMs})`: an HTTP(S) request that is not subject to the

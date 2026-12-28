@@ -48,6 +48,7 @@ export function asPlainBytes (data: Uint8Array): Uint8Array {
     return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
 }
 
+/** Joins chunks; `totalLength` truncates or zero-pads the result. A single chunk is returned as is without it. */
 export function concatBytes (chunks: readonly Uint8Array[], totalLength?: number): Uint8Array {
     if (chunks.length === 1 && totalLength === undefined) {
         return chunks[0]
@@ -66,6 +67,7 @@ export function concatBytes (chunks: readonly Uint8Array[], totalLength?: number
     return result
 }
 
+/** Whether both hold the same bytes. */
 export function bytesEqual (a: Uint8Array, b: Uint8Array): boolean {
     if (a.length !== b.length) {
         return false
@@ -101,6 +103,7 @@ export function indexOfBytes (haystack: Uint8Array, needle: number|Uint8Array|st
     return -1
 }
 
+/** Whether `needle` occurs in `haystack`. */
 export function includesBytes (haystack: Uint8Array, needle: number|Uint8Array|string): boolean {
     return indexOfBytes(haystack, needle) !== -1
 }
@@ -129,6 +132,7 @@ export function replaceBytes (data: Uint8Array, search: Uint8Array|string, repla
 
 const HEX = '0123456789abcdef'
 
+/** Lower-case hex. */
 export function bytesToHex (data: Uint8Array): string {
     let result = ''
     for (const byte of data) {
@@ -162,6 +166,7 @@ const B64_LOOKUP = (() => {
     return table
 })()
 
+/** Standard base64 with padding. */
 export function bytesToBase64 (data: Uint8Array): string {
     let result = ''
     let i = 0
@@ -211,7 +216,7 @@ export function bytesToBinaryString (data: Uint8Array): string {
     return result
 }
 
-/** Inverse of [[bytesToBinaryString]]; code units above 0xFF are truncated like Node does */
+/** Inverse of {@link bytesToBinaryString}; code units above 0xFF are truncated like Node does */
 export function binaryStringToBytes (text: string): Uint8Array {
     const result = new Uint8Array(text.length)
     for (let i = 0; i < text.length; i++) {

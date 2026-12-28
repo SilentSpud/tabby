@@ -9,7 +9,7 @@ import { ProfilesService } from './profiles.service'
 const OPEN_PROFILES_KEY = 'openProfiles'
 
 /**
- * Reopens the profiles marked [[Profile.reconnectOnStart]] that were open when Tabby closed.
+ * Reopens the profiles marked {@link Profile.reconnectOnStart} that were open when Tabby closed.
  * Tab recovery already brings back whole tabs when it is on; this reconnects the rest, and the
  * profiles that run without a tab. Main window only, like tab recovery.
  */
@@ -31,12 +31,13 @@ export class ProfileReconnectService {
         this.subscription = merge(app.tabsChanged$, this.runningChanged as Observable<void>).pipe(debounceTime(1000)).subscribe(() => this.save())
     }
 
+    /** Stops saving the list of open profiles. */
     ngOnDestroy (): void {
         this.destroyed = true
         this.subscription.unsubscribe()
     }
 
-    /** For providers whose profiles run without a tab ([[ProfileProvider.getRunningProfileIds]]) */
+    /** For providers whose profiles run without a tab ({@link ProfileProvider.getRunningProfileIds}) */
     notifyRunningChanged (): void {
         this.runningChanged.next()
     }
@@ -58,6 +59,7 @@ export class ProfileReconnectService {
         return [...ids]
     }
 
+    /** Stores which profiles are open, for {@link restore} on the next start. */
     save (): void {
         // restore() can still be awaiting a launch when the window's injector goes away
         if (this.enabled && !this.destroyed) {

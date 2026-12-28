@@ -10,6 +10,7 @@ use crate::error::{Error, Result};
 
 pub use crate::tunnel::{BoxedDuplex, Duplex, SocksAuth, TransportSpec, http_connect, socks5_connect, split_host_port};
 
+/// Connects with `TCP_NODELAY` set.
 pub async fn tcp_connect(host: &str, port: u16) -> Result<TcpStream> {
     let stream = TcpStream::connect((host, port))
         .await
@@ -61,6 +62,7 @@ pub struct ChildIo {
 }
 
 impl ChildIo {
+    /// Starts a proxy command with piped stdio; its stderr is inherited. No shell is involved.
     pub fn spawn(command: &str, args: &[String]) -> Result<Self> {
         let mut cmd = tokio::process::Command::new(command);
         cmd.args(args)

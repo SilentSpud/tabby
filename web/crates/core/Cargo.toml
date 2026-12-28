@@ -1,5 +1,6 @@
 [package]
 name = "tabby-core"
+description = "Tabby Web: database entities, accounts, configs, gateways and shared profiles"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

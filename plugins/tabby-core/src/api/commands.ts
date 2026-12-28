@@ -3,6 +3,7 @@ import { BaseTabComponent } from '../components/baseTab.component'
 import { MenuItemOptions } from './menu'
 import { ToolbarButton } from './toolbarButtonProvider'
 
+/** The menus and toolbars a command appears in. */
 export enum CommandLocation {
     LeftToolbar = 'left-toolbar',
     RightToolbar = 'right-toolbar',
@@ -12,11 +13,13 @@ export enum CommandLocation {
     SFTPItemMenu = 'sftp-item-menu',
 }
 
+/** An action offered in menus, toolbars and the command palette. `id` should be stable and unique. */
 export class Command {
     id: string
     label: string
     fullLabel?: string
     locations: CommandLocation[]
+    /** Performs the command; a command without it is shown disabled. */
     run?: () => Promise<any>
 
     /**
@@ -55,6 +58,7 @@ export class Command {
         return slugify(label).toLowerCase() || label
     }
 
+    /** Adapts a {@link ToolbarButtonProvider} button. A positive weight puts it on the right toolbar, otherwise the left. */
     static fromToolbarButton (button: ToolbarButton): Command {
         const command = new Command()
         command.id = `legacy:${Command.legacyID(button.title)}`
@@ -72,6 +76,7 @@ export class Command {
         return command
     }
 
+    /** Adapts a context menu item and its submenu into a flat list linked by `parent`; separators are dropped. */
     static fromMenuItem (item: MenuItemOptions): Command[] {
         if (item.type === 'separator') {
             return []
@@ -107,5 +112,6 @@ export interface CommandContext {
  * Extend to add commands
  */
 export abstract class CommandProvider {
+    /** Return the commands that apply in `context`. Called each time the commands are collected. */
     abstract provide (context: CommandContext): Promise<Command[]>
 }

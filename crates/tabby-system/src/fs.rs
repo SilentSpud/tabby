@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::SystemTime;
 use tabby_stream::{Error, Result};
 
+/// The subset of Node's `Stats` the frontend reads.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FileStat {
@@ -22,6 +23,8 @@ pub struct FileStat {
     pub readonly: bool,
 }
 
+/// A folder entry. For a symlink, `is_file` and `is_directory` describe its target (both false
+/// when it dangles).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct DirEntry {
@@ -69,6 +72,7 @@ pub fn stat(path: &Path, lstat: bool) -> Result<FileStat> {
     })
 }
 
+/// Lists a folder. Blocking.
 pub fn read_dir(path: &Path) -> Result<Vec<DirEntry>> {
     let mut entries = vec![];
     for entry in std::fs::read_dir(path).map_err(|e| ctx(e, path))? {
@@ -92,6 +96,7 @@ pub fn read_dir(path: &Path) -> Result<Vec<DirEntry>> {
     Ok(entries)
 }
 
+/// The whole file. Blocking.
 pub fn read_file(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).map_err(|e| ctx(e, path))
 }
@@ -139,6 +144,7 @@ pub fn write_file(path: &Path, data: &[u8], append: bool, mode: Option<u32>) -> 
     Ok(())
 }
 
+/// Creates a folder, with missing parents when `recursive`.
 pub fn mkdir(path: &Path, recursive: bool) -> Result<()> {
     if recursive {
         std::fs::create_dir_all(path)
@@ -204,6 +210,7 @@ pub fn remove(path: &Path, recursive: bool) -> Result<()> {
     .map_err(|e| ctx(e, path))
 }
 
+/// Whether anything is at `path`, without following a symlink.
 pub fn exists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }

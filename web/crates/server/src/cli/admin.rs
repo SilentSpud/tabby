@@ -9,6 +9,7 @@ use tabby_core::audit::{self, Actor, ActorKind, AuditFilter};
 use tabby_core::config::Settings;
 use tabby_core::{CoreError, db};
 
+/// The `user`, `gateway` and `audit` commands.
 #[derive(Subcommand)]
 pub enum Command {
     /// Manage users
@@ -119,6 +120,7 @@ pub enum UserCmd {
     },
 }
 
+/// The `gateway` subcommands.
 #[derive(Subcommand)]
 pub enum GatewayCmd {
     List,
@@ -163,6 +165,7 @@ pub enum GatewayCmd {
     Serve(Box<super::gateway::ServeArgs>),
 }
 
+/// Which page of a listing to print.
 #[derive(Args)]
 pub struct PageArgs {
     #[arg(long, default_value_t = 1)]
@@ -177,6 +180,7 @@ impl PageArgs {
     }
 }
 
+/// Filters of `tabby audit`.
 #[derive(Args)]
 pub struct AuditArgs {
     /// How far back: 30m, 12h, 7d, 2w, or a date (2026-12-01)
@@ -197,6 +201,7 @@ pub struct AuditArgs {
     page: PageArgs,
 }
 
+/// Runs an admin command as the CLI actor.
 pub async fn run(cmd: Command, settings: Settings) -> anyhow::Result<()> {
     let db = db::connect(&settings.database_url).await.context("connecting to the database")?;
     let actor = Actor::cli();

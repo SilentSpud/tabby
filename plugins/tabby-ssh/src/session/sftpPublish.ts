@@ -95,7 +95,7 @@ export interface PermissionsTarget {
 }
 
 /**
- * The permissions of the file an upload to `path` will replace (see [[preservedPermissions]]).
+ * The permissions of the file an upload to `path` will replace (see {@link preservedPermissions}).
  * Any stat error counts as "nothing there": usually there is not, and otherwise the upload
  * just gets the server's default permissions, as it did before.
  */

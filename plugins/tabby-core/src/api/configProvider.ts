@@ -16,7 +16,7 @@ export abstract class ConfigProvider {
     defaults: any = {}
 
     /**
-     * [[Platform]] specific defaults, e.g.
+     * {@link Platform} specific defaults, e.g.
      *
      * ```ts
      * platformDefaults = {

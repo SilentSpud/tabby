@@ -39,6 +39,7 @@ export class SecondaryVerificationMiddleware extends SessionMiddleware {
 
     constructor (private context: TerminalVerificationContext) { super() }
 
+    /** Passes output through unchanged and, when it ends in a prompt a rule matches and stays quiet, sends that rule's answer to the session. */
     feedFromSession (data: Uint8Array): void {
         this.outputToTerminal.next(data)
         if (this.expired) {
@@ -64,6 +65,7 @@ export class SecondaryVerificationMiddleware extends SessionMiddleware {
         }
     }
 
+    /** Passes input to the session and drops any pending automatic answer. */
     feedFromTerminal (data: Uint8Array): void {
         // the user is answering (or doing something else) themselves
         this.generation++
@@ -111,6 +113,7 @@ export class SecondaryVerificationMiddleware extends SessionMiddleware {
         this.context.entered(rule)
     }
 
+    /** Drops any pending answer and closes the stage. */
     close (): void {
         this.closed = true
         this.cancelPending()

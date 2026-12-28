@@ -38,10 +38,12 @@ export class TabTransferService {
         }
     }
 
+    /** Whether tabs can move between windows here. */
     get supported (): boolean {
         return this.hostWindow.supportsTabTransfer
     }
 
+    /** The other windows a tab can move to. */
     getTargets (): Promise<TabTransferTarget[]> {
         return this.hostWindow.getTabTransferTargets()
     }

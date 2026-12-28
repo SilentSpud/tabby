@@ -24,6 +24,7 @@ import './tabHeader.component.css'
 /** Drag-and-drop group shared by the tab bar, split drop zones and pane labels (was `cdkAutoDropGroup='app-tabs'`) */
 export const TAB_DRAG_GROUP = 'app-tabs'
 
+/** Props of `TabHeader` */
 export interface TabHeaderProps {
     tab: BaseTabComponent
     /** Position in the tab bar (shown as `index + 1`) */
@@ -36,6 +37,7 @@ export interface TabHeaderProps {
     class?: string
     /** Grow in from nothing when first rendered (tabs opened after startup) */
     animateEnter?: boolean
+    /** Runs when the header is clicked */
     onClick?: (event: MouseEvent) => void
     /** Extra content after the buttons (was `ng-content`) */
     children?: JSX.Element

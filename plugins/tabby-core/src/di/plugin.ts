@@ -45,6 +45,7 @@ export function definePlugin<T extends PluginDefinition> (definition: T): Readon
     return Object.freeze(definition)
 }
 
+/** Whether a value came from `definePlugin()`, to check what a module exports */
 export function isPluginDefinition (value: unknown): value is PluginDefinition {
     return !!value && typeof value === 'object' && (value as any)[PLUGIN_MARKER] === true
 }
@@ -96,10 +97,12 @@ export class PluginRegistry {
         }
     }
 
+    /** Ids of the loaded plugins, in bootstrap order */
     get ids (): string[] {
         return this.plugins.map(x => x.id)
     }
 
+    /** The loaded plugin with this id */
     find (id: string): PluginDefinition | undefined {
         return this.plugins.find(x => x.id === id)
     }
@@ -117,6 +120,7 @@ export class PluginRegistry {
 /** All loaded plugin definitions, in bootstrap order */
 export const PLUGINS = new InjectionToken<readonly PluginDefinition[]>('PLUGINS')
 
+/** Options of `bootstrapPlugins()` */
 export interface BootstrapPluginsOptions {
     /** Extra providers for the root injector (e.g. `BOOTSTRAP_DATA`, a `Backend`) */
     providers?: Provider[]
@@ -125,6 +129,7 @@ export interface BootstrapPluginsOptions {
     name?: string
 }
 
+/** The root injector and the plugins it was built from, in bootstrap order */
 export interface BootstrappedApp {
     injector: Injector
     plugins: readonly PluginDefinition[]
@@ -160,6 +165,7 @@ export async function bootstrapPlugins (plugins: PluginDefinition[], options: Bo
     return { injector, plugins: ordered }
 }
 
+/** Thrown when a plugin's `bootstrap` hook fails; the injector has already been destroyed */
 export class PluginBootstrapError extends Error {
     constructor (readonly pluginId: string, readonly cause: unknown) {
         super(`Plugin ${pluginId} failed to bootstrap: ${cause instanceof Error ? cause.message : String(cause)}`)

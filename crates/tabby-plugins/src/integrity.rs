@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 
 use crate::PluginError;
 
+/// SRI hash algorithms, ordered weakest first: the derived `Ord` picks the one to check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Algorithm {
     Sha1,
@@ -87,6 +88,7 @@ impl Expected {
         format!("sha512-{}", base64::engine::general_purpose::STANDARD.encode(Sha512::digest(data)))
     }
 
+    /// Fails with `Integrity` unless `data` hashes to one of the expected digests.
     pub fn verify(&self, data: &[u8]) -> Result<(), PluginError> {
         let actual = self.algorithm.digest(data);
         if self.digests.contains(&actual) {

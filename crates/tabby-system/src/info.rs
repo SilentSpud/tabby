@@ -73,6 +73,7 @@ pub fn windows_build() -> Option<u32> {
     }
 }
 
+/// Describes this machine. Reads the registry on Windows.
 pub fn os_info() -> OsInfo {
     let homedir = dirs::home_dir()
         .map(|p| p.to_string_lossy().into_owned())

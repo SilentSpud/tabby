@@ -1,6 +1,7 @@
 import { createEffect, onCleanup } from 'solid-js'
 import { Placement, attachFloating } from './floating'
 
+/** Options of `tooltip()` */
 export interface TooltipOptions {
     placement?: Placement
     /** Delay before showing, ms. Default 750 (Tabby's NgbTooltipConfig.openDelay) */
@@ -12,6 +13,7 @@ export interface TooltipOptions {
     container?: HTMLElement
 }
 
+/** Delays and placement used where `tooltip()` is given none */
 export const tooltipDefaults: Required<Pick<TooltipOptions, 'openDelay' | 'closeDelay' | 'placement'>> = {
     openDelay: 750,
     closeDelay: 0,

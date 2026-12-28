@@ -8,8 +8,10 @@ import { SSHProfile } from '../api'
 import * as russh from '../russh'
 
 
+/** The `BaseSession` of an SSH tab: a shell channel on an {@link SSHSession}. */
 export class SSHShellSession extends BaseSession {
     shell?: russh.Channel
+    /** Connection and session notices for the tab to print, as opposed to remote output. */
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
     /** `null` once the shell is being torn down */
@@ -29,6 +31,7 @@ export class SSHShellSession extends BaseSession {
         this.middleware.push(new InputProcessor(profile.options.input))
     }
 
+    /** Opens the shell channel, runs the unconditional login scripts and changes to the profile's `cwd`. */
     async start (): Promise<void> {
         if (!this.ssh) {
             throw new Error('SSH session not set')
@@ -65,7 +68,7 @@ export class SSHShellSession extends BaseSession {
         }
     }
 
-    /** Continues a shell channel another window held, on a connection [[SSHSession.adopt]] took over */
+    /** Continues a shell channel another window held, on a connection {@link SSHSession.adopt} took over */
     async adopt (streamId: number): Promise<void> {
         if (!this.ssh || !(this.ssh.ssh instanceof russh.AuthenticatedSSHClient)) {
             throw new Error('SSH session not set')
@@ -120,11 +123,13 @@ export class SSHShellSession extends BaseSession {
         })
     }
 
+    /** Publishes a notice on {@link serviceMessage$} and logs it. */
     emitServiceMessage (msg: string): void {
         this.serviceMessage.next(msg)
         this.logger.info(stripAnsi(msg))
     }
 
+    /** Resizes the remote pseudo terminal. */
     resize (columns: number, rows: number): void {
         if (!this.shell || !this.ssh) {
             return
@@ -141,6 +146,7 @@ export class SSHShellSession extends BaseSession {
         })
     }
 
+    /** Sends input to the shell channel, keeping the order of calls. */
     write (data: Uint8Array): void {
         const shell = this.shell
         if (!shell) {
@@ -153,10 +159,12 @@ export class SSHShellSession extends BaseSession {
             .catch(error => this.logger.debug('Shell write failed', error))
     }
 
+    /** Does nothing: no signal is sent, and the channel goes away with {@link destroy}. */
     kill (_signal?: string): void {
         // this.shell?.signal(signal ?? 'TERM')
     }
 
+    /** Releases this shell's reference on the connection, which closes with its last user. */
     async destroy (): Promise<void> {
         // unref() can destroy the SSH session, whose willDestroy$ calls back into here
         const ssh = this.ssh
@@ -171,10 +179,12 @@ export class SSHShellSession extends BaseSession {
         await super.destroy()
     }
 
+    /** Always empty: remote processes are not listed. */
     async getChildProcesses (): Promise<any[]> {
         return []
     }
 
+    /** Calls {@link kill}, which does nothing for SSH. */
     async gracefullyKillProcess (): Promise<void> {
         this.kill('TERM')
     }
@@ -184,10 +194,12 @@ export class SSHShellSession extends BaseSession {
         this.write(stringToBytes(` cd -- '${dir.replace(/'/g, `'\\''`)}'\n`))
     }
 
+    /** True once the remote shell has reported its directory. */
     supportsWorkingDirectory (): boolean {
         return !!this.reportedCWD
     }
 
+    /** The directory the remote shell last reported, or null. */
     async getWorkingDirectory (): Promise<string|null> {
         return this.reportedCWD ?? null
     }

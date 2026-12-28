@@ -8,6 +8,7 @@ import { CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList
 import { ProfileIcon } from './profileIcon.component'
 import './selectorModal.component.css'
 
+/** Props of `SelectorModal` */
 export interface SelectorModalProps<T = unknown> {
     name: string
     options: SelectorOption<T>[]

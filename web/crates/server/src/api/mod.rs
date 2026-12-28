@@ -13,6 +13,7 @@ pub mod social;
 pub mod user;
 pub mod versions;
 
+/// Every `/api/1` route.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .merge(auth::routes())

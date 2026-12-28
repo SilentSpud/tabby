@@ -2,11 +2,13 @@ import { Accordion as KAccordion } from '@kobalte/core/accordion'
 import type { JSX } from '@solidjs/web'
 import { cn } from './solidui/utils'
 
+/** Props of `Accordion` */
 export interface AccordionProps {
     children?: JSX.Element
     /** Open item ids (controlled) */
     value?: string[]
     defaultValue?: string[]
+    /** Runs with the open item ids after an item opens or closes */
     onChange?: (value: string[]) => void
     /** Allow several open items (ngbAccordion `closeOthers: false`), default false */
     multiple?: boolean
@@ -70,6 +72,9 @@ function Body (props: { children?: JSX.Element, class?: string }): JSX.Element {
     </KAccordion.Content>
 }
 
+/** One section, identified by `value`; `keepMounted` keeps its body in the DOM, hidden while collapsed */
 Accordion.Item = Item
+/** The clickable heading of an item, with a chevron; goes inside `Accordion.Item` */
 Accordion.Header = Header
+/** The collapsible content of an item; goes inside `Accordion.Item` */
 Accordion.Body = Body

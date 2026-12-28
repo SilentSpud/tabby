@@ -7,6 +7,7 @@ import { iconClass } from '../icons'
 import '../ui/elements'
 import './profileIcon.component.css'
 
+/** Props of `ProfileIcon` */
 export interface ProfileIconProps {
     /** Nerd Font classes (`nf nf-md-server`), legacy Font Awesome ones (`nf nf-fa-terminal`), or raw HTML/SVG (starts with `<`) */
     icon?: string | null

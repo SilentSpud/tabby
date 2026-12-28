@@ -23,6 +23,7 @@ export interface PreparedSession {
     reused: boolean
 }
 
+/** Shares one SSH connection between sessions to the same target. */
 @Injectable({ providedIn: 'root' })
 export class SSHMultiplexerService {
     private sessions = new Map<string, SSHSession>()
@@ -34,6 +35,7 @@ export class SSHMultiplexerService {
         private translate: TranslateService,
     ) { }
 
+    /** Offers `session` for reuse until it is destroyed; ignored if it is not reusable. */
     async addSession (session: SSHSession): Promise<void> {
         const state = { destroyed: false }
         let key: string|null = null
@@ -178,6 +180,7 @@ export class SSHMultiplexerService {
         }
     }
 
+    /** The open connection that matches the profile's target and route, or null. */
     async getSession (profile: PartialProfile<SSHProfile>): Promise<SSHSession|null> {
         const fullProfile = this.profilesService.getConfigProxyForProfile(profile)
         const key = await this.getMultiplexerKey(fullProfile)

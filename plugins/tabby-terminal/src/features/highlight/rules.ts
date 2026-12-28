@@ -17,6 +17,7 @@ export interface HighlightRule {
     profiles?: string[]
 }
 
+/** How a table cell is tested: a regular expression, or a comparison with the first number in it. */
 export type TableConditionOp = 'regex'|'>'|'>='|'<'|'<='|'between'
 
 export const TABLE_CONDITION_OPS: TableConditionOp[] = ['regex', '>', '>=', '<', '<=', 'between']
@@ -47,12 +48,14 @@ export interface TableHighlightRule {
     profiles?: string[]
 }
 
+/** A highlight rule of either kind; see `isTableRule`. */
 export type AnyHighlightRule = HighlightRule|TableHighlightRule
 
 export function isTableRule (rule: AnyHighlightRule): rule is TableHighlightRule {
     return rule.type === 'table'
 }
 
+/** The highlighting settings. `rules` are in priority order. */
 export interface HighlightConfig {
     enabled: boolean
     /** Also highlight full-screen apps (less, vim, htop) */

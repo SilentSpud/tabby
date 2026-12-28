@@ -8,6 +8,7 @@
 /** Node-style platform names, so existing comparisons keep reading naturally */
 export type HostOSPlatform = 'win32'|'darwin'|'linux'|'web'
 
+/** Facts about the machine, readable synchronously. */
 export interface HostInfo {
     platform: HostOSPlatform
     arch: string
@@ -35,6 +36,7 @@ function detectPlatform (): HostOSPlatform {
     return 'web'
 }
 
+/** The current {@link HostInfo}. Mutated in place, so keep the object rather than copies of its fields. */
 export const hostInfo: HostInfo = {
     platform: detectPlatform(),
     arch: '',
@@ -42,6 +44,7 @@ export const hostInfo: HostInfo = {
     homedir: '',
 }
 
+/** Merges values into {@link hostInfo}; for the platform adapter. */
 export function setHostInfo (info: Partial<HostInfo>): void {
     Object.assign(hostInfo, info)
 }

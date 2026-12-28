@@ -8,15 +8,15 @@ Using the API:
 import { ShellProvider } from 'tabby-local'
 ```
 
-Exporting your subclasses:
+Registering your subclasses:
 
 ```ts
-@NgModule({
-  ...
-  providers: [
-    ...
-    { provide: ShellProvider, useClass: MyShellPlugin, multi: true },
-    ...
-  ]
+import { definePlugin } from 'tabby-core'
+
+export default definePlugin({
+    id: 'tabby-my-plugin',
+    providers: [
+        { provide: ShellProvider, useClass: MyShellPlugin, multi: true },
+    ],
 })
 ```

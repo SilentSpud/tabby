@@ -24,7 +24,7 @@ export abstract class TerminalDecorator {
     }
 
     /**
-     * Automatically cancel @subscription once detached from @terminal
+     * Automatically cancel `subscription` once detached from `terminal`
      */
     protected subscribeUntilDetached (terminal: BaseTerminalTabComponent<any>, subscription?: Subscription): void {
         if (!subscription) {

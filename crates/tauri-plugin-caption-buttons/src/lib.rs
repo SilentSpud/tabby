@@ -24,6 +24,7 @@ mod windows;
 /// Sent to the webview when a button's hover or press state changes: [`State`].
 pub const STATE_EVENT: &str = "caption-buttons://state";
 
+/// A native caption button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Button {
@@ -102,6 +103,7 @@ mod commands {
     }
 }
 
+/// The plugin. Buttons placed by a page are cleared when the webview starts loading another.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("caption-buttons")
         .invoke_handler(tauri::generate_handler![commands::set_buttons])

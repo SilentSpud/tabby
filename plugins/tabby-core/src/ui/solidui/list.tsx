@@ -2,6 +2,7 @@ import { omit } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
+/** Props of `List` */
 export type ListProps = JSX.HTMLAttributes<HTMLDivElement> & {
     class?: string
     /** No frame or background: rows sit directly on the page (Bootstrap's `list-group-flush`) */
@@ -31,6 +32,7 @@ export function listItemClass (options: { action?: boolean, active?: boolean, di
     return cn(itemBase, options.action && itemAction, options.active && itemActive, options.disabled && itemDisabled, ...extra)
 }
 
+/** Props of `ListItem` */
 export type ListItemProps = JSX.HTMLAttributes<HTMLDivElement> & {
     class?: string
     /** Hover highlight and pointer (`list-group-item-action`) */
@@ -45,11 +47,13 @@ export function ListItem (props: ListItemProps): JSX.Element {
     return <div {...rest} class={listItemClass(props, props.class)} aria-disabled={props.disabled ? 'true' : undefined} />
 }
 
+/** Props of `ListButton` */
 export type ListButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
     class?: string
     active?: boolean
 }
 
+/** A clickable row of a `List` */
 export function ListButton (props: ListButtonProps): JSX.Element {
     const rest = omit(props, 'class', 'active')
     return <button type='button' {...rest} class={listItemClass({ action: true, active: props.active, disabled: !!props.disabled }, props.class)} />

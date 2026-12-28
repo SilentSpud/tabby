@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from './utils'
 
+/** Class builder behind `Badge`, for other elements styled as one */
 export const badgeVariants = cva(
     'tw:inline-flex tw:items-center tw:rounded-md tw:border tw:border-solid tw:px-2 tw:py-0.5 tw:text-xs tw:font-semibold tw:whitespace-nowrap',
     {
@@ -21,6 +22,7 @@ export const badgeVariants = cva(
     },
 )
 
+/** Props of `Badge` */
 export type BadgeProps = JSX.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants> & { class?: string }
 
 /** SolidUI's Badge */

@@ -1,10 +1,12 @@
 import { stringToBytes } from 'tabby-core'
 import { SessionMiddleware } from '../api/middleware'
 
+/** Which bytes the Backspace key sends. */
 export interface InputProcessingOptions {
     backspace: 'ctrl-h'|'ctrl-?'|'delete'|'backspace'
 }
 
+/** Middleware that rewrites a lone Backspace (DEL) in terminal input according to the profile. */
 export class InputProcessor extends SessionMiddleware {
     constructor (
         private options: InputProcessingOptions,

@@ -6,6 +6,7 @@ import { SessionMiddlewareStack } from './api/middleware'
 
 /** A stream that takes credit for consumed output (`BackendStream.ack`) */
 export interface AckableStream {
+    /** Reports that `bytes` of output were consumed, letting the producer send more. */
     ack (bytes: number): void
 }
 
@@ -13,7 +14,7 @@ export interface AckableStream {
 const MAX_INITIAL_DATA_BUFFER = 8 * 1024 * 1024
 
 /**
- * A session object for a [[BaseTerminalTabComponent]]
+ * A session object for a {@link BaseTerminalTabComponent}
  * Extend this to implement custom I/O and process management for your terminal tab
  */
 export abstract class BaseSession {
@@ -47,9 +48,13 @@ export abstract class BaseSession {
     private terminalPressure = false
     private heldAcks = new Map<AckableStream, number>()
 
+    /** Session output after the middleware chain, decoded to text. Output that arrives before the terminal is shown is held until then. */
     get output$ (): Observable<string> { return this.output }
+    /** The same output as {@link output$}, as bytes. */
     get binaryOutput$ (): Observable<Uint8Array> { return this.binaryOutput }
+    /** Emits when an open session is destroyed, ahead of {@link destroyed$}. */
     get closed$ (): Observable<void> { return this.closed }
+    /** Emits when an open session is destroyed, after {@link closed$} and before the process is killed. */
     get destroyed$ (): Observable<void> { return this.destroyed }
 
     constructor (protected logger: Logger) {
@@ -123,14 +128,17 @@ export abstract class BaseSession {
         }
     }
 
+    /** Sends input through the middleware chain, which ends in {@link write}. */
     feedFromTerminal (data: Uint8Array): void {
         this.middleware.feedFromTerminal(data)
     }
 
+    /** Implementations call this with raw bytes received from the process or connection; they pass through the middleware chain to the terminal. */
     protected emitOutput (data: Uint8Array): void {
         this.middleware.feedFromSession(asPlainBytes(data))
     }
 
+    /** Emits the output held back so far and lets later output flow directly. The tab calls it once the terminal is ready; repeat calls do nothing. */
     releaseInitialDataBuffer (): void {
         if (this.initialDataBufferReleased) {
             return
@@ -149,6 +157,7 @@ export abstract class BaseSession {
         this.binaryOutput.next(data)
     }
 
+    /** Installs the profile's login scripts in the middleware chain, replacing any set earlier. */
     setLoginScriptsOptions (options: LoginScriptsOptions): void {
         const newProcessor = new LoginScriptProcessor(this.logger, options)
         if (this.loginScriptProcessor) {
@@ -177,7 +186,7 @@ export abstract class BaseSession {
 
     /**
      * The session continues in another window: let go of it without closing or killing anything.
-     * Unlike [[destroy]] this emits neither `closed$` nor `destroyed$`
+     * Unlike {@link destroy} this emits neither `closed$` nor `destroyed$`
      */
     release (): void {
         if (this.destroying) {
@@ -203,6 +212,7 @@ export abstract class BaseSession {
         return bytesToString(concatBytes(this.initialDataBuffer))
     }
 
+    /** Ends the session: emits {@link closed$} and {@link destroyed$} if it was open, kills the process and completes all streams. Later calls do nothing. */
     async destroy (): Promise<void> {
         // closed$ subscribers can call destroy() again synchronously - closing a local tab
         // runs LocalTerminalTabComponent.ngOnDestroy() -> session.destroy(). That inner call
@@ -228,11 +238,18 @@ export abstract class BaseSession {
         this.binaryOutput.complete()
     }
 
+    /** Start the process or connection, set {@link open} to true and pass its output to {@link emitOutput}. Called by the tab that owns the session. */
     abstract start (options: unknown): Promise<void>
+    /** Tell the process or remote side the new terminal size. Called when the tab's terminal changes size. */
     abstract resize (columns: number, rows: number): void
+    /** Send bytes to the process or connection. Receives input after the middleware chain; do not call it in place of {@link feedFromTerminal}. */
     abstract write (data: Uint8Array): void
+    /** End the process or connection at once, with `signal` where the implementation supports signals. */
     abstract kill (signal?: string): void
+    /** Ask the process to exit, escalating if needed. Awaited by {@link destroy} for an open session. */
     abstract gracefullyKillProcess (): Promise<void>
+    /** Return whether {@link getWorkingDirectory} can currently be expected to give a result. */
     abstract supportsWorkingDirectory (): boolean
+    /** Resolve to the current directory of the session's shell, or null when unknown. */
     abstract getWorkingDirectory (): Promise<string|null>
 }

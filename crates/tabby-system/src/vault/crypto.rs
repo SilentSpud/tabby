@@ -31,6 +31,7 @@ const B64: GeneralPurpose = GeneralPurpose::new(
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
 
+/// Key derivation settings stored with a vault; `memory` is in KiB, `salt` base64.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Argon2idParams {
     pub algorithm: String,
@@ -49,6 +50,7 @@ impl Argon2idParams {
     }
 }
 
+/// The vault as saved in the config: AES-256-GCM ciphertext and what is needed to derive its key.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoredVaultV2 {
     pub version: u32,
@@ -70,6 +72,7 @@ fn gcm_nonce(bytes: &[u8]) -> Result<&GcmNonce> {
     bytes.try_into().map_err(|_| bad_decrypt())
 }
 
+/// The one error for a wrong passphrase and damaged data, so neither can be told apart.
 pub fn bad_decrypt() -> Error {
     Error::new("bad_decrypt", "incorrect passphrase or corrupted vault")
 }
@@ -198,6 +201,7 @@ pub fn seal(key: &[u8; KEY_LENGTH], plain: &[u8], aad: &[u8]) -> Result<Vec<u8>>
     Ok(out)
 }
 
+/// Opens what [`seal`] produced; `aad` must match.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn open(key: &[u8; KEY_LENGTH], sealed: &[u8], aad: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     if sealed.len() < NONCE_LENGTH + TAG_LENGTH {
@@ -211,10 +215,12 @@ pub fn open(key: &[u8; KEY_LENGTH], sealed: &[u8], aad: &[u8]) -> Result<Zeroizi
         .map_err(|_| bad_decrypt())
 }
 
+/// Standard padded base64.
 pub fn b64_encode(data: &[u8]) -> String {
     B64.encode(data)
 }
 
+/// Decodes standard base64, padded or not.
 pub fn b64_decode(text: &str) -> Result<Vec<u8>> {
     B64.decode(text).map_err(|_| Error::invalid_argument("bad base64"))
 }

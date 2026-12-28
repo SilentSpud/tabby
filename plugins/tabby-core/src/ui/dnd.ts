@@ -23,11 +23,13 @@ import { Accessor, createSignal, onCleanup } from 'solid-js'
 
 export type Orientation = 'horizontal' | 'vertical'
 
+/** A drop list as seen in drag events: its element and its `data` */
 export interface DropListRef<L = unknown> {
     readonly element: HTMLElement
     readonly data: L
 }
 
+/** What a list's `onDrop` receives */
 export interface DropEvent<T = unknown, L = unknown> {
     item: T
     previousIndex: number
@@ -40,26 +42,35 @@ export interface DropEvent<T = unknown, L = unknown> {
     isPointerOutsideWindow?: boolean
 }
 
+/** Options of `dropList()` */
 export interface DropListOptions<T = any, L = unknown> {
     /** Lists with the same group exchange items */
     group?: string | (() => string | undefined)
+    /** Direction items are laid out in, default `vertical` */
     orientation?: Orientation | (() => Orientation)
     /** Value exposed as `event.list.data` (cdkDropListData) */
     data?: L | (() => L)
     /** `false`: a drop zone; nothing moves and the index is always 0. Default true */
     sortable?: boolean
+    /** While true the list accepts nothing */
     disabled?: () => boolean
     /** Accept or refuse an item (cdkDropListEnterPredicate) */
     enterPredicate?: (item: T, from: DropListRef | null) => boolean
+    /** Runs after a drop; the list does not reorder your data itself (see `moveItemInArray`) */
     onDrop?: (event: DropEvent<T, L>) => void
+    /** Runs when a dragged item the list accepts moves over it */
     onEnter?: (item: T) => void
+    /** Runs when that item moves off the list */
     onExit?: (item: T) => void
     /** Class while an acceptable item is over the list, default `dnd-over` */
     overClass?: string
 }
 
+/** Options of `draggable()` */
 export interface DraggableOptions<T> {
+    /** The dragged item; a function is read when the drag starts */
     data: T | (() => T)
+    /** While true a press does not start a drag */
     disabled?: () => boolean
     /** CSS selector of the drag handle inside the element (cdkDragHandle) */
     handle?: string
@@ -71,11 +82,13 @@ export interface DraggableOptions<T> {
     group?: string
     /** Pixels the pointer must travel before a drag starts, default 5 */
     threshold?: number
+    /** Runs once the pointer has travelled past `threshold` */
     onDragStart?: (data: T) => void
     /** `dropped` is false when released outside any list or cancelled with Escape */
     onDragEnd?: (data: T, dropped: boolean) => void
 }
 
+/** The drag in progress: the item, its group and the list it left */
 export interface DragState {
     data: unknown
     group: string | null
@@ -121,6 +134,7 @@ function itemsOf (list: ListRecord): HTMLElement[] {
     return [...list.element.querySelectorAll<HTMLElement>('[data-dnd-item]')].filter(x => closestList(x) === list)
 }
 
+/** Ref factory that makes a container a drop list; call it in a component body so it unregisters on cleanup */
 export function dropList<T = any, L = unknown> (options: DropListOptions<T, L>): (el: HTMLElement) => void {
     let record: ListRecord | undefined
     onCleanup(() => {
@@ -149,6 +163,7 @@ export function dropList<T = any, L = unknown> (options: DropListOptions<T, L>):
 /** Presses an inner draggable took: the event still bubbles to the outer ones (a folder around a profile) */
 const claimedPresses = new WeakSet<Event>()
 
+/** Ref factory that makes an element draggable; call it in a component body so it cleans up */
 export function draggable<T> (options: DraggableOptions<T>): (el: HTMLElement) => void {
     let element: HTMLElement | undefined
     const onPointerDown = (event: PointerEvent) => {

@@ -43,7 +43,7 @@ export class XtermAddons {
         private translate: TranslateService,
     ) { }
 
-    /** Everything but search, which needs an opened xterm ([[loadSearch]]) */
+    /** Everything but search, which needs an opened xterm ({@link loadSearch}) */
     load (xterm: Terminal, onProgramStatus: (status: TabStatus|null) => void): void {
         this.fit = new FitAddon()
         this.serialize = new SerializeAddon()

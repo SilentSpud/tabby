@@ -13,6 +13,7 @@ use crate::AppState;
 /// Under the usual probe timeouts, so a hung database reads as not ready instead of a probe timeout.
 const DB_TIMEOUT: Duration = Duration::from_secs(3);
 
+/// Readiness probe path; `tabby healthcheck` requests it.
 pub const READY_PATH: &str = "/readyz";
 
 /// Mounted outside every other layer: no session, CSRF, origin split or request log for probes.

@@ -31,6 +31,7 @@ pub struct ConnectConfig {
     pub keepalive_count_max: Option<usize>,
 }
 
+/// Seconds from a profile as a duration; `None` for unset, zero, negative or non-finite values.
 pub fn secs(v: Option<f64>) -> Option<Duration> {
     v.filter(|s| s.is_finite() && *s > 0.0)
         .map(Duration::from_secs_f64)
@@ -69,6 +70,7 @@ impl From<AuthResult> for AuthResultInfo {
     }
 }
 
+/// One keyboard-interactive question; `echo` false means the answer is secret.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct PromptInfo {
     pub prompt: String,
@@ -129,6 +131,7 @@ impl From<KeyboardInteractiveAuthResponse> for KbdiState {
     }
 }
 
+/// A private key held in Rust, as the frontend refers to it.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ParsedKey {
@@ -138,6 +141,7 @@ pub struct ParsedKey {
 }
 
 impl ParsedKey {
+    /// Describes `key` under the id it is stored as.
     pub fn new(key_id: u32, key: &PrivateKey) -> Self {
         let public_key = PublicKeyInfo::new(key.public_key());
         Self {
@@ -173,12 +177,15 @@ pub trait HandlerEvents: Send + 'static {
     fn kex_reached(&self);
     /// Resolves to the user's verdict on the host key.
     fn host_key(&self, key: PublicKeyInfo) -> impl Future<Output = bool> + Send;
+    /// The server's pre-authentication banner.
     fn banner(&self, message: String);
     /// Only with [`SERVER_CHANNELS`](Self::SERVER_CHANNELS); the channel is already accepted.
     fn server_channel(&self, channel: Channel<Msg>, kind: ServerChannel);
+    /// The connection ended.
     fn disconnected(&self, reason: Option<String>);
 }
 
+/// russh callbacks forwarded to a [`HandlerEvents`].
 pub struct Handler<E>(pub E);
 
 impl<E: HandlerEvents> Handler<E> {
@@ -296,6 +303,7 @@ pub async fn with_connect_timeout<T, S: Future<Output = ()>>(
 
 // ---- authentication -------------------------------------------------------
 
+/// The strongest RSA signature hash the server accepts, SHA-256 if it doesn't say; `None` means SHA-1.
 pub async fn best_rsa_hash<H: client::Handler>(h: &client::Handle<H>) -> Option<HashAlg> {
     match h.best_supported_rsa_hash().await {
         Ok(Some(hash)) => hash,
@@ -304,6 +312,7 @@ pub async fn best_rsa_hash<H: client::Handler>(h: &client::Handle<H>) -> Option<
     }
 }
 
+/// The `none` method, which also tells what the server offers.
 pub async fn auth_none<H: client::Handler>(
     h: &mut client::Handle<H>,
     username: &str,
@@ -311,6 +320,7 @@ pub async fn auth_none<H: client::Handler>(
     Ok(h.authenticate_none(username).await?.into())
 }
 
+/// Password authentication.
 pub async fn auth_password<H: client::Handler>(
     h: &mut client::Handle<H>,
     username: &str,
@@ -338,6 +348,7 @@ pub async fn auth_publickey<H: client::Handler>(
     )
 }
 
+/// Begins keyboard-interactive authentication.
 pub async fn auth_keyboard_interactive_start<H: client::Handler>(
     h: &mut client::Handle<H>,
     username: &str,
@@ -349,6 +360,7 @@ pub async fn auth_keyboard_interactive_start<H: client::Handler>(
     )
 }
 
+/// Answers the last prompts.
 pub async fn auth_keyboard_interactive_respond<H: client::Handler>(
     h: &mut client::Handle<H>,
     responses: Vec<String>,

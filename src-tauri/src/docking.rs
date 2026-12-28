@@ -11,6 +11,7 @@ use std::time::Duration;
 use tabby_system::ConfigState;
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow};
 
+/// A rectangle in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Rect {
     pub x: i32,

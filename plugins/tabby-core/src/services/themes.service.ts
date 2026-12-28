@@ -30,8 +30,10 @@ const FALLBACK_LIGHT_SCHEME: TerminalColorScheme = {
     ],
 }
 
+/** Applies the UI theme and derives CSS variables from the terminal color scheme. */
 @Injectable({ providedIn: 'root' })
 export class ThemesService {
+    /** Emits the theme each time one is applied. */
     get themeChanged$ (): Observable<Theme> { return this.themeChanged }
     private themeChanged = new Subject<Theme>()
 
@@ -222,15 +224,17 @@ export class ThemesService {
         return color
     }
 
+    /** The enabled theme with this name, or null. */
     findTheme (name: string): Theme|null {
         return this.config.enabledServices(this.themes).find(x => x.name === name) ?? null
     }
 
+    /** The configured theme, or the standard one if it isn't available. */
     findCurrentTheme (): Theme {
         return this.findTheme(this.getConfigStoreOrDefaults().appearance.theme) ?? this.standardTheme
     }
 
-    /// @hidden
+    /** @hidden */
     _getActiveColorScheme (): TerminalColorScheme {
         let theme: PlatformTheme = 'dark'
         if (this.getConfigStoreOrDefaults().appearance.colorSchemeMode === 'light') {
@@ -248,6 +252,7 @@ export class ThemesService {
         }
     }
 
+    /** Installs the theme's stylesheet and the user's custom CSS. */
     applyTheme (theme: Theme): void {
         if (!this.styleElement) {
             // The frontend puts the default theme into #theme-css before boot; take it over

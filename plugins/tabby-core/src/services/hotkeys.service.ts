@@ -26,6 +26,7 @@ interface PastKeystroke {
 const WHEEL_EVENT_INTERVAL_MS = 250
 const HANDLED_EVENT_NAMES = ['keydown', 'keyup', 'wheel', 'mouseup', 'auxclick']
 
+/** Turns key, wheel and middle click events into the configured hotkeys. */
 @Injectable({ providedIn: 'root' })
 export class HotkeysService {
     /** @hidden @deprecated Use `keyEvent$`: subscribing here is redirected to it */
@@ -264,6 +265,7 @@ export class HotkeysService {
         return matched !== null
     }
 
+    /** The keystrokes typed so far plus the one being held; empty when no key is down. */
     getCurrentKeystrokes (): Keystroke[] {
         if (!this.pressedKeystroke) {
             return []
@@ -271,6 +273,7 @@ export class HotkeysService {
         return [...this.lastKeystrokes.map(x => x.keystroke), this.pressedKeystroke]
     }
 
+    /** The hotkey the current keystrokes complete, or null; `partial` also matches an unfinished sequence. */
     matchActiveHotkey (partial = false): string|null {
         if (!this.isEnabled() || !this.pressedKeystroke) {
             return null
@@ -324,6 +327,7 @@ export class HotkeysService {
         return matches[0].id
     }
 
+    /** Discards the pressed keys and the sequence typed so far. */
     clearCurrentKeystrokes (): void {
         this.lastKeystrokes = []
         this.pressedKeys.clear()
@@ -332,22 +336,27 @@ export class HotkeysService {
         this.pressedHotkey = null
     }
 
+    /** The registered description of a hotkey id. */
     getHotkeyDescription (id: string): HotkeyDescription {
         return this.hotkeyDescriptions.filter((x) => x.id === id)[0]
     }
 
+    /** Undoes one {@link disable}. */
     enable (): void {
         this.disabledLevel--
     }
 
+    /** Stops hotkey matching, for instance while recording one. Calls nest. */
     disable (): void {
         this.disabledLevel++
     }
 
+    /** Whether every `disable` has been undone. */
     isEnabled (): boolean {
         return this.disabledLevel === 0
     }
 
+    /** The bindable actions of all enabled {@link HotkeyProvider}s. */
     async getHotkeyDescriptions (): Promise<HotkeyDescription[]> {
         return (
             await Promise.all(

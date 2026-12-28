@@ -49,7 +49,7 @@ export interface ElementRefLike<T extends HTMLElement = HTMLElement> {
  * A class to base your custom terminal tabs on.
  *
  * A plain tab class (CONTRACTS.md 3.6): state and logic live here, the DOM is
- * rendered by [[BaseTerminalTabView]] (`static view`). Subclasses that add
+ * rendered by {@link BaseTerminalTabView} (`static view`). Subclasses that add
  * UI (a toolbar, side panels) set their own `static view`, which wraps
  * `<BaseTerminalTabView tab={props.tab}>…</BaseTerminalTabView>`.
  *
@@ -58,7 +58,7 @@ export interface ElementRefLike<T extends HTMLElement = HTMLElement> {
  * `enableToolbar` and `session` stay plain fields so that subclasses can
  * redeclare them: set `enableToolbar` before the first render (a field
  * initializer or `onInit()`), and read the session reactively through
- * [[liveSession]] (its `open` is reactive too, see [[BaseSession]]).
+ * {@link liveSession} (its `open` is reactive too, see {@link BaseSession}).
  */
 @Injectable()
 export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends BaseTabComponent {
@@ -168,9 +168,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private _revealToolbar = false
     private _frontendIsReady = false
 
+    /** Font zoom steps relative to the configured size, 0 when unzoomed. */
     get zoom (): number { this.viewState.track(); return this._zoom }
     set zoom (value: number) { this._zoom = value; this.viewState.bump() }
 
+    /** Whether the search panel is open. */
     get showSearchPanel (): boolean { this.viewState.track(); return this._showSearchPanel }
     set showSearchPanel (value: boolean) { this._showSearchPanel = value; this.viewState.bump() }
 
@@ -195,9 +197,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     get frontendIsReady (): boolean { this.viewState.track(); return this._frontendIsReady }
     set frontendIsReady (value: boolean) { this._frontendIsReady = value; this.viewState.bump() }
 
-    /** The current [[session]], reactive in Solid computations */
+    /** The current {@link session}, reactive in Solid computations */
     get liveSession (): BaseSession|null { this.viewState.track(); return this.session }
 
+    /** Input produced by the terminal itself (typing, terminal reports). Throws before {@link onInit} has created the frontend. */
     get input$ (): Observable<Uint8Array> {
         if (!this.frontend) {
             throw new Error('Frontend not ready')
@@ -205,9 +208,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         return this.frontend.input$
     }
 
+    /** Text the session sends to the terminal, emitted only while {@link enablePassthrough} is true. */
     get output$ (): Observable<string> { return this.output }
+    /** The same output as {@link output$}, as bytes. */
     get binaryOutput$ (): Observable<Uint8Array> { return this.binaryOutput }
 
+    /** Terminal size changes; replays the latest one. Throws before the frontend exists. */
     get resize$ (): Observable<ResizeEvent> {
         if (!this.frontend) {
             throw new Error('Frontend not ready')
@@ -215,6 +221,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         return this.frontend.resize$
     }
 
+    /** Whether a full-screen program holds the alternate screen; emits the current value on subscribe. Throws before the frontend exists. */
     get alternateScreenActive$ (): Observable<boolean> {
         if (!this.frontend) {
             throw new Error('Frontend not ready')
@@ -222,8 +229,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         return this.frontend.alternateScreenActive$
     }
 
+    /** Emits once, when the terminal first reports its size, then completes. */
     get frontendReady$ (): Observable<void> { return this.frontendReady }
 
+    /** Emits the new session, or null, on each {@link setSession}. */
     get sessionChanged$ (): Observable<BaseSession|null> { return this.sessionChanged }
 
     /**
@@ -326,7 +335,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     /**
      * Runs before the first render, after the tab's inputs (`profile`, ...)
      * are assigned. Creates the frontend; it is attached to the DOM once the
-     * view calls [[attachView]].
+     * view calls `attachView`.
      */
     onInit (): void {
         this.pinToolbar = this.enableToolbar && (window.localStorage.pinTerminalToolbar ?? 'true') === 'true'
@@ -446,7 +455,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     /**
      * Called by the view once its DOM is in the document: attaches the frontend to
-     * `content` now if the tab has focus or [[startInBackground]] was called, else on its first focus.
+     * `content` now if the tab has focus or {@link startInBackground} was called, else on its first focus.
      * @hidden
      */
     attachView (content: HTMLElement): void {
@@ -478,7 +487,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.startRequested.complete()
     }
 
-    /** Terminal tabs stay put unless their type moves its session live ([[prepareLiveTransfer]]) */
+    /** Terminal tabs stay put unless their type moves its session live ({@link prepareLiveTransfer}) */
     async prepareTransfer (): Promise<TabTransfer|null> {
         return null
     }
@@ -518,6 +527,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /** Runs once the terminal can be written to: restores saved state. Subclasses start their session here and must call super. */
     protected onFrontendReady (): void {
         this.frontendIsReady = true
         markOnce('tabby:first-terminal-ready')
@@ -536,6 +546,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
     }
 
+    /** The context menu of this terminal, assembled from the registered commands. */
     async buildContextMenu (): Promise<MenuItemOptions[]> {
         return this.commands.buildContextMenu([{ tab: this }], CommandLocation.TabBodyMenu)
     }
@@ -576,6 +587,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         await this.frontendWriteLock
     }
 
+    /** Writes to the frontend immediately, bypassing the write queue and the spinner pause; prefer {@link write}. */
     protected async writeRaw (data: string): Promise<void> {
         if (!this.frontend) {
             throw new Error('Frontend not ready')
@@ -659,21 +671,25 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.backgroundColor = getTerminalBackgroundColor(this.config, this.themes, this.profile.terminalColorScheme)
     }
 
+    /** Enlarges the font by one step. */
     zoomIn (): void {
         this.zoom++
         this.frontend?.setZoom(this.zoom)
     }
 
+    /** Shrinks the font by one step. */
     zoomOut (): void {
         this.zoom--
         this.frontend?.setZoom(this.zoom)
     }
 
+    /** Returns to the configured font size. */
     resetZoom (): void {
         this.zoom = 0
         this.frontend?.setZoom(this.zoom)
     }
 
+    /** Opens the search panel, prefilled with the current selection. */
     showSearch (): void {
         this.showSearchPanel = true
         const selectedText = (this.frontend?.getSelection() ?? '').trim()
@@ -688,11 +704,13 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
      */
     pendingSearchText: string|null = null
 
+    /** Closes the search panel and clears the search highlights. */
     hideSearch (): void {
         this.showSearchPanel = false
         this.frontend?.cancelSearch()
     }
 
+    /** Copies the session's working directory to the clipboard, or shows an error if the shell does not report one. */
     async copyCurrentPath (): Promise<void> {
         let cwd: string|null = null
         if (this.session?.supportsWorkingDirectory()) {
@@ -738,12 +756,14 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /** Drops the frontend subscriptions made by {@link attachTermContainerHandlers}. */
     protected detachTermContainerHandlers (): void {
         this.termContainerSubscriptions.cancelAll()
     }
 
     private rightMouseDownTime = 0
 
+    /** Opens the context menu on press when `terminal.rightClick` is `menu`. */
     protected async handleRightMouseDown (event: MouseEvent): Promise<void> {
         event.preventDefault()
         event.stopPropagation()
@@ -753,6 +773,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /** With `rightClick` set to `paste` or `clipboard`: a short click pastes (or copies the selection), a hold of 250 ms or more opens the menu. */
     protected async handleRightMouseUp (event: MouseEvent): Promise<void> {
         event.preventDefault()
         event.stopPropagation()
@@ -785,6 +806,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /** Subscribes to the frontend's title, mouse, input and resize events, replacing earlier subscriptions. */
     protected attachTermContainerHandlers (): void {
         this.detachTermContainerHandlers()
 
@@ -826,6 +848,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.termContainerSubscriptions.subscribe(this.hostWindow.windowMoved$, maybeConfigure)
     }
 
+    /**
+     * Attaches `session` to this tab, detaching the previous one without destroying it; null only detaches.
+     * `destroyOnSessionClose` closes the tab when the session closes, whatever the profile says.
+     */
     setSession (session: BaseSession|null, destroyOnSessionClose = false): void {
         if (session) {
             if (this.session) {
@@ -842,24 +868,29 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.sessionChanged.next(session)
     }
 
+    /** Reveals the unpinned toolbar and keeps it shown until {@link hideToolbar}. */
     showToolbar (): void {
         this.revealToolbar = true
         this.toolbarRevealTimeout.clear()
     }
 
+    /** Hides the revealed toolbar after a one second delay. */
     hideToolbar (): void {
         this.toolbarRevealTimeout.set()
     }
 
+    /** Pins or unpins the toolbar and remembers the choice for new tabs. */
     togglePinToolbar (): void {
         this.pinToolbar = !this.pinToolbar
         window.localStorage.pinTerminalToolbar = this.pinToolbar
     }
 
+    /** Subscribes for as long as the current session is attached; use it for anything that listens to {@link session}. */
     protected attachSessionHandler <T> (observable: Observable<T>, handler: (v: T) => void): void {
         this.sessionHandlers.subscribe(observable, handler)
     }
 
+    /** Wires the current session's output, close and OSC events to the tab. Override to add handlers, calling super first. */
     protected attachSessionHandlers (destroyOnSessionClose = false): void {
         if (!this.session) {
             throw new Error('Session not set')
@@ -1000,12 +1031,14 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.setSession(null)
     }
 
+    /** Cancels everything subscribed with {@link attachSessionHandler}. */
     protected detachSessionHandlers (): void {
         this.sessionHandlers.cancelAll()
         this.outputBacklog?.dispose()
         this.outputBacklog = null
     }
 
+    /** Animates a spinner, with an optional label, in the terminal. Does nothing if one is already running. */
     protected startSpinner (text?: string): void {
         if (this.spinnerActive || this.spinnerPaused) {
             return
@@ -1017,6 +1050,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.spinner.start()
     }
 
+    /** Stops and erases the spinner. */
     protected stopSpinner (): void {
         if (!this.spinnerActive) {
             return
@@ -1025,6 +1059,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.spinnerActive = false
     }
 
+    /** Runs `work` with the spinner erased, so that its output does not collide with it. */
     protected async withSpinnerPaused (work: () => any): Promise<void> {
         this.spinnerPaused = true
         if (this.spinnerActive) {
@@ -1040,6 +1075,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /** Calls `cb` for this tab, or for every terminal pane in the broadcast group when its split is in broadcast mode. */
     forEachFocusedTerminalPane (cb: (tab: BaseTerminalTabComponent<any>) => void): void {
         if (this.parent && this.parent instanceof SplitTabComponent && this.parent._allFocusMode) {
             for (const tab of this.parent._broadcastPanes ?? this.parent.getAllTabs()) {

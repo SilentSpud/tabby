@@ -3,6 +3,7 @@ import * as NumberInputPrimitive from '@ui-sdk/solid/number-input'
 import { useTranslate } from '../i18n'
 import { cn } from './utils'
 
+/** Props of `NumberInput` */
 export interface NumberInputProps {
     /** `null` is an empty field */
     value?: number | null

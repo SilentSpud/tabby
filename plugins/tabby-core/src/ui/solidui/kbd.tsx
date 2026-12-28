@@ -2,6 +2,7 @@ import { omit } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
+/** Props of `Kbd` and `KbdGroup` */
 export type KbdProps = JSX.HTMLAttributes<HTMLElement> & { class?: string }
 
 /** SolidUI's Kbd: a key or a shortcut */

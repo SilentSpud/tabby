@@ -20,6 +20,7 @@ pub struct PublicKeyInfo {
 }
 
 impl PublicKeyInfo {
+    /// Summarizes a public key for the frontend.
     pub fn new(key: &PublicKey) -> Self {
         Self {
             algorithm: key.algorithm().as_str().to_string(),
@@ -67,6 +68,7 @@ pub fn public_key_from_base64(base64: &str) -> Result<PublicKey> {
     russh::keys::parse_public_key_base64(base64.trim()).map_err(Error::keys)
 }
 
+/// Signature hash for RSA keys. `None` (no name, or `sha1`) means the legacy SHA-1 `ssh-rsa`.
 pub fn hash_alg(name: Option<&str>) -> Result<Option<HashAlg>> {
     match name {
         None | Some("sha1") => Ok(None),

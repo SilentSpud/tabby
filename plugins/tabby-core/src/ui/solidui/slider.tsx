@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import * as SliderPrimitive from '@ui-sdk/solid/slider'
 import { cn } from './utils'
 
+/** Props of `Slider` */
 export interface SliderProps {
     value: number
     /** Runs on every step of a drag or a key */

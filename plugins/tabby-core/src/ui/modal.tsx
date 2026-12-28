@@ -5,6 +5,7 @@ import { Injectable, Injector, InjectorProvider, Provider, inject, useInjector }
 import { cn } from './solidui/utils'
 import { useTranslate } from './i18n'
 
+/** Options of `ModalService.open()` */
 export interface ModalOptions {
     /** Dialog width: 300, 500 (default), 800 or 1140px */
     size?: 'sm' | 'lg' | 'xl'
@@ -34,14 +35,18 @@ export interface ModalOptions {
 export interface ModalRef<R = unknown> {
     /** Resolves with `close(result)`, rejects with `dismiss(reason)` (like NgbModal) */
     readonly result: Promise<R>
+    /** Closes the modal and resolves `result`; ignored if already closed */
     close (result?: R): void
+    /** Closes the modal and rejects `result`; ignored if already closed */
     dismiss (reason?: unknown): void
     readonly closed: boolean
 }
 
 /** Handle a modal component uses to finish itself (replaces `NgbActiveModal`) */
 export interface ActiveModal<R = unknown> {
+    /** Closes this modal, resolving the opener's `result` */
     close (result?: R): void
+    /** Closes this modal, rejecting the opener's `result` */
     dismiss (reason?: unknown): void
     /**
      * Adds a check that Escape and outside clicks run after `beforeDismiss`;
@@ -111,10 +116,12 @@ export class ModalService {
         return this.stackSignal[0]().length
     }
 
+    /** Whether any modal is open; unlike `count` it is current before the next flush */
     hasOpenModals (): boolean {
         return this.entries.length > 0
     }
 
+    /** Shows `component` in a new modal on top of the others; `props` are passed to it */
     open<P extends Record<string, any>, R = unknown> (component: Component<P>, props?: P, options: ModalOptions = {}): ModalRef<R> {
         let resolve!: (value: R) => void
         let reject!: (reason: unknown) => void
@@ -191,6 +198,7 @@ export class ModalService {
         return ref
     }
 
+    /** Dismisses every open modal, topmost first, without running guards */
     dismissAll (reason?: unknown): void {
         for (const entry of [...this.entries].reverse()) {
             entry.ref.dismiss(reason)
@@ -340,11 +348,13 @@ export function ModalHeader (props: DivProps): JSX.Element {
     return <div {...rest} class={cn('tabby-modal-header tw:flex tw:shrink-0 tw:items-center tw:justify-between tw:gap-2 tw:px-4 tw:pb-2 tw:pt-4', props.class)} />
 }
 
+/** The modal's heading, for `ModalHeader` */
 export function ModalTitle (props: JSX.HTMLAttributes<HTMLHeadingElement> & { class?: string }): JSX.Element {
     const rest = omit(props, 'class')
     return <h5 {...rest} class={cn('tabby-modal-title tw:m-0 tw:text-lg tw:font-semibold tw:leading-tight', props.class)} />
 }
 
+/** The content area between header and footer */
 export function ModalBody (props: DivProps): JSX.Element {
     const rest = omit(props, 'class')
     return <div {...rest} class={cn('tabby-modal-body tw:relative tw:flex-auto tw:px-4 tw:py-2', props.class)} />

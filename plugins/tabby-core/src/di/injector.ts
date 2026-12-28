@@ -8,6 +8,7 @@ import { InjectionToken, ProviderToken, Type, stringifyToken } from './token'
 /** Sentinel: `get()` throws when nothing provides the token */
 export const THROW_IF_NOT_FOUND = Symbol('THROW_IF_NOT_FOUND')
 
+/** Thrown when nothing provides a required token; `path` is the chain of dependencies that led to it */
 export class NoProviderError extends Error {
     constructor (readonly token: ProviderToken, readonly path: ProviderToken[]) {
         super(`No provider for ${stringifyToken(token)}${path.length ? ` (${[...path, token].map(stringifyToken).join(' -> ')})` : ''}`)
@@ -15,6 +16,7 @@ export class NoProviderError extends Error {
     }
 }
 
+/** Thrown when creating a token needs that same token again */
 export class CyclicDependencyError extends Error {
     constructor (readonly path: ProviderToken[]) {
         super(`Cyclic dependency: ${path.map(stringifyToken).join(' -> ')}`)
@@ -39,6 +41,7 @@ interface MultiRecord {
 
 type Record = SingleRecord | MultiRecord
 
+/** Options of `Injector.create()` */
 export interface InjectorCreateOptions {
     providers?: Provider[]
     parent?: Injector | null
@@ -132,6 +135,7 @@ export class Injector {
     private destroyCallbacks: (() => void)[] = []
     private destroyed = false
 
+    /** Creates an injector from providers or options; without `parent` it is a root */
     static create (options: InjectorCreateOptions | Provider[]): Injector {
         if (Array.isArray(options)) {
             options = { providers: options }
@@ -157,6 +161,7 @@ export class Injector {
         return injector
     }
 
+    /** True once `destroy()` has run; `get()`, `provide()` and `instantiate()` then throw */
     get isDestroyed (): boolean {
         return this.destroyed
     }
@@ -313,6 +318,7 @@ export class Injector {
         }
     }
 
+    /** Names the injector in error messages */
     toString (): string {
         return `Injector(${this.name})`
     }

@@ -21,6 +21,7 @@ use std::path::Path;
 /// Handled by the app shell itself (`windows::handle_second_instance`), not the frontend.
 pub const TOGGLE_WINDOW: &str = "toggle-window";
 
+/// How an option's value is parsed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptType {
     String,
@@ -29,6 +30,7 @@ pub enum OptType {
     Array,
 }
 
+/// One command line option or typed positional.
 #[derive(Debug, Clone)]
 pub struct OptSpec {
     pub name: &'static str,
@@ -37,6 +39,7 @@ pub struct OptSpec {
     pub describe: &'static str,
 }
 
+/// One subcommand of the command line.
 #[derive(Debug, Clone)]
 pub struct CommandSpec {
     /// Primary name, e.g. `open`.

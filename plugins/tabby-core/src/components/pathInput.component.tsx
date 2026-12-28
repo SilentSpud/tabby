@@ -4,6 +4,7 @@ import { useService } from '../di'
 import { Button, Input, InputGroup, useTranslate } from '../ui'
 import { PlatformService, type FileFilter } from '../api/platform'
 
+/** Props of `PathInput` */
 export interface PathInputProps {
     value?: string | null
     /** Runs on every keystroke, and with the picked path unless `onPick` is set */

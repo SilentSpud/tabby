@@ -6,6 +6,7 @@ import { UnixFileHandler, WindowsFileHandler, URLHandler, IPHandler } from './ha
 import { LinkHighlighterDecorator } from './decorator'
 import { ClickableLinksConfigProvider } from './config'
 
+/** The linkifier plugin: the built-in link handlers and the terminal decorator that makes them clickable */
 export default definePlugin({
     id: 'tabby-linkifier',
     imports: [corePlugin, terminalPlugin],

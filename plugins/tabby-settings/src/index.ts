@@ -18,6 +18,7 @@ import { SettingsHotkeyProvider } from './hotkeys'
 import { SettingsConfigProvider } from './config'
 import { HotkeySettingsTabProvider, WindowSettingsTabProvider, TabsSettingsTabProvider, VaultSettingsTabProvider, ProfilesSettingsTabProvider, ConfigSyncSettingsTabProvider } from './settings'
 
+/** The settings plugin: the settings tab and its built-in pages, the profile editor and config sync */
 export default definePlugin({
     id: 'tabby-settings',
     imports: [corePlugin],
@@ -33,6 +34,7 @@ export default definePlugin({
         { provide: SettingsTabProvider, useClass: ConfigSyncSettingsTabProvider, multi: true },
         { provide: SETTINGS_TAB, useValue: SettingsTabComponent },
     ],
+    /** Starts config sync, offers the Electron config import once and binds the `settings-tab.*` hotkeys */
     bootstrap (injector) {
         // Was the SettingsModule constructor
         injector.get(ConfigSyncService)

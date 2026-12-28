@@ -7,7 +7,7 @@ import type { IncomingTabTransfer, TabTransferResult, TabTransferTarget } from '
 /**
  * The window frame the app should lay itself out for: `appearance.frame`, except that a window
  * without an OS frame on Windows or Linux gets `thin` (drawn window buttons) instead of `native`,
- * so it is never left without buttons. `decorated` is [[HostWindowService.decorated]].
+ * so it is never left without buttons. `decorated` is {@link HostWindowService.decorated}.
  */
 export function effectiveFrame (frame: string, platform: Platform, decorated: boolean|null): string {
     if (frame === 'native' && decorated === false && (platform === Platform.Windows || platform === Platform.Linux)) {
@@ -16,6 +16,7 @@ export function effectiveFrame (frame: string, platform: Platform, decorated: bo
     return frame
 }
 
+/** One of the three window control buttons. */
 export type WindowButton = 'minimize' | 'maximize' | 'close'
 
 /** A window button the app draws, in device pixels of the page (CSS pixels × `devicePixelRatio`) */
@@ -33,6 +34,7 @@ export interface WindowButtonState {
     pressed: WindowButton|null
 }
 
+/** The window this UI runs in. Implemented by the platform adapter. */
 export abstract class HostWindowService {
 
     /**
@@ -44,7 +46,9 @@ export abstract class HostWindowService {
      * Fired when the window close button is pressed
      */
     get windowCloseRequest$ (): Observable<void> { return this.windowCloseRequest }
+    /** Emits when the window is moved. */
     get windowMoved$ (): Observable<void> { return this.windowMoved }
+    /** Emits when the window gains focus. */
     get windowFocused$ (): Observable<void> { return this.windowFocused }
 
     protected windowShown = new Subject<void>()
@@ -78,11 +82,11 @@ export abstract class HostWindowService {
      * Where the app draws its window buttons, so the host can make them behave like the OS's own
      * (on Windows 11: snap layouts over maximize). `owner` keeps several sets apart; an empty list
      * removes its set. Where the host does this, mouse input on the buttons goes to the host,
-     * which performs the action and reports [[windowButtonState$]] instead.
+     * which performs the action and reports {@link windowButtonState$} instead.
      */
     setWindowButtons (owner: object, buttons: WindowButtonRect[]): void { } // eslint-disable-line @typescript-eslint/no-unused-vars
 
-    /** Hover and press state of the buttons given to [[setWindowButtons]], where the host tracks them */
+    /** Hover and press state of the buttons given to {@link setWindowButtons}, where the host tracks them */
     get windowButtonState$ (): Observable<WindowButtonState> { return this.windowButtonState }
     protected windowButtonState = new Subject<WindowButtonState>()
 
@@ -92,16 +96,22 @@ export abstract class HostWindowService {
      */
     protected windowState = new Version('window')
 
+    /** Reload the window's page. */
     abstract reload (): void
+    /** Set the OS window title; without an argument, the app's name. */
     abstract setTitle (title?: string): void
+    /** Enter or leave fullscreen. */
     abstract toggleFullscreen (): void
+    /** Minimize the window, or hide it to the tray if the user asked for that. */
     abstract minimize (): void
-    /** Async since Tauri has no synchronous IPC; see also [[maximized]] */
+    /** Async since Tauri has no synchronous IPC; see also {@link maximized} */
     async isMaximized (): Promise<boolean> {
         return this._maximized
     }
 
+    /** Maximize the window, or restore it. */
     abstract toggleMaximize (): void
+    /** Close the window without asking; confirmations happen before this is called. */
     abstract close (): void
 
     /**
@@ -112,15 +122,18 @@ export abstract class HostWindowService {
         return false
     }
 
+    /** Toggle the web developer tools, where the host has them. */
     openDevTools (): void { }
 
+    /** Show and focus the window. */
     bringToFront (): void { }
 
+    /** Ask for the user's attention while the window is unfocused. */
     flashFrame (): void { }
 
-    /** Tabs were sent to this window: [[takeIncomingTabs]] has them */
+    /** Tabs were sent to this window: {@link takeIncomingTabs} has them */
     get incomingTabs$ (): Observable<void> { return this.incomingTabs }
-    /** The outcome of tabs this window sent ([[sendTab]]) */
+    /** The outcome of tabs this window sent ({@link sendTab}) */
     get tabTransferResult$ (): Observable<TabTransferResult> { return this.tabTransferResult }
 
     protected incomingTabs = new Subject<void>()
@@ -143,7 +156,7 @@ export abstract class HostWindowService {
 
     /**
      * Hands a tab's transfer token to window `target`, or to a new window opened at the mouse
-     * cursor. Resolves to the id [[tabTransferResult$]] reports on
+     * cursor. Resolves to the id {@link tabTransferResult$} reports on
      */
     async sendTab (target: string|null, token: RecoveryToken): Promise<number> { // eslint-disable-line @typescript-eslint/no-unused-vars
         throw new Error('Tabs cannot move between windows here')
@@ -154,6 +167,7 @@ export abstract class HostWindowService {
         return true
     }
 
+    /** Collects the tabs sent here since the last call. */
     async takeIncomingTabs (): Promise<IncomingTabTransfer[]> {
         return []
     }

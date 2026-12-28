@@ -6,6 +6,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use tabby_stream::{Error, Result};
 
+/// State of the `tabby` command on PATH, for the settings page.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct CliCommandStatus {
@@ -60,6 +61,7 @@ fn status_of(link: &Path, target: &Path, path_env: Option<&std::ffi::OsStr>) -> 
     }
 }
 
+/// The state of the link; `None` where the app does not manage the command.
 pub fn status() -> Option<CliCommandStatus> {
     let (link, target) = locations()?;
     let mut status = status_of(&link, &target, std::env::var_os("PATH").as_deref());
@@ -119,16 +121,19 @@ fn unsupported() -> Error {
     Error::unsupported("not available on this platform")
 }
 
+/// Not managed on this platform; always an error.
 #[cfg(not(unix))]
 pub fn install() -> Result<CliCommandStatus> {
     Err(unsupported())
 }
 
+/// Not managed on this platform; always an error.
 #[cfg(not(unix))]
 pub fn uninstall() -> Result<CliCommandStatus> {
     Err(unsupported())
 }
 
+/// Creates the link, asking for admin rights on macOS if needed. Refuses to replace a real file.
 #[cfg(unix)]
 pub fn install() -> Result<CliCommandStatus> {
     let (link, target) = locations().ok_or_else(unsupported)?;
@@ -144,6 +149,7 @@ pub fn install() -> Result<CliCommandStatus> {
     status().ok_or_else(|| Error::other("no status"))
 }
 
+/// Removes the link if it points at this app; on macOS asks for admin rights if needed.
 #[cfg(unix)]
 pub fn uninstall() -> Result<CliCommandStatus> {
     let (link, target) = locations().ok_or_else(unsupported)?;

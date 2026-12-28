@@ -52,6 +52,7 @@ pub struct FlowControl {
 }
 
 impl FlowControl {
+    /// Starts unpaused with nothing outstanding.
     pub fn new(config: FlowConfig) -> Self {
         Self {
             config,
@@ -61,6 +62,7 @@ impl FlowControl {
         }
     }
 
+    /// The thresholds this stream was opened with.
     pub fn config(&self) -> FlowConfig {
         self.config
     }
@@ -100,14 +102,17 @@ impl FlowControl {
         self.wake();
     }
 
+    /// Whether producers are currently being held back.
     pub fn is_paused(&self) -> bool {
         self.state.lock().paused
     }
 
+    /// Whether [`FlowControl::close`] was called.
     pub fn is_closed(&self) -> bool {
         self.state.lock().closed
     }
 
+    /// Bytes sent and not yet acknowledged.
     pub fn unacked(&self) -> usize {
         self.state.lock().unacked
     }

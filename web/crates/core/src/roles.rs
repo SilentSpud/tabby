@@ -16,9 +16,11 @@ use crate::shared_profiles::role_profile;
 use crate::sponsors::{self, Sponsors};
 use crate::{CoreError, CoreResult, util};
 
+/// The `tabby_role` table.
 pub mod role {
     use sea_orm::entity::prelude::*;
 
+    /// A role and the connection limit it gives.
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, serde::Serialize)]
     #[sea_orm(table_name = "tabby_role")]
     pub struct Model {
@@ -36,36 +38,44 @@ pub mod role {
         pub is_default: bool,
     }
 
+    /// No relations.
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
     pub enum Relation {}
 
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+/// The `tabby_role_rule` table.
 pub mod rule {
     use sea_orm::entity::prelude::*;
 
+    /// A rule that gives role `role_id`.
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
     #[sea_orm(table_name = "tabby_role_rule")]
     pub struct Model {
         #[sea_orm(primary_key)]
         pub id: i64,
         pub role_id: i64,
+        /// [`RuleKind::name`](super::RuleKind::name) of the rule.
         pub kind: String,
+        /// JSON.
         #[sea_orm(column_type = "Text")]
         pub params: String,
     }
 
+    /// No relations.
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
     pub enum Relation {}
 
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+/// The `tabby_user_role` table: manual grants.
 pub mod grant {
     use chrono::{DateTime, Utc};
     use sea_orm::entity::prelude::*;
 
+    /// A role given to a user by hand.
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
     #[sea_orm(table_name = "tabby_user_role")]
     pub struct Model {
@@ -77,6 +87,7 @@ pub mod grant {
         pub granted_at: DateTime<Utc>,
     }
 
+    /// No relations.
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
     pub enum Relation {}
 
@@ -102,6 +113,7 @@ pub enum RuleKind {
 }
 
 impl RuleKind {
+    /// The value stored in the `kind` column.
     pub fn name(&self) -> &'static str {
         match self {
             RuleKind::GithubSponsor { .. } => "github_sponsor",
@@ -165,6 +177,7 @@ impl RuleKind {
     }
 }
 
+/// A stored rule, with its parameters parsed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Rule {
     pub id: i64,
@@ -172,10 +185,12 @@ pub struct Rule {
     pub kind: RuleKind,
 }
 
+/// A role as the admin views list it.
 #[derive(Clone, Debug, Serialize)]
 pub struct RoleInfo {
     pub role: role::Model,
     pub rules: Vec<Rule>,
+    /// Number of manual grants.
     pub grants: u64,
 }
 
@@ -199,12 +214,14 @@ pub enum Reason {
     Grant { granted_by: String },
 }
 
+/// A role a user holds, and every reason why.
 #[derive(Clone, Debug, Serialize)]
 pub struct EffectiveRole {
     pub role: role::Model,
     pub reasons: Vec<Reason>,
 }
 
+/// What a user's roles add up to.
 #[derive(Clone, Debug, Serialize)]
 pub struct Resolution {
     /// Default role first, then by name.
@@ -246,6 +263,7 @@ fn rules_of(rows: Vec<rule::Model>) -> CoreResult<Vec<Rule>> {
         .collect()
 }
 
+/// All roles, default first then by name.
 pub async fn list<C: ConnectionTrait>(db: &C) -> CoreResult<Vec<RoleInfo>> {
     let roles =
         role::Entity::find().order_by_desc(role::Column::IsDefault).order_by_asc(role::Column::Name).all(db).await?;
@@ -273,6 +291,7 @@ pub async fn list<C: ConnectionTrait>(db: &C) -> CoreResult<Vec<RoleInfo>> {
         .collect())
 }
 
+/// A role by its trimmed name, or [`CoreError::NotFound`].
 pub async fn find<C: ConnectionTrait>(db: &C, name: &str) -> CoreResult<role::Model> {
     role::Entity::find().filter(role::Column::Name.eq(name.trim())).one(db).await?.ok_or(CoreError::NotFound)
 }
@@ -393,6 +412,7 @@ pub async fn remove<C: ConnectionTrait + TransactionTrait>(db: &C, id: i64) -> C
     Ok(role)
 }
 
+/// Normalizes `kind` and adds it to role `role_id`.
 pub async fn add_rule<C: ConnectionTrait>(db: &C, role_id: i64, kind: RuleKind) -> CoreResult<Rule> {
     let kind = kind.normalized()?;
     role::Entity::find_by_id(role_id).one(db).await?.ok_or(CoreError::NotFound)?;
@@ -407,6 +427,7 @@ pub async fn add_rule<C: ConnectionTrait>(db: &C, role_id: i64, kind: RuleKind) 
     Ok(Rule { id: row.id, role_id, kind })
 }
 
+/// Deletes a rule and returns what it was.
 pub async fn remove_rule<C: ConnectionTrait>(db: &C, rule_id: i64) -> CoreResult<Rule> {
     let row = rule::Entity::find_by_id(rule_id).one(db).await?.ok_or(CoreError::NotFound)?;
     rule::Entity::delete_by_id(rule_id).exec(db).await?;
@@ -472,6 +493,7 @@ pub async fn resolve<C: ConnectionTrait>(db: &C, user: Option<&user::Model>) -> 
     resolve_with(db, Sponsors::shared(), user).await
 }
 
+/// Works out the roles of `user`; `None` is an anonymous visitor, who holds only the default role.
 pub async fn resolve_with<C: ConnectionTrait>(
     db: &C,
     sponsors: &Sponsors,
@@ -566,6 +588,7 @@ pub async fn preview<C: ConnectionTrait>(db: &C, sponsors: &Sponsors, kind: &Rul
     Ok(out)
 }
 
+/// What seeding roles from the sponsor variables did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Seeded {
     /// Roles existed already; the sponsor variables are ignored.
@@ -574,7 +597,9 @@ pub enum Seeded {
     Created { roles: Vec<String>, force_pro_grants: usize },
 }
 
+/// Name of the unlimited role that seeding creates.
 pub const UNLIMITED: &str = "Unlimited";
+/// `granted_by` of the grants seeding gives `force_pro` users.
 pub const FORCE_PRO_GRANTOR: &str = "force_pro";
 
 /// At first start, reproduces upstream's rule from the environment so nothing changes for an existing deployment.

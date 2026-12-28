@@ -9,6 +9,7 @@ use sea_orm::{
 use crate::entities::{config, session, social_auth, user};
 use crate::{CoreError, CoreResult, util};
 
+/// Longest custom gateway URL or token, in characters.
 pub const GATEWAY_MAX: usize = 255;
 
 /// The user a sync token belongs to. Tokens are stored hashed and unique (m0003, m0007), so at most one row
@@ -58,6 +59,7 @@ pub struct ProfileUpdate {
     pub custom_connection_gateway_token: Option<Option<String>>,
 }
 
+/// Applies a user's own changes; `active_config` must be one of their configs.
 pub async fn update_profile(
     db: &impl ConnectionTrait,
     user: user::Model,
@@ -108,6 +110,7 @@ pub struct OwnLink {
     pub label: String,
 }
 
+/// The user's own provider links, oldest first, labelled with the provider login name when known.
 pub async fn own_links(db: &impl ConnectionTrait, user_id: i64) -> CoreResult<Vec<OwnLink>> {
     let rows = social_auth::Entity::find()
         .filter(social_auth::Column::UserId.eq(user_id))

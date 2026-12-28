@@ -2,6 +2,7 @@ import { Show } from 'solid-js'
 import { Button, useTranslate } from 'tabby-core'
 import type { ConnectableTerminalTabComponent } from '../api/connectableTerminalTab.component'
 
+/** Props of {@link ConnectionStatusIcon}. */
 export interface ConnectionStatusIconProps {
     open: boolean
 }
@@ -13,11 +14,13 @@ export function ConnectionStatusIcon (props: ConnectionStatusIconProps) {
     </Show>
 }
 
+/** Props of {@link ReconnectButton}. */
 export interface ReconnectButtonProps {
     tab: ConnectableTerminalTabComponent<any>
     class?: string
 }
 
+/** Toolbar button that calls {@link ConnectableTerminalTabComponent.reconnect}. */
 export function ReconnectButton (props: ReconnectButtonProps) {
     const t = useTranslate()
     return <Button variant='ghost' size='sm' class={props.class} onClick={() => props.tab.reconnect()}>

@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Button, ModalBody, ModalFooter, ModalHeader, ModalService, ModalTitle, useActiveModal, useTranslate } from '../ui'
 import { CodeDiffEditor } from '../ui/codeEditor'
 
+/** Props of `DiffConfirmModal` */
 export interface DiffConfirmModalProps {
     title: string
     /** What is saved now (left) */
@@ -14,7 +15,7 @@ export interface DiffConfirmModalProps {
     confirmLabel?: string
 }
 
-/** Shows a diff and asks before saving it. Open it with [[confirmDiff]]. */
+/** Shows a diff and asks before saving it. Open it with {@link confirmDiff}. */
 export function DiffConfirmModal (props: DiffConfirmModalProps): JSX.Element {
     const t = useTranslate()
     const modal = useActiveModal<boolean>()

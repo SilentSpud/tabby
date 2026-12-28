@@ -1,5 +1,6 @@
 import { fuzzyMatch } from './fuzzy'
 
+/** What a palette entry stands for, which also selects the palette mode listing it. */
 export type CommandPaletteItemKind = 'command' | 'profile' | 'tab' | 'quick-connect'
 
 /** One entry of the command palette */

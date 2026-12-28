@@ -31,10 +31,13 @@ export class SFTPFileEditorTabComponent extends BaseTabComponent {
         this.updateTitle()
     }
 
+    /** The text in the editor, which may hold unsaved changes. */
     get content (): string { this.changed.track(); return this._content ?? this._savedContent }
     set content (value: string) { this._content = value; this.changed.bump(); this.updateTitle() }
 
+    /** Whether the editor's text differs from {@link savedContent}. */
     get dirty (): boolean { return this.content !== this.savedContent }
+    /** True from the start of {@link save} until it finishes, its dialogs included. */
     get saving (): boolean { this.changed.track(); return this._saving }
 
     private _savedContent = ''
@@ -56,6 +59,7 @@ export class SFTPFileEditorTabComponent extends BaseTabComponent {
         this.updateTitle()
     }
 
+    /** The last segment of the remote `path`. */
     get filename (): string {
         return posixPath.basename(this.path)
     }

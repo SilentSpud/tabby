@@ -54,6 +54,7 @@ export function sshAuthTypeForMethod (m: AuthMethod): string {
     }
 }
 
+/** One round of keyboard-interactive questions from the server. Fill `responses`, then call {@link respond}. */
 export class KeyboardInteractivePrompt {
     readonly responses: string[] = []
 
@@ -72,18 +73,22 @@ export class KeyboardInteractivePrompt {
         this.responses = new Array(this.prompts.length).fill('')
     }
 
+    /** Whether prompt `index` asks for a password: hidden input, the word "password", and not a one-time code. */
     isAPasswordPrompt (index: number): boolean {
         return !this.isAnOtpPrompt(index) && this.prompts[index].prompt.toLowerCase().includes('password') && !this.prompts[index].echo
     }
 
+    /** Whether prompt `index` looks like it asks for a one-time code. */
     isAnOtpPrompt (index: number): boolean {
         return isOtpPrompt(this.prompts[index].prompt)
     }
 
+    /** Sends `responses` to the server. */
     respond (): void {
         this._resolve(this.responses)
     }
 
+    /** Abandons the prompt, rejecting `promise`. */
     reject (): void {
         this._reject(new Error('Keyboard-interactive auth rejected'))
     }
@@ -295,11 +300,11 @@ export async function loadPrivateKeyWithPassphrase (privateKey: string, ctx: Pri
     }
 }
 
-/** What a login needs from its [[SSHSession]] */
+/** What a login needs from its {@link SSHSession} */
 export interface SSHAuthContext {
     profile: SSHProfile
     username: string
-    /** Every method planned for this connection ([[planAuthMethods]]) */
+    /** Every method planned for this connection ({@link planAuthMethods}) */
     methods: readonly AuthMethod[]
     passwordStorage: PasswordStorageService
     modals: ModalService

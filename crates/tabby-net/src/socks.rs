@@ -4,18 +4,30 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
+/// SOCKS protocol version.
 pub const VERSION: u8 = 5;
+/// Authentication method: none.
 pub const METHOD_NO_AUTH: u8 = 0;
+/// Method reply meaning no offered method is acceptable.
 pub const METHOD_NONE_ACCEPTABLE: u8 = 0xff;
+/// The only request command served.
 pub const CMD_CONNECT: u8 = 1;
+/// Address type: 4-byte IPv4.
 pub const ATYP_IPV4: u8 = 1;
+/// Address type: length-prefixed domain name.
 pub const ATYP_DOMAIN: u8 = 3;
+/// Address type: 16-byte IPv6.
 pub const ATYP_IPV6: u8 = 4;
+/// Reply code: success.
 pub const REPLY_SUCCEEDED: u8 = 0;
+/// Reply code: connection refused.
 pub const REPLY_CONNECTION_REFUSED: u8 = 5;
+/// Reply code: command not supported.
 pub const REPLY_COMMAND_NOT_SUPPORTED: u8 = 7;
+/// Reply code: address type not supported.
 pub const REPLY_ADDRESS_NOT_SUPPORTED: u8 = 8;
 
+/// Destination a client asked to CONNECT to; `host` may be a domain name left unresolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub host: String,

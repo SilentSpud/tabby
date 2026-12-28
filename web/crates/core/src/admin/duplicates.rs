@@ -17,6 +17,7 @@ use crate::entities::{config, social_auth, user};
 use crate::roles::{grant, role};
 use crate::{CoreError, CoreResult, util};
 
+/// Why two accounts look like one person.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DuplicateReason {
@@ -26,6 +27,7 @@ pub enum DuplicateReason {
     SameNameSameProvider { name: String, provider: String },
 }
 
+/// Two candidate accounts for [`merge_users`](super::merge_users).
 #[derive(Clone, Debug, Serialize)]
 pub struct DuplicatePair {
     pub a: UserSummary,
@@ -104,6 +106,7 @@ fn suggest(a: &UserSummary, b: &UserSummary) -> i64 {
     if key(b) > key(a) { b.id } else { a.id }
 }
 
+/// A config that a merge moves from the loser to the survivor.
 #[derive(Clone, Debug, Serialize)]
 pub struct MovedConfig {
     pub id: i64,
@@ -112,6 +115,7 @@ pub struct MovedConfig {
     pub renamed_to: Option<String>,
 }
 
+/// What a merge did, or would do when `dry_run`.
 #[derive(Clone, Debug, Serialize)]
 pub struct MergeReport {
     pub dry_run: bool,
@@ -284,16 +288,18 @@ fn unique_name(name: &str, from: &str, taken: &HashSet<String>) -> String {
     candidate
 }
 
-/// Index name; on MariaDB/MySQL it sits on the generated column [`EMAIL_COLUMN`].
+/// Index name; on MariaDB/MySQL it sits on the generated column `EMAIL_COLUMN`.
 pub const EMAIL_INDEX: &str = "tabby_user_email_lower_uniq";
 const EMAIL_COLUMN: &str = "tabby_email_lower";
 
+/// An email, trimmed and lower-cased, held by more than one user.
 #[derive(Clone, Debug, Serialize)]
 pub struct EmailCollision {
     pub email: String,
     pub user_ids: Vec<i64>,
 }
 
+/// State of the unique index on `lower(email)`.
 #[derive(Clone, Debug, Serialize)]
 pub struct EmailIndexStatus {
     pub exists: bool,
@@ -301,6 +307,7 @@ pub struct EmailIndexStatus {
     pub collisions: Vec<EmailCollision>,
 }
 
+/// Whether the index exists, and which emails are shared. Reads every user; changes nothing.
 pub async fn email_index_status(db: &DatabaseConnection) -> CoreResult<EmailIndexStatus> {
     let exists = SchemaManager::new(db).has_index("app_user", EMAIL_INDEX).await?;
     let rows: Vec<(i64, String)> = user::Entity::find()

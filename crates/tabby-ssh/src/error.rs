@@ -2,15 +2,18 @@
 
 use serde::Serialize;
 
+/// Error of the SSH commands, serialized to the frontend as `{ kind, message }`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Error {
     pub kind: &'static str,
     pub message: String,
 }
 
+/// Result with the crate's [`Error`].
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 impl Error {
+    /// An error with a kind the constructors below don't cover.
     pub fn new(kind: &'static str, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -18,10 +21,12 @@ impl Error {
         }
     }
 
+    /// `notFound` for an id that no longer exists.
     pub fn not_found(what: &str, id: impl std::fmt::Display) -> Self {
         Self::new("notFound", format!("{what} {id} not found"))
     }
 
+    /// `invalidArgument`.
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new("invalidArgument", message)
     }
@@ -36,10 +41,12 @@ impl Error {
         Self::new(kind, e.to_string())
     }
 
+    /// `io`.
     pub fn io(e: std::io::Error) -> Self {
         Self::new("io", e.to_string())
     }
 
+    /// `sftp`.
     pub fn sftp(e: russh_sftp::client::error::Error) -> Self {
         Self::new("sftp", e.to_string())
     }

@@ -12,7 +12,9 @@ use crate::entities::{config, user};
 use crate::setting_changes::{self, Change, DocumentError};
 use crate::{CoreError, CoreResult, util};
 
+/// Longest config name, in characters.
 pub const NAME_MAX: usize = 255;
+/// Longest `last_used_with_version`, in characters.
 pub const VERSION_MAX: usize = 32;
 
 /// Fields a caller may set; `None` leaves a field as it is (or at its default on create).
@@ -44,6 +46,7 @@ pub fn default_name() -> String {
     format!("Unnamed config ({})", util::now().format("%Y-%m-%d"))
 }
 
+/// The user's configs, by id.
 pub async fn list(db: &impl ConnectionTrait, user_id: i64) -> CoreResult<Vec<config::Model>> {
     Ok(config::Entity::find()
         .filter(config::Column::UserId.eq(user_id))
@@ -52,10 +55,12 @@ pub async fn list(db: &impl ConnectionTrait, user_id: i64) -> CoreResult<Vec<con
         .await?)
 }
 
+/// [`CoreError::NotFound`] unless `user_id` owns config `id`.
 pub async fn get(db: &impl ConnectionTrait, user_id: i64, id: i64) -> CoreResult<config::Model> {
     config::Entity::find_by_id(id).filter(config::Column::UserId.eq(user_id)).one(db).await?.ok_or(CoreError::NotFound)
 }
 
+/// Creates a config for `user_id`; without a name or content it gets a default name and `{}`.
 pub async fn create(db: &impl ConnectionTrait, user_id: i64, input: ConfigInput) -> CoreResult<config::Model> {
     input.validate()?;
     let now = util::now();

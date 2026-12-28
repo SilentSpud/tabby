@@ -12,7 +12,7 @@ const COLOR_SCHEME_MODES = [
 ]
 
 /**
- * View of [[WelcomeTabComponent]]. Reads and writes `config.store` directly:
+ * View of `WelcomeTabComponent`. Reads and writes `config.store` directly:
  * reads are reactive, writes are followed by `config.save()` as before.
  */
 export function WelcomeTabView (props: TabViewProps<WelcomeTabComponent>): JSX.Element {

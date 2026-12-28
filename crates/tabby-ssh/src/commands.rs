@@ -55,6 +55,7 @@ fn id_and_bytes(request: &Request<'_>, header: &str) -> Result<(u32, Bytes)> {
     }
 }
 
+/// Result of `ssh_connect`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientCreated {
@@ -62,22 +63,26 @@ pub struct ClientCreated {
     peer_address: Option<String>,
 }
 
+/// A channel that is open but not yet activated, bridged or dropped.
 #[derive(Serialize)]
 pub struct ChannelCreated {
     channel: u32,
 }
 
+/// The id of a new stream, for the `stream_*` commands.
 #[derive(Serialize)]
 pub struct StreamCreated {
     id: u32,
 }
 
+/// Result of `sftp_start`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SftpCreated {
     sftp_id: u32,
 }
 
+/// Result of `sftp_open`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileOpened {
@@ -86,11 +91,13 @@ pub struct FileOpened {
 
 // ---- misc ------------------------------------------------------------------
 
+/// Whether Pageant is running, so the frontend can offer it; `false` off Windows.
 #[tauri::command]
 pub fn ssh_is_pageant_running() -> bool {
     agent::is_pageant_running()
 }
 
+/// The keys an SSH agent holds, for picking one in a profile.
 #[tauri::command]
 pub async fn ssh_agent_identities(agent: AgentSpec) -> Result<Vec<agent::AgentIdentityInfo>> {
     agent::list_identities(&agent).await
@@ -110,6 +117,7 @@ pub async fn ssh_key_parse(
         .map_err(|e| Error::new("keys", e.to_string()))?
 }
 
+/// Drops a key parsed by `ssh_key_parse`.
 #[tauri::command]
 pub fn ssh_key_free(state: State<'_, SshManager>, key_id: u32) {
     state.key_free(key_id)
@@ -117,6 +125,8 @@ pub fn ssh_key_free(state: State<'_, SshManager>, key_id: u32) {
 
 // ---- connection & auth ------------------------------------------------------
 
+/// Opens the transport and runs the SSH handshake. Host key, banner and disconnect events
+/// arrive on `onEvent`; authentication is a separate step.
 #[tauri::command]
 pub async fn ssh_connect(
     state: State<'_, SshManager>,
@@ -150,6 +160,7 @@ pub fn ssh_client_attach(
     state.client_attach(client_id, event_sink(on_event))
 }
 
+/// Answers a request from a connection event, such as accepting a host key.
 #[tauri::command]
 pub fn ssh_reply(
     state: State<'_, SshManager>,
@@ -161,6 +172,7 @@ pub fn ssh_reply(
     state.reply(request_id, payload)
 }
 
+/// Ends a connection; one already gone is not an error.
 #[tauri::command]
 pub async fn ssh_disconnect(state: State<'_, SshManager>, client_id: u32) -> Result<()> {
     state.disconnect(client_id).await
@@ -169,6 +181,7 @@ pub async fn ssh_disconnect(state: State<'_, SshManager>, client_id: u32) -> Res
 /// Most a ping waits for its reply when the caller gives no limit.
 pub const PING_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Result of `ssh_ping`.
 #[derive(Debug, Serialize)]
 pub struct PingResult {
     pub ms: f64,
@@ -185,6 +198,7 @@ pub async fn ssh_ping(
     Ok(PingResult { ms: state.ping(client_id, timeout).await? })
 }
 
+/// Tries the `none` method, which also tells what the server offers.
 #[tauri::command]
 pub async fn ssh_auth_none(
     state: State<'_, SshManager>,
@@ -194,6 +208,7 @@ pub async fn ssh_auth_none(
     state.auth_none(client_id, &username).await
 }
 
+/// Password authentication.
 #[tauri::command]
 pub async fn ssh_auth_password(
     state: State<'_, SshManager>,
@@ -204,6 +219,7 @@ pub async fn ssh_auth_password(
     state.auth_password(client_id, &username, &password).await
 }
 
+/// Authenticates with a key from `ssh_key_parse`.
 #[tauri::command]
 pub async fn ssh_auth_publickey(
     state: State<'_, SshManager>,
@@ -217,6 +233,7 @@ pub async fn ssh_auth_publickey(
         .await
 }
 
+/// Authenticates through an SSH agent, optionally with only the given public key.
 #[tauri::command]
 pub async fn ssh_auth_agent(
     state: State<'_, SshManager>,
@@ -230,6 +247,7 @@ pub async fn ssh_auth_agent(
         .await
 }
 
+/// Begins keyboard-interactive authentication; the result may carry prompts.
 #[tauri::command]
 pub async fn ssh_auth_keyboard_interactive_start(
     state: State<'_, SshManager>,
@@ -241,6 +259,7 @@ pub async fn ssh_auth_keyboard_interactive_start(
         .await
 }
 
+/// Sends the answers to the last keyboard-interactive prompts.
 #[tauri::command]
 pub async fn ssh_auth_keyboard_interactive_respond(
     state: State<'_, SshManager>,
@@ -254,6 +273,7 @@ pub async fn ssh_auth_keyboard_interactive_respond(
 
 // ---- channels ------------------------------------------------------------------
 
+/// Opens a session channel, left pending until activated or used for SFTP.
 #[tauri::command]
 pub async fn ssh_open_session_channel(
     state: State<'_, SshManager>,
@@ -263,6 +283,7 @@ pub async fn ssh_open_session_channel(
     Ok(ChannelCreated { channel })
 }
 
+/// Opens a `direct-tcpip` channel to a host reached from the server.
 #[tauri::command]
 pub async fn ssh_open_direct_tcpip(
     state: State<'_, SshManager>,
@@ -284,6 +305,7 @@ pub async fn ssh_open_direct_tcpip(
     Ok(ChannelCreated { channel })
 }
 
+/// Asks the server to listen (`-R`); returns the bound port.
 #[tauri::command]
 pub async fn ssh_tcpip_forward(
     state: State<'_, SshManager>,
@@ -294,6 +316,7 @@ pub async fn ssh_tcpip_forward(
     state.tcpip_forward(client_id, &address, port).await
 }
 
+/// Stops a remote forward.
 #[tauri::command]
 pub async fn ssh_cancel_tcpip_forward(
     state: State<'_, SshManager>,
@@ -304,6 +327,7 @@ pub async fn ssh_cancel_tcpip_forward(
     state.cancel_tcpip_forward(client_id, &address, port).await
 }
 
+/// Turns a pending channel into a stream.
 #[tauri::command]
 pub async fn ssh_channel_activate(
     state: State<'_, SshManager>,
@@ -315,11 +339,13 @@ pub async fn ssh_channel_activate(
     Ok(StreamCreated { id })
 }
 
+/// Closes a pending channel without using it.
 #[tauri::command]
 pub async fn ssh_channel_drop(state: State<'_, SshManager>, channel: u32) -> Result<()> {
     state.channel_drop(channel).await
 }
 
+/// Pipes a pending channel to a local port, socket or agent without the data entering the page.
 #[tauri::command]
 pub async fn ssh_channel_bridge(
     state: State<'_, SshManager>,
@@ -329,6 +355,7 @@ pub async fn ssh_channel_bridge(
     state.channel_bridge(channel, &target).await
 }
 
+/// Requests a PTY on channel stream `id`; pixel sizes default to 0.
 #[tauri::command]
 pub async fn ssh_channel_request_pty(
     state: State<'_, SshManager>,
@@ -351,11 +378,13 @@ pub async fn ssh_channel_request_pty(
         .await
 }
 
+/// Starts the login shell on channel stream `id`.
 #[tauri::command]
 pub async fn ssh_channel_request_shell(state: State<'_, SshManager>, id: u32) -> Result<()> {
     state.channel(id)?.request_shell().await
 }
 
+/// Runs a command on channel stream `id`.
 #[tauri::command]
 pub async fn ssh_channel_request_exec(
     state: State<'_, SshManager>,
@@ -365,6 +394,7 @@ pub async fn ssh_channel_request_exec(
     state.channel(id)?.request_exec(&command).await
 }
 
+/// Starts a subsystem on channel stream `id`.
 #[tauri::command]
 pub async fn ssh_channel_request_subsystem(
     state: State<'_, SshManager>,
@@ -374,6 +404,7 @@ pub async fn ssh_channel_request_subsystem(
     state.channel(id)?.request_subsystem(&name).await
 }
 
+/// Sets a remote environment variable; `false` if the server refused it.
 #[tauri::command]
 pub async fn ssh_channel_request_env(
     state: State<'_, SshManager>,
@@ -384,6 +415,7 @@ pub async fn ssh_channel_request_env(
     state.channel(id)?.request_env(&name, &value).await
 }
 
+/// Asks for X11 forwarding on channel stream `id`.
 #[tauri::command]
 pub async fn ssh_channel_request_x11(
     state: State<'_, SshManager>,
@@ -399,6 +431,7 @@ pub async fn ssh_channel_request_x11(
         .await
 }
 
+/// Asks for agent forwarding on channel stream `id`.
 #[tauri::command]
 pub async fn ssh_channel_request_agent_forwarding(
     state: State<'_, SshManager>,
@@ -407,6 +440,7 @@ pub async fn ssh_channel_request_agent_forwarding(
     state.channel(id)?.request_agent_forwarding().await
 }
 
+/// Reports the terminal's new size to the server.
 #[tauri::command]
 pub async fn ssh_channel_window_change(
     state: State<'_, SshManager>,
@@ -422,6 +456,7 @@ pub async fn ssh_channel_window_change(
         .await
 }
 
+/// Sends a signal to the remote process.
 #[tauri::command]
 pub async fn ssh_channel_signal(
     state: State<'_, SshManager>,
@@ -433,6 +468,7 @@ pub async fn ssh_channel_signal(
 
 // ---- forwards & agent ------------------------------------------------------------
 
+/// Starts a local (`-L`) or dynamic (`-D`) forward listener.
 #[tauri::command]
 pub async fn ssh_forward_start(
     state: State<'_, SshManager>,
@@ -446,11 +482,13 @@ pub async fn ssh_forward_start(
         .await
 }
 
+/// Stops a local or dynamic forward listener.
 #[tauri::command]
 pub fn ssh_forward_stop(state: State<'_, SshManager>, forward_id: u32) {
     state.forward_stop(forward_id)
 }
 
+/// Opens a raw stream to the local SSH agent.
 #[tauri::command]
 pub async fn ssh_agent_connect(
     state: State<'_, SshManager>,
@@ -466,6 +504,7 @@ pub async fn ssh_agent_connect(
 
 // ---- SFTP ---------------------------------------------------------------------------
 
+/// Starts SFTP on a pending session channel; `onEvent` reports when it closes.
 #[tauri::command]
 pub async fn sftp_start(
     state: State<'_, SshManager>,
@@ -479,11 +518,13 @@ pub async fn sftp_start(
     Ok(SftpCreated { sftp_id })
 }
 
+/// Closes an SFTP session and its files.
 #[tauri::command]
 pub async fn sftp_close(state: State<'_, SshManager>, sftp_id: u32) -> Result<()> {
     state.sftp_close(sftp_id).await
 }
 
+/// Lists a remote directory.
 #[tauri::command]
 pub async fn sftp_read_dir(
     state: State<'_, SshManager>,
@@ -493,6 +534,7 @@ pub async fn sftp_read_dir(
     state.sftp_read_dir(sftp_id, &path).await
 }
 
+/// Remote metadata, following symlinks.
 #[tauri::command]
 pub async fn sftp_stat(
     state: State<'_, SshManager>,
@@ -502,6 +544,7 @@ pub async fn sftp_stat(
     state.sftp_stat(sftp_id, &path).await
 }
 
+/// Remote metadata of a symlink itself.
 #[tauri::command]
 pub async fn sftp_lstat(
     state: State<'_, SshManager>,
@@ -511,21 +554,25 @@ pub async fn sftp_lstat(
     state.sftp_lstat(sftp_id, &path).await
 }
 
+/// Creates a remote directory.
 #[tauri::command]
 pub async fn sftp_mkdir(state: State<'_, SshManager>, sftp_id: u32, path: String) -> Result<()> {
     state.sftp_mkdir(sftp_id, &path).await
 }
 
+/// Removes an empty remote directory.
 #[tauri::command]
 pub async fn sftp_rmdir(state: State<'_, SshManager>, sftp_id: u32, path: String) -> Result<()> {
     state.sftp_rmdir(sftp_id, &path).await
 }
 
+/// Removes a remote file or symlink.
 #[tauri::command]
 pub async fn sftp_unlink(state: State<'_, SshManager>, sftp_id: u32, path: String) -> Result<()> {
     state.sftp_unlink(sftp_id, &path).await
 }
 
+/// Renames or moves a remote path.
 #[tauri::command]
 pub async fn sftp_rename(
     state: State<'_, SshManager>,
@@ -536,6 +583,7 @@ pub async fn sftp_rename(
     state.sftp_rename(sftp_id, &src, &dst).await
 }
 
+/// Sets remote permission bits.
 #[tauri::command]
 pub async fn sftp_chmod(
     state: State<'_, SshManager>,
@@ -546,6 +594,7 @@ pub async fn sftp_chmod(
     state.sftp_chmod(sftp_id, &path, mode).await
 }
 
+/// The target of a remote symlink.
 #[tauri::command]
 pub async fn sftp_readlink(
     state: State<'_, SshManager>,
@@ -555,6 +604,7 @@ pub async fn sftp_readlink(
     state.sftp_readlink(sftp_id, &path).await
 }
 
+/// Creates a symlink at `linkPath` pointing to `target`.
 #[tauri::command]
 pub async fn sftp_symlink(
     state: State<'_, SshManager>,
@@ -565,6 +615,7 @@ pub async fn sftp_symlink(
     state.sftp_symlink(sftp_id, &target, &link_path).await
 }
 
+/// The server's canonical form of a path.
 #[tauri::command]
 pub async fn sftp_realpath(
     state: State<'_, SshManager>,
@@ -574,6 +625,7 @@ pub async fn sftp_realpath(
     state.sftp_realpath(sftp_id, &path).await
 }
 
+/// Opens a remote file; `mode` holds `SSH_FXF_*` flags and `permissions` applies to a created file.
 #[tauri::command]
 pub async fn sftp_open(
     state: State<'_, SshManager>,
@@ -604,11 +656,13 @@ pub async fn sftp_file_write(state: State<'_, SshManager>, request: Request<'_>)
     state.sftp_file_write(id, &data).await
 }
 
+/// Flushes writes to a remote file.
 #[tauri::command]
 pub async fn sftp_file_flush(state: State<'_, SshManager>, file_id: u32) -> Result<()> {
     state.sftp_file_flush(file_id).await
 }
 
+/// Flushes and closes a remote file; an unknown id is not an error.
 #[tauri::command]
 pub async fn sftp_file_close(state: State<'_, SshManager>, file_id: u32) -> Result<()> {
     state.sftp_file_close(file_id).await

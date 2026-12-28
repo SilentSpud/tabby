@@ -9,6 +9,7 @@ import { SSHProfileImporter } from './api/importer'
 import { defaultAlgorithms } from './algorithms'
 import { migrateStoredAlgorithmLists } from './algorithmPreferences'
 
+/** The SSH profile provider: built-in and imported profiles, quick connect, and how SSH profiles launch. */
 @Injectable({ providedIn: 'root' })
 export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> implements VerificationTargetProvider {
     id = 'ssh'
@@ -84,6 +85,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         })
     }
 
+    /** The template profile plus everything the {@link SSHProfileImporter}s return. */
     async getBuiltinProfiles (): Promise<PartialProfile<SSHProfile>[]> {
         const importers = this.injector.getAll(SSHProfileImporter)
         let imported: PartialProfile<SSHProfile>[] = []
@@ -116,6 +118,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         ]
     }
 
+    /** Opens the profile in an `SSHTabComponent`. */
     async getNewTabParameters (profile: SSHProfile): Promise<NewTabParameters<SSHTabComponent>> {
         return {
             type: SSHTabComponent,
@@ -139,12 +142,14 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         return profile.options?.jumpHost ? [profile.options.jumpHost] : []
     }
 
+    /** `user@host:port`, without the user when the profile has none. */
     getSuggestedName (profile: SSHProfile): string {
         // No user: the app asks for one on connecting
         const user = profile.options.user ? `${profile.options.user}@` : ''
         return `${user}${profile.options.host}:${profile.options.port}`
     }
 
+    /** The host name. */
     getDescription (profile: PartialProfile<SSHProfile>): string {
         return profile.options?.host ?? ''
     }
@@ -176,10 +181,12 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         return { ...target, connectionKey: target.host ? sshOtpVaultKey(profile) : null }
     }
 
+    /** Removes the password stored for the profile. */
     deleteProfile (profile: SSHProfile): void {
         this.passwordStorage.deletePassword(profile)
     }
 
+    /** Parses `[user@]host[:port]`; IPv6 addresses need brackets to carry a port. */
     quickConnect (query: string): PartialProfile<SSHProfile> {
         let user: string|undefined = undefined
         let host = query
@@ -208,6 +215,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         }
     }
 
+    /** The reverse of {@link quickConnect}, leaving out the default user `root` and port 22. */
     intoQuickConnectString (profile: SSHProfile): string|null {
         let s = profile.options.host
         if (profile.options.user !== 'root') {

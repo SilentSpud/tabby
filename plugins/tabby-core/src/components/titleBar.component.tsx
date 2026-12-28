@@ -6,6 +6,7 @@ import { WindowControls, maximizeOnDoubleClick } from './windowControls.componen
 import '../ui/elements'
 import './titleBar.component.css'
 
+/** Props of `TitleBar` */
 export interface TitleBarProps {
     /** Hide the window buttons (macOS draws its own traffic lights) */
     hideControls?: boolean

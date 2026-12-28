@@ -37,6 +37,7 @@ export class CommandPaletteService {
         private translate: TranslateService,
     ) { }
 
+    /** Whether the palette is open. */
     get active (): boolean {
         return !!this.current
     }
@@ -111,6 +112,7 @@ export class CommandPaletteService {
         }
     }
 
+    /** Forgets the recently used items. */
     clearRecent (): void {
         window.localStorage.removeItem(RECENT_STORAGE_KEY)
     }

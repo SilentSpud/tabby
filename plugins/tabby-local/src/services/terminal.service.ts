@@ -4,6 +4,7 @@ import { LocalProfile } from '../api'
 import { resolveGuestCWD } from '../wslPath'
 import { isDirectory } from '../util'
 
+/** Opens local terminal tabs */
 @Injectable({ providedIn: 'root' })
 export class TerminalService {
     private logger: Logger
@@ -18,6 +19,7 @@ export class TerminalService {
         this.logger = log.create('terminal')
     }
 
+    /** The profile chosen as default in the settings, else the first built-in local one */
     async getDefaultProfile (): Promise<PartialProfile<LocalProfile>> {
         const profiles = await this.profilesService.getProfiles()
         let profile = profiles.find(x => x.id === this.config.store.terminal.profile)

@@ -15,6 +15,7 @@ const THROTTLE: Duration = Duration::from_millis(100);
 /// Whether a global hotkey is registered, i.e. a hidden window can be brought back without the tray.
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 
+/// Whether a global hotkey is registered.
 pub fn is_registered() -> bool {
     REGISTERED.load(Ordering::Relaxed)
 }

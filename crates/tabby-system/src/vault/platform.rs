@@ -7,6 +7,7 @@ use tabby_stream::{Error, Result};
 #[allow(unused_imports)]
 use zeroize::Zeroizing;
 
+/// The OS prompt that releases the passphrase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Method {

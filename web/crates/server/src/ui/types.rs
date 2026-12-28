@@ -29,6 +29,7 @@ pub struct Config {
     pub modified_at: String,
 }
 
+/// A Tabby app version this server offers.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Version {
     pub version: String,
@@ -122,14 +123,17 @@ pub struct UserUpdate {
 
 // ----- admin zone (§3.7) -----
 
+/// One page of a listing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Page<T> {
     pub items: Vec<T>,
+    /// 1-based.
     pub page: u32,
     pub pages: u32,
     pub total: u64,
 }
 
+/// A user row of the admin zone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdminUser {
     pub id: i64,
@@ -139,11 +143,13 @@ pub struct AdminUser {
     pub is_staff: bool,
     pub is_superuser: bool,
     pub force_pro: bool,
+    /// RFC 3339.
     pub date_joined: String,
     pub last_login: Option<String>,
     pub config_count: u32,
 }
 
+/// A user's linked provider account.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SocialLink {
     pub id: i64,
@@ -164,15 +170,18 @@ pub struct AdminConfig {
     pub modified_at: String,
 }
 
+/// A role a user holds.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EffectiveRole {
     pub role_id: i64,
     pub name: String,
+    /// `None` is unlimited.
     pub max_connections: Option<u32>,
     /// "default", "manual grant", or the rule that matched, e.g. "github_sponsor #3".
     pub source: String,
 }
 
+/// The admin zone's view of one user.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdminUserDetail {
     pub user: AdminUser,
@@ -181,6 +190,7 @@ pub struct AdminUserDetail {
     pub social: Vec<SocialLink>,
     pub configs: Vec<AdminConfig>,
     pub roles: Vec<EffectiveRole>,
+    /// `None` is unlimited.
     pub connection_limit: Option<u32>,
     /// Whether the user has a local login password; only shown when `local_login` is on.
     pub has_password: bool,
@@ -219,6 +229,7 @@ mod double_option {
     }
 }
 
+/// A rule that gives a role.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoleRule {
     pub id: i64,
@@ -227,6 +238,7 @@ pub struct RoleRule {
     pub params: serde_json::Value,
 }
 
+/// A role given by hand.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoleGrant {
     pub user_id: i64,
@@ -235,11 +247,13 @@ pub struct RoleGrant {
     pub granted_at: String,
 }
 
+/// A role with its rules and manual grants.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Role {
     pub id: i64,
     pub name: String,
     pub description: String,
+    /// `None` is unlimited.
     pub max_connections: Option<u32>,
     pub upgrade_text: String,
     pub upgrade_url: Option<String>,
@@ -283,13 +297,16 @@ pub struct SharedProfileInput {
     pub roles: Vec<i64>,
 }
 
+/// Two accounts that may be one person.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DuplicatePair {
     pub a: AdminUser,
     pub b: AdminUser,
+    /// Readable, `; `-separated.
     pub reason: String,
 }
 
+/// What a merge moved.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeResult {
     pub survivor_id: i64,
@@ -297,16 +314,19 @@ pub struct MergeResult {
     pub moved_social: u32,
 }
 
+/// A shared connection gateway.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gateway {
     pub id: i64,
     pub host: String,
     pub port: u16,
+    /// The mTLS port this server asks for client tokens on.
     pub admin_port: u16,
     pub enabled: bool,
     pub secure: bool,
 }
 
+/// Add (`id: None`) or edit a gateway.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GatewayInput {
     pub id: Option<i64>,
@@ -317,6 +337,7 @@ pub struct GatewayInput {
     pub secure: bool,
 }
 
+/// Outcome of a gateway probe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProbeResult {
     pub ok: bool,
@@ -324,6 +345,7 @@ pub struct ProbeResult {
     pub millis: u64,
 }
 
+/// One audit log row.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuditEntry {
     pub id: i64,

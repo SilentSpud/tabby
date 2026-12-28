@@ -16,6 +16,7 @@ async fn list(State(state): State<AppState>) -> ApiResult<Response> {
     Ok(res)
 }
 
+/// `GET /api/1/versions`.
 pub fn routes() -> Router<AppState> {
     Router::new().route("/api/1/versions", get(list))
 }

@@ -1,11 +1,15 @@
+//! `app_user`: Django's user table with Tabby's columns.
+
 use chrono::{DateTime, Utc};
 use sea_orm::entity::prelude::*;
 
+/// An account.
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "app_user")]
 pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i64,
+    /// Django's hash string; a `!` prefix means no password login.
     pub password: String,
     pub last_login: Option<DateTime<Utc>>,
     pub is_superuser: bool,
@@ -23,10 +27,12 @@ pub struct Model {
     pub created_at: DateTime<Utc>,
     pub modified_at: DateTime<Utc>,
     pub active_config_id: Option<i64>,
+    /// Hashed (`sha256:`); plaintext only in rows from before m0007.
     pub config_sync_token: String,
     pub force_pro: bool,
 }
 
+/// A user's configs and provider links.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(has_many = "super::config::Entity")]

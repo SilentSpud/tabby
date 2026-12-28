@@ -3,7 +3,7 @@ import { Button, CodeEditor, useTranslate, type TabViewProps } from 'tabby-core'
 import type { SFTPFileEditorTabComponent } from './sftpFileEditorTab.component'
 import './sftpFileEditorTab.component.css'
 
-/** View of [[SFTPFileEditorTabComponent]] */
+/** View of {@link SFTPFileEditorTabComponent} */
 export function SFTPFileEditorTabView (props: TabViewProps<SFTPFileEditorTabComponent>): JSX.Element {
     const t = useTranslate()
     const tab = props.tab // eslint-disable-line solid/reactivity -- a view keeps its tab

@@ -11,7 +11,9 @@ use flate2::read::GzDecoder;
 
 use crate::PluginError;
 
+/// Cap on the unpacked size of one tarball, in bytes.
 pub const MAX_EXTRACTED_BYTES: u64 = 1024 * 1024 * 1024;
+/// Cap on the number of entries in one tarball.
 pub const MAX_ENTRIES: usize = 200_000;
 
 /// Returns the path below the top-level folder, or `None` for the folder itself.

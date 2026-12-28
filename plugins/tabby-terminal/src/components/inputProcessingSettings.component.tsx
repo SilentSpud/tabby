@@ -10,8 +10,10 @@ const BACKSPACE_MODES: { key: InputProcessingOptions['backspace'], name: string 
     { key: 'delete', name: 'Delete (CSI 3~)' },
 ]
 
+/** Props of {@link InputProcessingSettings}. */
 export interface InputProcessingSettingsProps {
     options: InputProcessingOptions
+    /** Applies an edit to the stored options; `fn` mutates the draft it is given. */
     update: (fn: (draft: InputProcessingOptions) => void) => void
 }
 

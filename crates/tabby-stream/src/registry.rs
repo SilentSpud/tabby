@@ -87,6 +87,7 @@ impl Default for StreamRegistry {
 }
 
 impl StreamRegistry {
+    /// An empty registry; ids start at 1.
     pub fn new() -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -142,20 +143,24 @@ impl StreamRegistry {
         Ok((id, backend))
     }
 
+    /// Whether stream `id` is still registered.
     pub fn contains(&self, id: u32) -> bool {
         self.inner.streams.read().contains_key(&id)
     }
 
+    /// Ids of the live streams, sorted.
     pub fn ids(&self) -> Vec<u32> {
         let mut ids: Vec<u32> = self.inner.streams.read().keys().copied().collect();
         ids.sort_unstable();
         ids
     }
 
+    /// Number of live streams.
     pub fn len(&self) -> usize {
         self.inner.streams.read().len()
     }
 
+    /// Whether no stream is live.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -205,6 +210,7 @@ impl StreamRegistry {
         self.get(id)?.end().await
     }
 
+    /// Resizes stream `id`'s terminal; `notFound` if it is gone.
     pub fn resize(&self, id: u32, cols: u16, rows: u16) -> Result<()> {
         self.get(id)?.resize(cols, rows)
     }
@@ -217,10 +223,12 @@ impl StreamRegistry {
         }
     }
 
+    /// Closes stream `id` gracefully; `notFound` if it is gone.
     pub fn close(&self, id: u32) -> Result<()> {
         self.get(id)?.close()
     }
 
+    /// Kills stream `id` (see [`StreamBackend::kill`]); `notFound` if it is gone.
     pub fn kill(&self, id: u32, signal: Option<&str>) -> Result<()> {
         self.get(id)?.kill(signal)
     }

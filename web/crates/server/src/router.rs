@@ -1,3 +1,5 @@
+//! The whole router and the order its middleware runs in.
+
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::middleware::{Next, from_fn_with_state};

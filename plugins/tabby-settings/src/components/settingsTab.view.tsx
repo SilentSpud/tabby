@@ -44,7 +44,7 @@ function LinkRow (props: { icon: string, title: string, description: string, onC
     </ListButton>
 }
 
-/** View of [[SettingsTabComponent]] */
+/** View of `SettingsTabComponent` */
 export function SettingsTabView (props: TabViewProps<SettingsTabComponent>): JSX.Element {
     const t = useTranslate()
     const tab = props.tab

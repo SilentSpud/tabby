@@ -26,7 +26,7 @@ export type { UnloadStats } from './xtermUnload'
 /** @hidden */
 export class XTermFrontend extends Frontend {
     enableResizing = true
-    /** Replaced when an unloaded tab loads again: see [[xtermReplaced$]] */
+    /** Replaced when an unloaded tab loads again: see {@link xtermReplaced$} */
     xterm!: Terminal
     protected xtermCore: any
     protected enableWebGL = false
@@ -207,7 +207,7 @@ export class XTermFrontend extends Frontend {
 
     }
 
-    /** Windows: the ConPTY the session was spawned on, see [[setConpty]] */
+    /** Windows: the ConPTY the session was spawned on, see {@link setConpty} */
     private conpty?: 'bundled'|'system'
 
     private windowsPty (): IWindowsPty|undefined {

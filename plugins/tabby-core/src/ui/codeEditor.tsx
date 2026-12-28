@@ -10,8 +10,10 @@ import type { CodeEditorHandle, DiffEditorHandle, EditorOptions } from './monaco
 /** Monaco is several MB: it loads with the first editor shown, never at startup */
 const loadMonaco = () => import('./monaco')
 
+/** Props of `CodeEditor` */
 export interface CodeEditorProps {
     value: string
+    /** Runs with the whole text as it is edited */
     onChange?: (value: string) => void
     /** Ctrl/Cmd+S in the editor */
     onSave?: () => void
@@ -25,6 +27,7 @@ export interface CodeEditorProps {
     'data-testid'?: string
 }
 
+/** Props of `CodeDiffEditor` */
 export interface CodeDiffEditorProps {
     original: string
     modified: string

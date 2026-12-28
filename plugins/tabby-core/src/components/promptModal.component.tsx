@@ -1,6 +1,21 @@
 import { createSignal, Show, untrack } from 'solid-js'
 import { Button, Checkbox, Input, ModalBody, autofocus, useActiveModal } from '../ui'
 
+/** Props of `PromptModal` */
+export interface PromptModalProps {
+    value?: string
+    prompt?: string
+    password?: boolean
+    remember?: boolean
+    showRememberCheckbox?: boolean
+}
+
+/** What `PromptModal` closes with on OK or Enter; Escape closes with `null` */
+export interface PromptResult {
+    value: string
+    remember: boolean
+}
+
 /**
  * Solid port of PromptModalComponent (worked example 1 in
  * docs/migration/SOLID_PORTING.md). Open it with
@@ -11,19 +26,6 @@ import { Button, Checkbox, Input, ModalBody, autofocus, useActiveModal } from '.
  *
  * The `@Input()`s are props; `NgbActiveModal` is `useActiveModal()`.
  */
-export interface PromptModalProps {
-    value?: string
-    prompt?: string
-    password?: boolean
-    remember?: boolean
-    showRememberCheckbox?: boolean
-}
-
-export interface PromptResult {
-    value: string
-    remember: boolean
-}
-
 export function PromptModal (props: PromptModalProps) {
     const modal = useActiveModal<PromptResult | null>()
     // [(ngModel)] on an @Input: local state seeded once from the prop
@@ -63,5 +65,5 @@ export function PromptModal (props: PromptModalProps) {
     </ModalBody>
 }
 
-/** @deprecated use [[PromptModal]] */
+/** @deprecated use {@link PromptModal} */
 export const PromptModalComponent = PromptModal

@@ -12,7 +12,7 @@ interface Listing {
 /**
  * Directory listings of one connection, kept while it lives so that reopening the SFTP drawer
  * doesn't read the directory again. Changes made through Tabby drop the listings they touch;
- * the rest age out after [[SFTP_LISTING_MAX_AGE_MS]].
+ * the rest age out after {@link SFTP_LISTING_MAX_AGE_MS}.
  */
 export class SFTPListingCache {
     private listings = new Map<string, Listing>()

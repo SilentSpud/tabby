@@ -1,3 +1,5 @@
+//! Tokens, timestamps and header helpers shared by the services and the server.
+
 use chrono::{DateTime, SecondsFormat, Utc};
 use rand::Rng;
 use rand::distr::Alphanumeric;
@@ -22,6 +24,7 @@ pub fn unusable_password() -> String {
     format!("!{}", random_string(40))
 }
 
+/// `len` random ASCII letters and digits.
 pub fn random_string(len: usize) -> String {
     rand::rng().sample_iter(&Alphanumeric).take(len).map(char::from).collect()
 }

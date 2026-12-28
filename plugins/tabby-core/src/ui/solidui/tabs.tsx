@@ -3,10 +3,12 @@ import { Tabs as KTabs } from '@kobalte/core/tabs'
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
+/** Props of `Tabs` */
 export interface TabsProps {
     children?: JSX.Element
     value?: string
     defaultValue?: string
+    /** Runs with the value of the newly selected tab */
     onChange?: (value: string) => void
     orientation?: 'horizontal' | 'vertical'
     class?: string
@@ -28,6 +30,7 @@ export function Tabs (props: TabsProps): JSX.Element {
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & { class?: string }
 
+/** The row or column of triggers; goes inside `Tabs` */
 export function TabsList (props: DivProps): JSX.Element {
     const rest = omit(props, 'class')
     return <KTabs.List
@@ -36,8 +39,10 @@ export function TabsList (props: DivProps): JSX.Element {
     />
 }
 
+/** Props of `TabsTrigger` */
 export type TabsTriggerProps = JSX.HTMLAttributes<HTMLButtonElement> & { value: string, disabled?: boolean, class?: string }
 
+/** The button selecting the tab `value`, inside `TabsList` */
 export function TabsTrigger (props: TabsTriggerProps): JSX.Element {
     const rest = omit(props, 'class', 'value', 'disabled')
     return <KTabs.Trigger
@@ -48,8 +53,10 @@ export function TabsTrigger (props: TabsTriggerProps): JSX.Element {
     />
 }
 
+/** Props of `TabsContent` */
 export type TabsContentProps = DivProps & { value: string, keepMounted?: boolean }
 
+/** The panel of the tab `value`, shown while it is selected */
 export function TabsContent (props: TabsContentProps): JSX.Element {
     const rest = omit(props, 'class', 'value', 'keepMounted')
     return <KTabs.Content

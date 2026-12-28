@@ -5,7 +5,9 @@ See also:
 * [Settings plugin API](./settings/)
 * [Terminal plugin API](./terminal/)
 * [Local terminal API](./local/)
+* [SSH plugin API](./ssh/)
 * [Linkifier plugin API](./linkifier/)
+* [Rust crates](./rust/) (rustdoc)
 
 This module provides:
 
@@ -23,15 +25,15 @@ Using the API:
 import { AppService, TabContextMenuItemProvider } from 'tabby-core'
 ```
 
-Exporting your subclasses:
+Registering your subclasses:
 
 ```ts
-@NgModule({
-  ...
-  providers: [
-    ...
-    { provide: TabContextMenuItemProvider, useClass: MyContextMenu, multi: true },
-    ...
-  ]
+import { definePlugin } from 'tabby-core'
+
+export default definePlugin({
+    id: 'tabby-my-plugin',
+    providers: [
+        { provide: TabContextMenuItemProvider, useClass: MyContextMenu, multi: true },
+    ],
 })
 ```

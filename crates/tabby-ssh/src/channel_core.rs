@@ -63,6 +63,7 @@ pub struct ChannelRequests {
 }
 
 impl ChannelRequests {
+    /// `replies` must be the queue given to the channel's [`pump`].
     pub fn new(write: Arc<ChannelWriteHalf<Msg>>, replies: Replies) -> Self {
         Self {
             write,
@@ -99,6 +100,7 @@ impl ChannelRequests {
         }
     }
 
+    /// Requests a PTY with no terminal modes; fails with `requestFailed` if the server refuses.
     pub async fn request_pty(
         &self,
         term: &str,
@@ -115,15 +117,18 @@ impl ChannelRequests {
         .await
     }
 
+    /// Starts the user's login shell.
     pub async fn request_shell(&self) -> Result<()> {
         self.request("shell", self.write.request_shell(true)).await
     }
 
+    /// Runs `command` in place of a shell.
     pub async fn request_exec(&self, command: &str) -> Result<()> {
         self.request("exec", self.write.exec(true, command.as_bytes().to_vec()))
             .await
     }
 
+    /// Starts a subsystem such as `sftp`.
     pub async fn request_subsystem(&self, name: &str) -> Result<()> {
         self.request("subsystem", self.write.request_subsystem(true, name))
             .await
@@ -141,6 +146,7 @@ impl ChannelRequests {
         }
     }
 
+    /// Asks the server to forward X11; `auth_cookie` is what it hands to X clients on its side.
     pub async fn request_x11(
         &self,
         single_connection: bool,
@@ -161,11 +167,13 @@ impl ChannelRequests {
         .await
     }
 
+    /// Asks the server to forward the authentication agent.
     pub async fn request_agent_forwarding(&self) -> Result<()> {
         self.request("agent forwarding", self.write.agent_forward(true))
             .await
     }
 
+    /// Reports a new terminal size; no reply is expected.
     pub async fn window_change(
         &self,
         cols: u32,
@@ -179,6 +187,7 @@ impl ChannelRequests {
             .map_err(Error::ssh)
     }
 
+    /// Sends a signal by name, with or without `SIG`; unknown names go as they are.
     pub async fn signal(&self, name: &str) -> Result<()> {
         self.write
             .signal(signal_from_name(name))
@@ -187,6 +196,7 @@ impl ChannelRequests {
     }
 }
 
+/// How the remote command ended.
 pub enum Exit {
     Status(u32),
     Signal {
@@ -198,9 +208,13 @@ pub enum Exit {
 
 /// Where [`pump`] sends the channel's output.
 pub trait ChannelOutput {
+    /// Bytes on the main data stream.
     fn data(&self, data: Vec<u8>);
+    /// An event such as `end` or `extendedData`.
     fn emit(&self, event: &'static str, data: Option<Value>);
+    /// The server's exit status or signal.
     fn exit(&self, exit: Exit);
+    /// The channel is gone.
     fn closed(&self);
 }
 

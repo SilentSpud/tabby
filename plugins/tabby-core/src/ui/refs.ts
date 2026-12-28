@@ -22,6 +22,7 @@ export function autofocus (arg: HTMLElement | AutofocusOptions): any {
     }
 }
 
+/** Options of `autofocus()` */
 export interface AutofocusOptions {
     /** Select an input's text */
     select?: boolean

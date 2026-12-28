@@ -60,6 +60,7 @@ export class CursorLine {
      */
     constructor (private matchAltScreen: () => boolean = () => false) { }
 
+    /** Takes the next chunk of session output. */
     push (data: Uint8Array): void {
         this.altScreen = altScreenSwitch(data) ?? this.altScreen
         // CR, LF and ESC never occur inside a UTF-8 sequence
@@ -94,6 +95,7 @@ export class CursorLine {
         return text.length > MAX_PROMPT_LENGTH ? null : text
     }
 
+    /** Forgets the current line. */
     reset (): void {
         this.decoder = new TextDecoder()
         this.raw = ''
@@ -115,10 +117,12 @@ export class PromptLineMatcher<T> {
         this.line = new CursorLine(matchAltScreen)
     }
 
+    /** Whether the output seen so far left the terminal in the alternate screen. */
     get altScreen (): boolean {
         return this.line.altScreen
     }
 
+    /** Takes the next chunk of output; returns the match if this chunk completed a new prompt, else null. */
     push (data: Uint8Array): T|null {
         if (data.includes(10) || data.includes(13)) {
             this.matched = false
@@ -132,6 +136,7 @@ export class PromptLineMatcher<T> {
         return result
     }
 
+    /** Forgets the current line and allows a match again. */
     reset (): void {
         this.line.reset()
         this.matched = false

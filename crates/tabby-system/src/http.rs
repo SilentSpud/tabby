@@ -16,6 +16,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 10;
 
+/// An `http_request` call.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpRequest {
@@ -32,6 +33,7 @@ fn default_method() -> String {
     "GET".into()
 }
 
+/// The whole response, body read as text.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpResponse {

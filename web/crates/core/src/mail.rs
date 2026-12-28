@@ -7,6 +7,7 @@ use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use crate::config::Smtp;
 use crate::{CoreError, CoreResult};
 
+/// Sends a plain-text message. Failures are logged and reported without relay details.
 pub async fn send(smtp: &Smtp, to: &str, subject: &str, body: String) -> CoreResult<()> {
     let unavailable = || CoreError::Unavailable("The email could not be sent. Try again later.".into());
     let from: Mailbox = smtp.from.parse().map_err(|e| {

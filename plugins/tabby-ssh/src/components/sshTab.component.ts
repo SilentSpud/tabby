@@ -17,7 +17,7 @@ export interface SSHTabTransferState {
 }
 
 /**
- * An SSH terminal tab. View: [[SSHTabView]].
+ * An SSH terminal tab. View: {@link SSHTabView}.
  * @hidden
  */
 @Injectable()

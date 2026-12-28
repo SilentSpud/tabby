@@ -30,6 +30,7 @@ async fn list(State(state): State<AppState>, auth: Auth) -> ApiResult<Json<Vec<P
     ))
 }
 
+/// `GET /api/1/shared-profiles`: what the caller's roles share with them.
 pub fn routes() -> Router<AppState> {
     Router::new().route("/api/1/shared-profiles", get(list))
 }

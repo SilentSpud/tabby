@@ -5,6 +5,7 @@
 
 export type OtpAlgorithm = 'SHA1'|'SHA256'|'SHA512'
 
+/** Parameters of a TOTP authenticator; `period` is in seconds. */
 export interface OtpSecret {
     /** Base32, upper case, no padding */
     secret: string
@@ -22,6 +23,7 @@ const OTP_PROMPT = /verification|one[- ]?time|\botp\b|totp|\b2fa\b|\bmfa\b|two[-
 /** The default rule's prompt (case-insensitive) */
 export const OTP_PROMPT_PATTERN = OTP_PROMPT.source
 
+/** Whether `prompt` looks like it asks for a one-time code rather than a password. */
 export function isOtpPrompt (prompt: string): boolean {
     return OTP_PROMPT.test(prompt)
 }
@@ -86,10 +88,12 @@ export function parseOtpSecret (input: string): OtpSecret {
     return { secret: normalizeBase32(secret), algorithm, digits, period }
 }
 
+/** The canonical `otpauth://totp/` URI, the form secrets are stored in. */
 export function formatOtpSecret (s: OtpSecret): string {
     return `otpauth://totp/?secret=${s.secret}&algorithm=${s.algorithm}&digits=${s.digits}&period=${s.period}`
 }
 
+/** The code for `s` at `now` (milliseconds since the epoch). */
 export async function totp (s: OtpSecret, now = Date.now()): Promise<string> {
     const counter = Math.floor(now / 1000 / s.period)
     const message = new Uint8Array(8)

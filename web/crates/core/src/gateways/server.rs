@@ -72,6 +72,7 @@ impl Targets {
         Ok(Targets { allow: nets(allow)?, block: nets(block)? })
     }
 
+    /// Whether `ip` passes both lists; the unspecified address is judged as loopback.
     pub fn permits(&self, ip: IpAddr) -> bool {
         // Connecting to the unspecified address reaches this machine
         let ip = match ip.to_canonical() {
@@ -84,6 +85,7 @@ impl Targets {
     }
 }
 
+/// The gateway's timeouts.
 #[derive(Clone, Debug)]
 pub struct Timings {
     /// From accepting a connection to its `connect` request.
@@ -109,6 +111,7 @@ impl Default for Timings {
     }
 }
 
+/// The connection gateway run by `tabby gateway serve`.
 pub struct GatewayServer {
     /// `--no-auth`: anyone who reaches the port may connect.
     open: bool,
@@ -154,15 +157,18 @@ impl GatewayServer {
         GatewayServer { open: false, permanent_token, one_time: Mutex::default(), targets, timings: Timings::default() }
     }
 
+    /// Accepts every client that can reach the port (`--no-auth`).
     pub fn without_auth(targets: Targets) -> Self {
         GatewayServer { open: true, ..Self::new(None, targets) }
     }
 
+    /// Replaces the default timeouts.
     pub fn with_timings(mut self, timings: Timings) -> Self {
         self.timings = timings;
         self
     }
 
+    /// Serves clients on `listener` forever, over TLS when `tls` is given; connection errors are only logged.
     pub async fn run_clients(self: Arc<Self>, listener: TcpListener, tls: Option<TlsAcceptor>) {
         accept(listener, move |tcp, peer| {
             let (server, tls) = (self.clone(), tls.clone());

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "excludePrivate": true,
+  "excludeExternals": true,
+  "navigationLinks": { "Rust crates": "https://silentspud.github.io/tabby/rust/" },
+  // invalidLink fails on links inherited from another package, invalidPath on the front page's sections
+  "validation": { "notExported": false, "invalidLink": false, "invalidPath": false, "notDocumented": true },
+  // Fields, enum members and setters are left out: a comment there is for what the name doesn't say
+  "requiredToBeDocumented": ["Enum", "Variable", "Function", "Class", "Interface", "Method", "GetSignature", "TypeAlias"],
+  "treatValidationWarningsAsErrors": true
+}

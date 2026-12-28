@@ -21,10 +21,12 @@ async fn role_names<C: ConnectionTrait>(db: &C, ids: &BTreeSet<i64>) -> CoreResu
     Ok(rows.into_iter().map(|r| r.name).collect())
 }
 
+/// All shared profiles, by name.
 pub async fn list_profiles<C: ConnectionTrait>(db: &C) -> CoreResult<Vec<SharedProfile>> {
     shared_profiles::list(db).await
 }
 
+/// Creates a shared profile and audits it. Superusers only.
 pub async fn add_profile(db: &DatabaseConnection, actor: &Actor, fields: ProfileFields) -> CoreResult<SharedProfile> {
     actor.require_superuser()?;
     let txn = db.begin().await?;
@@ -68,6 +70,7 @@ pub async fn edit_profile(
     Ok(new)
 }
 
+/// Deletes a shared profile and audits it; refused while it is another's jump host. Superusers only.
 pub async fn remove_profile(db: &DatabaseConnection, actor: &Actor, id: i64) -> CoreResult<SharedProfile> {
     actor.require_superuser()?;
     let txn = db.begin().await?;

@@ -33,6 +33,7 @@ pub struct CommandSet<R: Runtime> {
 }
 
 impl<R: Runtime> CommandSet<R> {
+    /// Pairs command names with their handler; [`command_set!`](crate::command_set!) does this.
     pub fn new<F>(names: &[&'static str], handler: F) -> Self
     where
         F: Fn(Invoke<R>) -> bool + Send + Sync + 'static,
@@ -80,6 +81,7 @@ impl<R: Runtime> Default for CommandRouter<R> {
 }
 
 impl<R: Runtime> CommandRouter<R> {
+    /// A router with no commands.
     pub fn new() -> Self {
         Self {
             routes: HashMap::new(),
@@ -96,10 +98,12 @@ impl<R: Runtime> CommandRouter<R> {
         self
     }
 
+    /// Whether a command of this name is registered.
     pub fn contains(&self, name: &str) -> bool {
         self.routes.contains_key(name)
     }
 
+    /// Registered command names, sorted.
     pub fn names(&self) -> Vec<&'static str> {
         let mut names: Vec<_> = self.routes.keys().copied().collect();
         names.sort_unstable();

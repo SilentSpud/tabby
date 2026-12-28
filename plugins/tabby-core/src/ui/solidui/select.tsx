@@ -3,15 +3,18 @@ import { Select as KSelect } from '@kobalte/core/select'
 import type { JSX } from '@solidjs/web'
 import { inputClass } from './input'
 
+/** A choice of a `Select` */
 export interface SelectOption<T> {
     value: T
     label: string
     disabled?: boolean
 }
 
+/** Props of `Select` */
 export interface SelectProps<T> {
     value: T
     options: readonly SelectOption<T>[]
+    /** Runs when a different option is picked */
     onChange: (value: T) => void
     /** Classes for the trigger, which takes the place of the old `<select>` */
     class?: string
@@ -116,6 +119,7 @@ export function Select<T> (props: SelectProps<T>): JSX.Element {
     </KSelect>
 }
 
+/** Props of `NativeSelect` */
 export type NativeSelectProps = JSX.SelectHTMLAttributes<HTMLSelectElement> & { class?: string }
 
 type Watched = { _$selectWatched?: true }

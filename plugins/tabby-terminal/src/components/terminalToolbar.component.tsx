@@ -4,6 +4,7 @@ import { AppService, Button, SplitTabComponent, draggable, useService, useTransl
 import type { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import './terminalToolbar.component.css'
 
+/** Props of {@link TerminalToolbar}. */
 export interface TerminalToolbarProps {
     tab: BaseTerminalTabComponent<any>
     class?: string
@@ -14,7 +15,7 @@ export interface TerminalToolbarProps {
 /**
  * The toolbar of terminal tabs with `enableToolbar` (was `terminal-toolbar`):
  * a drag handle for split panes, the subclass' buttons and the pin button.
- * Render it as a child of [[BaseTerminalTabView]], which positions it.
+ * Render it as a child of {@link BaseTerminalTabView}, which positions it.
  */
 export function TerminalToolbar (props: TerminalToolbarProps): JSX.Element {
     const t = useTranslate()

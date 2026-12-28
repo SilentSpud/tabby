@@ -29,6 +29,7 @@ pub struct Viewer {
     pub mfa_pending: Option<i64>,
 }
 
+/// A failed page call: an HTTP status and the message to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendError {
     pub status: u16,
@@ -36,6 +37,7 @@ pub struct BackendError {
 }
 
 impl BackendError {
+    /// `status` is an HTTP status code.
     pub fn new(status: u16, message: impl Into<String>) -> Self {
         BackendError { status, message: message.into() }
     }
@@ -76,10 +78,13 @@ fn conflict_text(code: &str) -> &'static str {
     }
 }
 
+/// Result of a page call.
 pub type BResult<T> = Result<T, BackendError>;
 
+/// Rows per page in the admin listings.
 pub const PAGE_SIZE: u64 = 50;
 
+/// The pages' data layer: each method serves one `/_sf` call for a given [`Viewer`], checking it itself.
 pub struct Backend {
     db: DatabaseConnection,
     settings: Arc<Settings>,
@@ -88,6 +93,7 @@ pub struct Backend {
 }
 
 impl Backend {
+    /// `app` is the built Tabby app's version, if there is one.
     pub fn new(db: DatabaseConnection, settings: Arc<Settings>, app: Option<AppVersion>) -> Self {
         Backend { db, settings, app }
     }
@@ -153,6 +159,7 @@ impl Backend {
         Ok(state)
     }
 
+    /// `/_sf/login_state`: the sign-in choices, and any login waiting for its second step.
     pub async fn login_state(&self, viewer: &Viewer) -> BResult<LoginState> {
         Ok(LoginState {
             providers: self.providers(),
@@ -161,6 +168,7 @@ impl Backend {
         })
     }
 
+    /// Whether the viewer's session names an active user.
     pub async fn is_logged_in(&self, viewer: &Viewer) -> BResult<bool> {
         Ok(self.viewer_user(viewer).await?.is_some())
     }
@@ -215,6 +223,7 @@ impl Backend {
         Ok(s.enabled().then_some(MfaChallenge { totp: s.totp, email: s.email }))
     }
 
+    /// `/_sf/mfa_settings`: the viewer's two-step state. Needs a login.
     pub async fn mfa_settings(&self, viewer: &Viewer) -> BResult<MfaState> {
         let u = self.logged_in(viewer).await?;
         let s = mfa::status(&self.db, u.id).await?;
@@ -226,6 +235,7 @@ impl Backend {
         })
     }
 
+    /// `/_sf/mfa_begin_totp`: a new authenticator secret, pending its first code. Needs a login.
     pub async fn mfa_begin_totp(&self, viewer: &Viewer) -> BResult<TotpSetup> {
         let u = self.logged_in(viewer).await?;
         let s = mfa::begin_totp(&self.db, &self.settings, &u).await?;
@@ -238,17 +248,19 @@ impl Backend {
         Ok(mfa::confirm_totp(&self.db, &self.settings, &u, &code).await?)
     }
 
+    /// `/_sf/mfa_begin_email`: mails the code that turns email codes on. Needs a login.
     pub async fn mfa_begin_email(&self, viewer: &Viewer) -> BResult<()> {
         let u = self.logged_in(viewer).await?;
         Ok(mfa::begin_email(&self.db, &self.settings, &u).await?)
     }
 
+    /// `/_sf/mfa_confirm_email`: turns email codes on; returns recovery codes if any were issued.
     pub async fn mfa_confirm_email(&self, viewer: &Viewer, code: String) -> BResult<Option<Vec<String>>> {
         let u = self.logged_in(viewer).await?;
         Ok(mfa::confirm_email(&self.db, &self.settings, &u, &code).await?)
     }
 
-    /// Mails a code for [`Self::mfa_reauth`], to a user with email codes on.
+    /// Mails a code for `mfa_reauth`, to a user with email codes on.
     pub async fn mfa_send_code(&self, viewer: &Viewer) -> BResult<()> {
         let u = self.logged_in(viewer).await?;
         Ok(mfa::send_code(&self.db, &self.settings, &u).await?)
@@ -269,6 +281,7 @@ impl Backend {
         Ok(u)
     }
 
+    /// `/_sf/mfa_disable`: turns off `step` (`totp` or `email`), given a current code of kind `method`.
     pub async fn mfa_disable(&self, viewer: &Viewer, step: String, method: String, code: String) -> BResult<MfaState> {
         let u = self.mfa_reauth(viewer, &method, &code).await?;
         match step.as_str() {
@@ -279,11 +292,13 @@ impl Backend {
         self.mfa_settings(viewer).await
     }
 
+    /// `/_sf/mfa_regenerate_recovery`: replaces the recovery codes, given a current code.
     pub async fn mfa_regenerate_recovery(&self, viewer: &Viewer, method: String, code: String) -> BResult<Vec<String>> {
         let u = self.mfa_reauth(viewer, &method, &code).await?;
         Ok(mfa::regenerate_recovery(&self.db, u.id).await?)
     }
 
+    /// `/_sf/admin/reset_mfa`: turns two-step login off for user `id`. Staff only.
     pub async fn admin_reset_mfa(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin::reset_mfa(&self.db, &actor, id).await?)
@@ -315,6 +330,7 @@ impl Backend {
         Ok(public_config(c))
     }
 
+    /// `/_sf/create_config`: a new, empty config for the viewer.
     pub async fn create_config(&self, viewer: &Viewer, version: Option<String>) -> BResult<Config> {
         let u = self.logged_in(viewer).await?;
         let input = ConfigInput { last_used_with_version: Some(version), ..Default::default() };
@@ -333,6 +349,7 @@ impl Backend {
         Ok(public_config(configs::create(&self.db, u.id, input).await?))
     }
 
+    /// `/_sf/delete_config`: deletes one of the viewer's configs.
     pub async fn delete_config(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let u = self.logged_in(viewer).await?;
         Ok(configs::delete(&self.db, u.id, id).await?)
@@ -350,6 +367,7 @@ impl Backend {
         self.public_user(u).await
     }
 
+    /// `/_sf/regenerate_token`: a new sync token, returned only here; the old one stops working.
     pub async fn regenerate_token(&self, viewer: &Viewer) -> BResult<String> {
         let u = self.logged_in(viewer).await?;
         Ok(users::regenerate_sync_token(&self.db, u).await?.1)
@@ -375,6 +393,7 @@ impl Backend {
         Ok(admin_user(admin::get_user(&self.db, u.id).await?.summary))
     }
 
+    /// `/_sf/admin/users`: [`PAGE_SIZE`] users matching `q`, by id; `page` starts at 1. Staff only.
     pub async fn admin_users(&self, viewer: &Viewer, q: String, page: u32) -> BResult<Page<AdminUser>> {
         self.actor(viewer).await?;
         let q = Some(q.trim().to_owned()).filter(|q| !q.is_empty());
@@ -383,6 +402,7 @@ impl Backend {
         Ok(page_of(p, admin_user))
     }
 
+    /// `/_sf/admin/user`: one user in full. Staff only.
     pub async fn admin_user(&self, viewer: &Viewer, id: i64) -> BResult<AdminUserDetail> {
         self.actor(viewer).await?;
         let d = admin::get_user(&self.db, id).await?;
@@ -427,6 +447,7 @@ impl Backend {
         })
     }
 
+    /// `/_sf/admin/update_user`: staff only; changing staff or superuser flags takes a superuser.
     pub async fn admin_update_user(&self, viewer: &Viewer, id: i64, patch: AdminUserPatch) -> BResult<AdminUser> {
         let (_, actor) = self.actor(viewer).await?;
         let patch = admin::UserPatch {
@@ -440,6 +461,7 @@ impl Backend {
         Ok(admin_user(admin::update_user(&self.db, &actor, id, patch).await?))
     }
 
+    /// `/_sf/admin/local_login`: whether local login is on. Staff only.
     pub async fn admin_local_login(&self, viewer: &Viewer) -> BResult<bool> {
         self.actor(viewer).await?;
         Ok(self.settings.local_login)
@@ -450,23 +472,27 @@ impl Backend {
         if self.settings.local_login { Ok(()) } else { Err(BackendError::new(400, "Local login is turned off.")) }
     }
 
+    /// `/_sf/admin/create_user`: a local account without a password. Staff only, with local login on.
     pub async fn admin_create_user(&self, viewer: &Viewer, username: String, email: String) -> BResult<AdminUser> {
         self.local_login_on()?;
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin_user(admin::create_local_user(&self.db, &actor, &username, &email).await?))
     }
 
+    /// `/_sf/admin/set_password`: staff only, with local login on.
     pub async fn admin_set_password(&self, viewer: &Viewer, id: i64, password: String) -> BResult<()> {
         self.local_login_on()?;
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin::set_password(&self.db, &actor, id, &password).await?)
     }
 
+    /// `/_sf/admin/clear_password`: leaves the user only provider logins. Staff only.
     pub async fn admin_clear_password(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin::clear_password(&self.db, &actor, id).await?)
     }
 
+    /// `/_sf/admin/regenerate_token`: a new sync token for user `id`, returned only here. Staff only.
     pub async fn admin_regenerate_token(&self, viewer: &Viewer, id: i64) -> BResult<String> {
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin::regenerate_token(&self.db, &actor, id).await?)
@@ -493,11 +519,13 @@ impl Backend {
         Ok(admin::unlink_social(&self.db, &actor, user_id, social_id, self.settings.local_login).await?)
     }
 
+    /// `/_sf/admin/delete_config`: deletes anyone's config. Staff only.
     pub async fn admin_delete_config(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin::delete_config(&self.db, &actor, id).await?)
     }
 
+    /// `/_sf/admin/roles`: every role with its rules and grants. Staff only.
     pub async fn admin_roles(&self, viewer: &Viewer) -> BResult<Vec<Role>> {
         self.actor(viewer).await?;
         let infos = roles::list(&self.db).await?;
@@ -551,6 +579,7 @@ impl Backend {
         self.role(viewer, model.id).await
     }
 
+    /// `/_sf/admin/delete_role`: superuser only.
     pub async fn admin_delete_role(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let (_, actor) = self.superuser(viewer).await?;
         admin::remove_role(&self.db, &actor, id).await?;
@@ -570,6 +599,7 @@ impl Backend {
         Ok(role_rule(admin::add_role_rule(&self.db, &actor, role_id, kind).await?))
     }
 
+    /// `/_sf/admin/remove_rule`: superuser only.
     pub async fn admin_remove_rule(&self, viewer: &Viewer, rule_id: i64) -> BResult<()> {
         let (_, actor) = self.superuser(viewer).await?;
         admin::remove_role_rule(&self.db, &actor, rule_id).await?;
@@ -584,6 +614,7 @@ impl Backend {
         Ok(users.into_iter().map(|u| u.username).collect())
     }
 
+    /// `/_sf/admin/grant`: gives `username` a role by hand; 400 if already held that way. Staff only.
     pub async fn admin_grant(&self, viewer: &Viewer, role_id: i64, username: String) -> BResult<RoleGrant> {
         // Staff may grant, as they could set force_pro; defining roles stays with superusers
         let (me, actor) = self.actor(viewer).await?;
@@ -599,6 +630,7 @@ impl Backend {
         })
     }
 
+    /// `/_sf/admin/revoke`: removes a manual grant, 404 if there is none. Staff only.
     pub async fn admin_revoke(&self, viewer: &Viewer, role_id: i64, user_id: i64) -> BResult<()> {
         let (_, actor) = self.actor(viewer).await?;
         if !admin::revoke_role(&self.db, &actor, user_id, role_id).await? {
@@ -607,11 +639,13 @@ impl Backend {
         Ok(())
     }
 
+    /// `/_sf/admin/profiles`: every shared profile. Staff only.
     pub async fn admin_profiles(&self, viewer: &Viewer) -> BResult<Vec<SharedProfile>> {
         self.actor(viewer).await?;
         Ok(admin::list_profiles(&self.db).await?.into_iter().map(shared_profile).collect())
     }
 
+    /// `/_sf/admin/save_profile`: creates (no `id`) or replaces a shared profile. Superuser only.
     pub async fn admin_save_profile(&self, viewer: &Viewer, input: SharedProfileInput) -> BResult<SharedProfile> {
         let (_, actor) = self.superuser(viewer).await?;
         let fields = shared_profiles::ProfileFields {
@@ -627,12 +661,14 @@ impl Backend {
         Ok(shared_profile(saved))
     }
 
+    /// `/_sf/admin/delete_profile`: superuser only.
     pub async fn admin_delete_profile(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let (_, actor) = self.superuser(viewer).await?;
         admin::remove_profile(&self.db, &actor, id).await?;
         Ok(())
     }
 
+    /// `/_sf/admin/duplicates`: candidate duplicate accounts. Staff only.
     pub async fn admin_duplicates(&self, viewer: &Viewer) -> BResult<Vec<DuplicatePair>> {
         self.actor(viewer).await?;
         Ok(admin::find_duplicates(&self.db)
@@ -656,6 +692,7 @@ impl Backend {
             .collect())
     }
 
+    /// `/_sf/admin/merge`: moves `loser`'s configs and links to `survivor` and deletes `loser`. Staff only.
     pub async fn admin_merge(&self, viewer: &Viewer, loser: i64, survivor: i64) -> BResult<MergeResult> {
         let (_, actor) = self.actor(viewer).await?;
         let r = admin::merge_users(&self.db, &actor, loser, survivor, false).await?;
@@ -666,11 +703,13 @@ impl Backend {
         })
     }
 
+    /// `/_sf/admin/gateways`: the shared gateways. Staff only.
     pub async fn admin_gateways(&self, viewer: &Viewer) -> BResult<Vec<Gateway>> {
         self.actor(viewer).await?;
         Ok(admin::list_gateways(&self.db).await?.into_iter().map(gateway_of).collect())
     }
 
+    /// `/_sf/admin/save_gateway`: adds (no `id`) or edits a gateway. Staff only.
     pub async fn admin_save_gateway(&self, viewer: &Viewer, input: GatewayInput) -> BResult<Gateway> {
         let (_, actor) = self.actor(viewer).await?;
         let info = match input.id {
@@ -698,11 +737,13 @@ impl Backend {
         Ok(gateway_of(info))
     }
 
+    /// `/_sf/admin/delete_gateway`: staff only.
     pub async fn admin_delete_gateway(&self, viewer: &Viewer, id: i64) -> BResult<()> {
         let (_, actor) = self.actor(viewer).await?;
         Ok(admin::remove_gateway(&self.db, &actor, id).await?)
     }
 
+    /// `/_sf/admin/probe_gateway`: tries the gateway's admin port; failure is in the result. Staff only.
     pub async fn admin_probe_gateway(&self, viewer: &Viewer, id: i64) -> BResult<ProbeResult> {
         let (_, actor) = self.actor(viewer).await?;
         let r = admin::probe_gateway(&self.db, &actor, &self.settings.gateway_tls, id).await?;

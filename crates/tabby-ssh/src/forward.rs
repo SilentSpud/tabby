@@ -16,6 +16,7 @@ use crate::agent::AgentSpec;
 use crate::error::{Error, Result};
 use crate::transport::{BoxedDuplex, tcp_connect};
 
+/// Where a channel the server opened gets piped to.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum BridgeTarget {
@@ -26,6 +27,7 @@ pub enum BridgeTarget {
     Agent { agent: AgentSpec },
 }
 
+/// Opens the local end of a bridge.
 pub async fn connect_target(target: &BridgeTarget) -> Result<BoxedDuplex> {
     match target {
         BridgeTarget::Tcp { host, port } => Ok(Box::new(tcp_connect(host, *port).await?)),
@@ -134,6 +136,7 @@ where
     let _ = agent_tx.shutdown().await;
 }
 
+/// What a local forwarding listener does with each connection.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ForwardKind {
@@ -143,6 +146,7 @@ pub enum ForwardKind {
     Dynamic,
 }
 
+/// Result of `ssh_forward_local`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ForwardStarted {

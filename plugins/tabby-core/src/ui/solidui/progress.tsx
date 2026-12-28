@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
+/** Props of `Progress` */
 export interface ProgressProps {
     /** 0 to 100 */
     value: number

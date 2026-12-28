@@ -11,6 +11,7 @@ use tabby_core::{admin, roles};
 
 use super::roles::{explain, not_found};
 
+/// The `profile` command.
 #[derive(Subcommand)]
 pub enum Command {
     /// Manage the connection profiles shared through roles
@@ -21,6 +22,7 @@ pub enum Command {
     },
 }
 
+/// The `profile` subcommands.
 #[derive(Subcommand)]
 pub enum ProfileCommand {
     /// List shared profiles with the roles that see them
@@ -55,6 +57,7 @@ pub enum ProfileCommand {
     Unshare { name: String, role: String },
 }
 
+/// The profile types that can be shared.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Kind {
     Ssh,
@@ -72,6 +75,7 @@ impl Kind {
     }
 }
 
+/// Profile options given on the command line; only the ones given are applied.
 #[derive(Args)]
 pub struct OptionArgs {
     #[arg(long)]
@@ -121,6 +125,7 @@ async fn role_id(conn: &DatabaseConnection, name: &str) -> anyhow::Result<i64> {
     Ok(roles::find(conn, name).await.map_err(|e| not_found(e, "role", name))?.id)
 }
 
+/// Runs a `profile` command.
 pub async fn run(cmd: Command, settings: Settings) -> anyhow::Result<()> {
     let Command::Profile { cmd } = cmd;
     let conn = super::roles::connect(&settings).await?;

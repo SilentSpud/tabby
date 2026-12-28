@@ -1,5 +1,7 @@
+/** Injection token for {@link BootstrapData}. */
 export const BOOTSTRAP_DATA = 'BOOTSTRAP_DATA'
 
+/** A plugin known to the app, built in or installed by the user. */
 export interface PluginInfo {
     name: string
     description: string
@@ -14,6 +16,7 @@ export interface PluginInfo {
     searchScore?: number
 }
 
+/** What the platform adapter knows about this window before the app boots. */
 export interface BootstrapData {
     config: Record<string, any>
     executable: string

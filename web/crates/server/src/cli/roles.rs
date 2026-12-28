@@ -9,6 +9,7 @@ use tabby_core::entities::user;
 use tabby_core::roles::{self, Reason, RoleFields, RuleKind, Seeded};
 use tabby_core::{CoreError, db, gateways};
 
+/// The `role` command.
 #[derive(Subcommand)]
 pub enum Command {
     /// Manage roles and connection limits
@@ -19,6 +20,7 @@ pub enum Command {
     },
 }
 
+/// The `role` subcommands.
 #[derive(Subcommand)]
 pub enum RoleCommand {
     /// List roles with their rules
@@ -74,6 +76,7 @@ pub enum RoleCommand {
     Explain { user: String },
 }
 
+/// The `role rule` subcommands.
 #[derive(Subcommand)]
 pub enum RuleCommand {
     Add {
@@ -86,6 +89,7 @@ pub enum RuleCommand {
     },
 }
 
+/// Add a rule that gives the role
 #[derive(Subcommand)]
 pub enum RuleSpec {
     /// A recurring GitHub sponsorship of one of the accounts, at the minimum or more
@@ -161,6 +165,7 @@ pub(super) async fn connect(settings: &Settings) -> anyhow::Result<DatabaseConne
     Ok(conn)
 }
 
+/// Runs a `role` command.
 pub async fn run(cmd: Command, settings: Settings) -> anyhow::Result<()> {
     let Command::Role { cmd } = cmd;
     let conn = connect(&settings).await?;

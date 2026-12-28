@@ -1,20 +1,28 @@
 /**
  * Pure-JS replacements for the parts of Node's `path` module that frontend code uses.
  * `posixPath` always uses `/`; `win32Path` accepts both separators and joins with `\`;
- * `hostPath` picks one based on the host OS (see [[hostInfo]]).
+ * `hostPath` picks one based on the host OS (see {@link hostInfo}).
  */
 import { hostInfo } from './hostInfo'
 
+/** The subset of Node's `path` API for one path syntax. */
 export interface PathFlavor {
     sep: string
+    /** Whether the path starts at a root; on Windows a drive without a separator (`C:x`) does not. */
     isAbsolute (p: string): boolean
+    /** Collapses `.`, `..` and repeated separators. */
     normalize (p: string): string
+    /** Joins the non-empty parts and normalizes the result. */
     join (...parts: string[]): string
     /** Resolves `parts` right to left until an absolute path is formed; relative results stay relative */
     resolve (...parts: string[]): string
+    /** The path without its last component. */
     dirname (p: string): string
+    /** The last component, with `ext` removed if it ends with it. */
     basename (p: string, ext?: string): string
+    /** The extension including its dot; empty for none and for dotfiles. */
     extname (p: string): string
+    /** The path leading from `from` to `to`; `to` itself when they have different roots. */
     relative (from: string, to: string): string
 }
 
@@ -179,7 +187,9 @@ function makeFlavor (windows: boolean): PathFlavor {
     return { sep, isAbsolute, normalize, join, resolve, dirname, basename, extname, relative }
 }
 
+/** {@link PathFlavor} for `/` paths. */
 export const posixPath = makeFlavor(false)
+/** {@link PathFlavor} for Windows paths. */
 export const win32Path = makeFlavor(true)
 
 /** `path` for the host OS, like Node's default `path` export */

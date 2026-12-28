@@ -18,6 +18,7 @@ export function splitKeystroke (stroke: string): string[] {
     return keys
 }
 
+/** Props of `KeystrokeKbd` */
 export interface KeystrokeKbdProps {
     stroke: string
     class?: string
@@ -32,6 +33,7 @@ export function KeystrokeKbd (props: KeystrokeKbdProps): JSX.Element {
     </KbdGroup>
 }
 
+/** Props of `HotkeyKbd` */
 export interface HotkeyKbdProps {
     strokes: string[]
     class?: string

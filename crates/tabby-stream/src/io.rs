@@ -41,6 +41,7 @@ pub struct IoOptions {
 }
 
 impl IoOptions {
+    /// Default [`StreamOptions`] with no resize or close hook.
     pub fn new(kind: &'static str) -> Self {
         Self {
             kind,
@@ -50,16 +51,19 @@ impl IoOptions {
         }
     }
 
+    /// Replaces the default output options.
     pub fn stream_options(mut self, options: StreamOptions) -> Self {
         self.stream = options;
         self
     }
 
+    /// Handles `stream_resize`, which is otherwise ignored.
     pub fn on_resize(mut self, f: impl Fn(u16, u16) -> Result<()> + Send + Sync + 'static) -> Self {
         self.resize = Some(Box::new(f));
         self
     }
 
+    /// Runs once both halves are dropped, before `closed` is sent.
     pub fn on_close(mut self, f: impl FnOnce(u32) + Send + 'static) -> Self {
         self.on_close = Some(Box::new(f));
         self

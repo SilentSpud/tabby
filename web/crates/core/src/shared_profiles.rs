@@ -17,9 +17,11 @@ use crate::entities::user;
 use crate::roles::{self, role};
 use crate::{CoreError, CoreResult};
 
+/// The `tabby_shared_profile` table.
 pub mod profile {
     use sea_orm::entity::prelude::*;
 
+    /// A stored shared profile.
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
     #[sea_orm(table_name = "tabby_shared_profile")]
     pub struct Model {
@@ -28,19 +30,23 @@ pub mod profile {
         #[sea_orm(unique)]
         pub name: String,
         pub kind: String,
+        /// JSON object.
         #[sea_orm(column_type = "Text")]
         pub options: String,
     }
 
+    /// No relations.
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
     pub enum Relation {}
 
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+/// The `tabby_role_profile` table: which roles see which profile.
 pub mod role_profile {
     use sea_orm::entity::prelude::*;
 
+    /// One role that sees one profile.
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
     #[sea_orm(table_name = "tabby_role_profile")]
     pub struct Model {
@@ -50,12 +56,14 @@ pub mod role_profile {
         pub profile_id: i64,
     }
 
+    /// No relations.
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
     pub enum Relation {}
 
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+/// A profile's options, as the app's profile of that type names them.
 pub type Options = Map<String, Value>;
 
 /// The profile types of the app that a browser can open.
@@ -239,12 +247,14 @@ pub struct ProfileFields {
     pub roles: BTreeSet<i64>,
 }
 
+/// A connection profile shared through roles.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SharedProfile {
     pub id: i64,
     pub name: String,
     pub kind: String,
     pub options: Options,
+    /// Ids of the roles that see it.
     pub roles: BTreeSet<i64>,
 }
 
@@ -278,10 +288,12 @@ pub async fn list<C: ConnectionTrait>(db: &C) -> CoreResult<Vec<SharedProfile>> 
         .collect()
 }
 
+/// A profile by id, or [`CoreError::NotFound`].
 pub async fn get<C: ConnectionTrait>(db: &C, id: i64) -> CoreResult<SharedProfile> {
     list(db).await?.into_iter().find(|p| p.id == id).ok_or(CoreError::NotFound)
 }
 
+/// A profile by its trimmed name, or [`CoreError::NotFound`].
 pub async fn find<C: ConnectionTrait>(db: &C, name: &str) -> CoreResult<SharedProfile> {
     let name = name.trim();
     list(db).await?.into_iter().find(|p| p.name == name).ok_or(CoreError::NotFound)
@@ -355,6 +367,7 @@ async fn set_roles<C: ConnectionTrait>(db: &C, id: i64, roles: &BTreeSet<i64>) -
     Ok(())
 }
 
+/// Validates and stores a profile; no audit, which [`crate::admin::add_profile`] adds.
 pub async fn create<C: ConnectionTrait + TransactionTrait>(db: &C, fields: ProfileFields) -> CoreResult<SharedProfile> {
     let txn = db.begin().await?;
     let f = validate(&txn, None, fields).await?;
@@ -371,6 +384,7 @@ pub async fn create<C: ConnectionTrait + TransactionTrait>(db: &C, fields: Profi
     Ok(SharedProfile { id: row.id, name: f.name, kind: f.kind, options: f.options, roles: f.roles })
 }
 
+/// Replaces every field of profile `id`, after validating them.
 pub async fn update<C: ConnectionTrait + TransactionTrait>(
     db: &C,
     id: i64,
@@ -389,6 +403,7 @@ pub async fn update<C: ConnectionTrait + TransactionTrait>(
     Ok(SharedProfile { id, name: f.name, kind: f.kind, options: f.options, roles: f.roles })
 }
 
+/// Deletes a profile, unless another uses it as its jump host; returns what was deleted.
 pub async fn remove<C: ConnectionTrait + TransactionTrait>(db: &C, id: i64) -> CoreResult<SharedProfile> {
     let txn = db.begin().await?;
     let all = list(&txn).await?;

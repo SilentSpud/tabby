@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Button, Dropdown, Input, InputGroup, InputGroupText, PlatformService, buttonVariants, moveItemInArray, TranslateService, useService, useTranslate } from 'tabby-core'
 import type { LoginScript, LoginScriptsOptions } from '../middleware/loginScriptProcessing'
 
+/** Props of {@link LoginScriptsSettings}. */
 export interface LoginScriptsSettingsProps {
     /** Read side, usually `profile.options` of the profile editor's store */
     options: LoginScriptsOptions

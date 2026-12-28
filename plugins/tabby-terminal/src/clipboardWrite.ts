@@ -55,7 +55,7 @@ export interface ClipboardWriteGateOptions {
 
 /**
  * Decides on OSC 52 clipboard writes for one terminal. With `ask`, the first write of a session
- * prompts and the answer holds for the rest of that session ([[reset]] starts a new one); a host
+ * prompts and the answer holds for the rest of that session ({@link reset} starts a new one); a host
  * the user allowed for good is not asked about. Writes that arrive while the prompt is open are
  * dropped: the user is answering about the text they can see.
  */

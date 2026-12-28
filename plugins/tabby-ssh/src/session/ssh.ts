@@ -26,7 +26,7 @@ async function digest (algorithm: 'SHA-256'|'SHA-512', data: Uint8Array): Promis
     return new Uint8Array(await crypto.subtle.digest(algorithm, data as BufferSource))
 }
 
-/** An authenticated connection on its way to another window ([[SSHSession.adopt]]) */
+/** An authenticated connection on its way to another window ({@link SSHSession.adopt}) */
 export interface SSHSessionTransferState {
     clientId: number
     authUsername: string|null
@@ -37,6 +37,7 @@ export interface SSHSessionTransferState {
 export { KeyboardInteractivePrompt } from './sshAuth'
 export type { Prompt } from './sshAuth'
 
+/** One SSH connection: transport, host key check, login, and the shells, SFTP and forwards on it. Reference counted. */
 export class SSHSession {
     shell?: russh.Channel
     ssh: russh.SSHClient|russh.AuthenticatedSSHClient
@@ -45,8 +46,11 @@ export class SSHSession {
     private shellFs?: ShellFileSystem
     jumpChannel: russh.NewChannel|null = null
     savedPassword?: string
+    /** Notices about the connection for a terminal to show. */
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
+    /** Server prompts that need the user; a subscriber must respond to or reject each one. */
     get keyboardInteractivePrompt$ (): Observable<KeyboardInteractivePrompt> { return this.keyboardInteractivePrompt }
+    /** Emits once at the start of {@link destroy}, then completes. */
     get willDestroy$ (): Observable<void> { return this.willDestroy }
 
     activePrivateKey: russh.KeyPair|null = null
@@ -76,6 +80,7 @@ export class SSHSession {
     private destroyed = false
     private _forwarding?: SSHForwarding
 
+    /** The port forwards currently active on this connection. */
     get forwardedPorts (): ForwardedPort[] { return this.forwarding.forwardedPorts }
     set forwardedPorts (value: ForwardedPort[]) { this.forwarding.forwardedPorts = value }
 
@@ -83,6 +88,7 @@ export class SSHSession {
     private get x11Requested (): boolean { return this.forwarding.x11Requested }
     private set x11Requested (value: boolean) { this.forwarding.x11Requested = value }
 
+    /** Whether another session may use this connection: open, authenticated and not disconnected. */
     get isReusable (): boolean {
         return this.open && !this.destroyed && !this.previouslyDisconnected && this.ssh instanceof russh.AuthenticatedSSHClient
     }
@@ -113,6 +119,7 @@ export class SSHSession {
         return this.hostApp.platform === Platform.Web
     }
 
+    /** Plans which authentication methods to try; {@link start} calls it. */
     async init (): Promise<void> {
         this.allAuthMethods = await planAuthMethods({
             profile: this.profile,
@@ -157,6 +164,7 @@ export class SSHSession {
         })
     }
 
+    /** An SFTP session on a shared channel, or one over shell commands and SCP where the server has no SFTP. Needs a logged in connection. */
     async openSFTP (): Promise<SFTPSession> {
         if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
             throw new Error('Cannot open SFTP session before auth')
@@ -219,6 +227,7 @@ export class SSHSession {
         throw new Error('SSH session was destroyed while connecting')
     }
 
+    /** Connects through the profile's proxy or jump channel, verifies the host key and logs in. */
     async start (): Promise<void> {
         this.assertNotDestroyed()
         await this.init()
@@ -390,7 +399,7 @@ export class SSHSession {
         })
     }
 
-    /** What another window needs to carry on with this connection ([[adopt]]) */
+    /** What another window needs to carry on with this connection ({@link adopt}) */
     getTransferState (): SSHSessionTransferState {
         if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
             throw new Error('Not connected')
@@ -445,7 +454,7 @@ export class SSHSession {
         this.serviceMessage.complete()
     }
 
-    /** Continues a connection another window authenticated and held ([[getTransferState]]) */
+    /** Continues a connection another window authenticated and held ({@link getTransferState}) */
     async adopt (state: SSHSessionTransferState): Promise<void> {
         const ssh = await russh.AuthenticatedSSHClient.adopt(state.clientId)
         if (!ssh) {
@@ -496,10 +505,12 @@ export class SSHSession {
         return this.forwarding.applyProfilePortForwards(profile)
     }
 
+    /** Starts forwarding according to `fw.type`. */
     addPortForward (fw: ForwardedPort): Promise<void> {
         return this.forwarding.addPortForward(fw)
     }
 
+    /** Stops a forward added with {@link addPortForward}. */
     removePortForward (fw: ForwardedPort): Promise<void> {
         return this.forwarding.removePortForward(fw)
     }
@@ -526,11 +537,13 @@ export class SSHSession {
         return true
     }
 
+    /** Publishes a notice on {@link serviceMessage$} and logs it. */
     emitServiceMessage (msg: string): void {
         this.serviceMessage.next(msg)
         this.logger.info(stripAnsi(msg))
     }
 
+    /** Shows the server's sanitized name and instruction as notices, then publishes the prompt. */
     emitKeyboardInteractivePrompt (prompt: KeyboardInteractivePrompt): void {
         this.logger.info('Keyboard-interactive auth:', prompt.name, prompt.instruction)
         // The name and instruction are the server's text: escape sequences in them must not reach the terminal
@@ -543,6 +556,7 @@ export class SSHSession {
         this.keyboardInteractivePrompt.next(prompt)
     }
 
+    /** Runs the login; resolves to the authenticated client, or null when it did not succeed. */
     async handleAuth (): Promise<russh.AuthenticatedSSHClient|null> {
         const subscription = this.ssh.disconnect$.subscribe(() => {
             // Auto auth and >=3 keys found
@@ -596,6 +610,7 @@ export class SSHSession {
         }
     }
 
+    /** Disconnects and tells the sessions on top through {@link willDestroy$}. Repeat calls do nothing. */
     async destroy (): Promise<void> {
         if (this.destroyed) {
             return
@@ -618,6 +633,7 @@ export class SSHSession {
         }
     }
 
+    /** Opens a channel with a PTY, sets up X11 and agent forwarding as asked, and starts the shell or `remoteCommand`. */
     async openShellChannel (options: SSHShellChannelOptions): Promise<russh.Channel> {
         if (!(this.ssh instanceof russh.AuthenticatedSSHClient)) {
             throw new Error('Cannot open shell channel before auth')
@@ -661,11 +677,13 @@ export class SSHSession {
         return ch
     }
 
+    /** Decodes a key, asking for a passphrase if needed, and records it as {@link activePrivateKey}. */
     async loadPrivateKey (name: string, privateKeyContents: Uint8Array): Promise<russh.KeyPair> {
         this.activePrivateKey = await this.loadPrivateKeyWithPassphraseMaybe(bytesToString(privateKeyContents))
         return this.activePrivateKey
     }
 
+    /** Decodes a private key, using a stored passphrase or prompting for one. */
     async loadPrivateKeyWithPassphraseMaybe (privateKey: string): Promise<russh.KeyPair> {
         return loadPrivateKeyWithPassphrase(privateKey, {
             passwordStorage: this.passwordStorage,
@@ -674,10 +692,12 @@ export class SSHSession {
         })
     }
 
+    /** Registers a user of the connection. */
     ref (): void {
         this.refCount++
     }
 
+    /** Drops a user; the last one destroys the connection. */
     unref (): void {
         this.refCount--
         if (this.refCount === 0) {

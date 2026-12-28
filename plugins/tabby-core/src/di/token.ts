@@ -17,9 +17,11 @@ export interface AbstractType<T = any> extends Function {
  */
 export type ProviderToken<T = any> = Type<T> | AbstractType<T> | InjectionToken<T> | string
 
+/** Makes an `InjectionToken` provide itself without being listed in providers */
 export interface InjectionTokenOptions<T> {
     /** `'root'` registers `factory` in the root injector on first use */
     providedIn?: 'root' | 'any' | null
+    /** Creates the value; used only together with `providedIn` */
     factory?: () => T
 }
 
@@ -40,6 +42,7 @@ export class InjectionToken<T> {
         this.options = options
     }
 
+    /** Names the token in error messages */
     toString (): string {
         return `InjectionToken ${this.description}`
     }
@@ -58,6 +61,7 @@ export function forwardRef<T> (fn: () => T): T {
     return fn as unknown as T
 }
 
+/** Unwraps a `forwardRef()`; other values pass through */
 export function resolveForwardRef<T> (value: T): T {
     if (typeof value === 'function' && (value as any)[FORWARD_REF]) {
         return (value as unknown as () => T)()

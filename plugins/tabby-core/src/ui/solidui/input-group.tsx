@@ -2,6 +2,7 @@ import { omit } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
+/** Props of `InputGroup` */
 export type InputGroupProps = JSX.HTMLAttributes<HTMLDivElement> & { class?: string }
 
 /** Joins inputs, buttons and `InputGroupText` into one field; replaces `.input-group` */
@@ -18,8 +19,10 @@ export function InputGroup (props: InputGroupProps): JSX.Element {
     />
 }
 
+/** Props of `InputGroupText` */
 export type InputGroupTextProps = JSX.HTMLAttributes<HTMLSpanElement> & { class?: string }
 
+/** A static addon (unit, prefix) inside an `InputGroup` */
 export function InputGroupText (props: InputGroupTextProps): JSX.Element {
     const rest = omit(props, 'class')
     return <span

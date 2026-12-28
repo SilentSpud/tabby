@@ -23,7 +23,7 @@ export interface PathSegment {
 
 /**
  * The SFTP file browser: state and actions (navigation, upload, download,
- * context menu). Its Solid view is [[SFTPPanelView]] (`static view`); mount
+ * context menu). Its Solid view is {@link SFTPPanelView} (`static view`); mount
  * it with `<SFTPPanel session=… />` from `sftpPanel.view.tsx`, or pass an
  * existing instance (`<SFTPPanel panel=… />`).
  *
@@ -33,10 +33,11 @@ export interface PathSegment {
  *
  * Inputs (`session`, `path`) are plain fields set
  * before `ngOnInit()`. Outputs are `EventEmitter`s (`closed`, `pathChange`).
- * Fields the view shows are reactive (getters backed by a [[Version]]).
+ * Fields the view shows are reactive (getters backed by a `Version`).
  */
 @Injectable()
 export class SFTPPanelComponent {
+    /** The Solid component that renders an instance; subclasses may replace it. */
     static view = SFTPPanelView
 
     /** Input: the SSH connection to browse */
@@ -57,21 +58,28 @@ export class SFTPPanelComponent {
     private _connecting = false
     private _connectionError: string|null = null
 
+    /** The open SFTP channel, set once {@link connect} succeeds. */
     get sftp (): SFTPSession { this.changed.track(); return this._sftp }
     set sftp (value: SFTPSession) { this._sftp = value; this.changed.bump() }
     /** Input and output (`[(path)]`) */
     get path (): string { this.changed.track(); return this._path }
     set path (value: string) { this._path = value; this.changed.bump() }
+    /** The current directory's entries, directories first; null while loading. */
     get fileList (): SFTPFile[]|null { this.changed.track(); return this._fileList }
     set fileList (value: SFTPFile[]|null) { this._fileList = value; this.changed.bump() }
+    /** The entries the view shows: {@link fileList} narrowed by the filter. */
     get filteredFileList (): SFTPFile[] { this.changed.track(); return this._filteredFileList }
     set filteredFileList (value: SFTPFile[]) { this._filteredFileList = value; this.changed.bump() }
+    /** Breadcrumbs of the current path, from the top, without the root. */
     get pathSegments (): PathSegment[] { this.changed.track(); return this._pathSegments }
     set pathSegments (value: PathSegment[]) { this._pathSegments = value; this.changed.bump() }
+    /** The text of the path input, or null when the path is shown as breadcrumbs. */
     get editingPath (): string|null { this.changed.track(); return this._editingPath }
     set editingPath (value: string|null) { this._editingPath = value; this.changed.bump() }
+    /** Whether the name filter is open. */
     get showFilter (): boolean { this.changed.track(); return this._showFilter }
     set showFilter (value: boolean) { this._showFilter = value; this.changed.bump() }
+    /** The name filter, matched case-insensitively as a substring. */
     get filterText (): string { this.changed.track(); return this._filterText }
     set filterText (value: string) { this._filterText = value; this.changed.bump() }
     /** True while (re)opening the SFTP channel */
@@ -93,7 +101,7 @@ export class SFTPPanelComponent {
     /**
      * Opens the SFTP channel and lists `path`. Rejects when the channel cannot be opened (subclasses
      * rely on that); the error is also kept in `connectionError` for the view, which offers
-     * [[retry]].
+     * {@link retry}.
      */
     async ngOnInit (): Promise<void> {
         await this.connect()
@@ -107,6 +115,7 @@ export class SFTPPanelComponent {
         await this.connect().catch(error => console.warn('SFTP panel could not reconnect:', error))
     }
 
+    /** Opens the SFTP channel and lists `path`, falling back to `/` if it cannot be listed. Rejects if the channel cannot be opened. */
     protected async connect (): Promise<void> {
         this.connecting = true
         this.connectionError = null
@@ -157,7 +166,10 @@ export class SFTPPanelComponent {
         }, 300)
     }
 
-    /** @param fresh  Read the directory even when a recent listing is kept */
+    /**
+     * Lists `newPath` and emits `pathChange`. With `fallbackOnError`, an unreadable directory sends the panel back to the previous one.
+     * @param fresh  Read the directory even when a recent listing is kept
+     */
     async navigate (newPath: string, fallbackOnError = true, fresh = false): Promise<void> {
         const generation = ++this.navigationGeneration
         const previousPath = this._path
@@ -222,6 +234,7 @@ export class SFTPPanelComponent {
         this.updateFilteredList()
     }
 
+    /** Maps a file extension to a category such as `code` or `image`, or `unknown`. */
     getFileType (fileExtension: string): string {
         const codeExtensions = ['js', 'ts', 'py', 'java', 'cpp', 'h', 'cs', 'html', 'css', 'rb', 'php', 'swift', 'go', 'kt', 'sh', 'json', 'cc', 'c', 'xml']
         const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp']
@@ -261,6 +274,7 @@ export class SFTPPanelComponent {
         }
     }
 
+    /** Icon classes for an entry, by kind and extension. */
     getIcon (item: SFTPFile): string {
         if (item.isDirectory) {
             return 'nf nf-fa-folder text-info'
@@ -283,10 +297,12 @@ export class SFTPPanelComponent {
         return 'nf nf-fa-file'
     }
 
+    /** Navigates to the parent directory. */
     goUp (): void {
         this.navigate(path.dirname(this._path))
     }
 
+    /** What activating an entry does: enters a directory or a link to one, downloads anything else. */
     async open (item: SFTPFile): Promise<void> {
         if (item.isDirectory) {
             await this.navigate(item.fullPath)
@@ -303,6 +319,7 @@ export class SFTPPanelComponent {
         }
     }
 
+    /** Downloads a file or a whole folder, following symlinks. */
     async downloadItem (item: SFTPFile): Promise<void> {
         if (item.isDirectory) {
             await this.downloadFolder(item)
@@ -323,6 +340,7 @@ export class SFTPPanelComponent {
         await this.download(item.fullPath, item.mode, item.size)
     }
 
+    /** Asks for a name, creates that directory here and navigates into it. */
     async openCreateDirectoryModal (): Promise<void> {
         const directoryName = await this.modals.open<Record<string, never>, string>(SFTPCreateDirectoryModal).result.catch(() => null)
         if (directoryName?.trim()) {
@@ -336,16 +354,19 @@ export class SFTPPanelComponent {
         }
     }
 
+    /** Asks for files and uploads them into the current directory. */
     async upload (): Promise<void> {
         const transfers = await this.platform.startUpload({ multiple: true })
         await Promise.all(transfers.map(t => this.uploadOne(t)))
     }
 
+    /** Asks for a local folder and uploads its contents into the current directory. */
     async uploadFolder (): Promise<void> {
         const transfer = await this.platform.startUploadDirectory()
         await this.uploadOneFolder(transfer)
     }
 
+    /** Uploads a directory tree into the current directory; `accumPath` is the subpath reached by the recursion. */
     async uploadOneFolder (transfer: DirectoryUpload, accumPath = ''): Promise<void> {
         const savedPath = this._path
         for (const t of transfer.getChildrens()) {
@@ -365,6 +386,7 @@ export class SFTPPanelComponent {
         }
     }
 
+    /** Uploads one file into the current directory, then relists it if still shown. */
     async uploadOne (transfer: FileUpload): Promise<void> {
         const savedPath = this._path
         await this._sftp.upload(path.join(savedPath, transfer.getName()), transfer)
@@ -373,6 +395,7 @@ export class SFTPPanelComponent {
         }
     }
 
+    /** Asks where to save and downloads a file; `mode` and `size` describe the remote file. */
     async download (itemPath: string, mode: number, size: number): Promise<void> {
         const transfer = await this.platform.startDownload(path.basename(itemPath), mode, size)
         if (!transfer) {
@@ -381,6 +404,7 @@ export class SFTPPanelComponent {
         this._sftp.download(itemPath, transfer)
     }
 
+    /** Asks where to save and downloads a directory recursively. */
     async downloadFolder (folder: SFTPFile): Promise<void> {
         try {
             const transfer = await this.platform.startDownloadDirectory(folder.name, 0)
@@ -443,23 +467,28 @@ export class SFTPPanelComponent {
         }
     }
 
+    /** The entry's permissions in `ls -l` style. */
     getModeString (item: SFTPFile): string {
         return modeString(item.mode)
     }
 
+    /** The menu of an entry, assembled from commands at `CommandLocation.SFTPItemMenu`. */
     async buildContextMenu (item: SFTPFile): Promise<MenuItemOptions[]> {
         return this.commands.buildContextMenu([{ sftpItem: item, sftpPanel: this }], CommandLocation.SFTPItemMenu)
     }
 
+    /** Pops up {@link buildContextMenu} at the pointer. */
     async showContextMenu (item: SFTPFile, event: MouseEvent): Promise<void> {
         event.preventDefault()
         this.platform.popupContextMenu(await this.buildContextMenu(item), event)
     }
 
+    /** Turns the breadcrumbs into an input holding the current path. */
     editPath (): void {
         this.editingPath = this._path
     }
 
+    /** Navigates to the typed path and leaves path editing. */
     confirmPath (): void {
         if (this._editingPath === null) {
             return
@@ -468,20 +497,24 @@ export class SFTPPanelComponent {
         this.editingPath = null
     }
 
+    /** Asks the host to close the panel by emitting `closed`. */
     close (): void {
         this.closed.emit()
     }
 
+    /** Closes the filter and shows all entries again. */
     clearFilter (): void {
         this.showFilter = false
         this.filterText = ''
         this.updateFilteredList()
     }
 
+    /** Reapplies the filter; the view calls it as the text changes. */
     onFilterChange (): void {
         this.updateFilteredList()
     }
 
+    /** Recomputes {@link filteredFileList} from the listing and the filter. */
     protected updateFilteredList (): void {
         if (!this._fileList) {
             this.filteredFileList = []

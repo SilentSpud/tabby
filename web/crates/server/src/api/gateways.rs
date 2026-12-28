@@ -24,16 +24,20 @@ use crate::auth::Auth;
 use crate::error::{ApiError, ApiResult};
 use crate::origin::client_ip;
 
+/// Detail of the 403 when choosing needs a login.
 pub const LOGIN_REQUIRED: &str = "Log in to connect through a connection gateway.";
 /// Where the browser opens the relay; the bridge resolves it against the API's origin.
 pub const CONNECT_PATH: &str = "/api/1/gateways/connect";
+/// What the relay says about a ticket that is unknown, used or too old.
 pub const TICKET_EXPIRED: &str = "This connection request expired. Try connecting again.";
+/// What a caller is told when the gateway can't be reached.
 pub const GATEWAY_UNAVAILABLE: &str = "The connection gateway is unavailable right now.";
 /// The bridge answers the relay's `hello` at once; this only covers a slow network.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(15);
 /// The largest frame the browser may send. The bridge writes SSH packets, which are far smaller.
 const MAX_FRAME: usize = 16 << 20;
 
+/// `POST /api/1/gateways/choose` and the relay WebSocket at [`CONNECT_PATH`].
 pub fn routes() -> Router<AppState> {
     Router::new().route("/api/1/gateways/choose", post(choose)).route(CONNECT_PATH, any(connect))
 }

@@ -2,6 +2,7 @@ import { For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { ConfigService, Input, NativeSelect, Toggle, ToggleGroup, cn, useService } from 'tabby-core'
 
+/** Props of `FormLine` */
 export interface FormLineProps {
     title: JSX.Element
     description?: JSX.Element
@@ -27,22 +28,25 @@ export function SettingsHeading (props: { class?: string, children?: JSX.Element
     return <h3 class={cn('tw:mt-0 tw:mb-2 tw:text-2xl tw:font-medium tw:leading-tight', props.class)}>{props.children}</h3>
 }
 
+/** Props of `ToggleLine` */
 export interface ToggleLineProps {
     title: JSX.Element
     description?: JSX.Element
     class?: string
     checked: boolean
     disabled?: boolean
+    /** Runs with the new state when the user flips the toggle */
     onChange: (value: boolean) => void
 }
 
-/** A [[FormLine]] with a toggle */
+/** A {@link FormLine} with a toggle */
 export function ToggleLine (props: ToggleLineProps): JSX.Element {
     return <FormLine class={props.class} title={props.title} description={props.description}>
         <Toggle checked={props.checked} disabled={props.disabled} onChange={props.onChange} />
     </FormLine>
 }
 
+/** Props of `ConfigToggle` */
 export interface ConfigToggleProps {
     title: JSX.Element
     description?: JSX.Element
@@ -77,7 +81,7 @@ function resolvePath (store: any, path: string): [any, string] {
     return [obj, last]
 }
 
-/** A [[ToggleLine]] bound to a boolean config key, saved on change */
+/** A {@link ToggleLine} bound to a boolean config key, saved on change */
 export function ConfigToggle (props: ConfigToggleProps): JSX.Element {
     const config = useService(ConfigService)
     const checked = () => {
@@ -104,14 +108,17 @@ export function ConfigToggle (props: ConfigToggleProps): JSX.Element {
         checked={checked()} disabled={props.disabled} onChange={onChange} />
 }
 
+/** A choice of `RadioButtons` or `ValueSelect` */
 export interface RadioOption<T> {
     value: T
     label: JSX.Element
 }
 
+/** Props of `RadioButtons` */
 export interface RadioButtonsProps<T> {
     value: T
     options: readonly RadioOption<T>[]
+    /** Runs with the picked value */
     onChange: (value: T) => void
     class?: string
     'aria-label'?: string
@@ -122,9 +129,11 @@ export function RadioButtons<T> (props: RadioButtonsProps<T>): JSX.Element {
     return <ToggleGroup class={props.class} aria-label={props['aria-label']} value={props.value} options={props.options} onChange={props.onChange} />
 }
 
+/** Props of `ValueSelect` */
 export interface ValueSelectProps<T> {
     options: readonly RadioOption<T>[]
     value: T
+    /** Runs with the picked value */
     onChange: (value: T) => void
     class?: string
 }
@@ -155,7 +164,12 @@ export function SearchField (props: { value: string, onInput: (value: string) =>
  * `@debounce(500) saveConfiguration(requireRestart)`). Pending saves run on
  * `flush()`.
  */
-export function createConfigSaver (config: ConfigService, ms = 500): { save: (requireRestart?: boolean) => void, flush: () => void } {
+export function createConfigSaver (config: ConfigService, ms = 500): {
+    /** Schedules a save, restarting the delay */
+    save: (requireRestart?: boolean) => void
+    /** Runs a pending save now */
+    flush: () => void
+} {
     let timer: any = null
     let restart = false
     const flush = () => {

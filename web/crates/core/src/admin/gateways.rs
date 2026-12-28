@@ -1,3 +1,5 @@
+//! Admin management and probing of the connection gateways; changes are audited.
+
 use std::time::Instant;
 
 use sea_orm::{
@@ -13,6 +15,7 @@ use crate::entities::gateway;
 use crate::gateways::GatewayClient;
 use crate::{CoreError, CoreResult};
 
+/// A gateway as the admin zone and the CLI show it.
 #[derive(Clone, Debug, Serialize)]
 pub struct GatewayInfo {
     pub id: i64,
@@ -36,6 +39,7 @@ impl From<gateway::Model> for GatewayInfo {
     }
 }
 
+/// Fields of a gateway to add.
 #[derive(Clone, Debug, Deserialize)]
 pub struct NewGateway {
     pub host: String,
@@ -45,6 +49,7 @@ pub struct NewGateway {
     pub enabled: bool,
 }
 
+/// The fields to change; `None` keeps the current value.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct GatewayPatch {
     pub host: Option<String>,
@@ -68,10 +73,12 @@ fn check_port(field: &str, port: i32) -> CoreResult<()> {
     Ok(())
 }
 
+/// All gateways, by id.
 pub async fn list_gateways<C: ConnectionTrait>(db: &C) -> CoreResult<Vec<GatewayInfo>> {
     Ok(gateway::Entity::find().order_by_asc(gateway::Column::Id).all(db).await?.into_iter().map(Into::into).collect())
 }
 
+/// [`CoreError::NotFound`] if there is no gateway `id`.
 pub async fn get_gateway<C: ConnectionTrait>(db: &C, id: i64) -> CoreResult<GatewayInfo> {
     Ok(gateway::Entity::find_by_id(id).one(db).await?.ok_or(CoreError::NotFound)?.into())
 }
@@ -113,6 +120,7 @@ pub async fn probe_gateway(
     Ok(ProbeResult { ok: error.is_none(), gateway: g.into(), error, millis })
 }
 
+/// Validates host and ports, adds the gateway and audits it.
 pub async fn add_gateway(db: &DatabaseConnection, actor: &Actor, new: NewGateway) -> CoreResult<GatewayInfo> {
     check_host(&new.host)?;
     check_port("port", new.port)?;
@@ -141,6 +149,7 @@ pub async fn add_gateway(db: &DatabaseConnection, actor: &Actor, new: NewGateway
     Ok(g.into())
 }
 
+/// Changes the fields `patch` sets, validating them first; [`CoreError::NotFound`] if there is no gateway `id`.
 pub async fn edit_gateway(
     db: &DatabaseConnection,
     actor: &Actor,
@@ -189,6 +198,7 @@ pub async fn edit_gateway(
     Ok(g.into())
 }
 
+/// Deletes a gateway and audits it.
 pub async fn remove_gateway(db: &DatabaseConnection, actor: &Actor, id: i64) -> CoreResult<()> {
     let txn = db.begin().await?;
     let g = gateway::Entity::find_by_id(id).one(&txn).await?.ok_or(CoreError::NotFound)?;

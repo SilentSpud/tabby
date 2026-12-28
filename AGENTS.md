@@ -55,6 +55,7 @@ OS, packaging and the plugin API.
 | `cargo clippy --workspace --all-targets -- -D warnings` | Rust lint; also `--manifest-path crates/tabby-ssh-web/Cargo.toml`, with and without `--target wasm32-unknown-unknown --lib` |
 | `bun run i18n:extract` | Regenerates `locale/en-US.json` from the sources; run it after adding or changing UI text |
 | `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |
+| `bun run docs`, then `bun run docs:rust` | The API docs site in `docs/api` (typedoc after `build:typings`, then rustdoc). With `-- --check` they only list undocumented exports, which fail the build |
 | `bun run check:commands` | Checks Tauri commands against the capability permissions |
 | `scripts/probe-bundle.sh <deb or AppImage>` | Runs a Linux bundle headless and checks the boot probe |
 
@@ -64,7 +65,8 @@ OS, packaging and the plugin API.
 terminal tests, the script tests, `build:typings` and the frontend build; then clippy and `cargo test`, the same for
 `crates/tabby-ssh-web` (also for wasm32), `scripts/check-platform-modules.sh` and `check:commands`; then the
 Linux, macOS and Windows bundles with the probe, SBOM, dependency report and attestations. `codeql-analysis.yml`
-scans Rust and JavaScript/TypeScript, `docs.yml` publishes the API docs to GitHub Pages. `build.yml` skips changes
+scans Rust and JavaScript/TypeScript, `docs.yml` publishes the API docs
+(typedoc and rustdoc) to GitHub Pages and fails on an undocumented export. `build.yml` skips changes
 that only touch `web/`; `web-ci.yml` and `web-build.yml` run for `web/` and for the desktop sources it builds from,
 so a change to `frontend/`, `plugins/` or `crates/tabby-ssh*` runs both. Run at least typecheck,
 lint, clippy and the tests locally. Validate workflow edits with `actionlint`.

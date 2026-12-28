@@ -23,7 +23,9 @@ use crate::rt;
 
 /// Where a channel's output goes: bytes to the data callback, JSON events to the event callback.
 pub trait Output {
+    /// Bytes for the channel's `onData` callback.
     fn data(&self, bytes: Vec<u8>);
+    /// A stream event for the channel's `onEvent` callback.
     fn event(&self, event: Value);
 }
 
@@ -103,6 +105,7 @@ impl ChannelOutput for Rc<Sink> {
     }
 }
 
+/// A channel in use by the page; derefs to [`ChannelRequests`].
 pub struct WebChannel {
     requests: ChannelRequests,
     ops: mpsc::UnboundedSender<Op>,
@@ -142,6 +145,7 @@ async fn run_ops(write: Arc<ChannelWriteHalf<Msg>>, mut ops: mpsc::UnboundedRece
 }
 
 impl WebChannel {
+    /// Starts draining the channel into `output` on the page's event loop.
     pub fn spawn(channel: Channel<Msg>, output: Rc<dyn Output>) -> Rc<Self> {
         let (read, write) = channel.split();
         let write = Arc::new(write);
@@ -167,6 +171,7 @@ impl WebChannel {
         })
     }
 
+    /// Whether `closed` was already reported.
     pub fn is_finished(&self) -> bool {
         self.sink.finished.get()
     }
@@ -195,10 +200,12 @@ impl WebChannel {
         self.op_and_wait(|tx| Op::Data(Bytes::from(data), tx)).await
     }
 
+    /// Half-closes: no more input, output keeps arriving.
     pub async fn eof(&self) -> Result<()> {
         self.op_and_wait(Op::Eof).await
     }
 
+    /// Queues a new terminal size, in cells.
     pub fn resize(&self, cols: u32, rows: u32) -> Result<()> {
         self.op(Op::Resize(cols, rows))
     }

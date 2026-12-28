@@ -9,6 +9,7 @@ export interface TempFile {
     cleanup (): Promise<void>
 }
 
+/** Hands SSH connections over to WinSCP on Windows. */
 @Injectable({ providedIn: 'root' })
 export class SSHService {
     private detectedWinSCPPath: string | null
@@ -26,10 +27,12 @@ export class SSHService {
         }
     }
 
+    /** The detected WinSCP executable, else the one set in `ssh.winSCPPath`. */
     getWinSCPPath (): string|undefined {
         return this.detectedWinSCPPath ?? this.config.store.ssh.winSCPPath
     }
 
+    /** The session parameters that make WinSCP tunnel through a jump host. The URI may hold passwords, and the caller must clean up the key file. */
     async generateWinSCPXTunnelURI (jumpHostProfile: SSHProfile|null): Promise<{ uri: string|null, privateKeyFile?: TempFile|null }> {
         let uri = ''
         let tmpFile: TempFile|null = null
@@ -61,6 +64,7 @@ export class SSHService {
         return { uri: uri, privateKeyFile: tmpFile?? null }
     }
 
+    /** An `scp://` URI for the profile, with any saved password in it; the caller must clean up the key file. */
     async getWinSCPURI (profile: SSHProfile, cwd?: string, username?: string): Promise<{ uri: string, privateKeyFile?: TempFile|null }> {
         let uri = `scp://${username ?? profile.options.user}`
         const password = await this.passwordStorage.loadPassword(profile, username)
@@ -82,6 +86,7 @@ export class SSHService {
         return { uri, privateKeyFile: tmpFile?? null }
     }
 
+    /** Writes the first usable key of the profile to a temporary PuTTY key file, which the caller must clean up. */
     async convertPrivateKeyFileToPuTTYFormat (profile: SSHProfile): Promise<{ passphrase: string|null, privateKeyFile: TempFile|null }> {
         if (profile.options.privateKeys.length === 0) {
             throw new Error('No private keys in profile')
@@ -122,6 +127,7 @@ export class SSHService {
         return { passphrase, privateKeyFile: tmpPrivateKeyFile }
     }
 
+    /** Opens WinSCP on the host of `session`; does nothing if WinSCP is not found. */
     async launchWinSCP (session: SSHSession): Promise<void> {
         const path = this.getWinSCPPath()
         if (!path) {

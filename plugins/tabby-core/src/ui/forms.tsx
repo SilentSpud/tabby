@@ -8,9 +8,11 @@ import { cn } from './solidui/utils'
 import { inputClass } from './solidui/input'
 import { MENU } from './dropdown'
 
+/** Props of `Checkbox` */
 export interface CheckboxProps {
     /** Replaces `[(ngModel)]`: pass the value and a change handler */
     checked: boolean
+    /** Runs with the new state when the user toggles it */
     onChange: (checked: boolean) => void
     disabled?: boolean
     /** Label text (the Angular component's `text` input) */
@@ -34,8 +36,10 @@ export function Checkbox (props: CheckboxProps): JSX.Element {
     />
 }
 
+/** Props of `Toggle` */
 export interface ToggleProps {
     checked: boolean
+    /** Runs with the new state when the user flips it */
     onChange: (checked: boolean) => void
     disabled?: boolean
     class?: string
@@ -64,8 +68,10 @@ export const DEFAULT_PALETTE = [
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 
+/** Props of `ColorPicker` */
 export interface ColorPickerProps {
     value: string
+    /** Runs with a lowercase hex colour; incomplete or invalid input is not reported */
     onChange: (value: string) => void
     /** Text on the swatch (e.g. the ANSI color index) */
     title?: JSX.Element

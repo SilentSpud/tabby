@@ -189,6 +189,7 @@ async fn complete_post(
     complete(state, name, params, headers, session, auth).await
 }
 
+/// Provider list, login redirect and callback under `/api/1/auth`.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/1/auth/providers", get(providers))

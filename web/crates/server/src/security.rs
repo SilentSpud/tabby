@@ -81,6 +81,7 @@ pub fn for_app_origin(settings: &Settings, headers: &HeaderMap, uri: &http::Uri)
     .any(|host| host.eq_ignore_ascii_case(app))
 }
 
+/// Adds the security headers, keeping any frame or content policy a handler already set.
 pub async fn headers(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let https = cookies::forwarded_https(req.headers());
     // The app origin is framed by another origin, which X-Frame-Options can't name; its CSP says who may
@@ -103,6 +104,7 @@ pub async fn headers(State(state): State<AppState>, req: Request, next: Next) ->
     res
 }
 
+/// CORS for the configured origins, preflights included; other origins get no CORS headers.
 pub async fn cors(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let origins = state.settings.cors_origins();
     let origin = req

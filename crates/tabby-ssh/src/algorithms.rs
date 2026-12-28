@@ -6,6 +6,7 @@ use russh::keys::Algorithm;
 use russh::{Preferred, cipher, compression, kex, mac};
 use serde::{Deserialize, Serialize};
 
+/// Algorithm names a profile may list.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportedAlgorithms {
@@ -16,6 +17,7 @@ pub struct SupportedAlgorithms {
     pub key_types: Vec<String>,
 }
 
+/// Everything this build of russh implements, not only what is enabled by default.
 pub fn supported() -> SupportedAlgorithms {
     SupportedAlgorithms {
         ciphers: cipher::ALL_CIPHERS

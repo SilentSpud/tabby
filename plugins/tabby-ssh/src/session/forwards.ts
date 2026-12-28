@@ -2,6 +2,7 @@ import { Server, Socket, createServer, createSocksServer } from '../net'
 
 import { ForwardedPortConfig, PortForwardType } from '../api'
 
+/** A {@link ForwardedPortConfig} with its local listener. */
 export class ForwardedPort implements ForwardedPortConfig {
     type: PortForwardType
     host = '127.0.0.1'
@@ -12,6 +13,7 @@ export class ForwardedPort implements ForwardedPortConfig {
 
     private listener: Server|null = null
 
+    /** Listens for a local or dynamic forward, calling `callback` for each connection to accept or reject. Throws for remote forwards. */
     async startLocalListener (callback: (accept: () => Socket, reject: () => void, sourceAddress: string|null, sourcePort: number|null, targetAddress: string, targetPort: number) => void): Promise<void> {
         if (this.type === PortForwardType.Local) {
             const listener = this.listener = createServer(s => callback(
@@ -48,6 +50,7 @@ export class ForwardedPort implements ForwardedPortConfig {
         }
     }
 
+    /** Stops accepting new connections. */
     stopLocalListener (): void {
         this.listener?.close()
     }

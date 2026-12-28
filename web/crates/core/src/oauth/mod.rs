@@ -20,6 +20,7 @@ mod redirect;
 pub use pipeline::{GithubLink, complete, github_links};
 pub use redirect::safe_next;
 
+/// A login provider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Backend {
     Github,
@@ -59,6 +60,7 @@ impl Backend {
         }
     }
 
+    /// Looks up a button provider by its URL segment; never [`Backend::ForwardAuth`].
     pub fn from_name(name: &str) -> Option<Self> {
         BACKENDS.into_iter().find(|b| b.name() == name)
     }
@@ -118,6 +120,7 @@ pub struct ProviderInfo {
     pub cls: &'static str,
 }
 
+/// The configured providers, in button order.
 pub fn providers(settings: &Settings) -> Vec<ProviderInfo> {
     BACKENDS
         .into_iter()
@@ -185,6 +188,7 @@ impl Identity {
     }
 }
 
+/// Why a provider login failed.
 #[derive(Debug, thiserror::Error)]
 pub enum LoginError {
     #[error("this provider is not configured")]
@@ -221,6 +225,7 @@ pub struct OAuth {
 }
 
 impl OAuth {
+    /// The HTTP client follows no redirects and gives up after 15 s.
     pub fn new(settings: Arc<Settings>) -> Self {
         let http = reqwest::Client::builder()
             // api.github.com refuses requests without a User-Agent
@@ -232,6 +237,7 @@ impl OAuth {
         OAuth { settings, http, rewrites: vec![], discovery: Mutex::default(), jwks: Mutex::default() }
     }
 
+    /// Sends requests for URLs starting with `from` to `to` instead, for tests against a mock provider.
     pub fn with_rewrite(mut self, from: impl Into<String>, to: impl Into<String>) -> Self {
         self.rewrites.push((from.into(), to.into()));
         self

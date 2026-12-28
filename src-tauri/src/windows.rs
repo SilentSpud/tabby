@@ -15,7 +15,9 @@ use tabby_system::ConfigState;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+/// Smallest window width, in logical pixels.
 pub const MIN_WIDTH: f64 = 400.0;
+/// Smallest window height, in logical pixels.
 pub const MIN_HEIGHT: f64 = 300.0;
 
 /// Nothing in Tabby prints, and a print of the webview is a print of the app's UI.
@@ -196,7 +198,7 @@ fn on_loaded<R: Runtime>(window: &WebviewWindow<R>) {
 
 /// `nativeTheme.themeSource` (Electron only did this on macOS). On Linux it also sets GTK's dark
 /// preference, so native context menus and dialogs follow the app's color scheme
-/// (see [`crate::platform::linux`]). Windows keeps following the system, as Electron did.
+/// (see `crate::platform::linux`). Windows keeps following the system, as Electron did.
 pub fn set_dark_mode<R: Runtime>(window: &WebviewWindow<R>, mode: &str) {
     if cfg!(any(target_os = "macos", target_os = "linux")) {
         let theme = match mode {

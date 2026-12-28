@@ -23,12 +23,16 @@ use crate::error::ApiError;
 use crate::origin::client_ip;
 use crate::session::Session;
 
+/// Route that takes the second-step code.
 pub const VERIFY_PATH: &str = "/api/1/auth/mfa/verify";
 /// Where a login owing a code is sent; the page shows the challenge while one is pending.
 pub const CHALLENGE_PAGE: &str = "/login";
+/// Answer to a wrong code.
 pub const INVALID: &str = "That code doesn't match.";
+/// Answer when the session holds no pending login.
 pub const NOTHING_PENDING: &str = "No login is waiting for a code. Log in again.";
 
+/// Where a login stands after its first step.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Step {
     LoggedIn,
@@ -157,6 +161,7 @@ async fn cancel(
     StatusCode::NO_CONTENT.into_response()
 }
 
+/// The second login step: verify a code, mail one, or cancel. All `POST`.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route(VERIFY_PATH, post(verify))

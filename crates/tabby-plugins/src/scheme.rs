@@ -16,6 +16,7 @@ use tauri::http::{Method, Request, Response, StatusCode, Uri, header};
 
 use crate::validate_package_name;
 
+/// URI scheme name to register with the webview.
 pub const SCHEME: &str = "tabby-plugin";
 
 fn decode_segment(raw: &str) -> Result<String, StatusCode> {

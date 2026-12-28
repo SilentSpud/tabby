@@ -37,6 +37,7 @@ import { ColorSchemePreview } from './components/colorSchemePreview.component'
 import { TerminalToolbar } from './components/terminalToolbar.component'
 import { SearchPanel } from './components/searchPanel.component'
 
+/** The tabby-terminal plugin: its settings tabs, built-in decorators, color schemes, commands and CLI handler. */
 export const terminalPlugin = definePlugin({
     id: 'tabby-terminal',
     imports: [corePlugin],
@@ -61,6 +62,7 @@ export const terminalPlugin = definePlugin({
         { provide: CLIHandler, useClass: TerminalCLIHandler, multi: true },
         { provide: TerminalColorSchemeProvider, useClass: DefaultColorSchemes, multi: true },
     ],
+    /** In the main window refreshes the bundled ConPTY, and with `recoverTabsConnect` starts restored terminal tabs without waiting for focus. */
     bootstrap (injector) {
         const app = injector.get(AppService)
         const config = injector.get(ConfigService)

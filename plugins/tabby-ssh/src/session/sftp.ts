@@ -9,6 +9,7 @@ const OPEN_EXCLUSIVE = 0x20
 // Smaller downloads just start over; this saves them the stat a resume compares against
 const RESUMABLE_SIZE = 1024 * 1024
 
+/** A remote directory entry. `mode` holds the POSIX permission and type bits, `size` is in bytes. */
 export interface SFTPFile {
     name: string
     fullPath: string
@@ -19,7 +20,7 @@ export interface SFTPFile {
     modified: Date
 }
 
-/** An open remote file, read in order from [[position]] */
+/** An open remote file, read in order from {@link position} */
 export class SFTPFileHandle {
     /** Where the next read starts */
     get position (): number { return this._position }
@@ -43,7 +44,7 @@ export class SFTPFileHandle {
         this.seeks++
     }
 
-    /** Up to 256 KiB, empty at end of file. `offset`: [[seek]] there first */
+    /** Up to 256 KiB, empty at end of file. `offset`: {@link seek} there first */
     async read (offset?: number): Promise<Uint8Array> {
         if (offset !== undefined) {
             this.seek(offset)
@@ -61,6 +62,7 @@ export class SFTPFileHandle {
         return chunk
     }
 
+    /** Appends at the handle's current position; rejects once closed. */
     async write (chunk: Uint8Array): Promise<void> {
         if (!this.inner) {
             throw new Error('File handle is closed')
@@ -68,6 +70,7 @@ export class SFTPFileHandle {
         await this.inner.writeAll(chunk)
     }
 
+    /** Closes the remote handle; further calls do nothing. */
     async close (): Promise<void> {
         await this.inner?.shutdown()
         this.inner = null
@@ -78,9 +81,11 @@ export class SFTPFileHandle {
 export type SFTPBackend = Pick<russh.SFTP, 'closed$'|'readDirectory'|'readlink'|'stat'|'open'|'removeDirectory'|'createDirectory'|'rename'|'removeFile'|'chmod'>
     & Partial<Pick<russh.SFTP, 'realpath'>>
 
+/** File operations on the server of an SSH connection, over SFTP or the SCP fallback. */
 export class SFTPSession {
     /** `scp`: a server without SFTP, browsed with shell commands (`SCPFallbackSession`) */
     readonly transport: 'sftp'|'scp' = 'sftp'
+    /** Emits when the underlying channel closes, then completes. */
     get closed$ (): Observable<void> { return this.closed }
     /** Paths this session created, changed or removed */
     get changed$ (): Observable<string> { return this.changed }
@@ -99,6 +104,7 @@ export class SFTPSession {
         sftp.closed$.subscribe({ next: onClosed, complete: onClosed })
     }
 
+    /** Entries of directory `p`, in server order. */
     async readdir (p: string): Promise<SFTPFile[]> {
         this.logger.debug('readdir', p)
         const entries = await this.sftp.readDirectory(p)
@@ -107,6 +113,7 @@ export class SFTPSession {
         ))
     }
 
+    /** The target of the symlink at `p`, which may be relative to its directory. */
     readlink (p: string): Promise<string> {
         this.logger.debug('readlink', p)
         return this.sftp.readlink(p)
@@ -118,6 +125,7 @@ export class SFTPSession {
         return this.sftp.realpath ? this.sftp.realpath(p) : p
     }
 
+    /** Attributes of the file at `p`. */
     async stat (p: string): Promise<SFTPFile> {
         this.logger.debug('stat', p)
         const stats = await this.sftp.stat(p)
@@ -139,16 +147,19 @@ export class SFTPSession {
         return new SFTPFileHandle(handle)
     }
 
+    /** Removes an empty directory. */
     async rmdir (p: string): Promise<void> {
         await this.sftp.removeDirectory(p)
         this.changed.next(p)
     }
 
+    /** Creates one directory. */
     async mkdir (p: string): Promise<void> {
         await this.sftp.createDirectory(p)
         this.changed.next(p)
     }
 
+    /** Moves or renames `oldPath` to `newPath`. */
     async rename (oldPath: string, newPath: string): Promise<void> {
         this.logger.debug('rename', oldPath, newPath)
         await this.sftp.rename(oldPath, newPath)
@@ -156,11 +167,13 @@ export class SFTPSession {
         this.changed.next(newPath)
     }
 
+    /** Removes a file. */
     async unlink (p: string): Promise<void> {
         await this.sftp.removeFile(p)
         this.changed.next(p)
     }
 
+    /** Sets the permissions of `p`. */
     async chmod (p: string, mode: string|number): Promise<void> {
         this.logger.debug('chmod', p, mode)
         await this.sftp.chmod(p, mode)

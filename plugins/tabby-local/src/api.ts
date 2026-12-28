@@ -1,7 +1,9 @@
 import { BaseTerminalProfile } from 'tabby-terminal'
 
+/** Family of a shell */
 export type ShellType = 'unix' | 'powershell' | 'cmd'
 
+/** A shell offered as a built-in local profile */
 export interface Shell {
     id: string
     name: string
@@ -38,10 +40,12 @@ export interface Shell {
  * Extend to add support for more shells
  */
 export abstract class ShellProvider {
+    /** Returns the shells available on this system; called whenever the list of shells is built */
     abstract provide (): Promise<Shell[]>
 }
 
 
+/** What a local PTY session is started with; the `options` of a `LocalProfile` */
 export interface SessionOptions {
     restoreFromPTYID: string | null
     command: string
@@ -65,10 +69,12 @@ export interface SessionOptions {
     fsBase: string | null
 }
 
+/** A profile of type `local` */
 export interface LocalProfile extends BaseTerminalProfile {
     options: SessionOptions
 }
 
+/** A process running inside a session */
 export interface ChildProcess {
     pid: number
     ppid: number
@@ -77,8 +83,10 @@ export interface ChildProcess {
     arguments?: string[]
 }
 
+/** Running shells as administrator. An implementer sets `isAvailable` where elevation is possible. */
 export abstract class UACService {
     isAvailable = false
 
+    /** Returns options that start the same session elevated; used for profiles with `runAsAdministrator` */
     abstract patchSessionOptionsForUAC (sessionOptions: SessionOptions): SessionOptions
 }

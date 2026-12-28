@@ -12,6 +12,7 @@ const EMPTY = new Uint8Array(0)
 export class UTF8Splitter {
     private internal: Uint8Array = EMPTY
 
+    /** Returns the data up to the last complete character, keeping the rest for the next call. */
     write (data: Uint8Array): Uint8Array {
         this.internal = this.internal.length ? concatBytes([this.internal, data]) : data
 
@@ -29,6 +30,7 @@ export class UTF8Splitter {
         return result
     }
 
+    /** Returns and clears whatever is held back. */
     flush (): Uint8Array {
         const result = this.internal
         this.internal = EMPTY

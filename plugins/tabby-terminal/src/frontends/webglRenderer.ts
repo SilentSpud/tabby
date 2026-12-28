@@ -80,7 +80,7 @@ export class WebglRenderer {
         canvas.height = 0
     }
 
-    /** Frees the renderer of a hidden tab; [[show]] recreates it */
+    /** Frees the renderer of a hidden tab; {@link show} recreates it */
     hide (): void {
         if (!this.addon) {
             return
@@ -89,7 +89,7 @@ export class WebglRenderer {
         this.releasedWhileHidden = true
     }
 
-    /** Recreates a renderer released by [[hide]] and flushes recovery deferred until the tab was shown */
+    /** Recreates a renderer released by {@link hide} and flushes recovery deferred until the tab was shown */
     show (attachActive: boolean): void {
         if (this.releasedWhileHidden) {
             // Released on purpose, not lost: this spends no recovery budget

@@ -27,6 +27,7 @@ export abstract class SettingsTabProvider {
     weight = 0
     prioritized = false
 
+    /** The component to render as the page, or `null` to hide it */
     getComponentType (): ViewComponent<any>|null {
         return null
     }

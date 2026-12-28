@@ -6,10 +6,12 @@ use std::net::IpAddr;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+/// Failures an account gets before it is locked for a while.
 pub const ACCOUNT_FREE: u32 = 5;
 /// Higher: one address may be a whole office behind NAT.
 pub const IP_FREE: u32 = 20;
 const FIRST_LOCK: Duration = Duration::from_secs(30);
+/// Longest lockout.
 pub const MAX_LOCK: Duration = Duration::from_secs(3600);
 /// A key with no failure for this long, and no lock, starts over.
 const FORGET: Duration = Duration::from_secs(3600);
@@ -29,6 +31,7 @@ struct Inner {
     ips: HashMap<IpAddr, Entry>,
 }
 
+/// Failed-login counts per account and address, in memory.
 #[derive(Default)]
 pub struct LoginLimits(Mutex<Inner>);
 
@@ -78,6 +81,7 @@ impl LoginLimits {
         a.max(i)
     }
 
+    /// Counts a failure against both, locking either that is past its free tries.
     pub fn failed(&self, account: &str, ip: IpAddr, now: Instant) {
         let mut inner = self.inner();
         prune(&mut inner.accounts, now);

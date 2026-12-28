@@ -4,7 +4,7 @@ import { PlatformService, fastHtmlBind, formatDate, infiniteScroll, useService, 
 import type { ReleaseNotesComponent } from './releaseNotesTab.component'
 import './releaseNotesTab.component.css'
 
-/** View of [[ReleaseNotesComponent]] */
+/** View of {@link ReleaseNotesComponent} */
 export function ReleaseNotesView (props: TabViewProps<ReleaseNotesComponent>): JSX.Element {
     const platform = useService(PlatformService)
     const tab = props.tab

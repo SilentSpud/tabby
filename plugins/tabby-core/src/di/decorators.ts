@@ -4,7 +4,7 @@ import { ProviderToken, Type, resolveForwardRef, stringifyToken } from './token'
 
 /**
  * Same numeric values as Angular's `InjectFlags`
- * @deprecated use [[InjectOptions]]
+ * @deprecated use {@link InjectOptions}
  */
 export enum InjectFlags {
     Default = 0,
@@ -14,6 +14,7 @@ export enum InjectFlags {
     Optional = 8,
 }
 
+/** How `inject()` and `Injector.get()` look a token up */
 export interface InjectOptions {
     optional?: boolean
     self?: boolean
@@ -80,34 +81,39 @@ function makeParamDecorator<A extends any[], I> (name: string, init: (self: any,
     return Decorator as unknown as ParamDecorator<A, I>
 }
 
+/** What `new Inject(token)` yields, for use in a `deps` entry */
 export interface Inject { token: ProviderToken }
 /** `@Inject(token)`: inject by token instead of by the parameter's type */
 export const Inject = makeParamDecorator<[token: ProviderToken], Inject>('Inject', (self, token) => {
     self.token = token
 })
 
+/** What `new Optional()` yields, for use in a `deps` entry */
 export interface Optional { readonly optional: true }
 /** `@Optional()`: inject `null` when nothing provides the token */
 export const Optional = makeParamDecorator<[], Optional>('Optional', self => {
     self.optional = true
 })
 
+/** What `new Self()` yields, for use in a `deps` entry */
 export interface Self { readonly self: true }
 /** `@Self()`: look only in the injector that creates the instance */
 export const Self = makeParamDecorator<[], Self>('Self', self => {
     self.self = true
 })
 
+/** What `new SkipSelf()` yields, for use in a `deps` entry */
 export interface SkipSelf { readonly skipSelf: true }
 /** `@SkipSelf()`: start the lookup in the parent injector */
 export const SkipSelf = makeParamDecorator<[], SkipSelf>('SkipSelf', self => {
     self.skipSelf = true
 })
 
+/** What `new Host()` yields, for use in a `deps` entry */
 export interface Host { readonly host: true }
 /**
  * `@Host()`: behaves like `@Self()`
- * @deprecated use [[Self]]
+ * @deprecated use {@link Self}
  */
 export const Host = makeParamDecorator<[], Host>('Host', self => {
     self.host = true
@@ -116,6 +122,7 @@ export const Host = makeParamDecorator<[], Host>('Host', self => {
 // ---------------------------------------------------------------------------
 // @Injectable
 
+/** Options of `@Injectable()` */
 export interface InjectableOptions {
     /**
      * `'root'` (or `'any'`): the class is created in the root injector on first
@@ -127,6 +134,7 @@ export interface InjectableOptions {
     useClass?: Type
     useExisting?: ProviderToken
     useValue?: any
+    /** Builds the instance of a `providedIn` class instead of its constructor; `deps` are its arguments */
     useFactory?: (...args: any[]) => any
 }
 

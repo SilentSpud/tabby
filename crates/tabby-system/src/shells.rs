@@ -61,10 +61,13 @@ fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 pub trait Probe {
     /// Environment variable (case-insensitive on Windows).
     fn env(&self, name: &str) -> Option<String>;
+    /// Whether anything exists at `path`.
     fn exists(&self, path: &str) -> bool;
+    /// Whether `path` is a directory.
     fn is_dir(&self, path: &str) -> bool;
     /// Names of the entries of a directory.
     fn list_dir(&self, path: &str) -> Vec<String>;
+    /// The file as UTF-8 text; `None` if it can't be read.
     fn read_to_string(&self, path: &str) -> Option<String>;
     /// Look an executable up on `PATH`.
     fn which(&self, name: &str) -> Option<String>;

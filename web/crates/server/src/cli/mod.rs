@@ -13,6 +13,7 @@ pub mod gateway;
 pub mod profiles;
 pub mod roles;
 
+/// The `tabby` command line.
 #[derive(Parser)]
 #[command(name = "tabby", version, about = "Tabby Web server and admin tool")]
 pub struct Cli {
@@ -20,6 +21,7 @@ pub struct Cli {
     pub command: Command,
 }
 
+/// The subcommands of `tabby`.
 #[derive(Subcommand)]
 pub enum Command {
     /// Run the web server (migrates first unless --no-migrate)
@@ -39,6 +41,7 @@ pub enum Command {
     Admin(admin::Command),
 }
 
+/// Runs the command; only `healthcheck` and `gateway serve` skip reading the full configuration.
 pub async fn run(cli: Cli) -> anyhow::Result<()> {
     if let Command::Healthcheck = cli.command {
         return healthcheck(Settings::port_from_process_env()?).await;

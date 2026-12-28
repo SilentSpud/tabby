@@ -13,6 +13,7 @@ use crate::error::ApiError;
 use crate::forward_auth;
 use crate::session::Session;
 
+/// Who the request comes from, and how they proved it.
 #[derive(Clone, Debug)]
 pub enum Auth {
     Anonymous,
@@ -22,6 +23,7 @@ pub enum Auth {
 }
 
 impl Auth {
+    /// The user, unless anonymous.
     pub fn user(&self) -> Option<&user::Model> {
         match self {
             Auth::Anonymous => None,
@@ -47,6 +49,7 @@ fn token(req: &Request) -> Option<String> {
     })
 }
 
+/// Resolves [`Auth`] from a sync token, the forward-auth header or the session, and puts it on the request.
 pub async fn layer(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
     let session = req.extensions().get::<Session>().cloned().unwrap_or_default();
     let forwarded = forward_auth::take(&state, &mut req);

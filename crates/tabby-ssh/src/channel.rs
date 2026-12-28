@@ -39,6 +39,7 @@ pub fn stream_options() -> StreamOptions {
     }
 }
 
+/// An activated channel registered as a stream; derefs to [`ChannelRequests`] for channel requests.
 pub struct SshChannel {
     /// Stream operations go through `ops`, channel requests through `requests`.
     requests: ChannelRequests,
@@ -141,6 +142,7 @@ impl SshChannel {
             .map_err(|_| tabby_stream::Error::closed("channel is closed"))
     }
 
+    /// Where the channel's data and events go.
     pub fn output(&self) -> &StreamOutput {
         &self.output
     }

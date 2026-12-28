@@ -25,8 +25,11 @@ pub mod search;
 
 pub use commands::{command_set, setup};
 
+/// The npm registry used unless [`PluginStore::with_registry`] names another.
 pub const DEFAULT_REGISTRY: &str = "https://registry.npmjs.org";
+/// Package name prefix of a plugin.
 pub const PLUGIN_PREFIX: &str = "tabby-";
+/// Prefix from before the Terminus to Tabby rename, still installable.
 pub const LEGACY_PLUGIN_PREFIX: &str = "terminus-";
 /// The npm keyword the plugin manager searches for. This fork's plugin API (Solid,
 /// `definePlugin()`) differs from upstream Tabby's, so its plugins use their own keyword rather
@@ -70,6 +73,7 @@ pub const HOST_PROVIDED: &[&str] = &[
     "tslib",
 ];
 
+/// Failures of the plugin commands; reaches the frontend with [`PluginError::kind`] as its code.
 #[derive(Debug, thiserror::Error)]
 pub enum PluginError {
     #[error("{0}")]
@@ -89,6 +93,7 @@ pub enum PluginError {
 }
 
 impl PluginError {
+    /// Stable error code the frontend can match on, unlike the message.
     pub fn kind(&self) -> &'static str {
         match self {
             PluginError::Io(_) => "io",
@@ -133,6 +138,7 @@ pub struct PluginInfo {
     pub info: Option<serde_json::Value>,
 }
 
+/// What an install put on disk.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallResult {
@@ -159,10 +165,12 @@ pub fn validate_package_name(name: &str) -> Result<(), PluginError> {
     Ok(())
 }
 
+/// Whether `name` is in [`PLUGIN_BLACKLIST`]; such packages are left out of listings.
 pub fn is_blacklisted(name: &str) -> bool {
     PLUGIN_BLACKLIST.contains(&name)
 }
 
+/// Whether the host provides `dep`, per [`HOST_PROVIDED`].
 pub fn is_host_provided(dep: &str) -> bool {
     HOST_PROVIDED.iter().any(|p| match p.strip_suffix('*') {
         Some(prefix) => dep.starts_with(prefix),
@@ -200,6 +208,7 @@ pub struct VersionManifest {
     pub dist: Dist,
 }
 
+/// Where to download a version and the hashes to check it against.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Dist {
     pub tarball: String,
@@ -218,10 +227,12 @@ pub struct PluginStore {
 }
 
 impl PluginStore {
+    /// A store on [`DEFAULT_REGISTRY`]. Touches no files yet.
     pub fn new(plugins_dir: impl Into<PathBuf>) -> Self {
         Self::with_registry(plugins_dir, DEFAULT_REGISTRY)
     }
 
+    /// Like [`PluginStore::new`] against another registry, with a 20 s connect timeout.
     pub fn with_registry(plugins_dir: impl Into<PathBuf>, registry: impl Into<String>) -> Self {
         let client = reqwest::Client::builder()
             .user_agent(concat!("tabby-plugins/", env!("CARGO_PKG_VERSION")))
@@ -231,18 +242,22 @@ impl PluginStore {
         Self::with_client(plugins_dir, registry, client)
     }
 
+    /// Uses the given HTTP client; a trailing `/` on `registry` is dropped.
     pub fn with_client(plugins_dir: impl Into<PathBuf>, registry: impl Into<String>, client: reqwest::Client) -> Self {
         Self { plugins_dir: plugins_dir.into(), registry: registry.into().trim_end_matches('/').to_string(), client }
     }
 
+    /// The folder holding `node_modules`.
     pub fn plugins_dir(&self) -> &Path {
         &self.plugins_dir
     }
 
+    /// Where plugin packages are installed.
     pub fn modules_dir(&self) -> PathBuf {
         self.plugins_dir.join("node_modules")
     }
 
+    /// Registry base URL, without a trailing slash.
     pub fn registry(&self) -> &str {
         &self.registry
     }
@@ -251,6 +266,8 @@ impl PluginStore {
         &self.client
     }
 
+    /// Reads the installed plugins from disk, sorted by name. Blocking; a missing folder means none,
+    /// and packages without a plugin keyword or with an unreadable `package.json` are skipped.
     pub fn list_installed(&self) -> Result<Vec<PluginInfo>, PluginError> {
         let dir = self.modules_dir();
         let entries = match std::fs::read_dir(&dir) {
@@ -295,6 +312,7 @@ impl PluginStore {
         Ok(plugins)
     }
 
+    /// Deletes an installed plugin. A symlinked dev checkout loses only the link.
     pub async fn uninstall(&self, name: &str) -> Result<(), PluginError> {
         validate_package_name(name)?;
         let path = self.modules_dir().join(name);

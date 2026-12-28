@@ -2,9 +2,11 @@ import { For, Show, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { Dropdown, PartialProfile, Profile, ProfilesService, buttonVariants, cn, useService, useTranslate } from 'tabby-core'
 
+/** Props of {@link ProfileMultiSelect}. */
 export interface ProfileMultiSelectProps {
     /** Profile IDs; empty means all profiles */
     selected: string[]
+    /** Called with the whole new list of profile IDs after each toggle. */
     onChange: (selected: string[]) => void
     /** An icon button instead of one labelled with the count */
     compact?: boolean

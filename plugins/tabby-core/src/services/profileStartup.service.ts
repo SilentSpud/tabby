@@ -16,9 +16,11 @@ export class ProfileStartupError extends Error {
     }
 }
 
-/** A start in progress, from [[ProfileStartupService.begin]] */
+/** A start in progress, from {@link ProfileStartupService.begin} */
 export interface ProfileStart {
+    /** Reports that the session started. */
     done: () => void
+    /** Reports that the start failed, which rejects anything waiting on it. */
     fail: (error: unknown) => void
 }
 
@@ -61,7 +63,7 @@ export function orderByDependencies<T> (
 
 /**
  * Tracks profiles whose sessions are starting, so that a session going through another one
- * (an SSH jump host) waits for it instead of racing it. See [[ProfileProvider.getStartupDependencies]]
+ * (an SSH jump host) waits for it instead of racing it. See {@link ProfileProvider.getStartupDependencies}
  */
 @Injectable({ providedIn: 'root' })
 export class ProfileStartupService {
@@ -142,7 +144,7 @@ export class ProfileStartupService {
 
     /**
      * Waits for a pending start of profile `id`. Resolves with whether one ended successfully, at
-     * once when none is pending; rejects with a [[ProfileStartupError]] when it fails or takes over `timeout`
+     * once when none is pending; rejects with a {@link ProfileStartupError} when it fails or takes over `timeout`
      */
     async waitFor (id: string, timeout: number): Promise<boolean> {
         if (!this.isPending(id)) {

@@ -12,7 +12,9 @@ import { AppService } from '../services/app.service'
 import { SplitContainer, SplitOrientation, findSpannerSegment, isolateSpannerSegment, moveSpanner, swapPanes } from './splitContainer'
 import { canCloseTabs, TabCloseContext, TabCloseResult } from '../tabClose'
 
+/** A side: right, top, bottom or left. */
 export type SplitDirection = 'r' | 't' | 'b' | 'l'
+/** `h` and `v` grow the focused pane horizontally or vertically; `dh` and `dv` shrink it. */
 export type ResizeDirection = 'v' | 'h' | 'dv' | 'dh'
 export { SplitContainer }
 export type { SplitOrientation }
@@ -29,6 +31,7 @@ export interface SplitSpannerInfo {
     index: number
 }
 
+/** Position and size of a pane, in percent of the split tab. */
 export interface SplitPaneGeometry {
     x: number
     y: number
@@ -57,12 +60,12 @@ export type SplitDropZoneInfo = {
 
 /**
  * Split tab is a tab that contains other tabs and allows further splitting them
- * You'll mainly encounter it inside [[AppService]].tabs
+ * You'll mainly encounter it inside {@link AppService}.tabs
  *
  * The layout logic lives here; the view (`splitTab.view.tsx`) renders the
  * spanners, drop zones and pane labels. Child tabs' host elements are
  * inserted directly into this tab's host element and positioned by
- * [[layout]], as before.
+ * {@link layout}, as before.
  */
 @Injectable()
 export class SplitTabComponent extends BaseTabComponent {
@@ -71,8 +74,8 @@ export class SplitTabComponent extends BaseTabComponent {
     static view = SplitTabView
 
     /**
-     * Bumped after every [[layout]]: views read [[_spanners]], [[_dropZones]],
-     * [[getAllTabs]] and [[getPaneGeometry]] after tracking it.
+     * Bumped after every {@link layout}: views read {@link _spanners}, {@link _dropZones},
+     * {@link getAllTabs} and {@link getPaneGeometry} after tracking it.
      * @hidden
      */
     readonly layoutVersion = new Version('split-layout')
@@ -94,7 +97,7 @@ export class SplitTabComponent extends BaseTabComponent {
     /** @hidden */
     _allFocusMode = false
 
-    /** @hidden Panes an [[_allFocusMode]] broadcast reaches and highlights; null is every pane */
+    /** @hidden Panes an {@link _allFocusMode} broadcast reaches and highlights; null is every pane */
     _broadcastPanes: BaseTabComponent[]|null = null
 
     /** The pane whose progress this tab is currently showing */
@@ -127,6 +130,7 @@ export class SplitTabComponent extends BaseTabComponent {
     private focusChanged = new Subject<BaseTabComponent>()
     private initialized = new Subject<void>()
 
+    /** Emits each pane added to this split, after it is attached. */
     get tabAdded$ (): Observable<BaseTabComponent> { return this.tabAdded }
 
     /**
@@ -134,6 +138,7 @@ export class SplitTabComponent extends BaseTabComponent {
      */
     get tabAdopted$ (): Observable<BaseTabComponent> { return this.tabAdopted }
 
+    /** Emits each pane removed from this split. */
     get tabRemoved$ (): Observable<BaseTabComponent> { return this.tabRemoved }
 
     /**
@@ -234,18 +239,22 @@ export class SplitTabComponent extends BaseTabComponent {
         return this.root.getAllTabs()
     }
 
+    /** The focused pane, or null before any pane was focused. */
     getFocusedTab (): BaseTabComponent|null {
         return this.focusedTab
     }
 
+    /** The maximized pane, or null. */
     getMaximizedTab (): BaseTabComponent|null {
         return this.maximizedTab
     }
 
+    /** Where `tab` is laid out, or null if it isn't a pane here. */
     getPaneGeometry (tab: BaseTabComponent): SplitPaneGeometry|null {
         return this.paneGeometries.get(tab) ?? null
     }
 
+    /** Focuses a pane, blurring the others and ending another pane's maximized state. */
     focus (tab: BaseTabComponent): void {
         this.focusedTab = tab
         for (const x of this.getAllTabs()) {
@@ -267,10 +276,12 @@ export class SplitTabComponent extends BaseTabComponent {
         return this.getAllTabs().filter(t => this.broadcastMarks.has(t))
     }
 
+    /** Whether the pane is marked to receive pane broadcasts. */
     isMarkedForBroadcast (tab: BaseTabComponent): boolean {
         return this.broadcastMarks.has(tab)
     }
 
+    /** Marks or unmarks a pane for broadcasts. */
     toggleBroadcastMark (tab: BaseTabComponent): void {
         if (!this.broadcastMarks.delete(tab)) {
             this.broadcastMarks.add(tab)
@@ -278,6 +289,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.layout()
     }
 
+    /** Removes every broadcast mark, so broadcasts reach all panes again. */
     clearBroadcastMarks (): void {
         this.broadcastMarks.clear()
         this.layout()
@@ -313,7 +325,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.layoutVersion.bump()
     }
 
-    /** Swaps the pane picked with [[startPaneSwap]] with `tab` */
+    /** Swaps the pane picked with {@link startPaneSwap} with `tab` */
     finishPaneSwap (tab: BaseTabComponent): void {
         const source = this.swapSource
         this.cancelPaneSwap()
@@ -322,6 +334,7 @@ export class SplitTabComponent extends BaseTabComponent {
         }
     }
 
+    /** Abandons a swap started with {@link startPaneSwap}. */
     cancelPaneSwap (): void {
         if (this.cancelSwapOnEscape) {
             window.removeEventListener('keydown', this.cancelSwapOnEscape, true)
@@ -333,13 +346,14 @@ export class SplitTabComponent extends BaseTabComponent {
         }
     }
 
+    /** Enlarges one pane over the others; null restores the layout. */
     maximize (tab: BaseTabComponent|null): void {
         this.maximizedTab = tab
         this.layout()
     }
 
     /**
-     * Focuses the first available tab inside the given [[SplitContainer]]
+     * Focuses the first available tab inside the given {@link SplitContainer}
      */
     focusAnyIn (parent?: BaseTabComponent | SplitContainer): void {
         if (!parent) {
@@ -352,6 +366,7 @@ export class SplitTabComponent extends BaseTabComponent {
         }
     }
 
+    /** Same as {@link add} for a single tab. */
     addTab (tab: BaseTabComponent, relative: BaseTabComponent|null, side: SplitDirection): Promise<void> {
         return this.add(tab, relative, side)
     }
@@ -435,6 +450,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.root.normalize()
     }
 
+    /** Detaches a pane without destroying it; the split destroys itself once empty. */
     removeTab (tab: BaseTabComponent): void {
         const parent = this.getParentOf(tab)
         if (!parent) {
@@ -497,6 +513,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.recoveryStateChangedHint.next()
     }
 
+    /** Puts `newTab` in the place of `tab`, which is detached but not destroyed. */
     replaceTab (tab: BaseTabComponent, newTab: BaseTabComponent): void {
         const parent = this.getParentOf(tab)
         if (!parent) {
@@ -592,6 +609,7 @@ export class SplitTabComponent extends BaseTabComponent {
         return element.getBoundingClientRect()
     }
 
+    /** The closest pane entirely on that side of `from`, or `from` itself if there is none. */
     getNearestPaneInDirection (from: BaseTabComponent, direction: SplitDirection): BaseTabComponent {
         const rect = this.getPaneRect(from)
 
@@ -635,6 +653,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.focus(this.getNearestPaneInDirection(this.focusedTab, dir))
     }
 
+    /** Moves focus `delta` panes forward in layout order, wrapping around. */
     navigateLinear (delta: number): void {
         if (!this.focusedTab) {
             return
@@ -646,6 +665,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.focus(target)
     }
 
+    /** Focuses the pane at this zero-based position in layout order, if there is one. */
     navigateSpecific (target: number): void {
         const all = this.getAllTabs()
         if (target >= all.length) {
@@ -655,6 +675,7 @@ export class SplitTabComponent extends BaseTabComponent {
         this.focus(all[target])
     }
 
+    /** Duplicates `tab` into a new pane on the given side; null if it can't be duplicated. */
     async splitTab (tab: BaseTabComponent, dir: SplitDirection): Promise<BaseTabComponent|null> {
         const newTab = await this.tabsService.duplicate(tab)
         if (newTab) {
@@ -792,6 +813,7 @@ export class SplitTabComponent extends BaseTabComponent {
         super.destroy()
     }
 
+    /** Recomputes pane, spanner and drop zone positions from the tree. Call after changing ratios or children directly. */
     layout (): void {
         this.root.normalize()
         this._spanners = []
@@ -831,6 +853,7 @@ export class SplitTabComponent extends BaseTabComponent {
         }
     }
 
+    /** Makes the panes of every container the same size; call {@link layout} afterwards to apply it. */
     equalize (): void {
         this.root.normalize()
         this.root.equalize()

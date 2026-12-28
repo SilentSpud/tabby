@@ -74,6 +74,7 @@ pub enum ClientEvent {
     ForwardError { forward_id: u32, message: String },
 }
 
+/// One message on the `onEvent` channel of a connection.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientEventEnvelope {
@@ -82,6 +83,7 @@ pub struct ClientEventEnvelope {
     pub event: ClientEvent,
 }
 
+/// Events of an SFTP session's channel.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "event", rename_all = "camelCase")]
 pub enum SftpEvent {
@@ -365,12 +367,15 @@ impl SshManager {
         }
     }
 
+    /// The registry activated channels are added to.
     pub fn streams(&self) -> &StreamRegistry {
         &self.inner.streams
     }
 
     // ---- keys -------------------------------------------------------------
 
+    /// Parses a private key and holds it under a new id until [`SshManager::key_free`].
+    /// Blocking: a passphrase-protected key runs its KDF here.
     pub fn key_parse(&self, data: &str, passphrase: Option<&str>) -> Result<ParsedKey> {
         let key = keys::parse_private_key(data, passphrase)?;
         let key_id = self.inner.id();
@@ -379,6 +384,7 @@ impl SshManager {
         Ok(parsed)
     }
 
+    /// Forgets a parsed key; unknown ids are ignored.
     pub fn key_free(&self, key_id: u32) {
         self.inner.keys.lock().unwrap().remove(&key_id);
     }
@@ -485,6 +491,7 @@ impl SshManager {
         !client.shared.disconnected.load(Ordering::SeqCst)
     }
 
+    /// Closes a connection; one that is already gone is not an error.
     pub async fn disconnect(&self, client_id: u32) -> Result<()> {
         let Ok(client) = self.inner.client(client_id) else {
             return Ok(());
@@ -523,11 +530,13 @@ impl SshManager {
 
     // ---- authentication ---------------------------------------------------
 
+    /// Tries the `none` method, which also tells what the server offers.
     pub async fn auth_none(&self, client_id: u32, username: &str) -> Result<AuthResultInfo> {
         let c = self.inner.client(client_id)?;
         session::auth_none(&mut *c.handle.write().await, username).await
     }
 
+    /// Password authentication.
     pub async fn auth_password(
         &self,
         client_id: u32,
@@ -538,6 +547,7 @@ impl SshManager {
         session::auth_password(&mut *c.handle.write().await, username, password).await
     }
 
+    /// Authenticates with a parsed key; without `hash_algorithm` RSA keys use the best hash the server offers.
     pub async fn auth_publickey(
         &self,
         client_id: u32,
@@ -618,6 +628,7 @@ impl SshManager {
         last
     }
 
+    /// Begins keyboard-interactive authentication; the result may carry prompts to answer.
     pub async fn auth_keyboard_interactive_start(
         &self,
         client_id: u32,
@@ -627,6 +638,7 @@ impl SshManager {
         session::auth_keyboard_interactive_start(&mut *c.handle.write().await, username).await
     }
 
+    /// Sends the answers to the last prompts, in order.
     pub async fn auth_keyboard_interactive_respond(
         &self,
         client_id: u32,
@@ -671,6 +683,7 @@ impl SshManager {
         Ok(if bound == 0 { port } else { bound })
     }
 
+    /// Stops a remote forward.
     pub async fn cancel_tcpip_forward(&self, client_id: u32, address: &str, port: u32) -> Result<()> {
         let c = self.inner.client(client_id)?;
         Ok(c.handle
@@ -720,6 +733,7 @@ impl SshManager {
         }
     }
 
+    /// The activated channel behind a stream id.
     pub fn channel(&self, id: u32) -> Result<Arc<SshChannel>> {
         self.inner.channel(id)
     }
@@ -776,6 +790,7 @@ impl SshManager {
         Ok(ForwardStarted { forward_id, port })
     }
 
+    /// Stops a local listener; unknown ids are ignored.
     pub fn forward_stop(&self, forward_id: u32) {
         if let Some(f) = self.inner.forwards.lock().unwrap().remove(&forward_id) {
             f.cancel.cancel();
@@ -823,6 +838,7 @@ impl SshManager {
         Ok(id)
     }
 
+    /// Closes the SFTP session and forgets its open files.
     pub async fn sftp_close(&self, sftp_id: u32) -> Result<()> {
         let entry = self.inner.sftp.lock().unwrap().remove(&sftp_id);
         self.inner
@@ -836,46 +852,57 @@ impl SshManager {
         Ok(())
     }
 
+    /// Lists a remote directory (see [`sftp::read_dir`]).
     pub async fn sftp_read_dir(&self, sftp_id: u32, path: &str) -> Result<Vec<SftpDirEntry>> {
         sftp::read_dir(&*self.inner.sftp(sftp_id)?, path).await
     }
 
+    /// Remote metadata, following symlinks.
     pub async fn sftp_stat(&self, sftp_id: u32, path: &str) -> Result<SftpMetadata> {
         sftp::stat(&*self.inner.sftp(sftp_id)?, path).await
     }
 
+    /// Remote metadata of the link itself.
     pub async fn sftp_lstat(&self, sftp_id: u32, path: &str) -> Result<SftpMetadata> {
         sftp::lstat(&*self.inner.sftp(sftp_id)?, path).await
     }
 
+    /// Creates one remote directory.
     pub async fn sftp_mkdir(&self, sftp_id: u32, path: &str) -> Result<()> {
         Ok(self.inner.sftp(sftp_id)?.create_dir(path).await?)
     }
 
+    /// Removes an empty remote directory.
     pub async fn sftp_rmdir(&self, sftp_id: u32, path: &str) -> Result<()> {
         Ok(self.inner.sftp(sftp_id)?.remove_dir(path).await?)
     }
 
+    /// Removes a remote file or symlink.
     pub async fn sftp_unlink(&self, sftp_id: u32, path: &str) -> Result<()> {
         Ok(self.inner.sftp(sftp_id)?.remove_file(path).await?)
     }
 
+    /// Renames or moves a remote path.
     pub async fn sftp_rename(&self, sftp_id: u32, src: &str, dst: &str) -> Result<()> {
         Ok(self.inner.sftp(sftp_id)?.rename(src, dst).await?)
     }
 
+    /// Sets remote permission bits.
     pub async fn sftp_chmod(&self, sftp_id: u32, path: &str, mode: u32) -> Result<()> {
         sftp::chmod(&*self.inner.sftp(sftp_id)?, path, mode).await
     }
 
+    /// The target of a remote symlink.
     pub async fn sftp_readlink(&self, sftp_id: u32, path: &str) -> Result<String> {
         Ok(self.inner.sftp(sftp_id)?.read_link(path).await?)
     }
 
+    /// Creates a remote symlink.
     pub async fn sftp_symlink(&self, sftp_id: u32, target: &str, link_path: &str) -> Result<()> {
         sftp::symlink(&*self.inner.sftp(sftp_id)?, target, link_path).await
     }
 
+    /// The server's canonical form of a path.
     pub async fn sftp_realpath(&self, sftp_id: u32, path: &str) -> Result<String> {
         Ok(self.inner.sftp(sftp_id)?.canonicalize(path).await?)
     }
@@ -913,6 +940,7 @@ impl SshManager {
         sftp::read(f, len.clamp(1, sftp::MAX_READ_LEN), offset).await
     }
 
+    /// Writes at the open file's current position.
     pub async fn sftp_file_write(&self, file_id: u32, data: &[u8]) -> Result<()> {
         let slot = self.inner.file(file_id)?;
         let mut f = slot.lock().await;
@@ -920,6 +948,7 @@ impl SshManager {
         sftp::write_all(f, data).await
     }
 
+    /// Flushes an open file; a no-op for one that is being closed.
     pub async fn sftp_file_flush(&self, file_id: u32) -> Result<()> {
         use tokio::io::AsyncWriteExt;
         let slot = self.inner.file(file_id)?;

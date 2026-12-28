@@ -34,7 +34,9 @@ pub use users::{
     get_user, list_configs, list_social, list_users, regenerate_token, reset_mfa, unlink_social, update_user,
 };
 
+/// Page size when a caller gives none.
 pub const DEFAULT_PER_PAGE: u64 = 50;
+/// Larger page sizes are clamped to this.
 pub const MAX_PER_PAGE: u64 = 500;
 
 /// 1-based page number and size, clamped to sane bounds.
@@ -45,18 +47,22 @@ pub struct PageRequest {
 }
 
 impl PageRequest {
+    /// Clamps `page` to at least 1 and `per_page` to 1..=[`MAX_PER_PAGE`].
     pub fn new(page: u64, per_page: u64) -> Self {
         PageRequest { page: page.max(1), per_page: per_page.clamp(1, MAX_PER_PAGE) }
     }
 
+    /// 1-based.
     pub fn page(&self) -> u64 {
         self.page
     }
 
+    /// Items per page.
     pub fn per_page(&self) -> u64 {
         self.per_page
     }
 
+    /// Items before this page.
     pub fn offset(&self) -> u64 {
         (self.page - 1) * self.per_page
     }
@@ -68,19 +74,23 @@ impl Default for PageRequest {
     }
 }
 
+/// One page of a listing.
 #[derive(Clone, Debug, Serialize)]
 pub struct Page<T> {
     pub items: Vec<T>,
+    /// Items across all pages.
     pub total: u64,
     pub page: u64,
     pub per_page: u64,
 }
 
 impl<T> Page<T> {
+    /// `total` counts the items across all pages, not `items`.
     pub fn new(items: Vec<T>, total: u64, req: PageRequest) -> Self {
         Page { items, total, page: req.page, per_page: req.per_page }
     }
 
+    /// At least 1, even with no items.
     pub fn pages(&self) -> u64 {
         self.total.div_ceil(self.per_page).max(1)
     }

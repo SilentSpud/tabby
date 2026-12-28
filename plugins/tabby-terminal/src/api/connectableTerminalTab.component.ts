@@ -141,11 +141,13 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         return response === 0 && 'confirmed'
     }
 
+    /** Ends the session at the user's request: the tab stays open and neither reconnects nor closes by itself. */
     async disconnect (): Promise<void> {
         this.isDisconnectedByHand = true
         await this.session?.destroy()
     }
 
+    /** Destroys any current session, reloads the profile's settings and runs {@link initializeSession} again. */
     async reconnect (): Promise<void> {
         this.session?.destroy()
         this.frontend?.resetTerminalModes()

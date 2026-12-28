@@ -68,7 +68,7 @@ export class MemoryUpload extends FileUpload {
     }
 }
 
-/** UTF-8 text, or an [[SFTPEditError]] for NUL bytes and invalid UTF-8 */
+/** UTF-8 text, or an {@link SFTPEditError} for NUL bytes and invalid UTF-8 */
 export function decodeText (name: string, bytes: Uint8Array): string {
     if (bytes.includes(0)) {
         throw new SFTPEditError('binary', `${name} is a binary file`)

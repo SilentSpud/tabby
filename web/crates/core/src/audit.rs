@@ -12,25 +12,30 @@ use crate::CoreResult;
 use crate::entities::user;
 use crate::util;
 
+/// The `tabby_admin_audit` table.
 pub mod entity {
     use chrono::{DateTime, Utc};
     use sea_orm::entity::prelude::*;
 
+    /// One audit row.
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
     #[sea_orm(table_name = "tabby_admin_audit")]
     pub struct Model {
         #[sea_orm(primary_key)]
         pub id: i64,
         pub at: DateTime<Utc>,
+        /// `None` for the CLI.
         pub actor_id: Option<i64>,
         pub actor_kind: String,
         pub action: String,
         pub target_type: String,
         pub target_id: Option<String>,
+        /// JSON.
         #[sea_orm(column_type = "Text")]
         pub detail: String,
     }
 
+    /// None: rows outlive the users they name.
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
     pub enum Relation {}
 
@@ -39,6 +44,7 @@ pub mod entity {
 
 pub use entity::Entity as AuditLog;
 
+/// Where an admin action came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ActorKind {
@@ -47,6 +53,7 @@ pub enum ActorKind {
 }
 
 impl ActorKind {
+    /// The value stored in `actor_kind`.
     pub fn as_str(self) -> &'static str {
         match self {
             ActorKind::Web => "web",
@@ -77,6 +84,7 @@ impl Actor {
         Ok(Actor { id: Some(user.id), kind: ActorKind::Web, is_superuser: user.is_superuser })
     }
 
+    /// [`CoreError::Forbidden`](crate::CoreError::Forbidden) unless the actor is a superuser.
     pub fn require_superuser(&self) -> CoreResult<()> {
         if self.is_superuser { Ok(()) } else { Err(crate::CoreError::Forbidden) }
     }
@@ -106,6 +114,7 @@ pub async fn record<C: ConnectionTrait>(
     Ok(())
 }
 
+/// Narrows a listing; unset fields match everything.
 #[derive(Clone, Debug, Default)]
 pub struct AuditFilter {
     pub actor_id: Option<i64>,
@@ -117,6 +126,7 @@ pub struct AuditFilter {
     pub since: Option<DateTime<Utc>>,
 }
 
+/// An audit row with its actor resolved.
 #[derive(Clone, Debug, Serialize)]
 pub struct AuditEntry {
     pub id: i64,

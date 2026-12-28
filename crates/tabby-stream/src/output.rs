@@ -169,10 +169,12 @@ impl StreamOutput {
         Self { shared }
     }
 
+    /// The stream id the frontend addresses.
     pub fn id(&self) -> u32 {
         self.shared.id
     }
 
+    /// The credit counter `stream_ack` feeds.
     pub fn flow(&self) -> &FlowControl {
         &self.shared.flow
     }
@@ -183,6 +185,7 @@ impl StreamOutput {
         self.shared.max_chunk.store(max_chunk.max(1), Ordering::Relaxed);
     }
 
+    /// Current cap on one data message, in bytes.
     pub fn max_chunk(&self) -> usize {
         self.shared.max_chunk.load(Ordering::Relaxed)
     }

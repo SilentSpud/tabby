@@ -1,3 +1,5 @@
+//! The error type the services return.
+
 use std::collections::BTreeMap;
 
 /// Errors the services return; the server maps each to DRF's response shape.
@@ -25,9 +27,11 @@ pub enum CoreError {
 }
 
 impl CoreError {
+    /// [`CoreError::Invalid`] with one message about one field.
     pub fn field(field: &str, message: impl Into<String>) -> Self {
         CoreError::Invalid(BTreeMap::from([(field.to_owned(), vec![message.into()])]))
     }
 }
 
+/// Result of a service call.
 pub type CoreResult<T> = Result<T, CoreError>;

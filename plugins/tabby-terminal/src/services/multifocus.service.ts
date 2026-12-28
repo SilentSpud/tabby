@@ -2,6 +2,7 @@ import { Injectable, SplitTabComponent, TranslateService, AppService } from 'tab
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { Subscription } from 'rxjs'
 
+/** Broadcast mode: input typed into one terminal, the source, also goes to the other targets. */
 @Injectable({ providedIn: 'root' })
 export class MultifocusService {
     private currentTab: BaseTerminalTabComponent<any>|null = null
@@ -19,6 +20,7 @@ export class MultifocusService {
         document.body.appendChild(this.warningElement)
     }
 
+    /** Starts broadcasting from `currentTab` to it and `tabs`. Does nothing while a broadcast is running. */
     start (currentTab: BaseTerminalTabComponent<any>, tabs: BaseTerminalTabComponent<any>[]): void {
         if (this.currentTab) {
             return
@@ -72,6 +74,7 @@ export class MultifocusService {
         this.inputTargets = []
     }
 
+    /** Broadcasts from the focused terminal to every terminal in every tab. */
     focusAllTabs (): void {
         let currentTab = this.app.activeTab
         if (currentTab && currentTab instanceof SplitTabComponent) {
@@ -98,6 +101,7 @@ export class MultifocusService {
         document.querySelector('app-root')!['style'].border = '5px solid red'
     }
 
+    /** Broadcasts within the active split tab: to the marked panes, or to all terminal panes when none are marked. */
     focusAllPanes (): void {
         const currentTab = this.app.activeTab
         if (!currentTab || !(currentTab instanceof SplitTabComponent)) {

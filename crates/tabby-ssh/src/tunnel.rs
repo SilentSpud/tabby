@@ -11,6 +11,7 @@ use crate::error::{Error, Result};
 pub trait Duplex: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> Duplex for T {}
 
+/// A transport of any kind.
 pub type BoxedDuplex = Box<dyn Duplex>;
 
 /// Mirrors the `SshTransport.new*` factories of the npm API.

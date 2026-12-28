@@ -22,6 +22,7 @@ export type TabView<T = any> = Component<TabViewProps<T>>
  */
 export interface TabHostView {
     readonly element: HTMLElement
+    /** Unmounts the view and removes the host element. */
     dispose (): void
 }
 

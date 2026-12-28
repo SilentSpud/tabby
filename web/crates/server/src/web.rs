@@ -26,6 +26,7 @@ pub struct WebAssets {
 }
 
 impl WebAssets {
+    /// Reads the Tabby app under `root/tabby-app`; a missing build is only warned about.
     pub fn load(root: &FsPath) -> Self {
         let app_dir = root.join("tabby-app");
         let terminal = std::fs::read_to_string(app_dir.join("index.html"));
@@ -48,6 +49,7 @@ pub fn found(location: &str) -> Response {
     }
 }
 
+/// The 404 page.
 pub fn not_found() -> Response {
     (StatusCode::NOT_FOUND, [(header::CONTENT_TYPE, "text/html")], NOT_FOUND).into_response()
 }
@@ -73,6 +75,7 @@ async fn go(Path(key): Path<String>) -> Response {
     }
 }
 
+/// `GET /go/{key}`: redirects to the hardlink of that name.
 pub fn routes() -> Router<AppState> {
     Router::new().route("/go/{key}", get(go))
 }

@@ -17,6 +17,7 @@ import { EnvironmentEditor } from './components/environmentEditor.component'
 import { CommandLineEditor } from './components/commandLineEditor.component'
 import { LocalProfileSettings } from './components/localProfileSettings.component'
 
+/** The local terminal plugin: local shell profiles, tabs and command line handlers */
 export const localPlugin = definePlugin({
     id: 'tabby-local',
     imports: [corePlugin, terminalPlugin],

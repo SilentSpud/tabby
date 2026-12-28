@@ -13,7 +13,9 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Runtime, State, WebviewWindow};
 
+/// Event telling a window that tokens are waiting for it.
 pub const TRANSFER_EVENT: &str = "tab-transfer";
+/// Event telling the source window how a transfer ended.
 pub const RESULT_EVENT: &str = "tab-transfer-result";
 
 struct Pending {
@@ -89,6 +91,7 @@ impl TabTransfers {
     }
 }
 
+/// A token handed to the target window.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct IncomingTransfer {
@@ -97,6 +100,7 @@ pub struct IncomingTransfer {
     pub token: Value,
 }
 
+/// A window a tab can be moved to.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowInfo {

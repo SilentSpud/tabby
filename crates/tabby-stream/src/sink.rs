@@ -30,6 +30,7 @@ impl PartialEq for StreamEvent {
 }
 
 impl StreamEvent {
+    /// An event of any kind; the pump fills in `position`.
     pub fn new(event: impl Into<String>, data: Option<Value>) -> Self {
         Self {
             event: event.into(),
@@ -56,6 +57,7 @@ impl StreamEvent {
         Self::new("exit", Some(Value::Object(data)))
     }
 
+    /// `{event:"error", data:{message}}`.
     pub fn error(message: impl Into<String>) -> Self {
         Self::new(
             "error",
@@ -68,6 +70,7 @@ impl StreamEvent {
         Self::new("closed", None)
     }
 
+    /// Whether this is the final `closed` event.
     pub fn is_closed(&self) -> bool {
         self.event == "closed"
     }
@@ -91,10 +94,12 @@ pub struct ChannelSink {
 }
 
 impl ChannelSink {
+    /// Wraps the two channels the frontend passed to a command.
     pub fn new(on_data: Channel<InvokeResponseBody>, on_event: Channel<StreamEvent>) -> Self {
         Self { on_data, on_event }
     }
 
+    /// As a trait object, the form the registry takes.
     pub fn boxed(self) -> Arc<dyn StreamSink> {
         Arc::new(self)
     }
@@ -138,6 +143,7 @@ struct MemorySinkInner {
 }
 
 impl MemorySink {
+    /// An empty sink.
     pub fn new() -> Self {
         Self::default()
     }
@@ -152,6 +158,7 @@ impl MemorySink {
         self.inner.lock().chunks.concat()
     }
 
+    /// All events received so far.
     pub fn events(&self) -> Vec<StreamEvent> {
         self.inner.lock().events.clone()
     }

@@ -24,10 +24,12 @@ export class SecondaryVerificationService {
         private translate: TranslateService,
     ) { }
 
+    /** The configured rules, in the order they are tried. */
     get rules (): SecondaryVerificationRule[] {
         return this.config.store.secondaryVerification?.rules ?? []
     }
 
+    /** Stores the rules in the config and saves it. */
     async setRules (rules: SecondaryVerificationRule[]): Promise<void> {
         this.config.store.secondaryVerification.rules = rules
         await this.config.save()
@@ -83,6 +85,7 @@ export class SecondaryVerificationService {
         return { value: await totp(secret), refresh: () => totp(secret) }
     }
 
+    /** The rule's name, or a translated fallback for an unnamed one. */
     displayName (rule: SecondaryVerificationRule): string {
         if (rule.name) {
             return rule.name
@@ -92,6 +95,7 @@ export class SecondaryVerificationService {
             : this.translate.instant('Unnamed rule')
     }
 
+    /** A translated description of where the answer comes from, without revealing it. */
     describeAnswer (rule: SecondaryVerificationRule): string {
         if (rule.answer.kind === 'connection-otp') {
             return this.translate.instant('The authenticator secret saved for the connection')

@@ -37,6 +37,7 @@ export const packagesWithDocs = [
     ['terminal', 'tabby-terminal'],
     ['local', 'tabby-local'],
     ['settings', 'tabby-settings'],
+    ['ssh', 'tabby-ssh'],
     ['linkifier', 'tabby-linkifier'],
 ]
 

@@ -5,6 +5,7 @@ import type { NewTabParameters } from '../services/tabs.service'
 import type { FullyDefined } from '../services/config.service'
 import type { QuickConnectTarget } from '../services/quickConnectTarget'
 
+/** A saved connection or shell configuration; `type` names the {@link ProfileProvider} that opens it. */
 export interface Profile {
     id: string
     type: string
@@ -16,7 +17,7 @@ export interface Profile {
     color: string | null
     disableDynamicTitle: boolean
     behaviorOnSessionEnd: 'auto'|'keep'|'reconnect'|'close'
-    /** Open again when Tabby starts if it was open when Tabby closed ([[ProfileReconnectService]]) */
+    /** Open again when Tabby starts if it was open when Tabby closed ({@link ProfileReconnectService}) */
     reconnectOnStart: boolean
 
     weight: number
@@ -26,10 +27,12 @@ export interface Profile {
     isQuickConnect: boolean
 }
 
+/** A profile of a connection to something, as opposed to a local shell. */
 export interface ConnectableProfile extends Profile {
     clearServiceMessagesOnConnect: boolean
 }
 
+/** A profile as stored: only `type` and `name` are required, and unset settings fall back to defaults. */
 export type PartialProfile<T extends Profile> = Omit<Omit<Omit<{
     [K in keyof T]?: T[K]
 }, 'options'>, 'type'>, 'name'> & {
@@ -40,6 +43,7 @@ export type PartialProfile<T extends Profile> = Omit<Omit<Omit<{
     }
 }
 
+/** A folder of profiles. `defaults` holds settings its profiles inherit. */
 export interface ProfileGroup {
     id: string
     parentGroupId?: string
@@ -51,6 +55,7 @@ export interface ProfileGroup {
     editable: boolean
 }
 
+/** A group as stored: only `id` and `name` are required. */
 export type PartialProfileGroup<T extends ProfileGroup> = Omit<Omit<{
     [K in keyof T]?: T[K]
 }, 'id'>, 'name'> & {
@@ -60,11 +65,12 @@ export type PartialProfileGroup<T extends ProfileGroup> = Omit<Omit<{
 
 /**
  * Props of a profile editor's provider-specific part
- * ([[ProfileProvider.settingsComponent]]). The editor owns the profile as a
+ * ({@link ProfileProvider.settingsComponent}). The editor owns the profile as a
  * Solid store: read `profile`, write through `update`.
  */
 export interface ProfileSettingsProps<P extends Profile> {
     profile: FullyDefined<P>
+    /** Applies `fn` to the profile store. */
     update: (fn: (draft: FullyDefined<P>) => void) => void
     /**
      * Registers a hook that runs right before the editor saves the profile
@@ -75,12 +81,14 @@ export interface ProfileSettingsProps<P extends Profile> {
     markChanged: () => void
 }
 
-/** @deprecated Angular-era instance shape; settings components are Solid components taking [[ProfileSettingsProps]] */
+/** @deprecated Angular-era instance shape; settings components are Solid components taking {@link ProfileSettingsProps} */
 export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileProvider<P>> {
     profile: FullyDefined<P>
+    /** Runs before the profile is saved. */
     save?: () => void
 }
 
+/** A profile type, registered as a multi provider. `id` is the value of `Profile.type` it handles. */
 export abstract class ProfileProvider<P extends Profile> {
     id: string
     name: string
@@ -90,8 +98,10 @@ export abstract class ProfileProvider<P extends Profile> {
     settingsComponent?: Component<ProfileSettingsProps<P>>
     configDefaults: Pick<Profile, 'options'>
 
+    /** Return the profiles this type offers without the user creating them, including templates for new ones. */
     abstract getBuiltinProfiles (): Promise<PartialProfile<P>[]>
 
+    /** Return the tab to open for `profile`. Called each time the profile is launched in a tab. */
     abstract getNewTabParameters (profile: P): Promise<NewTabParameters<BaseTabComponent>>
 
     /** Starts a profile that opens no tab, such as an SSH connection kept only for its tunnels; true when it did */
@@ -101,7 +111,7 @@ export abstract class ProfileProvider<P extends Profile> {
 
     /**
      * Ids of the profiles running without a tab right now. Call
-     * [[ProfileReconnectService.notifyRunningChanged]] when they change.
+     * {@link ProfileReconnectService.notifyRunningChanged} when they change.
      */
     getRunningProfileIds (): string[] {
         return []
@@ -109,45 +119,52 @@ export abstract class ProfileProvider<P extends Profile> {
 
     /**
      * Ids of the profiles this one connects through, such as an SSH jump host. Its sessions wait
-     * for theirs when they start at the same time ([[ProfileStartupService]])
+     * for theirs when they start at the same time ({@link ProfileStartupService})
      */
     getStartupDependencies (profile: P): string[] {
         return []
     }
 
+    /** A default name derived from the profile's settings, such as its host; null if there is none. */
     getSuggestedName (profile: PartialProfile<P>): string|null {
         return null
     }
 
+    /** One line saying what the profile connects to or runs, shown next to its name in lists. */
     abstract getDescription (profile: PartialProfile<P>): string
 
+    /** Called when a profile is deleted, to clean up what is kept outside the config, such as stored secrets. */
     deleteProfile (profile: P): void { }
 }
 
 /**
  * Profiles that come from neither the config nor a plugin, such as those a Tabby Web administrator shares.
- * Read-only, in a folder of their own; their `type` names the [[ProfileProvider]] that opens them.
+ * Read-only, in a folder of their own; their `type` names the {@link ProfileProvider} that opens them.
  */
 export abstract class SharedProfileSource {
     /** New objects on every call: the lists write to them. A rejection leaves the other profiles listed */
     abstract getSharedProfiles (): Promise<PartialProfile<Profile>[]>
 }
 
+/** Base of providers whose profiles are connections. */
 export abstract class ConnectableProfileProvider<P extends ConnectableProfile> extends ProfileProvider<P> {}
 
+/** A provider that can also connect from a typed string such as `user@host:port`, without a saved profile. */
 export abstract class QuickConnectProfileProvider<P extends ConnectableProfile> extends ConnectableProfileProvider<P> {
     /**
      * URL schemes (`ws`, `wss`) whose quick connect queries go to this provider, whichever
-     * provider the query was typed for. See [[ProfilesService.routeQuickConnect]]
+     * provider the query was typed for. See {@link ProfilesService.routeQuickConnect}
      */
     quickConnectSchemes: string[] = []
 
+    /** Parse a typed query into an unsaved profile, or return null if it can't be understood. */
     abstract quickConnect (query: string): PartialProfile<P>|null
 
+    /** The query that would reproduce `profile`, or null if it can't be written as one. */
     abstract intoQuickConnectString (profile: P): string|null
 
     /**
-     * Points a copy of a quick connect profile ([[Profile.isQuickConnect]]) at `target`.
+     * Points a copy of a quick connect profile ({@link Profile.isQuickConnect}) at `target`.
      * The port and user are only replaced when the target names them.
      */
     applyQuickConnectTarget (profile: PartialProfile<P>, target: QuickConnectTarget): PartialProfile<P> {

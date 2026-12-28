@@ -104,6 +104,7 @@ impl PtyStream {
         self.conpty
     }
 
+    /// Whether the process has exited.
     pub fn has_exited(&self) -> bool {
         self.exited.load(Ordering::SeqCst)
     }

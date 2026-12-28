@@ -28,10 +28,12 @@ export class Version {
         this.write = write
     }
 
+    /** Makes the current Solid computation re-run after the next {@link bump}. */
     track (): void {
         this.read()
     }
 
+    /** Signals that the state behind this version changed. */
     bump (): void {
         this.value++
         this.write(this.value)
@@ -44,6 +46,7 @@ export class Version {
  * of components and for deprecated service fields.
  */
 export class EventEmitter<T = void> extends Subject<T> {
+    /** Same as `next`. */
     emit (value: T): void {
         this.next(value)
     }

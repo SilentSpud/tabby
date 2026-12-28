@@ -3,14 +3,17 @@ import { ToggleGroup as KToggleGroup } from '@kobalte/core/toggle-group'
 import type { JSX } from '@solidjs/web'
 import { cn } from './utils'
 
+/** A segment of a `ToggleGroup` */
 export interface ToggleGroupOption<T> {
     value: T
     label: JSX.Element
 }
 
+/** Props of `ToggleGroup` */
 export interface ToggleGroupProps<T> {
     value: T
     options: readonly ToggleGroupOption<T>[]
+    /** Runs with the picked value */
     onChange: (value: T) => void
     class?: string
     'aria-label'?: string

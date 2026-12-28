@@ -26,7 +26,7 @@ import { ReleaseNotesComponent } from './releaseNotesTab.component'
 import { SettingsTabView } from './settingsTab.view'
 
 /**
- * The settings tab (tab model). Its view is [[SettingsTabView]].
+ * The settings tab (tab model). Its view is {@link SettingsTabView}.
  * @hidden
  */
 @Injectable()

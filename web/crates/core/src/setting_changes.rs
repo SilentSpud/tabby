@@ -10,6 +10,7 @@ pub enum Segment {
     Id(String),
 }
 
+/// One edit of the document, at a path from its root.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     Set(Vec<Segment>, Value),

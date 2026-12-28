@@ -17,6 +17,7 @@ use tabby_core::util;
 use crate::AppState;
 use crate::cookies;
 
+/// Name of the session cookie.
 pub const COOKIE: &str = "sessionid";
 /// Two weeks, Django's `SESSION_COOKIE_AGE`.
 pub const AGE: i64 = 1_209_600;
@@ -59,16 +60,19 @@ impl Session {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// The value under `key`; `None` if absent or of another type.
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
         self.lock().data.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
     }
 
+    /// Sets `key`, marking the session to be saved.
     pub fn insert(&self, key: &str, value: impl Serialize) {
         let mut inner = self.lock();
         inner.data.insert(key.to_owned(), serde_json::to_value(value).unwrap_or(Value::Null));
         inner.modified = true;
     }
 
+    /// Removes `key` and returns what it held.
     pub fn remove(&self, key: &str) -> Option<Value> {
         let mut inner = self.lock();
         let old = inner.data.remove(key);
@@ -76,6 +80,7 @@ impl Session {
         old
     }
 
+    /// The logged-in user's id.
     pub fn user_id(&self) -> Option<i64> {
         user_of(&self.lock().data)
     }
@@ -125,6 +130,7 @@ impl Session {
         inner.cycled = false;
     }
 
+    /// Leaves the stored session and its cookie alone after this request.
     pub fn disable(&self) {
         self.lock().disabled = true;
     }
@@ -180,11 +186,13 @@ pub async fn delete_for_user<C: ConnectionTrait>(db: &C, user_id: i64) -> Result
     tabby_core::users::end_sessions(db, user_id).await
 }
 
+/// Deletes expired sessions, returning how many.
 pub async fn delete_expired<C: ConnectionTrait>(db: &C) -> Result<u64, sea_orm::DbErr> {
     let res = session::Entity::delete_many().filter(session::Column::ExpiryDate.lt(util::now())).exec(db).await?;
     Ok(res.rows_affected)
 }
 
+/// Loads the session the cookie names, and after the handler saves changes and sets or expires the cookie.
 pub async fn layer(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
     let sent = cookies::get(req.headers(), COOKIE).filter(|k| !k.is_empty());
     let policy = cookies::for_request(state.settings.session_cookie(), req.headers());

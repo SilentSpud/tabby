@@ -16,6 +16,7 @@ export abstract class Theme {
     followsColorScheme?: boolean
 }
 
+/** Terminal colors; `colors` holds the ANSI palette in order. */
 export interface TerminalColorScheme {
     name: string
     foreground: string

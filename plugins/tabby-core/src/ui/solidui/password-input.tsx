@@ -4,12 +4,14 @@ import { useTranslate } from '../i18n'
 import { inputClass } from './input'
 import { cn } from './utils'
 
+/** Props of `PasswordInput` */
 export interface PasswordInputProps {
     value?: string
     /** Runs on every keystroke */
     onInput?: (value: string) => void
     /** Runs when the field commits, as a native `change` does */
     onChange?: (value: string) => void
+    /** Key presses in the field */
     onKeyDown?: (event: KeyboardEvent) => void
     placeholder?: string
     autofocus?: boolean
@@ -18,6 +20,7 @@ export interface PasswordInputProps {
     autoComplete?: string
     class?: string
     id?: string
+    /** Receives the input element */
     ref?: (el: HTMLInputElement) => void
     'aria-label'?: string
 }

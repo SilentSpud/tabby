@@ -18,10 +18,12 @@ export function sshOtpVaultKey (profile: Pick<SSHProfile, 'options'>, username?:
     }
 }
 
+/** Stores SSH secrets in the vault when it is enabled, else in the OS keychain. */
 @Injectable({ providedIn: 'root' })
 export class PasswordStorageService {
     constructor (private vault: VaultService, private backend: Backend) { }
 
+    /** Saves the password for `username`, or the profile's user. Without a vault and a user, nothing is saved. */
     async savePassword (profile: SSHProfile, password: string, username?: string): Promise<void> {
         const account = username ?? profile.options.user
         if (this.vault.isEnabled()) {
@@ -36,6 +38,7 @@ export class PasswordStorageService {
         }
     }
 
+    /** Removes the saved password for `username`, or the profile's user. */
     async deletePassword (profile: SSHProfile, username?: string): Promise<void> {
         const account = username ?? profile.options.user
         if (this.vault.isEnabled()) {
@@ -85,6 +88,7 @@ export class PasswordStorageService {
         await this.vault.addSecret({ type: VAULT_SECRET_TYPE_SSH_OTP, key, value: formatOtpSecret(secret) })
     }
 
+    /** Removes the authenticator secret from the vault; does nothing without a vault. */
     async deleteOtpSecret (profile: SSHProfile, username?: string): Promise<void> {
         if (this.vault.isEnabled()) {
             const key = sshOtpVaultKey(profile, username)
@@ -124,6 +128,7 @@ export class PasswordStorageService {
         }
     }
 
+    /** Removes the saved password of the profile's SOCKS proxy user. */
     async deleteSocksProxyPassword (profile: SSHProfile): Promise<void> {
         const key = this.getSocksProxyKey(profile)
         if (!key) {
@@ -136,6 +141,7 @@ export class PasswordStorageService {
         }
     }
 
+    /** The saved SOCKS proxy password, or null when there is none or the profile names no proxy user. */
     async loadSocksProxyPassword (profile: SSHProfile): Promise<string|null> {
         const key = this.getSocksProxyKey(profile)
         if (!key) {
@@ -152,6 +158,7 @@ export class PasswordStorageService {
         }
     }
 
+    /** Saves a key's passphrase; `id` identifies the key by a hash of its contents. */
     async savePrivateKeyPassword (id: string, password: string): Promise<void> {
         if (this.vault.isEnabled()) {
             const key = this.getVaultKeyForPrivateKey(id)
@@ -162,6 +169,7 @@ export class PasswordStorageService {
         }
     }
 
+    /** Removes the passphrase saved under `id`. */
     async deletePrivateKeyPassword (id: string): Promise<void> {
         if (this.vault.isEnabled()) {
             const key = this.getVaultKeyForPrivateKey(id)
@@ -172,6 +180,7 @@ export class PasswordStorageService {
         }
     }
 
+    /** The passphrase saved under `id`, or null. */
     async loadPrivateKeyPassword (id: string): Promise<string|null> {
         if (this.vault.isEnabled()) {
             const key = this.getVaultKeyForPrivateKey(id)

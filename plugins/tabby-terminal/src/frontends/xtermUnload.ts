@@ -52,7 +52,7 @@ export class UnloadedTerminal {
         public pinned: boolean,
     ) { }
 
-    /** Queues an item; output adds to [[pendingSize]] */
+    /** Queues an item; output adds to {@link pendingSize} */
     push (item: PendingOutput): void {
         this.pending.push(item)
         if (typeof item === 'string') {
@@ -114,7 +114,7 @@ export class UnloadedTerminal {
         await written()
     }
 
-    /** Hands xterm what was queued during [[replay]], synchronously */
+    /** Hands xterm what was queued during {@link replay}, synchronously */
     flush (xterm: Terminal): void {
         while (this.pending.length) {
             const item = this.pending.shift()!
@@ -179,7 +179,7 @@ export class ReUnloadTimer {
     }
 }
 
-/** What [[XtermUnloader]] needs from XTermFrontend */
+/** What {@link XtermUnloader} needs from XTermFrontend */
 export interface UnloadHost {
     xterm (): Terminal
     pinned (): boolean

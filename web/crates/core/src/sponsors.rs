@@ -11,6 +11,7 @@ pub use crate::oauth::GithubLink;
 use crate::oauth::github_links;
 use crate::{CoreError, CoreResult, roles};
 
+/// GitHub's GraphQL endpoint.
 pub const GITHUB_GRAPHQL: &str = "https://api.github.com/graphql";
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const PAGE_SIZE: u32 = 100;
@@ -52,6 +53,7 @@ pub struct Sponsors {
 static SHARED: LazyLock<Sponsors> = LazyLock::new(|| Sponsors::new(GITHUB_GRAPHQL));
 
 impl Sponsors {
+    /// `endpoint` is the GraphQL URL; answers are cached per user.
     pub fn new(endpoint: &str) -> Self {
         let http = reqwest::Client::builder()
             .user_agent(concat!("tabby-web/", env!("CARGO_PKG_VERSION")))
@@ -92,6 +94,7 @@ impl Sponsors {
             })
     }
 
+    /// Forgets the cached answer for `user_id`.
     pub async fn invalidate(&self, user_id: i64) {
         self.cache.invalidate(&user_id).await;
     }
@@ -151,6 +154,7 @@ pub async fn check<C: ConnectionTrait>(db: &C, user: &user::Model) -> CoreResult
     check_with(db, Sponsors::shared(), user).await
 }
 
+/// [`check`] with a caller-supplied [`Sponsors`].
 pub async fn check_with<C: ConnectionTrait>(
     db: &C,
     sponsors: &Sponsors,

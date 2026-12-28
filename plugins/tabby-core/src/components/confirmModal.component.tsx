@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Button, Checkbox, ModalService, useActiveModal } from '../ui'
 import { AlertDialogFooter, AlertDialogHeader } from '../ui/solidui'
 
+/** Props of `ConfirmModal` */
 export interface ConfirmModalProps {
     /** The question */
     message: string
@@ -19,6 +20,7 @@ export interface ConfirmModalProps {
     checkboxChecked?: boolean
 }
 
+/** What `ConfirmModal` closes with */
 export interface ConfirmModalResult {
     /** Index of the button that was pressed */
     response: number
@@ -28,7 +30,7 @@ export interface ConfirmModalResult {
 
 /**
  * An in-app question with buttons and an optional checkbox, like `PlatformService.showMessageBox`
- * (the native dialog has no checkbox). Open it with [[showConfirmModal]].
+ * (the native dialog has no checkbox). Open it with {@link showConfirmModal}.
  *
  * Drawn and announced as an AlertDialog, inside ModalService's dialog: its stacking, focus
  * restore and dismissal are what callers rely on, so it isn't a separate top-layer AlertDialog.
@@ -76,7 +78,7 @@ export function ConfirmModal (props: ConfirmModalProps): JSX.Element {
 }
 
 /**
- * Opens a [[ConfirmModal]] and resolves with the answer. Dismissing it (Escape, a click outside)
+ * Opens a {@link ConfirmModal} and resolves with the answer. Dismissing it (Escape, a click outside)
  * answers `cancelId` with the checkbox unchecked.
  */
 export async function showConfirmModal (modals: Pick<ModalService, 'open'>, props: ConfirmModalProps): Promise<ConfirmModalResult> {

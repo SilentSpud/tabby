@@ -8,6 +8,8 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::{ConnectOptions, Connected, WsError};
 
+/// Opens a WebSocket for a tabby-websocket tab and returns its stream id. Data is framed as
+/// the crate docs describe; a `ping_interval_ms` of 0 sends no pings, and the default timeout is 30 s.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn ws_connect(

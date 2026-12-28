@@ -25,6 +25,7 @@ pub use commands::command_set;
 
 pub use tabby_stream::StreamId;
 
+/// Failures of the serial commands; reaches the frontend with [`SerialError::kind`] as its code.
 #[derive(Debug, thiserror::Error)]
 pub enum SerialError {
     #[error("{0}")]
@@ -42,6 +43,7 @@ pub enum SerialError {
 }
 
 impl SerialError {
+    /// Stable error code the frontend can match on; a missing device is `noDevice`.
     pub fn kind(&self) -> &str {
         match self {
             SerialError::Serial(e) => match e.kind {
@@ -80,6 +82,7 @@ pub struct PortInfo {
     pub port_type: &'static str,
 }
 
+/// The ports present now, without Linux `ttyS` entries that have no UART behind them.
 pub fn list() -> Result<Vec<PortInfo>, SerialError> {
     Ok(tokio_serial::available_ports()?
         .into_iter()
@@ -159,6 +162,7 @@ pub struct PortSettings {
 }
 
 impl SerialOptions {
+    /// Validates the options, defaulting to 8N1. 1.5 stop bits and mark/space parity are `Unsupported`.
     pub fn settings(&self) -> Result<PortSettings, SerialError> {
         if self.path.is_empty() {
             return Err(SerialError::InvalidArgs("path must not be empty".into()));
@@ -211,10 +215,12 @@ pub struct SerialPorts {
 }
 
 impl SerialPorts {
+    /// Ports opened here become streams in `registry`.
     pub fn new(registry: StreamRegistry) -> Self {
         Self { registry, controls: Arc::default() }
     }
 
+    /// The registry that owns the port streams.
     pub fn registry(&self) -> &StreamRegistry {
         &self.registry
     }
@@ -255,6 +261,7 @@ impl SerialPorts {
         Ok(())
     }
 
+    /// Ports currently open.
     pub fn open_count(&self) -> usize {
         self.controls.lock().unwrap().len()
     }
