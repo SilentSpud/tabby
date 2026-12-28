@@ -6444,7 +6444,7 @@ dependencies = [
  "dbus-secret-service",
  "dirs 6.0.0",
  "font-kit",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "hkdf 0.12.4",
  "keyring-core",
  "libc",
