@@ -170,13 +170,21 @@ export function SSHProfileSettings (props: ProfileSettingsProps<SSHProfile>) {
         if (result.value === '' && !await confirmBlankPassword()) {
             return
         }
-        await passwordStorage.savePassword(props.profile, result.value)
-        setHasSavedPassword(true)
+        try {
+            await passwordStorage.savePassword(props.profile, result.value)
+            setHasSavedPassword(true)
+        } catch (e) {
+            notifications.error(translate.instant(_('Could not save the password')), String(e?.message ?? e))
+        }
     }
 
-    const clearSavedPassword = () => {
-        setHasSavedPassword(false)
-        passwordStorage.deletePassword(props.profile)
+    const clearSavedPassword = async () => {
+        try {
+            await passwordStorage.deletePassword(props.profile)
+            setHasSavedPassword(false)
+        } catch (e) {
+            notifications.error(translate.instant(_('Could not remove the saved password')), String(e?.message ?? e))
+        }
     }
 
     const setOtpSecret = async () => {

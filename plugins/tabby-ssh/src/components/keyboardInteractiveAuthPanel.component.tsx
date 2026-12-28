@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js'
-import { Button, Checkbox, Input, PasswordInput, PlatformService, autofocus, useService, useTranslate } from 'tabby-core'
+import { Button, Checkbox, Input, NotificationsService, PasswordInput, PlatformService, autofocus, useService, useTranslate } from 'tabby-core'
 import type { KeyboardInteractivePrompt } from '../session/ssh'
 import type { SSHProfile } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -76,6 +76,7 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
     const t = useTranslate()
     const passwordStorage = useService(PasswordStorageService)
     const platform = useService(PlatformService)
+    const notifications = useService(NotificationsService)
     const prompt = props.prompt
     const [step, setStep] = createSignal(props.step ?? 0)
     const [responses, setResponses] = createSignal<string[]>([...prompt.responses])
@@ -115,10 +116,18 @@ export function KeyboardInteractiveAuthPanel (props: KeyboardInteractiveAuthProp
         input.focus()
     }
 
+    const savePassword = async (password: string) => {
+        try {
+            await passwordStorage.savePassword(props.profile, password)
+        } catch (e) {
+            notifications.error(t('Could not save the password'), String(e?.message ?? e))
+        }
+    }
+
     const next = () => {
         const current = step()
         if (isPassword() && remember()) {
-            passwordStorage.savePassword(props.profile, prompt.responses[current])
+            void savePassword(prompt.responses[current])
         }
         if (current === prompt.prompts.length - 1) {
             prompt.respond()

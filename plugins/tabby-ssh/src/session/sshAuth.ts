@@ -251,6 +251,7 @@ export interface PrivateKeyLoadingContext {
     passwordStorage: PasswordStorageService
     modals: ModalService
     notifications: NotificationsService
+    translate: TranslateService
 }
 
 /** Parses a private key, trying the saved passphrase and then asking for one */
@@ -276,7 +277,11 @@ export async function loadPrivateKeyWithPassphrase (privateKey: string, ctx: Pri
                 'Error: Keys(SshKey(Ppk(IncorrectMac)))',
                 'Error: Keys(SshKey(Crypto))',
             ].includes(e.toString())) {
-                await ctx.passwordStorage.deletePrivateKeyPassword(keyHash)
+                try {
+                    await ctx.passwordStorage.deletePrivateKeyPassword(keyHash)
+                } catch (error) {
+                    console.warn('Could not remove the saved passphrase:', error)
+                }
 
                 const modal = ctx.modals.open<PromptModalProps, PromptResult|null>(PromptModal, {
                     prompt: 'Private key passphrase',
@@ -290,7 +295,12 @@ export async function loadPrivateKeyWithPassphrase (privateKey: string, ctx: Pri
 
                 passphrase = result?.value ?? null
                 if (passphrase && result?.remember) {
-                    ctx.passwordStorage.savePrivateKeyPassword(keyHash, passphrase)
+                    // Awaited: a wrong passphrase is deleted again on the next round
+                    try {
+                        await ctx.passwordStorage.savePrivateKeyPassword(keyHash, passphrase)
+                    } catch (error) {
+                        ctx.notifications.error(ctx.translate.instant(_('Could not save the passphrase')), String(error?.message ?? error))
+                    }
                 }
             } else {
                 ctx.notifications.error('Could not read the private key', e.toString())

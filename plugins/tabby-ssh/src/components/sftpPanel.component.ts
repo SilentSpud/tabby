@@ -395,13 +395,21 @@ export class SFTPPanelComponent {
         }
     }
 
-    /** Asks where to save and downloads a file; `mode` and `size` describe the remote file. */
+    /** Asks where to save and downloads a file, reporting a failure; `mode` and `size` describe the remote file. */
     async download (itemPath: string, mode: number, size: number): Promise<void> {
         const transfer = await this.platform.startDownload(path.basename(itemPath), mode, size)
         if (!transfer) {
             return
         }
-        this._sftp.download(itemPath, transfer)
+        try {
+            await this._sftp.download(itemPath, transfer)
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error)
+            // `isCancelled()` can't tell: a failed transfer is cancelled too
+            if (message !== 'Download cancelled') {
+                this.notifications.error(`Failed to download ${path.basename(itemPath)}: ${message}`)
+            }
+        }
     }
 
     /** Asks where to save and downloads a directory recursively. */

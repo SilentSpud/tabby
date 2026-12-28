@@ -218,6 +218,25 @@ describe('KeyboardInteractiveAuthPanel', () => {
     })
 })
 
+describe('KeyboardInteractiveAuthPanel saving', () => {
+    it('answers the server and reports a password that could not be saved', async () => {
+        const prompt = new KeyboardInteractivePrompt('Login', '', [{ prompt: 'Password: ', echo: false }])
+        const error = vi.fn()
+        mounted = mount(() => <KeyboardInteractiveAuthPanel profile={{ options: {} } as any} prompt={prompt} />, [
+            { provide: PasswordStorageService, useValue: { loadPassword: async () => 'saved', savePassword: async () => { throw new Error('Vault unlock cancelled') } } },
+            { provide: PlatformService, useValue: {} },
+            { provide: NotificationsService, useValue: { error } },
+        ])
+        await settle()
+        mounted.container.querySelector<HTMLInputElement>('input[type=checkbox]')!.click()
+        flush()
+        mounted.container.querySelector<HTMLButtonElement>('.ki-next')!.click()
+        await expect(prompt.promise).resolves.toEqual(['saved'])
+        await settle()
+        expect(error).toHaveBeenCalledExactlyOnceWith('Could not save the password', 'Vault unlock cancelled')
+    })
+})
+
 describe('SFTPPanel', () => {
     function entry (name: string, extra: Partial<SFTPFile> = {}): SFTPFile {
         return {
@@ -295,6 +314,22 @@ describe('SFTPPanel', () => {
 
         mounted.container.querySelector<HTMLButtonElement>('.sftp-close')!.click()
         expect(closed).toHaveBeenCalled()
+    })
+
+    it('reports a failed download, but not a cancelled one', async () => {
+        const env = setup({ '/': [entry('a.txt')] })
+        mountPanel(env)
+        await settle()
+        const download = async (error: Error) => {
+            env.sftp.download.mockRejectedValueOnce(error)
+            mounted!.container.querySelectorAll<HTMLElement>('.sftp-item')[0].click()
+            await settle()
+        }
+        await download(new Error('Download cancelled'))
+        expect(env.sftp.download).toHaveBeenCalledTimes(1)
+        expect(env.notifications.error).not.toHaveBeenCalled()
+        await download(new Error('Permission denied'))
+        expect(env.notifications.error).toHaveBeenCalledExactlyOnceWith('Failed to download a.txt: Permission denied')
     })
 
     it('filters, and falls back to the previous directory on errors', async () => {

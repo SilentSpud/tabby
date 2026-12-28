@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { of } from 'rxjs'
 import { VaultService, type VaultSecret } from 'tabby-core'
 import { parseOtpSecret } from 'tabby-terminal'
@@ -51,5 +51,44 @@ describe('the ssh:otp vault key', () => {
         const target = SSHProfilesService.prototype.getVerificationTarget(profile({ host: '', user: 'alice' }))
         expect(target.connectionKey).toBeNull()
         expect(target.port).toBe(22)
+    })
+})
+
+describe('PasswordStorageService with a vault', () => {
+    const p = profile({ host: 'h', user: 'alice' })
+    const operations: [string, (storage: PasswordStorageService) => Promise<void>][] = [
+        ['savePassword', s => s.savePassword(p, 'secret')],
+        ['deletePassword', s => s.deletePassword(p)],
+        ['savePrivateKeyPassword', s => s.savePrivateKeyPassword('id', 'secret')],
+        ['deletePrivateKeyPassword', s => s.deletePrivateKeyPassword('id')],
+    ]
+
+    it.each(operations)('%s waits for the vault to be written and passes its errors on', async (_name, run) => {
+        const vault = fakeVault()
+        let finish!: () => void
+        vault.save = () => new Promise(resolve => { finish = () => resolve(undefined) })
+        let done = false
+        const pending = run(new PasswordStorageService(vault as any, {} as any)).then(() => { done = true })
+        await new Promise(resolve => setTimeout(resolve))
+        expect(done).toBe(false)
+        finish()
+        await pending
+
+        vault.save = async () => { throw new Error('Vault unlock cancelled') }
+        await expect(run(new PasswordStorageService(vault as any, {} as any))).rejects.toThrow('Vault unlock cancelled')
+    })
+})
+
+describe('deleting an SSH profile', () => {
+    it('reports a password that could not be removed', async () => {
+        const error = vi.fn()
+        const provider = {
+            passwordStorage: { deletePassword: async () => { throw new Error('Vault unlock cancelled') } },
+            translate: { instant: (x: string) => x },
+            injector: { get: () => ({ error }) },
+        }
+        SSHProfilesService.prototype.deleteProfile.call(provider as any, profile({ host: 'h', user: 'alice' }))
+        await new Promise(resolve => setTimeout(resolve))
+        expect(error).toHaveBeenCalledExactlyOnceWith('Could not remove the saved password', 'Vault unlock cancelled')
     })
 })

@@ -119,6 +119,22 @@ export class SSHSession {
         return this.hostApp.platform === Platform.Web
     }
 
+    private async storePassword (password: string): Promise<void> {
+        try {
+            await this.passwordStorage.savePassword(this.profile, password, this.authUsername ?? undefined)
+        } catch (error) {
+            this.notifications.error(this.translate.instant(_('Could not save the password')), String(error?.message ?? error))
+        }
+    }
+
+    private async forgetRejectedPassword (): Promise<void> {
+        try {
+            await this.passwordStorage.deletePassword(this.profile, this.authUsername ?? undefined)
+        } catch (error) {
+            this.logger.warn('Could not remove the rejected password:', error)
+        }
+    }
+
     /** Plans which authentication methods to try; {@link start} calls it. */
     async init (): Promise<void> {
         this.allAuthMethods = await planAuthMethods({
@@ -362,14 +378,15 @@ export class SSHSession {
             this.assertNotDestroyed()
         } else {
             this.ssh.disconnect().catch(() => null)
-            this.passwordStorage.deletePassword(this.profile, this.authUsername ?? undefined)
+            void this.forgetRejectedPassword()
             throw new Error('Authentication rejected')
         }
 
         // auth success
 
         if (this.savedPassword != null) {
-            this.passwordStorage.savePassword(this.profile, this.savedPassword, this.authUsername ?? undefined)
+            // Not awaited: the vault may ask for its passphrase, and the session is ready
+            void this.storePassword(this.savedPassword)
         }
 
         if (this.isWeb && this.profile.options.forwardedPorts.length) {
@@ -689,6 +706,7 @@ export class SSHSession {
             passwordStorage: this.passwordStorage,
             modals: this.modals,
             notifications: this.notifications,
+            translate: this.translate,
         })
     }
 

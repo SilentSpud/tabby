@@ -1,4 +1,4 @@
-import { Injectable, Injector, NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, ConfigService, _ } from 'tabby-core'
+import { Injectable, Injector, NewTabParameters, NotificationsService, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfilesService, ConfigService, _ } from 'tabby-core'
 import { SSHProfileSettings } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { VerificationTarget, VerificationTargetProvider, baseVerificationTarget, registerVerificationTargetProvider } from 'tabby-terminal'
@@ -183,7 +183,10 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
 
     /** Removes the password stored for the profile. */
     deleteProfile (profile: SSHProfile): void {
-        this.passwordStorage.deletePassword(profile)
+        this.passwordStorage.deletePassword(profile).catch(error => {
+            this.injector.get(NotificationsService).error(
+                this.translate.instant(_('Could not remove the saved password')), String(error?.message ?? error))
+        })
     }
 
     /** Parses `[user@]host[:port]`; IPv6 addresses need brackets to carry a port. */
