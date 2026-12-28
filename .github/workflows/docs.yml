@@ -43,7 +43,7 @@ jobs:
         restore-keys: rustdoc-${{ runner.os }}-
 
     - name: Installing Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: 24
     - name: Set up Bun
