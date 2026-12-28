@@ -23,7 +23,7 @@
     "clsx": "^2.1.1",
     "color": "^4",
     "deepmerge": "^4",
-    "filesize": "^11.0.22",
+    "filesize": "^11.0.40",
     "fuzzy-search": "^3",
     "intl-messageformat": "^12.2.1",
     "js-yaml": "^4.1.0",
