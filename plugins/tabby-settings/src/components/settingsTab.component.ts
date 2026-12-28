@@ -16,10 +16,12 @@ import {
     TranslateService,
     Version,
     NotificationsService,
+    VaultService,
+    deepEqual,
     serializeConfig,
     _,
 } from 'tabby-core'
-import type { CLICommandStatus } from 'tabby-core'
+import type { CLICommandStatus, StoredVault } from 'tabby-core'
 
 import { SettingsTabProvider } from '../api'
 import { ReleaseNotesComponent } from './releaseNotesTab.component'
@@ -71,6 +73,7 @@ export class SettingsTabComponent extends BaseTabComponent {
         private app: AppService,
         private notifications: NotificationsService,
         private translate: TranslateService,
+        private vault: VaultService,
         @Inject(SettingsTabProvider) settingsProviders: SettingsTabProvider[],
         injector: Injector,
     ) {
@@ -150,10 +153,45 @@ export class SettingsTabComponent extends BaseTabComponent {
         return this.config.readRaw()
     }
 
-    async saveConfigFile (content: string): Promise<void> {
-        if (isValidYAML(content)) {
-            await this.config.writeRaw(content)
+    /** Saves `content`, edited from the text `loaded`; a vault left as it was there stays as it is now */
+    async saveConfigFile (content: string, loaded: string): Promise<void> {
+        if (!isValidYAML(content)) {
+            return
         }
+        const edited = yaml.load(content) as any
+        // An encrypted config can't do without a vault, so removing just that is no edit
+        const replacesVault = !deepEqual(edited?.vault, (yaml.load(loaded) as any)?.vault) && !(edited?.encrypted && !edited.vault)
+        if (edited?.encrypted) {
+            // Unlocked here, so that no dialog holds up other vault changes
+            await (replacesVault ? this.unlockEditedVault(edited.vault) : this.vault.load())
+        }
+        await this.vault.runExclusive(async () => {
+            if (edited && !replacesVault) {
+                edited.vault = (yaml.load(this.config.readRaw()) as any)?.vault
+            }
+            const previous = this.vault.store
+            if (edited?.encrypted && replacesVault) {
+                // Saving encrypts the config into the vault in use
+                this.vault.setStore(edited.vault)
+            }
+            try {
+                await this.config.writeRaw(serializeConfig(edited))
+            } catch (error) {
+                this.vault.setStore(previous!)
+                throw error
+            }
+        })
+    }
+
+    /** The remembered passphrase may be the current vault's: asks once more if it was tried */
+    private async unlockEditedVault (stored: StoredVault): Promise<void> {
+        const wasOpen = this.vault.isOpen()
+        await this.vault.decrypt(stored).catch(error => {
+            if (!wasOpen) {
+                throw error
+            }
+            return this.vault.decrypt(stored)
+        })
     }
 
     showConfigFile (): void {

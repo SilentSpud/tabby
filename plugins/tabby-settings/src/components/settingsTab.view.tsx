@@ -209,6 +209,8 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
     const notifications = useService(NotificationsService)
     const [saved, setSaved] = createSignal(untrack(() => tab.readConfigFile()))
     const [content, setContent] = createSignal(untrack(saved))
+    /** The text the edits started from; `saved` moves on with the config while they are kept */
+    let loaded = untrack(saved)
     const [showDefaults, setShowDefaults] = createSignal(false)
     const [saving, setSaving] = createSignal(false)
     const injector = useInjector()
@@ -218,8 +220,9 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
     // Reload when the config changes on disk or in the UI, unless there are edits to keep
     useSubscription(tab.config.changed$, () => {
         const next = tab.readConfigFile()
-        if (!dirty()) {
+        if (!dirty() || content() === next) {
             setContent(next)
+            loaded = next
         }
         setSaved(next)
     })
@@ -240,8 +243,18 @@ function ConfigFileEditor (props: { tab: SettingsTabComponent }): JSX.Element {
         setSaving(true)
         try {
             if (await confirmDiff(modals, { title: t('Save the config file?'), original: saved(), modified: edited, language: 'yaml' })) {
-                await tab.saveConfigFile(edited)
-                setSaved(edited)
+                const before = loaded
+                await tab.saveConfigFile(edited, before)
+                // The vault may differ from the one in the text
+                const next = tab.readConfigFile()
+                if (content() === edited) {
+                    setContent(next)
+                    loaded = next
+                } else if (loaded === before) {
+                    // Typed on while saving: the edits so far are in place
+                    loaded = edited
+                }
+                setSaved(next)
             }
         } finally {
             setSaving(false)

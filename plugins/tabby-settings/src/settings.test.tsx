@@ -235,6 +235,139 @@ describe('tabby-settings plugin', () => {
     })
 })
 
+describe('config file editor and the vault', () => {
+    const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+    const open = (stored: any) => JSON.parse(stored.sealed)
+    const secret = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+    const sealed = (...names: string[]) => seal({ config: {}, secrets: names.map(secret) })
+    const hosts = (stored: any) => open(stored).secrets.map((s: any) => s.key.host).sort()
+
+    /** The editor open on a config whose pretend vault holds `a` */
+    async function openEditor (encrypted: boolean) {
+        const injector = await boot('enableWelcomeTab: false\nlanguage: de-DE\n')
+        const vault = injector.get(VaultService)
+        const config = injector.get(ConfigService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        ;(vault as any).unlock = async () => null
+        vault.store = sealed('a')
+        config.store.vault = vault.store
+        config.store.encrypted = encrypted
+        await config.save()
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('config-file')
+        const editor = await until(() => root.querySelector<HTMLTextAreaElement>('[data-testid="config-file"] textarea'), 'editor')
+        const edit = (change: (doc: any) => void) => {
+            const doc = yaml.load(editor.value)
+            change(doc)
+            editor.value = yaml.dump(doc)
+            editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
+            flush()
+        }
+        const write = vi.spyOn(config, 'writeRaw')
+        const save = async () => {
+            const calls = write.mock.calls.length
+            const button = () => root.querySelector<HTMLButtonElement>('[data-testid="save-config-file"]')
+            await until(() => button()?.disabled === false, 'the save button')
+            button()!.click()
+            await until(() => document.querySelector('[data-testid="diff-confirm"]'), 'the diff')
+            document.querySelector<HTMLButtonElement>('[data-testid="diff-confirm"]')!.click()
+            await until(() => write.mock.calls.length > calls, 'the write')
+            await write.mock.results[calls].value
+            await until(() => button()?.disabled, 'the saved state')
+        }
+        return { injector, vault, config, editor, edit, save, done: () => { dispose(); injector.destroy() } }
+    }
+
+    it.each([['plaintext', false], ['encrypted', true]])('keeps secrets saved since the text of the %s config was loaded', async (_name, encrypted) => {
+        const { vault, config, editor, edit, save, done } = await openEditor(encrypted)
+        edit(doc => { doc.language = 'fr-FR' })
+        await vault.addSecret(secret('b'))
+        await config.save()
+        expect(hosts((yaml.load(editor.value) as any).vault)).toEqual(['a'])
+        await save()
+        expect(config.store.language).toBe('fr-FR')
+        expect(hosts(vault.store)).toEqual(['a', 'b'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b'])
+        await until(() => hosts((yaml.load(editor.value) as any).vault).length === 2, 'the current vault in the editor')
+
+        edit(doc => { doc.language = 'it-IT' })
+        await vault.addSecret(secret('c'))
+        await config.save()
+        await save()
+        expect(config.store.language).toBe('it-IT')
+        expect(hosts(vault.store)).toEqual(['a', 'b', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b', 'c'])
+        done()
+    })
+
+    it('keeps a secret saved while the text is being written', async () => {
+        const { injector, vault, config, edit, save, done } = await openEditor(false)
+        const platform = injector.get(PlatformService)
+        const write = platform.saveConfig.bind(platform)
+        let added: Promise<void>|undefined
+        platform.saveConfig = async content => {
+            if (content.includes('fr-FR')) {
+                added ??= vault.addSecret(secret('b'))
+            }
+            await write(content)
+            // A real disk leaves time for more
+            await new Promise(resolve => setTimeout(resolve, 20))
+        }
+        edit(doc => { doc.language = 'fr-FR' })
+        await save()
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.language).toBe('fr-FR')
+        expect(hosts(vault.store)).toEqual(['a', 'b'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b'])
+        done()
+    })
+
+    it.each([['plaintext', false], ['encrypted', true]])('applies a vault edited in the text of the %s config', async (_name, encrypted) => {
+        const { vault, config, edit, save, done } = await openEditor(encrypted)
+        edit(doc => { doc.vault = sealed('mine') })
+        await vault.addSecret(secret('b'))
+        await config.save()
+        await save()
+        expect(hosts(vault.store)).toEqual(['mine'])
+        expect(hosts(storedConfig().vault)).toEqual(['mine'])
+
+        // The edit is in place now, so it is not applied again over later secrets
+        edit(doc => { doc.language = 'fr-FR' })
+        await vault.addSecret(secret('c'))
+        await config.save()
+        await save()
+        expect(hosts(vault.store)).toEqual(['c', 'mine'])
+        done()
+    })
+
+    it('removes and adds a vault with the text', async () => {
+        const { vault, edit, save, done } = await openEditor(false)
+        edit(doc => { delete doc.vault })
+        await save()
+        expect(vault.isEnabled()).toBe(false)
+        expect(storedConfig().vault).toBeUndefined()
+        edit(doc => { doc.vault = sealed('new') })
+        await save()
+        expect(hosts(vault.store)).toEqual(['new'])
+        done()
+    })
+
+    it('does not write invalid YAML', async () => {
+        const { injector, config, done } = await openEditor(false)
+        const before = localStorage.getItem(CONFIG_STORAGE_KEY)
+        const write = vi.spyOn(config, 'writeRaw')
+        const tab = injector.get(AppService).tabs[0] as SettingsTabComponent
+        await tab.saveConfigFile('a: [b', config.readRaw())
+        expect(write).not.toHaveBeenCalled()
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).toBe(before)
+        done()
+    })
+})
+
 describe('tabby:// link settings', () => {
     it('shows the stored answers and changes them', async () => {
         const injector = await boot('enableWelcomeTab: false\nlinkConfirmations:\n  profile: deny\n')
