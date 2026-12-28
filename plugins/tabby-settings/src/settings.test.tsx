@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, UnlockVaultModal, VaultService,
     bootstrapPlugins, serializeConfig, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
@@ -23,6 +23,8 @@ import { applyChanges, type Change } from './syncDiff'
 import { ConfigSyncSettingsTab } from './components/configSyncSettingsTab.component'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
 import { importElectronConfig } from './components/electronImportModal.component'
+import { SetVaultPassphraseModal } from './components/setVaultPassphraseModal.component'
+import { VaultSettingsTab } from './components/vaultSettingsTab.component'
 
 vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
 
@@ -230,6 +232,139 @@ describe('tabby-settings plugin', () => {
         expect(saveButton()).toBeNull()
         dispose()
         injector.destroy()
+    })
+})
+
+describe('config file editor and the vault', () => {
+    const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
+    const open = (stored: any) => JSON.parse(stored.sealed)
+    const secret = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+    const sealed = (...names: string[]) => seal({ config: {}, secrets: names.map(secret) })
+    const hosts = (stored: any) => open(stored).secrets.map((s: any) => s.key.host).sort()
+
+    /** The editor open on a config whose pretend vault holds `a` */
+    async function openEditor (encrypted: boolean) {
+        const injector = await boot('enableWelcomeTab: false\nlanguage: de-DE\n')
+        const vault = injector.get(VaultService)
+        const config = injector.get(ConfigService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        ;(vault as any).unlock = async () => null
+        vault.store = sealed('a')
+        config.store.vault = vault.store
+        config.store.encrypted = encrypted
+        await config.save()
+        const { root, dispose } = mountApp(injector)
+        injector.get(SettingsCommandProvider).open('config-file')
+        const editor = await until(() => root.querySelector<HTMLTextAreaElement>('[data-testid="config-file"] textarea'), 'editor')
+        const edit = (change: (doc: any) => void) => {
+            const doc = yaml.load(editor.value)
+            change(doc)
+            editor.value = yaml.dump(doc)
+            editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
+            flush()
+        }
+        const write = vi.spyOn(config, 'writeRaw')
+        const save = async () => {
+            const calls = write.mock.calls.length
+            const button = () => root.querySelector<HTMLButtonElement>('[data-testid="save-config-file"]')
+            await until(() => button()?.disabled === false, 'the save button')
+            button()!.click()
+            await until(() => document.querySelector('[data-testid="diff-confirm"]'), 'the diff')
+            document.querySelector<HTMLButtonElement>('[data-testid="diff-confirm"]')!.click()
+            await until(() => write.mock.calls.length > calls, 'the write')
+            await write.mock.results[calls].value
+            await until(() => button()?.disabled, 'the saved state')
+        }
+        return { injector, vault, config, editor, edit, save, done: () => { dispose(); injector.destroy() } }
+    }
+
+    it.each([['plaintext', false], ['encrypted', true]])('keeps secrets saved since the text of the %s config was loaded', async (_name, encrypted) => {
+        const { vault, config, editor, edit, save, done } = await openEditor(encrypted)
+        edit(doc => { doc.language = 'fr-FR' })
+        await vault.addSecret(secret('b'))
+        await config.save()
+        expect(hosts((yaml.load(editor.value) as any).vault)).toEqual(['a'])
+        await save()
+        expect(config.store.language).toBe('fr-FR')
+        expect(hosts(vault.store)).toEqual(['a', 'b'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b'])
+        await until(() => hosts((yaml.load(editor.value) as any).vault).length === 2, 'the current vault in the editor')
+
+        edit(doc => { doc.language = 'it-IT' })
+        await vault.addSecret(secret('c'))
+        await config.save()
+        await save()
+        expect(config.store.language).toBe('it-IT')
+        expect(hosts(vault.store)).toEqual(['a', 'b', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b', 'c'])
+        done()
+    })
+
+    it('keeps a secret saved while the text is being written', async () => {
+        const { injector, vault, config, edit, save, done } = await openEditor(false)
+        const platform = injector.get(PlatformService)
+        const write = platform.saveConfig.bind(platform)
+        let added: Promise<void>|undefined
+        platform.saveConfig = async content => {
+            if (content.includes('fr-FR')) {
+                added ??= vault.addSecret(secret('b'))
+            }
+            await write(content)
+            // A real disk leaves time for more
+            await new Promise(resolve => setTimeout(resolve, 20))
+        }
+        edit(doc => { doc.language = 'fr-FR' })
+        await save()
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.language).toBe('fr-FR')
+        expect(hosts(vault.store)).toEqual(['a', 'b'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b'])
+        done()
+    })
+
+    it.each([['plaintext', false], ['encrypted', true]])('applies a vault edited in the text of the %s config', async (_name, encrypted) => {
+        const { vault, config, edit, save, done } = await openEditor(encrypted)
+        edit(doc => { doc.vault = sealed('mine') })
+        await vault.addSecret(secret('b'))
+        await config.save()
+        await save()
+        expect(hosts(vault.store)).toEqual(['mine'])
+        expect(hosts(storedConfig().vault)).toEqual(['mine'])
+
+        // The edit is in place now, so it is not applied again over later secrets
+        edit(doc => { doc.language = 'fr-FR' })
+        await vault.addSecret(secret('c'))
+        await config.save()
+        await save()
+        expect(hosts(vault.store)).toEqual(['c', 'mine'])
+        done()
+    })
+
+    it('removes and adds a vault with the text', async () => {
+        const { vault, edit, save, done } = await openEditor(false)
+        edit(doc => { delete doc.vault })
+        await save()
+        expect(vault.isEnabled()).toBe(false)
+        expect(storedConfig().vault).toBeUndefined()
+        edit(doc => { doc.vault = sealed('new') })
+        await save()
+        expect(hosts(vault.store)).toEqual(['new'])
+        done()
+    })
+
+    it('does not write invalid YAML', async () => {
+        const { injector, config, done } = await openEditor(false)
+        const before = localStorage.getItem(CONFIG_STORAGE_KEY)
+        const write = vi.spyOn(config, 'writeRaw')
+        const tab = injector.get(AppService).tabs[0] as SettingsTabComponent
+        await tab.saveConfigFile('a: [b', config.readRaw())
+        expect(write).not.toHaveBeenCalled()
+        expect(localStorage.getItem(CONFIG_STORAGE_KEY)).toBe(before)
+        done()
     })
 })
 
@@ -940,6 +1075,190 @@ describe('config sync', () => {
         expect(uploaded.secrets).toHaveLength(2)
     })
 
+    const password = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+    const hosts = (stored: any) => open(stored).secrets.map((x: any) => x.key.host).sort()
+
+    /** An encrypted config synced once, then given secret `b` on another machine */
+    async function startEncryptedMerge () {
+        const started = await startSyncing()
+        await encryptConfig(started.injector)
+        expect(await started.sync.upload()).toBe(true)
+        const { remote } = started.server
+        const doc = yaml.load(remote.content) as any
+        const content = open(doc.vault)
+        content.secrets.push(password('b'))
+        doc.vault = seal(content)
+        Object.assign(remote, { content: JSON.stringify(doc), modified_at: '2026-12-06T00:00:00Z' })
+        const config = started.injector.get(ConfigService)
+        config.store.terminal.fontSize = 17
+        await config.save()
+        const vault = started.injector.get(VaultService)
+        // The pretend vault needs no passphrase
+        ;(vault as any).unlock = async () => null
+        return { ...started, config, vault, platform: started.injector.get(PlatformService), remoteVault: doc.vault }
+    }
+
+    it.each(['opening the synced vault', 'writing the merged config'])('keeps a secret saved while an encrypted merge is %s', async step => {
+        const { sync, server, config, vault, platform, remoteVault } = await startEncryptedMerge()
+        let added: Promise<void>|undefined
+        const save = () => { added ??= vault.addSecret(password('c')) }
+        if (step === 'opening the synced vault') {
+            vault.decrypt = async (stored: any) => {
+                if (stored.sealed === remoteVault.sealed) {
+                    save()
+                }
+                return open(stored)
+            }
+        } else {
+            const write = platform.saveConfig.bind(platform)
+            platform.saveConfig = async content => {
+                if (hosts((yaml.load(content) as any).vault).includes('b')) {
+                    save()
+                }
+                return write(content)
+            }
+        }
+        expect(await sync.upload()).toBe(true)
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(hosts(config.store.vault)).toEqual(['a', 'b', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b', 'c'])
+        expect(config.store.terminal.fontSize).toBe(17)
+        expect(await sync.upload()).toBe(true)
+        expect(hosts((yaml.load(server.remote.content) as any).vault)).toEqual(['a', 'b', 'c'])
+    })
+
+    it.each(['cancelled', 'failed'])('leaves the vault as it was after a %s encrypted merge', async how => {
+        const { sync, config, vault, platform, remoteVault } = await startEncryptedMerge()
+        const write = platform.saveConfig.bind(platform)
+        if (how === 'cancelled') {
+            vi.spyOn(platform, 'showMessageBox').mockResolvedValue({ response: 2 })
+            vault.decrypt = async (stored: any) => stored.sealed === remoteVault.sealed ? Promise.reject(new Error('Vault unlock cancelled')) : open(stored)
+            expect(await sync.upload()).toBe(false)
+        } else {
+            platform.saveConfig = async content => {
+                if (hosts((yaml.load(content) as any).vault).includes('b')) {
+                    throw new Error('disk full')
+                }
+                return write(content)
+            }
+            await expect(sync.upload()).rejects.toThrow('disk full')
+        }
+        expect(hosts(vault.store)).toEqual(['a'])
+        await vault.addSecret(password('c'))
+        await config.save()
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
+    })
+
+    /** A plaintext config whose pretend vault holds `a` */
+    async function givePlainVault (injector: Injector) {
+        const vault = injector.get(VaultService)
+        const config = injector.get(ConfigService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        ;(vault as any).unlock = async () => null
+        vault.store = seal({ config: {}, secrets: [password('a')] })
+        config.store.vault = vault.store
+        await config.save()
+        return { vault, config }
+    }
+
+    /** Runs `fn` as sync writes a config with the remote theme */
+    function whileWriting (injector: Injector, fn: () => void): void {
+        const platform = injector.get(PlatformService)
+        const write = platform.saveConfig.bind(platform)
+        platform.saveConfig = async content => {
+            if ((yaml.load(content) as any).appearance?.theme === 'light') {
+                fn()
+            }
+            await write(content)
+            // A real disk leaves time for more
+            await new Promise(resolve => setTimeout(resolve, 20))
+        }
+    }
+
+    it.each(['reading the local parts', 'writing the config'])('keeps a secret saved while a plaintext merge is %s', async step => {
+        const { injector, server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const { vault, config } = await givePlainVault(injector)
+        expect(await sync.upload()).toBe(true)
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        let added: Promise<void>|undefined
+        const save = () => added ??= vault.addSecret(password('c'))
+        if (step === 'writing the config') {
+            whileWriting(injector, save)
+        } else {
+            const part = sync.parts.find(p => p.key === 'fakePart')!
+            const read = part.read.bind(part)
+            part.read = async () => {
+                await save()
+                return read()
+            }
+        }
+        await sync.download()
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.appearance.theme).toBe('light')
+        expect(hosts(vault.store)).toEqual(['a', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
+        expect(await sync.upload()).toBe(true)
+        expect(hosts((yaml.load(server.remote.content) as any).vault)).toEqual(['a', 'c'])
+    })
+
+    /** Local vault with `a`, and a whole document to download whose vault holds `b` */
+    async function startWholeDownload (configYaml = syncedConfig) {
+        const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        const local = await givePlainVault(injector)
+        server.remote.content = JSON.stringify({ appearance: { theme: 'light' }, vault: seal({ config: {}, secrets: [password('b')] }) })
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        return { injector, sync, ...local }
+    }
+
+    it('keeps a secret saved while a whole config is downloaded without its vault', async () => {
+        const { injector, sync, vault, config } = await startWholeDownload(`${syncedConfig}  parts:\n    vault: false\n`)
+        let added: Promise<void>|undefined
+        whileWriting(injector, () => { added ??= vault.addSecret(password('c')) })
+        await sync.download()
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.appearance.theme).toBe('light')
+        expect(hosts(vault.store)).toEqual(['a', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
+    })
+
+    it('replaces the vault with a downloaded one despite a change under way, and adds later ones to it', async () => {
+        const { injector, sync, vault, config } = await startWholeDownload()
+        vault.encrypt = async v => {
+            if (v.secrets.some((x: any) => x.key.host === 'early')) {
+                await new Promise(resolve => setTimeout(resolve, 200))
+            }
+            return seal(v)
+        }
+        const early = vault.addSecret(password('early'))
+        let late: Promise<void>|undefined
+        whileWriting(injector, () => { late ??= vault.addSecret(password('late')) })
+        await sync.download()
+        expect(late).toBeDefined()
+        await Promise.all([early, late])
+        await config.save()
+        expect(hosts(vault.store)).toEqual(['b', 'late'])
+        expect(hosts(storedConfig().vault)).toEqual(['b', 'late'])
+    })
+
+    it('leaves the vault as it was after a failed download', async () => {
+        const { injector, sync, vault } = await startWholeDownload()
+        whileWriting(injector, () => { throw new Error('disk full') })
+        await expect(sync.download()).rejects.toThrow('disk full')
+        expect(hosts(vault.store)).toEqual(['a'])
+        await vault.addSecret(password('c'))
+        expect(hosts(vault.store)).toEqual(['a', 'c'])
+    })
+
     it('removes the plaintext base once it can no longer be used', async () => {
         const { injector, files, server, sync } = await startSyncing()
         const config = injector.get(ConfigService)
@@ -1428,6 +1747,67 @@ describe('config sync', () => {
     })
 })
 
+describe('vault settings', () => {
+    const secret = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+
+    // Menus follow the pointer, not just the click
+    const press = (el: HTMLElement) => {
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        el.click()
+    }
+
+    /** The page over a vault holding `a`, with the dialog for its new passphrase open; `unlock` answers the unlock dialogs */
+    async function changePassphrase (unlock: () => string|null) {
+        const injector = await boot()
+        const vault = injector.get(VaultService)
+        await vault.setEnabled(true, 'old')
+        let answer!: (passphrase: string|null) => void
+        let asked = false
+        injector.get(ModalService).open = ((component: unknown) => {
+            if (component === SetVaultPassphraseModal) {
+                asked = true
+                return { result: new Promise(resolve => { answer = resolve }) }
+            }
+            expect(component).toBe(UnlockVaultModal)
+            const passphrase = unlock()
+            return { result: Promise.resolve(passphrase && { passphrase, rememberFor: 5 }) }
+        }) as any
+        await vault.addSecret(secret('a'))
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <InjectorProvider value={injector}><VaultSettingsTab /></InjectorProvider>, root)
+        await until(() => root.textContent!.includes('SSH password for'), 'the vault contents')
+        const button = [...root.querySelectorAll('button')].find(b => b.textContent!.trim() === 'Options')!
+        press(button)
+        const item = await until(() => [...document.querySelectorAll<HTMLElement>('.tabby-dropdown-item')].find(x => x.textContent!.includes('Change the master passphrase')), 'the menu')
+        press(item)
+        await until(() => asked, 'the passphrase dialog')
+        return { vault, answer, done: () => { dispose(); vault.forgetPassphrase(); injector.destroy() } }
+    }
+
+    it('keeps a secret saved while the new passphrase is typed', async () => {
+        const { vault, answer, done } = await changePassphrase(() => 'old')
+        await vault.addSecret(secret('b'))
+        const before = vault.store
+        answer('new')
+        await until(() => vault.store !== before, 'the change')
+        expect((await vault.load('new'))!.secrets.map(x => x.value)).toEqual(['a', 'b'])
+        done()
+    })
+
+    it('leaves the vault as it was when the dialog is cancelled', async () => {
+        const { vault, answer, done } = await changePassphrase(() => 'old')
+        const before = vault.store
+        answer(null)
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(vault.store).toBe(before)
+        await vault.addSecret(secret('b'))
+        expect((await vault.load('old'))!.secrets.map(x => x.value)).toEqual(['a', 'b'])
+        done()
+    })
+})
+
 describe('Electron import', () => {
     const seal = (v: unknown) => ({ sealed: JSON.stringify(v) }) as any
     const open = (stored: any) => JSON.parse(stored.sealed)
@@ -1439,8 +1819,84 @@ describe('Electron import', () => {
         vault.encrypt = async v => seal(v)
         vault.decrypt = async stored => open(stored)
         vault.load = async () => vault.store ? open(vault.store) : null
+        // The pretend vault needs no passphrase
+        ;(vault as any).unlock = async () => null
         return { injector, vault, config: injector.get(ConfigService) }
     }
+
+    const secret = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+    const hosts = (stored: any) => open(stored).secrets.map((s: any) => s.key.host).sort()
+
+    /** An import of a terminal setting and a vault holding `old`, into a config whose vault holds `mine` */
+    async function bootWithVaults (encrypted: boolean) {
+        const oldVault = seal({ config: {}, secrets: [secret('old')] })
+        const booted = await bootWithElectron(`version: 8\nterminal:\n  fontSize: 21\nvault: ${JSON.stringify(oldVault)}\n`)
+        const { vault, config } = booted
+        vault.store = seal({ config: {}, secrets: [secret('mine')] })
+        config.store.vault = vault.store
+        config.store.encrypted = encrypted
+        await config.save()
+        return booted
+    }
+
+    it('keeps a secret and a setting saved while the import dialog is open', async () => {
+        const { injector, vault, config } = await bootWithVaults(false)
+        injector.get(ModalService).open = (() => ({
+            result: (async () => {
+                await vault.addSecret(secret('new'))
+                config.store.appearance.theme = 'light'
+                await config.save()
+                return { profiles: new Set(), sections: new Set(['terminal']) }
+            })(),
+        })) as any
+        await importElectronConfig(injector)
+        expect(config.store.terminal.fontSize).toBe(21)
+        expect(config.store.appearance.theme).toBe('light')
+        expect(hosts(vault.store)).toEqual(['mine', 'new'])
+        expect(hosts(storedConfig().vault)).toEqual(['mine', 'new'])
+    })
+
+    it.each(['the secrets', 'the config'])('keeps a secret saved while the import writes %s', async step => {
+        const { injector, vault, config } = await bootWithVaults(true)
+        injector.get(ModalService).open = (() => ({ result: Promise.resolve({ profiles: new Set(), sections: new Set(['terminal', 'vault']) }) })) as any
+        let added: Promise<void>|undefined
+        const save = () => { added ??= vault.addSecret(secret('new')) }
+        if (step === 'the secrets') {
+            vault.encrypt = async v => {
+                if (v.secrets.some((s: any) => s.key.host === 'old')) {
+                    save()
+                }
+                return seal(v)
+            }
+        } else {
+            const write = config.writeRaw.bind(config)
+            config.writeRaw = async data => {
+                save()
+                return write(data)
+            }
+        }
+        await importElectronConfig(injector)
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.terminal.fontSize).toBe(21)
+        expect(hosts(vault.store)).toEqual(['mine', 'new', 'old'])
+        expect(hosts(storedConfig().vault)).toEqual(['mine', 'new', 'old'])
+    })
+
+    it('leaves the vault as it was when the imported secrets can\'t be saved', async () => {
+        const { injector, vault, config } = await bootWithVaults(true)
+        injector.get(ModalService).open = (() => ({ result: Promise.resolve({ profiles: new Set(), sections: new Set(['terminal', 'vault']) }) })) as any
+        const errors: string[] = []
+        injector.get(NotificationsService).error = (text: string) => { errors.push(text) }
+        vault.encrypt = async v => v.secrets.some((s: any) => s.key.host === 'old') ? Promise.reject(new Error('failed')) : seal(v)
+        await importElectronConfig(injector)
+        expect(errors).toHaveLength(1)
+        expect(config.store.terminal.fontSize).toBe(21)
+        expect(hosts(vault.store)).toEqual(['mine'])
+        await vault.addSecret(secret('new'))
+        expect(hosts(config.store.vault)).toEqual(['mine', 'new'])
+    })
 
     it('adds the imported vault\'s secrets to the vault of an encrypted config', async () => {
         const oldVault = seal({ config: {}, secrets: [{ type: 'ssh:password', key: { host: 'old' }, value: 'o' }, { type: 'ssh:password', key: { host: 'both' }, value: 'old' }] })

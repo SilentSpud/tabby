@@ -380,15 +380,33 @@ export class ConfigSyncService {
 
     /** Merges what `remote` changed since `base` into the local config and the parts */
     private async mergeIntoLocal (base: any, local: any, remote: any): Promise<void> {
-        const merged = mergeDocuments(base, local, remote)
-        if (!merged) {
-            return
-        }
-        const parts = await this.takePartsFromDownload(merged)
-        const localData = yaml.load(this.config.readRaw()) as any
-        merged.configSync = localData.configSync
-        keepUnsyncedParts(merged, localData, this.config.store.configSync.parts)
-        await this.writeConfigDataFromSync(merged)
+        const parts = await this.vault.runExclusive(async () => {
+            await this.flushConfig()
+            const current = await this.readConfigDataForSync()
+            if (current.encrypted) {
+                throw new Error('The config was encrypted during the sync')
+            }
+            keepUnsyncedParts(current, local, this.config.store.configSync.parts)
+            for (const { key } of this.parts) {
+                if (key in local) {
+                    current[key] = local[key]
+                }
+            }
+            if (!deepEqual(current, local)) {
+                // Changed since `local` was read; its own change event may have come during a sync write
+                this.scheduleAutoUpload()
+            }
+            const merged = mergeDocuments(base, current, remote)
+            if (!merged) {
+                return []
+            }
+            const downloaded = await this.takePartsFromDownload(merged)
+            const localData = yaml.load(this.config.readRaw()) as any
+            merged.configSync = localData.configSync
+            keepUnsyncedParts(merged, localData, this.config.store.configSync.parts)
+            await this.writeConfigDataFromSync(merged)
+            return downloaded
+        })
         for (const [part, value] of parts) {
             if (!deepEqual(value, local[part.key])) {
                 await this.writePart(part, value)
@@ -456,7 +474,11 @@ export class ConfigSyncService {
                 this.logger.warn('Could not decrypt the synced config to merge it:', error)
                 return null
             }
-            pending = await this.mergeEncrypted(opened[0], opened[1], opened[2])
+            const result = await this.mergeEncrypted(base, remote, opened)
+            if (result === null) {
+                return null
+            }
+            pending = result
         } else {
             await this.mergeIntoLocal(base, await this.readLocalDocument(base), remote)
             pending = hasLocalChanges(remote, await this.readLocalDocument(remote))
@@ -465,20 +487,37 @@ export class ConfigSyncService {
         return pending
     }
 
-    /** Writes what `remote` changed since `base` into the local config, vault and parts; resolves whether `remote` lacks something */
-    private async mergeEncrypted (base: OpenedDocument, local: OpenedDocument, remote: OpenedDocument): Promise<boolean> {
-        const { merged, vault, pending } = mergeOpened(base, local, remote)
-        if (vault) {
-            const stored = await this.vault.encrypt(vault)
-            const localData = yaml.load(this.config.readRaw()) as any
-            await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
-            for (const part of this.parts) {
-                if (part.key in merged.parts && !deepEqual(merged.parts[part.key], local.parts[part.key])) {
-                    await this.writePart(part, merged.parts[part.key])
-                }
+    /**
+     * Writes what the remote side changed since the base into the local config, vault and parts. Resolves whether
+     * the remote side lacks something, or `null` if the local config can no longer be merged.
+     */
+    private async mergeEncrypted (baseData: any, remoteData: any, [base, { parts }, remote]: OpenedDocument[]): Promise<boolean|null> {
+        const result = await this.vault.runExclusive(async () => {
+            // Secrets saved since the documents were opened may still be on their way to the file
+            await this.flushConfig()
+            const localDocument = await this.readConfigDataForSync()
+            if (!canMergeWhole(baseData, localDocument, remoteData)) {
+                return null
+            }
+            const local = { ...await openEncrypted(localDocument, stored => this.vault.decrypt(stored)), parts }
+            const opened = mergeOpened(base, local, remote)
+            if (opened.vault) {
+                const stored = await this.vault.encrypt(opened.vault)
+                const localData = yaml.load(this.config.readRaw()) as any
+                await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
+            }
+            return opened
+        })
+        if (!result) {
+            return null
+        }
+        // Outside the exclusive step: a plugin's part may change the vault
+        for (const part of this.parts) {
+            if (result.vault && part.key in result.merged.parts && !deepEqual(result.merged.parts[part.key], parts[part.key])) {
+                await this.writePart(part, result.merged.parts[part.key])
             }
         }
-        return pending
+        return result.pending
     }
 
     /**
@@ -520,20 +559,31 @@ export class ConfigSyncService {
             const base = parseDocument(config.content)
             const parts = await this.takePartsFromDownload(data)
 
-            const localData = yaml.load(this.config.readRaw()) as any
-            data.configSync = localData.configSync
-
-            if (!data.encrypted) {
-                keepUnsyncedParts(data, localData, this.config.store.configSync.parts)
+            if (data.encrypted && data.vault) {
+                // Asks for its passphrase now rather than in the exclusive step; on failure, loading the config asks again
+                await this.vault.decrypt(data.vault).catch(() => null)
             }
 
-            // Before writing: an upload queued meanwhile must expect this revision
-            const previous = this.revision
-            this.revision = { id: config.id, at: configRevision(config) }
-            this.markSeen(config)
-            await this.writeConfigDataFromSync(data).catch(error => {
-                this.revision = previous
-                throw error
+            await this.vault.runExclusive(async () => {
+                if (!this.config.store.encrypted) {
+                    // Saving an encrypted config could ask for the passphrase of the vault being replaced
+                    await this.flushConfig()
+                }
+                const localData = yaml.load(this.config.readRaw()) as any
+                data.configSync = localData.configSync
+
+                if (!data.encrypted) {
+                    keepUnsyncedParts(data, localData, this.config.store.configSync.parts)
+                }
+
+                // Before writing: an upload queued meanwhile must expect this revision
+                const previous = this.revision
+                this.revision = { id: config.id, at: configRevision(config) }
+                this.markSeen(config)
+                await this.writeConfigDataFromSync(data).catch(error => {
+                    this.revision = previous
+                    throw error
+                })
             })
             await this.saveBase(base)
             for (const [part, value] of parts) {
@@ -677,6 +727,12 @@ export class ConfigSyncService {
             delete this.localDocument.configSync
         }
         return structuredClone(this.localDocument)
+    }
+
+    /** Saves the config after any save already under way, whose older content could land over what sync writes next */
+    private async flushConfig (): Promise<void> {
+        await this.applyRemote(() => this.config.save())
+        this.localDocument = null
     }
 
     private async writeConfigDataFromSync (data: any) {

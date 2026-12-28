@@ -147,3 +147,111 @@ describe('VaultService biometric unlock', () => {
         expect(prompts[1].biometric).toBeUndefined()
     })
 })
+
+describe('VaultService overlapping changes', () => {
+    let current: VaultService|null = null
+    afterEach(() => current?.forgetPassphrase())
+
+    const secret = (id: string, value = id) => ({ type: 't', key: { id }, value })
+    const values = async (service: VaultService) => (await service.load())!.secrets.map(s => s.value)
+
+    async function openVault (secrets: string[]) {
+        const result = vaultService({ answer: 'passphrase', enrolled: false })
+        current = result.service
+        await withStore(result.service, await encryptVault({ config: null, secrets: secrets.map(x => secret(x)) }, 'pw'))
+        return result
+    }
+
+    it('keeps every overlapping add, update and removal', async () => {
+        const { service, prompts } = await openVault(['a', 'b', 'c', 'd'])
+        await Promise.all([
+            service.removeSecret('t', { id: 'a' }),
+            service.addSecret(secret('e')),
+            service.removeSecret('t', { id: 'b' }),
+            service.updateSecret(secret('c'), secret('c', 'changed')),
+            service.addSecret(secret('f')),
+        ])
+        expect(await values(service)).toEqual(['changed', 'd', 'e', 'f'])
+        expect(prompts).toHaveLength(1)
+    })
+
+    it('goes on after a change that fails to save', async () => {
+        const { service } = await openVault(['a', 'b'])
+        vi.spyOn(service, 'encrypt').mockRejectedValueOnce(new Error('disk'))
+        const results = await Promise.allSettled([
+            service.removeSecret('t', { id: 'a' }),
+            service.removeSecret('t', { id: 'b' }),
+            service.addSecret(secret('c')),
+        ])
+        expect(results.map(x => x.status)).toEqual(['rejected', 'fulfilled', 'fulfilled'])
+        expect(await values(service)).toEqual(['a', 'c'])
+    })
+
+    it('cancels waiting changes with one dialog, and later ones ask again', async () => {
+        const options = { answer: 'cancel' as 'passphrase'|'cancel', enrolled: false }
+        const { service, prompts } = vaultService(options)
+        current = service
+        await withStore(service, await encryptVault({ config: null, secrets: [secret('a'), secret('b')] }, 'pw'))
+        const results = await Promise.allSettled(['a', 'b'].map(id => service.removeSecret('t', { id })))
+        expect(results.map(x => x.status)).toEqual(['rejected', 'rejected'])
+        expect(prompts).toHaveLength(1)
+
+        options.answer = 'passphrase'
+        await service.removeSecret('t', { id: 'a' })
+        expect(await values(service)).toEqual(['b'])
+    })
+
+    it('does not bring back a vault disabled during a change', async () => {
+        const { service } = await openVault(['a'])
+        const encrypt = vi.spyOn(service, 'encrypt')
+        const added = service.addSecret(secret('b'))
+        await vi.waitFor(() => expect(encrypt).toHaveBeenCalled())
+        await Promise.all([added, service.setEnabled(false), service.addSecret(secret('c'))])
+        expect(service.isEnabled()).toBe(false)
+    })
+
+    it('does not deadlock when a content change starts another one', async () => {
+        const { service } = await openVault([])
+        let nested: Promise<void>|undefined
+        service.contentChanged$.subscribe(() => {
+            // Like ConfigService saving an encrypted config
+            nested ??= service.load().then(vault => service.encrypt(vault!)).then(() => service.addSecret(secret('b')))
+        })
+        await service.addSecret(secret('a'))
+        expect(nested).toBeDefined()
+        await nested!
+        expect(await values(service)).toEqual(['a', 'b'])
+    })
+
+    it('changes the passphrase without losing overlapping changes', async () => {
+        const { service } = await openVault(['a'])
+        await Promise.all([service.addSecret(secret('b')), service.changePassphrase('new'), service.addSecret(secret('c'))])
+        expect((await service.load('new'))!.secrets.map(s => s.value)).toEqual(['a', 'b', 'c'])
+    })
+
+    it('leaves the vault as it was after a cancelled or failed passphrase change', async () => {
+        const options = { answer: 'cancel' as 'passphrase'|'cancel', enrolled: false }
+        const { service } = vaultService(options)
+        current = service
+        const store = await encryptVault({ config: null, secrets: [secret('a')] }, 'pw')
+        await withStore(service, store)
+        await expect(service.changePassphrase('new')).rejects.toThrow('Vault unlock cancelled')
+        options.answer = 'passphrase'
+        vi.spyOn(service, 'encrypt').mockRejectedValueOnce(new Error('failed'))
+        await expect(service.changePassphrase('new')).rejects.toThrow('failed')
+        expect(service.store).toBe(store)
+        await service.addSecret(secret('b'))
+        expect((await service.load('pw'))!.secrets.map(s => s.value)).toEqual(['a', 'b'])
+    })
+
+    it('enables the vault and changes its passphrase in turn with other changes', async () => {
+        const { service } = vaultService({ answer: 'passphrase', enrolled: false })
+        current = service
+        service.setStore(null as any)
+        await Promise.all([service.setEnabled(true, 'pw'), service.addSecret(secret('a'))])
+        expect(await values(service)).toEqual(['a'])
+        const vault = (await service.load())!
+        await Promise.all([service.save(vault, 'new'), service.addSecret(secret('b'))])
+        expect((await service.load('new'))!.secrets.map(s => s.value)).toEqual(['a', 'b'])
+    })
+})

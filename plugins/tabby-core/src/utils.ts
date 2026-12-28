@@ -119,7 +119,7 @@ export const TAB_COLORS = [
  * Wraps an async function so calls run one at a time, in order.
  * @typeParam T The function being wrapped, whose type is kept.
  */
-export function serializeFunction <T extends () => Promise<any>> (fn: T): T {
+export function serializeFunction <T extends (...args: any[]) => Promise<any>> (fn: T): T {
     let queue = Promise.resolve()
     return ((...args) => {
         const res = queue.then(() => fn(...args))
