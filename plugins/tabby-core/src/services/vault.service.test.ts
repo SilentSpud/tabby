@@ -223,6 +223,27 @@ describe('VaultService overlapping changes', () => {
         expect(await values(service)).toEqual(['a', 'b'])
     })
 
+    it('changes the passphrase without losing overlapping changes', async () => {
+        const { service } = await openVault(['a'])
+        await Promise.all([service.addSecret(secret('b')), service.changePassphrase('new'), service.addSecret(secret('c'))])
+        expect((await service.load('new'))!.secrets.map(s => s.value)).toEqual(['a', 'b', 'c'])
+    })
+
+    it('leaves the vault as it was after a cancelled or failed passphrase change', async () => {
+        const options = { answer: 'cancel' as 'passphrase'|'cancel', enrolled: false }
+        const { service } = vaultService(options)
+        current = service
+        const store = await encryptVault({ config: null, secrets: [secret('a')] }, 'pw')
+        await withStore(service, store)
+        await expect(service.changePassphrase('new')).rejects.toThrow('Vault unlock cancelled')
+        options.answer = 'passphrase'
+        vi.spyOn(service, 'encrypt').mockRejectedValueOnce(new Error('failed'))
+        await expect(service.changePassphrase('new')).rejects.toThrow('failed')
+        expect(service.store).toBe(store)
+        await service.addSecret(secret('b'))
+        expect((await service.load('pw'))!.secrets.map(s => s.value)).toEqual(['a', 'b'])
+    })
+
     it('enables the vault and changes its passphrase in turn with other changes', async () => {
         const { service } = vaultService({ answer: 'passphrase', enrolled: false })
         current = service

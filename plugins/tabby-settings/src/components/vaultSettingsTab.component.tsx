@@ -72,17 +72,10 @@ export function VaultSettingsTab (): JSX.Element {
     }
 
     const changePassphrase = async () => {
-        let current = contents()
-        if (!current) {
-            current = await vault.load()
-            setContents(current)
-        }
-        if (!current) {
-            return
-        }
+        // Unlocked after this, if needed: before it, the vault could lock again while the user types
         const passphrase = await askPassphrase()
         if (passphrase) {
-            await vault.save(current, passphrase)
+            await vault.changePassphrase(passphrase)
         }
     }
 

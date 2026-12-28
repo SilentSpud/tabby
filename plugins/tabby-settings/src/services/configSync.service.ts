@@ -443,7 +443,11 @@ export class ConfigSyncService {
                 this.logger.warn('Could not decrypt the synced config to merge it:', error)
                 return null
             }
-            pending = await this.mergeEncrypted(opened[0], opened[1], opened[2])
+            const result = await this.mergeEncrypted(base, remote, opened)
+            if (result === null) {
+                return null
+            }
+            pending = result
         } else {
             await this.mergeIntoLocal(base, await this.readLocalDocument(base), remote)
             pending = hasLocalChanges(remote, await this.readLocalDocument(remote))
@@ -452,20 +456,38 @@ export class ConfigSyncService {
         return pending
     }
 
-    /** Writes what `remote` changed since `base` into the local config, vault and parts; resolves whether `remote` lacks something */
-    private async mergeEncrypted (base: OpenedDocument, local: OpenedDocument, remote: OpenedDocument): Promise<boolean> {
-        const { merged, vault, pending } = mergeOpened(base, local, remote)
-        if (vault) {
-            const stored = await this.vault.encrypt(vault)
-            const localData = yaml.load(this.config.readRaw()) as any
-            await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
-            for (const part of this.parts) {
-                if (part.key in merged.parts && !deepEqual(merged.parts[part.key], local.parts[part.key])) {
-                    await this.writePart(part, merged.parts[part.key])
-                }
+    /**
+     * Writes what the remote side changed since the base into the local config, vault and parts. Resolves whether
+     * the remote side lacks something, or `null` if the local config can no longer be merged.
+     */
+    private async mergeEncrypted (baseData: any, remoteData: any, [base, { parts }, remote]: OpenedDocument[]): Promise<boolean|null> {
+        const result = await this.vault.runExclusive(async () => {
+            // Secrets saved since the documents were opened may still be on their way to the file
+            await this.applyRemote(() => this.config.save())
+            this.localDocument = null
+            const localDocument = await this.readConfigDataForSync()
+            if (!canMergeWhole(baseData, localDocument, remoteData)) {
+                return null
+            }
+            const local = { ...await openEncrypted(localDocument, stored => this.vault.decrypt(stored)), parts }
+            const opened = mergeOpened(base, local, remote)
+            if (opened.vault) {
+                const stored = await this.vault.encrypt(opened.vault)
+                const localData = yaml.load(this.config.readRaw()) as any
+                await this.writeConfigDataFromSync({ vault: stored, encrypted: true, configSync: localData.configSync })
+            }
+            return opened
+        })
+        if (!result) {
+            return null
+        }
+        // Outside the exclusive step: a plugin's part may change the vault
+        for (const part of this.parts) {
+            if (result.vault && part.key in result.merged.parts && !deepEqual(result.merged.parts[part.key], parts[part.key])) {
+                await this.writePart(part, result.merged.parts[part.key])
             }
         }
-        return pending
+        return result.pending
     }
 
     /**

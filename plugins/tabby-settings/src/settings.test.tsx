@@ -4,7 +4,7 @@ import { flush } from 'solid-js'
 import { Subject, lastValueFrom } from 'rxjs'
 import * as yaml from 'js-yaml'
 import {
-    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, VaultService,
+    AppService, AppShell, Backend, ConfigService, HostAppService, Injectable, Injector, Platform, InjectorProvider, ModalService, NotificationsService, PlatformService, ProfileProvider, ProfilesService, SETTINGS_TAB, UnlockVaultModal, VaultService,
     bootstrapPlugins, serializeConfig, type PartialProfile, type Profile, type ProfileSettingsProps,
 } from 'tabby-core'
 import { BOOTSTRAP_DATA, type BootstrapData } from '../../../frontend/src/boot/boot'
@@ -23,6 +23,8 @@ import { applyChanges, type Change } from './syncDiff'
 import { ConfigSyncSettingsTab } from './components/configSyncSettingsTab.component'
 import { LinkConfirmationSettings } from './components/linkConfirmationSettings.component'
 import { importElectronConfig } from './components/electronImportModal.component'
+import { SetVaultPassphraseModal } from './components/setVaultPassphraseModal.component'
+import { VaultSettingsTab } from './components/vaultSettingsTab.component'
 
 vi.mock('../../tabby-core/src/ui/monaco', () => import('../../tabby-core/src/ui/monaco.fake'))
 
@@ -940,6 +942,82 @@ describe('config sync', () => {
         expect(uploaded.secrets).toHaveLength(2)
     })
 
+    const password = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+    const hosts = (stored: any) => open(stored).secrets.map((x: any) => x.key.host).sort()
+
+    /** An encrypted config synced once, then given secret `b` on another machine */
+    async function startEncryptedMerge () {
+        const started = await startSyncing()
+        await encryptConfig(started.injector)
+        expect(await started.sync.upload()).toBe(true)
+        const { remote } = started.server
+        const doc = yaml.load(remote.content) as any
+        const content = open(doc.vault)
+        content.secrets.push(password('b'))
+        doc.vault = seal(content)
+        Object.assign(remote, { content: JSON.stringify(doc), modified_at: '2026-12-06T00:00:00Z' })
+        const config = started.injector.get(ConfigService)
+        config.store.terminal.fontSize = 17
+        await config.save()
+        const vault = started.injector.get(VaultService)
+        // The pretend vault needs no passphrase
+        ;(vault as any).unlock = async () => null
+        return { ...started, config, vault, platform: started.injector.get(PlatformService), remoteVault: doc.vault }
+    }
+
+    it.each(['opening the synced vault', 'writing the merged config'])('keeps a secret saved while an encrypted merge is %s', async step => {
+        const { sync, server, config, vault, platform, remoteVault } = await startEncryptedMerge()
+        let added: Promise<void>|undefined
+        const save = () => { added ??= vault.addSecret(password('c')) }
+        if (step === 'opening the synced vault') {
+            vault.decrypt = async (stored: any) => {
+                if (stored.sealed === remoteVault.sealed) {
+                    save()
+                }
+                return open(stored)
+            }
+        } else {
+            const write = platform.saveConfig.bind(platform)
+            platform.saveConfig = async content => {
+                if (hosts((yaml.load(content) as any).vault).includes('b')) {
+                    save()
+                }
+                return write(content)
+            }
+        }
+        expect(await sync.upload()).toBe(true)
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(hosts(config.store.vault)).toEqual(['a', 'b', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'b', 'c'])
+        expect(config.store.terminal.fontSize).toBe(17)
+        expect(await sync.upload()).toBe(true)
+        expect(hosts((yaml.load(server.remote.content) as any).vault)).toEqual(['a', 'b', 'c'])
+    })
+
+    it.each(['cancelled', 'failed'])('leaves the vault as it was after a %s encrypted merge', async how => {
+        const { sync, config, vault, platform, remoteVault } = await startEncryptedMerge()
+        const write = platform.saveConfig.bind(platform)
+        if (how === 'cancelled') {
+            vi.spyOn(platform, 'showMessageBox').mockResolvedValue({ response: 2 })
+            vault.decrypt = async (stored: any) => stored.sealed === remoteVault.sealed ? Promise.reject(new Error('Vault unlock cancelled')) : open(stored)
+            expect(await sync.upload()).toBe(false)
+        } else {
+            platform.saveConfig = async content => {
+                if (hosts((yaml.load(content) as any).vault).includes('b')) {
+                    throw new Error('disk full')
+                }
+                return write(content)
+            }
+            await expect(sync.upload()).rejects.toThrow('disk full')
+        }
+        expect(hosts(vault.store)).toEqual(['a'])
+        await vault.addSecret(password('c'))
+        await config.save()
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
+    })
+
     it('removes the plaintext base once it can no longer be used', async () => {
         const { injector, files, server, sync } = await startSyncing()
         const config = injector.get(ConfigService)
@@ -1425,6 +1503,67 @@ describe('config sync', () => {
         } finally {
             dispose()
         }
+    })
+})
+
+describe('vault settings', () => {
+    const secret = (host: string) => ({ type: 'ssh:password', key: { host }, value: host })
+
+    // Menus follow the pointer, not just the click
+    const press = (el: HTMLElement) => {
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+        el.click()
+    }
+
+    /** The page over a vault holding `a`, with the dialog for its new passphrase open; `unlock` answers the unlock dialogs */
+    async function changePassphrase (unlock: () => string|null) {
+        const injector = await boot()
+        const vault = injector.get(VaultService)
+        await vault.setEnabled(true, 'old')
+        let answer!: (passphrase: string|null) => void
+        let asked = false
+        injector.get(ModalService).open = ((component: unknown) => {
+            if (component === SetVaultPassphraseModal) {
+                asked = true
+                return { result: new Promise(resolve => { answer = resolve }) }
+            }
+            expect(component).toBe(UnlockVaultModal)
+            const passphrase = unlock()
+            return { result: Promise.resolve(passphrase && { passphrase, rememberFor: 5 }) }
+        }) as any
+        await vault.addSecret(secret('a'))
+        const root = document.createElement('div')
+        document.body.append(root)
+        const dispose = render(() => <InjectorProvider value={injector}><VaultSettingsTab /></InjectorProvider>, root)
+        await until(() => root.textContent!.includes('SSH password for'), 'the vault contents')
+        const button = [...root.querySelectorAll('button')].find(b => b.textContent!.trim() === 'Options')!
+        press(button)
+        const item = await until(() => [...document.querySelectorAll<HTMLElement>('.tabby-dropdown-item')].find(x => x.textContent!.includes('Change the master passphrase')), 'the menu')
+        press(item)
+        await until(() => asked, 'the passphrase dialog')
+        return { vault, answer, done: () => { dispose(); vault.forgetPassphrase(); injector.destroy() } }
+    }
+
+    it('keeps a secret saved while the new passphrase is typed', async () => {
+        const { vault, answer, done } = await changePassphrase(() => 'old')
+        await vault.addSecret(secret('b'))
+        const before = vault.store
+        answer('new')
+        await until(() => vault.store !== before, 'the change')
+        expect((await vault.load('new'))!.secrets.map(x => x.value)).toEqual(['a', 'b'])
+        done()
+    })
+
+    it('leaves the vault as it was when the dialog is cancelled', async () => {
+        const { vault, answer, done } = await changePassphrase(() => 'old')
+        const before = vault.store
+        answer(null)
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(vault.store).toBe(before)
+        await vault.addSecret(secret('b'))
+        expect((await vault.load('old'))!.secrets.map(x => x.value)).toEqual(['a', 'b'])
+        done()
     })
 })
 

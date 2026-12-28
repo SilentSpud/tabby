@@ -84,8 +84,7 @@ export class VaultService {
     private ready = new AsyncSubject<boolean>()
     private contentChanged = new Subject<void>()
     private unlocking: Promise<VaultKey>|null = null
-    /** Runs changes one by one; `change` must not await a public method that queues, or it deadlocks */
-    private enqueue = serializeFunction((change: () => Promise<void>) => change())
+    private enqueue = serializeFunction((change: () => Promise<any>) => change())
 
     /** @hidden */
     private constructor (
@@ -181,6 +180,19 @@ export class VaultService {
     /** Saving with an explicit passphrase sets it, so a biometric enrolment of the old one is dropped */
     async save (vault: Vault, passphrase?: string): Promise<void> {
         await this.enqueue(() => this.write(vault, passphrase))
+    }
+
+    /**
+     * Runs `change`, which replaces the stored vault by itself, while no other change can. It deadlocks if
+     * it awaits a method that changes the vault; loading, decrypting and encrypting are fine.
+     */
+    async runExclusive <T> (change: () => Promise<T>): Promise<T> {
+        return this.enqueue(change)
+    }
+
+    /** Re-encrypts the vault as it is now with a new passphrase, unlocking it first */
+    async changePassphrase (passphrase: string): Promise<void> {
+        await this.changeSecrets(secrets => secrets, passphrase)
     }
 
     private async write (vault: Vault, passphrase?: string): Promise<void> {
@@ -310,7 +322,7 @@ export class VaultService {
     }
 
     /** Saves the secrets `change` returns, or nothing for `null` */
-    private async changeSecrets (change: (secrets: VaultSecret[]) => VaultSecret[]|null): Promise<void> {
+    private async changeSecrets (change: (secrets: VaultSecret[]) => VaultSecret[]|null, passphrase?: string): Promise<void> {
         // Unlocked ahead of its turn, so that waiting changes share one dialog and its cancellation
         const unlocked = this.ready$.toPromise().then(() => this.store && this.unlock(this.store))
         unlocked.catch(() => null)
@@ -320,7 +332,7 @@ export class VaultService {
             const secrets = vault && change(vault.secrets)
             if (secrets) {
                 vault.secrets = secrets
-                await this.write(vault)
+                await this.write(vault, passphrase)
             }
         })
     }
