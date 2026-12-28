@@ -7,7 +7,7 @@ description = "SSH/SFTP client for Tabby (russh), exposed as Tauri commands"
 
 [dependencies]
 tabby-stream = { workspace = true }
-base64 = "0.22"
+base64 = "0.23"
 bytes = "1"
 log = "0.4"
 # Defaults plus sntrup761x25519, which OpenSSH 9.0-9.8 offers first
