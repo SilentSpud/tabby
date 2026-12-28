@@ -19,7 +19,7 @@ tokio = { workspace = true }
 anyhow = "1"
 # The downloaded ConPTY (src/conpty.rs): same client as tabby-system, zip for the .nupkg
 reqwest = "0.13"
-sha2 = "0.10"
+sha2 = "0.11"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
