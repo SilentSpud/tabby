@@ -21,7 +21,7 @@
     "class-variance-authority": "^0.7.1",
     "clone-deep": "^4",
     "clsx": "^2.1.1",
-    "color": "^4",
+    "color": "^5",
     "deepmerge": "^4",
     "filesize": "^11.0.22",
     "fuzzy-search": "^3",
