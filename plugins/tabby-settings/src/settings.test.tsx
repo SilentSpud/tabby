@@ -1018,6 +1018,114 @@ describe('config sync', () => {
         expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
     })
 
+    /** A plaintext config whose pretend vault holds `a` */
+    async function givePlainVault (injector: Injector) {
+        const vault = injector.get(VaultService)
+        const config = injector.get(ConfigService)
+        vault.encrypt = async v => seal(v)
+        vault.decrypt = async stored => open(stored)
+        vault.load = async () => vault.store ? open(vault.store) : null
+        ;(vault as any).unlock = async () => null
+        vault.store = seal({ config: {}, secrets: [password('a')] })
+        config.store.vault = vault.store
+        await config.save()
+        return { vault, config }
+    }
+
+    /** Runs `fn` as sync writes a config with the remote theme */
+    function whileWriting (injector: Injector, fn: () => void): void {
+        const platform = injector.get(PlatformService)
+        const write = platform.saveConfig.bind(platform)
+        platform.saveConfig = async content => {
+            if ((yaml.load(content) as any).appearance?.theme === 'light') {
+                fn()
+            }
+            await write(content)
+            // A real disk leaves time for more
+            await new Promise(resolve => setTimeout(resolve, 20))
+        }
+    }
+
+    it.each(['reading the local parts', 'writing the config'])('keeps a secret saved while a plaintext merge is %s', async step => {
+        const { injector, server, sync } = await startSyncing([{ provide: ConfigSyncPartProvider, useClass: FakePart, multi: true }])
+        const { vault, config } = await givePlainVault(injector)
+        expect(await sync.upload()).toBe(true)
+        editRemote(server.remote, [{ path: ['appearance', 'theme'], value: 'light' }])
+        let added: Promise<void>|undefined
+        const save = () => added ??= vault.addSecret(password('c'))
+        if (step === 'writing the config') {
+            whileWriting(injector, save)
+        } else {
+            const part = sync.parts.find(p => p.key === 'fakePart')!
+            const read = part.read.bind(part)
+            part.read = async () => {
+                await save()
+                return read()
+            }
+        }
+        await sync.download()
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.appearance.theme).toBe('light')
+        expect(hosts(vault.store)).toEqual(['a', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
+        expect(await sync.upload()).toBe(true)
+        expect(hosts((yaml.load(server.remote.content) as any).vault)).toEqual(['a', 'c'])
+    })
+
+    /** Local vault with `a`, and a whole document to download whose vault holds `b` */
+    async function startWholeDownload (configYaml = syncedConfig) {
+        const injector = await boot(configYaml, [{ provide: HostAppService, useClass: LinuxHostApp }])
+        const server = mockSyncServer(injector)
+        const local = await givePlainVault(injector)
+        server.remote.content = JSON.stringify({ appearance: { theme: 'light' }, vault: seal({ config: {}, secrets: [password('b')] }) })
+        const sync = injector.get(ConfigSyncService)
+        sync.setConfig({ ...server.remote })
+        return { injector, sync, ...local }
+    }
+
+    it('keeps a secret saved while a whole config is downloaded without its vault', async () => {
+        const { injector, sync, vault, config } = await startWholeDownload(`${syncedConfig}  parts:\n    vault: false\n`)
+        let added: Promise<void>|undefined
+        whileWriting(injector, () => { added ??= vault.addSecret(password('c')) })
+        await sync.download()
+        expect(added).toBeDefined()
+        await added
+        await config.save()
+        expect(config.store.appearance.theme).toBe('light')
+        expect(hosts(vault.store)).toEqual(['a', 'c'])
+        expect(hosts(storedConfig().vault)).toEqual(['a', 'c'])
+    })
+
+    it('replaces the vault with a downloaded one despite a change under way, and adds later ones to it', async () => {
+        const { injector, sync, vault, config } = await startWholeDownload()
+        vault.encrypt = async v => {
+            if (v.secrets.some((x: any) => x.key.host === 'early')) {
+                await new Promise(resolve => setTimeout(resolve, 200))
+            }
+            return seal(v)
+        }
+        const early = vault.addSecret(password('early'))
+        let late: Promise<void>|undefined
+        whileWriting(injector, () => { late ??= vault.addSecret(password('late')) })
+        await sync.download()
+        expect(late).toBeDefined()
+        await Promise.all([early, late])
+        await config.save()
+        expect(hosts(vault.store)).toEqual(['b', 'late'])
+        expect(hosts(storedConfig().vault)).toEqual(['b', 'late'])
+    })
+
+    it('leaves the vault as it was after a failed download', async () => {
+        const { injector, sync, vault } = await startWholeDownload()
+        whileWriting(injector, () => { throw new Error('disk full') })
+        await expect(sync.download()).rejects.toThrow('disk full')
+        expect(hosts(vault.store)).toEqual(['a'])
+        await vault.addSecret(password('c'))
+        expect(hosts(vault.store)).toEqual(['a', 'c'])
+    })
+
     it('removes the plaintext base once it can no longer be used', async () => {
         const { injector, files, server, sync } = await startSyncing()
         const config = injector.get(ConfigService)
