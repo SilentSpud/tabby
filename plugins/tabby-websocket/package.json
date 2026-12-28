@@ -13,7 +13,7 @@
   ],
   "dependencies": {
     "ansi-colors": "^4",
-    "strip-ansi": "^7"
+    "strip-ansi": "^8"
   },
   "peerDependencies": {
     "rxjs": "^7",
