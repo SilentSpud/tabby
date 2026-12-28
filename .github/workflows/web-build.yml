@@ -160,7 +160,7 @@ jobs:
       # Only the runtime image's apt step runs under emulation; the rest cross-compiles on the runner
       - uses: docker/setup-qemu-action@v3
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Log into registry ${{ env.REGISTRY }}
         if: github.event_name != 'pull_request'
