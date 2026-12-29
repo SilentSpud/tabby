@@ -1,10 +1,9 @@
-/// <reference types="vitest/config" />
-import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import solid from '@solidjs/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
+import { projectInfo } from './projectInfo.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
@@ -23,20 +22,6 @@ const CSS_TARGETS = { chrome: v(94), edge: v(94), firefox: v(93), opera: v(80), 
  * `src/boot/importMap.ts`.
  */
 const SHARED_SINGLETONS = ['solid-js', '@solidjs/web', 'rxjs', '@kobalte/core']
-
-/**
- * Version and author shown for the built-in plugins: the app's, not each package.json's.
- * Release CI's `scripts/version.mjs --from-git` rewrites Cargo.toml before `tauri build` runs this.
- */
-function projectInfo (): { version: string, author: string } {
-    const cargo = readFileSync(path.join(repoRoot, 'Cargo.toml'), 'utf8')
-    const version = /\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/m.exec(cargo)?.[1]
-    const author = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).author
-    if (!version || typeof author !== 'string') {
-        throw new Error('No [workspace.package] version in Cargo.toml or author in package.json')
-    }
-    return { version, author }
-}
 
 const project = projectInfo()
 
@@ -116,28 +101,5 @@ export default defineConfig(_env => ({
         emptyOutDir: true,
         sourcemap: true,
         chunkSizeWarningLimit: 4096,
-    },
-    test: {
-        dir: repoRoot,
-        include: [
-            'frontend/src/**/*.test.{ts,tsx}',
-            'plugins/tabby-*/src/**/*.test.{ts,tsx}',
-        ],
-        exclude: ['**/node_modules/**', '**/dist/**'],
-        environment: 'jsdom',
-        // Solid libraries must go through Vite with the browser conditions;
-        // externalized, Node would load their server builds (and a second solid-js).
-        server: {
-            deps: {
-                inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/, /@ui-sdk\//],
-            },
-        },
-        // @xterm/addon-ligatures ships only `lib/*.mjs` while its `main` names a .js
-        // file; Vitest's resolver follows `main` (the app build uses `module`)
-        alias: [
-            { find: /^@xterm\/addon-ligatures$/, replacement: LIGATURES_ESM },
-        ],
-        setupFiles: [path.join(here, 'src/test/setup.ts')],
-        globals: false,
     },
 }))

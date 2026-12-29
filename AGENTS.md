@@ -27,7 +27,7 @@ OS, packaging and the plugin API.
 | `src-tauri/` | The Tauri app crate: windows, commands, plugins, config, keychain; native UI text in `locales/` |
 | `crates/` | Rust crates: `tabby-stream`, `tabby-pty`, `tabby-ssh`, `tabby-net`, `tabby-serial`, `tabby-system`, `tabby-plugins`, `tabby-ws` |
 | `crates/tabby-ssh-web/` | The SSH client compiled to WebAssembly for Tabby Web; its own workspace |
-| `frontend/` | The Vite app: entry, boot, plugin loader (`src/builtins.ts`), global styles, and the Vitest config |
+| `frontend/` | The Vite app: entry, boot, plugin loader (`src/builtins.ts`), global styles |
 | `plugins/` | The built-in plugins, one `tabby-*` package each (the package names are unchanged) |
 | `plugins/tabby-core/` | Base UI, tabs, profiles, the DI container and the Solid UI primitives (`src/ui/`) |
 | `plugins/tabby-tauri/` | Tauri platform services and the `Backend` implementation |
@@ -49,9 +49,9 @@ OS, packaging and the plugin API.
 | `bun run dev` | Vite on port 1420 plus the app (`tauri dev`) |
 | `bun run dev:demo` | The desktop UI in a browser on port 1421 with fake shells, SSH, SFTP and transfers (`HACKING.md`, Demo mode) |
 | `bun run build` / `bun run bundle` | Release binary / installers and packages in `target/release/bundle/` |
-| `bun run typecheck` | `tsc` over the frontend, every package and the Node tests |
+| `bun run typecheck` | `bun check` over the frontend, every package and the tests |
 | `bun run lint` | ESLint (TypeScript and Solid rules) |
-| `bun run test` | Vitest, the `node --test` unit tests, `cargo test --workspace` and `crates/tabby-ssh-web`'s tests; `test:frontend`, `test:unit`, `test:ssh-term` and `test:rust` run one part |
+| `bun run test` | `bun test` (every TypeScript and script test), `cargo test --workspace` and `crates/tabby-ssh-web`'s tests; `test:frontend` and `test:rust` run one part |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Rust lint; also `--manifest-path crates/tabby-ssh-web/Cargo.toml`, with and without `--target wasm32-unknown-unknown --lib` |
 | `bun run i18n:extract` | Regenerates `locale/en-US.json` from the sources; run it after adding or changing UI text |
 | `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |
@@ -61,8 +61,8 @@ OS, packaging and the plugin API.
 
 ## CI
 
-`.github/workflows/build.yml` runs `node scripts/version.mjs --check`, typecheck, lint, the Vitest, unit and SSH
-terminal tests, the script tests, `build:typings` and the frontend build; then clippy and `cargo test`, the same for
+`.github/workflows/build.yml` runs `node scripts/version.mjs --check`, typecheck, lint, `test:frontend`,
+`build:typings` and the frontend build; then clippy and `cargo test`, the same for
 `crates/tabby-ssh-web` (also for wasm32), `scripts/check-platform-modules.sh` and `check:commands`; then the
 Linux, macOS and Windows bundles with the probe, SBOM, dependency report and attestations. `codeql-analysis.yml`
 scans Rust and JavaScript/TypeScript, `docs.yml` publishes the API docs
@@ -76,7 +76,7 @@ connection works unless it was exercised in the running app.
 
 ## Toolchain
 
-Rust stable (`rust-version` in `Cargo.toml`), Bun 1.3+, Node.js 22+, and the Tauri system dependencies of the OS
+Rust stable (`rust-version` in `Cargo.toml`), Bun 1.5+, Node.js 22+, and the Tauri system dependencies of the OS
 (`HACKING.md`). `Cargo.lock` and `bun.lock` hold the exact versions. Solid and Tauri break APIs between releases, so
 `solid-js`, `@solidjs/web` and the Solid plugins move together, as do the `tauri*` crates and `@tauri-apps/*`.
 Bumping a toolchain or a major dependency is its own change on a `deps/` branch, never a side effect of a feature.

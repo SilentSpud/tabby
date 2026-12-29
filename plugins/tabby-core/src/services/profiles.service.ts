@@ -1,7 +1,7 @@
 import { Injectable, Inject, Optional } from '../di'
 import { SETTINGS_TAB } from '../api/views'
 import { TranslateService, _ } from '../ui/i18n'
-import { NewTabParameters, TabComponentType } from './tabs.service'
+import { NewTabParameters, type TabComponentType } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider, SharedProfileSource } from '../api/profileProvider'
 import { SelectorOption } from '../api/selector'

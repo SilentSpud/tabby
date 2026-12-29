@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import 'tabby-core' // first, so that its import cycles resolve in the app's order
 import { AppService } from './services/app.service'
 import { SplitTabComponent } from './components/splitTab.component'
 import { canCloseTabs, type TabCloseContext, type TabCloseResult } from './tabClose'

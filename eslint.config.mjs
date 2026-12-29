@@ -118,16 +118,16 @@ export default tseslint.config(
         files: ['frontend/src/**/*.{ts,tsx}', 'plugins/tabby-*/src/**/*.{ts,tsx}'],
     },
 
-    // Node-side TypeScript: the Vite config and `node --test` suites
+    // Node-side TypeScript: the Vite config and `node:test` suites
     {
-        files: ['frontend/vite.config.ts', 'plugins/tabby-*/test/**/*.ts', 'plugins/tabby-*/e2e/**/*.ts'],
+        files: ['frontend/vite.config.ts', 'frontend/projectInfo.ts', 'scripts/test-setup.ts', 'plugins/tabby-*/test/**/*.ts', 'plugins/tabby-*/e2e/**/*.ts'],
         languageOptions: { globals: { ...globals.node } },
     },
 
     // Tests build fixtures and mocks: they read props outside tracked scopes, assert on
     // unbound mock methods and throw plain `{ kind, message }` objects like Tauri's `invoke`
     {
-        files: ['**/*.test.ts', '**/*.test.tsx', 'plugins/tabby-*/test/**/*.ts', 'frontend/src/test/**'],
+        files: ['**/*.test.ts', '**/*.test.tsx', 'plugins/tabby-*/test/**/*.ts'],
         rules: {
             'solid/reactivity': 'off',
             '@typescript-eslint/unbound-method': 'off',

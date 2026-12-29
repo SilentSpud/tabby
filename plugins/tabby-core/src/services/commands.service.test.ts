@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import 'tabby-core' // first, so that its import cycles resolve in the app's order
 import { Subject } from 'rxjs'
 import { Injector } from '../di'
 import { COMMAND_PALETTE, CommandService } from './commands.service'

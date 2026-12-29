@@ -1,5 +1,4 @@
-// @vitest-environment node
-// Sessions against a real WebSocket server on localhost, through Node's own `WebSocket` client
+// Sessions against a real WebSocket server on localhost, through jsdom's `WebSocket` client
 import { afterEach, describe, expect, it } from 'vitest'
 import { Backend, Injector, LogService, TranslateService, concatBytes } from 'tabby-core'
 import { WebSocketCredentialService } from './credentials'

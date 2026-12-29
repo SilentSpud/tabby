@@ -48,9 +48,8 @@ describe('Dropdown', () => {
         expect(menu.querySelector('.tabby-dropdown-divider')).toBeInTheDocument()
 
         click(byText('Delete', '.tabby-dropdown-item')!)
-        await settle(10)
+        await vi.waitFor(() => expect(document.querySelector('.tabby-dropdown-menu')).toBeNull())
         expect(selected).toHaveBeenCalledWith('delete')
-        expect(document.querySelector('.tabby-dropdown-menu')).toBeNull()
     })
 })
 

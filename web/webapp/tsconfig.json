@@ -5,6 +5,7 @@
     "noEmit": true,
     "types": [
       "vite/client",
+      "bun-types/vitest",
       "@testing-library/jest-dom/vitest"
     ],
     "paths": {

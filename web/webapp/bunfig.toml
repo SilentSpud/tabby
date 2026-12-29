@@ -1,0 +1,3 @@
+[test]
+environment = "jsdom"
+preload = ["../../scripts/test-setup.ts"]

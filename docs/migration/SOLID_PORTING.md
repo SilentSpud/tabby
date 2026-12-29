@@ -28,7 +28,7 @@ Tests: `plugins/tabby-core/src/components/examples.test.tsx`, `plugins/tabby-ter
    explicit signal (§4.6).
 7. ng-bootstrap, cdk and ngx-* → `plugins/tabby-core/src/ui` (§6, §7).
 8. Translations → `const t = useTranslate()` and `t('literal')` (§9).
-9. Test with Vitest (§11). `bun run test:frontend -- <name>`, then `bun run typecheck`.
+9. Test with `bun test` (§11). `bun run test:frontend -- <name>`, then `bun run typecheck`.
 
 ---
 
@@ -640,8 +640,9 @@ const t = useTranslate()
 
 ## 11. Testing
 
-Run from `frontend/`: `npx vitest run` (all) or `npx vitest run transfersMenu`. Tests live beside the code as
-`*.test.ts(x)` in any `plugins/tabby-*/src` and in `frontend/src`.
+Run from the root: `bun run test:frontend` (all) or `bun run test:frontend widgets`. Tests live beside the code
+as `*.test.ts(x)` in any `plugins/tabby-*/src` and in `frontend/src`, and import from `vitest`, which `bun test`
+provides itself.
 
 ```tsx
 import { mount, settle, keydown } from '../ui/test-utils'      // plugins/tabby-core/src/ui/test-utils.tsx

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import 'tabby-core' // first, so that its import cycles resolve in the app's order
 import { Subject } from 'rxjs'
 import { Mounted, mount, settle } from '../ui/test-utils'
 import { AppService } from '../services/app.service'

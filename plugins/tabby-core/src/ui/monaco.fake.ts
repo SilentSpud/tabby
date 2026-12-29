@@ -1,5 +1,5 @@
 /**
- * Stand-in for `monaco.ts` in Vitest, where jsdom can't run Monaco:
+ * Stand-in for `monaco.ts` in tests, where jsdom can't run Monaco:
  * `vi.mock('<path>/tabby-core/src/ui/monaco', () => import('<path>/tabby-core/src/ui/monaco.fake'))`.
  * Editors are textareas (`.fake-code-editor`); Ctrl+S calls `onSave`.
  */

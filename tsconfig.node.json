@@ -1,12 +1,14 @@
 {
-  "//": "Node-side TypeScript: the Vite config and the `node --test` unit tests under plugins/tabby-*/test, the real-app e2e pages under plugins/tabby-*/e2e.",
+  "//": "Node-side TypeScript: the Vite config, the test setup and the `node:test` unit tests under plugins/tabby-*/test, the real-app e2e pages under plugins/tabby-*/e2e.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["node", "vite/client"]
+    "types": ["node", "bun-types", "vite/client"]
   },
   "include": [
     "frontend/vite.config.ts",
+    "frontend/projectInfo.ts",
+    "scripts/test-setup.ts",
     "plugins/tabby-*/test/**/*.ts",
     "plugins/tabby-*/e2e/**/*.ts"
   ]

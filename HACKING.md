@@ -8,8 +8,8 @@ config, keychain, plugin store) is Rust (`src-tauri/`, `crates/`); the UI is Typ
 
 Requirements:
 
-- [Bun](https://bun.sh) 1.3 or newer (package manager and script runner)
-- [Node.js](https://nodejs.org/en/download/) 22 or newer (runs the `node --test` unit tests and build scripts)
+- [Bun](https://bun.sh) 1.5 or newer (package manager, script and test runner, type checker)
+- [Node.js](https://nodejs.org/en/download/) 22 or newer (runs the build scripts)
 - Rust (stable, via [rustup](https://rustup.rs)) and the [Tauri system dependencies](https://tauri.app/start/prerequisites/) of your OS:
   - **Debian/Ubuntu:** `sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libfontconfig1-dev libsecret-1-dev libssl-dev xdg-utils`
     (plus `xvfb dbus` to run the headless checks below)
@@ -34,9 +34,9 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run dev:demo` | The desktop UI in a browser at http://localhost:1421 with fake data (see below) |
 | `bun run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
 | `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
-| `bun run typecheck` | `tsc` over the frontend, all packages and the Node tests |
+| `bun run typecheck` | `bun check` over the frontend, all packages and the tests |
 | `bun run lint` | ESLint (TypeScript + Solid rules) |
-| `bun run test` | Vitest, the `node --test` unit tests, `cargo test --workspace` and the tests of `crates/tabby-ssh-web` |
+| `bun run test` | `bun test`, `cargo test --workspace` and the tests of `crates/tabby-ssh-web` |
 | `bun run i18n:extract` | Regenerates the source catalogue `locale/en-US.json` from the sources |
 | `bun run i18n:update` | Drops keys that left `en-US.json` from every `locale/*.json` and prints each language's coverage |
 | `bun run build:typings` | Declaration files for plugin authors in `plugins/tabby-*/typings` |

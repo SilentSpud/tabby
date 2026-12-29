@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the published typings of the tabby-* packages for third-party plugin authors:
-// `tsc -b tsconfig.typings.json` emits declarations into <package>/typings, then the import
+// `tsc -b tsconfig.typings.json` (`bun check` can't write declarations) emits declarations into <package>/typings, then the import
 // specifiers are made portable:
 // - `../../tabby-x/src/...` (a type inferred across packages) becomes `tabby-x/typings/...`;
 // - relative `./foo.ts` / `./foo.tsx` become `./foo.js`, which every module resolution mode
@@ -74,5 +74,5 @@ for (const pkg of packages) {
 console.log(`typings: ${packages.length} packages, ${rewritten} files with rewritten imports`)
 
 // Compile a sample third-party plugin against the result
-execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', 'scripts/typings-check'], { cwd: root, stdio: 'inherit' })
+execFileSync('bun', ['check', '-p', 'scripts/typings-check'], { cwd: root, stdio: 'inherit' })
 console.log('typings: sample plugin compiles against them')

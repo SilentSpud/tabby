@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import 'tabby-core' // first, so that its import cycles resolve in the app's order
 import { ProfileCLIHandler } from './cli'
 import { LinkConfirmationService } from './services/linkConfirmation.service'
 import { TranslateService } from './ui/i18n'

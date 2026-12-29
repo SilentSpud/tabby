@@ -208,7 +208,7 @@ Translations are kept in this repository and updated through pull requests: see 
 
 ## Building from source
 
-Tabby is a [Tauri 2](https://tauri.app) app: you need Bun 1.3+, Node.js 22+, stable Rust and the system
+Tabby is a [Tauri 2](https://tauri.app) app: you need Bun 1.5+, Node.js 22+, stable Rust and the system
 libraries listed in [HACKING.md](HACKING.md#getting-started). Then:
 
 ```sh

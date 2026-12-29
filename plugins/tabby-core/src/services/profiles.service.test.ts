@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import 'tabby-core' // first, so that its import cycles resolve in the app's order
 import { TranslateService } from '../ui/i18n'
 import { ProfilesService } from './profiles.service'
 import { QuickConnectProfileProvider } from '../api/profileProvider'

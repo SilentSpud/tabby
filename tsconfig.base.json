@@ -1,5 +1,5 @@
 {
-  "//": "Compiler options shared by every TypeScript project in the repository (one TypeScript, 5.9).",
+  "//": "Compiler options shared by every TypeScript project in the repository.",
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",

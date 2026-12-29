@@ -11,9 +11,6 @@
   "files": [
     "typings"
   ],
-  "scripts": {
-    "test": "node --import ../../scripts/test-register.mjs --test \"test/*.test.ts\""
-  },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "^2",

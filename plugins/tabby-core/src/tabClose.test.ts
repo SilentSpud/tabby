@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import 'tabby-core' // first, so that its import cycles resolve in the app's order
 import * as yaml from 'js-yaml'
 import defaultsYaml from './configDefaults.yaml?raw'
 import { canCloseTabs, type TabCloseContext } from './tabClose'

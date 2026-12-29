@@ -1,4 +1,4 @@
-// Kept free of runtime imports so `node --test` can load it without the Tauri shim
+// Kept free of runtime imports so its test can load it without the Tauri shim
 import type { SSHAlgorithmType } from './api'
 
 type AlgorithmType = `${SSHAlgorithmType}`

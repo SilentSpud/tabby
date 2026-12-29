@@ -1,7 +1,6 @@
 /**
  * The browser SSH client: tabby's `crates/tabby-ssh-web`, built by `scripts/ssh-wasm.mjs`
- * (wasm-bindgen `--target web`). vite.config.ts points this name at the build, or at
- * `unavailable.ts` when there is none.
+ * (wasm-bindgen `--target web`). vite.config.ts points this name at the build.
  */
 declare module 'tabby-ssh-wasm' {
     /** Where the page delivers what arrives on a socket opened by `openSocket` */

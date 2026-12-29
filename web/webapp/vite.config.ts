@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 // The desktop frontend's config (frontend/vite.config.ts), pointed at this app's entry and the server's site root.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -34,8 +33,6 @@ function appManifest (tabbySrc: string): Plugin {
 
 export default defineConfig(async (env: ConfigEnv) => {
     const base = await (typeof tabbyConfig === 'function' ? tabbyConfig(env) : tabbyConfig) as UserConfig
-    // Replaced rather than merged: the desktop's test setup lists its own suites
-    delete base.test
     const tabbySrc = path.dirname(base.root!)
     if (env.command === 'build' && !existsSync(sshWasm)) {
         throw new Error(`No SSH client at ${sshWasm}: run scripts/ssh-wasm.mjs (the build script does)`)
@@ -48,8 +45,7 @@ export default defineConfig(async (env: ConfigEnv) => {
         resolve: {
             alias: [
                 { find: /^@tabby\/frontend\/(.*)$/, replacement: path.join(base.root!, 'src/$1') },
-                // Tests run without it
-                { find: /^tabby-ssh-wasm$/, replacement: existsSync(sshWasm) ? sshWasm : path.join(here, 'src/platform/ssh/unavailable.ts') },
+                { find: /^tabby-ssh-wasm$/, replacement: sshWasm },
             ],
         },
         server: {
@@ -62,18 +58,6 @@ export default defineConfig(async (env: ConfigEnv) => {
             emptyOutDir: true,
             // Ship sourcemaps only to the debug build
             sourcemap: env.mode === 'development',
-        },
-        test: {
-            dir: here,
-            include: ['src/**/*.test.{ts,tsx}'],
-            environment: 'jsdom',
-            server: {
-                deps: {
-                    inline: [/solid-js/, /@solidjs\//, /@kobalte\//, /@solid-primitives\//, /solid-sonner/],
-                },
-            },
-            setupFiles: [path.join(base.root!, 'src/test/setup.ts')],
-            globals: false,
         },
     } satisfies UserConfig)
 })

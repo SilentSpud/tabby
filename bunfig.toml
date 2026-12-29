@@ -1,0 +1,5 @@
+[test]
+environment = "jsdom"
+preload = ["./scripts/test-setup.ts"]
+# web/ has test runs of its own; e2e needs the real app
+pathIgnorePatterns = ["web/**", "target/**", "crates/**", "plugins/*/e2e/**"]

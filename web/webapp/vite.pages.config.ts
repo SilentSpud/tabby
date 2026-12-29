@@ -9,7 +9,6 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig(async (env: ConfigEnv) => {
     const base = await (typeof tabbyConfig === 'function' ? tabbyConfig(env) : tabbyConfig) as UserConfig
-    delete base.test
     return mergeConfig(base, {
         root: here,
         base: '/pages/',
