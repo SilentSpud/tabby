@@ -640,11 +640,10 @@ impl WebSsh {
         rt::spawn(Self::forward_events(self.me.clone(), shared.clone(), rx));
 
         // Keepalives are ours (see `keepalive`): russh's own need tokio's timer.
-        let ssh_config = Arc::new(client::Config {
-            preferred: algorithms::preferred(&config.preferred.unwrap_or_default()),
-            window_size: sftp::CHANNEL_WINDOW,
-            ..Default::default()
-        });
+        let mut ssh_config = client::Config::default();
+        ssh_config.preferred = algorithms::preferred(&config.preferred.unwrap_or_default());
+        ssh_config.window_size = sftp::CHANNEL_WINDOW;
+        let ssh_config = Arc::new(ssh_config);
         let connect = async {
             let stream = self.open_transport(transport).await?;
             client::connect_stream(ssh_config, stream, handler).await

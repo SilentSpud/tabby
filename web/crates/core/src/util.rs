@@ -1,7 +1,7 @@
 //! Tokens, timestamps and header helpers shared by the services and the server.
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use rand::Rng;
+use rand::RngExt;
 use rand::distr::Alphanumeric;
 
 /// 128 hex characters, as `secrets.token_hex(64)` made them.

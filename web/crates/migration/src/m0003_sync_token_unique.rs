@@ -1,5 +1,5 @@
 //! Unique config_sync_token, regenerating collisions first (B5).
-use rand::Rng;
+use rand::RngExt;
 use sea_orm_migration::prelude::*;
 
 pub struct Migration;

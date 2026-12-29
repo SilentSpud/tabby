@@ -24,7 +24,7 @@ RUN find plugins -type f ! -name package.json -delete && find plugins -type d -e
 # ----
 
 FROM --platform=$BUILDPLATFORM rust:${RUST_VERSION}-slim-${DEBIAN_RELEASE} AS chef
-ARG CARGO_CHEF_VERSION=0.1.78
+ARG CARGO_CHEF_VERSION=0.1.79
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl pkg-config \
     && rm -rf /var/lib/apt/lists/*
@@ -35,7 +35,7 @@ WORKDIR /src
 # The app's SSH client: crates/tabby-ssh-web for wasm32 (what webapp/scripts/ssh-wasm.mjs does).
 # ring compiles C for wasm32 with clang; wasm-bindgen-cli must match the crate's wasm-bindgen.
 FROM chef AS ssh-wasm
-ARG WASM_BINDGEN_VERSION=0.2.130
+ARG WASM_BINDGEN_VERSION=0.2.131
 ARG BINARYEN_VERSION=123
 ARG BINARYEN_SHA256_X86_64=e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe
 ARG BINARYEN_SHA256_AARCH64=4b6bd61ba6cd3b18c993b4657d93426c782f9b91b74be0d38018cd8be1319376

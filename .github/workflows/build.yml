@@ -31,12 +31,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
     - name: Install Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ env.NODE_VERSION }}
     - name: Set up Bun
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Install system libraries
       run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_BUILD_DEPS }}
@@ -89,7 +89,7 @@ jobs:
         rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc wasm32-unknown-unknown
 
     - name: Cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: |
           ~/.cargo/registry
@@ -99,7 +99,7 @@ jobs:
         restore-keys: rust-${{ runner.os }}-
 
     - name: Install Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ env.NODE_VERSION }}
     - name: Set up Bun
@@ -143,7 +143,7 @@ jobs:
       security-events: write
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -201,19 +201,19 @@ jobs:
         sarif_file: vulnerabilities.sarif
         category: dependencies
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload SBOM
       with:
         name: SBOM
         path: sbom/
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload dependency report
       with:
         name: Dependency report
         path: reports/
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload dependency snapshot
       with:
         name: Dependency snapshot
@@ -230,7 +230,7 @@ jobs:
     permissions:
       contents: write
     steps:
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       with:
         name: Dependency snapshot
 
@@ -250,7 +250,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - uses: actions/dependency-review-action@v5.0.1
       with:
@@ -283,7 +283,7 @@ jobs:
       HAS_PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN != '' }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -294,7 +294,7 @@ jobs:
       run: rustup toolchain install stable --profile minimal
 
     - name: Install Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ env.NODE_VERSION }}
     - name: Set up Bun
@@ -347,7 +347,7 @@ jobs:
       with:
         subject-path: dist/*
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       if: github.event_name != 'pull_request'
       with:
         name: SBOM
@@ -378,19 +378,19 @@ jobs:
         rpmvers: 'el/10'
         debvers: 'ubuntu/jammy ubuntu/noble ubuntu/resolute debian/bookworm debian/trixie debian/forky debian/sid'
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload AppImage
       with:
         name: Linux AppImage (${{ matrix.arch }})
         path: dist/*.AppImage*
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload DEB
       with:
         name: Linux DEB (${{ matrix.arch }})
         path: dist/*.deb
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload RPM
       with:
         name: Linux RPM (${{ matrix.arch }})
@@ -406,7 +406,7 @@ jobs:
       FLATPAK_APP_ID: com.silentspud.tabby
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -417,7 +417,7 @@ jobs:
       run: rustup toolchain install stable --profile minimal
 
     - name: Install Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ env.NODE_VERSION }}
     - name: Set up Bun
@@ -449,7 +449,7 @@ jobs:
     - name: Boot probe (Flatpak)
       run: scripts/probe-bundle.sh dist/*.flatpak
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload Flatpak
       with:
         name: Linux Flatpak (x64)
@@ -483,7 +483,7 @@ jobs:
       SIGN: ${{ github.event_name == 'push' && (github.ref_protected || startsWith(github.ref, 'refs/tags')) }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -493,7 +493,7 @@ jobs:
         rustup target add ${{ matrix.rust_triple }}
 
     - name: Install Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ env.NODE_VERSION }}
     - name: Set up Bun
@@ -539,7 +539,7 @@ jobs:
       with:
         subject-path: dist/*
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       if: github.event_name != 'pull_request'
       with:
         name: SBOM
@@ -556,13 +556,13 @@ jobs:
       if: matrix.arch == 'arm64'
       run: target/${{ matrix.rust_triple }}/release/bundle/macos/Tabby.app/Contents/MacOS/tabby --version
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload DMG
       with:
         name: macOS .dmg (${{ matrix.arch }})
         path: dist/*.dmg
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload updater bundle
       with:
         name: macOS updater bundle (${{ matrix.arch }})
@@ -594,7 +594,7 @@ jobs:
       SIGN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags') && vars.SIGN_WINDOWS == 'true' }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -636,7 +636,7 @@ jobs:
         rustup target add ${{ matrix.rust_triple }}
 
     - name: Install Node
-      uses: actions/setup-node@v4.4.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ env.NODE_VERSION }}
     - name: Set up Bun
@@ -685,7 +685,7 @@ jobs:
       with:
         subject-path: dist/*
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       if: github.event_name != 'pull_request'
       with:
         name: SBOM
@@ -703,13 +703,13 @@ jobs:
       shell: bash
       run: target/${{ matrix.rust_triple }}/release/tabby.exe --version
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload installer
       with:
         name: Windows installer (${{ matrix.arch }})
         path: dist/*-setup-*
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       name: Upload portable build
       with:
         name: Windows portable build (${{ matrix.arch }})
@@ -728,9 +728,9 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       with:
         path: artifacts
         merge-multiple: true

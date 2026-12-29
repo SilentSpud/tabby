@@ -15,7 +15,7 @@
     "ansi-colors": "^4",
     "clone-deep": "^4",
     "slugify": "^1",
-    "strip-ansi": "^7"
+    "strip-ansi": "^8"
   },
   "peerDependencies": {
     "rxjs": "^7",

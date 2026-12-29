@@ -15,12 +15,12 @@ description = "The tabby-ssh client compiled to WebAssembly for the browser buil
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 bytes = "1"
 futures = "0.3"
 log = "0.4"
 # The same algorithms as the desktop build (crates/tabby-ssh), on ring instead of aws-lc-rs
-russh = { version = "0.66", default-features = false, features = [
+russh = { version = "0.67", default-features = false, features = [
     "ring",
     "flate2",
     "cipher-aes-cbc",
@@ -44,7 +44,7 @@ tokio = { version = "1", features = ["sync", "io-util", "macros"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Must match the wasm-bindgen CLI that generates the JS glue
-wasm-bindgen = "=0.2.130"
+wasm-bindgen = "=0.2.131"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 # ring (via getrandom 0.2) needs the browser's crypto.getRandomValues

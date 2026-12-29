@@ -57,7 +57,7 @@ tauri-plugin-opener = "2.7"
 tauri-plugin-dialog = "2.9"
 tauri-plugin-clipboard-manager = "2.5"
 tauri-plugin-notification = "2.8"
-window-vibrancy = "0.8"
+window-vibrancy = "0.9"
 sentry = { version = "0.49", optional = true, default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
 
 # Native window/app features without a Tauri API (src/platform); versions match Tauri's own.

@@ -128,10 +128,21 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn sha256_file(path: &Path) -> io::Result<String> {
+fn sha256_reader(mut reader: impl Read) -> io::Result<String> {
     let mut hasher = Sha256::new();
-    io::copy(&mut fs::File::open(path)?, &mut hasher)?;
-    Ok(hex(&hasher.finalize()))
+    let mut buf = [0; 16 * 1024];
+    loop {
+        match reader.read(&mut buf) {
+            Ok(0) => return Ok(hex(&hasher.finalize())),
+            Ok(n) => hasher.update(&buf[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn sha256_file(path: &Path) -> io::Result<String> {
+    sha256_reader(fs::File::open(path)?)
 }
 
 fn integrity(message: impl Into<String>) -> Error {
@@ -438,9 +449,7 @@ pub fn lock_install(dir: &Path, files: &[PackedFile]) -> Option<LockedInstall> {
     let mut open = Vec::with_capacity(files.len());
     for f in files {
         let mut file = open_locked(&dir.join(f.name)).ok()?;
-        let mut hasher = Sha256::new();
-        io::copy(&mut file, &mut hasher).ok()?;
-        if hex(&hasher.finalize()) != f.sha256 {
+        if sha256_reader(&mut file).ok()? != f.sha256 {
             return None;
         }
         open.push(file);

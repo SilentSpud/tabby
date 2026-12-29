@@ -39,7 +39,8 @@ for (const pkg of packages) {
     const typingsDir = path.join(plugins, pkg, 'typings')
     for (const file of walk(typingsDir)) {
         const source = fs.readFileSync(file, 'utf8')
-        const output = source.replace(specifier, (match, prefix, quote, spec) => {
+        // Stylesheets aren't in the typings, and TypeScript 6 rejects imports it can't resolve
+        const output = source.replace(/^import ['"][^'"]+\.css['"];?\r?\n/gm, '').replace(specifier, (match, prefix, quote, spec) => {
             if (!spec.startsWith('.')) {
                 return match
             }

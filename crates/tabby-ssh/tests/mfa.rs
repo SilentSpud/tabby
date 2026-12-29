@@ -106,11 +106,10 @@ fn host_key() -> PrivateKey {
 }
 
 async fn serve(flow: Flow) -> String {
-    let config = Arc::new(server::Config {
-        keys: vec![host_key()],
-        auth_rejection_time: std::time::Duration::ZERO,
-        ..Default::default()
-    });
+    let mut config = server::Config::default();
+    config.keys = vec![host_key()];
+    config.auth_rejection_time = std::time::Duration::ZERO;
+    let config = Arc::new(config);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap().to_string();
     tokio::spawn(async move {

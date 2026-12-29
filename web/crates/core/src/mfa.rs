@@ -8,7 +8,7 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use chrono::Duration;
-use rand::Rng;
+use rand::RngExt;
 use sea_orm::sea_query::{Expr, ExprTrait};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, EntityTrait,
@@ -208,7 +208,7 @@ fn cipher(secret_key: &str) -> Aes256Gcm {
 fn seal(secret_key: &str, plain: &[u8]) -> CoreResult<String> {
     let nonce: [u8; 12] = rand::rng().random();
     let sealed = cipher(secret_key)
-        .encrypt(Nonce::from_slice(&nonce), plain)
+        .encrypt(&Nonce::from(nonce), plain)
         .map_err(|_| CoreError::Other(anyhow::anyhow!("sealing an authenticator secret failed")))?;
     Ok(format!("{SEALED}{}", STANDARD.encode([&nonce[..], &sealed].concat())))
 }
@@ -216,8 +216,8 @@ fn seal(secret_key: &str, plain: &[u8]) -> CoreResult<String> {
 fn open(secret_key: &str, sealed: &str) -> CoreResult<Vec<u8>> {
     let raw = sealed.strip_prefix(SEALED).and_then(|b| STANDARD.decode(b).ok()).filter(|r| r.len() > 12);
     let plain = raw.and_then(|raw| {
-        let (nonce, body) = raw.split_at(12);
-        cipher(secret_key).decrypt(Nonce::from_slice(nonce), body).ok()
+        let (nonce, body) = raw.split_first_chunk::<12>()?;
+        cipher(secret_key).decrypt(&Nonce::from(*nonce), body).ok()
     });
     plain.ok_or_else(|| {
         tracing::error!("an authenticator secret can't be opened; was SECRET_KEY changed?");

@@ -12,19 +12,19 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@solidjs/web": "2.0.5",
+    "@solidjs/web": "2.0.6",
     "@xterm/xterm": "^6.0.0",
     "es-module-shims": "^2.8.4",
     "js-yaml": "^4.1.0",
     "rxjs": "^7",
     "semver": "^7.5.0",
-    "solid-js": "2.0.5",
+    "solid-js": "2.0.6",
     "source-code-pro": "^2",
     "source-sans-pro": "3.6.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "intl-messageformat": "^12.2.1",
+    "intl-messageformat": "^13.0.0",
     "tailwindcss": "^4.3.5"
   }
 }

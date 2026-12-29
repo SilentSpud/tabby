@@ -406,14 +406,13 @@ impl SshManager {
             kex_reached: Notify::new(),
             disconnected: AtomicBool::new(false),
         });
-        let ssh_config = Arc::new(client::Config {
-            preferred: algorithms::preferred(&config.preferred.unwrap_or_default()),
-            keepalive_interval: secs(config.keepalive_interval_seconds),
-            keepalive_max: config.keepalive_count_max.unwrap_or(3),
-            nodelay: true,
-            window_size: sftp::CHANNEL_WINDOW,
-            ..Default::default()
-        });
+        let mut ssh_config = client::Config::default();
+        ssh_config.preferred = algorithms::preferred(&config.preferred.unwrap_or_default());
+        ssh_config.keepalive_interval = secs(config.keepalive_interval_seconds);
+        ssh_config.keepalive_max = config.keepalive_count_max.unwrap_or(3);
+        ssh_config.nodelay = true;
+        ssh_config.window_size = sftp::CHANNEL_WINDOW;
+        let ssh_config = Arc::new(ssh_config);
         let handler: ClientHandler = Handler(shared.clone());
         let inner = self.inner.clone();
         let connect = async move {
