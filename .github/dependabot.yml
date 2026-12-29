@@ -1,4 +1,6 @@
 version: 2
+# A dependency joins the first group it matches. Families that break apart get their own group; other
+# minor and patch updates share one, so what is left, a major, gets its own pull request.
 updates:
 # One bun workspace at the root covers frontend/ and every plugins/tabby-* package
 - package-ecosystem: bun
@@ -7,14 +9,65 @@ updates:
     interval: daily
     time: "04:00"
   open-pull-requests-limit: 20
-# Cargo workspace: src-tauri and crates/*
-- package-ecosystem: cargo
-  directory: "/"
+  groups:
+    solid:
+      patterns: ["solid-js", "@solidjs/*", "eslint-plugin-solid"]
+    # Merge with the tauri crates: the CLI refuses mismatched versions
+    tauri:
+      patterns: ["@tauri-apps/*"]
+    xterm:
+      patterns: ["@xterm/*"]
+    minor-and-patch:
+      patterns: ["*"]
+      update-types: [minor, patch]
+# Tabby Web's session bridge, outside the root workspace
+- package-ecosystem: bun
+  directory: "/web/bridge"
   schedule:
     interval: daily
     time: "04:00"
   open-pull-requests-limit: 20
+  groups:
+    web-bridge:
+      patterns: ["*"]
+      update-types: [minor, patch]
+# src-tauri and crates/*, with the WebAssembly SSH client, which needs the same russh as tabby-ssh
+- package-ecosystem: cargo
+  directories:
+  - "/"
+  - "/crates/tabby-ssh-web"
+  schedule:
+    interval: daily
+    time: "04:00"
+  open-pull-requests-limit: 20
+  groups:
+    tauri:
+      patterns: ["tauri", "tauri-*"]
+    russh:
+      patterns: ["russh", "russh-*"]
+    # Raise the CLI version in web-ci.yml and web/Dockerfile to match, or the build fails
+    wasm-bindgen:
+      patterns: ["wasm-bindgen", "wasm-bindgen-*", "js-sys", "web-sys"]
+    minor-and-patch:
+      patterns: ["*"]
+      update-types: [minor, patch]
+# Tabby Web's server
+- package-ecosystem: cargo
+  directory: "/web"
+  schedule:
+    interval: daily
+    time: "04:00"
+  open-pull-requests-limit: 20
+  groups:
+    sea-orm:
+      patterns: ["sea-orm", "sea-orm-*"]
+    web-minor-and-patch:
+      patterns: ["*"]
+      update-types: [minor, patch]
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
     interval: weekly
+  groups:
+    actions:
+      patterns: ["*"]
