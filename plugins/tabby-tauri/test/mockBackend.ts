@@ -1,7 +1,7 @@
 /**
  * Emulates the app's `stream_*`, `tcp_*` and `serial_*` commands on top of Node's real `net`,
- * following the same contract (CONTRACTS 2.1): raw output on the data channel, `{event, data,
- * position}` on the event channel, ids returned by the opening command.
+ * following the same contract (CONTRACTS 2.1): raw output on the data channel,
+ * `{event, data, position}` on the event channel, ids returned by the opening command.
  *
  * `dataDelayMs` delays output relative to events, reproducing the cross-channel reordering
  * Tauri can produce for large raw messages. `writeJitterMs` processes `stream_write` calls after

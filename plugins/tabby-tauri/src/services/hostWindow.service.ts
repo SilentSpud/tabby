@@ -146,7 +146,7 @@ export class TauriHostWindow extends HostWindowService {
     }
 
     /**
-     * Electron semantics: a value in 0..1 is a fraction, > 1 is indeterminate, < 0 hides the bar
+     * Electron semantics: a value in 0..1 is a fraction, above 1 is indeterminate, below 0 hides the bar
      */
     setProgressBar (value: number): void {
         let state: { status: ProgressBarStatus, progress?: number }

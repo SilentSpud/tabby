@@ -140,7 +140,7 @@ export class TranslateService {
         this.langChange.next({ lang, translations: this.tables.get(lang) ?? {} })
     }
 
-    /** Same as ngx-translate: also accepts an array of keys and returns a key -> text map */
+    /** Same as ngx-translate: also accepts an array of keys and returns a key → text map */
     instant (key: string, params?: TranslateParams): string
     instant (key: string[], params?: TranslateParams): Record<string, string>
     instant (key: string | string[], params?: TranslateParams): string | Record<string, string> {

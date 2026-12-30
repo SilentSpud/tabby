@@ -27,7 +27,7 @@ const COMMAND_ACTIONS: ReadonlySet<LinkAction> = new Set(['run', 'paste'])
  * Confirms commands that come from `tabby://` links before they are carried out. Any web page can
  * open such a link, so opening a shell in a folder the page chose, connecting to a host it chose
  * or opening a profile asks first. The prompt has a "Don't ask again" checkbox that stores the
- * answer per action in `linkConfirmations`; Settings > Application lists and resets them.
+ * answer per action in `linkConfirmations`; Settings → Application lists and resets them.
  *
  * Commands from the command line don't ask, except `run` and `paste`, which always did.
  */
@@ -63,8 +63,8 @@ export class LinkConfirmationService {
     /**
      * Resolves true if `event` may go ahead: asks unless it comes from the command line or the
      * user answered for good before.
-     * @param message The question, naming what will be opened or run
-     * @param okLabel The label of the button that goes ahead
+     * @param message - The question, naming what will be opened or run
+     * @param okLabel - The label of the button that goes ahead
      */
     async confirm (event: CLIEvent, action: LinkAction, message: string, okLabel: string): Promise<boolean> {
         const fromUrl = !!event.argv.fromUrl

@@ -243,8 +243,8 @@ export abstract class BaseTabComponent extends BaseComponent {
     /**
      * Sets visual progressbar on the tab
      *
-     * @param  progress percentage between 0 and 100, `'indeterminate'`, or `null` to remove
-     * @param  clearAfter milliseconds without an update after which the progressbar is removed, `null` to keep it
+     * @param progress - percentage between 0 and 100, `'indeterminate'`, or `null` to remove
+     * @param clearAfter - milliseconds without an update after which the progressbar is removed, `null` to keep it
      */
     setProgress (progress: TabProgress, clearAfter: number|null = 5000): void {
         this.progressClearDelay = clearAfter
@@ -275,8 +275,8 @@ export abstract class BaseTabComponent extends BaseComponent {
      * Override this and implement a {@link TabRecoveryProvider} to enable recovery
      * for your custom tab
      *
-     * @return JSON serializable tab state representation
-     *         for your {@link TabRecoveryProvider} to parse
+     * @returns JSON serializable tab state representation
+     * for your {@link TabRecoveryProvider} to parse
      */
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<RecoveryToken|null> { // eslint-disable-line @typescript-eslint/no-unused-vars
         return null

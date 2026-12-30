@@ -8,7 +8,7 @@ import { projectInfo } from './projectInfo.ts'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
 
-/** @xterm/addon-ligatures ships only an ESM build (lib/*.mjs) although its `main` names a .js file */
+/** `@xterm/addon-ligatures` ships only an ESM build (lib/*.mjs) although its `main` names a .js file */
 const LIGATURES_ESM = path.join(repoRoot, 'node_modules/@xterm/addon-ligatures/lib/addon-ligatures.mjs')
 
 /** Lightning CSS's form of `build.target` es2022, as Vite converts it for the minifier */

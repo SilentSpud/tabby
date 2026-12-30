@@ -10,7 +10,7 @@ const COLOR_SCHEME_MODES = [
     { value: 'light', label: _('Always light') },
 ]
 
-/** Settings > Color scheme (was `ColorSchemeSettingsTabComponent`) */
+/** Settings → Color scheme (was `ColorSchemeSettingsTabComponent`) */
 export function ColorSchemeSettingsTab (): JSX.Element {
     const t = useTranslate()
     const config = useService(ConfigService)

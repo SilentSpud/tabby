@@ -6,7 +6,7 @@ const CATALOGUES = import.meta.glob<TranslationTable>('../../../locale/*.json', 
 export const AVAILABLE_LOCALES = Object.keys(CATALOGUES).map(path => path.replace(/^.*\/([^/]+)\.json$/, '$1'))
 
 /**
- * Loads `locale/<lang>.json` (English source text -> ICU message) into a
+ * Loads `locale/<lang>.json` (English source text → ICU message) into a
  * TranslateService table. Untranslated strings are absent from the file, so
  * they fall back to the en-US catalogue and then to the key itself.
  */

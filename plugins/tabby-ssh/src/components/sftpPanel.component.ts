@@ -168,7 +168,7 @@ export class SFTPPanelComponent {
 
     /**
      * Lists `newPath` and emits `pathChange`. With `fallbackOnError`, an unreadable directory sends the panel back to the previous one.
-     * @param fresh  Read the directory even when a recent listing is kept
+     * @param fresh - Read the directory even when a recent listing is kept
      */
     async navigate (newPath: string, fallbackOnError = true, fresh = false): Promise<void> {
         const generation = ++this.navigationGeneration

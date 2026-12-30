@@ -3,7 +3,7 @@ import { BaseTerminalTabComponent } from './baseTerminalTab.component'
 
 /**
  * Extend to add more terminal context menu items
- * @deprecated
+ * @deprecated Use tabby-core's `CommandProvider` with `CommandLocation.TabBodyMenu`
  */
 export abstract class TerminalContextMenuItemProvider {
     weight: number

@@ -1,7 +1,7 @@
 import type { WebglAddon } from '@xterm/addon-webgl'
 
 /**
- * @xterm/addon-webgl <= 0.19 never disposes WebglRenderer._cursorBlinkStateManager (it is not
+ * `@xterm/addon-webgl` up to 0.19 never disposes WebglRenderer._cursorBlinkStateManager (it is not
  * registered for disposal), so its 600ms blink interval keeps a disposed renderer - and through
  * it the whole Terminal, its scrollback and the frontend - alive, waking the page forever.
  * Fixed upstream in addon-webgl 0.20 (xtermjs/xterm.js#5817); drop both helpers then.

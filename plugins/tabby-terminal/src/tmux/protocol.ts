@@ -49,7 +49,7 @@ function parseId (token: string|undefined, sigil: string): number|null {
     return Number.isInteger(n) && n >= 0 ? n : null
 }
 
-/** Decodes `%output` data: octal escapes for bytes < 0x20 and `\`, everything else raw */
+/** Decodes `%output` data: octal escapes for bytes below 0x20 and `\`, everything else raw */
 export function unescapeOutput (bytes: Uint8Array): Uint8Array {
     const out = new Uint8Array(bytes.length)
     let o = 0

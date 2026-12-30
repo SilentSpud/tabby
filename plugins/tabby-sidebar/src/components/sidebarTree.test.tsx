@@ -23,7 +23,7 @@ import { SSHTunnelSessionsService } from '../host'
 import { SidebarPlusVisibilityService } from '../visibility.service'
 import { SidebarPlusCommandProvider } from '../commands'
 
-/** Seeded tree: Prod (web-1, db-1) > Nested (deep-1); Staging (stage-1). */
+/** Seeded tree: Prod (web-1, db-1) → Nested (deep-1); Staging (stage-1). */
 function seedGroups (): any[] {
     return [
         {

@@ -131,8 +131,8 @@ export class HotkeysService {
     /**
      * Adds a new key event to the buffer
      *
-     * @param eventName DOM event name
-     * @param nativeEvent event object
+     * @param eventName - DOM event name
+     * @param nativeEvent - event object
      * @returns whether the event completed a hotkey
      */
     pushKeyEvent (eventName: string, nativeEvent: KeyboardEvent|WheelEvent|MouseEvent): boolean {

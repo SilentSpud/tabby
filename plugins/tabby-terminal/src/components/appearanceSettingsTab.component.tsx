@@ -28,7 +28,7 @@ function FontInput (props: { fonts: string[], value: string, onChange: (value: s
     />
 }
 
-/** Settings > Appearance (was `AppearanceSettingsTabComponent`) */
+/** Settings → Appearance (was `AppearanceSettingsTabComponent`) */
 export function AppearanceSettingsTab (): JSX.Element {
     const t = useTranslate()
     const config = useService(ConfigService)

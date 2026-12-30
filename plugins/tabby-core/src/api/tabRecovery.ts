@@ -29,14 +29,14 @@ export interface RecoveryToken {
  */
 export abstract class TabRecoveryProvider <T extends BaseTabComponent> {
     /**
-     * @param recoveryToken a recovery token found in the saved tabs list
+     * @param recoveryToken - a recovery token found in the saved tabs list
      * @returns `boolean` whether this {@link TabRecoveryProvider} can recover a tab from this token
      */
 
     abstract applicableTo (recoveryToken: RecoveryToken): Promise<boolean>
 
     /**
-     * @param recoveryToken a recovery token found in the saved tabs list
+     * @param recoveryToken - a recovery token found in the saved tabs list
      * @returns {@link NewTabParameters} descriptor containing tab type and component inputs
      *          or `null` if this token is from a different tab type or is not supported
      */

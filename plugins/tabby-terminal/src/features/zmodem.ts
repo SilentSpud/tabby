@@ -46,7 +46,7 @@ export class ZModemMiddleware extends SessionMiddleware {
     private platform = inject(PlatformService)
     private config = inject(ConfigService)
 
-    /** @param watermarks for tests */
+    /** @param watermarks - for tests */
     constructor (watermarks = { high: BACKPRESSURE_HIGH_WATER, low: BACKPRESSURE_LOW_WATER }) {
         super()
         this.receiveBudget = new ZModemWriteBudget(MAX_BUFFERED_BYTES, on => this.setBackpressure(on), watermarks.high, watermarks.low)

@@ -39,7 +39,7 @@ function answerableSecrets (secrets: VaultSecret[]): VerificationAnswerSource[] 
     return secrets.filter(s => s.type !== VAULT_SECRET_TYPE_FILE).map(s => ({ kind: 'vault', type: s.type, key: { ...s.key as Record<string, unknown> } }))
 }
 
-/** Settings > Secondary verification: rules that answer second-factor prompts from the vault */
+/** Settings → Secondary verification: rules that answer second-factor prompts from the vault */
 export function SecondaryVerificationSettingsTab (): JSX.Element {
     const t = useTranslate()
     const config = useService(ConfigService)

@@ -72,7 +72,7 @@ export class ClipboardWriteGate {
 
     /**
      * Resolves true if `text` may be put on the clipboard
-     * @param host The remote host the program runs on, for remembering it (SSH tabs), or null
+     * @param host - The remote host the program runs on, for remembering it (SSH tabs), or null
      */
     async request (text: string, host: string|null): Promise<boolean> {
         const mode = this.options.mode() ?? 'ask'

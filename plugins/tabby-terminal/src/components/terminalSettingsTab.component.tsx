@@ -7,7 +7,7 @@ import {
 import { BundledConptyService } from '../services/bundledConpty.service'
 import { ConfigToggle, FormLine, RadioButtons, ToggleLine, ValueSelect } from 'tabby-settings'
 
-/** Settings > Terminal (was `TerminalSettingsTabComponent`) */
+/** Settings → Terminal (was `TerminalSettingsTabComponent`) */
 export function TerminalSettingsTab (): JSX.Element {
     const t = useTranslate()
     const config = useService(ConfigService)

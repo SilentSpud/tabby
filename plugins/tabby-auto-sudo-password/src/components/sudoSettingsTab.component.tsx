@@ -4,7 +4,7 @@ import { ConfigService, PartialProfile, Profile, ProfilesService, Toggle, useSer
 import { FormLine } from 'tabby-settings'
 import { matchesAltScreen } from '../config'
 
-/** Settings > Sudo passwords: per profile, whether prompts inside tmux or screen are offered the password */
+/** Settings → Sudo passwords: per profile, whether prompts inside tmux or screen are offered the password */
 export function SudoSettingsTab (): JSX.Element {
     const t = useTranslate()
     const config = useService(ConfigService)

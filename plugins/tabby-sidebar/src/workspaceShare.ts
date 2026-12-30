@@ -197,7 +197,7 @@ export function generateWorkspaceId (): string {
 }
 
 /**
- * "Prod" -> "Prod (2)" -> "Prod (3)"... among existing workspace names.
+ * "Prod" → "Prod (2)" → "Prod (3)"... among existing workspace names.
  *
  * A different suffix from `copyNameFor()`/`rootGroupCopyName()`'s "X - Copie"
  * in sidebarTree.component.ts on purpose: those name a *duplicate* made in

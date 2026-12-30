@@ -35,7 +35,7 @@ _⚠️Note: If you forked this repository, you may need to pull down the tags f
 | `bun run build` | Frontend build, plugin typings, release binary (`tauri build --no-bundle`) |
 | `bun run bundle` | Frontend build plus installers/packages (`tauri build`) |
 | `bun run typecheck` | `bun check` over the frontend, all packages and the tests |
-| `bun run lint` | ESLint (TypeScript + Solid rules) |
+| `bun run lint` | ESLint (TypeScript, Solid and TSDoc rules) |
 | `bun run test` | `bun test`, `cargo test --workspace` and the tests of `crates/tabby-ssh-web` |
 | `bun run i18n:extract` | Regenerates the source catalogue `locale/en-US.json` from the sources |
 | `bun run i18n:update` | Drops keys that left `en-US.json` from every `locale/*.json` and prints each language's coverage |

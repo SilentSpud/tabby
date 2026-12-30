@@ -4,7 +4,7 @@ import { LinkConfirmationService, NativeSelect, useService, useTranslate, type L
 import { FormLine, SettingsHeading } from './settingsForm'
 
 /**
- * Settings > Application > "tabby:// links": what each kind of link may do without asking
+ * Settings → Application → "tabby:// links": what each kind of link may do without asking
  * (`linkConfirmations`), where "Don't ask again" answers can be taken back
  */
 export function LinkConfirmationSettings (): JSX.Element {

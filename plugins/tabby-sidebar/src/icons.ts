@@ -18,7 +18,7 @@ export interface PickerIcon {
      * Alternate renderings of the very same logical icon — dashboard-icons'
      * `-light`/`-dark` palettes, occasionally alongside its own unsuffixed
      * "default" file (see src/dashboardIcons.PROVENANCE.md). `value` above
-     * already holds the preferred one (`default` > `light` > `dark`) so a
+     * already holds the preferred one (`default`, then `light`, then `dark`) so a
      * plain click keeps working exactly like every other picker entry;
      * `variants` only adds the option to pick a *different* one instead.
      * `undefined`/single-entry when the icon has nothing else to offer —

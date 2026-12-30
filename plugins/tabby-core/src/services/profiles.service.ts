@@ -134,8 +134,8 @@ export class ProfilesService {
 
     /**
     * Return ConfigProxy for a given Profile
-    * arg: skipUserDefaults -> do not merge global provider defaults in ConfigProxy
-    * arg: skipGroupDefaults -> do not merge parent group provider defaults in ConfigProxy
+    * @param options - `skipGlobalDefaults`: do not merge global provider defaults in ConfigProxy;
+    * `skipGroupDefaults`: do not merge parent group provider defaults in ConfigProxy
     */
     getConfigProxyForProfile <T extends Profile> (profile: PartialProfile<T>, options?: { skipGlobalDefaults?: boolean, skipGroupDefaults?: boolean }): FullyDefined<T> & ConfigProxy<FullyDefined<T>> {
         const defaults = this.getProfileDefaults(profile, options).reduce(configMerge, {})
@@ -167,8 +167,8 @@ export class ProfilesService {
 
     /**
     * Return an Array of Profiles
-    * arg: includeBuiltin (default: true) -> include BuiltinProfiles
-    * arg: clone (default: false) -> return deepclone Array
+    * @param options - `includeBuiltin` (default: true): include BuiltinProfiles;
+    * `clone` (default: false): return deepclone Array
     */
     async getProfiles (options?: { includeBuiltin?: boolean, clone?: boolean }): Promise<PartialProfile<Profile>[]> {
         // A copy: sorting `config.store.profiles` itself would reorder the saved config
@@ -210,7 +210,7 @@ export class ProfilesService {
 
     /**
     * Insert a new Profile in config
-    * arg: genId (default: true) -> generate uuid in before pushing Profile into config
+    * @param options - `genId` (default: true): generate uuid in before pushing Profile into config
     */
     async newProfile (profile: PartialProfile<Profile>, options?: { genId?: boolean }): Promise<void> {
         if (options?.genId ?? true) {
@@ -256,7 +256,7 @@ export class ProfilesService {
 
     /**
     * Delete all Profiles from config using option filter
-    * arg: filter (p: PartialProfile<Profile>) => boolean -> predicate used to decide which profiles have to be deleted
+    * @param filter - predicate used to decide which profiles have to be deleted
     */
     async bulkDeleteProfiles (filter: (p: PartialProfile<Profile>) => boolean): Promise<void> {
         for (const profile of this.config.store.profiles.filter(filter)) {
@@ -691,8 +691,8 @@ export class ProfilesService {
     /**
     * Return defaults for a given profile
     * Always return something, empty object if no defaults found
-    * arg: skipUserDefaults -> do not merge global provider defaults in ConfigProxy
-    * arg: skipGroupDefaults -> do not merge parent group provider defaults in ConfigProxy
+    * @param options - `skipGlobalDefaults`: do not merge global provider defaults in ConfigProxy;
+    * `skipGroupDefaults`: do not merge parent group provider defaults in ConfigProxy
     */
     getProfileDefaults (profile: PartialProfile<Profile>, options?: { skipGlobalDefaults?: boolean, skipGroupDefaults?: boolean }): any[] {
         const provider = this.providerForProfile(profile)
@@ -719,8 +719,8 @@ export class ProfilesService {
 
     /**
     * Return an Array of the existing ProfileGroups
-    * arg: includeProfiles (default: false) -> if false, does not fill up the profiles field of ProfileGroup
-    * arg: includeNonUserGroup (default: false) -> if false, does not add built-in and ungrouped groups
+    * @param options - `includeProfiles` (default: false): if false, does not fill up the profiles field of ProfileGroup;
+    * `includeNonUserGroup` (default: false): if false, does not add built-in and ungrouped groups
     */
     async getProfileGroups (options?: { includeProfiles?: boolean, includeNonUserGroup?: boolean }): Promise<PartialProfileGroup<ProfileGroup>[]> {
         let profiles: PartialProfile<Profile>[] = []
@@ -780,7 +780,7 @@ export class ProfilesService {
 
     /**
     * Insert a new ProfileGroup in config
-    * arg: genId (default: true) -> generate uuid in before pushing Profile into config
+    * @param options - `genId` (default: true): generate uuid in before pushing Profile into config
     */
     async newProfileGroup (group: PartialProfileGroup<ProfileGroup>, options?: { genId?: boolean }): Promise<void> {
         if (options?.genId ?? true) {
@@ -868,7 +868,6 @@ export class ProfilesService {
     /**
     * Return defaults for a given group ID and provider
     * Always return something, empty object if no defaults found
-    * arg: skipUserDefaults -> do not merge global provider defaults in ConfigProxy
     */
     getProviderProfileGroupDefaults (groupId: string, provider: ProfileProvider<Profile>): any {
         return (this.config.store.groups ?? []).find(g => g.id === groupId)?.defaults?.[provider.id] ?? {}

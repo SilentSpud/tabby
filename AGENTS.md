@@ -50,7 +50,7 @@ OS, packaging and the plugin API.
 | `bun run dev:demo` | The desktop UI in a browser on port 1421 with fake shells, SSH, SFTP and transfers (`HACKING.md`, Demo mode) |
 | `bun run build` / `bun run bundle` | Release binary / installers and packages in `target/release/bundle/` |
 | `bun run typecheck` | `bun check` over the frontend, every package and the tests |
-| `bun run lint` | ESLint (TypeScript and Solid rules) |
+| `bun run lint` | ESLint (TypeScript, Solid and TSDoc rules) |
 | `bun run test` | `bun test` (every TypeScript and script test), `cargo test --workspace` and `crates/tabby-ssh-web`'s tests; `test:frontend` and `test:rust` run one part |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Rust lint; also `--manifest-path crates/tabby-ssh-web/Cargo.toml`, with and without `--target wasm32-unknown-unknown --lib` |
 | `bun run i18n:extract` | Regenerates `locale/en-US.json` from the sources; run it after adding or changing UI text |
@@ -130,3 +130,6 @@ Terse. One line is the median here and three is already long - match that in Typ
 alike. Explain *why*: a platform's quirk, a constraint, a decision that reads as a mistake without it. Never restate
 what the line does, and leave code that holds no surprise uncommented. Prefer tightening an existing comment to
 adding one beside it.
+
+Doc comments (`/** */`) follow [TSDoc](https://tsdoc.org), which `bun run lint` checks: `@param name - what it is`,
+`@returns`, and a reason after `@deprecated`. `tsdoc.json` holds the one extra tag, TypeDoc's `@hidden`.

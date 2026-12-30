@@ -424,7 +424,7 @@ export class ConfigService {
      * Filters a list of services to only include those provided
      * by plugins that are enabled
      *
-     * @typeParam T Base provider type
+     * @typeParam T - Base provider type
      */
     enabledServices<T extends object> (services: T[]|undefined): T[] {
         if (!services) {

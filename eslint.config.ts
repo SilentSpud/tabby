@@ -2,6 +2,7 @@
 import js from '@eslint/js'
 import stylistic from '@stylistic/eslint-plugin'
 import solid from 'eslint-plugin-solid/configs/v2'
+import tsdoc from 'eslint-plugin-tsdoc'
 import globals from 'globals'
 import type { TSESLint } from '@typescript-eslint/utils'
 import tseslint from 'typescript-eslint'
@@ -46,7 +47,7 @@ export default tseslint.config(
             },
             globals: { ...globals.browser },
         },
-        plugins: { '@stylistic': stylistic },
+        plugins: { '@stylistic': stylistic, tsdoc },
         rules: {
             // TypeScript checks these itself
             'no-undef': 'off',
@@ -74,6 +75,9 @@ export default tseslint.config(
             'no-var': 'error',
             'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
             'block-scoped-var': 'error',
+
+            // Doc comments: TSDoc's syntax and tags, plus the ones in tsdoc.json
+            'tsdoc/syntax': 'error',
 
             // Semantics
             '@typescript-eslint/no-unused-vars': ['error', {

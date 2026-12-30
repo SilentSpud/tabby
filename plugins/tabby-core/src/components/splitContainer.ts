@@ -28,7 +28,7 @@ export class SplitContainer {
     h: number
 
     /**
-     * @return Flat list of all tabs inside this container
+     * @returns Flat list of all tabs inside this container
      */
     getAllTabs (): BaseTabComponent[] {
         let r: BaseTabComponent[] = []

@@ -61,7 +61,7 @@ function StyleControls (props: { style: RuleStyle, update: (fn: (style: RuleStyl
     </InputGroupText>
 }
 
-/** Settings > Highlighting: keyword rules coloured in terminal output */
+/** Settings → Highlighting: keyword rules coloured in terminal output */
 export function HighlightSettingsTab (): JSX.Element {
     const t = useTranslate()
     const config = useService(ConfigService)

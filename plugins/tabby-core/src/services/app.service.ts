@@ -240,7 +240,7 @@ export class AppService {
 
     /**
      * Adds a new tab **without** wrapping it in a SplitTabComponent
-     * @param params  The tab's class, and the properties to assign on the new instance
+     * @param params - The tab's class, and the properties to assign on the new instance
      */
     openNewTabRaw <T extends BaseTabComponent> (params: NewTabParameters<T>): T {
         const tab = this.tabsService.create(params)
@@ -250,7 +250,7 @@ export class AppService {
 
     /**
      * Adds a new tab while wrapping it in a SplitTabComponent
-     * @param params  The tab's class, and the properties to assign on the new instance
+     * @param params - The tab's class, and the properties to assign on the new instance
      */
     openNewTab <T extends BaseTabComponent> (params: NewTabParameters<T>): T {
         if (params.type as any === SplitTabComponent) {
@@ -564,9 +564,9 @@ export class AppService {
     /**
      * Destroys a top-level tab, keeping its recovery token for {@link reopenLastTab}.
      *
-     * @param checkCanClose  Let the tab and the user keep it open
-     * @param confirmed  The user has already agreed to close it
-     * @param context  Shared by the tabs of one multi-tab close, for "Disconnect all"
+     * @param checkCanClose - Let the tab and the user keep it open
+     * @param confirmed - The user has already agreed to close it
+     * @param context - Shared by the tabs of one multi-tab close, for "Disconnect all"
      */
     async closeTab (tab: BaseTabComponent, checkCanClose?: boolean, ignorePinned = false, confirmed = false, context?: TabCloseContext): Promise<void> {
         if (!this.tabs.includes(tab)) {

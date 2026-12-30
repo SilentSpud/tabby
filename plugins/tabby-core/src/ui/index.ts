@@ -1,5 +1,5 @@
 /**
- * Solid replacements for ng-bootstrap, @angular/cdk, ngx-toastr,
+ * Solid replacements for ng-bootstrap, `@angular/cdk`, ngx-toastr,
  * ngx-translate, ngx-filesize, ngx-colors, ngx-infinite-scroll and the
  * tabby-core directives. See docs/migration/SOLID_PORTING.md.
  */

@@ -512,7 +512,7 @@ export class SidebarPlusSnippetsService {
      * as `snippet → names`.
      *
      * Grouped rather than flattened: the same name may be asked by two snippets
-     * and mean two different things, so "{{path}} manque" without saying for
+     * and mean two different things, so "`{{path}}` manque" without saying for
      * which command would send the user to the wrong field.
      */
     unansweredFor (profile: PartialProfile<Profile>): { snippet: string, names: string[] }[] {

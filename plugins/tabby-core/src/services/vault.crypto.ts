@@ -2,8 +2,10 @@
  * Vault encryption on WebCrypto (the desktop app and the web build run the same code).
  *
  * Format 2 (written by every save):
- *   `{ version: 2, kdf: { algorithm: 'argon2id', salt, memory, iterations, parallelism },
- *      cipher: 'aes-256-gcm', nonce, contents }`
+ * ```
+ * { version: 2, kdf: { algorithm: 'argon2id', salt, memory, iterations, parallelism },
+ *   cipher: 'aes-256-gcm', nonce, contents }
+ * ```
  * Argon2id (RFC 9106, `@noble/hashes`) derives a 256-bit key; the JSON content is encrypted
  * with AES-256-GCM under a fresh random 96-bit nonce on every save. `salt`, `nonce` and
  * `contents` (ciphertext followed by the 128-bit tag) are base64. The header (version, cipher and

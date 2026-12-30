@@ -50,7 +50,7 @@ export class MultifocusService {
 
     /**
      * Ends the broadcast.
-     * @param blurredTab The tab whose blur caused this; focusing the source blurs the other split panes,
+     * @param blurredTab - The tab whose blur caused this; focusing the source blurs the other split panes,
      * so only the source's own blur cancels
      */
     cancel (blurredTab?: BaseTerminalTabComponent<any>): void {
