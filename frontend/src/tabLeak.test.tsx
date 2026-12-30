@@ -115,7 +115,8 @@ async function alive (refs: WeakRef<object>[]): Promise<number> {
     return refs.filter(r => r.deref()).length
 }
 
-describe('closed tabs', () => {
+// Booting the app and waiting out the timers leaves little of the default 5 s on a busy machine
+describe('closed tabs', { timeout: 20000 }, () => {
     for (const sidebar of [false, true]) {
         it(`are garbage collected (sidebar ${sidebar ? 'on' : 'off'})`, async () => {
             const app = await boot(sidebar)

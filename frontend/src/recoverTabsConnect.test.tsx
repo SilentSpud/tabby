@@ -76,12 +76,18 @@ async function boot (config: string): Promise<Injector> {
 /** Saves two local tabs for the next boot to restore */
 async function saveTwoTabs (): Promise<void> {
     const injector = await boot('')
+    const app = injector.get(AppService)
+    // A save the previous test's app had under way can land after localStorage is cleared
+    await lastValueFrom(app.tabsRecovered$)
+    for (const tab of [...app.tabs]) {
+        await app.closeTab(tab, false)
+    }
     const terminal = injector.get(TerminalService)
     for (const name of ['one', 'two']) {
         await terminal.openTab({ type: 'local', name, options: { command: '/bin/sh', args: [], env: {} } } as any)
         await settle()
     }
-    await injector.get(TabRecoveryService).saveTabs(injector.get(AppService).tabs)
+    await injector.get(TabRecoveryService).saveTabs(app.tabs)
 }
 
 /** Which restored tabs attached their terminal, the step that starts the session */
@@ -96,7 +102,8 @@ async function restoredStarted (config: string): Promise<boolean[]> {
     return tabs.map(tab => !!(tab.frontend as any)?.element)
 }
 
-describe('restored tabs', () => {
+// Each test boots the app twice, which takes most of the default 5 s on a busy machine
+describe('restored tabs', { timeout: 20000 }, () => {
     it('start only once focused by default', async () => {
         expect((await restoredStarted('')).filter(Boolean)).toHaveLength(1)
     })

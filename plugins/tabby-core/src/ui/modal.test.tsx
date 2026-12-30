@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSignal, flush } from 'solid-js'
 import { Injectable, inject } from '../di'
 import { ModalDismissReasons, ModalHost, ModalService, useActiveModal } from './modal'
@@ -177,8 +177,7 @@ describe('ModalService', () => {
     it('moves focus into the modal', async () => {
         const { modals } = setup()
         modals.open(NameModal, { name: 'x' })
-        await settle(50)
-        expect(document.querySelector('.tabby-modal-content')!.contains(document.activeElement)).toBe(true)
+        await vi.waitFor(() => expect(document.querySelector('.tabby-modal-content')!.contains(document.activeElement)).toBe(true))
     })
 
     it('dismissAll and per-modal providers', async () => {

@@ -1329,7 +1329,8 @@ describe('config sync', () => {
         const items = fakeKeychain(injector)
         const config = injector.get(ConfigService)
         await sync.setToken('t0k')
-        const { reads } = countKeychainReads(injector)
+        // Only this app's: those of earlier tests still run on the same backend, and see the clock jump
+        const reads = vi.spyOn((sync as any).api.keychainToken, 'read')
         config.store.configSync.auto = true
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
         try {
@@ -1342,7 +1343,7 @@ describe('config sync', () => {
             await vi.advanceTimersByTimeAsync(1000)
             await (sync as any).enqueue(async () => null)
             expect(server.settingPatches()).toEqual([[{ path: ['terminal'], value: { fontSize: 24 } }]])
-            expect(reads()).toBe(0)
+            expect(reads).not.toHaveBeenCalled()
 
             // Another window clears the token: seen once the throttle runs out
             items.clear()
@@ -1351,7 +1352,7 @@ describe('config sync', () => {
             await config.save()
             await vi.advanceTimersByTimeAsync(1000)
             await (sync as any).enqueue(async () => null)
-            expect(reads()).toBe(1)
+            expect(reads).toHaveBeenCalledTimes(1)
             expect(sync.isEnabled()).toBe(false)
             expect(server.settingPatches()).toHaveLength(1)
         } finally {

@@ -203,6 +203,7 @@ describe('mergeRemote', () => {
         const elapsed = performance.now() - started
 
         // The merge as it was: a copy of the document per remote change
+        const slowStarted = performance.now()
         const localPaths = diffSettings(big, local).map(c => c.path)
         let expected: any = structuredClone(local)
         for (const change of diffSettings(big, remote)) {
@@ -210,10 +211,11 @@ describe('mergeRemote', () => {
                 expected = applyChanges(expected, [change])
             }
         }
+        const slowElapsed = performance.now() - slowStarted
         expect(result.merged).toEqual(expected)
         expect(result.merged.profiles[0].name).toBe('L0')
         // Removed remotely, edited locally: kept
         expect(result.merged.profiles.find(p => p.id === 'p3')?.options.port).toBe(2222)
-        expect(elapsed).toBeLessThan(150)
+        expect(elapsed).toBeLessThan(slowElapsed / 5)
     })
 })

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { closeContextMenu, showContextMenu } from './contextMenu'
 import { keydown, settle } from './test-utils'
 
@@ -77,10 +77,8 @@ describe('showContextMenu', () => {
         document.body.append(input)
         input.focus()
         showContextMenu([{ label: 'One' }])
-        await settle()
-        expect(document.activeElement).not.toBe(input)
+        await vi.waitFor(() => expect(document.activeElement).not.toBe(input))
         closeContextMenu()
-        await settle(10)
-        expect(document.activeElement).toBe(input)
+        await vi.waitFor(() => expect(document.activeElement).toBe(input))
     })
 })
