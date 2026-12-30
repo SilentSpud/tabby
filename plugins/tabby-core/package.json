@@ -13,7 +13,7 @@
   ],
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
-    "@kobalte/core": "2.1.0",
+    "@kobalte/core": "2.1.2",
     "@noble/hashes": "^2.5.0",
     "@solid-primitives/i18n": "3.0.1",
     "@ui-sdk/core": "0.1.0-beta.26",
