@@ -73,7 +73,7 @@ app-shell gaps left by rust-core, ts-backend, core-api, stream-unify and ui-core
 
 ## Command and permission check
 
-`scripts/check-commands.mjs` (`npm run check:commands`):
+`scripts/check-commands.ts` (`npm run check:commands`):
 
 1. **App commands.** It extracts the command names from `plugins/tabby-*/src` and `frontend/src`. This
    covers `invoke(`, `call(ipc, ...)`, `this.call(`, `this.registry(` and similar calls with
@@ -105,7 +105,7 @@ name both call sites.
   - The router test lists the new commands.
 - `scripts/check-platform-modules.sh` passes: clippy with `-D warnings` for
   `aarch64-apple-darwin` and `x86_64-pc-windows-msvc`.
-- `node scripts/check-commands.mjs` passes.
+- `bun scripts/check-commands.ts` passes.
 - `cd tabby-tauri && npm test`: 74 pass, including the new `normalizeCLIEvent` tests.
 - `npm run test:unit`: 214/214. `frontend`: `npx tsc -p . --noEmit` is clean, and
   `npx vitest run` passes 131/131.
@@ -145,7 +145,7 @@ name both call sites.
 CARGO_BUILD_JOBS=6 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 scripts/check-platform-modules.sh          # needs the aarch64-apple-darwin and x86_64-pc-windows-msvc targets
-node scripts/check-commands.mjs --verbose
+bun scripts/check-commands.ts --verbose
 (cd tabby-tauri && npm test) && npm run test:unit
 plugins/tabby-tauri/e2e/app-shell.sh               # builds frontend/dist + app; xvfb-run, dbus-run-session
 ```

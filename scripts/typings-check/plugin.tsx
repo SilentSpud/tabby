@@ -1,4 +1,4 @@
-// A sample third-party plugin; scripts/build-typings.mjs compiles it against the published typings
+// A sample third-party plugin; scripts/build-typings.ts compiles it against the published typings
 import { definePlugin, ConfigProvider, Injectable, BaseTabComponent, Injector } from 'tabby-core'
 import { TerminalDecorator, BaseTerminalTabComponent } from 'tabby-terminal'
 import { ConfigToggle, FormLine, RadioButtons, SettingsTabProvider, ValueSelect } from 'tabby-settings'

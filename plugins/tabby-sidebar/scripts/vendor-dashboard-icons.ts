@@ -35,30 +35,31 @@
 // browser-extension artifacts from how they were exported, but stripped on
 // principle rather than trusted).
 
-const fs = require('fs')
-const os = require('os')
-const path = require('path')
-const { execFileSync } = require('child_process')
+import { execFileSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
 
 const REPO_URL = 'https://github.com/homarr-labs/dashboard-icons.git'
 const CAP_BYTES = 50 * 1024
-const OUT_JSON = path.join(__dirname, '..', 'src', 'dashboardIcons.json')
-const OUT_PROVENANCE = path.join(__dirname, '..', 'src', 'dashboardIcons.PROVENANCE.md')
+const OUT_JSON = path.join(import.meta.dirname, '..', 'src', 'dashboardIcons.json')
+const OUT_PROVENANCE = path.join(import.meta.dirname, '..', 'src', 'dashboardIcons.PROVENANCE.md')
 
 /** Variant suffixes recognised in `svg/` filenames, in the order a tile prefers them as its default face. */
-const VARIANT_ORDER = ['default', 'light', 'dark']
+const VARIANT_ORDER = ['default', 'light', 'dark'] as const
+type Variants = Partial<Record<typeof VARIANT_ORDER[number], string>>
 const VARIANT_SUFFIX_RE = /^(.+)-(light|dark)\.svg$/i
 
-function log (msg) {
+function log (msg: string): void {
     console.log(`[vendor-dashboard-icons] ${msg}`)
 }
 
-function cleanSvg (raw) {
+export function cleanSvg (raw: string): string {
     let s = raw
     s = s.replace(/<\?xml[^>]*\?>/gi, '')
     s = s.replace(/<!DOCTYPE[^>]*>/gi, '')
     // Until stable: removing one match can join the pieces around it into another
-    for (let prev; prev !== s;) {
+    for (let prev: string | undefined; prev !== s;) {
         prev = s
         s = s.replace(/<!--[\s\S]*?-->/g, '')
         s = s.replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/gi, '')
@@ -87,15 +88,16 @@ function cleanSvg (raw) {
 // ---------------------------------------------------------------------------
 
 /** A short, stable, CSS-safe token identifying one icon file. Deterministic: same input file, same token. */
-function scopeToken (fileBase) {
+export function scopeToken (fileBase: string): string {
     return `dbi-${fileBase.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 }
 
 /**
  * (1) Pins the root `<svg>`'s own fill so host CSS cannot repaint the artwork.
  *
- * Tabby's theme carries `.list-group-item svg { fill: var(--bs-body-color);
- * fill-opacity: .75 }` (theme.new.css) and appRoot has more of the same. CSS
+ * Tabby's theme carries
+ * `.list-group-item svg { fill: var(--bs-body-color); fill-opacity: .75 }`
+ * (theme.new.css) and appRoot has more of the same. CSS
  * beats presentation attributes, so on the ~85% of upstream files whose root
  * carries no fill of its own, every shape that relies on inheritance was
  * repainted the theme's foreground colour — a white silhouette instead of a
@@ -109,13 +111,13 @@ function scopeToken (fileBase) {
  * Left alone when the root already declares a fill (its author made a call) or
  * uses `currentColor` (deliberately themeable — 17 files upstream).
  */
-function pinRootFill (svg) {
+function pinRootFill (svg: string): string {
     const openTag = svg.slice(0, svg.indexOf('>') + 1)
     if (/\sfill\s*=/.test(openTag) || /style\s*=\s*"[^"]*\bfill\s*:/.test(openTag)) {
         return svg
     }
     const pinned = 'fill:#000;fill-opacity:1'
-    const withStyle = openTag.replace(/style\s*=\s*"([^"]*)"/, (_, decls) =>
+    const withStyle = openTag.replace(/style\s*=\s*"([^"]*)"/, (_, decls: string) =>
         `style="${pinned};${decls}"`)
     const newTag = withStyle !== openTag
         ? withStyle
@@ -135,7 +137,7 @@ function pinRootFill (svg) {
  *
  * Longest ids first, so replacing `a` can never eat into `ab`.
  */
-function namespaceIds (svg, token) {
+function namespaceIds (svg: string, token: string): string {
     const ids = [...new Set([...svg.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))]
         .sort((a, b) => b.length - a.length)
     let out = svg
@@ -158,7 +160,7 @@ function namespaceIds (svg, token) {
  * `.st0` must keep matching the root itself as well as its descendants, hence
  * the two forms; a bare `svg` means the root and nothing else.
  */
-function scopeSelectorList (selectors, token) {
+function scopeSelectorList (selectors: string, token: string): string {
     return selectors.split(',').map(raw => {
         const sel = raw.trim()
         if (!sel) {
@@ -188,8 +190,8 @@ function scopeSelectorList (selectors, token) {
  * travel with the icon anyway. `@keyframes` names are namespaced like ids, for
  * the same collision reason.
  */
-function scopeStyleBlocks (svg, token) {
-    return svg.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => {
+function scopeStyleBlocks (svg: string, token: string): string {
+    return svg.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open: string, css: string, close: string) => {
         let out = ''
         // Comments go first, before anything is parsed: a `/* … */` sitting in
         // front of a rule ends up inside the prelude, which both hides an
@@ -198,11 +200,11 @@ function scopeStyleBlocks (svg, token) {
         // down with it) and makes the emitted selector needlessly odd.
         let rest = css.replace(/\/\*[\s\S]*?\*\//g, '')
         rest = rest.replace(/@font-face\s*\{[^}]*\}/gi, '')
-        rest = rest.replace(/@keyframes\s+([\w-]+)/gi, (__, name) => `@keyframes ${token}-${name}`)
-        rest = rest.replace(/(animation(?:-name)?\s*:\s*)([^;}]+)/gi, (full, prop, value) =>
+        rest = rest.replace(/@keyframes\s+([\w-]+)/gi, (__, name: string) => `@keyframes ${token}-${name}`)
+        rest = rest.replace(/(animation(?:-name)?\s*:\s*)([^;}]+)/gi, (full: string, prop: string, value: string) =>
             /\b(none|inherit|initial|unset)\b/i.test(value)
                 ? full
-                : prop + value.replace(/^\s*([\w-]+)/, (___, name) => `${token}-${name}`))
+                : prop + value.replace(/^\s*([\w-]+)/, (___, name: string) => `${token}-${name}`))
         // Walk rule by rule so an at-rule's braces are not mistaken for a
         // declaration block: @media wraps rules that each need scoping,
         // @keyframes wraps percentage steps that must be left alone.
@@ -230,7 +232,7 @@ function scopeStyleBlocks (svg, token) {
 }
 
 /** Scopes a bare list of rules (no at-rules expected inside `@media`, beyond nesting we do not meet here). */
-function scopeCss (css, token) {
+function scopeCss (css: string, token: string): string {
     let out = ''
     let rest = css
     while (rest.length) {
@@ -249,7 +251,7 @@ function scopeCss (css, token) {
 }
 
 /** Reads a balanced `{...}` starting at `open`; returns its inner text and the index of the closing brace. */
-function readBlock (text, open) {
+function readBlock (text: string, open: number): { inner: string, end: number } | null {
     let depth = 0
     for (let i = open; i < text.length; i++) {
         if (text[i] === '{') {
@@ -265,7 +267,7 @@ function readBlock (text, open) {
 }
 
 /** The three rewrites above, in the order they must run (ids before styles: selectors carry ids too). */
-function isolateSvg (svg, fileBase) {
+export function isolateSvg (svg: string, fileBase: string): string {
     const token = scopeToken(fileBase)
     let out = namespaceIds(svg, token)
     const hasStyle = /<style\b/i.test(out)
@@ -279,7 +281,7 @@ function isolateSvg (svg, fileBase) {
     return pinRootFill(out)
 }
 
-function main () {
+function main (): void {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dashboard-icons-vendor-'))
     log(`cloning ${REPO_URL} (depth 1) into ${tmpDir}...`)
 
@@ -291,7 +293,7 @@ function main () {
 
         const svgDir = path.join(tmpDir, 'svg')
         const metadataPath = path.join(tmpDir, 'metadata.json')
-        const metadata = fs.existsSync(metadataPath)
+        const metadata: Record<string, { aliases?: string[] } | undefined> = fs.existsSync(metadataPath)
             ? JSON.parse(fs.readFileSync(metadataPath, 'utf8'))
             : {}
 
@@ -299,7 +301,7 @@ function main () {
         log(`${allFiles.length} .svg files in upstream svg/`)
 
         // Pass 1: read, cap, clean, validate — filename -> cleaned <svg>...</svg> markup.
-        const kept = new Map()
+        const kept = new Map<string, string>()
         let excludedByCap = 0
         let excludedByCapBytes = 0
         let excludedMalformed = 0
@@ -328,7 +330,7 @@ function main () {
         }
 
         // Pass 2: group kept files into logical icons by filename convention.
-        const groups = new Map() // base name -> { default?, light?, dark? } (values: cleaned svg markup)
+        const groups = new Map<string, Variants>() // base name -> cleaned svg markup of each variant
         for (const file of kept.keys()) {
             const m = file.match(VARIANT_SUFFIX_RE)
             if (!m) {
@@ -338,7 +340,7 @@ function main () {
             if (!groups.has(base)) {
                 groups.set(base, {})
             }
-            groups.get(base)[variant.toLowerCase()] = kept.get(file)
+            groups.get(base)![variant.toLowerCase() as 'light' | 'dark'] = kept.get(file)
         }
         for (const file of kept.keys()) {
             if (VARIANT_SUFFIX_RE.test(file)) {
@@ -348,14 +350,14 @@ function main () {
             if (!groups.has(base)) {
                 groups.set(base, {})
             }
-            groups.get(base).default = kept.get(file)
+            groups.get(base)!.default = kept.get(file)
         }
 
-        const data = {}
+        const data: Record<string, { aliases: string[], variants: Variants }> = {}
         let multiVariantCount = 0
         for (const [base, variants] of groups) {
             // Stable key order: default, light, dark — whichever are present.
-            const orderedVariants = {}
+            const orderedVariants: Variants = {}
             for (const key of VARIANT_ORDER) {
                 if (variants[key]) {
                     orderedVariants[key] = variants[key]
@@ -396,7 +398,7 @@ function main () {
     }
 }
 
-function writeProvenance (commit, stats) {
+function writeProvenance (commit: string, stats: Record<string, string | number>): void {
     const date = new Date().toISOString().slice(0, 10)
     const content = `# Provenance — src/dashboardIcons.json
 
@@ -432,7 +434,7 @@ access happens at runtime, only at generation time by this script.
 ## Regenerating
 
 \`\`\`
-node scripts/vendor-dashboard-icons.js
+bun scripts/vendor-dashboard-icons.ts
 \`\`\`
 
 Shallow-clones upstream's current \`main\` into a temporary directory, rebuilds
@@ -444,10 +446,6 @@ describes the *last* generation, not a target to preserve.
     fs.writeFileSync(OUT_PROVENANCE, content)
 }
 
-// Required as a module by scripts/check-dashboard-icons.js, which replays the
-// isolation on the generated JSON to prove it holds; run directly, it vendors.
-if (require.main === module) {
+if (import.meta.main) {
     main()
-} else {
-    module.exports = { isolateSvg, scopeToken, cleanSvg }
 }

@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The plugin API docs (typedoc) of the packages in scripts/vars.mjs, and rustdoc of the three Cargo
+  # The plugin API docs (typedoc) of the packages in scripts/vars.ts, and rustdoc of the three Cargo
   # workspaces under rust/. Both fail on an undocumented export.
   build:
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // rustdoc of the Rust crates into docs/api/rust, one site for all three Cargo workspaces. Runs after
-// build-docs.mjs, which empties docs/api. `--check` reports undocumented items without writing the site.
+// build-docs.ts, which empties docs/api. `--check` reports undocumented items without writing the site.
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -20,9 +20,9 @@ const sections = [
 // A comment there is for what the name doesn't say, as in typedoc.json
 const optional = /for a (struct field|variant)$/
 
-const escape = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+const escape = (text: string) => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 
-function cargo (args, env = {}) {
+function cargo (args: string[], env: Record<string, string> = {}): string {
     const result = spawnSync('cargo', args, {
         cwd: root,
         env: { ...process.env, ...env },
@@ -45,7 +45,7 @@ if (!check) {
     fs.rmSync(path.join(target, 'doc'), { recursive: true, force: true })
 }
 
-const missing = new Set()
+const missing = new Set<string>()
 let body = ''
 for (const [title, manifest] of sections) {
     log.info('rustdoc', manifest)

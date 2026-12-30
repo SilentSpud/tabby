@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Builds the published typings of the tabby-* packages for third-party plugin authors:
 // `tsc -b tsconfig.typings.json` (`bun check` can't write declarations) emits declarations into <package>/typings, then the import
 // specifiers are made portable:
@@ -8,11 +8,10 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const root = path.resolve(import.meta.dirname, '..')
 const config = JSON.parse(fs.readFileSync(path.join(root, 'tsconfig.typings.json'), 'utf8'))
-const packages = config.references.map(r => path.basename(r.path))
+const packages: string[] = (config.references as { path: string }[]).map(r => path.basename(r.path))
 const plugins = path.join(root, 'plugins')
 
 for (const pkg of packages) {
@@ -22,7 +21,7 @@ fs.rmSync(path.join(root, 'node_modules/.cache/typings'), { recursive: true, for
 
 execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-b', 'tsconfig.typings.json'], { cwd: root, stdio: 'inherit' })
 
-function * walk (dir) {
+function * walk (dir: string): Generator<string> {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name)
         if (entry.isDirectory()) {
@@ -40,7 +39,7 @@ for (const pkg of packages) {
     for (const file of walk(typingsDir)) {
         const source = fs.readFileSync(file, 'utf8')
         // Stylesheets aren't in the typings, and TypeScript 6 rejects imports it can't resolve
-        const output = source.replace(/^import ['"][^'"]+\.css['"];?\r?\n/gm, '').replace(specifier, (match, prefix, quote, spec) => {
+        const output = source.replace(/^import ['"][^'"]+\.css['"];?\r?\n/gm, '').replace(specifier, (match: string, prefix: string, quote: string, spec: string) => {
             if (!spec.startsWith('.')) {
                 return match
             }
@@ -54,7 +53,7 @@ for (const pkg of packages) {
                 return match
             }
             const target = path.relative(plugins, base + module[1]).split(path.sep)
-            let result
+            let result: string
             if (target[0] !== pkg && target[0]?.startsWith('tabby-') && target[1] === 'src') {
                 result = [target[0], 'typings', ...target.slice(2)].join('/')
             } else {

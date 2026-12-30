@@ -282,7 +282,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     /// Prints every registered command, one `COMMAND <name>` line each, for
-    /// `scripts/check-commands.mjs`: `cargo test -p tabby-app --lib -- --ignored --exact
+    /// `scripts/check-commands.ts`: `cargo test -p tabby-app --lib -- --ignored --exact
     /// tests::print_registered_commands --nocapture`.
     #[test]
     #[ignore]

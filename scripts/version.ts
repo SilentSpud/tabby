@@ -1,13 +1,13 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The app version has one source of truth: `[workspace.package] version` in the root Cargo.toml.
 // tauri.conf.json has no `version`, so `tauri build` takes it from the tabby-app crate, and
 // CARGO_PKG_VERSION, `tabby --version`, `app_info().version` and the bundle names all agree.
 // If the root package.json has a `version`, it must be the same.
 //
-//   node scripts/version.mjs              print the version
-//   node scripts/version.mjs --check      fail if package.json disagrees with Cargo.toml
-//   node scripts/version.mjs --set 1.2.3  write it to Cargo.toml (and package.json if it has one)
-//   node scripts/version.mjs --from-git   --set from `git describe --tags`, like the Electron
+//   bun scripts/version.ts              print the version
+//   bun scripts/version.ts --check      fail if package.json disagrees with Cargo.toml
+//   bun scripts/version.ts --set 1.2.3  write it to Cargo.toml (and package.json if it has one)
+//   bun scripts/version.ts --from-git   --set from `git describe --tags`, like the Electron
 //                                         builds did: v1.2.3 → 1.2.3; 4 commits after v1.2.3 →
 //                                         1.2.4-nightly.$REV (REV defaults to 0); with no tag at
 //                                         all (a fork's copy has none), Cargo.toml's version as a
@@ -17,17 +17,16 @@
 // bundles additionally need major/minor ≤ 255 and patch ≤ 65535.
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as url from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const root = path.resolve(import.meta.dirname, '..')
 const cargoPath = path.join(root, 'Cargo.toml')
 const packagePath = path.join(root, 'package.json')
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-.]+)?$/
 // The `version = "..."` line inside `[workspace.package]`
 const CARGO_VERSION = /(\[workspace\.package\][^[]*?\nversion\s*=\s*")([^"]+)(")/
 
-export function cargoVersion (text = fs.readFileSync(cargoPath, 'utf8')) {
+export function cargoVersion (text = fs.readFileSync(cargoPath, 'utf8')): string {
     const m = CARGO_VERSION.exec(text)
     if (!m) {
         throw new Error('No [workspace.package] version in Cargo.toml')
@@ -35,7 +34,7 @@ export function cargoVersion (text = fs.readFileSync(cargoPath, 'utf8')) {
     return m[2]
 }
 
-export function versionFromDescribe (describe, rev = '0') {
+export function versionFromDescribe (describe: string, rev = '0'): string {
     // v1.0.238 or v1.0.238-183-g7d5c264e
     const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[0-9a-f]+)?$/.exec(describe.trim())
     if (!m) {
@@ -49,11 +48,11 @@ export function versionFromDescribe (describe, rev = '0') {
 }
 
 // For a checkout with no tags: the Cargo.toml version, marked as a nightly build
-export function nightlyOf (version, rev = '0') {
+export function nightlyOf (version: string, rev = '0'): string {
     return `${version}${version.includes('-') ? '.' : '-'}nightly.${rev}`
 }
 
-function describe () {
+function describe (): string | null {
     try {
         // web-v* tags are Tabby Web's
         return execFileSync('git', ['describe', '--tags', '--match', 'v[0-9]*'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -65,7 +64,7 @@ function describe () {
     }
 }
 
-export function validate (version) {
+export function validate (version: string): string {
     const m = SEMVER.exec(version)
     if (!m) {
         throw new Error(`Not a semver version: ${version}`)
@@ -77,7 +76,7 @@ export function validate (version) {
     return version
 }
 
-function setVersion (version) {
+function setVersion (version: string): void {
     validate(version)
     const cargo = fs.readFileSync(cargoPath, 'utf8')
     cargoVersion(cargo)
@@ -90,7 +89,7 @@ function setVersion (version) {
     console.log(version)
 }
 
-function main (args) {
+function main (args: string[]): void {
     if (args[0] === '--set') {
         if (!args[1]) {
             throw new Error('--set needs a version')
@@ -118,7 +117,7 @@ function main (args) {
     }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
     try {
         main(process.argv.slice(2))
     } catch (error) {

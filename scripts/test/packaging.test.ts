@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { overlay } from '../tauri-ci-config.mjs'
-import { plan } from '../collect-artifacts.mjs'
-import { manifest } from '../updater-manifest.mjs'
+import { overlay } from '../tauri-ci-config.ts'
+import { plan } from '../collect-artifacts.ts'
+import { manifest } from '../updater-manifest.ts'
 
 test('CI overlay is empty without secrets', () => {
     assert.deepEqual(overlay({}, 'linux'), {})
@@ -19,9 +19,9 @@ test('CI overlay enables updater artifacts only with a public key', () => {
         TAURI_UPDATER_PUBKEY: 'pub',
         TAURI_UPDATER_ENDPOINT: 'https://a/latest.json, https://b/latest.json',
     }, 'darwin')
-    assert.equal(c.bundle.createUpdaterArtifacts, true)
-    assert.equal(c.plugins.updater.pubkey, 'pub')
-    assert.deepEqual(c.plugins.updater.endpoints, ['https://a/latest.json', 'https://b/latest.json'])
+    assert.equal(c.bundle?.createUpdaterArtifacts, true)
+    assert.equal(c.plugins?.updater?.pubkey, 'pub')
+    assert.deepEqual(c.plugins?.updater?.endpoints, ['https://a/latest.json', 'https://b/latest.json'])
 })
 
 test('CI overlay refuses a release with the placeholder public key', () => {
@@ -29,21 +29,21 @@ test('CI overlay refuses a release with the placeholder public key', () => {
     const tag = { GITHUB_REF: 'refs/tags/v1.2.3' }
     assert.throws(() => overlay(tag, 'linux', placeholder), /TAURI_UPDATER_PUBKEY/)
     assert.throws(() => overlay({ ...tag, TAURI_UPDATER_PUBKEY: 'pub' }, 'linux', placeholder), /TAURI_SIGNING_PRIVATE_KEY/)
-    assert.equal(overlay({ ...tag, TAURI_UPDATER_PUBKEY: 'pub', TAURI_SIGNING_PRIVATE_KEY: 'k' }, 'linux', placeholder).bundle.createUpdaterArtifacts, true)
+    assert.equal(overlay({ ...tag, TAURI_UPDATER_PUBKEY: 'pub', TAURI_SIGNING_PRIVATE_KEY: 'k' }, 'linux', placeholder).bundle?.createUpdaterArtifacts, true)
     // A public key committed to tauri.conf.json is enough
-    assert.equal(overlay({ ...tag, TAURI_SIGNING_PRIVATE_KEY: 'k' }, 'linux', () => 'pub').bundle.createUpdaterArtifacts, true)
+    assert.equal(overlay({ ...tag, TAURI_SIGNING_PRIVATE_KEY: 'k' }, 'linux', () => 'pub').bundle?.createUpdaterArtifacts, true)
     assert.deepEqual(overlay({ GITHUB_REF: 'refs/heads/main' }, 'linux', placeholder), {})
 })
 
 test('CI overlay signs Windows bundles through smctl', () => {
     const c = overlay({ SM_KEYPAIR_ALIAS: 'alias' }, 'win32')
-    assert.equal(c.bundle.windows.signCommand.args.at(-1), '%1')
-    assert.match(c.bundle.windows.signCommand.args[0], /sign-windows\.mjs$/)
+    assert.equal(c.bundle?.windows?.signCommand.args.at(-1), '%1')
+    assert.match(c.bundle?.windows?.signCommand.args[0] ?? '', /sign-windows\.ts$/)
 })
 
 test('artifacts get the Electron-era names', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tabby-bundle-'))
-    const touch = f => {
+    const touch = (f: string) => {
         fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
         fs.writeFileSync(path.join(dir, f), '')
     }

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
-import { cargoVersion, nightlyOf, versionFromDescribe, validate } from '../version.mjs'
+import * as path from 'node:path'
+import { cargoVersion, nightlyOf, versionFromDescribe, validate } from '../version.ts'
 
 test('reads the workspace version, not a dependency version', () => {
     const toml = '[workspace]\nmembers = []\n\n[workspace.package]\nedition = "2021"\nversion = "1.2.3"\n\n[workspace.dependencies]\ntauri = { version = "2.13" }\n'
@@ -10,7 +10,7 @@ test('reads the workspace version, not a dependency version', () => {
     assert.throws(() => cargoVersion('[package]\nversion = "1.0.0"\n'))
 })
 
-test('tag description → version, like scripts/vars.mjs in the Electron build', () => {
+test('tag description → version, like scripts/vars.ts in the Electron build', () => {
     assert.equal(versionFromDescribe('v1.0.238\n'), '1.0.238')
     assert.equal(versionFromDescribe('v1.0.238-183-g7d5c264e'), '1.0.239-nightly.0')
     assert.equal(versionFromDescribe('v1.0.238-1-gabc', '42'), '1.0.239-nightly.42')
@@ -28,7 +28,7 @@ test('validates semver and Windows version limits', () => {
 })
 
 test('the repository version is consistent', () => {
-    const script = fileURLToPath(new URL('../version.mjs', import.meta.url))
+    const script = path.join(import.meta.dirname, '../version.ts')
     const out = execFileSync(process.execPath, [script, '--check'], { encoding: 'utf8' })
     assert.match(out, /: ok/)
 })

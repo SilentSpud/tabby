@@ -618,7 +618,7 @@ const t = useTranslate()
 - `t()` is reactive: switching the language re-renders. In services, `translate.instant(key, params)` (same API).
 - `_('Text')` (from `tabby-core`) marks strings defined outside `t()` calls (lists of options, as in example 2),
   then `t(mode.name)` translates them at render time.
-- `scripts/i18n-extract.mjs` extracts `t('…')`, `_('…')` and `translate.instant('…')` from `.ts` and `.tsx`:
+- `scripts/i18n-extract.ts` extracts `t('…')`, `_('…')` and `translate.instant('…')` from `.ts` and `.tsx`:
   **the first argument must be a string literal**. Name the function `t`.
 
 ---

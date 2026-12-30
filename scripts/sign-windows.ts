@@ -1,15 +1,15 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Signs one file with DigiCert KeyLocker (`smctl`), as scripts/build-windows.mjs did for
-// electron-builder. Used as Tauri's `bundle.windows.signCommand` (see tauri-ci-config.mjs).
+// electron-builder. Used as Tauri's `bundle.windows.signCommand` (see tauri-ci-config.ts).
 // smctl exits 0 even when signing fails, so its output is checked.
 //
-//   node scripts/sign-windows.mjs <file>     needs SM_KEYPAIR_ALIAS (and smctl's own SM_* env)
+//   bun scripts/sign-windows.ts <file>     needs SM_KEYPAIR_ALIAS (and smctl's own SM_* env)
 import { execFileSync } from 'node:child_process'
 
 const file = process.argv[2]
 const alias = process.env.SM_KEYPAIR_ALIAS
 if (!file || !alias) {
-    console.error('usage: SM_KEYPAIR_ALIAS=... node scripts/sign-windows.mjs <file>')
+    console.error('usage: SM_KEYPAIR_ALIAS=... bun scripts/sign-windows.ts <file>')
     process.exit(2)
 }
 

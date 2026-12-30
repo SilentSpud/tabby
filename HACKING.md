@@ -9,7 +9,7 @@ config, keychain, plugin store) is Rust (`src-tauri/`, `crates/`); the UI is Typ
 Requirements:
 
 - [Bun](https://bun.sh) 1.5 or newer (package manager, script and test runner, type checker)
-- [Node.js](https://nodejs.org/en/download/) 22 or newer (runs the build scripts)
+- [Node.js](https://nodejs.org/en/download/) 22 or newer (runs Vite, ESLint, `tsc` and TypeDoc)
 - Rust (stable, via [rustup](https://rustup.rs)) and the [Tauri system dependencies](https://tauri.app/start/prerequisites/) of your OS:
   - **Debian/Ubuntu:** `sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libfontconfig1-dev libsecret-1-dev libssl-dev xdg-utils`
     (plus `xvfb dbus` to run the headless checks below)
@@ -68,13 +68,13 @@ network, except the plugin manager's search (`http_request` goes through `fetch`
 icons, Linux desktop file, macOS entitlements/Info.plist and NSIS installer hooks are in `build/`.
 
 - **Version:** one source of truth, `[workspace.package] version` in `Cargo.toml`
-  (`node scripts/version.mjs [--check|--set X|--from-git]`). CI sets it from `git describe --tags`.
+  (`bun scripts/version.ts [--check|--set X|--from-git]`). CI sets it from `git describe --tags`.
 - **Check a Linux bundle:** `scripts/probe-bundle.sh target/release/bundle/deb/*.deb` (or the
   AppImage) runs it headless with an empty home directory and checks the boot probe.
 - **Flatpak:** `build/flatpak/` has the manifest, which packages `target/release/tabby`; its
   README covers building, the app id and the sandbox permissions.
 - **Signing and updates** are switched on in CI by secrets; see
-  `docs/migration/notes/w3-packaging.md` for the list. Locally, `scripts/tauri-ci-config.mjs`
+  `docs/migration/notes/w3-packaging.md` for the list. Locally, `scripts/tauri-ci-config.ts`
   reads the same variables.
 
 # Project layout

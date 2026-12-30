@@ -167,11 +167,11 @@ The terminal at `/terminal` is the Tabby desktop app's Solid UI with a web platf
 of Tauri: config comes from the server through the page's bridge, and connections go through the connection gateway.
 `webapp/` builds it from the repository's `frontend/` and `plugins/` with the desktop's own Vite config into
 `public/tabby-app/` (served at `/tabby-app/`), and writes `public/tabby-app/version.json`, the version
-`/api/1/versions` reports. The app a server ships is the one at its own commit; `webapp/scripts/setup.mjs` installs
+`/api/1/versions` reports. The app a server ships is the one at its own commit; `webapp/scripts/setup.ts` installs
 the root bun workspace first when it is missing.
 
 SSH runs in the browser: the build compiles the desktop app's Rust SSH client (`crates/tabby-ssh-web` at the
-repository root) to WebAssembly with `webapp/scripts/ssh-wasm.mjs`, which `build` and `dev` run first. It needs the
+repository root) to WebAssembly with `webapp/scripts/ssh-wasm.ts`, which `build` and `dev` run first. It needs the
 `wasm32-unknown-unknown` Rust target, clang (ring's C code is compiled for wasm32), `wasm-bindgen-cli` at the version
 that crate pins (`cargo install wasm-bindgen-cli --version <x> --locked`; the script says which) and, optionally,
 `wasm-opt` from binaryen. `TABBY_SSH_WASM=<dir>` uses a prebuilt one instead. `typecheck` and `test` don't need it.

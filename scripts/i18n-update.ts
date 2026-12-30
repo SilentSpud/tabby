@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Brings every locale/<lang>.json in line with the source catalogue
 // locale/en-US.json (run `bun run i18n:extract` first): removes keys that are
 // no longer in it and empty values, sorts the keys, and reports how much of
@@ -10,10 +10,10 @@
 //   bun run i18n:update --dry-run        report only, change nothing
 import fs from 'node:fs'
 import path from 'node:path'
+import { compareKeys } from './i18n-extract.ts'
 
 const localeDir = path.resolve(import.meta.dirname, '..', 'locale')
 const SOURCE = 'en-US'
-const compareKeys = (a, b) => a < b ? -1 : a > b ? 1 : 0
 
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
@@ -24,7 +24,7 @@ if (!fs.existsSync(sourceFile)) {
     console.error(`${sourceFile} does not exist; run \`bun run i18n:extract\` first.`)
     process.exit(1)
 }
-const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'))
+const source: Record<string, string> = JSON.parse(fs.readFileSync(sourceFile, 'utf8'))
 const total = Object.keys(source).length
 
 const languages = (requested.length ? requested : fs.readdirSync(localeDir)
@@ -41,7 +41,7 @@ for (const lang of languages) {
         failed = true
         continue
     }
-    let table
+    let table: Record<string, unknown>
     try {
         table = JSON.parse(fs.readFileSync(file, 'utf8'))
     } catch (error) {
@@ -49,9 +49,9 @@ for (const lang of languages) {
         failed = true
         continue
     }
-    const kept = {}
-    const obsolete = []
-    const invalid = []
+    const kept: Record<string, string> = {}
+    const obsolete: string[] = []
+    const invalid: string[] = []
     for (const key of Object.keys(table).sort(compareKeys)) {
         const value = table[key]
         if (!(key in source)) {

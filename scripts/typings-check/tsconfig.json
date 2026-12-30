@@ -1,5 +1,5 @@
 {
-  "//": "A third-party plugin as its author would compile it: against the published typings (package `types` fields), not the sources. Checked by scripts/build-typings.mjs.",
+  "//": "A third-party plugin as its author would compile it: against the published typings (package `types` fields), not the sources. Checked by scripts/build-typings.ts.",
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",

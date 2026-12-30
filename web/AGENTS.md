@@ -54,7 +54,7 @@ enough for development.
 MariaDB and Postgres service containers (after `tabby migrate` twice), the bridge typecheck/build/test, the webapp typecheck/test/build, and `helm lint` and
 `helm template` over the chart. Run at least fmt, clippy and the tests locally.
 The root `codeql-analysis.yml` scans the whole tree. `web-build.yml` makes the SBOM, the dependency report and the
-vulnerability scan (with `../scripts/dependency-report.mjs`), builds the amd64 + arm64 image and the release
+vulnerability scan (with `../scripts/dependency-report.ts`), builds the amd64 + arm64 image and the release
 tarballs from the Dockerfile's `dist` stage, attests their provenance and SBOM, and drafts a release for a `web-v*`
 tag (`v*` tags are the desktop app's).
 Validate workflow edits with `actionlint`.
@@ -65,7 +65,7 @@ mocks only: don't claim a login flow works unless it was exercised against a rea
 ## Toolchain
 
 Rust stable (no `rust-toolchain.toml`; the image pins `RUST_VERSION`), Bun 1.x. The webapp build also compiles the SSH client (`../crates/tabby-ssh-web`) to WebAssembly
-(`webapp/scripts/ssh-wasm.mjs`): clang, `wasm-bindgen-cli` at the version that crate pins and, optionally, wasm-opt from
+(`webapp/scripts/ssh-wasm.ts`): clang, `wasm-bindgen-cli` at the version that crate pins and, optionally, wasm-opt from
 binaryen. `Cargo.lock` holds the exact versions; Solid and Vite are the root workspace's. Bumping a toolchain or a major dependency is its own change on a
 `deps/` branch, never a side effect of a feature.
 

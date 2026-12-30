@@ -31,7 +31,7 @@ fn cached<S>(
     SetResponseHeaderLayer::overriding(header::CACHE_CONTROL, make).layer(files)
 }
 
-/// `.br`/`.gz` siblings, written by `webapp/scripts/precompress.mjs`, go to clients that accept them.
+/// `.br`/`.gz` siblings, written by `webapp/scripts/precompress.ts`, go to clients that accept them.
 fn dir(path: PathBuf) -> ServeDir {
     ServeDir::new(path).precompressed_br().precompressed_gzip()
 }

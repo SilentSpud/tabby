@@ -84,7 +84,7 @@ jobs:
 
       - name: Dependency report
         run: >-
-          node scripts/dependency-report.mjs --title "Tabby Web dependencies" --summary
+          bun scripts/dependency-report.ts --title "Tabby Web dependencies" --summary
           --sbom sbom/tabby-web.spdx.json --vulns reports/vulnerabilities.json
           --cargo web/Cargo.toml --cargo crates/tabby-ssh-web/Cargo.toml --out reports
 

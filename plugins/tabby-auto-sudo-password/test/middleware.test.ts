@@ -1,52 +1,22 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { setImmediate } from 'node:timers/promises'
 import { test } from 'node:test'
-import ts from 'typescript'
-
-const require = createRequire(import.meta.url)
-function load (file, dependencies) {
-    const source = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: {
-        module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, experimentalDecorators: true, esModuleInterop: true,
-    } }).outputText
-    const module = { exports: {} }
-    new Function('require', 'module', 'exports', source)(dependencies, module, module.exports)
-    return module.exports
-}
-const middleware = load('../../tabby-terminal/src/api/middleware.ts', name => name === 'tabby-core' ? {} : require(name))
-const matcher = load('../src/promptMatcher.ts', require)
-const promptLine = load('../../tabby-terminal/src/promptLine.ts', require)
-const commandLine = load('../src/commandLine.ts', require)
-const target = load('../src/target.ts', require)
-const context = load('../src/context.ts', name => {
-    if (name === './commandLine') return commandLine
-    if (name === './target') return target
-    return require(name)
-})
-const bytes = load('../../tabby-core/src/bytes.ts', require)
-const { AutoSudoPasswordMiddleware, SAVE_OFFER_DELAY } = load('../src/decorator.ts', name => {
-    if (name === 'tabby-terminal') return { ...middleware, ...promptLine, TerminalDecorator: class {} }
-    if (name === 'tabby-ssh' || name === 'tabby-local') return {}
-    if (name === './promptMatcher') return matcher
-    if (name === './commandLine') return commandLine
-    if (name === './context') return context
-    if (name === './target') return target
-    if (name === './storage') return {}
-    if (name === './config') return {}
-    if (name === 'tabby-core') return { ...bytes, Injectable: () => value => value }
-    return require(name)
-})
-const { SSHSudoContext, LocalSudoContext } = context
+import type { Backend } from 'tabby-core'
+import 'tabby-core'
+import { LocalSudoContext, SSHSudoContext } from '../src/context'
+import { AutoSudoPasswordMiddleware, SAVE_OFFER_DELAY } from '../src/decorator'
+import type { ChildProcess } from 'tabby-local'
+import type { SSHProfile } from 'tabby-ssh'
+import type { SudoTarget } from '../src/target'
 
 /** A context that trusts every prompt, for the tests of the offer itself */
-const trusting = { tracksCommandLines: false, resolve: async user => ({ user: user || 'test', host: 'ssh://h:22' }) }
+const trusting = { tracksCommandLines: false, resolve: async (user?: string) => ({ user: user || 'test', host: 'ssh://h:22' }) }
 
-function storageOf (loadPassword) {
-    return { load: target => loadPassword(target), save: async () => undefined }
+function storageOf (loadPassword: (target: SudoTarget) => Promise<string|null>) {
+    return { load: (target: SudoTarget) => loadPassword(target), save: async () => undefined }
 }
 
-function harness (instance) {
+function harness (instance: AutoSudoPasswordMiddleware) {
     const io = { terminal: '', sent: '' }
     instance.outputToTerminal$.subscribe(data => { io.terminal += new TextDecoder().decode(data) })
     instance.outputToSession$.subscribe(data => { io.sent += new TextDecoder().decode(data) })
@@ -55,16 +25,16 @@ function harness (instance) {
 
 for (const interaction of ['input', 'output', 'close']) {
     test(`does not offer a late password after ${interaction}`, async () => {
-        let resolvePassword = () => undefined
-        const password = new Promise(resolve => { resolvePassword = resolve })
+        let resolvePassword: (password: string) => void = () => undefined
+        const password = new Promise<string>(resolve => { resolvePassword = resolve })
         const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(() => password))
         let terminal = '', sent = ''
         instance.outputToTerminal$.subscribe(data => { terminal += new TextDecoder().decode(data) })
         instance.outputToSession$.subscribe(data => { sent += new TextDecoder().decode(data) })
         instance.feedFromSession(Buffer.from('[sudo] password for test: '))
-        if (interaction === 'input') instance.feedFromTerminal(Buffer.from('x'))
-        if (interaction === 'output') instance.feedFromSession(Buffer.from('\r\nnormal prompt'))
-        if (interaction === 'close') instance.close()
+        if (interaction === 'input') {instance.feedFromTerminal(Buffer.from('x'))}
+        if (interaction === 'output') {instance.feedFromSession(Buffer.from('\r\nnormal prompt'))}
+        if (interaction === 'close') {instance.close()}
         resolvePassword('FIXTURE_SECRET')
         await setImmediate()
         instance.feedFromTerminal(Buffer.from([13]))
@@ -75,8 +45,8 @@ for (const interaction of ['input', 'output', 'close']) {
 }
 
 test('only the latest prompt lookup can offer a password', async () => {
-    const requests = []
-    const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(() => new Promise(resolve => { requests.push(resolve) })))
+    const requests: ((password: string) => void)[] = []
+    const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(() => new Promise<string>(resolve => { requests.push(resolve) })))
     let terminal = '', sent = ''
     instance.outputToTerminal$.subscribe(data => { terminal += new TextDecoder().decode(data) })
     instance.outputToSession$.subscribe(data => { sent += new TextDecoder().decode(data) })
@@ -109,13 +79,13 @@ test('withdraws the offer when new output makes it stale', async () => {
     instance.close()
 })
 
-const sshProfile = { options: { host: 'Web1.example.com', port: 22, user: 'alice' } }
+const sshProfile = { options: { host: 'Web1.example.com', port: 22, user: 'alice' } } as SSHProfile
 
 /** SSH passwords as PasswordStorageService keeps them; `exact` must be asked for */
-function sshPasswords (entries) {
+function sshPasswords (entries: Record<string, string>) {
     return {
-        calls: [],
-        async loadPassword (profile, user, options) {
+        calls: [] as { host: string, user?: string, options?: { exact?: boolean } }[],
+        async loadPassword (profile: SSHProfile, user?: string, options?: { exact?: boolean }) {
             this.calls.push({ host: profile.options.host, user, options })
             return options?.exact ? entries[`${user}@${profile.options.host}`] ?? null : entries[`${user}@`] ?? null
         },
@@ -123,7 +93,7 @@ function sshPasswords (entries) {
 }
 
 /** Types a command line (echoed by the "remote" shell) and submits it */
-function run (instance, line, prompt = 'alice@web1:~$ ') {
+function run (instance: AutoSudoPasswordMiddleware, line: string, prompt = 'alice@web1:~$ ') {
     instance.feedFromSession(Buffer.from(`\r\n${prompt}`))
     for (const char of line) {
         instance.feedFromTerminal(Buffer.from(char))
@@ -133,7 +103,7 @@ function run (instance, line, prompt = 'alice@web1:~$ ') {
     instance.feedFromSession(Buffer.from('\r\n'))
 }
 
-async function promptFor (instance, io, user) {
+async function promptFor (instance: AutoSudoPasswordMiddleware, io: { terminal: string }, user: string) {
     io.terminal = ''
     instance.feedFromSession(Buffer.from(`[sudo] password for ${user}: `))
     await setImmediate()
@@ -142,8 +112,8 @@ async function promptFor (instance, io, user) {
 }
 
 test('SSH: offers the password saved for exactly this user@host after a sudo command', async () => {
-    const saved = { 'alice@ssh://web1.example.com:22': 'ALICE_WEB1', 'bob@ssh://web1.example.com:22': 'BOB_WEB1', 'alice@ssh://web2.example.com:22': 'ALICE_WEB2' }
-    const lookups = []
+    const saved: Record<string, string> = { 'alice@ssh://web1.example.com:22': 'ALICE_WEB1', 'bob@ssh://web1.example.com:22': 'BOB_WEB1', 'alice@ssh://web2.example.com:22': 'ALICE_WEB2' }
+    const lookups: SudoTarget[] = []
     const instance = new AutoSudoPasswordMiddleware(new SSHSudoContext(sshProfile, sshPasswords({})), storageOf(async t => {
         lookups.push(t)
         return saved[`${t.user}@${t.host}`] ?? null
@@ -255,13 +225,13 @@ test('a sudo-rs prompt without a user name is for the SSH login user', async () 
     instance.close()
 })
 
-function localSession (children) {
-    return { getChildProcesses: async () => children }
+function localSession (children: Partial<ChildProcess>[]) {
+    return { getChildProcesses: async () => children as ChildProcess[] }
 }
-const localBackend = { system: { osInfo: async () => ({ hostname: 'MyLaptop' }), envVars: async () => ({ USER: 'dave' }) } }
+const localBackend = { system: { osInfo: async () => ({ hostname: 'MyLaptop' }), envVars: async () => ({ USER: 'dave' }) } } as unknown as Backend
 
 test('local: offers only when the shell runs a plain sudo itself', async () => {
-    const cases = [
+    const cases: [Partial<ChildProcess>[], boolean][] = [
         [[{ command: '/usr/bin/sudo', arguments: ['apt', 'update'] }], true],
         [[{ command: 'cat', arguments: ['x'] }, { command: 'sudo', arguments: ['tee', '/etc/x'] }], true],
         [[{ command: 'ssh', arguments: ['web2'] }], false],
@@ -276,7 +246,7 @@ test('local: offers only when the shell runs a plain sudo itself', async () => {
         [[{ command: '', arguments: [] }], false],
     ]
     for (const [children, expected] of cases) {
-        const lookups = []
+        const lookups: SudoTarget[] = []
         const instance = new AutoSudoPasswordMiddleware(new LocalSudoContext(localSession(children), localBackend), storageOf(async t => {
             lookups.push(t)
             return 'LOCAL_PW'
@@ -292,7 +262,7 @@ test('local: offers only when the shell runs a plain sudo itself', async () => {
 
 test('a typed password is offered for saving once sudo takes it, for the prompt\'s user and host', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const asked = [], saved = []
+    const asked: SudoTarget[] = [], saved: { target: SudoTarget, password: string }[] = []
     const children = [{ command: 'sudo', arguments: ['apt', 'update'] }]
     const instance = new AutoSudoPasswordMiddleware(
         new LocalSudoContext(localSession(children), localBackend),
@@ -323,7 +293,7 @@ test('a typed password is offered for saving once sudo takes it, for the prompt\
 
 test('nothing typed at an untrusted prompt is kept or offered for saving', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const asked = []
+    const asked: SudoTarget[] = []
     const instance = new AutoSudoPasswordMiddleware(
         new LocalSudoContext(localSession([{ command: 'ssh', arguments: ['web2'] }]), localBackend),
         { load: async () => null, save: async () => undefined },
@@ -351,7 +321,7 @@ test('a saved password that sudo rejects is not offered again in the session', a
 
 test('typing the password that is already saved does not ask to save it again', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const asked = []
+    const asked: SudoTarget[] = []
     const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(async () => 'SAME'), async target => { asked.push(target); return true })
     const io = harness(instance)
     assert.ok(await promptFor(instance, io, 'test'))
@@ -364,9 +334,9 @@ test('typing the password that is already saved does not ask to save it again', 
 })
 
 test('fires again at the prompt after a wrong password', async () => {
-    const usernames = []
+    const usernames: string[] = []
     const instance = new AutoSudoPasswordMiddleware(trusting, storageOf(async () => null))
-    instance.handlePrompt = async username => { usernames.push(username) }
+    Object.assign(instance, { handlePrompt: async (username: string) => { usernames.push(username) } })
     instance.feedFromSession(Buffer.from('[sudo] password for test: '))
     instance.feedFromTerminal(Buffer.from('wrong\r'))
     instance.feedFromSession(Buffer.from('\r\n'))
@@ -391,7 +361,7 @@ test('ignores a prompt that scrolled past or is on the alternate screen', async 
 })
 
 /** A sudo prompt drawn by tmux in a pane: cursor placed on the line, no line break */
-async function tmuxPromptFor (instance, io, user) {
+async function tmuxPromptFor (instance: AutoSudoPasswordMiddleware, io: { terminal: string }, user: string) {
     io.terminal = ''
     instance.feedFromSession(Buffer.from(`\x1b[12;1H[sudo] password for ${user}: \x1b[K`))
     await setImmediate()
@@ -438,7 +408,7 @@ test('alternate screen: an overlong cursor line is never a prompt', async () => 
 })
 
 test('SSH, alternate screen: trusted inside a multiplexer on this host only', async () => {
-    for (const [lines, expected] of [
+    for (const [lines, expected] of <[string[], boolean][]>[
         [['tmux'], true],
         [['tmux attach -t main'], true],
         [['ssh web2', 'tmux'], false],
@@ -463,7 +433,7 @@ test('SSH, alternate screen: trusted inside a multiplexer on this host only', as
 })
 
 test('local, alternate screen: trusted when the shell only runs a multiplexer client', async () => {
-    for (const [children, expected] of [
+    for (const [children, expected] of <[Partial<ChildProcess>[], boolean][]>[
         [[{ command: 'tmux', arguments: [] }], true],
         [[{ command: '/usr/bin/screen', arguments: ['-r'] }], true],
         [[{ command: 'tmux' }, { command: 'ssh', arguments: ['web2'] }], false],

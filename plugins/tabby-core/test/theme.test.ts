@@ -1,13 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import * as fs from 'node:fs'
 import { transform } from 'lightningcss'
 import { JSDOM } from 'jsdom'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const themeFile = path.join(here, '../src/theme.new.css')
+const themeFile = path.join(import.meta.dirname, '../src/theme.new.css')
 // jsdom doesn't parse nested rules: flatten them as the build does for its targets
 const themeCss = transform({
     filename: themeFile,
@@ -16,9 +14,9 @@ const themeCss = transform({
 }).code.toString()
 
 /** The fill the theme's rules give the element `selector` in `html` (jsdom matches the selectors) */
-function themeFill (html, selector) {
+function themeFill (html: string, selector: string): string {
     const { window } = new JSDOM(`<body>${html}</body>`)
-    const target = window.document.querySelector(selector)
+    const target = window.document.querySelector(selector)!
     const sheet = new window.CSSStyleSheet()
     sheet.replaceSync(themeCss)
     let fill = ''

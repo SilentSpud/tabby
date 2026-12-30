@@ -11,7 +11,7 @@ UAC.exe; the updater and the Electron → Tauri bridge; CI; docs.
 - **There is one source of truth:** `[workspace.package] version` in `Cargo.toml`.
   - `tauri.conf.json` has no `version`, so the bundle version, `CARGO_PKG_VERSION`,
     `tabby --version` and `app_info().version` all agree.
-  - `scripts/version.mjs --check` fails if `tauri.conf.json` sets a version, or if the root
+  - `scripts/version.ts --check` fails if `tauri.conf.json` sets a version, or if the root
     `package.json` has a different one. The root `package.json` has no version today.
   - CI runs `--from-git`, which applies the old `vars.mjs` rule. A tag `v1.2.3` gives `1.2.3`. A
     commit after a tag gives `1.2.4-nightly.$REV`, where `REV` is the run number.
@@ -144,7 +144,7 @@ profiles, tab recovery, collapsed groups, sidebar layout) lived in Chromium's Le
     the release job uploads `latest.json` to every release, and GitHub serves the newest
     published (not draft or pre-release) one at that URL.
   - `createUpdaterArtifacts` is `false`.
-- **CI overlay** (`scripts/tauri-ci-config.mjs`, passed as `tauri build --config <file>`):
+- **CI overlay** (`scripts/tauri-ci-config.ts`, passed as `tauri build --config <file>`):
   - Secret `TAURI_SIGNING_PRIVATE_KEY` (and `_PASSWORD`) turns on updater artifacts.
   - Repository variable `TAURI_UPDATER_PUBKEY` sets the public key. A key committed to
     `tauri.conf.json` instead works too. One of them is required whenever the private key is set.
@@ -154,7 +154,7 @@ profiles, tab recovery, collapsed groups, sidebar layout) lived in Chromium's Le
     key is missing, so no release ships an updater that can't verify. The build steps call it on
     a line of its own: a failing `$(...)` inside the build command's arguments wouldn't stop
     the step.
-- **Manifest:** `scripts/updater-manifest.mjs` builds `latest.json` in the release job, which
+- **Manifest:** `scripts/updater-manifest.ts` builds `latest.json` in the release job, which
   fails without signed bundles.
   - It writes only installer-specific keys: `windows-*-nsis`, `darwin-*-app` and
     `linux-*-appimage`.
@@ -173,7 +173,7 @@ profiles, tab recovery, collapsed groups, sidebar layout) lived in Chromium's Le
   - The plugin treats an empty variable as set, so the build step exports it only on `v*` tags.
     Branch builds carry no update information and don't offer to "update" to the last release.
   - A tag build checks the result with `<AppImage> --appimage-updateinformation`.
-- `zsyncmake` writes `tabby-<v>-linux-<arch>.AppImage.zsync` after `collect-artifacts.mjs`
+- `zsyncmake` writes `tabby-<v>-linux-<arch>.AppImage.zsync` after `collect-artifacts.ts`
   renames the AppImage, since the .zsync names the file and its URL relative to itself.
   appimagetool's own .zsync, under Tauri's file name, is not collected. The .zsync is made on
   every build, so the step is exercised before a release, and published with the release.
@@ -232,7 +232,7 @@ run on Windows or macOS.
 - **Rust:** clippy with `-D warnings`, `cargo test --workspace`, `check-platform-modules.sh` and
   `check:commands`.
 - **Linux (x64, arm64):**
-  - Builds `deb,rpm,appimage` and gives the artifacts the old names (`collect-artifacts.mjs`).
+  - Builds `deb,rpm,appimage` and gives the artifacts the old names (`collect-artifacts.ts`).
   - Boot-probes the `.deb` and the AppImage (`scripts/probe-bundle.sh`).
   - On tags, uploads to packagecloud.
 - **macOS (x86_64, arm64):**
@@ -242,7 +242,7 @@ run on Windows or macOS.
 - **Windows (x64, arm64):**
   - Builds UAC.exe (msbuild, x64; it runs emulated on arm64), then the NSIS installer and the
     portable zip.
-  - Signs with DigiCert KeyLocker on tags: UAC.exe through `scripts/sign-windows.mjs`, and every
+  - Signs with DigiCert KeyLocker on tags: UAC.exe through `scripts/sign-windows.ts`, and every
     binary and installer through Tauri's `signCommand`.
 - **Release (on `v*` tags):** downloads every artifact, writes `latest.json` if
   `TAURI_UPDATER_PUBKEY` is set, and creates or updates the draft GitHub release. This replaces
@@ -285,7 +285,7 @@ run on Windows or macOS.
     17 plugins, PTY output, config in `~/.config/tabby`.
 - **Updater, end to end:**
   - An AppImage built with a generated key, the CI overlay and a local HTTP endpoint fetches
-    `latest.json` (from `updater-manifest.mjs`), logs `Update available: 9.9.9` and downloads the
+    `latest.json` (from `updater-manifest.ts`), logs `Update available: 9.9.9` and downloads the
     bundle.
   - It rejects the download because the signature is for `1.0.0-alpha.1`, not `9.9.9`. So
     signature verification is active. The 9.9.9 manifest was faked for the test.
@@ -308,7 +308,7 @@ run on Windows or macOS.
   `makensis -WX`.
 - **Platform modules:** `check-platform-modules.sh` passes clippy for macOS and Windows,
   including the new AppUserModelID function.
-- **Script tests:** `node --test scripts/test/*.test.mjs` passes 10 tests (version, CI overlay,
+- **Script tests:** `bun run test:frontend scripts/test` passes 10 tests (version, CI overlay,
   artifact names, updater manifest, bridge feed).
 
 ## Configured but not verified (needs macOS, Windows or secrets)
@@ -335,7 +335,7 @@ npx yarn@1.22.22 install --frozen-lockfile
 npm run tauri -- build --bundles deb,appimage
 scripts/probe-bundle.sh target/release/bundle/deb/*.deb
 scripts/probe-bundle.sh target/release/bundle/appimage/*.AppImage
-node --test scripts/test/*.test.mjs
+bun run test:frontend scripts/test
 ~/go/bin/actionlint                      # go install github.com/rhysd/actionlint/cmd/actionlint@latest
 # Windows installer from Linux (needs nsis, lld, llvm and cargo-xwin; put any file at extras/UAC.exe):
 npm run tauri -- build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis

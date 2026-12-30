@@ -1,36 +1,29 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import ts from 'typescript'
+import { CommandService } from 'tabby-core'
 
-function loadMethod (file, className, name, bindings = {}) {
-    const source = readFileSync(new URL(file, import.meta.url), 'utf8')
-    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
-    const cls = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === className)
-    const method = cls.members.find(n => n.name?.getText(ast) === name)
-    const code = ts.transpileModule(`class Probe { ${method.getText(ast)} }; return Probe`, {
-        compilerOptions: { target: ts.ScriptTarget.ES2020 },
-    }).outputText
-    return new Function(...Object.keys(bindings), code)(...Object.values(bindings))
+/** The service without its injected dependencies */
+function serviceWith (fields: object): any {
+    return Object.assign(Object.create(CommandService.prototype), fields)
 }
-const Probe = loadMethod('../src/services/commands.service.ts', 'CommandService', 'runHotkey', { UNCLAIMED_HOTKEY_RECHECK_INTERVAL: 1000 })
 
-const split = { name: 'split' }, pane = { name: 'pane', parent: split }
+interface Tab { name: string, parent?: Tab, pinned?: boolean }
+const split: Tab = { name: 'split' }, pane: Tab = { name: 'pane', parent: split }
 
 function fixture () {
-    const ran = [], calls = new Map()
-    const provider = (name, fn) => ({ provide: async context => { calls.set(name, (calls.get(name) ?? 0) + 1); return fn(context) } })
+    const ran: string[][] = [], calls = new Map<string, number>()
+    const provider = (name: string, fn: (context: { tab?: Tab }) => unknown[]) => ({ provide: async (context: { tab?: Tab }) => { calls.set(name, (calls.get(name) ?? 0) + 1); return fn(context) } })
     const providers = [
         // Like core:close-tab: only bound for the top-level tab, and disabled when pinned
         provider('core', ({ tab }) => tab && !tab.parent ? [{ id: 'close-tab', hotkey: 'close-tab', run: tab.pinned ? undefined : async () => ran.push(['close-tab', tab.name]) }] : []),
         // Offered in every tab context: the focused pane must win
         provider('terminal', ({ tab }) => tab ? [{ id: 'paste', hotkey: 'paste', run: async () => ran.push(['paste', tab.name]) }] : []),
     ]
-    const service = Object.assign(new Probe(), {
+    const service = serviceWith({
         hotkeyProviders: new Map(),
         unclaimedHotkeys: new Map(),
         commandProviders: providers,
-        config: { enabledServices: x => x },
+        config: { enabledServices: (x: unknown) => x },
         getActiveContexts: () => [{}, { tab: split }, { tab: pane }],
     })
     return { service, ran, calls }

@@ -32,7 +32,7 @@ access happens at runtime, only at generation time by this script.
 ## Regenerating
 
 ```
-node scripts/vendor-dashboard-icons.js
+bun scripts/vendor-dashboard-icons.ts
 ```
 
 Shallow-clones upstream's current `main` into a temporary directory, rebuilds

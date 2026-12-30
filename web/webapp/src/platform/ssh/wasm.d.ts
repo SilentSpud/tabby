@@ -1,5 +1,5 @@
 /**
- * The browser SSH client: tabby's `crates/tabby-ssh-web`, built by `scripts/ssh-wasm.mjs`
+ * The browser SSH client: tabby's `crates/tabby-ssh-web`, built by `scripts/ssh-wasm.ts`
  * (wasm-bindgen `--target web`). vite.config.ts points this name at the build.
  */
 declare module 'tabby-ssh-wasm' {

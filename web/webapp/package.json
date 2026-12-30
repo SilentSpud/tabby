@@ -4,13 +4,13 @@
   "description": "The Tabby app for this server: the desktop Solid UI on the web platform",
   "type": "module",
   "scripts": {
-    "setup": "bun scripts/setup.mjs",
-    "build": "bun scripts/setup.mjs && bun scripts/ssh-wasm.mjs && bun scripts/run.mjs vite build && bun scripts/run.mjs vite build --config vite.pages.config.ts",
-    "build:pages": "bun scripts/setup.mjs && bun scripts/run.mjs vite build --config vite.pages.config.ts",
-    "dev": "bun scripts/setup.mjs && bun scripts/ssh-wasm.mjs --dev && bun scripts/run.mjs vite build --watch --mode development",
-    "dev:pages": "bun scripts/setup.mjs && bun scripts/run.mjs vite build --config vite.pages.config.ts --watch --mode development",
-    "typecheck": "bun scripts/setup.mjs && bun check -p tsconfig.json",
-    "test": "bun scripts/setup.mjs && bun test --conditions browser --parallel",
-    "ssh-wasm": "bun scripts/ssh-wasm.mjs"
+    "setup": "bun scripts/setup.ts",
+    "build": "bun scripts/setup.ts && bun scripts/ssh-wasm.ts && bun scripts/run.ts vite build && bun scripts/run.ts vite build --config vite.pages.config.ts",
+    "build:pages": "bun scripts/setup.ts && bun scripts/run.ts vite build --config vite.pages.config.ts",
+    "dev": "bun scripts/setup.ts && bun scripts/ssh-wasm.ts --dev && bun scripts/run.ts vite build --watch --mode development",
+    "dev:pages": "bun scripts/setup.ts && bun scripts/run.ts vite build --config vite.pages.config.ts --watch --mode development",
+    "typecheck": "bun scripts/setup.ts && bun check -p tsconfig.json",
+    "test": "bun scripts/setup.ts && bun test --conditions browser --parallel",
+    "ssh-wasm": "bun scripts/ssh-wasm.ts"
   }
 }

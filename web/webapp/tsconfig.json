@@ -60,6 +60,7 @@
     }
   },
   "include": [
+    "scripts",
     "src",
     "vite.config.ts",
     "vite.pages.config.ts",

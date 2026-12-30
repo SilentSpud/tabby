@@ -32,7 +32,7 @@ RUN apt-get update \
 RUN cargo install --locked "cargo-chef@${CARGO_CHEF_VERSION}" && rm -rf "$CARGO_HOME/registry"
 WORKDIR /src
 
-# The app's SSH client: crates/tabby-ssh-web for wasm32 (what webapp/scripts/ssh-wasm.mjs does).
+# The app's SSH client: crates/tabby-ssh-web for wasm32 (what webapp/scripts/ssh-wasm.ts does).
 # ring compiles C for wasm32 with clang; wasm-bindgen-cli must match the crate's wasm-bindgen.
 FROM chef AS ssh-wasm
 ARG WASM_BINDGEN_VERSION=0.2.131
@@ -83,8 +83,8 @@ COPY web/public/ /site/
 COPY --from=bridge /src/web/public/bridge /site/bridge
 COPY --from=webapp /src/web/public/tabby-app /site/tabby-app
 COPY --from=webapp /src/web/public/pages /site/pages
-COPY web/webapp/scripts/precompress.mjs /
-RUN bun /precompress.mjs /site
+COPY web/webapp/scripts/precompress.ts /
+RUN bun /precompress.ts /site
 
 # ----
 

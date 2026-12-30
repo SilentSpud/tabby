@@ -1,12 +1,12 @@
-#!/usr/bin/env node
-// Writes the .br and .gz siblings that the server sends to browsers that accept them: precompress.mjs <site root>
+#!/usr/bin/env bun
+// Writes the .br and .gz siblings that the server sends to browsers that accept them: precompress.ts <site root>
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 
 const site = process.argv[2]
 if (!site) {
-    console.error('usage: precompress.mjs <site root>')
+    console.error('usage: precompress.ts <site root>')
     process.exit(2)
 }
 // Fonts and images are compressed already

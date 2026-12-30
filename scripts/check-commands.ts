@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Checks that the frontend only calls what the Tauri app provides:
  *
@@ -13,23 +13,46 @@
  *    estimated from the `@tauri-apps/*` dist files: every function or method of an imported
  *    module that the file calls by name, plus the helpers that function calls.
  *
- * Usage: node scripts/check-commands.mjs [--verbose] [--commands <file with one name per line>]
+ * Usage: `bun scripts/check-commands.ts [--verbose] [--commands <file with one name per line>]`
  * Exits 1 on any problem.
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const root = path.resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
 const verbose = args.includes('--verbose')
 const commandsFileArg = args.includes('--commands') ? args[args.indexOf('--commands') + 1] : null
 
 /** Packages whose sources are not checked */
-const EXCLUDED_PACKAGES = new Set()
+const EXCLUDED_PACKAGES = new Set<string>()
 
-function walk (dir, out = []) {
+/** Where something is used: name to `file:line` places */
+type Uses = Map<string, string[]>
+
+/** A function or method of a dist file, with the commands it invokes and the functions it calls */
+interface Unit {
+    name: string
+    indent: string
+    file: string
+    invokes: Set<string>
+    calls: Set<string>
+}
+
+interface Analysis {
+    modules: Map<string, Unit[]>
+    byName: Map<string, Unit[]>
+}
+
+/** The parts of a plugin's entry in acl-manifests.json used here */
+interface Manifest {
+    default_permission?: { permissions: string[] }
+    permission_sets?: Record<string, { permissions: string[] } | undefined>
+}
+type ACL = Record<string, Manifest | undefined>
+
+function walk (dir: string, out: string[] = []): string[] {
     if (!fs.existsSync(dir)) {
         return out
     }
@@ -47,7 +70,7 @@ function walk (dir, out = []) {
     return out
 }
 
-function sourceFiles () {
+function sourceFiles (): string[] {
     const dirs = fs.readdirSync(path.join(root, 'plugins'))
         .filter(d => d.startsWith('tabby-') && !EXCLUDED_PACKAGES.has(d))
         .map(d => path.join(root, 'plugins', d, 'src'))
@@ -55,13 +78,13 @@ function sourceFiles () {
     return dirs.flatMap(d => walk(d))
 }
 
-function stripComments (text) {
+function stripComments (text: string): string {
     return text
         .replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
         .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
 }
 
-const rel = p => path.relative(root, p)
+const rel = (p: string) => path.relative(root, p)
 
 // --- 1. App commands used by the TS code ------------------------------------------------------
 
@@ -69,9 +92,9 @@ const rel = p => path.relative(root, p)
 const INVOKE_CALL = /\b(?:invoke|call|registry)(?:<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>)?\s*\(\s*(?:[\w.]+\s*,\s*)?(['"`])([^'"`]+)\1/g
 const PLUGIN_STRING = /(['"`])plugin:([\w-]+)\|([\w-]+)\1/g
 
-function usedAppCommands (files) {
-    const used = new Map()
-    const plugins = new Map()
+function usedAppCommands (files: string[]): { used: Uses, plugins: Uses } {
+    const used: Uses = new Map()
+    const plugins: Uses = new Map()
     for (const file of files) {
         const text = stripComments(fs.readFileSync(file, 'utf8'))
         for (const m of text.matchAll(INVOKE_CALL)) {
@@ -86,7 +109,7 @@ function usedAppCommands (files) {
             if (!used.has(name)) {
                 used.set(name, [])
             }
-            used.get(name).push(`${rel(file)}:${line}`)
+            used.get(name)!.push(`${rel(file)}:${line}`)
         }
         for (const m of text.matchAll(PLUGIN_STRING)) {
             const key = `plugin:${m[2]}|${m[3]}`
@@ -94,14 +117,14 @@ function usedAppCommands (files) {
             if (!plugins.has(key)) {
                 plugins.set(key, [])
             }
-            plugins.get(key).push(`${rel(file)}:${line}`)
+            plugins.get(key)!.push(`${rel(file)}:${line}`)
         }
     }
     return { used, plugins }
 }
 
-function registeredAppCommands () {
-    let output
+function registeredAppCommands (): Set<string> {
+    let output: string
     if (commandsFileArg) {
         output = fs.readFileSync(commandsFileArg, 'utf8').split('\n').map(x => `COMMAND ${x.trim()}`).join('\n')
     } else {
@@ -115,7 +138,7 @@ function registeredAppCommands () {
 
 // --- 2. Plugins registered in src-tauri ---------------------------------------------------------
 
-function registeredPlugins () {
+function registeredPlugins (): Set<string> {
     const lib = fs.readFileSync(path.join(root, 'src-tauri', 'src', 'lib.rs'), 'utf8')
     const names = new Set([...lib.matchAll(/\btauri_plugin_(\w+)::/g)].map(m => m[1].replace(/_/g, '-')))
     // Built into Tauri itself (`plugin:window|...` etc. are the `core:*` permissions)
@@ -128,9 +151,9 @@ function registeredPlugins () {
 // --- 3. Capabilities ----------------------------------------------------------------------------
 
 const CORE_PLUGINS = new Set(['app', 'event', 'image', 'menu', 'path', 'resources', 'tray', 'webview', 'window'])
-const aclKey = plugin => CORE_PLUGINS.has(plugin) ? `core:${plugin}` : plugin
+const aclKey = (plugin: string) => CORE_PLUGINS.has(plugin) ? `core:${plugin}` : plugin
 
-function loadACL () {
+function loadACL (): ACL | null {
     const file = path.join(root, 'src-tauri', 'gen', 'schemas', 'acl-manifests.json')
     if (!fs.existsSync(file)) {
         return null
@@ -139,10 +162,10 @@ function loadACL () {
 }
 
 /** Expands the capability files into the set of `<acl key>:<permission>` identifiers granted */
-function grantedPermissions (acl) {
+function grantedPermissions (acl: ACL): Set<string> {
     const capDir = path.join(root, 'src-tauri', 'capabilities')
-    const granted = new Set()
-    const expand = (id, seen = new Set()) => {
+    const granted = new Set<string>()
+    const expand = (id: string, seen = new Set<string>()) => {
         if (seen.has(id)) {
             return
         }
@@ -169,7 +192,7 @@ function grantedPermissions (acl) {
     return granted
 }
 
-function isAllowed (granted, plugin, command) {
+function isAllowed (granted: Set<string>, plugin: string, command: string): boolean {
     return granted.has(`${aclKey(plugin)}:allow-${command.replace(/_/g, '-')}`)
 }
 
@@ -177,10 +200,10 @@ function isAllowed (granted, plugin, command) {
 
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'typeof', 'await', 'super'])
 
-/** Units (functions and methods) of every `@tauri-apps/*` dist file: name -> [{ file, invokes, calls }] */
-function analyzeTauriPackages () {
+/** Units (functions and methods) of every `@tauri-apps/*` dist file, by module and by name */
+function analyzeTauriPackages (): Analysis {
     const pkgRoots = [path.join(root, 'plugins', 'tabby-tauri', 'node_modules', '@tauri-apps'), path.join(root, 'node_modules', '@tauri-apps')]
-    const modules = new Map()
+    const modules = new Map<string, Unit[]>()
     for (const base of pkgRoots) {
         if (!fs.existsSync(base)) {
             continue
@@ -197,35 +220,35 @@ function analyzeTauriPackages () {
                 if (!modules.has(spec)) {
                     modules.set(spec, [])
                 }
-                modules.get(spec).push(...parseUnits(fs.readFileSync(file, 'utf8'), file))
+                modules.get(spec)!.push(...parseUnits(fs.readFileSync(file, 'utf8'), file))
             }
         }
     }
-    const byName = new Map()
+    const byName = new Map<string, Unit[]>()
     for (const units of modules.values()) {
         for (const unit of units) {
             if (!byName.has(unit.name)) {
                 byName.set(unit.name, [])
             }
-            byName.get(unit.name).push(unit)
+            byName.get(unit.name)!.push(unit)
         }
     }
     return { modules, byName }
 }
 
-function parseUnits (text, file) {
-    const units = []
-    let current = null
+function parseUnits (text: string, file: string): Unit[] {
+    const units: Unit[] = []
+    let current: Unit | null = null
     // rollup output: `async function x(a) {` at the top level, `    async x(a) {` in classes;
     // a unit ends at the closing brace on its own indentation
     const head = /^(\s*)(?:export\s+)?(?:static\s+)?(?:async\s+)?(?:function\s*\*?\s*)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\(.*\)\s*\{\s*$/
-    let className = null
+    let className: string | null = null
     // Join signatures that span lines (`async function openUrl(url, \n openWith) {`)
-    const lines = []
-    let pending = null
+    const lines: string[] = []
+    let pending: string | null = null
     for (const raw of stripComments(text).split('\n')) {
         if (pending !== null) {
-            pending += ' ' + raw.trim()
+            pending = `${pending} ${raw.trim()}`
         } else if (/^\s*(?:export\s+)?(?:static\s+)?(?:async\s+)?(?:function\s*\*?\s*)?[A-Za-z_$][\w$]*\s*\([^)]*$/.test(raw)) {
             pending = raw.trimEnd()
         } else {
@@ -272,7 +295,7 @@ function parseUnits (text, file) {
     return units
 }
 
-function closure (unit, analysis, sameModule, depth = 0, seen = new Set()) {
+function closure (unit: Unit, analysis: Analysis, sameModule: Unit[], depth = 0, seen = new Set<Unit>()): Set<string> {
     const out = new Set(unit.invokes)
     if (depth > 3 || seen.has(unit)) {
         return out
@@ -296,9 +319,9 @@ function closure (unit, analysis, sameModule, depth = 0, seen = new Set()) {
 
 const IMPORT = /\bimport\s+(type\s+)?((?:(?!\bimport\b)[^;])*?)\s+from\s+['"](@tauri-apps\/[^'"]+)['"]/g
 
-/** `{ a, b as c, type D }` -> local names of the value imports (a, c); `* as ns` -> ns */
-function importedNames (clause) {
-    const names = new Map()
+/** `{ a, b as c, type D }` → local names of the value imports (a, c); `* as ns` → ns */
+function importedNames (clause: string): Map<string, string> {
+    const names = new Map<string, string>()
     const braces = /\{([\s\S]*)\}/.exec(clause)
     for (const part of braces?.[1].split(',') ?? []) {
         const m = /^\s*(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part)
@@ -309,12 +332,12 @@ function importedNames (clause) {
     return names
 }
 
-function usedPluginCommands (files, analysis) {
-    const used = new Map()
-    const importedPlugins = new Map()
+function usedPluginCommands (files: string[], analysis: Analysis): { used: Map<string, Set<string>>, importedPlugins: Uses } {
+    const used = new Map<string, Set<string>>()
+    const importedPlugins: Uses = new Map()
     for (const file of files) {
         const text = stripComments(fs.readFileSync(file, 'utf8'))
-        const imports = new Map()
+        const imports = new Map<string, Map<string, string>>()
         for (const m of text.matchAll(IMPORT)) {
             if (m[1]) {
                 continue
@@ -323,7 +346,7 @@ function usedPluginCommands (files, analysis) {
                 imports.set(m[3], new Map())
             }
             for (const [local, exported] of importedNames(m[2])) {
-                imports.get(m[3]).set(local, exported)
+                imports.get(m[3])!.set(local, exported)
             }
         }
         for (const [spec, names] of imports) {
@@ -333,7 +356,7 @@ function usedPluginCommands (files, analysis) {
                 if (!importedPlugins.has(name)) {
                     importedPlugins.set(name, [])
                 }
-                importedPlugins.get(name).push(rel(file))
+                importedPlugins.get(name)!.push(rel(file))
             }
             const units = analysis.modules.get(spec)
             if (!units) {
@@ -357,7 +380,7 @@ function usedPluginCommands (files, analysis) {
                     if (!used.has(cmd)) {
                         used.set(cmd, new Set())
                     }
-                    used.get(cmd).add(`${rel(file)} (${spec} ${unit.name})`)
+                    used.get(cmd)!.add(`${rel(file)} (${spec} ${unit.name})`)
                 }
             }
         }
@@ -367,7 +390,7 @@ function usedPluginCommands (files, analysis) {
 
 // --- main ---------------------------------------------------------------------------------------
 
-const problems = []
+const problems: string[] = []
 const files = sourceFiles()
 
 const { used: appUsed, plugins: pluginStrings } = usedAppCommands(files)

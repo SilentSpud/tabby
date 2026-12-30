@@ -14,7 +14,7 @@
     "build": "bun run build:typings && tauri build --no-bundle",
     "build:frontend": "vite build frontend",
     "build:demo": "vite build frontend --mode demo --outDir dist-demo",
-    "build:typings": "node scripts/build-typings.mjs",
+    "build:typings": "bun scripts/build-typings.ts",
     "bundle": "tauri build",
     "tauri": "tauri",
     "typecheck": "bun check -p tsconfig.json && bun check -p tsconfig.node.json",
@@ -22,11 +22,11 @@
     "test": "bun run test:frontend && bun run test:rust",
     "test:frontend": "bun test --conditions browser --parallel",
     "test:rust": "cargo test --workspace && cargo test --manifest-path crates/tabby-ssh-web/Cargo.toml",
-    "docs": "node scripts/build-docs.mjs",
-    "docs:rust": "node scripts/build-rustdoc.mjs",
-    "check:commands": "node scripts/check-commands.mjs",
-    "i18n:extract": "node scripts/i18n-extract.mjs",
-    "i18n:update": "node scripts/i18n-update.mjs"
+    "docs": "bun scripts/build-docs.ts",
+    "docs:rust": "bun scripts/build-rustdoc.ts",
+    "check:commands": "bun scripts/check-commands.ts",
+    "i18n:extract": "bun scripts/i18n-extract.ts",
+    "i18n:update": "bun scripts/i18n-update.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -41,6 +41,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-solid": "^0.20.1",
     "globals": "^17.15.0",
+    "jiti": "^2.7.0",
     "js-yaml-4.1": "npm:js-yaml@4.1.0",
     "jsdom": "^31.0.1",
     "lightningcss": "^1.33.0",

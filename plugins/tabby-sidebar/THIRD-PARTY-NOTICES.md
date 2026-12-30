@@ -54,7 +54,7 @@ The icon picker's search results also include
 [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons),
 licensed under the Apache License 2.0. No npm package exists for this set —
 it is vendored straight from the GitHub repository by
-`scripts/vendor-dashboard-icons.js` into `src/dashboardIcons.json`, embedded
+`scripts/vendor-dashboard-icons.ts` into `src/dashboardIcons.json`, embedded
 as static, offline data (no network access at runtime). See
 `src/dashboardIcons.PROVENANCE.md` for the exact upstream commit, the size
 cap applied, and how to regenerate.

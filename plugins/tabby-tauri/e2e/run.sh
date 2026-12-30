@@ -18,7 +18,7 @@ trap cleanup EXIT
 
 rm -rf frontend/dist
 mkdir -p frontend/dist
-node_modules/.bin/vite build --config plugins/tabby-tauri/e2e/vite.config.mjs
+node_modules/.bin/vite build --config plugins/tabby-tauri/e2e/vite.config.ts
 cat > frontend/dist/index.html <<'EOF'
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>stream e2e</title></head>

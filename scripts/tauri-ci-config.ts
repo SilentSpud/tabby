@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Writes a Tauri config overlay for CI from the environment and prints its path, for
-// `tauri build --config "$(node scripts/tauri-ci-config.mjs)"`. Every part is optional, so
+// `tauri build --config "$(bun scripts/tauri-ci-config.ts)"`. Every part is optional, so
 // forks and pull requests build unsigned bundles without any secret.
 //
 // Updater (docs/migration/notes/w3-packaging.md, "Updates"):
@@ -14,24 +14,32 @@
 // TAURI_UPDATER_PUBKEY or tauri.conf.json, so no release ships an updater that can't verify.
 // Windows signing (DigiCert KeyLocker, the secrets the Electron workflow used):
 //   SM_KEYPAIR_ALIAS                         sign every binary and installer with
-//                                            scripts/sign-windows.mjs (smctl)
+//                                            scripts/sign-windows.ts (smctl)
 // macOS signing and notarization need no overlay: the Tauri CLI reads APPLE_CERTIFICATE,
 // APPLE_CERTIFICATE_PASSWORD, APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID itself.
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import * as url from 'node:url'
 
-const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const root = path.resolve(import.meta.dirname, '..')
 
 export const PUBKEY_PLACEHOLDER = 'REPLACE_WITH_THE_TAURI_UPDATER_PUBLIC_KEY'
 
-function basePubkey () {
+/** The parts of tauri.conf.json the overlay sets */
+interface Overlay {
+    bundle?: {
+        createUpdaterArtifacts?: boolean
+        windows?: { signCommand: { cmd: string, args: string[] } }
+    }
+    plugins?: { updater?: { pubkey?: string, endpoints?: string[] } }
+}
+
+function basePubkey (): string | undefined {
     return JSON.parse(fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')).plugins?.updater?.pubkey
 }
 
-export function overlay (env = process.env, platform = process.platform, base = basePubkey) {
-    const config = {}
+export function overlay (env: Record<string, string | undefined> = process.env, platform: string = process.platform, base = basePubkey): Overlay {
+    const config: Overlay = {}
     const bundle = () => config.bundle ??= {}
     const updater = () => {
         config.plugins ??= {}
@@ -66,14 +74,14 @@ export function overlay (env = process.env, platform = process.platform, base = 
         bundle().windows = {
             signCommand: {
                 cmd: process.execPath,
-                args: [path.join(root, 'scripts', 'sign-windows.mjs'), '%1'],
+                args: [path.join(root, 'scripts', 'sign-windows.ts'), '%1'],
             },
         }
     }
     return config
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
     try {
         const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tabby-tauri-')), 'tauri.ci.conf.json')
         fs.writeFileSync(file, JSON.stringify(overlay(), null, 2))

@@ -6,7 +6,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 
 /**
  * Version and author shown for the built-in plugins: the app's, not each package.json's.
- * Release CI's `scripts/version.mjs --from-git` rewrites Cargo.toml before `tauri build` runs this.
+ * Release CI's `scripts/version.ts --from-git` rewrites Cargo.toml before `tauri build` runs this.
  */
 export function projectInfo (): { version: string, author: string } {
     const cargo = readFileSync(path.join(repoRoot, 'Cargo.toml'), 'utf8')

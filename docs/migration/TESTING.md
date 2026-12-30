@@ -270,7 +270,7 @@ Collected from `RELEASE_NOTES.md` and the workstream notes.
   secrets, and set the repository variable `TAURI_UPDATER_PUBKEY`. Until then, every `v*` tag
   build fails on purpose (`notes/w3-packaging.md`, "Updates").
 - **Version.** `Cargo.toml` `[workspace.package] version` is the placeholder `1.0.0-alpha.1`. CI
-  derives the version from the tag (`scripts/version.mjs --from-git`).
+  derives the version from the tag (`scripts/version.ts --from-git`).
 - **Signing secrets in CI.** macOS: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
   `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_PASSWORD` (the old `CSC_LINK`, `CSC_KEY_PASSWORD` and
   `APPSTORE_*` values). Windows (DigiCert KeyLocker): `SM_CLIENT_CERT_FILE_B64`, `SM_API_KEY`,

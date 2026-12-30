@@ -1,4 +1,4 @@
 /tabby
 /node_modules
-# scripts/ssh-wasm.mjs builds the SSH client here
+# scripts/ssh-wasm.ts builds the SSH client here
 /ssh-wasm

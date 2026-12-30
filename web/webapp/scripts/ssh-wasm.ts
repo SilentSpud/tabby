@@ -1,14 +1,13 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Builds the browser SSH client, crates/tabby-ssh-web, into ./ssh-wasm: cargo for
 // wasm32-unknown-unknown, wasm-bindgen (the CLI version must match the crate's), then wasm-opt
 // when it is on PATH. Needs clang with the wasm32 target, for ring. `--dev` skips wasm-opt.
 // With TABBY_SSH_WASM=<dir> (a prebuilt one, as in the Docker image) it only checks that.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 
-const webapp = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const webapp = resolve(import.meta.dirname, '..')
 const ENTRY = 'tabby_ssh_web.js'
 
 if (process.env.TABBY_SSH_WASM) {
@@ -27,8 +26,8 @@ if (!existsSync(join(crate, 'Cargo.toml'))) {
     process.exit(1)
 }
 
-function run (cmd, args, options = {}) {
-    const r = spawnSync(cmd, args, { stdio: 'inherit', ...options })
+function run (cmd: string, args: string[]): void {
+    const r = spawnSync(cmd, args, { stdio: 'inherit' })
     if (r.error || r.status !== 0) {
         console.error(`${cmd} ${args.join(' ')} failed${r.error ? `: ${r.error.message}` : ''}`)
         process.exit(1)
@@ -37,7 +36,7 @@ function run (cmd, args, options = {}) {
 
 const lock = readFileSync(join(crate, 'Cargo.lock'), 'utf8')
 const wanted = /name = "wasm-bindgen"\nversion = "([^"]+)"/.exec(lock)?.[1]
-let installed = null
+let installed: string | null = null
 try {
     installed = /wasm-bindgen (\S+)/.exec(execFileSync('wasm-bindgen', ['--version'], { encoding: 'utf8' }))?.[1] ?? null
 } catch { /* missing */ }

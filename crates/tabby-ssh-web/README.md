@@ -47,7 +47,7 @@ cargo clippy --manifest-path crates/tabby-ssh-web/Cargo.toml --target wasm32-unk
 ```
 
 The WebAssembly build needs the `wasm32-unknown-unknown` target, clang with the wasm32 backend (ring's C code) and
-`wasm-bindgen-cli` at the version pinned in `Cargo.toml`. `web/webapp/scripts/ssh-wasm.mjs` runs it:
+`wasm-bindgen-cli` at the version pinned in `Cargo.toml`. `web/webapp/scripts/ssh-wasm.ts` runs it:
 `cargo build --release --target wasm32-unknown-unknown`, `wasm-bindgen --target web`, then `wasm-opt -Os`. The result is
 about 1.8 MB (700 kB gzipped), loaded on the first SSH connection.
 

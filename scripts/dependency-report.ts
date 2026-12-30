@@ -1,8 +1,8 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Dependency report for CI: every third-party package with its version and license, and the known
 // vulnerabilities in them, as Markdown (for people and the job summary) and JSON (for tools).
 //
-//   node scripts/dependency-report.mjs --sbom sbom.spdx.json [--vulns grype.json]
+//   bun scripts/dependency-report.ts --sbom sbom.spdx.json [--vulns grype.json]
 //       [--cargo Cargo.toml ...] --out dir [--title name] [--summary]
 //
 // Rust packages and their licenses come from `cargo metadata` for each manifest (a Cargo.lock has no
@@ -24,20 +24,40 @@ const { values: args } = parseArgs({
     },
 })
 if (!args.sbom || !args.out) {
-    console.error('usage: dependency-report.mjs --sbom file --out dir [--vulns file] [--cargo manifest ...]')
+    console.error('usage: dependency-report.ts --sbom file --out dir [--vulns file] [--cargo manifest ...]')
     process.exit(2)
 }
 
+interface Package {
+    ecosystem: string
+    name: string
+    version: string
+    license: string
+    source: string
+    locations: string[]
+}
+
+interface Vulnerability {
+    id: string
+    severity: string
+    ecosystem: string
+    name: string
+    version: string
+    fixedIn: string
+    description: string
+    url: string
+}
+
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Negligible', 'Unknown']
-const key = (p) => `${p.ecosystem}:${p.name}@${p.version}`
-const packages = new Map()
-const add = (p) => {
+const key = (p: Package) => `${p.ecosystem}:${p.name}@${p.version}`
+const packages = new Map<string, Omit<Package, 'locations'> & { locations: Set<string> }>()
+const add = (p: Package) => {
     const old = packages.get(key(p))
     if (!old) {
         packages.set(key(p), { ...p, locations: new Set(p.locations) })
     } else {
         p.locations.forEach((l) => old.locations.add(l))
-        if (!old.license && p.license) old.license = p.license
+        if (!old.license && p.license) {old.license = p.license}
     }
 }
 
@@ -47,11 +67,11 @@ for (const manifest of args.cargo) {
         execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--manifest-path', manifest], {
             encoding: 'utf8',
             maxBuffer: 256 << 20,
-        })
+        }),
     )
     const members = new Set(meta.workspace_members)
     for (const p of meta.packages) {
-        if (members.has(p.id) || !p.source) continue
+        if (members.has(p.id) || !p.source) {continue}
         add({
             ecosystem: 'cargo',
             name: p.name,
@@ -65,17 +85,17 @@ for (const manifest of args.cargo) {
 
 // Everything else: the SBOM's packages, by their package URL
 const sbom = JSON.parse(readFileSync(args.sbom, 'utf8'))
-const spdxLicense = (v) => (v && v !== 'NOASSERTION' && v !== 'NONE' ? v : '')
+const spdxLicense = (v?: string) => (v && v !== 'NOASSERTION' && v !== 'NONE' ? v : '')
 for (const p of sbom.packages ?? []) {
     const purl = (p.externalRefs ?? []).find((r) => r.referenceType === 'purl')?.referenceLocator
-    if (!purl) continue
+    if (!purl) {continue}
     const ecosystem = purl.slice(4, purl.indexOf('/'))
     // cargo metadata already gave these, with licenses
-    if (ecosystem === 'cargo' && args.cargo.length) continue
+    if (ecosystem === 'cargo' && args.cargo.length) {continue}
     const location = /: (\/\S+)$/.exec(p.sourceInfo ?? '')?.[1]?.replace(/^\//, '') ?? ''
     // The project's own package.json files, and stubs like rxjs/operators that only redirect imports
-    if (ecosystem === 'npm' && location.endsWith('package.json') && !location.includes('node_modules/')) continue
-    if (!p.versionInfo || p.versionInfo === 'UNKNOWN') continue
+    if (ecosystem === 'npm' && location.endsWith('package.json') && !location.includes('node_modules/')) {continue}
+    if (!p.versionInfo || p.versionInfo === 'UNKNOWN') {continue}
     add({
         ecosystem,
         name: p.name,
@@ -91,12 +111,12 @@ const list = [...packages.values()]
     .sort((a, b) => a.ecosystem.localeCompare(b.ecosystem) || a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
 
 // Vulnerabilities: Grype's matches, one row per advisory and package
-let vulns = []
+const vulns: Vulnerability[] = []
 if (args.vulns) {
     const grype = JSON.parse(readFileSync(args.vulns, 'utf8'))
-    const seen = new Set()
+    const seen = new Set<string>()
     for (const m of grype.matches ?? []) {
-        const row = {
+        const row: Vulnerability = {
             id: m.vulnerability.id,
             severity: m.vulnerability.severity ?? 'Unknown',
             ecosystem: m.artifact.type,
@@ -112,19 +132,19 @@ if (args.vulns) {
             vulns.push(row)
         }
     }
-    const rank = (s) => (SEVERITIES.indexOf(s) + SEVERITIES.length + 1) % (SEVERITIES.length + 1)
+    const rank = (s: string) => (SEVERITIES.indexOf(s) + SEVERITIES.length + 1) % (SEVERITIES.length + 1)
     vulns.sort((a, b) => rank(a.severity) - rank(b.severity) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
 }
 
 // ---- Markdown
 
-const cell = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ')
-const table = (head, rows) =>
+const cell = (s: string | number) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ')
+const table = (head: string[], rows: (string | number)[][]) =>
     [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)].join('\n')
-const countBy = (items, f) => {
-    const m = new Map()
-    for (const i of items) m.set(f(i), (m.get(f(i)) ?? 0) + 1)
-    return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+const countBy = <T>(items: T[], f: (item: T) => string): [string, number][] => {
+    const m = new Map<string, number>()
+    for (const i of items) {m.set(f(i), (m.get(f(i)) ?? 0) + 1)}
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
 
 const ecosystems = countBy(list, (p) => p.ecosystem)
@@ -146,7 +166,7 @@ const overview = [
             ? `${vulns.length} known: ${bySeverity.map(([s, n]) => `${n} ${s.toLowerCase()}`).join(', ')}.\n\n` +
               table(
                   ['Severity', 'Advisory', 'Package', 'Version', 'Fixed in'],
-                  vulns.map((v) => [v.severity, v.url ? `[${v.id}](${v.url})` : v.id, `${v.name} (${v.ecosystem})`, v.version, v.fixedIn || 'no fix yet'])
+                  vulns.map((v) => [v.severity, v.url ? `[${v.id}](${v.url})` : v.id, `${v.name} (${v.ecosystem})`, v.version, v.fixedIn || 'no fix yet']),
               )
             : 'None known.'
         : 'Not scanned.',
@@ -175,7 +195,7 @@ mkdirSync(args.out, { recursive: true })
 writeFileSync(join(args.out, 'dependencies.md'), full)
 writeFileSync(
     join(args.out, 'dependencies.json'),
-    JSON.stringify({ name: sbom.name ?? null, created: sbom.creationInfo?.created ?? null, packages: list, vulnerabilities: vulns }, null, 2) + '\n'
+    JSON.stringify({ name: sbom.name ?? null, created: sbom.creationInfo?.created ?? null, packages: list, vulnerabilities: vulns }, null, 2) + '\n',
 )
 if (args.summary && process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, overview + '\nThe full list is in the dependency report artifact.\n')

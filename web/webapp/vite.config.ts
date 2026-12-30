@@ -7,7 +7,7 @@ import { defineConfig, mergeConfig, type ConfigEnv, type Plugin, type UserConfig
 import tabbyConfig from '../../frontend/vite.config'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-// The SSH client, as scripts/ssh-wasm.mjs builds it (or a prebuilt one)
+// The SSH client, as scripts/ssh-wasm.ts builds it (or a prebuilt one)
 const sshWasm = path.join(process.env.TABBY_SSH_WASM ?? path.join(here, 'ssh-wasm'), 'tabby_ssh_web.js')
 
 /** `version.json` beside the app: the server reports it from `/api/1/versions` and hands it to the app */
@@ -35,7 +35,7 @@ export default defineConfig(async (env: ConfigEnv) => {
     const base = await (typeof tabbyConfig === 'function' ? tabbyConfig(env) : tabbyConfig) as UserConfig
     const tabbySrc = path.dirname(base.root!)
     if (env.command === 'build' && !existsSync(sshWasm)) {
-        throw new Error(`No SSH client at ${sshWasm}: run scripts/ssh-wasm.mjs (the build script does)`)
+        throw new Error(`No SSH client at ${sshWasm}: run scripts/ssh-wasm.ts (the build script does)`)
     }
     return mergeConfig(base, {
         root: here,

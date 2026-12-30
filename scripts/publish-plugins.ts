@@ -1,11 +1,11 @@
-#!/usr/bin/env node
-// Publishes the tabby-* packages (their typings, see build-typings.mjs) for third-party plugin authors
-import * as vars from './vars.mjs'
+#!/usr/bin/env bun
+// Publishes the tabby-* packages (their typings, see build-typings.ts) for third-party plugin authors
+import * as vars from './vars.ts'
 import log from 'npmlog'
 import { execSync } from 'node:child_process'
 
 const version = vars.getVersion()
-execSync('node scripts/build-typings.mjs', { stdio: 'inherit' })
+execSync('bun scripts/build-typings.ts', { stdio: 'inherit' })
 
 vars.allPackages.forEach(plugin => {
     log.info('bump', plugin)

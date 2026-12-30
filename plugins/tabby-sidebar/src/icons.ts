@@ -59,7 +59,7 @@ function iconifyEntries (data: IconifyIconSet): PickerIcon[] {
 /**
  * dashboard-icons (homarr-labs/dashboard-icons, Apache-2.0, see
  * THIRD-PARTY-NOTICES.md) — logos of self-hosted services, vendored offline
- * by scripts/vendor-dashboard-icons.js into src/dashboardIcons.json (see the
+ * by scripts/vendor-dashboard-icons.ts into src/dashboardIcons.json (see the
  * generated src/dashboardIcons.PROVENANCE.md for the exact upstream commit,
  * cap applied and counts). Same "bundled data we control" reasoning as
  * iconifyEntries() above: no DOMPurify pass here, the vendoring script

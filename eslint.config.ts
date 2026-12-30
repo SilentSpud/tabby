@@ -3,6 +3,7 @@ import js from '@eslint/js'
 import stylistic from '@stylistic/eslint-plugin'
 import solid from 'eslint-plugin-solid/configs/v2'
 import globals from 'globals'
+import type { TSESLint } from '@typescript-eslint/utils'
 import tseslint from 'typescript-eslint'
 
 const tsFiles = ['**/*.ts', '**/*.tsx']
@@ -28,18 +29,10 @@ export default tseslint.config(
 
     js.configs.recommended,
 
-    // Scripts and Node tests
+    // Plugin fixtures, in JavaScript as plugins are published
     {
-        files: ['**/*.mjs', '**/*.js'],
-        languageOptions: {
-            ecmaVersion: 'latest',
-            sourceType: 'module',
-            globals: { ...globals.node },
-        },
-    },
-    {
-        files: ['plugins/tabby-sidebar/scripts/**/*.js'],
-        languageOptions: { sourceType: 'commonjs' },
+        files: ['**/*.js'],
+        languageOptions: { globals: { ...globals.browser } },
     },
 
     // TypeScript, type-aware
@@ -114,13 +107,13 @@ export default tseslint.config(
 
     // Solid 2 (eslint-plugin-solid's `v2` preset) for the frontend and the packages
     {
-        ...solid,
+        ...solid as TSESLint.FlatConfig.Config,
         files: ['frontend/src/**/*.{ts,tsx}', 'plugins/tabby-*/src/**/*.{ts,tsx}'],
     },
 
-    // Node-side TypeScript: the Vite config and `node:test` suites
+    // Node-side TypeScript: scripts, tool configs and `node:test` suites
     {
-        files: ['frontend/vite.config.ts', 'frontend/projectInfo.ts', 'scripts/test-setup.ts', 'plugins/tabby-*/test/**/*.ts', 'plugins/tabby-*/e2e/**/*.ts'],
+        files: ['*.config.ts', 'frontend/vite.config.ts', 'frontend/projectInfo.ts', 'scripts/**/*.ts', 'plugins/tabby-*/scripts/**/*.ts', 'plugins/tabby-*/test/**/*.ts', 'plugins/tabby-*/e2e/**/*.ts'],
         languageOptions: { globals: { ...globals.node } },
     },
 

@@ -48,7 +48,7 @@ jobs:
       run: bun install --frozen-lockfile
 
     - name: Version
-      run: node scripts/version.mjs --check
+      run: bun scripts/version.ts --check
 
     - name: Typecheck
       run: bun run typecheck
@@ -181,7 +181,7 @@ jobs:
 
     - name: Dependency report
       run: >-
-        node scripts/dependency-report.mjs --title "Tabby dependencies" --summary
+        bun scripts/dependency-report.ts --title "Tabby dependencies" --summary
         --sbom sbom/tabby.spdx.json --vulns reports/vulnerabilities.json
         --cargo Cargo.toml --cargo crates/tabby-ssh-web/Cargo.toml --out reports
 
@@ -297,14 +297,14 @@ jobs:
       run: bun install --frozen-lockfile
 
     - name: Set version
-      run: node scripts/version.mjs --from-git
+      run: bun scripts/version.ts --from-git
       env:
         REV: ${{ github.run_number }}
 
     - name: Build packages
       run: |
         # On its own line: a failed `$(...)` inside the build command's arguments wouldn't stop the step
-        config=$(node scripts/tauri-ci-config.mjs)
+        config=$(bun scripts/tauri-ci-config.ts)
         # AppImageUpdate info (Eugeny/tabby#12030), read by linuxdeploy-plugin-appimage; releases only,
         # so a branch build doesn't offer to "update" to the last release
         if [[ $GITHUB_REF == refs/tags/v* ]]; then
@@ -316,7 +316,7 @@ jobs:
 
     - name: Collect packages
       run: |
-        node scripts/collect-artifacts.mjs --arch ${{ matrix.arch }} --out dist
+        bun scripts/collect-artifacts.ts --arch ${{ matrix.arch }} --out dist
         # After the rename: the .zsync names the file and its URL relative to itself
         cd dist && for f in *.AppImage; do zsyncmake -u "$f" -o "$f.zsync" "$f"; done
 
@@ -420,7 +420,7 @@ jobs:
       run: bun install --frozen-lockfile
 
     - name: Set version
-      run: node scripts/version.mjs --from-git
+      run: bun scripts/version.ts --from-git
       env:
         REV: ${{ github.run_number }}
 
@@ -432,7 +432,7 @@ jobs:
         flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
         flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean \
           --repo=flatpak-repo flatpak-build "build/flatpak/$FLATPAK_APP_ID.yml"
-        version="$(node scripts/version.mjs)"
+        version="$(bun scripts/version.ts)"
         mkdir -p dist
         flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
           flatpak-repo "dist/tabby-$version-linux-x64.flatpak" "$FLATPAK_APP_ID"
@@ -496,14 +496,14 @@ jobs:
       run: bun install --frozen-lockfile
 
     - name: Set version
-      run: node scripts/version.mjs --from-git
+      run: bun scripts/version.ts --from-git
       env:
         REV: ${{ github.run_number }}
 
     - name: Build and sign packages
       if: env.SIGN == 'true'
       run: |
-        config=$(node scripts/tauri-ci-config.mjs)
+        config=$(bun scripts/tauri-ci-config.ts)
         bun run tauri build --target ${{ matrix.rust_triple }} --config "$config"
       env:
         APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
@@ -515,12 +515,12 @@ jobs:
     - name: Build packages without signing
       if: env.SIGN != 'true'
       run: |
-        config=$(node scripts/tauri-ci-config.mjs)
+        config=$(bun scripts/tauri-ci-config.ts)
         bun run tauri build --target ${{ matrix.rust_triple }} --config "$config"
 
     - name: Collect packages
       run: |
-        node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
+        bun scripts/collect-artifacts.ts --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
 
     # Provenance (which workflow, commit and runner built each file) and the SBOM, signed with
     # Sigstore and checkable with `gh attestation verify <file> --repo <owner>/tabby`
@@ -639,17 +639,17 @@ jobs:
       run: bun install --frozen-lockfile
 
     - name: Set version
-      run: node scripts/version.mjs --from-git
+      run: bun scripts/version.ts --from-git
       env:
         REV: ${{ github.run_number }}
 
     - name: Build packages
       shell: bash
       run: |
-        config=$(node scripts/tauri-ci-config.mjs)
+        config=$(bun scripts/tauri-ci-config.ts)
         bun run tauri build --target ${{ matrix.rust_triple }} --bundles nsis --config "$config"
       env:
-        # tauri-ci-config.mjs turns on scripts/sign-windows.mjs as the sign command when this is set
+        # tauri-ci-config.ts turns on scripts/sign-windows.ts as the sign command when this is set
         SM_KEYPAIR_ALIAS: ${{ env.SIGN == 'true' && vars.SM_KEYPAIR_ALIAS || '' }}
         SM_HOST: ${{ vars.SM_HOST }}
         SM_API_KEY: ${{ secrets.SM_API_KEY }}
@@ -658,10 +658,10 @@ jobs:
     - name: Collect packages
       shell: bash
       run: |
-        node scripts/collect-artifacts.mjs --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
+        bun scripts/collect-artifacts.ts --target ${{ matrix.rust_triple }} --arch ${{ matrix.arch }} --out dist
         # Portable build: the executable and its resources. Like before, it runs portable once
         # a `data` folder is created next to tabby.exe (README "Portable").
-        version=$(node scripts/version.mjs)
+        version=$(bun scripts/version.ts)
         mkdir -p portable/Tabby
         cp target/${{ matrix.rust_triple }}/release/tabby.exe portable/Tabby/
         mkdir -p portable/Tabby/extras
@@ -726,11 +726,16 @@ jobs:
         path: artifacts
         merge-multiple: true
 
-    # No `if:`: a release without signed updater bundles fails here (tauri-ci-config.mjs already
+    - name: Install Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.5.0
+
+    # No `if:`: a release without signed updater bundles fails here (tauri-ci-config.ts already
     # refuses to build one)
     - name: Updater manifest
       run: |
-        node scripts/updater-manifest.mjs --dir artifacts --version "${GITHUB_REF_NAME#v}" \
+        bun scripts/updater-manifest.ts --dir artifacts --version "${GITHUB_REF_NAME#v}" \
           --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" \
           --out artifacts/latest.json
 

@@ -1,21 +1,21 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Copies the bundles of one `tauri build` into an output folder under the Electron-era artifact
 // names (tabby-<version>-<kind>-<arch>.<ext>), with their updater `.sig` files. CI uploads that
-// folder; scripts/updater-manifest.mjs reads these names.
+// folder; scripts/updater-manifest.ts reads these names.
 //
-//   node scripts/collect-artifacts.mjs --arch x64 [--target x86_64-pc-windows-msvc] [--out dist]
+//   bun scripts/collect-artifacts.ts --arch x64 [--target x86_64-pc-windows-msvc] [--out dist]
 //
 // --arch is the architecture name used in file names (x64, arm64, x86_64, armv7l, ...);
 // --target is the Rust target triple passed to `tauri build --target`, if any.
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as url from 'node:url'
-import { cargoVersion } from './version.mjs'
+import { parseArgs } from 'node:util'
+import { cargoVersion } from './version.ts'
 
-const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const root = path.resolve(import.meta.dirname, '..')
 
 /** [bundle subfolder, file name test, artifact name for (version, arch)] */
-export const RULES = [
+export const RULES: [string, (file: string) => boolean, (version: string, arch: string) => string][] = [
     ['deb', n => n.endsWith('.deb'), (v, a) => `tabby-${v}-linux-${a}.deb`],
     ['rpm', n => n.endsWith('.rpm'), (v, a) => `tabby-${v}-linux-${a}.rpm`],
     ['appimage', n => n.endsWith('.AppImage'), (v, a) => `tabby-${v}-linux-${a}.AppImage`],
@@ -25,8 +25,9 @@ export const RULES = [
     ['macos', n => n.endsWith('.app.tar.gz'), (v, a) => `tabby-${v}-macos-${a}.app.tar.gz`],
 ]
 
-export function plan (bundleDir, version, arch) {
-    const copies = []
+/** The [bundle file, artifact name] pairs to copy */
+export function plan (bundleDir: string, version: string, arch: string): [string, string][] {
+    const copies: [string, string][] = []
     for (const [dir, test, name] of RULES) {
         const from = path.join(bundleDir, dir)
         if (!fs.existsSync(from)) {
@@ -44,16 +45,10 @@ export function plan (bundleDir, version, arch) {
     return copies
 }
 
-function parseArgs (argv) {
-    const args = { out: 'dist' }
-    for (let i = 0; i < argv.length; i += 2) {
-        args[argv[i].replace(/^--/, '')] = argv[i + 1]
-    }
-    return args
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {
-    const args = parseArgs(process.argv.slice(2))
+if (import.meta.main) {
+    const { values: args } = parseArgs({
+        options: { arch: { type: 'string' }, target: { type: 'string' }, out: { type: 'string', default: 'dist' } },
+    })
     if (!args.arch) {
         console.error('--arch is required')
         process.exit(2)

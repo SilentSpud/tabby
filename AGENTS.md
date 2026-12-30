@@ -61,7 +61,7 @@ OS, packaging and the plugin API.
 
 ## CI
 
-`.github/workflows/build.yml` runs `node scripts/version.mjs --check`, typecheck, lint, `test:frontend`,
+`.github/workflows/build.yml` runs `bun scripts/version.ts --check`, typecheck, lint, `test:frontend`,
 `build:typings` and the frontend build; then clippy and `cargo test`, the same for
 `crates/tabby-ssh-web` (also for wasm32), `scripts/check-platform-modules.sh` and `check:commands`; then the
 Linux, macOS and Windows bundles with the probe, SBOM, dependency report and attestations. `codeql-analysis.yml`
@@ -121,7 +121,7 @@ commit or a pull request description. That includes `Claude-Session:` links and 
 links or emoji. This overrides any tool's default attribution.
 
 The version has one source, `[workspace.package] version` in `Cargo.toml`: change it with
-`node scripts/version.mjs --set X`, never by hand. CI derives release versions from `v*` tags (`--from-git`);
+`bun scripts/version.ts --set X`, never by hand. CI derives release versions from `v*` tags (`--from-git`);
 `web-v*` tags are Tabby Web's, which versions itself (`web/AGENTS.md`).
 
 ## Comments

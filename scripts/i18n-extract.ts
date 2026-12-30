@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Extracts the translatable strings of the tabby-* sources into
 // locale/en-US.json, the source catalogue every other locale/<lang>.json is
 // checked against (`bun run i18n:update`).
@@ -22,9 +22,9 @@ const output = path.join(root, 'locale', 'en-US.json')
 const FUNCTIONS = new Set(['t', '_', 'instant'])
 
 /** Code-point order, so the file does not depend on the machine's locale */
-export const compareKeys = (a, b) => a < b ? -1 : a > b ? 1 : 0
+export const compareKeys = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0
 
-function isTranslateCall (call) {
+function isTranslateCall (call: ts.CallExpression): boolean {
     const callee = call.expression
     if (ts.isIdentifier(callee)) {
         return FUNCTIONS.has(callee.text)
@@ -32,7 +32,7 @@ function isTranslateCall (call) {
     return ts.isPropertyAccessExpression(callee) && callee.name.text === 'instant'
 }
 
-function literalText (node) {
+function literalText (node: ts.Expression): string | null {
     while (ts.isParenthesizedExpression(node)) {
         node = node.expression
     }
@@ -48,15 +48,15 @@ function literalText (node) {
 }
 
 /** `key -> ['file:line', …]` for every translatable string in the sources */
-export function extract () {
-    const found = new Map()
+export function extract (): Map<string, string[]> {
+    const found = new Map<string, string[]>()
     const files = fs.globSync('plugins/tabby-*/src/**/*.{ts,tsx}', { cwd: root })
         .filter(file => !/\.test\.tsx?$/.test(file))
         .sort()
     for (const file of files) {
         const source = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true,
             file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-        const visit = node => {
+        const visit = (node: ts.Node): void => {
             if (ts.isCallExpression(node) && node.arguments.length && isTranslateCall(node)) {
                 const text = literalText(node.arguments[0])
                 if (text) {
@@ -73,17 +73,17 @@ export function extract () {
     return found
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
-    const previous = fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, 'utf8')) : {}
+if (import.meta.main) {
+    const previous: Record<string, string> = fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, 'utf8')) : {}
     const found = extract()
-    const catalogue = {}
+    const catalogue: Record<string, string> = {}
     let missingEnglish = 0
     for (const key of [...found.keys()].sort(compareKeys)) {
         if (key.startsWith('id.')) {
             if (typeof previous[key] === 'string' && previous[key]) {
                 catalogue[key] = previous[key]
             } else {
-                console.warn(`${key} (${found.get(key)[0]}) has no English text: add it to locale/en-US.json`)
+                console.warn(`${key} (${found.get(key)![0]}) has no English text: add it to locale/en-US.json`)
                 catalogue[key] = key
                 missingEnglish++
             }

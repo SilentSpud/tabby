@@ -1,8 +1,8 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Builds the Tauri updater manifest (`latest.json`, static JSON format of tauri-plugin-updater)
-// from the artifacts of all CI build jobs, named by scripts/collect-artifacts.mjs.
+// from the artifacts of all CI build jobs, named by scripts/collect-artifacts.ts.
 //
-//   node scripts/updater-manifest.mjs --dir artifacts --base-url https://host/path/v1.2.3 \
+//   bun scripts/updater-manifest.ts --dir artifacts --base-url https://host/path/v1.2.3 \
 //       [--version 1.2.3] [--notes "..."] [--out latest.json]
 //
 // Only bundles the updater can install get an entry, each under its installer-specific key
@@ -12,18 +12,26 @@
 // repository.
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as url from 'node:url'
-import { cargoVersion } from './version.mjs'
+import { parseArgs } from 'node:util'
+import { cargoVersion } from './version.ts'
 
-const ARCH = { x64: 'x86_64', x86_64: 'x86_64', amd64: 'x86_64', arm64: 'aarch64', aarch64: 'aarch64', armv7l: 'armv7', armhf: 'armv7' }
-const PATTERNS = [
+const ARCH: Record<string, string | undefined> = { x64: 'x86_64', x86_64: 'x86_64', amd64: 'x86_64', arm64: 'aarch64', aarch64: 'aarch64', armv7l: 'armv7', armhf: 'armv7' }
+const PATTERNS: [RegExp, string, string][] = [
     [/^tabby-(.+)-setup-([^.]+)\.exe$/, 'windows', 'nsis'],
     [/^tabby-(.+)-macos-([^.]+)\.app\.tar\.gz$/, 'darwin', 'app'],
     [/^tabby-(.+)-linux-([^.]+)\.AppImage$/, 'linux', 'appimage'],
 ]
 
-export function manifest (files, { version, baseUrl, notes = '', pubDate = new Date().toISOString(), readSig }) {
-    const platforms = {}
+interface ManifestOptions {
+    version: string
+    baseUrl: string
+    notes?: string
+    pubDate?: string
+    readSig: (name: string) => string
+}
+
+export function manifest (files: string[], { version, baseUrl, notes = '', pubDate = new Date().toISOString(), readSig }: ManifestOptions) {
+    const platforms: Record<string, { signature: string, url: string }> = {}
     for (const file of files) {
         for (const [re, os, installer] of PATTERNS) {
             const m = re.exec(file)
@@ -46,24 +54,24 @@ export function manifest (files, { version, baseUrl, notes = '', pubDate = new D
     return { version, notes, pub_date: pubDate, platforms }
 }
 
-function parseArgs (argv) {
-    const args = {}
-    for (let i = 0; i < argv.length; i += 2) {
-        args[argv[i].replace(/^--/, '')] = argv[i + 1]
-    }
-    return args
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === url.fileURLToPath(import.meta.url)) {
-    const args = parseArgs(process.argv.slice(2))
+if (import.meta.main) {
+    const { values: args } = parseArgs({
+        options: {
+            dir: { type: 'string' },
+            'base-url': { type: 'string' },
+            version: { type: 'string' },
+            notes: { type: 'string' },
+            out: { type: 'string' },
+        },
+    })
     if (!args.dir || !args['base-url']) {
-        console.error('usage: updater-manifest.mjs --dir <artifacts> --base-url <url> [--version v] [--notes text] [--out file]')
+        console.error('usage: updater-manifest.ts --dir <artifacts> --base-url <url> [--version v] [--notes text] [--out file]')
         process.exit(2)
     }
     try {
-        const files = fs.readdirSync(args.dir, { recursive: true }).map(f => path.basename(f.toString()))
-        const byName = Object.fromEntries(fs.readdirSync(args.dir, { recursive: true }).map(f => [path.basename(f.toString()), path.join(args.dir, f.toString())]))
-        const result = manifest(files, {
+        const dir = args.dir
+        const byName = Object.fromEntries(fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).map(f => [path.basename(f), path.join(dir, f)]))
+        const result = manifest(Object.keys(byName), {
             version: args.version ?? cargoVersion(),
             baseUrl: args['base-url'],
             notes: args.notes ?? '',

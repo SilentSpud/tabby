@@ -1,9 +1,9 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // API docs (typedoc, options in typedoc.json) of the plugin-facing packages into docs/api. The packages
 // import each other through their typings, so `bun run build:typings` has to run first.
 // `--check [package]` reports undocumented exports without writing the site.
 import { spawnSync } from 'node:child_process'
-import * as vars from './vars.mjs'
+import * as vars from './vars.ts'
 import log from 'npmlog'
 
 const checkArg = process.argv.indexOf('--check')

@@ -7,6 +7,6 @@ own upstream licences, listed in the Nerd Fonts README):
   `NerdFontsSymbolsOnly.zip`, converted unchanged with fontTools
   (`TTFont(path).flavor = 'woff2'`, then `save`).
 - `nerdFont.css`, `glyphs.json`, `legacyIcons.json`: generated from the tag's `glyphnames.json` (and Font Awesome
-  Free 6.7.2's `metadata/icons.yml` for `legacyIcons.json`) by `scripts/generate-nerd-font.mjs`.
+  Free 6.7.2's `metadata/icons.yml` for `legacyIcons.json`) by `scripts/generate-nerd-font.ts`.
 
 To update, download both from the new tag, convert the fonts, and rerun the script.
