@@ -86,3 +86,10 @@ test('updater manifest has installer-specific keys for signed bundles only', () 
     assert.equal(m.version, '1.2.3-nightly.4')
     assert.throws(() => manifest(['tabby-1.0.0-linux-x64.deb'], { version: '1.0.0', baseUrl: 'x', readSig: () => '' }))
 })
+
+test('the Windows installer template is from the installed Tauri CLI', () => {
+    const root = path.join(import.meta.dirname, '../..')
+    const from = /tauri-cli-v([\d.]+)/.exec(fs.readFileSync(path.join(root, 'build/windows/installer.nsi'), 'utf8'))?.[1]
+    const cli = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/@tauri-apps/cli/package.json'), 'utf8')) as { version: string }
+    assert.equal(from, cli.version, 'Refresh build/windows/installer.nsi from the new CLI (see its header)')
+})
