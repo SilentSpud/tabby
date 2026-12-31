@@ -19,7 +19,7 @@
   ],
   "dependencies": {
     "dompurify": "^3.4.12",
-    "filesize": "^11.0.22",
+    "filesize": "^11.0.41",
     "fuzzy-search": "^3.2.1"
   },
   "devDependencies": {
