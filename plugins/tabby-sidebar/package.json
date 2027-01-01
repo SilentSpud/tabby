@@ -19,12 +19,12 @@
   ],
   "dependencies": {
     "dompurify": "^3.4.12",
-    "filesize": "^11.0.22",
+    "filesize": "^11.0.42",
     "fuzzy-search": "^3.2.1"
   },
   "devDependencies": {
     "@iconify-json/mdi": "^1.2.3",
-    "@iconify-json/tabler": "^1.2.37"
+    "@iconify-json/tabler": "^1.2.55"
   },
   "peerDependencies": {
     "solid-js": "^2.0.5",
